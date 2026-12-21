@@ -2,8 +2,8 @@
 // node components/world/seal/variants/D.check.mjs
 // Builds the seal's geometry (D-parts.js) in node and holds it to the brief:
 // belly pressed 2 cm into the snow, fore-flipper tips on the snow and splayed
-// wide (the old pup's 1.64 m starfish span), lenses that bulge little enough
-// that a far eye stays inside the head's silhouette, and the triangles the
+// wide (the old pup's 1.64 m starfish span), lenses 3 cm proud of the skull so
+// the head does not swallow them off-axis (af0113f), and the triangles the
 // camera normally sees at or under 10k.
 
 import assert from "node:assert/strict";
@@ -59,7 +59,7 @@ console.log(JSON.stringify({
 assert.ok(Math.abs(body.min.y + 0.02) < 0.005, "belly pressed 2 cm into the snow");
 assert.ok(flip.min.y > -0.04 && flip.min.y < 0.02, "flipper tips rest on the snow");
 assert.ok(2 * flip.max.x >= 1.64, "flippers splay to the old pup's 1.64 m span");
-assert.ok(bulge < 0.006, "lenses stand under 0.6 cm proud of the skull");
+assert.ok(Math.abs(bulge - 0.03) < 0.003, "lenses stand 3 cm proud of the skull: less and the head swallows them");
 assert.ok(total <= 10000, "triangle budget");
 assert.ok(bodySit.min.y > -0.08, "meditating, the body's lowest point stays near the snow, not bowed into it");
 assert.ok(headSitBox.min.y > 0.3, "meditating, the pup sits up on its tail with its face toward the camera");

@@ -25,8 +25,8 @@ export const PIVOT = {
 // Skull radii (x, y, z) before the cheeks and snout swell it.
 export const SKULL = [0.52, 0.47, 0.5];
 export const EYE_R = 0.13;
-// The eye is a lens, flattened along its axis and sunk into the skull, so it
-// bulges only ~1.4 cm: a far eye never pokes past the head's silhouette.
+// The eye is a lens, flattened along its axis and sunk into the skull, ~3 cm
+// proud of it: any shallower and the head swallows it at every off-axis angle.
 const EYE_DEPTH = 0.45;
 const EYE_SINK = 0.03;
 
