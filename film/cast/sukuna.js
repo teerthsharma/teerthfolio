@@ -84,7 +84,7 @@ export function coatBack(P) {
 export function coat(P, o = {}) {
   const { t = 0, rim } = o, w = (i) => 1.5 * Math.sin(t * 2.2 + i);
   P.fill(BODY, { col: COAT.base, col2: "#0d0c1f", grad: [640, 430, 640, 720], ink: INK, inkW: 3.4, inkV: 0.5, tex: 0.35, rim, rimW: 7, rimDir: [0.2, -0.98] });
-  if (rim) for (const d of [[-0.9, -0.4], [0.9, -0.4]]) P.fill(BODY, { col: COAT.base, a1: 0, rim });
+  if (rim) for (const rimDir of [[-0.9, -0.4], [0.9, -0.4]]) P.fill(BODY, { col: COAT.base, a1: 0, rim, rimDir });
   for (const m of [(p) => p, flip]) {
     // shoulder and sleeve planes catching light, then the folds between them
     flap(P, m([[330, 438, 1], [350, 422], [440, 404], [462, 412], [430, 424], [392, 438], [372, 470], [360, 440], [344, 434]]), COAT.lit, { tex: 0.4 });

@@ -1,7 +1,7 @@
 // Full-frame painted air. Every look is one mode of one shader, in sheet coordinates (1280 x 720) so it moves with the camera.
 import { glsl, NOISE } from "./gl.js";
 
-const HEAD = glsl`#version 300 es
+export const HEAD = glsl`#version 300 es
 precision highp float; in vec2 vUv; out vec4 o; uniform float uT, uK; uniform vec4 uA, uB; uniform vec3 uCam;
 ${NOISE}
 vec2 sheet() { vec2 s = vec2(vUv.x, 1. - vUv.y) * vec2(1280, 720); return (s - vec2(640, 360)) / uCam.z + vec2(640, 360) + uCam.xy; }

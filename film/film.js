@@ -18,7 +18,7 @@ export class Film {
     this.paint = this.g.target(W * ss, H * ss);
     this.P = new Painter(this.g);
     this.post = new Post(this.g, W, H);
-    this.air = Object.fromEntries(Object.entries(SKY).map(([k, src]) => [k, this.g.pass(src)]));
+    this.air = Object.fromEntries(Object.entries(SKY).filter(([k]) => k !== "HEAD").map(([k, src]) => [k, this.g.pass(src)]));
     this.images = {};
   }
   begin(col = [0, 0, 0, 1]) { this.g.clear(this.paint, col); }
@@ -27,6 +27,8 @@ export class Film {
     const B = typeof b === "string" ? [...rgb(b), 1] : b;
     this.g.draw(this.air[mode], this.paint, { uT: t, uK: k, uA: [...rgb(a), aa], uB: B, uCam: [x - 640 - this.jolt[0] / zoom, y - 360 - this.jolt[1] / zoom, zoom], ...(tex && { uTex: tex }) }, blend);
   }
+  // a scene's own full-frame layer: GLSL after sky.js's HEAD (sheet(), uT, uK, uA, uB and the noise are there), then sky(name, ...)
+  shader(name, body) { this.air[name] = this.g.pass(SKY.HEAD + body); }
   // jolt: this frame's camera shake, in sheet px, felt by every layer
   jolt = [0, 0];
   cels(draw, cam) { draw(this.P); this.P.flush(this.paint, camera({ sx: this.jolt[0], sy: this.jolt[1], ...cam })); }
