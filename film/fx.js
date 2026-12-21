@@ -12,7 +12,7 @@ export const hash = (n) => { const s = Math.sin(n * 127.1 + 11.7) * 43758.5453; 
 // hits: [time, size]; a shake that starts at full size and dies away, new direction every frame
 export const shake = (t, hits) => hits.reduce(([x, y], [t0, a, tau = 0.16]) => { if (t < t0) return [x, y]; const k = a * Math.exp(-(t - t0) / tau), f = Math.floor(t * 24); return [x + k * (hash(f + 3) * 2 - 1), y + k * (hash(f + 91) * 2 - 1)]; }, [0, 0]);
 
-// one cut through the frame: a white-hot core in a coloured sheath, drawn in two frames, gone in six
+// one cut through the frame: a white-hot core in a coloured sheath, drawn in two frames, gone in ten
 export function slash(P, age, x, y, ang, len, w, col = [2.4, 0.16, 0.2]) {
   if (age < 0 || age > 0.42) return;
   const grow = outCubic(age / 0.07), fade = 1 - smooth(0.08, 0.42, age), c = Math.cos(ang), s = Math.sin(ang), a = -len / 2, b = mix(a, len / 2, grow);

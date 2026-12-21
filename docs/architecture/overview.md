@@ -21,7 +21,9 @@ This file describes the site as it is at commit `4665f65` on branch `feat/missin
 
 ### 1.2 Cutscene engine
 
-- `lib/anime/live.js` is the one switch. It has no imports. `ENGINE_DOCKS` (line 4) lists 27 ids, `ENGINE_LIVE` (lines 5 to 8) the 15 approved to play on the engine. `engineOwns(id)` (line 13) answers for an arrival; `engineActive(id, fail)` (line 21) is what every R3F consumer reads. The query `?engine=<id>[,<id>]`, `?engine=all` and `?engine=none` overrides the list.
+A dock listed in `lib/film/films.js` plays a pre-rendered video in place of the live cutscene, described in [baked films](baked-films.md).
+
+- `lib/anime/live.js` is the one switch. It imports only the film list. `ENGINE_DOCKS` (line 4) lists 27 ids, `ENGINE_LIVE` (lines 5 to 8) the 15 approved to play on the engine. `engineOwns(id)` (line 13) answers for an arrival; `engineActive(id, fail)` (line 21) is what every R3F consumer reads. The query `?engine=<id>[,<id>]`, `?engine=all` and `?engine=none` overrides the list.
 - `lib/anime/cutscenes/index.js` is the lazy registry. `DOCKS` (line 4) lists 25 ids, `hasCut` (line 68) and `loadCut` (line 72) are the entry points. Each dock is two dynamic imports, `scene.js` and `build.js`, so a broken dock rejects only its own promise.
 - `lib/anime/engine.js` is `AnimeEngine`, the renderer and composer. It takes its tier table from `lib/world/quality.js` (`engine.js:11`).
 - `lib/anime/prep.js` is framework-free preparation: prefetch, the resident engine, the prepared player, and take and release (section 3).

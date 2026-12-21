@@ -21,7 +21,8 @@ export class Film {
     this.air = Object.fromEntries(Object.entries(SKY).filter(([k]) => k !== "HEAD").map(([k, src]) => [k, this.g.pass(src)]));
     this.images = {};
   }
-  begin(col = [0, 0, 0, 1]) { this.g.clear(this.paint, col); }
+  // boil goes back to 0, so that a frame painted alone is the frame of a full bake
+  begin(col = [0, 0, 0, 1]) { this.P.boil = 0; this.g.clear(this.paint, col); }
   // a full-frame layer. cam: { x, y, zoom } the same way the painter's camera reads it
   sky(mode, { t = 0, tex = null, a = "#ff0000", aa = 1, b = [0, 0, 0, 0], k = 1, x = 640, y = 360, zoom = 1, blend = null } = {}) {
     const B = typeof b === "string" ? [...rgb(b), 1] : b;

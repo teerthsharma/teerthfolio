@@ -1,4 +1,4 @@
-// Full-frame painted air. Every look is one mode of one shader, in sheet coordinates (1280 x 720) so it moves with the camera.
+// Full-frame painted air. Every export is one look, compiled as its own program, in sheet coordinates (1280 x 720) so it moves with the camera.
 import { glsl, NOISE } from "./gl.js";
 
 export const HEAD = glsl`#version 300 es

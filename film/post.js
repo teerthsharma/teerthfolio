@@ -1,4 +1,4 @@
-// The photography stage: what a compositor does to the painted cels. Linear mips give a wide bloom for little.
+// The photography stage: what a compositor does to the painted cels. Three small blurred targets give a wide bloom for little.
 import { glsl, NOISE } from "./gl.js";
 
 const DOWN = glsl`#version 300 es

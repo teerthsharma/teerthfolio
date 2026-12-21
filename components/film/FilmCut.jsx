@@ -43,7 +43,7 @@ function Run({ dock, done }) {
     const film = FILMS[dock], v = video.current, still = matchMedia("(prefers-reduced-motion: reduce)").matches;
     const end = film.credit.t[1], mine = () => live.arrival.id === dock;
     const overlay = new Overlay(host.current, { bubbles: film.bubbles, credit: { style: CREDIT_STYLE, ...film.credit } }, {});
-    let raf = 0, last = 0, t = 0, over = false, dead = false;
+    let raf = 0, last = 0, t = 0, over = false, dead = false, free = still;
     const release = () => { live.engineSkip = null; live.engineCover = false; live.film = null; if (mine()) live.arrival.len = 0; };
     const fail = (e) => {
       if (dead || t > 0) return;
@@ -54,12 +54,12 @@ function Run({ dock, done }) {
       done();
     };
     const guard = setTimeout(() => fail(new Error(`no picture after ${START_MS} ms`)), START_MS);
-    const jump = () => { t = Math.max(t, film.home); if (!still) v.currentTime = t; };
+    // a skip leaves the video's clock, so that a stalled picture cannot hold the visitor
+    const jump = () => { free = true; t = Math.max(t, film.home); if (!still) v.currentTime = t; };
     const tick = (now) => {
       raf = requestAnimationFrame(tick);
       const dt = Math.min(0.1, (now - last) / 1000); last = now;
-      // the picture is the clock while it runs; the credit and the still run on their own
-      t = still || v.ended || over ? t + dt : Math.max(t, v.currentTime);
+      t = free || v.ended || over ? t + dt : Math.max(t, v.currentTime);
       if (!over && !mine()) { over = true; release(); v.pause(); t = Math.max(t, film.credit.t[0] + 0.3); } // the visitor walked on
       const a = over ? 0 : Math.min(1, t / IN_S, Math.max(0, (film.dur - t) / (film.dur - film.home)));
       v.style.opacity = a;
@@ -73,7 +73,7 @@ function Run({ dock, done }) {
     live.engineSkip = jump;
     prefetch(dock).then((url) => {
       if (dead) return;
-      v.onerror = () => fail(v.error);
+      v.onerror = () => (t > 0 ? jump() : fail(v.error));
       v.onloadeddata = () => {
         clearTimeout(guard);
         last = performance.now();

@@ -1,5 +1,5 @@
 // A cel painter in one fragment shader. A layer is a closed curve (fill) or an open one with a width at every point (line). The
-// shader measures the signed distance d to the curve and the direction n to its nearest point, and everything a cel has comes from
+// shader measures the signed distance d to the curve and the outward normal n at its nearest point, and what makes it a cel comes from
 // (d, n): ink heavier on the side away from the light, a hard shade band, a hard rim, an airbrushed edge.
 import { glsl, NOISE } from "./gl.js";
 
@@ -84,12 +84,12 @@ void main() {
   float a;
   if (uLine) {
     vec2 s = stroke(p, uA);
-    a = uSoft > 0. ? smoothstep(uSoft, -uSoft, s.x) : cover(s.x);
+    a = uSoft > 0. ? 1. - smoothstep(-uSoft, uSoft, s.x) : cover(s.x);
   } else {
     vec3 s = poly(p, uA); float di = -s.x;
     if (uShade.a > 0.) col.rgb = mix(col.rgb, uShade.rgb, uShade.a * cover(di - uShadeW * max(0., -dot(s.yz, uLight)) * (.8 + .4 * noise(p * .06))));
     if (uRim.a > 0.) col.rgb = mix(col.rgb, uRim.rgb, uRim.a * cover(di - uRimW.x * smoothstep(.15, .9, dot(s.yz, uRimW.yz)) * (.65 + .7 * noise(p * .05 + 4.))));
-    a = uSoft > 0. ? smoothstep(uSoft, -uSoft, s.x) : cover(s.x);
+    a = uSoft > 0. ? 1. - smoothstep(-uSoft, uSoft, s.x) : cover(s.x);
     if (uInkW.x > 0.) {
       float w = uInkW.x * (1. + uInkW.y * max(0., -dot(s.yz, uLight))) * (.72 + .56 * noise(p * .035 + 2.));
       if (uInkFade > 0.) w *= smoothstep(0., uInkFade, raw); // a lock has no line where it grows out of the head
