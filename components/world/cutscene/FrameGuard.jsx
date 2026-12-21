@@ -42,6 +42,7 @@ import { BackSide, Box3, Euler, Matrix4, PerspectiveCamera, Quaternion, Raycaste
 import { sceneT } from "../../../lib/world/cutscene/clock";
 import { beats, grammarFor } from "../../../lib/world/cutscene/camera";
 import { BEAT, anchorFor, cutFor, cutsceneMode } from "../../../lib/world/cutscene/timeline";
+import { castWorld, tickOccluders } from "../../../lib/world/occluders.js";
 import { getUi, live } from "../../../lib/world/store";
 import { engineActive } from "../../../lib/anime/live.js";
 
@@ -255,7 +256,7 @@ function cast(scene, from, to, root) {
   ray.near = 0.2;
   ray.far = Math.max(0.3, dist - 0.35);
   hits.length = 0;
-  ray.intersectObject(scene, true, hits);
+  castWorld(ray, scene, hits);
   for (let i = 0; i < hits.length; i++) {
     const h = hits[i];
     const o = h.object;
@@ -278,7 +279,7 @@ function front(scene, cam, sx, sy, depth, ground, root) {
   const fwd = FN.set(0, 0, -1).applyQuaternion(cam.quaternion);
   ray.far = Math.max(0.2, (depth - 0.5) / Math.max(0.2, P.dot(fwd)));
   hits.length = 0;
-  ray.intersectObject(scene, true, hits);
+  castWorld(ray, scene, hits);
   for (let i = 0; i < hits.length; i++) {
     const h = hits[i];
     const o = h.object;
@@ -355,6 +356,7 @@ export default function FrameGuard() {
     const root = s.root;
     if (!root) return;
     camera.updateMatrixWorld(true);
+    tickOccluders(scene);
     const have = bodyBox(root);
     const raw = s.raw;
     measure(camera, raw);
@@ -392,7 +394,7 @@ export default function FrameGuard() {
       ray.near = 0;
       ray.far = 6;
       hits.length = 0;
-      ray.intersectObject(scene, true, hits);
+      castWorld(ray, scene, hits);
       const h = hits.find((x) => x.object.isMesh && x.object.visible && !under(x.object, root));
       let pocket = !h;
       for (let o = h?.object; o; o = o.parent) if (o.name === "cutscene") pocket = true;

@@ -3,6 +3,7 @@
 // The land: the terrain (lib/world/terrain.js as one mesh), and every
 // landform built on it from components/world/land/*. Mounted by Scene.jsx.
 
+import { Suspense } from "react";
 import Atoll from "./land/Atoll";
 import Basalt from "./land/Basalt";
 import Bergs from "./land/Bergs";
@@ -39,7 +40,7 @@ import Triton from "./land/Triton";
 export default function Districts() {
   return (
     <>
-      <Terrain />
+      <Suspense fallback={null}><Terrain /></Suspense>
       <RegionAir />
       <Moat />
       <Floes />
@@ -49,7 +50,7 @@ export default function Districts() {
       <Highway />
       <Triton />
       <IceDam />
-      <MujoRush />
+      <Suspense fallback={null}><MujoRush /></Suspense>
       <Covenant />
       <OilRig />
       <Shelf />

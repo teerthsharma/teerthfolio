@@ -28,12 +28,10 @@ import { BoxGeometry, Color, CylinderGeometry, Float32BufferAttribute, Icosahedr
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { live, useUi } from "../../../lib/world/store";
 import { lamp, mat } from "../palette";
-import { buildStone, CRYSTALS, EYES, faceZ, FACES, FLOATERS, SPARKS, TALUS } from "./parts/mujorush-build";
+import { useGround } from "./ground";
+import { CRYSTALS, EYES, faceZ, FACES, FLOATERS, SPARKS, TALUS } from "./parts/mujorush-build";
 
 const RAD = FACES[0].place.radiation;
-
-let built = null; // built once, shared by every mount
-const getStone = () => built ?? (built = buildStone());
 
 const ROCK_GEO = new IcosahedronGeometry(1, 0);
 const CRYSTAL_GEO = new OctahedronGeometry(1, 0);
@@ -101,7 +99,7 @@ const setCrystal = (c) => {
 export default function MujoRush() {
   const near = useUi((s) => s.near);
   const nearFace = FACES.findIndex((f) => f.id === near);
-  const g = getStone();
+  const g = useGround("stone");
 
   const numberMats = useMemo(() => FACES.map(() => lamp(RAD, 0.7).clone()), []);
   const floatMat = mat("#ffffff", { roughness: 0.75, emissive: RAD, emissiveIntensity: 0.1 });

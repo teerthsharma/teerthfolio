@@ -8,21 +8,13 @@ import { useEffect, useRef } from "react";
 import { getUi, live, setUi, useUi } from "../../lib/world/store";
 import { PLACE_BY_ID, dockPoint } from "../../lib/world/places";
 import Hud from "./Hud";
+import "./land/ground-start";
 
 const Scene = dynamic(() => import("./Scene"), { ssr: false });
 
 const MOVE_KEYS = new Set([
   "KeyW", "KeyA", "KeyS", "KeyD", "ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight",
 ]);
-
-function hasWebGL() {
-  try {
-    const canvas = document.createElement("canvas");
-    return Boolean(canvas.getContext("webgl2") || canvas.getContext("webgl"));
-  } catch {
-    return false;
-  }
-}
 
 function useKeyboard() {
   useEffect(() => {
@@ -163,7 +155,6 @@ export default function SealGame() {
   useTouchStick(stage);
 
   useEffect(() => {
-    if (!hasWebGL()) setUi({ failed: true, list: true });
     // The server-rendered copy (app/page.jsx) is for crawlers and no-JS
     // visitors; with JS running, the HUD is the accessible route.
     document.getElementById("crawler-copy")?.setAttribute("inert", "");

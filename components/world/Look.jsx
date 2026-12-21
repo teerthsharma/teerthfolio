@@ -198,15 +198,14 @@ function Post({ rung }) {
   const composer = useRef();
   const frame = useFrameLook();
   const dpr = useThree((s) => s.viewport.dpr);
-  const ready = useUi((s) => s.ready);
-  const tierFrom = useUi((s) => s.tierFrom);
+  const linked = useUi((s) => s.linked); // Scene.jsx FirstFrame: false until the boot programs are linked, so no draw waits on a link
   useLayoutEffect(() => {
     composer.current?.setSize();
     window.__world = { ...(window.__world || {}), composer: composer.current };
   }, [dpr, rung.msaa]);
   return (
-    <EffectComposer ref={composer} multisampling={rung.msaa}>
-      {rung.ao && (ready || tierFrom === "guess") ? <N8AO ref={opaqueOnly} halfRes aoRadius={0.9} distanceFalloff={0.5} intensity={2.5} aoSamples={12} denoiseSamples={6} color={LIGHT.ao} /> : null}
+    <EffectComposer ref={composer} enabled={Boolean(linked)} multisampling={rung.msaa}>
+      {rung.ao ? <N8AO ref={opaqueOnly} halfRes aoRadius={0.9} distanceFalloff={0.5} intensity={2.5} aoSamples={12} denoiseSamples={6} color={LIGHT.ao} /> : null}
       <primitive object={frame} dispose={null} />
       {rung.bloom ? <Glow /> : <FilmOnly />}
       {rung.tilt ? <TiltShift offset={0} rotation={0} focusArea={0.45} feather={0.3} resolutionScale={0.5} /> : null}
@@ -279,8 +278,22 @@ export default function Look() {
   // climb is tried only with the headroom the next rung costs (climbCost):
   // each failed try is a visible hitch and a burst of new shaders. Below T0
   // the pixel budget itself shrinks (squeeze), down to T0's DPR floor.
-  const step = (d) => () => {
+  // A step down buys pixels. When it did not buy frames the CPU is the limit: give the rung back and stop stepping down.
+  const lost = useRef(null); // { tier, fps } before the last step down
+  const cpuBound = useRef(false);
+  const step = (d) => ({ fps }) => {
     const { tier: now, tierCap } = getUi();
+    if (d < 0) {
+      if (cpuBound.current) return undefined;
+      if (lost.current && fps < lost.current.fps * 1.1) {
+        cpuBound.current = true;
+        setSqueeze(1);
+        setUi({ tier: lost.current.tier, tierCap: lost.current.tier });
+        remember(renderer, lost.current.tier);
+        return undefined;
+      }
+      lost.current = { tier: now, fps };
+    }
     if (now === 0 && (d < 0 || squeeze < 1)) {
       const next = Math.min(1, Math.max(0.5, d < 0 ? squeeze * 0.8 : squeeze / 0.8));
       if (next !== squeeze) return setSqueeze(next);

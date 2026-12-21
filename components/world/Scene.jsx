@@ -12,12 +12,14 @@
 //   Atmosphere, Sea, Harbour, Look    sky and weather, water, the upstream
 //                                     harbour, and the image-wide look
 
-import { warmPending } from "./cutscene/prewarm";
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
+import { WebGLRenderer } from "three";
 import { Component, Suspense, useEffect, useRef, useState } from "react";
 import { PLACES, dockPoint } from "../../lib/world/places";
+import { buildOccluders } from "../../lib/world/occluders";
 import { getUi, live, setUi } from "../../lib/world/store";
 import { BUILDINGS } from "./buildings";
+import { groundPending } from "./land/ground";
 import Atmosphere from "./Atmosphere";
 import CameraRig from "./CameraRig";
 import Districts from "./Districts";
@@ -98,61 +100,73 @@ function Buildings() {
   });
 }
 
-// The loading screen stays up while the world auditions its first rung
-// (Look.jsx guessed it from the renderer string): once shaders settle, the
-// median of a few frames decides, and a rung that cannot hold 50 fps steps
-// down before the visitor sees a frame. A pinned (?look=) or remembered rung
-// needs no audition. The audition never holds the curtain past WARMUP_MS.
-const WARMUP_MS = 6000;
-const SETTLE_MS = 800; // after the world or a new rung appears: shader compiles and uploads hitch
-const SAMPLE = 24;
+// BOOT. Nothing is drawn until every program is linked: a draw with an unlinked program blocks the main thread on that one link
+// (7.7 s in a row on an RTX 4060), while compileAsync leaves all of them to the driver's worker threads. The wait builds the ray
+// index (lib/world/occluders.js). The first rung is the renderer string's guess; Look.jsx's monitor corrects it from real frames.
+const BOOT_CAP_MS = 12000;
+const STEP_MS = 8; // of ray index per frame while the links run
+
+// A dry frame: the real render, except that a program not linked yet abandons its draw at the first question about the link. Every
+// program (post, shadow and world alike) is then requested under its true cache key, and nothing waits.
+const UNLINKED = new Error("unlinked");
+function dryRender(gl, draw) {
+  const ctx = gl.getContext(), real = gl.renderBufferDirect;
+  const ask = () => { throw UNLINKED; };
+  gl.renderBufferDirect = (...args) => {
+    try { real.apply(gl, args); } catch (e) { if (e !== UNLINKED) throw e; }
+  };
+  ctx.getProgramInfoLog = ctx.getProgramParameter = ask; // own properties over the prototype's
+  try { draw(); } finally {
+    delete ctx.getProgramInfoLog;
+    delete ctx.getProgramParameter;
+    gl.renderBufferDirect = real;
+  }
+}
+
+function countMeshes(scene) {
+  let n = 0;
+  scene.traverse((o) => { if (o.material) n += 1; });
+  return n;
+}
 
 function FirstFrame() {
-  // useFrame runs before each draw, so a frame counted here has reached the
-  // screen: the only honest moment to say "ready".
-  const run = useRef({ frames: 0, start: 0, since: 0, dts: [], boot: 0 });
-  useFrame((state, dt) => {
+  const run = useRef({ phase: "mount", frames: 0, meshes: -1, start: 0, rays: null });
+  useFrame(({ gl, scene, camera }) => {
     const ui = getUi();
-    if (ui.ready || ui.tier === null) return;
     const r = run.current;
-    r.frames += 1;
-    if (r.frames < 2) return;
+    if (ui.ready || ui.tier === null) return;
     const now = performance.now();
     r.start ||= now;
-    r.since ||= now;
-    if (ui.tierFrom === "guess" && ui.tier > 0 && now - r.start < WARMUP_MS) {
-      if (now - r.since < SETTLE_MS) return;
-      r.dts.push(dt);
-      if (r.dts.length < SAMPLE) return;
-      const median = r.dts.sort((a, b) => a - b)[SAMPLE >> 1];
-      r.dts = [];
-      if (median > 1 / 50) {
-        r.since = now;
-        setUi({ tier: ui.tier - 1, tierCap: ui.tier - 1 });
-        return;
+    const late = now - r.start > BOOT_CAP_MS;
+    if (r.phase === "mount" || r.phase === "link") {
+      const composer = window.__world?.composer;
+      if (composer?.inputBuffer && (scene.environment || late) && !groundPending() && gl.info.programs.every((p) => p.isReady())) {
+        const n = countMeshes(scene);
+        if (n !== r.meshes) { // first pass, or something mounted while the last one ran: only its new programs cost anything
+          r.meshes = n;
+          r.phase = "link";
+          const prev = gl.getRenderTarget();
+          try {
+            gl.setRenderTarget(composer.inputBuffer); // the program key carries the target: link for the one the world is drawn into
+            gl.compile(scene, camera); // the whole island, seen or not
+            gl.setRenderTarget(prev);
+            dryRender(gl, () => composer.render(0)); // the passes and the shadow map
+          } catch (e) {
+            console.error("[world] boot compile", e); // the first draws pay for the links instead
+            gl.setRenderTarget(prev);
+          }
+        } else if (r.rays === false) r.phase = "draw";
       }
-    }
-    // BOOT COMPILE: every program the island draws is linked behind the curtain (compileAsync, into the composer's input buffer so the
-    // program keys match the real draw), so the first interactive frames never stall on a first-sight shader. 8 s cap.
-    if (r.boot !== 2) {
-      if (!r.boot) {
-        r.boot = 1;
-        const { gl, scene, camera } = state;
-        const prev = gl.getRenderTarget();
-        const comp = window.__world?.composer;
-        if (comp?.inputBuffer) gl.setRenderTarget(comp.inputBuffer);
-        const done = () => { r.boot = 2; };
-        try { gl.compileAsync(scene, camera).then(done, done); } catch { done(); }
-        gl.setRenderTarget(prev);
-        setTimeout(done, 8000);
+      if (r.phase === "link" && r.rays !== false) {
+        r.rays ??= buildOccluders(scene);
+        for (const t = performance.now(); performance.now() - t < STEP_MS;) if (r.rays.next().done) { r.rays = false; break; }
       }
+      if (late) r.phase = "draw";
+      if (r.phase === "draw") setUi({ linked: true });
       return;
     }
-    // lazy mounts (Suspense, tier passes, shadow depth variants) keep linking programs after the first compile: hold the curtain until the count
-    // has been still for 700 ms (10 s cap), so those links land behind it
-    const n = state.gl.info.programs?.length ?? 0;
-    if (n !== r.progs) { r.progs = n; r.progAt = now; }
-    if ((now - r.progAt < 700 || warmPending()) && now - r.start < 14000) return;
+    // useFrame runs before each draw, so the third frame here follows two that reached the screen
+    if (++r.frames < 3) return;
     window.__world = { ...(window.__world || {}), ready: true };
     setUi({ ready: true });
   });
@@ -199,6 +213,16 @@ function FrameGovernor() {
 // three keeps the renderer and re-uploads lazily on restore; the world only
 // has to keep the page alive and rebuild the composer's targets (Look.jsx
 // remounts on the key), instead of giving up for good.
+// The one context is the probe: asking a throwaway canvas first cost a second of GPU process start-up on its own.
+function renderer(defaults) {
+  try {
+    return new WebGLRenderer({ ...defaults, antialias: false, stencil: false, alpha: false, powerPreference: "high-performance" });
+  } catch {
+    setUi({ failed: true, list: true });
+    return new Promise(() => {}); // the canvas stays empty; the list is the site
+  }
+}
+
 export default function Scene() {
   const [epoch, setEpoch] = useState(0);
   return (
@@ -207,8 +231,9 @@ export default function Scene() {
       shadows
       dpr={1}
       camera={{ fov: 28, near: 0.5, far: 320, position: [0, 20, 30] }}
-      gl={{ antialias: false, stencil: false, alpha: false, powerPreference: "high-performance" }}
+      gl={renderer}
       onCreated={({ gl }) => {
+        gl.debug.checkShaderErrors = /[?&]debug\b/.test(window.location.search); // each check is a blocking round trip to the GPU process
         gl.domElement.addEventListener("webglcontextlost", (e) => {
           e.preventDefault();
           window.__world = { ...(window.__world || {}), lost: true };
