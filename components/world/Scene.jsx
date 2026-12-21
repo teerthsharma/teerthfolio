@@ -42,6 +42,7 @@ import LoopBanner from "./LoopBanner";
 import LoopCounter from "./LoopCounter";
 import Cutscene from "./cutscene/Cutscene";
 import EngineCut from "../anime/EngineCut";
+import FilmCut from "../film/FilmCut";
 import Seal from "./Seal";
 import Sound from "./Sound";
 import StaticMerge from "./StaticMerge";
@@ -273,6 +274,7 @@ export default function Scene() {
       <FrameGovernor />
     </Canvas>
     <EngineCut />
+    <FilmCut />
     </>
   );
 }

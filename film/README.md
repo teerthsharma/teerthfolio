@@ -1,0 +1,13 @@
+# film
+
+The offline cutscene renderer. Every frame of a cutscene film is painted here by hand-written GLSL, once, at a quality no visitor's GPU could reach live; the site plays the result as video.
+
+Belongs here: the painter and its shaders, the drawn characters (`cast/`), the shot lists (`scenes/`), and the page `scripts/film-bake.mjs` opens to bake them. Does not belong here: anything the site imports at run time (that is `components/film/`) and the baked files (`public/film/`).
+
+- `painter.js`: a cel painter. A layer is a drawn curve; one fragment shader takes the signed distance to it and derives ink of varying weight, hard two-tone shade, rim light, brush texture and airbrush from that distance.
+- `sky.js`: full-frame painted air: smoke, lightning, embers, light rays, speed lines.
+- `post.js`: the photography stage: bloom, halation, lens fringe, grade, grain, impact frames.
+- `cast/`: one file per character, drawn on a 1280 x 720 sheet. `seal-head.js` is the head they share.
+- `scenes/`: one file per dock: shots, timing, camera.
+
+Preview a frame: `node scripts/film-bake.mjs <dock> --still 6.5 --out <file.jpg>`.

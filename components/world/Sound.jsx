@@ -13,6 +13,7 @@ import { useEffect, useRef } from "react";
 import { useFrame } from "@react-three/fiber";
 import { AWAKENING } from "../../lib/world/loop";
 import { cardFor } from "../../lib/world/cutscene/cards/index.js";
+import { FILMS } from "../../lib/film/films.js";
 import { sceneT } from "../../lib/world/cutscene/clock";
 import { createVillains } from "../../lib/world/cutscene/cues";
 import { JUMP_IN, SKIP_WINDOW, ZOOM_IN, ZOOM_OUT } from "../../lib/world/moments";
@@ -728,8 +729,9 @@ function createEngine() {
   function frame(clockT = 0) {
     const audible = Boolean(ctx) && ctx.state === "running";
     const arr = live.arrival;
-    const vid = engineActive(arr.id, getUi().engineFail) ? null : arr.id; // an engine cut carries no R3F cues
-    villains.step(vid, vid ? sceneT(vid, clockT - arr.start) : 0, audible, cardFor);
+    const film = live.film; // a film carries its own cues, on its own clock; an engine cut carries none
+    const vid = film ? film.id : engineActive(arr.id, getUi().engineFail) ? null : arr.id;
+    villains.step(vid, film ? film.t : vid ? sceneT(vid, clockT - arr.start) : 0, audible, film ? (id) => FILMS[id] : cardFor);
     const now = ctx ? ctx.currentTime : 0;
     const ui = getUi();
     const seal = live.seal;

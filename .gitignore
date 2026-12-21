@@ -22,3 +22,6 @@ public/uploads/*
 /_*.mjs
 /shot-output.txt
 public/plates/
+
+# made by scripts/film-plates.mjs
+film/plates/

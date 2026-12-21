@@ -8,6 +8,7 @@
 import { useEffect, useRef } from "react";
 import { engineOwns } from "../../lib/anime/live.js";
 import * as prep from "../../lib/anime/prep.js";
+import { FILMS } from "../../lib/film/films.js";
 import { modeForTier } from "../../lib/quality/modes.js";
 import { classify } from "../../lib/world/quality.js";
 import { PLACES } from "../../lib/world/places.js";
@@ -61,7 +62,7 @@ prep.configure({
 // resident engine is spun and the player prepared when the seal is within the horizon. A failed prepare marks the place at once.
 const asked = new Map(); // place -> { done }
 registerEngineProvider({
-  jobs: () => PLACES.filter((p) => engineOwns(p.id)),
+  jobs: () => PLACES.filter((p) => engineOwns(p.id) && !FILMS[p.id]),
   critical: () => true,
   step(place) {
     const dock = engineOwns(place);
@@ -82,7 +83,7 @@ registerEngineProvider({
 export default function EngineCut() {
   const place = useUi((s) => s.cutscene);
   const failed = useUi((s) => Boolean(place && s.engineFail?.[place]));
-  const dock = place && !failed ? engineOwns(place) : null;
+  const dock = place && !failed && !FILMS[place] ? engineOwns(place) : null; // a film plays in components/film/FilmCut.jsx
   return dock ? <EngineRun key={place} place={place} dock={dock} /> : null;
 }
 

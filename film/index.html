@@ -1,0 +1,15 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>film</title>
+<style>html,body{margin:0;background:#000}canvas{display:block}</style>
+<canvas></canvas>
+<script type="module">
+  // ?dock=<id>&w=1920&h=1080&ss=2. scripts/film-bake.mjs drives window.frame(t).
+  import { Film } from "./film.js";
+  const q = new URLSearchParams(location.search);
+  const scene = await import(`./scenes/${q.get("dock")}.js`);
+  const F = new Film(document.querySelector("canvas"), +(q.get("w") ?? 1920), +(q.get("h") ?? 1080), +(q.get("ss") ?? 2));
+  await scene.load?.(F);
+  window.film = { dur: scene.dur, fps: scene.fps ?? 24, track: scene.track };
+  window.frame = (t) => { scene.draw(F, t); F.g.gl.finish(); };
+</script>
