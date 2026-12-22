@@ -7,6 +7,8 @@ const nextConfig = {
     return [
       { source: "/plates/f/:file", headers: cache("public, max-age=31536000, immutable") },
       { source: "/plates/m/:file", headers: cache("public, max-age=300, stale-while-revalidate=86400") },
+      { source: "/film/:file", headers: cache("public, max-age=3600") }, // baked again under the same name: its timings are in the code
+      { source: "/poster/:file", headers: cache("public, max-age=3600") },
       { source: "/org/:file", headers: cache("public, max-age=86400, stale-while-revalidate=604800") },
       { source: "/fonts/:file", headers: cache("public, max-age=86400, stale-while-revalidate=604800") },
       { source: "/icon.svg", headers: cache("public, max-age=86400, stale-while-revalidate=604800") },

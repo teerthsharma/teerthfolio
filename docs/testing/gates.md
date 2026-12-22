@@ -14,6 +14,7 @@ Source: `package.json` lines 6 to 15 (`scripts` block).
 |---|---|---|
 | `npm run lint` | `eslint components/world lib/world app` (`package.json` line 10) | `node_modules` installed |
 | `npm run check` | `node scripts/check-world.mjs` (`package.json` line 11) | Node with JSON import attributes (`scripts/check-world.mjs` line 8) |
+| `node scripts/check-film.mjs` | the same command, with the address of a served production build as its argument | Chrome, and `next start` on that build. It fails, stalls, replays and pauses a film |
 | `npm run shot` | `node scripts/shot.mjs` (`package.json` line 12) | dev or production server on port 3000 by default, real Chrome |
 | `npm run frame-audit` | `node scripts/frame-audit.mjs` (`package.json` line 13) | production server |
 | `npm run load` | `node scripts/cut-load.mjs` (`package.json` line 14) | production server and a named GPU adapter |

@@ -8,6 +8,7 @@ import { CREDIT_STYLE, FILMS } from "../../lib/film/films.js";
 import { PLACES, PLACE_BY_ID, SPAWN_PLAY } from "../../lib/world/places.js";
 import { getUi, live, setUi, useUi } from "../../lib/world/store";
 import { registerEngineProvider } from "../world/cutscene/prewarm.js";
+import { arrivalClock } from "../world/replay.js";
 
 const IN_S = 0.25;
 const START_MS = 8000; // no picture by then: the dock falls back to its live move
@@ -42,9 +43,9 @@ registerEngineProvider({
 
 export default function FilmCut() {
   const cut = useUi((s) => (s.cutscene && FILMS[s.cutscene] && !s.engineFail?.[s.cutscene] && engineOwns(s.cutscene) ? s.cutscene : null));
-  const [dock, setDock] = useState(null); // outlives the arrival by the credit
-  if (cut && cut !== dock) setDock(cut);
-  return dock ? <Run key={dock} dock={dock} done={() => setDock((d) => (d === dock ? null : d))} /> : null;
+  const [run, setRun] = useState(null); // outlives the arrival by the credit; a replay under that credit is a new run
+  if (cut && (cut !== run?.dock || live.arrival.start !== run.start)) setRun({ dock: cut, start: live.arrival.start });
+  return run ? <Run key={`${run.dock} ${run.start}`} dock={run.dock} done={() => setRun((r) => (r === run ? null : r))} /> : null;
 }
 
 function Run({ dock, done }) {
@@ -59,13 +60,14 @@ function Run({ dock, done }) {
       if (dead || t > 0) return;
       console.error(`[film ${dock}]`, e);
       release();
-      if (mine()) live.arrival.len = null;
+      dead = true; // the cleanup must not end the arrival: the live move plays it, from its start
+      if (mine()) Object.assign(live.arrival, { len: null, start: arrivalClock.t });
       setUi({ engineFail: { ...getUi().engineFail, [dock]: true } });
       done();
     };
     const guard = setTimeout(() => fail(new Error(`no picture after ${START_MS} ms`)), START_MS);
-    // a skip leaves the video's clock, so that a stalled picture cannot hold the visitor
-    const jump = () => { free = true; t = Math.max(t, film.home); if (!still) v.currentTime = t; };
+    // a skip leaves the video's clock, so that a stalled picture cannot hold the visitor; before the first picture it ends the arrival
+    const jump = () => { if (!raf) { if (mine()) live.arrival.len = 0; return; } free = true; t = Math.max(t, film.home); if (!still) v.currentTime = t; };
     const tick = (now) => {
       raf = requestAnimationFrame(tick);
       const dt = Math.min(0.1, (now - last) / 1000); last = now;
@@ -79,21 +81,25 @@ function Run({ dock, done }) {
       if (!over && t >= film.dur - 0.02) { over = true; release(); }
       if (t >= end) done();
     };
+    const play = () => v.play().then(() => { if (dead) return; clearTimeout(guard); cancelAnimationFrame(raf); last = performance.now(); raf = requestAnimationFrame(tick); }, (e) => { if (!dead && !document.hidden) (t > 0 ? jump : fail)(e); });
+    const shown = () => { if (!document.hidden && !dead && !over && !free && v.src && v.paused && !v.ended) play(); }; // a hidden tab pauses the video, or refuses its start
+    document.addEventListener("visibilitychange", shown);
     if (mine()) live.arrival.len = Infinity;
     live.engineSkip = jump;
     // half fetched at the arrival: give it 0.4 s, then stream
     Promise.race([srcs.get(dock) ?? source(dock), new Promise((r) => setTimeout(r, 400, source(dock)))]).then((url) => {
       if (dead) return;
       v.onerror = () => (t > 0 ? jump() : fail(v.error));
+      v.src = url;
+      if (!still) return void play();
       v.onloadeddata = () => {
         clearTimeout(guard);
         last = performance.now();
-        if (still) t = Math.max(0, film.home - 4); // one still and its credit, not the film's whole length
-        if (still) { v.currentTime = film.still; raf = requestAnimationFrame(tick); } else v.play().then(() => { raf = requestAnimationFrame(tick); }, fail);
+        t = Math.max(0, film.home - 4); // one still and its credit, not the film's whole length
+        v.currentTime = film.still; raf = requestAnimationFrame(tick);
       };
-      v.src = url;
     });
-    return () => { dead = true; clearTimeout(guard); cancelAnimationFrame(raf); overlay.dispose(); release(); v.removeAttribute("src"); v.load(); };
+    return () => { clearTimeout(guard); cancelAnimationFrame(raf); overlay.dispose(); document.removeEventListener("visibilitychange", shown); if (!dead) release(); dead = true; v.removeAttribute("src"); v.load(); };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [dock]);
   return (

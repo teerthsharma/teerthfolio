@@ -250,6 +250,8 @@ export default function Look() {
     if (display === undefined) return setUi({ gpu: gpuName(renderer), display: pinned() === null ? recallDisplay() : null });
     const pin = display === null ? pinned() : null;
     const fixed = pin ?? displayTier(display);
+    const { tierFrom: from } = getUi();
+    if (fixed === null && from && from !== "pin") return undefined; // back from a lost context: stay on the rung this visit settled on
     const kept = fixed === null ? recall(renderer) : null;
     setUi({ tier: fixed ?? kept ?? classify(renderer), tierFrom: fixed !== null ? "pin" : kept !== null ? "recall" : "guess", tierCap: TOP });
     if (fixed !== null) setSqueeze(1);
@@ -298,7 +300,7 @@ export default function Look() {
   // A climb is tried only with the headroom the next rung costs (climbCost).
   const step = (d) => ({ averages }) => {
     const { tier: now, tierCap } = getUi();
-    const next = judge({ tier: now, cap: tierCap, squeeze, lost: lost.current, cpuBound: cpuBound.current }, d, averages, performance.now());
+    const next = judge({ tier: now, cap: tierCap, squeeze, dpr: gl.getPixelRatio(), lost: lost.current, cpuBound: cpuBound.current }, d, averages, performance.now());
     lost.current = next.lost;
     cpuBound.current = next.cpuBound;
     setSqueeze(next.squeeze);
