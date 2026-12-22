@@ -9,12 +9,12 @@ const BONE = { lit: "#f4e3c4", dark: "#a88a7c" };
 // o: t, at [x, y of the hem, height], rim, glow (eyes), bow 0..1 (it gives way), split 0..1 (the mask breaks),
 // blow 0..1 (her light streams its cloth away to the right)
 export function claimant(P, o = {}) {
-  const { t = 0, at = [640, 700, 620], rim = "#ff8a4a", glow = 1, bow = 0, split = 0, blow = 0 } = o;
+  const { t = 0, at = [640, 700, 620], rim = "#ff8a4a", glow = 1, bow = 0, split = 0, blow = 0, arm = 0 } = o;
   const [x, y, h] = at, k = h / 700, ink = Math.max(1.2, 3.4 * Math.min(1.3, k));
   // local: hem at (0, 0), crown near (0, -700); bowing bends everything above the waist forward and down
   P.with((u, v) => { const w = Math.max(0, -v - 160) / 540, a = bow * 0.7 * w; // the cloth has its own slow cycle, strongest at the hem
     const low = Math.max(0, Math.min(1, (v + 540) / 420)), wave = Math.sin(t * (3 + 6 * blow) + v * 0.018 + u * 0.006);
-    const su = (10 + 30 * blow) * wave * low + 170 * blow * low ** 1.5, sv = -blow * 0.55 * Math.max(0, u + 60) * low + 12 * wave * low * Math.min(1, Math.abs(u) / 180);
+    const su = (26 + 30 * blow) * wave * low + 170 * blow * low ** 1.5, sv = -blow * 0.55 * Math.max(0, u + 60) * low + 24 * wave * low * Math.min(1, Math.abs(u) / 180);
     return [x + (u + su + Math.sin(a) * -v * 0.55) * k, y + (v * (1 - 0.22 * bow * w) + sv) * k, k]; }, () => {
     const hem = Array.from({ length: 13 }, (_, i) => { const u = 250 - i * (500 / 12); return [u + 12 * Math.sin(t * 3 + i), (i % 2 ? -56 - 30 * hash(i) : 6 * hash(i)), 1]; });
     const robe = [[-62, -520], [-118, -488], [-160, -400], [-150, -300], [-182, -170], [-262, -40, 1], ...hem.reverse(), [262, -40, 1], [182, -170], [150, -300], [160, -400], [118, -488], [62, -520]];
@@ -47,16 +47,15 @@ export function claimant(P, o = {}) {
       }
       P.line([q(m * 8, -522), q(m * 20, -518)], [0, 4 * k, 0], INK);
     }
-    // sleeves hanging from raised thin hands
+    // sleeves, each ending in a long-fingered gauntlet; arm 0..1 throws up the one towards her
     for (const m of [-1, 1]) {
-      const M = (q) => q.map(([u, v, c]) => [u * m + Math.sin(t * 2 + m) * 3, v, c]);
+      const up = m < 0 ? arm : 0, c = Math.cos(up * 1.5), n = Math.sin(up * 1.5);
+      const M = (q) => q.map(([u, v, corner]) => { const du = u - 112, dv = v + 450, w = Math.min(1, Math.max(0, du / 90)), U = du + (du * (c - 1) + dv * n) * w, V = dv + (-du * n + dv * (c - 1)) * w; return [(112 + U) * m + Math.sin(t * 2.6 + m) * 6 * w, V - 450, corner]; });
       const sl = M([[104, -478], [182, -440], [246, -380], [262, -392, 1], [268, -352], [238, -250], [224, -140, 1], [196, -222], [168, -150, 1], [150, -270], [112, -372]]);
       P.fill(sl, { ...s, col: ROBE.base, col2: ROBE.dark, grad: [150 * m, -440, 220 * m, -200], hard: 0.6, rimDir: [m, -0.4] });
       P.line(M([[126, -450], [190, -382], [212, -290], [222, -170]]), [0, 5 * k, 3 * k, 0], INK, { clip: sl });
-      for (const [dx, dy] of [[44, -56], [58, -34], [62, -8], [30, -66]]) {
-        const q = M([[252, -376], [256 + dx * 0.6, -382 + dy * 0.75], [252 + dx, -370 + dy * 0.8]]);
-        P.line(q, [15 * k, 9 * k, 0], INK); P.line(q, [10 * k, 5 * k, 0], BONE.dark);
-      }
+      P.fill(M([[238, -398, 1], [266, -412], [292, -420], [338, -446, 1], [306, -408], [352, -412, 1], [308, -390], [340, -366, 1], [296, -370], [280, -348], [300, -322, 1], [262, -340], [246, -358, 1]]), { col: "#b39a96", ink: INK, inkW: ink, shade: ROBE.lit, shadeW: 16 * k, rim, rimW: 5 * k, rimDir: [m, -0.6], wob: 0.3 });
+      P.line(M([[236, -404], [252, -380], [248, -352]]), [8 * k, 10 * k, 8 * k], "#b9813c");
     }
   });
 }

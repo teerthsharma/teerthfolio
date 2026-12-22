@@ -44,12 +44,13 @@ export function cuff(P, x, y, ang, k = 1) {
   P.line(q, [22 * k, 22 * k], INK); P.line(q, [15 * k, 15 * k], BRASS.base); P.line(q.slice(0, 3), [0, 6 * k, 0], BRASS.lit);
 }
 
-// the left hand of the sign: index curving over, thumb curving under, so the circle is the space between the two hands.
-// Wrist at (506, 572), on the outer side.
+// the left hand of the sign, seen from the front: one mitt arching over, one thumb under, a notch between them, so the two
+// hands frame a circle. The tips stop 4 px short of the middle and leave an ink gap where they meet. Wrist at (506, 572).
 export function cHand(P, o = {}) {
-  for (const [q, c] of [[[[520, 470], [526, 434], [552, 408], [584, 400], [594, 418], [566, 432], [548, 462], [538, 490]], [[544, 432], [560, 442]]], [[[494, 530], [486, 492], [500, 460], [524, 456], [530, 476], [522, 500], [524, 532]], [[498, 488], [520, 492]]]]) paw(P, q, [c], o);
-  paw(P, [[496, 552], [500, 508], [524, 466], [560, 436], [604, 420], [632, 426], [638, 444, 1], [628, 462], [600, 468], [582, 488], [571, 516], [568, 546], [573, 576], [588, 602], [608, 618], [630, 624], [638, 642, 1], [630, 662], [602, 672], [562, 660], [528, 636], [504, 604]],
-    [[[524, 488], [548, 480], [570, 496]], [[596, 426], [606, 444], [602, 466]], [[522, 570], [548, 590], [556, 624], [578, 644]], [[592, 612], [588, 640], [596, 664]], [[506, 540], [530, 532], [552, 540]]], o);
+  const at = ([r, d, c]) => [CX + r * Math.cos((d * Math.PI) / 180), 546 + r * Math.sin((d * Math.PI) / 180), c];
+  const out = [[150, 182], [147, 208], [142, 232], [136, 252], [122, 266], [104, 267.8, 1], [84, 267.3, 1], [78, 248], [78, 222], [82, 198], [122, 177, 1], [84, 158, 1], [78, 138], [78, 112], [84, 92.8, 1], [106, 92.2, 1], [126, 98], [138, 120], [148, 142], [156, 162]].map(at);
+  paw(P, out, [[[140, 214], [108, 222], [84, 218]], [[132, 238], [106, 248], [82, 244]], [[136, 156], [116, 164], [100, 176]], [[126, 108], [106, 104], [86, 112]]].map((q) => q.map(at)), o);
+  for (const q of [[[88, 262], [86, 236], [90, 206], [106, 190]], [[108, 172], [90, 150], [86, 122], [90, 98]]]) P.line(q.map(at), [0, 13, 9, 0], SKIN.dark, { clip: out });
 }
 
 // an open hand: thumb and three fingers. (x, y) is the wrist, fingers point up turned by ang; side -1 mirrors it
@@ -64,24 +65,23 @@ export function openHand(P, x, y, o = {}) {
 export function arm(P, [a, b, c], o = {}) {
   const k = o.k ?? 1, s = { ink: INK, inkW: 3, inkV: 0.6, tex: 0.3, rim: o.rim, rimW: 7, rimDir: o.rimDir ?? [-0.8, -0.6] };
   const m = (p, q, u) => [mix(p[0], q[0], u), mix(p[1], q[1], u)];
-  const fore = ribbon([m(b, c, -0.05), m(b, c, 0.45), c], [78 * k, 70 * k, 58 * k]);
-  const forearm = () => {
-  P.fill(fore, { ...s, col: IVORY.base, shade: IVORY.dark, shadeW: 24, light: [0, -1] });
-  for (let i = 0; i < 6; i++) { const u = 0.16 + i * 0.14, p = m(b, c, u), q = m(b, c, u + 0.11), nx = -(c[1] - b[1]), ny = c[0] - b[0], l = Math.hypot(nx, ny) || 1; P.line([[p[0] + (nx / l) * 50 * k, p[1] + (ny / l) * 50 * k], m(p, q, 0.5), [q[0] - (nx / l) * 50 * k, q[1] - (ny / l) * 50 * k]], [2.4, 3, 2.4], IVORY.dark, { clip: fore }); }
-  };
-  if (!o.front) forearm();
-  // narrow at the shoulder, belled at the elbow, lined in the mantle's teal
-  const sleeve = ribbon([m(a, b, -0.03), m(a, b, 0.18), m(a, b, 0.47), m(a, b, 0.76), m(a, b, 1.0)], [50 * k, 90 * k, 92 * k, 102 * k, 108 * k]);
+  // a point beside the line p to q, on the side that hangs
+  const bow = (p, q, u, h) => { const dx = q[0] - p[0], dy = q[1] - p[1], l = Math.hypot(dx, dy) || 1, g = dx < 0 ? -1 : 1, x = m(p, q, u); return [x[0] - (dy / l) * h * g, x[1] + (dx / l) * h * g]; };
+  const mid = bow(b, c, 0.4, 16 * k);
+  const fore = ribbon([m(b, c, -0.08), mid, c], [84 * k, 62 * k, 40 * k]);
+  P.fill(fore, { ...s, col: IVORY.base, shade: IVORY.dark, shadeW: 20, light: [0, -1] });
+  for (let i = 0; i < 5; i++) { const u = 0.3 + i * 0.13, p = m(b, c, u), q = m(b, c, u + 0.1), nx = -(c[1] - b[1]), ny = c[0] - b[0], l = Math.hypot(nx, ny) || 1; P.line([[p[0] + (nx / l) * 46 * k, p[1] + (ny / l) * 46 * k + 8], [m(p, q, 0.5)[0], m(p, q, 0.5)[1] + 8], [q[0] - (nx / l) * 46 * k, q[1] - (ny / l) * 46 * k + 8]], [2.4, 3, 2.4], IVORY.dark, { clip: fore }); }
+  // the sleeve hangs from the shoulder in a bend and opens into a bell that swallows the elbow
+  const e = bow(a, b, 0.55, 40 * k), lip = m(b, c, 0.2);
+  const sleeve = ribbon([m(a, b, -0.03), e, m(e, b, 0.7), b, lip], [52 * k, 82 * k, 70 * k, 98 * k, 112 * k]);
   P.fill(sleeve, { ...s, col: ROBE.lit, col2: ROBE.base, grad: [...a, ...b], shade: ROBE.dark, shadeW: 30 * k });
-  P.line([m(a, b, 0.12), m(a, b, 0.58), m(a, b, 0.96)], [0, 13 * k, 0], ROBE.deep, { clip: sleeve });
-  P.line([m(a, b, 0.34), m(a, b, 0.66), m(a, b, 0.84)].map(([x, y]) => [x + 24 * k, y + 6 * k]), [0, 7 * k, 0], INK, { clip: sleeve });
-  P.line([m(a, b, 0.08), m(a, b, 0.45), m(a, b, 0.82)].map(([x, y]) => [x - 24 * k, y - 8 * k]), [0, 7 * k, 0], "#4d6a5c", { clip: sleeve });
-  const n = Math.atan2(b[1] - a[1], b[0] - a[0]) + 1.571, l = m(a, b, 0.9);
-  P.line([[l[0] - 70 * k * Math.cos(n), l[1] - 70 * k * Math.sin(n)], [l[0] + 70 * k * Math.cos(n), l[1] + 70 * k * Math.sin(n)]], [22 * k, 22 * k], COAT.base, { clip: sleeve });
-  const d = Math.atan2(b[1] - a[1], b[0] - a[0]) + 1.571, e = m(a, b, 1.03), band = (w, col, ow) => P.line([[e[0] - 53 * k * Math.cos(d), e[1] - 53 * k * Math.sin(d)], [e[0] + (b[0] - a[0]) * 0.04, e[1] + (b[1] - a[1]) * 0.04], [e[0] + 53 * k * Math.cos(d), e[1] + 53 * k * Math.sin(d)]], [w * k, w * k * ow], col);
-  if (o.front) forearm();
-  else { band(22, INK, 1); band(17, IVORY.lit, 1); }
-  hoop(P, c[0], c[1], 27 * k, 16 * k, 8 * k);
+  P.line([m(a, b, 0.16), bow(a, b, 0.55, 50 * k), m(e, b, 0.8)], [0, 13 * k, 0], ROBE.deep, { clip: sleeve });
+  P.line([bow(a, b, 0.3, 4 * k), bow(a, b, 0.6, 18 * k), bow(a, b, 0.86, -6 * k)], [0, 7 * k, 0], "#4d6a5c", { clip: sleeve });
+  for (const [u, v] of [[0.6, 0.86], [0.72, 1]]) P.line([bow(a, b, u, -30 * k), bow(a, b, (u + v) / 2, 16 * k), bow(a, b, v, -10 * k)], [0, 5 * k, 0], INK, { clip: sleeve });
+  const d = Math.atan2(c[1] - b[1], c[0] - b[0]) + 1.571;
+  const band = (w, col) => P.line([[lip[0] - 56 * k * Math.cos(d), lip[1] - 56 * k * Math.sin(d)], [lip[0] + (c[0] - b[0]) * 0.07, lip[1] + (c[1] - b[1]) * 0.07], [lip[0] + 56 * k * Math.cos(d), lip[1] + 56 * k * Math.sin(d)]], [w * k, w * k, w * k], col);
+  band(22, INK); band(17, COAT.base); P.line([[lip[0] - 46 * k * Math.cos(d), lip[1] - 46 * k * Math.sin(d)], [lip[0] + (c[0] - b[0]) * 0.07, lip[1] + (c[1] - b[1]) * 0.07]], [0, 7 * k, 0], COAT.lit);
+  hoop(P, c[0], c[1], 22 * k, 13 * k, 7 * k);
 }
 
 export function fist(P, [x, y], o = {}) {
@@ -113,7 +113,7 @@ export function sign(P, o = {}) {
     // the shoulder stays on the body while the hand travels
     P.with((x, y) => [side < 0 ? x : 2 * CX - x, y], () => {
       const rim = side < 0 ? o.rim : "#ffa45a";
-      arm(P, [[446 + apart, 452 - apart * 0.2], [318 + apart * 0.45, 646 - apart * 0.2], [506, 576]], { rim, rimDir: [-0.8, -0.6], k: 0.9, front: true });
+      arm(P, [[446 + apart, 452 - apart * 0.2], [296 + apart * 0.45, 708 - apart * 0.2], [506, 576]], { rim, rimDir: [-0.8, -0.6], k: 0.9, front: true });
       cHand(P, { ...o, rim });
       cuff(P, 508, 572, 0.95, 0.95);
     });
@@ -123,16 +123,4 @@ export function sign(P, o = {}) {
   P.line(circle(62), [6, 6], [1.5, 2.4, 2.2], { wob: 0 });
   P.line(circle(44), [2.4, 2.4], [2.4, 1.6, 0.45], { wob: 0 });
   for (let i = 0; i < 12; i++) if (i / 12 < close) { const a = (i / 12) * 6.283 - t * 1.4; glyph(P, CX + 53 * Math.cos(a), 546 + 53 * Math.sin(a), 13, a + 1.571, i * 3, [1.8, 2.4, 2.2], 1.8); }
-}
-
-// the two hands of the clap. u 1: far apart, each gripping its half of the ring from outside; u 0: palm to palm
-export function clapHands(P, o = {}) {
-  const u = o.u ?? 0;
-  for (const side of [1, -1]) {
-    const rim = side > 0 ? o.rim : "#ffa45a", X = (x) => (side > 0 ? x : 2 * CX - x);
-    const x = mix(584, 132, u), y = mix(650, 520, u), ang = mix(0.16, 0.95, u) * side;
-    arm(P, [[X(452), 452], [X(x - mix(150, 46, u)), y + mix(70, 160, u)], [X(x), y]], { rim, rimDir: [-0.8 * side, -0.6], front: true });
-    openHand(P, X(x), y - 4, { ang, k: 1.3, side, rim, inkW: 4 });
-    cuff(P, X(x), y, ang, 1.1);
-  }
 }

@@ -15,16 +15,17 @@ function bolt(P, x0, y0, x1, y1, w, seed, o = {}) {
   P.line(q, [w * 0.6, w * 0.4, 0], "#fffbe6", { ...o, wob: 0 });
 }
 
+// bare: the cloud alone, its glass gone; halo: false where the glow is painted apart
 // x, y, r: the sphere. mood "sleep" | "laugh" | "glare" | "shock". laugh: 0..1 how wide, shaking with t. crack: the 21 cuts
 export function stormSphere(P, o = {}) {
-  const { x = 640, y = 330, r = 220, t = 0, mood = "sleep", laugh = 1, crack = 0 } = o;
+  const { x = 640, y = 330, r = 220, t = 0, mood = "sleep", laugh = 1, crack = 0, halo = true, bare = false } = o;
   const beat = Math.floor(t * 8), shake = mood === "laugh" ? Math.sin(t * 26) * r * 0.018 : Math.sin(t * 1.7) * r * 0.012;
   const k = r / 220, ink = (w) => Math.max(1.2, w * Math.sqrt(k));
-  P.fill(ring(x, y, r * 1.4, r * 1.4, 24), { col: mood === "sleep" ? "#8a5ae0" : "#ffb040", a1: 0.4, add: 0.7, soft: r * 0.4, wob: 0, step: 14 });
-  const glass = ring(x, y, r, r, 36), C = { clip: glass };
-  P.fill(glass, { col: "#1d0f3e", col2: "#7a3f9c", grad: [x, y - r, x, y + r], ink: INK, inkW: ink(5), step: 8 });
-  P.fill(puffs(x + shake, y + r * 0.62, r * 0.95, r * 0.34, 11, 0.13, t * 0.12), { ...C, col: "#3a2470", ink: INK, inkW: ink(2.4), step: 7 });
-  for (let i = 0; i < 3; i++) if (mood !== "sleep" || (beat + i) % 5 === 0) { const a = hash(beat * 3 + i) * 6.283; bolt(P, x + Math.cos(a) * r * 0.5, y + Math.sin(a) * r * 0.45, x + Math.cos(a + 0.3) * r * 1.02, y + Math.sin(a + 0.3) * r * 1.02, 6 * k, beat * 7 + i * 31, C); }
+  if (halo && !bare) P.fill(ring(x, y, r * 1.4, r * 1.4, 24), { col: mood === "sleep" ? "#8a5ae0" : "#ffb040", a1: 0.4, add: 0.7, soft: r * 0.4, wob: 0, step: 14 });
+  const glass = ring(x, y, r, r, 36), C = bare ? {} : { clip: glass };
+  if (!bare) P.fill(glass, { col: "#1d0f3e", col2: "#7a3f9c", grad: [x, y - r, x, y + r], ink: INK, inkW: ink(5), step: 8 });
+  if (!bare) P.fill(puffs(x + shake, y + r * 0.62, r * 0.95, r * 0.34, 11, 0.13, t * 0.12), { ...C, col: "#3a2470", ink: INK, inkW: ink(2.4), step: 7 });
+  for (let i = 0; i < 3; i++) if (!bare && mood !== "sleep" || (beat + i) % 5 === 0) { const a = hash(beat * 3 + i) * 6.283; bolt(P, x + Math.cos(a) * r * 0.5, y + Math.sin(a) * r * 0.45, x + Math.cos(a + 0.3) * r * 1.02, y + Math.sin(a + 0.3) * r * 1.02, 6 * k, beat * 7 + i * 31, C); }
   // struck, it flinches up and away from the hero
   const X = x + shake + (mood === "shock" ? r * 0.08 : 0), Y = y + shake * 0.6 + r * (mood === "shock" ? -0.04 : 0.02);
   const head = puffs(X, Y, r * 0.66, r * 0.56, 12, 0.16, -0.26 + 0.05 * Math.sin(t));
@@ -65,27 +66,28 @@ export function stormSphere(P, o = {}) {
     P.fill(ring(X, Y + r * (0.17 + 0.3 * open), r * 0.16, r * 0.08 * open + 1, 10), { clip: m, col: "#ff6f9e" });
   }
   // the glass over everything
-  P.fill(glass, { col: "#9ff5d4", a1: 0.09, step: 8 });
+  if (!bare) P.fill(glass, { col: "#9ff5d4", a1: 0.09, step: 8 });
   const arc = (a0, a1, R) => Array.from({ length: 9 }, (_, i) => { const a = a0 + ((a1 - a0) * i) / 8; return [x + Math.cos(a) * R, y + Math.sin(a) * R]; });
+  if (!bare) {
   P.line(arc(3.35, 4.55, r * 0.86), [0, 16 * k, 0], "#ffffff", { a1: 0.9 });
   P.line(arc(4.66, 4.9, r * 0.86), [9 * k, 7 * k], "#ffffff", { a1: 0.9 });
   P.line(arc(0.25, 1.45, r * 0.9), [0, 9 * k, 0], "#ff9ac0", { a1: 0.85 });
   P.line(arc(1.7, 2.7, r * 0.93), [0, 5 * k, 0], "#b8ffe4", { a1: 0.8 });
-  // twenty-one cuts, evenly spaced, one for each ray
-  if (crack > 0) {
-    const tips = [];
-    const few = r < 90;
-    for (let i = 0; i < 21; i += few ? 3 : 1) {
-      const a = 3.14159 + (i / 20) * 3.14159, at = (d, da) => [x + Math.cos(a + da) * r * d, y + Math.sin(a + da) * r * d, 1];
-      const deep = 0.62 - 0.4 * hash(i + 5), j = (k) => (hash(i * 7 + k) - 0.5) * 0.22;
-      const q = [at(1.01, 0), at(0.84, j(1) * (few ? 3 : 1)), at((0.84 + deep) / 2, j(2) * (few ? 3 : 1)), at(few ? 0.1 : deep, j(3))];
-      P.line(q, [ink(10), ink(6), 0], INK, { wob: 0 });
-      P.line(q, [ink(5), ink(3), 0], "#fffdf2", { wob: 0 });
-      if (i % 3 === 1) P.line([q[1], at(0.7, j(1) + 0.16), at(0.56, j(1) + 0.19)], [ink(3), ink(2), 0], "#fffdf2", { wob: 0 });
-      tips.push(q[1]);
-    }
-    for (let i = 0; i < tips.length - 1; i++) if (i % 4 !== 3) P.line([tips[i], tips[i + 1]], [ink(2.6), ink(2.6)], "#e9fff8", { wob: 0 });
   }
+  // a few jagged cracks, running in from where the rays went through
+  if (crack > 0) for (const [n, i] of [2, 7, 12, 18].entries()) {
+    const a = 3.5016 + (i / 20) * 2.4216, turn = (hash(i + 5) - 0.5) * 0.9, len = r * (0.45 + 0.6 * hash(n + 17));
+    const q = [[x + Math.cos(a) * r * 0.99, y + Math.sin(a) * r * 0.99, 1]];
+    for (let j = 1; j <= 5; j++) { const [px, py] = q[j - 1], th = a + 3.14159 + turn + (j % 2 ? 1 : -1) * (0.3 + 0.7 * hash(i * 9 + j)); q.push([px + (Math.cos(th) * len) / 5, py + (Math.sin(th) * len) / 5, 1]); }
+    const branch = (j, s, l) => { const [px, py] = q[j], th = a + 3.14159 + turn + s; return [q[j], [px + Math.cos(th) * len * l * 0.5, py + Math.sin(th) * len * l * 0.5, 1], [px + Math.cos(th + s * 0.6) * len * l, py + Math.sin(th + s * 0.6) * len * l, 1]]; };
+    for (const [line, w] of [[q, 1], [branch(2, n % 2 ? 1.1 : -1.1, 0.34), 0.6], [branch(3, n % 2 ? -0.9 : 0.9, 0.22), 0.5]]) {
+      P.line(line, [ink(11 * w), ink(7 * w), 0], INK, { wob: 0 });
+      P.line(line, [ink(6 * w), ink(3.5 * w), 0], "#fffdf2", { wob: 0 });
+    }
+    const [ex, ey] = q[0];
+    P.fill([[ex - 11 * k, ey, 1], [ex - 2 * k, ey - 3 * k], [ex, ey - 13 * k, 1], [ex + 3 * k, ey - 2 * k], [ex + 12 * k, ey + 2 * k, 1], [ex + 2 * k, ey + 3 * k], [ex, ey + 14 * k, 1], [ex - 3 * k, ey + 3 * k]], { col: "#fffdf2" });
+  }
+  if (bare) return;
   // the seal that holds it: a gold girdle and its knot
   const girdle = Array.from({ length: 11 }, (_, i) => { const u = i / 5 - 1; return [x + u * r * 0.995, y + r * (0.5 + 0.26 * Math.sqrt(Math.max(0, 1 - u * u))) - r * 0.12]; });
   P.line(girdle, [ink(14), ink(22), ink(14)], INK); P.line(girdle, [ink(9), ink(16), ink(9)], "#f2b646"); P.line(girdle.map(([a, b]) => [a, b - 4 * k]), [0, ink(4), 0], "#ffecad");

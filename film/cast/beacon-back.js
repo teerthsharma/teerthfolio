@@ -31,13 +31,13 @@ export function back(P, { t = 0 } = {}) {
     P.line(m([[560, 420], [430, 460], [340, 560]]), [0, 8, 0], INK, { clip: yoke });
   }
   // the hat from behind: round crown, the long brim down over the collar
-  const brim = both([[640, 228], [540, 244], [504, 300], [458, 380], [396, 436, 1], [470, 450], [560, 432], [640, 446]]);
+  const brim = both([[640, 232], [530, 246], [480, 310], [410, 390], [290, 458, 1], [370, 490], [500, 486], [640, 516]]);
   P.fill(brim, { col: "#b88400", ink: INK, inkW: 8, shade: "#6a4400", shadeW: 40, rim: "#ffe08a", rimW: 12, rimDir: [0.9, -0.45] });
-  const crown = both([[640, 118], [562, 132], [514, 192], [504, 290], [640, 306]]);
+  const crown = both([[640, 116], [556, 130], [506, 196], [502, 292], [640, 316]]);
   P.fill(crown, { col: "#c99200", ink: INK, inkW: 8, shade: "#7a5000", shadeW: 44, rim: "#ffe08a", rimW: 12, rimDir: [0.9, -0.45] });
   P.line([[640, 122], [632, 210], [640, 300]], [3, 6, 3], "#5c3a00");
   P.line([[506, 288], [640, 314], [774, 288]], [9, 9, 9], INK);
-  // hat band and button
-  P.fill([[508, 250], [640, 272], [772, 250], [776, 288], [640, 312], [504, 288]], { clip: crown, col: NAVY.base, ink: INK, inkW: 6 });
-  P.fill([[616, 118], [640, 98], [664, 118], [640, 134]], { col: "#c99200", ink: INK, inkW: 6 });
+  // stitched rows round the long back brim, and its lit lip
+  for (const d of [0, 26]) P.line(both([[640, 470 - d], [500, 446 - d], [390 + d, 460 - d * 0.9]]).sort((p, q) => p[0] - q[0]), [1, 5, 1], "#5c3a00", { clip: brim });
+  P.line([[312, 462], [480, 478], [640, 500], [800, 478], [968, 462]], [2, 9, 10, 9, 2], "#ffd860", { clip: brim });
 }

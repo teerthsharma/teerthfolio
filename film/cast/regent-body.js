@@ -107,11 +107,10 @@ const SKIRT = [[436, 790, 1], [844, 790, 1], [944, 836], [1010, 900], [992, 970]
 const TABARD = [[560, 778, 1], [720, 778, 1], [736, 900], [752, 1060], [774, 1190, 1], [706, 1170], [640, 1252, 1], [574, 1170], [506, 1190, 1], [528, 1060], [544, 900]];
 export function legs(P, o = {}) {
   const { t = 0, rim = RIM } = o;
-  for (const m of [-1, 1]) { // the flippers below the hem
-    const q = [[-190, 1176], [-96, 1180], [-70, 1232], [-90, 1264, 1], [-130, 1248], [-158, 1274, 1], [-192, 1250], [-232, 1268, 1], [-238, 1232]].map(([x, y, c]) => [640 + m * x, y, c]);
-    P.fill(q, { col: "#5c4f58", col2: "#241a22", grad: [640, 1200, 640, 1262], ink: INK, inkW: 6, rim, rimW: 6, rimDir: [-0.6, -0.8] });
-    for (const x of [-196, -154, -116]) P.line([[640 + m * x, 1208], [640 + m * (x + 4), 1256]], [0, 5, 0], INK, { clip: q });
-  }
+  // one tail fluke curled out from under the hem
+  const fluke = [[780, 1190], [870, 1198], [932, 1232], [996, 1214, 1], [972, 1256], [926, 1268], [884, 1262, 1], [884, 1290, 1], [842, 1268], [792, 1236]];
+  P.fill(fluke, { col: "#5c4f58", col2: "#241a22", grad: [870, 1200, 870, 1280], ink: INK, inkW: 6, rim, rimW: 6, rimDir: [-0.4, -0.9] });
+  P.line([[830, 1232], [884, 1250], [950, 1240]], [0, 5, 0], INK, { clip: fluke });
   const C = { clip: SKIRT };
   P.fill(SKIRT, { col: ROBE.base, col2: ROBE.dark, grad: [420, 880, 640, 1160], hard: 0.5, ink: INK, inkW: 7, tex: 0.35, rim, rimW: 13, rimDir: [-0.75, -0.65] });
   for (const m of [-1, 1]) {

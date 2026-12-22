@@ -2,7 +2,7 @@
 // eyes, a vermilion scarf and sash, rope-wrapped hands, one bronze scale on the shoulder. The head is in skerry-head.js.
 import { CX, flip, hash, turn } from "./seal-head.js";
 import { fist, hatch, local, oval, palm, rope, segment, solve } from "./skerry-parts.js";
-import { EXPRESSIONS, HAIR, INK, RED, flyaways, hairBack, hairFront, head } from "./skerry-head.js";
+import { EXPRESSIONS, HAIR, INK, RED, flyaways, hairBack, hairFront, hairNape, head } from "./skerry-head.js";
 export { EXPRESSIONS, HAIR, RED, fist, palm, rope, head, hairBack, hairFront, flyaways, turn };
 
 export const SKIN = { skin: "#8b848a", shade: "#5c5066", deep: "#3d3149" };
@@ -132,9 +132,10 @@ const POSES = {
   // walking in: hands low and loose
   idle: [[[476, 466], [424, 590], [424, 694], { x: 424, y: 742, s: 0.42, ang: 3.14 }], [[476, 466], [424, 590], [424, 694], { x: 424, y: 742, s: 0.42, ang: 3.14 }]],
   // the count: the lead hand open to read the blow, the other fist chambered
-  guard: [[[476, 466], [332, 540], [388, 500], { x: 390, y: 426, s: 0.74, ang: -0.12, open: true }], [[476, 466], [390, 596], [446, 664], { x: 468, y: 650, s: 0.55, ang: 1.25 }]],
+  guard: [[[476, 466], [332, 540], [388, 500], { x: 398, y: 450, s: 0.72, ang: -0.12 }], [[476, 466], [390, 596], [446, 664], { x: 468, y: 650, s: 0.55, ang: 1.25 }]],
   // the count complete: both fists clenched low, chest open
   power: [[[476, 466], [352, 556], [362, 650], { x: 362, y: 706, s: 0.8, ang: 2.95 }], [[476, 466], [352, 556], [362, 650], { x: 362, y: 706, s: 0.8, ang: 2.95 }]],
+  victory: [[[476, 466], [424, 590], [424, 694], { x: 424, y: 742, s: 0.42, ang: 3.14 }], [[476, 466], [290, 420], [262, 262], { x: 258, y: 190, s: 0.66, ang: -0.1 }]],
   // the one counter, straight down the lens
   counter: [[[476, 466], [356, 530], [420, 640], { x: 446, y: 640, s: 0.52, ang: 1.9 }], [[478, 470], [372, 626], [480, 650], { x: 552, y: 596, s: 1.45, ang: 0.8 }]],
   strike: [[[476, 466], [380, 590], [470, 620], { x: 500, y: 610, s: 0.6, ang: 1.6 }], [[500, 470], [330, 372], [190, 282], { x: 130, y: 240, s: 1.1, ang: -0.94 }]],
@@ -153,14 +154,16 @@ function inTrunk({ x, y, s, lean = 0 }, [X, Y]) {
 // the arm thrown toward the lens, in sheet px: a round shoulder, the elbow, a forearm that flares into the fist (s wide)
 export function throwArm(P, sh, el, wr, s, w = 1, rim = "#ffd36a", look = { ...SKIN, cord: true }) {
   const style = { col: look.skin, shade: look.shade, shadeW: 36 * w, ink: INK, inkW: 4.6, tex: 0.25, rim, rimW: 9 };
-  segment(P, sh, el, [118 * w, 132 * w, 88 * w], style);
+  segment(P, sh, el, look.away ? [112 * w, 108 * w, 86 * w] : [118 * w, 132 * w, 88 * w], style);
   P.fill(oval(sh[0], sh[1], 54 * w, 52 * w), { col: look.skin, wob: 0 });
   P.line([[sh[0] - 46 * w, sh[1] + 12 * w], [sh[0] - 8 * w, sh[1] + 34 * w], [sh[0] + 40 * w, sh[1] + 10 * w]], [0, 6 * w, 0], INK);
-  segment(P, el, wr, [92 * w, 82 * w + 52 * s, 128 * s], style);
+  segment(P, el, wr, look.away ? [88 * w, 80 * w, 30 * w + 40 * s] : [92 * w, 82 * w + 52 * s, 128 * s], style);
+  // the thin arm is one limb: the elbow's two outlines are covered
+  if (look.away) P.fill(oval(el[0], el[1], 39 * w, 39 * w), { col: look.skin, wob: 0 });
   const dx = wr[0] - el[0], dy = wr[1] - el[1], L = Math.hypot(dx, dy) || 1;
   if (!look.cord) return void segment(P, [el[0] + dx * 0.68, el[1] + dy * 0.68], [el[0] + dx * 0.95, el[1] + dy * 0.95], [62 * w + 70 * s, 62 * w + 80 * s, 64 * w + 84 * s], { ...style, col: "#b27a2e", shade: "#62391a" });
   for (const u of [0.66, 0.78, 0.9]) {
-    const half = (43 * w + 26 * s) * (1 - u) * 1.2 + 62 * s * u, at = (a, k) => [el[0] + dx * a - (dy / L) * k, el[1] + dy * a + (dx / L) * k];
+    const half = look.away ? (44 * w) * (1 - u) + (15 * w + 20 * s) * u + 4 : (43 * w + 26 * s) * (1 - u) * 1.2 + 62 * s * u, at = (a, k) => [el[0] + dx * a - (dy / L) * k, el[1] + dy * a + (dx / L) * k];
     rope(P, [at(u - 0.05, -half), at(u + 0.03, 0), at(u - 0.02, half)], Math.min(30, 13 * s), { rim });
   }
 }
@@ -245,21 +248,26 @@ export function back(P, o = {}) {
       }
       p.with(mirror, () => pauldron(p, rim));
       p.with(seat, () => nape(p, t, wind, rim));
-      p.with((px, py) => [px, py + 46], () => collar(p, rim));
+      // the scarf from behind: round the neck, knotted, and streaming off the other way
+      p.with(mirror, () => p.with((px, py) => [px, py + 30], () => scarf(p, t, wind, rim)));
+      const band = [[524, 372, 1], [640, 398], [756, 372, 1], [750, 426], [640, 452], [530, 426]];
+      p.fill(band, { col: RED.base, shade: RED.dark, shadeW: 22, light: [0, -1], ink: INK, inkW: 3.4, tex: 0.35, rim, rimW: 6 });
+      p.line([[532, 404], [640, 428], [748, 404]], [2, 4, 2], INK, { clip: band, a1: 0.8 });
+      p.fill(oval(566, 420, 38, 32), { col: RED.lit, shade: RED.dark, shadeW: 18, ink: INK, inkW: 3 });
+      p.line([[544, 408], [566, 424], [590, 414]], [0, 4, 0], INK);
     });
   });
 }
 
-// the back of the seal's head: a round grey crown, cheeks wider than the hair, whiskers past them, a topknot
+// the back of the seal's head: a round grey crown, cheeks wider than the hair, whiskers past them
 function nape(P, t, wind, rim) {
   const skull = [[640, 112], [726, 126], [780, 178], [794, 236], [782, 270, 1], [826, 300], [832, 346], [796, 386], [710, 404], [640, 408], [570, 404], [484, 386], [448, 346], [454, 300], [498, 270, 1], [486, 236], [500, 178], [554, 126]];
   P.fill(skull, { col: SKIN.skin, col2: SKIN.shade, grad: [640, 240, 640, 390], hard: 0.6, jag: 18, ink: INK, inkW: 4, tex: 0.35, rim, rimW: 12 });
   const c = { clip: skull };
   P.fill([[440, 344, 1], [520, 382], [640, 390], [760, 382], [840, 344, 1], [840, 430, 1], [440, 430, 1]], { ...c, col: CREAM, ink: INK, inkW: 2.4 });
   for (const m of [(q) => q, flip]) {
-    P.line(m([[512, 186], [500, 204], [502, 222], [512, 232]]), [0, 6, 4, 0], INK, c);
     for (const [i, a] of [322, 342, 362].entries()) {
-      const w = 3 * Math.sin(t * 5 + i), q = m([[478, a], [444, a - 8 + i * 6 + w], [418, a - 2 + i * 14 + w * 2]]);
+      const w = 3 * Math.sin(t * 5 + i), q = m([[504, a], [458, a - 8 + i * 6 + w], [424, a - 2 + i * 14 + w * 2]]);
       P.line(q, [9, 7, 0], INK, {});
       P.line(q, [5, 3.6, 0], "#fff4e8", {});
     }
@@ -269,14 +277,5 @@ function nape(P, t, wind, rim) {
   P.line([[560, 376], [640, 388], [720, 376]], [0, 4, 0], INK, c);
   // the fold where each full cheek meets the skull
   for (const m of [(q) => q, flip]) P.line(m([[516, 270], [478, 310], [474, 352], [500, 376]]), [0, 6, 4, 0], INK, c);
-  // the topknot: a short tail off the tie, thrown by the wind
-  const w = (i) => 10 * wind * Math.sin(t * 5 + i);
-  const lock = [[616, 90], [628, 44], [668, 18, 1], [724, 14 + w(1) * 0.5], [782, 44 + w(2)], [806, 100 + w(3), 1], [764, 76 + w(2)], [748, 112 + w(3), 1], [718, 66 + w(1)], [666, 72], [662, 100]];
-  P.fill(lock, { col: HAIR.base, col2: HAIR.dark, grad: [640, 40, 640, 110], hard: 0.9, jag: 20, ink: INK, inkW: 3.4, rim, rimW: 7 });
-  for (const q of [[[636, 80], [680, 34], [744, 44 + w(1)], [790, 90 + w(3)]], [[646, 80], [686, 52], [728, 62 + w(1)], [746, 100 + w(3)]]]) P.line(q, [0, 5, 3, 0], HAIR.lit, { clip: lock });
-  P.fill([[610, 86, 1], [670, 86, 1], [666, 122, 1], [614, 122, 1]], { col: HAIR.dark, ink: INK, inkW: 3 });
-  for (const [i, v] of [88, 100, 112].entries()) { const q = [[608, v + 4], [640, v - 4 + i], [672, v + 3]]; P.line(q, [15, 17, 15], INK, {}); P.line(q, [10, 12, 10], i === 1 ? RED.lit : RED.base, {}); }
+  hairNape(P, { t, wind, rim });
 }
-
-// the whole figure as one outline (front, arms low), for the change
-export const FIGURE = [[640, 150], [722, 160], [778, 214], [796, 300], [826, 380], [808, 452], [836, 500], [884, 570], [900, 680], [904, 790], [888, 852], [846, 850], [826, 760], [836, 680], [818, 640], [826, 720], [806, 800], [766, 852], [778, 940], [800, 1010], [834, 1050], [936, 1076], [968, 1100], [880, 1106], [810, 1100], [760, 1096], [740, 1040], [690, 940], [640, 900], [590, 940], [540, 1040], [520, 1096], [470, 1100], [400, 1106], [312, 1100], [344, 1076], [446, 1050], [480, 1010], [502, 940], [514, 852], [474, 800], [454, 720], [462, 640], [444, 680], [454, 760], [434, 850], [392, 852], [376, 790], [380, 680], [396, 570], [444, 500], [472, 452], [454, 380], [484, 300], [502, 214], [558, 160]];

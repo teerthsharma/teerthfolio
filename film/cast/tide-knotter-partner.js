@@ -42,27 +42,21 @@ export const partnerHead = (P, o = {}) => head(P, { pal: PARTNER, ...o, hair: HA
 // same options as the Knotter's figure()
 export const partner = (P, o = {}) => figure(P, { pal: PARTNER, expr: "calm", ...o, hair: HAIR });
 
-// the two hands joined, side on: each comes from its own wrist, fingers wrapped under and behind the other's, thumbs crossed
-// flat on top. a, b: the two wrists, the keeper's first
+// the two hands joined, side on: two mittens locked like the halves of a knot, hers reaching over the top, the other's under,
+// thumbs crossed above. a, b: the two wrists, the keeper's first
 export function clasp(P, a, b, k = 1) {
-  const reach = Math.atan2(b[1] - a[1], b[0] - a[0]), half = Math.hypot(b[0] - a[0], b[1] - a[1]) / 2;
-  // a rosier fur for the other one's hand, so whose is whose stays clear
-  const hands = [[a, reach, 1, PAL], [b, reach + 3.1416, -1, { ...PARTNER, skin: { base: "#f4cfd0", dark: "#bd86b4" } }]].map(([[x, y], ang, s, pal]) => {
-    const c = Math.cos(ang), n = Math.sin(ang), m = (q) => q.map(([u, v, w]) => { const U = u > 0 ? (u * half) / 56 : u; return [x + U * c - v * s * k * n, y + U * n + v * s * k * c, w]; });
-    return { m, pal };
-  });
-  const skin = (pal) => ({ col: pal.skin.base, ink: INK, inkW: 3.4, shade: pal.skin.dark, shadeW: 14 });
-  const palm = ({ m, pal }) => P.fill(m([[-8, -22], [22, -31], [56, -30], [78, -15], [80, 9], [66, 28], [36, 33], [8, 28], [-8, 22]]), skin(pal));
-  // three finger backs lying across the other hand, longest in the middle, tips blue as the pup's flippers are
-  const fingers = ({ m, pal }) => [[-6, 80], [9, 90], [23, 82]].forEach(([v, end]) => {
-    const q = m([[42, v - 8], [end - 6, v - 8], [end + 5, v], [end - 6, v + 8], [42, v + 7]]);
-    P.fill(q, skin(pal));
-    P.fill(m([[end - 9, v - 12], [end + 12, v - 12], [end + 12, v + 12], [end - 9, v + 12]]), { clip: q, col: "#7fa0d8" });
-  });
-  const thumb = ({ m, pal }) => P.fill(m([[6, -26], [30, -38], [56, -37], [74, -26], [72, -17], [52, -20], [28, -18]]), skin(pal));
-  const wrap = ({ m, pal }) => { for (const u of [-4, 12]) braid(P, m([[u - 3, -28], [u + 4, 0], [u - 3, 29]]), 10, pal.cord, { glow: 0.5 }); };
-  palm(hands[1]); palm(hands[0]);
-  fingers(hands[1]); fingers(hands[0]);
-  thumb(hands[1]); thumb(hands[0]);
-  wrap(hands[1]); wrap(hands[0]);
+  const c = Math.cos(Math.atan2(b[1] - a[1], b[0] - a[0])), n = Math.sin(Math.atan2(b[1] - a[1], b[0] - a[0]));
+  const half = Math.hypot(b[0] - a[0], b[1] - a[1]) / 2, mx = (a[0] + b[0]) / 2, my = (a[1] + b[1]) / 2, ku = half / 56;
+  // u runs -56 (her wrist) to 56 (the other's), v down
+  const m = (q) => q.map(([u, v, w]) => [mx + u * ku * c - v * k * n, my + u * ku * n + v * k * c, w]);
+  const cool = { col: "#dfe4ff", ink: INK, inkW: 4.2, shade: "#8f9bd8", shadeW: 18 };
+  const warm = { col: "#fff1da", ink: INK, inkW: 4.2, shade: "#e0969c", shadeW: 18 };
+  P.fill(m([[-58, -23, 1], [-30, -31], [2, -35], [32, -31], [47, -17], [43, -3], [24, -1], [2, 6], [-18, 20], [-32, 32], [-58, 24, 1]]), cool);
+  P.fill(m([[58, -23, 1], [34, -8], [8, -1], [-22, -5], [-44, 5], [-46, 22], [-30, 37], [2, 43], [30, 35], [58, 26, 1]]), warm);
+  P.line(m([[-42, 12], [-30, 12], [-20, 15]]), [0, 3.4, 0], INK);
+  P.line(m([[-40, 24], [-28, 24], [-18, 28]]), [0, 3.4, 0], INK);
+  P.line(m([[42, -18], [32, -16], [22, -16]]), [0, 3.4, 0], INK);
+  P.fill(m([[-34, -26], [-16, -43], [10, -51], [24, -46], [20, -36], [0, -34], [-14, -22]]), cool);
+  P.fill(m([[36, -24], [20, -43], [-6, -55], [-20, -51], [-17, -40], [3, -36], [16, -20]]), warm);
+  for (const [u, pal] of [[-48, PAL], [48, PARTNER]]) for (const d of [-7, 7]) braid(P, m([[u + d - 2, -27], [u + d + 3, 0], [u + d - 2, 28]]), 10, pal.cord, { glow: 0.5 });
 }

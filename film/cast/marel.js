@@ -85,12 +85,12 @@ const FRINGE_L = [[692, 92, 1], [640, 96], [580, 112], [534, 144], [512, 196, 1]
 const FRINGE_R = [[682, 94, 1], [722, 100], [762, 126], [786, 166], [790, 214, 1], [774, 188], [756, 170], [758, 194, 1], [736, 162], [714, 144], [716, 168, 1], [698, 138], [684, 110]];
 
 function hairBack(P, o) {
-  const { t = 0, wind = 1, rim, release = 0 } = o, q = lift(blow(BACK, [640, 180], t, wind, 9), [640, 180], 130 * release, 0.3);
+  const { t = 0, rim } = o, wind = Math.min(3.2, o.wind ?? 1), release = Math.min(0.55, o.release ?? 0), q = lift(blow(BACK, [640, 180], t, wind, 9), [640, 180], 130 * release, 0.3);
   P.fill(q, { z: -16, col: HAIR.dark, col2: HAIR.deep, grad: [640, 250, 640, 330], hard: 0.8, jag: 20, ink: INK, inkW: 3.4, tex: 0.2, rim, rimW: 7, rimDir: [-0.9, -0.3] });
   if (rim) P.fill(q, { z: -16, col: HAIR.dark, a1: 0, rim, rimW: 6, rimDir: [0.95, -0.2] });
 }
 function hairFront(P, o) {
-  const { t = 0, wind = 1, rim, release = 0 } = o, W = (q) => lift(sway(q, t, wind), [640, 170], 78 * release, 0.25);
+  const { t = 0, rim } = o, wind = Math.min(3.2, o.wind ?? 1), release = Math.min(0.7, o.release ?? 0), W = (q) => lift(sway(q, t, wind), [640, 170], 78 * release, 0.25);
   const s = { ink: INK, inkV: 0.6, tex: 0.22, rim, rimW: 6 };
   const bob = W(BOB), C = { z: 10, clip: bob };
   P.fill(bob, { ...s, z: 10, col: HAIR.mid, col2: HAIR.dark, grad: [640, 262, 640, 318], hard: 0.92, jag: 34, inkW: 3.8, rimDir: [0, -1] });
@@ -151,11 +151,8 @@ function eyes(P, e) {
   for (const m of [(p) => p, flip]) {
     const patch = m([[516, 168], [536, 148], [576, 142], [612, 156], [626, 190], [624, 222], [610, 232], [590, 242], [552, 244], [522, 224]]);
     P.fill(patch, { z: 14, clip: SKULL, col: "#837e81", col2: "#69646a", grad: [640, 215, 640, 140], tex: 0.3, soft: 5, wob: 0 });
-    // the lit cheek below, and the soft hollow the eye sits in
-    P.fill(m([[510, 208], [534, 218], [556, 236], [580, 244], [560, 262], [520, 262]]), { z: 14, clip: SKULL, col: "#aaa3a4", tex: 0.3, soft: 7 });
-    P.fill(m([[536, 180], [566, 164], [600, 172], [618, 200], [600, 188], [568, 178]]), { z: 14, clip: SKULL, col: "#554f57", soft: 6, a1: 0.8 });
-    // pale round the eye
-    P.fill(m(ring(576, 205, 41, 27)), { z: 14, clip: SKULL, col: "#d3cac7", soft: 10, a1: 0.75 });
+    // one cel shadow under the brow, the shape the eye sits in
+    P.fill(m([[530, 184], [562, 166], [600, 170], [624, 200], [606, 190], [578, 178], [550, 182]]), { z: 14, clip: SKULL, col: "#5d5760", wob: 0 });
     for (let i = 0; i < 22; i++) { const a = hash(i + 31), b = hash(i + 77), x = 528 + 82 * a, y = 150 + 24 * b; P.line(m([[x, y], [x - 7, y - 4]]), [0, 1.3, 0], "#423d44", { z: 14, a1: 0.6 }); }
   }
   if (open < 0.2) { // shut: one soft downward arc and its lashes
@@ -202,10 +199,7 @@ function eyes(P, e) {
 function brows(P, e) {
   const k = -e.brow;
   for (const m of [(p) => p, flip]) {
-    const q = m([[548, 170 - 7 * k], [575, 162 - k], [603, 168 + 6 * k]]);
-    // a little fur shows round each, so that both read against the fringe
-    P.line(q, [2, 13 + k, 3], PELT.lit, { z: 20 });
-    P.line(q, [1.5, 6 + k, 2.5], INK, { z: 20 });
+    P.line(m([[548, 176 - 7 * k], [575, 168 - k], [603, 174 + 6 * k]]), [1.5, 7 + k, 2.5], INK, { z: 20 });
   }
 }
 // an open, shouting mouth below the shared lip line
@@ -285,7 +279,7 @@ function brooch(P) {
 const CAPE = [[640, 404, 1], [588, 396], [536, 402], [472, 420], [428, 454], [398, 504], [368, 590, 1], [420, 562], [448, 620, 1], [490, 576], [528, 628, 1], [566, 584], [606, 616], [640, 590, 1]];
 const cape = [...CAPE, ...flip(CAPE).reverse().slice(1, -1)];
 function mantle(P, o) {
-  const { t = 0, wind = 1, rim, release = 0 } = o, B = (q, a = 12) => lift(blow(q, [640, 420], t, wind, a), [640, 420], 96 * release), m0 = B(cape);
+  const { t = 0, rim } = o, wind = Math.min(4, o.wind ?? 1), release = Math.min(1, o.release ?? 0), B = (q, a = 12) => lift(blow(q, [640, 420], t, wind, a), [640, 420], 96 * release), m0 = B(cape);
   // the moss lining shows below and at the points
   P.fill(B(cape.map(([x, y, c]) => [640 + (x - 640) * 1.045, y > 440 ? y + 20 : y + 6, c]), 14), { col: MOSS.base, col2: MOSS.dark, grad: [640, 560, 640, 640], hard: 0.5, ink: INK, inkW: 3.4 });
   P.fill(m0, { col: CREAM.base, col2: CREAM.hi, grad: [640, 560, 640, 430], hard: 0.55, jag: 14, ink: INK, inkW: 3.6, tex: 0.18, rim, rimW: 8, rimDir: [-0.8, -0.6] });
@@ -330,7 +324,8 @@ function body(P, rim) {
   for (let i = 0; i < 26; i++) { const x = 560 + 160 * hash(i + 3), y = 800 + 220 * hash(i + 9); P.line([[x, y], [x + 2, y + 9]], [0, 2.2, 0], PELT.dark, { clip: q, a1: 0.8 }); }
 }
 function coat(P, o) {
-  const { t = 0, wind = 1, rim, release = 0 } = o, S = (q) => lift(blow(q, [640, 690], t, wind, 22), [640, 690], 50 * release, 1.8);
+  // one closed hem that lifts and curls: thrown far apart it stops being a skirt
+  const { t = 0, rim } = o, wind = Math.min(3.6, o.wind ?? 1), release = Math.min(1, o.release ?? 0), S = (q) => lift(blow(q, [640, 690], t, wind, 17), [640, 690], 56 * release, 0.75);
   // the lining, blown out past the hem
   const lining = S([[500, 690, 1], [780, 690, 1], [866, 800], [938, 984, 1], [852, 966], [800, 1024, 1], [746, 990], [690, 960], [590, 960], [534, 990], [480, 1024, 1], [428, 966], [342, 984, 1], [414, 800]]);
   P.fill(lining, { col: MOSS.base, col2: MOSS.dark, grad: [640, 820, 640, 960], hard: 0.4, jag: 14, ink: INK, inkW: 3.4, rim, rimW: 6, rimDir: [0, -1] });
@@ -448,6 +443,23 @@ export function marel(P, o = {}) {
   }
 }
 
+// the middle drawing of the change: the seal with her bob and her tail flippers, not yet dressed
+export function bare(P, o) {
+  const [x, y, h] = o.at, k = h / HEIGHT, e = { t: 0, wind: 2.5, ...EXPR.calm, ...o };
+  P.with((px, py) => [x + (px - FEET[0]) * k, y + (py - FEET[1]) * k, k], () => {
+    const Q = thin(P, k);
+    body(Q, e.rim);
+    openHand(Q, 500, 600, 2.5);
+    openHand(Q, 780, 600, 0.64);
+    head(Q, e);
+    // inner contour: the belly, its creases, and the tail's root
+    for (const m of [(p) => p, flip]) {
+      P.line(m([[600, 440], [540, 620], [532, 820], [570, 960], [640, 1000]]), [0, 16, 0], INK);
+      for (const y of [700, 790, 880]) P.line(m([[560, y], [604, y + 22], [640, y + 26]]), [0, 11, 0], INK);
+    }
+  });
+}
+
 // ---- her power: a sunrise behind her, larger than the sky --------------------------------------------------------------------------
 // F.shader("SUNRISE", SUNRISE) once in load(), or loadSunrise(F); then sunrise() between the background and her.
 export const SUNRISE = `
@@ -468,31 +480,29 @@ void main() { // uB: centre x, y, radius of the disc, horizon y below which the 
   vec3 col = vec3(0); float al = 0.;
   vec3 gold = vec3(1.12, .66, .1), amber = vec3(.72, .29, .035), cream = vec3(1.22, 1.08, .66), moss = vec3(.2, .28, .06);
   float far = 1. - smoothstep(1., 4.6, r);
-  al = .72 * far * smoothstep(.95, 1.05, r);
-  col = mix(moss * .8, amber * .75, far) * al;
+  al = .8 * exp(-max(0., r - 1.) * 4.) * step(1., r);
+  col = mix(amber, gold, exp(-max(0., r - 1.) * 7.)) * al;
   col = mix(col, mix(amber, gold, far), ray * .9 * uK); al = max(al, ray * .9 * uK);
   col = mix(col, cream * (.55 + .55 * far), pale * .6 * uK); al = max(al, pale * .6 * uK);
-  // the disc in three flat tones, dry-brushed
-  vec3 c = mix(amber, gold, smoothstep(aa, -aa, r - .76 - .05 * (n - .5)));
-  c = mix(c, cream, smoothstep(aa, -aa, r - .42 - .05 * (n - .5)));
-  c *= .93 + .14 * fbm(vec2(r * 46., a * 3.));
+  // the disc: solid, warm at the limb and pale to the middle
+  vec3 c = mix(cream * 1.08, vec3(1.16, .62, .07), smoothstep(.42, 1., r + .06 * (n - .5)));
+  c = mix(c, cream * 1.15, smoothstep(.018 + aa, .018 - aa, abs(r - .982)));
   col = mix(col, c, disc); al = max(al, disc);
-  // thin rings thrown off it
-  float k = 0.;
-  for (int i = 0; i < 4; i++) { float q = fract(uT * .22 + float(i) * .25), at = 1.04 + 1.7 * q; k += smoothstep(.011 + aa, .011, abs(r - at) - .004 * (1. - q)) * (1. - q) * step(.3, noise(vec2(a * 9., float(i) + f * .2))); }
-  col += cream * k; al = min(1., al + k * .7);
   // the corona: tongues of it that break past the frame
   if (uA.r > 0.) {
     vec2 ring = vec2(cos(a), sin(a));
     float reach = 1.3 + 3.6 * pow(fbm(ring * 4.2 + vec2(uT * .35, 0.)), 2.4);
     float torn = r + (fbm9(ring * 7. + vec2(r * 1.4 - uT * 1.9, r)) - .5) * 1.15;
     float tongue = smoothstep(reach + aa, reach - aa, torn) * (1. - disc) * uA.r;
-    vec3 fire = mix(cream, gold, smoothstep(1.06, 1.06 + aa * 4., torn));
+    vec3 fire = mix(gold, amber * 1.15, smoothstep(1.12, 1.12 + aa * 4., torn));
     fire = mix(fire, amber, smoothstep(reach - .2, reach - .2 + aa * 4., torn));
     col = mix(col, fire * .95, tongue); al = max(al, tongue);
   }
   float ground = smoothstep(2., -2., p.y - uB.w);
-  float glow = exp(-max(0., r - 1.) * 1.7) * (1. - disc);
+  // the horizon burns where it comes up from behind
+  float band = step(uB.w, 5000.) * exp(-abs(p.y - uB.w + 10.) / 26.) * exp(-abs(p.x - uB.x) / (R * 1.6));
+  col = mix(col, cream, band * .8); al = max(al, band * .8);
+  float glow = exp(-max(0., r - 1.) * 4.) * (1. - disc);
   o = vec4((col * ground + gold * glow * .2 * (.35 + .65 * ground)) * uA.a, al * ground * uA.a);
 }`;
 export const loadSunrise = (F) => F.shader("SUNRISE", SUNRISE);

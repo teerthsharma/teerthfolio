@@ -2,7 +2,7 @@
 // mantle over a green-black robe, oxblood lacquer plates, brass hoops, and a two-hand sign that closes a circle.
 import { mix } from "../painter.js";
 import { both, CX, flip, hash, turn } from "./seal-head.js";
-import { arm, BRASS, clapHands, COAT, cuff, fist, halfRing, hoop, INK, IVORY, openHand, ribbon, ROBE, sign, SKIN } from "./ringwright-hands.js";
+import { arm, BRASS, COAT, cuff, fist, halfRing, hoop, INK, IVORY, openHand, ribbon, ROBE, sign, SKIN } from "./ringwright-hands.js";
 import { ring } from "./ringwright-ring.js";
 import { glyph } from "./ringwright-script.js";
 
@@ -54,11 +54,11 @@ export function tail(P, o = {}) {
 }
 
 // the loop: one rope of hair drawn up from the crown into an open ring, its two roots hidden in the fringe
-const LOOP = { x: 648, y: 70, rx: 132, ry: 86, roll: -0.12 };
+const LOOP = { x: 648, y: 82, rx: 118, ry: 66, roll: -0.12 };
 const onLoop = (a, k = 1) => { const u = LOOP.rx * k * Math.cos(a), v = LOOP.ry * k * Math.sin(a), c = Math.cos(LOOP.roll), s = Math.sin(LOOP.roll); return [LOOP.x + u * c - v * s, LOOP.y + u * s + v * c]; };
 const arc = (a0, a1, k, n = 9) => Array.from({ length: n }, (_, i) => onLoop(mix(a0, a1, i / (n - 1)), typeof k === "function" ? k(i / (n - 1)) : k));
-const LOOP_SPINE = arc(1.9, 7.55, 1, 17);
-const LOOP_W = [16, 30, 44, 52, 58, 52, 42, 30, 16];
+const LOOP_SPINE = arc(2.5, 9.25, (u) => 1 + Math.max(0, u - 0.7) * 1.5, 21);
+const LOOP_W = [50, 56, 52, 46, 40, 32, 24, 16, 4];
 export function loop(P, o = {}) {
   const { t = 0, wind = 1 } = o, z = -10;
   const bend = (pts) => pts.map(([x, y], i) => { const s = sway(t, wind, i * 0.3, y < 40 ? 0.5 : 0.1); return [x + s[0], y + s[1]]; });
@@ -68,19 +68,15 @@ export function loop(P, o = {}) {
   const q = ribbon(bend(LOOP_SPINE), LOOP_W);
   P.fill(q, { z, col: HAIR.mid, col2: HAIR.lit, grad: [648, 80, 620, -30], hard: 0.9, jag: 20, ink: INK, inkW: 3.6, tex: 0.22, rim: RIM, rimW: 7, rimDir: [-0.85, -0.5] });
   const C = { z, clip: q };
-  // hard shade on the underside of every part of the rope, the shine broken across the top
-  P.line(bend(arc(1.9, 7.55, 0.82, 17)), [30, 30], HAIR.dark, C);
-  P.line(bend(arc(2.1, 7.3, 0.78, 17)), [10, 10], HAIR.deep, C);
-  P.line(arc(5.6, 6.9, 1.1), [0, 26, 0], HAIR.dark, C);
-  for (const [a0, a1, k] of [[3.7, 4.12, 1.08], [4.2, 4.9, 1.1], [4.98, 5.3, 1.06]]) P.line(arc(a0, a1, k, 5), [0, 13, 0], HAIR.hi, C);
-  // the twist: strands that cross the rope from inside to out
-  for (let i = 0; i < 26; i++) {
-    const a = 1.9 + (i / 26) * 5.65 + 0.06 * hash(i);
-    P.line(bend([onLoop(a, 0.74), onLoop(a + 0.16, 0.96), onLoop(a + 0.38, 1.2)]), [0, i % 4 ? 1.8 : 3.4, 0], i % 5 === 2 ? HAIR.hi : i % 4 ? HAIR.deep : INK, { ...C, a1: 0.85 });
+  // hard shade on the underside of the rope, the shine broken across the top, strands twisting down to the tip
+  P.line(LOOP_SPINE.map(([x, y], i) => [x, y + 0.24 * LOOP_W[Math.min(8, Math.floor(i / 2.5))]]), [26, 22, 12, 2], HAIR.dark, C);
+  for (const [a0, a1] of [[3.9, 4.4], [4.5, 5.1]]) P.line(arc(a0, a1, 1.1, 5), [0, 11, 0], HAIR.hi, C);
+  for (let i = 0; i < 22; i++) {
+    const a = 2.6 + (i / 22) * 6.3 + 0.06 * hash(i);
+    P.line(bend([onLoop(a, 0.78), onLoop(a + 0.18, 0.98), onLoop(a + 0.42, 1.2)]), [0, i % 4 ? 1.8 : 3.2, 0], i % 5 === 2 ? HAIR.hi : i % 4 ? HAIR.deep : INK, { ...C, a1: 0.85 });
   }
-  P.line(arc(2.4, 7.0, 0.95, 17), [0, 3, 0], INK, { ...C, a1: 0.75 });
   // brass cuffs that hold the two roots
-  for (const [a, w] of [[3.12, 38], [6.18, 36]]) {
+  for (const [a, w] of [[3.12, 40]]) {
     const band = [onLoop(a - 0.05, 0.72), onLoop(a, 1), onLoop(a - 0.05, 1 + w / 210)];
     P.line(band, [20, 20, 20], INK, { z }); P.line(band, [13, 13, 13], BRASS.base, { z }); P.line(band.slice(1), [0, 5, 0], BRASS.lit, { z });
   }
@@ -126,7 +122,7 @@ export function sideLocks(P, o = {}) {
 
 // ---- the pup's face --------------------------------------------------------------------------------------------------------------
 // one contour from the crown over the round cheeks into a thick neck: no chin line, so the head sits on the body
-const SKULL = both([[640, 98], [590, 103], [549, 119], [518, 149], [501, 192], [493, 240], [492, 282], [500, 320], [518, 352], [550, 381], [594, 398], [640, 403]]);
+const SKULL = both([[640, 98], [590, 103], [549, 119], [518, 149], [501, 192], [493, 240], [492, 282], [500, 320], [518, 352], [550, 385], [594, 410], [640, 420]]);
 const oval = (x, y, rx, ry, n = 18, a0 = 0, span = 6.283) => Array.from({ length: n }, (_, i) => { const a = a0 + (i / n) * span; return [x + rx * Math.cos(a), y + ry * Math.sin(a)]; });
 const EYE_X = 58, EYE_Y = 213;
 
@@ -142,7 +138,8 @@ function skull(P, o) {
   // two hard tones: the lit face, then one shade for the right side, under the hair and under the muzzle
   P.fill([[640, 100], [590, 106], [548, 132], [520, 180], [510, 250], [500, 292], [512, 322], [534, 352], [522, 400], [532, 430], [566, 450], [556, 380], [562, 318], [552, 270], [570, 220], [610, 180], [690, 170], [700, 120]], { ...on, col: SKIN.lit, tex: 0.12 });
   P.fill([[716, 140], [800, 130], [810, 480], [690, 480], [712, 400], [738, 340], [752, 300], [742, 250], [746, 200]], { ...on, col: SKIN.dark, tex: 0.12 });
-  P.fill([[540, 318], [586, 336], [640, 340], [694, 336], [740, 318], [700, 358], [640, 372], [580, 358]], { ...on, col: SKIN.dark, tex: 0.12 });
+  // one crescent following the jaw, so the chin stays round
+  P.fill([[506, 318], [528, 358], [566, 384], [640, 398], [714, 384], [752, 358], [776, 318], [780, 440], [500, 440]], { ...on, col: SKIN.dark, tex: 0.12 });
   P.fill([[480, 90], [800, 90], [792, 170], [742, 152], [700, 160], [662, 136], [626, 138], [592, 158], [552, 168], [522, 206], [488, 210]], { ...on, col: SKIN.dark });
   // the face falls into shadow so the eyes burn out of it
   if (o.dusk) P.fill([[470, 80], [810, 80], [810, 176], [736, 184], [696, 162], [652, 186], [610, 160], [560, 182], [470, 176]], { ...on, col: "#b4c6e6" });
@@ -333,19 +330,15 @@ function coatTails(P, o = {}) {
   });
 }
 // no legs: she stands as a seal does, on a round white belly that narrows into two splayed tail flippers
-const BELLY = both([[640, 924], [516, 938], [446, 1012], [444, 1092], [492, 1158], [566, 1186], [640, 1192]]);
-const FLIPPER = [[598, 1152], [540, 1142], [486, 1150], [440, 1178], [444, 1198], [478, 1196], [492, 1208], [528, 1198], [560, 1208], [612, 1196], [632, 1168]];
+const BELLY = both([[640, 924], [516, 938], [446, 1012], [444, 1092], [486, 1148], [462, 1172], [434, 1192], [460, 1206], [548, 1202], [610, 1188], [640, 1166, 1]]);
 function seat(P, o = {}) {
   const { t = 0 } = o;
   P.fill(BELLY, { col: SKIN.base, ink: INK, inkW: 5, tex: 0.15, rim: o.rim ?? RIM, rimW: 14, rimDir: [-0.9, -0.2] });
   P.fill([[730, 920], [860, 960], [860, 1200], [600, 1200], [640, 1170], [760, 1130], [800, 1050]], { clip: BELLY, col: SKIN.dark });
   P.fill([[540, 1010], [640, 990], [712, 1050], [690, 1140], [620, 1166], [540, 1130], [508, 1070]], { clip: BELLY, col: SKIN.lit });
   for (let i = 0; i < 16; i++) { const x = 490 + 290 * hash(i + 5), y = 1020 + 140 * hash(i + 25), w = Math.sin(t * 3 + i); P.line([[x, y], [x + 7, y + 12 + w], [x + 8, y + 24]], [0, 3, 0], "#6f86ac", { clip: BELLY }); }
-  for (const m of [(p) => p, flip]) {
-    const q = m(FLIPPER);
-    P.fill(q, { col: "#a9c4e4", col2: "#6d8ab8", grad: [640, 1150, 640, 1208], ink: INK, inkW: 5, rim: RIM, rimW: 6, rimDir: [0, -1] });
-    for (const c of [[[520, 1170], [490, 1188], [486, 1204]], [[566, 1170], [550, 1190], [552, 1204]]]) P.line(m(c), [0, 5, 0], INK, { clip: q, a1: 0.8 });
-  }
+  for (const m of [(p) => p, flip]) P.fill(m([[492, 1150], [424, 1190], [440, 1220], [560, 1216], [632, 1176], [580, 1164]]), { clip: BELLY, col: "#a9c4e4", col2: "#6d8ab8", grad: [640, 1150, 640, 1208] });
+  P.line([[640, 1112], [640, 1140], [640, 1166]], [0, 5, 7], INK);
 }
 const skirt = [[484, 752], [640, 772], [798, 752], [866, 862], [770, 840], [706, 896], [640, 848], [574, 900], [516, 840], [414, 872]];
 
@@ -365,6 +358,25 @@ function collar(P, o = {}) {
   }
 }
 
+// each hand holds its half of the loop from the lower side, fingers wrapped over the band, and the two travel as one piece
+function clap(P, o) {
+  const apart = o.apart ?? 0, R = 205, Y = 418;
+  for (const [part, s] of [["left", -1], ["right", 1]]) {
+    const rim = s < 0 ? o.rim ?? RIM : WARM, at = (a, r = R) => [CX + s * (apart + r * Math.sin(a)), Y + r * Math.cos(a)];
+    const fur = { col: SKIN.base, shade: SKIN.dark, shadeW: 16, light: [-0.2, -1], ink: INK, inkW: 4, rim, rimW: 6, rimDir: [0.8 * s, -0.6] };
+    const wrist = at(0.66, R + 112);
+    arm(P, [[CX + s * 190, 452], [CX + s * (250 + apart * 0.75), 668 - apart * 0.2], wrist], { rim, rimDir: [0.8 * s, -0.6] });
+    P.fill(ribbon([wrist, at(0.76, R + 56), at(0.84, R + 16)], [62, 118, 96]), fur);
+    ring(P, { x: CX + s * apart, y: Y, r: R, t: 11.5, close: 1, part, w: 34 });
+    // one mitt over the band, four round fingertips on its inner side
+    const tips = [0, 1, 2, 3].flatMap((i) => { const a = 0.56 + i * 0.165; return [[...at(a, R - 2), 1], at(a + 0.025, R - 27), at(a + 0.083, R - 36), at(a + 0.14, R - 27)]; });
+    const mitt = [at(0.46, R + 46), ...tips, [...at(1.22, R - 2), 1], at(1.27, R + 30), at(1.12, R + 64), at(0.88, R + 92), at(0.62, R + 98)];
+    P.fill(mitt, { ...fur, inkW: 3.6 });
+    for (let i = 1; i < 4; i++) { const a = 0.56 + i * 0.165; P.line([at(a, R - 4), at(a + 0.012, R + 16), at(a + 0.004, R + 36)], [4.4, 3, 0], INK); }
+    cuff(P, ...wrist, -1.1 * s, 1.05);
+  }
+}
+
 // head and shoulders. hands: "sign" (apart 0 = closed), "clap" (two half-rings of the loop, one in each open hand),
 // "stop" (one open palm raised) or nothing
 export function bust(P, o = {}) {
@@ -380,8 +392,7 @@ export function bust(P, o = {}) {
     cuff(P, 1012, 424, 0.22);
   }
   if (f.hands === "clap") {
-    for (const [part, s] of [["left", -1], ["right", 1]]) ring(P, { x: CX + s * (f.apart ?? 0), y: 400, r: 235, t: 11.5, close: 1, part, w: 34 });
-    clapHands(P, { ...f, u: (f.apart ?? 0) / 240 });
+    clap(P, f);
   }
 }
 
@@ -407,12 +418,12 @@ export function figure(P, o = {}) {
       halfRing(P, { x: 290, y: 690, r: 170, side: -1, tilt: 0.7, t: f.t });
       fist(P, [204, 688], f);
     }
-    // both arms flung wide after the two halves
+    // both arms dragged out after the two halves
     if (f.pose === "tear") for (const s of [-1, 1]) {
-      const X = (d) => CX + s * d, w = 8 * Math.sin((f.t ?? 0) * 11 + s);
-      arm(P, [[X(196), 462], [X(352), 424 + w], [X(470), 300 + w]], { rim: s < 0 ? f.rim : WARM, rimDir: [0.8 * s, -0.6], k: 1.08 });
-      openHand(P, X(470), 300 + w, { ang: 0.85 * s, k: 1.3, side: -s, rim: s < 0 ? f.rim : WARM, inkW: 4 });
-      cuff(P, X(466), 304 + w, 0.85 * s, 1.1);
+      const sp = f.spread ?? 1, X = (d) => CX + s * d, x = mix(250, 500, sp), y = mix(520, 270, sp) + 10 * Math.sin((f.t ?? 0) * 11 + s);
+      arm(P, [[X(196), 462], [X(mix(300, 356, sp)), mix(620, 420, sp)], [X(x), y]], { rim: s < 0 ? f.rim : WARM, rimDir: [0.8 * s, -0.6], k: 1.08 });
+      openHand(P, X(x), y, { ang: 0.85 * s, k: 1.3, side: -s, rim: s < 0 ? f.rim : WARM, inkW: 4 });
+      cuff(P, X(x - 4), y + 4, 0.85 * s, 1.1);
     }
     head(P, f);
     collar(P, f);
@@ -438,7 +449,7 @@ export const SILHOUETTE = [
     ribbon([[846, 452], [1014, 402], [1052, 270], [1096, 150]], [100, 110, 60, 100]),
     ribbon([[432, 452], [292, 566], [214, 684]], [100, 110, 70]),
   ].map(down),
-  BELLY, FLIPPER, flip(FLIPPER),
+  BELLY,
 ];
 // without the arms, for a pose that throws them elsewhere
 export const BODY = SILHOUETTE.filter((_, i) => i !== 7 && i !== 8);

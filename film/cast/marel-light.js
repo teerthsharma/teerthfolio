@@ -1,30 +1,10 @@
-// The shape of light between the pup and Marel: one outline that grows from the one into the other, so the change is seen to happen.
+// The change between the pup and Marel in gold light: three drawings, pup, undressed seal, her, so that there is never an empty shape.
 import { mix, rgb } from "../painter.js";
-import { clamp, ramp, smooth } from "../fx.js";
-import { marel } from "./marel.js";
+import { ramp } from "../fx.js";
+import { bare, marel } from "./marel.js";
 
-const INK = "#b0600c", N = 120;
-// hers, on the sheet with her feet at (640, 1090), brought to sheet px round the pup's spot
-const to = ([x, y]) => [((x - 640) * 405) / 1100, ((y - 1090) * 405) / 1100];
-const HER = [[640, 40], [760, 56], [806, 120], [818, 160], [844, 300], [884, 346], [794, 386], [852, 454], [912, 590], [860, 600], [900, 700], [940, 776], [880, 800], [846, 746], [884, 920], [866, 988], [788, 1012], [730, 1000], [780, 1056], [824, 1092], [700, 1080], [640, 1062], [580, 1080], [456, 1092], [500, 1056], [552, 1000], [492, 1012], [414, 988], [396, 920], [434, 746], [420, 600], [368, 590], [384, 504], [428, 454], [500, 410], [450, 352], [436, 302], [446, 238], [466, 148], [498, 100], [546, 58]].map(to);
 // the pup: its crown, round head and flippers
 const PUP = [[-28, -118], [-38, -134], [-18, -124], [-10, -140], [0, -126], [10, -142], [18, -124], [36, -134], [28, -112], [44, -92], [50, -62], [56, -42], [73, -12], [62, -3], [42, -20], [24, -2], [0, 4], [-24, -2], [-40, -22], [-76, -24], [-72, -35], [-48, -48], [-48, -80], [-40, -102]];
-
-// radius of an outline along each of N rays from (0, cy)
-function polar(q, cy) {
-  return Array.from({ length: N }, (_, i) => {
-    const th = (i / N) * 6.283, dx = Math.cos(th), dy = Math.sin(th);
-    let best = 8;
-    q.forEach((a, j) => {
-      const b = q[(j + 1) % q.length], ex = b[0] - a[0], ey = b[1] - a[1], den = dx * ey - dy * ex;
-      if (Math.abs(den) < 1e-6) return;
-      const ax = a[0], ay = a[1] - cy, r = (ax * ey - ay * ex) / den, u = (ax * dy - ay * dx) / den;
-      if (r > best && u >= -0.01 && u <= 1.01) best = r;
-    });
-    return best;
-  });
-}
-const R0 = polar(PUP, -58), R1 = polar(HER, -195);
 
 // the painter in golds: every part of her is still drawn, so the bob, the braid, the collar and the tail flippers stay readable
 function gilt(P, A) {
@@ -39,25 +19,40 @@ function gilt(P, A) {
   };
 }
 
-// x, y: where the pup's belly meets the ground. k 0 the pup .. 1 her. a: opacity
-export function light(P, x, y, { t, k, a, col = [2.1, 1.75, 0.9] }) {
+// the pup as a drawing in the same gold: its outline, and the lines inside that make it the pup
+function pup(P, A) {
+  const s = { a1: A, inkA: A, ink: "#8a4206", inkW: 4, wob: 0.6 };
+  P.fill(PUP, { ...s, col: [1.7, 1.3, 0.5], shade: [1.2, 0.76, 0.18], shadeW: 22, rim: [2.3, 2.05, 1.4], rimW: 8, rimDir: [-0.6, -0.8] });
+  const L = (q, w) => P.line(q, w, "#8a4206", { a1: A });
+  L([[-40, -102], [-20, -114], [0, -117], [22, -114], [44, -92]], [0, 4, 4, 0]);
+  L([[-48, -48], [-20, -36], [6, -34], [30, -40], [56, -46]], [0, 4, 0]);
+  for (const x of [-18, 22]) L([[x - 10, -78], [x, -84], [x + 10, -78]], [2, 5, 2]);
+  L([[-6, -64], [2, -60], [10, -64]], [5, 6, 5]);
+  L([[-6, -52], [2, -56], [10, -52]], [0, 3, 0]);
+  for (const x of [-1, 1]) L([[2 + x * 26, -24], [2 + x * 44, -14], [2 + x * 52, -4]], [4, 3, 0]);
+}
+
+// x, y: where the pup's belly meets the ground. k 0 the pup .. 1 her, by way of the undressed seal. a: opacity
+export function light(P, x, y, { t, k, a }) {
   if (a <= 0) return;
-  const cy = mix(-58, -195, smooth(0, 1, k)), ripple = 4 * k * (1 - k), soft = (R, i) => (R[(i + N - 2) % N] + 2 * R[(i + N - 1) % N] + 3 * R[i] + 2 * R[(i + 1) % N] + R[(i + 2) % N]) / 9;
-  const outline = (grow) => R0.map((r0, i) => {
-    const th = (i / N) * 6.283, top = Math.max(0, -Math.sin(th));
-    // the hair and coat go last and overshoot, as if lifted
-    const u = clamp(k * 1.35 - 0.35 * top), lifted = u + 0.16 * Math.sin(u * 3.1416) * top;
-    // half grown, the outline is smoothed, so that it swells rather than bristles
-    const r = mix(mix(r0, soft(R0, i), ripple), mix(R1[i], soft(R1, i), ripple), lifted) * (1 + 0.035 * ripple * Math.sin((i / N) * 37.7 + t * 14)) + grow;
-    return [x + Math.cos(th) * r, y + cy + Math.sin(th) * r];
-  });
-  P.fill(outline(18), { col: [1.6, 1.0, 0.25], add: 0.7, soft: 40, a1: a * 0.8, wob: 0, step: 999 });
-  // the blob gives way to her own drawing in gold
-  const her = smooth(0.45, 0.7, k), blob = a * (1 - smooth(0.6, 0.82, k));
-  if (blob > 0) P.fill(outline(0), { col, a1: blob, ink: INK, inkW: 3.6, inkA: blob, step: 999, wob: 2.4 });
-  if (her > 0) {
-    // hair and hem lift as the light takes her shape, and settle as she lands in it
-    const up = Math.sin(3.1416 * ramp(0.45, 1, k)) * 0.5 + Math.sin(3.1416 * ramp(1.45, 2.2, t)) * 0.5;
-    marel(gilt(P, a * her), { t, expr: "calm", open: 0, at: [x, y, 405], wind: 2 + 3.5 * up, release: 0.2 * up, rim: "#fff0b8" });
+  const oval = (rx, ry, cy) => Array.from({ length: 20 }, (_, i) => [x + rx * Math.cos(i * 0.314), y + cy + ry * Math.sin(i * 0.314)]);
+  P.fill(oval(mix(90, 150, k), mix(100, 220, k), mix(-60, -190, k)), { col: [1.6, 1.0, 0.25], add: 0.7, soft: 60, a1: a * 0.75, wob: 0 });
+  // each drawing stretches up into the next and the swap is hidden in the stretch
+  const stretch = (sx, sy, fn) => P.with((u, v) => [x + (u - x) * sx, y + (v - y) * sy], fn);
+  if (k < 0.3) {
+    const u = k / 0.3, g = 1 + 0.55 * u * u;
+    P.with((px, py) => [x + px * g * (1 - 0.14 * u), y + py * g * (1 + 0.18 * u), g], () => pup(P, a));
+  } else if (k < 0.62) {
+    const u = (k - 0.3) / 0.32;
+    stretch(mix(1.08, 0.96, u), mix(0.88, 1.06, u), () => bare(gilt(P, a), { t, open: 0, at: [x, y, mix(315, 395, u)], wind: 3, release: 0.3 * u, rim: "#fff0b8" }));
+  } else {
+    // hair and hem lift as she lands, and settle
+    const u = ramp(0.62, 1, k), up = Math.sin(3.1416 * u) * 0.5 + Math.sin(3.1416 * ramp(1.75, 2.2, t)) * 0.4;
+    stretch(mix(1.08, 1, u), mix(0.9, 1, u), () => marel(gilt(P, a), { t, expr: "calm", open: 0, at: [x, y, 405], wind: 2 + 2 * up, release: 0.2 * up, rim: "#fff0b8" }));
+  }
+  // a ring thrown off at each swap
+  for (const at of [0.3, 0.62]) {
+    const d = Math.abs(k - at);
+    if (d < 0.07) P.line([...oval(190 - 900 * d, 250 - 1100 * d, -170), [x + 190 - 900 * d, y - 170]], 11 * (1 - d / 0.07), [2.2, 1.55, 0.4], { a1: a, wob: 0 });
   }
 }

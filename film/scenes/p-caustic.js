@@ -8,8 +8,8 @@ export const dur = 18;
 export const fps = 24;
 const PUP = [633, 575]; // the pup in the plates
 const INK = S.INK, G = S.GOLD, C = S.CORAL, M = S.MANE;
-// the last five before 15.9 are the slabs landing
-const HITS = [[2.25, 14], [5.75, 7], [11.8, 30, 0.22], [12.05, 22, 0.3], [12.92, 22, 0.18], [13.12, 18, 0.18], [13.37, 18, 0.18], [13.67, 22, 0.2], [14.47, 18, 0.2], [15.9, 10]];
+// from 12.18 each slab jolts the frame as it lets go
+const HITS = [[2.25, 14], [5.75, 7], [11.8, 30, 0.22], [12.05, 20, 0.12], [12.18, 20, 0.12], [12.32, 20, 0.12], [12.42, 20, 0.12], [12.55, 20, 0.12], [12.7, 28, 0.2], [13.17, 12, 0.2], [15.9, 10]];
 const FULL = [[-200, -200, 1], [1480, -200, 1], [1480, 920, 1], [-200, 920, 1]];
 
 // ---- painted air
@@ -37,17 +37,17 @@ uniform sampler2D uTex;
 float cap(vec2 p, vec2 a, vec2 b, float r) { vec2 d = b - a; return length(p - a - d * clamp(dot(p - a, d) / dot(d, d), 0., 1.)) - r; }
 void main() {
   vec2 p = sheet(), uv = p / vec2(1280, 720);
-  uv += uK * .007 * vec2(sin(p.y * .045 + uT * 7.), cos(p.x * .035 + uT * 5.));
-  vec3 c = texture(uTex, vec2(uv.x, 1. - uv.y)).rgb; float l = dot(c, vec3(.3, .59, .11));
   float n = fbm(p * .006 + vec2(0, uT * .5));
-  float e = min(min(length(p - vec2(631, 566)) - 47., length(p - vec2(663, 566)) - 36.), min(cap(p, vec2(600, 584), vec2(569, 587), 8.), cap(p, vec2(668, 600), vec2(706, 628), 10.)));
-  float keep = smoothstep(2.5, 0., e) * (1. - uB.z);
+  float e = min(min(length(p - vec2(644, 534)) - 46.5, cap(p, vec2(652, 553), vec2(671, 562), 26.5)), min(cap(p, vec2(612, 566), vec2(567, 573), 6.5), cap(p, vec2(674, 584), vec2(694, 612), 10.)));
+  float keep = smoothstep(1.5, 0., e) * (1. - uB.z);
+  uv += uK * .007 * (1. - smoothstep(14., 2., e)) * vec2(sin(p.y * .045 + uT * 7.), cos(p.x * .035 + uT * 5.));
+  vec3 c = texture(uTex, vec2(uv.x, 1. - uv.y)).rgb; float l = dot(c, vec3(.3, .59, .11));
   float front = uK * 2.1 - (p.y / 720. + .55 * n) - keep * 4.;
   float w = smoothstep(0., .04, front);
   vec2 q = p * .01 + 2. * vec2(fbm(p * .004 + uT * .2), fbm(p * .004 - uT * .2));
   float net = pow(1. - abs(noise(q * 2.) - noise(q * 2.7 + 4.)), 14.);
   vec3 sea = mix(vec3(.02, .004, .012), vec3(.3, .07, .06), l * l * .7) + vec3(.9, .6, .18) * net * (.25 + .6 * smoothstep(720., 0., p.y));
-  sea += vec3(1.6, 1.0, .35) * smoothstep(12., 0., e) * step(0., e) * uK;
+  sea += vec3(1.3, .8, .28) * smoothstep(7., 0., e) * step(0., e) * uK;
   vec3 col = mix(c, sea, w) + vec3(1.3, 1.05, .6) * smoothstep(.05, 0., abs(front)) * step(.001, uK);
   o = vec4(col, 1);
 }`;
@@ -126,6 +126,15 @@ function hall(P, t, near = true) {
     S.coral(P, cx, cy_ + 20, -1.57 + (x < 640 ? 0.45 : -0.45), 120, 30, { t, seed: x < 640 ? 8 : 13, depth: 1, col: C.dark, lit: C.base });
   }
 }
+// a balustraded terrace across the hall, lamps at its ends, and the stair down from it
+function terrace(P, y) {
+  P.fill([[-300, y, 1], [1580, y, 1], [1580, 1000, 1], [-300, 1000, 1]], { col: "#31121b", col2: "#080206", grad: [640, y, 640, y + 120], hard: 0.5, ink: INK, inkW: 5, tex: 0.5, step: 40 });
+  for (let x = -20; x <= 1320; x += 46) if (Math.abs(x - 640) > 210) P.line([[x, y - 2], [x, y - 30]], [11, 6], "#4a2028", { step: 40 });
+  for (const [a, b] of [[-300, 432], [848, 1580]]) { P.line([[a, y - 32], [b, y - 32]], [9, 9], INK, { step: 40 }); P.line([[a, y - 33], [b, y - 33]], [4, 4], G.base, { step: 40 }); }
+  P.line([[-300, y + 3], [640, y + 3], [1580, y + 3]], [5, 5, 5], G.base, { step: 40 });
+  stair(P, y);
+  for (const x of [180, 432, 848, 1100]) { P.fill([[x - 13, y, 1], [x - 8, y - 62, 1], [x + 8, y - 62, 1], [x + 13, y, 1]], { col: "#4a2028", ink: INK, inkW: 4, rim: G.base, rimW: 4, rimDir: [-0.6, -0.6], step: 30 }); S.glint(P, x, y - 74, 13); }
+}
 // black closing in from the sides, and the one shaft of gold over the throne
 function dark(P) {
   for (const x of [-60, 1340]) P.fill([[x - 260, -300, 1], [x + 260, -300, 1], [x + 260, 1000, 1], [x - 260, 1000, 1]], { col: "#030103", a1: 0.8, soft: 130, step: 60 });
@@ -185,12 +194,26 @@ function tower(P, [x, w, top, crown], o) {
   P.line([[x, fy + 4], [x, fy - 26]], [5, 1.5], G.lit, { step: 40, ...o });
   P.fill(S_ring(x, fy - 8, 6), { col: "#fff1d8", ink: INK, inkW: 2, step: 40, ...o });
 }
-// hazed spires far behind: lighter than the near towers, under an open black sea
-function farCity(P, o) {
-  for (let i = 0; i < 24; i++) {
-    const x = -40 + i * 58 + 20 * hash(i), top = 370 + 120 * hash(i + 50), w = 20 + 26 * hash(i + 70);
-    P.fill([[x - w, BASE, 1], [x - w, top, 1], [x - w * 0.5, top - 14, 1], [x, top - 40 - 40 * hash(i + 2), 1], [x + w * 0.5, top - 14, 1], [x + w, top, 1], [x + w, BASE, 1]], { col: "#46222c", col2: "#1a0a10", grad: [x, top - 20, x, top + 240], hard: 0.3, step: 40, ...o });
-    for (let y = top + 16; y < top + 110; y += 30) P.line([[x - 3, y], [x - 3, y + 7]], [2.5, 2.5], G.dark, { step: 40, ...o });
+// two ranks of hazed spires behind, each dimmer and warmer the farther it stands
+function farCity(P, far, mid) {
+  for (const [n, top0, rise, w0, col, col2, o, seed] of [[17, 190, 210, 14, "#4c281c", "#20100c", far, 0], [15, 300, 130, 30, "#40161f", "#16070b", mid, 200]]) {
+    if (o <= 0) continue;
+    for (let i = 0; i < n; i++) {
+      // spires, domes and battlements of very unlike heights, or the rank reads as a fence
+      const x = -60 + (i * 1400) / n + 60 * (hash(i + seed) - 0.5), top = top0 + rise * hash(i + seed + 50) ** 0.6, w = w0 + 26 * hash(i + seed + 70), kind = Math.floor(3 * hash(i + seed + 2));
+      const head = kind === 0 ? [[x - w * 0.6, top, 1], [x, top - 50 - 50 * hash(i + seed + 4), 1], [x + w * 0.6, top, 1]] : kind === 1 ? [[x - w, top, 1], [x - w * 0.7, top - 28], [x, top - 46], [x + w * 0.7, top - 28], [x + w, top, 1]] : [[x - w, top - 18, 1], [x - w * 0.4, top - 18, 1], [x - w * 0.4, top - 4, 1], [x + w * 0.4, top - 4, 1], [x + w * 0.4, top - 18, 1], [x + w, top - 18, 1]];
+      P.fill([[x - w, BASE, 1], [x - w, top, 1], ...head, [x + w, top, 1], [x + w, BASE, 1]], { col, col2, grad: [x, top - 20, x, top + 260], hard: 0.3, step: 40, a1: o });
+      if (seed) for (let y = top + 16; y < top + 110; y += 30) P.line([[x - 3, y], [x - 3, y + 7]], [2.5, 2.5], G.dark, { step: 40, a1: o });
+    }
+    P.fill([[-300, 420, 1], [1580, 420, 1], [1580, 700, 1], [-300, 700, 1]], { col: "#7a4416", a1: 0.1 * o, soft: 90, step: 80 });
+  }
+}
+// the palace's own broken shafts, near the eye
+function nearStone(P) {
+  for (const [a, b, top] of [[-90, 72, 250], [1215, 1380, 330]]) {
+    const w = b - a;
+    P.fill([[a, 900, 1], [a, top, 1], [a + w * 0.3, top + 34, 1], [a + w * 0.55, top - 26, 1], [a + w * 0.75, top + 12, 1], [b, top - 8, 1], [b, 900, 1]], { col: "#14060b", col2: "#040103", grad: [a, top, a, 800], hard: 0.6, ink: INK, inkW: 7, tex: 0.6, rim: G.base, rimW: 9, rimDir: [a < 640 ? 0.9 : -0.9, -0.4], step: 40 });
+    for (let y = top + 90; y < 760; y += 130) { P.line([[a, y], [(a + b) / 2, y + 12], [b, y]], [12, 16, 12], INK, { step: 40 }); P.line([[a, y], [(a + b) / 2, y + 12], [b, y]], [3, 6, 3], G.dark, { step: 40 }); }
   }
 }
 const cellShape = (x, y, kx, ky = kx) => [[x - 8 * kx, y - 8 * ky, 1], [x, y - 14 * ky], [x + 8 * kx, y - 8 * ky, 1], [x + 8 * kx, y + 13 * ky, 1], [x - 8 * kx, y + 13 * ky, 1]];
@@ -223,32 +246,28 @@ function pier(P, [x, y], g, t, col = TRUE) {
   }
   if (col) cell(P, c, x, y, col, { inkW: 2.5 + 1.5 * g });
 }
-// a billow of silt where a slab comes down: the ink goes under the whole cloud, so it reads as one mass
+// silt kicked up where a slab comes down: thin, rising, gone in 0.6 s, with masonry thrown out of it
 function dust(P, age, x, y, seed) {
   if (age < 0 || age > 0.8) return;
-  const grow = outCubic(age * 2.2), left = 1 - smooth(0.35, 0.8, age); // it thins by shrinking: see-through, every ball showed
-  const lobes = Array.from({ length: 11 }, (_, i) => {
-    const h = hash(i + seed), m = (i / 10 - 0.5) * 2, r = (24 + 46 * hash(i + seed + 9)) * (0.4 + 0.75 * grow) * (1 - 0.35 * Math.abs(m)) * left;
-    return S_ring(x + m * 190 * (0.3 + 0.7 * grow), y - (20 + 120 * h * (1 - Math.abs(m))) * grow - 40 * age + 90 * (1 - left), r);
-  });
-  if (left > 0.05) {
-    for (const q of lobes) P.fill(q, { col: INK, ink: INK, inkW: 11, step: 30 });
-    for (const q of lobes) P.fill(q, { col: "#8a4a3c", col2: "#32101a", grad: [x, y - 120 * grow, x, y + 30], hard: 0.9, rim: "#ffd9a0", rimW: 11, rimDir: [-0.4, -0.9], step: 30 });
+  const grow = outCubic(age * 2), left = 1 - smooth(0.15, 0.6, age);
+  if (left > 0) for (let i = 0; i < 9; i++) {
+    const h = hash(i + seed), m = (i / 8 - 0.5) * 2, r = (20 + 36 * hash(i + seed + 9)) * (0.6 + 1.1 * grow);
+    P.fill(S_ring(x + m * 150 * (0.4 + 0.9 * grow), y - (10 + 130 * h) * grow - 50 * age, r), { col: i % 3 ? "#8a4a3c" : "#c89064", a1: (i % 3 ? 0.5 : 0.35) * left, soft: r * 0.55, step: 30, wob: 0 });
   }
-  for (let i = 0; i < 12; i++) { // thrown masonry
-    const vx = (hash(i + seed + 3) - 0.5) * 760, vy = -260 - 620 * hash(i + seed + 5), X = x + vx * age, Y = y - 30 + vy * age + 950 * age * age, r = 7 + 17 * hash(i + seed + 7) ** 2, th = age * 11 * (hash(i + seed) - 0.5);
+  for (let i = 0; i < 18; i++) {
+    const vx = (hash(i + seed + 3) - 0.5) * 820, vy = -300 - 700 * hash(i + seed + 5), X = x + vx * age, Y = y - 30 + vy * age + 1250 * age * age, r = 5 + 19 * hash(i + seed + 7) ** 2, th = age * 11 * (hash(i + seed) - 0.5);
     P.fill([0, 1.7, 3.1, 4.6].map((v, j) => [X + r * (1 - 0.35 * (j % 2)) * Math.cos(v + th), Y + r * (1 - 0.35 * (j % 2)) * Math.sin(v + th), 1]), { col: i % 4 ? "#3a151d" : G.base, ink: INK, inkW: 3.5, rim: G.lit, rimW: 4, rimDir: [-0.5, -0.8], step: 30 });
   }
 }
 // when each slab lets go (seconds after the line passes), one after another, the middle one last
-const FALL = [1.1, 0.55, 1.45, 0.8, 0.35], LAND = 0.47;
+const FALL = [0.45, 0.22, 0.6, 0.32, 0.08], LAND = 0.47;
 // lit: how many cells have come on. drain: the light leaving them. cut: seconds since the line passed (negative: whole). seam: px the cut has opened
 function city(P, t, { lit = 1, drain = 0, cut = -1, seam = 0, blank = null } = {}) {
   const c_ = Math.max(0, cut), k = seam / 200 + 0.78 * outCubic(ramp(0.02, 0.5, c_)) + 0.12 * c_;
   const shift = (above, g) => (x, y) => {
     const a = above ? -1 : 1, fall = Math.max(0, c_ - FALL[g] - (above ? 0 : LAND - 0.08)), dir = hash(g + 1) > 0.5 ? 1 : -1;
     const rot = a * 0.05 * Math.min(1, c_ * 2) + dir * fall * (above ? 0.55 : 0.25), ox = SLAB_X[g], oy = above ? 340 : 600, cs = Math.cos(rot), sn = Math.sin(rot);
-    const dx = above ? -200 * k : 70 * k, dy = above ? -100 * k + 2300 * fall * fall : 44 * k + 1500 * fall * fall;
+    const dx = above ? -200 * k : 70 * k, dy = above ? -100 * k + 3400 * fall * fall : 44 * k + 2600 * fall * fall;
     return [ox + (x - ox) * cs - (y - oy) * sn + dx, oy + (x - ox) * sn + (y - oy) * cs + dy];
   };
   const dim = (c) => (1 - 0.55 * smooth(420, 650, c.y)) * (1 - 0.86 * drain);
@@ -266,9 +285,9 @@ function city(P, t, { lit = 1, drain = 0, cut = -1, seam = 0, blank = null } = {
       pier(P, [x, y], g, t, col);
     });
   };
-  if (cut < 0.3) farCity(P, cut < 0 ? {} : { a1: 1 - smooth(0.02, 0.3, cut) });
-  if (cut < 0) { for (const T of TOWERS) tower(P, T, {}); for (const c of CELLS) window_(c); piers(); return; }
-  const fade = 1 - smooth(0.45, 0.9, cut), hot = 1 - smooth(0.2, 0.7, cut);
+  farCity(P, 1 - smooth(0.02, 0.6, c_), 1 - smooth(0.02, 0.4, c_));
+  if (cut < 0) { for (const T of TOWERS) tower(P, T, {}); for (const c of CELLS) window_(c); piers(); nearStone(P); return; }
+  const fade = 1 - smooth(0.2, 0.45, cut), hot = 1 - smooth(0.08, 0.35, cut);
   for (const above of [false, true]) SLAB_X.forEach((_, g) => {
     const mine = TOWERS.map((T, i) => [T, i]).filter(([, i]) => SLAB[i] === g);
     const x0 = mine[0][0][0] - mine[0][0][1] / 2 - 4, x1 = mine.at(-1)[0][0] + mine.at(-1)[0][1] / 2 + 4;
@@ -278,7 +297,7 @@ function city(P, t, { lit = 1, drain = 0, cut = -1, seam = 0, blank = null } = {
         tower(P, T, { clip: above ? ABOVE : BELOW });
         for (const c of CELLS) if (c.i === i && c.y < cutY(c.x) === above) window_(c);
       }
-      if (fade <= 0) return; // the cut face: one edge to a slab, hot, then gone
+      if (fade <= 0 || !above) return; // the cut face rides off on the upper halves only, hot, then gone
       P.line(edge, [11, 11], INK, { step: 40, wob: 0, a1: fade });
       P.line(edge, [6, 6], C.base, { step: 40, wob: 0, a1: fade });
       if (hot > 0) P.line(edge, [3.5 * hot, 3.5 * hot], S.WHITE, { step: 40, wob: 0 });
@@ -286,6 +305,7 @@ function city(P, t, { lit = 1, drain = 0, cut = -1, seam = 0, blank = null } = {
   });
   piers(); // the true ones do not move
   SLAB_X.forEach((x, g) => dust(P, cut - FALL[g] - LAND, x, 650, g * 37));
+  nearStone(P);
 }
 const S_ring = (x, y, r) => Array.from({ length: 10 }, (_, i) => [x + r * Math.cos(i * 0.628), y + r * Math.sin(i * 0.628)]);
 
@@ -319,10 +339,11 @@ function pup(P, x, y, k, ang = 0, col = null) {
     if (flat) return;
     for (const m of [-1, 1]) {
       const x = -4 + m * 30;
-      P.line([[x - 13, 6], [x, -5], [x + 13, 6]], [2, 6, 2], INK);
-      P.fill(S_ring(-4 + m * 48, 24, 10), { col: C.lit, a1: 0.8 });
+      P.line([[x - 13, -2], [x, 5], [x + 13, -2]], [2, 6, 2], INK);
+      P.fill(S_ring(-4 + m * 48, 24, 10), { col: C.lit, a1: 0.8, ink: INK, inkW: 1.5 });
     }
-    P.fill([[-24, 24], [-4, 16], [16, 24], [12, 40], [-4, 34], [-20, 40]], { col: "#f6ddc8" });
+    P.fill([[-27, 26], [-18, 18], [-4, 15], [10, 18], [19, 26], [14, 40], [-4, 38], [-22, 40]], { col: "#f2d0a8" });
+    for (const [fx, fy] of [[-19, 26], [-15, 31], [-21, 33], [11, 26], [7, 31], [13, 33]]) P.fill(S_ring(fx, fy, 1.6), { col: "#6a4030" });
     P.fill([[-11, 17, 1], [3, 17, 1], [-4, 25]], { col: "#14101c" });
     P.line([[-17, 34], [-10, 39], [-4, 30], [2, 39], [9, 34]], [1, 3, 3, 3, 1], INK);
   });
@@ -340,18 +361,18 @@ function motes(P, u, x, y) {
   for (let i = 0; i < 26; i++) {
     const d = 0.3 * hash(i + 2), p = ramp(d - 0.22, d + 0.68, u), an = hash(i + 5) * 6.283, R = 120 + 240 * hash(i + 9), petal = i % 3 === 0;
     if (p <= 0 || p >= 1) continue;
-    const pos = (v) => { const r = R * (1 - v) ** 1.4, th = an + 2.6 * v; return [x + r * Math.cos(th), y + r * Math.sin(th) * 0.75]; };
+    const pos = (v) => { const r = 92 + (R - 92) * (1 - v) ** 1.4, th = an + 2.6 * v; return [x + r * Math.cos(th), y + r * Math.sin(th) * 0.75]; };
     const trail = Array.from({ length: 6 }, (_, j) => pos(Math.max(0, p - 0.2 * (1 - j / 5)))), [X, Y] = trail[5], [bx, by] = trail[3];
-    const l = Math.hypot(X - bx, Y - by) || 1, c = (X - bx) / l, s = (Y - by) / l, r = (petal ? 24 : 12) * (0.6 + 0.7 * hash(i)) * (1 - 0.5 * p);
+    const l = Math.hypot(X - bx, Y - by) || 1, c = (X - bx) / l, s = (Y - by) / l, r = (petal ? 17 : 12) * (0.6 + 0.7 * hash(i)) * (1 - smooth(0.55, 1, p));
+    if (r < 1) continue;
     const at = (a, b, z = 0) => [X + c * a * r - s * b * r, Y + s * a * r + c * b * r, z];
     if (petal) {
-      P.line(trail, [0, r * 0.4], C.lit, { wob: 0, a1: 0.8 });
-      // a cupped petal: round at the back, hooked to its point, hollow underneath
-      P.fill([at(1.6, -0.35, 1), at(0.8, 0.55), at(-0.3, 0.8), at(-1.05, 0.35), at(-0.95, -0.35), at(-0.3, -0.55), at(0.1, -0.05), at(0.8, -0.05)], { col: C.base, col2: C.dark, grad: [...at(0, 0.6).slice(0, 2), ...at(0, -0.4).slice(0, 2)], hard: 0.9, ink: INK, inkW: 2.5, rim: C.lit, rimW: 5, rimDir: [-0.5, -0.8], step: 20 });
+      P.line(trail, [0, r * 0.3], C.lit, { wob: 0, a1: 0.6 });
+      // a broad pale petal, rounded, so it is not taken for a shard
+      P.fill([at(1.15, 0, 1), at(0.55, 0.75), at(-0.45, 0.85), at(-1, 0.25), at(-0.85, -0.45), at(-0.1, -0.75), at(0.6, -0.5)], { col: "#ffc3ae", col2: C.base, grad: [...at(0, -0.6).slice(0, 2), ...at(0, 0.8).slice(0, 2)], hard: 0.7, ink: C.dark, inkW: 2, step: 20 });
     } else {
       P.line(trail, [0, r * 1.5], G.dark, { wob: 0, a1: 0.85 });
       P.line(trail, [0, r * 0.95], G.lit, { wob: 0 });
-      P.fill(S_ring(X, Y, r * 0.55), { col: [2.2, 1.9, 1.1], ink: G.dark, inkW: 2, step: 20 });
     }
   }
 }
@@ -378,18 +399,34 @@ function behind(P, t, x, y, h) {
       P.line(s.map(([px, py]) => [px + 10, py + 6]), [0, 9, 7, 0], M.dark, { clip: q });
       P.line(s.map(([px, py]) => [px - 4, py - 10]), [0, 4, 3, 0], INK, { clip: q });
     });
-    // head and nape in one shape down into the ruff, the cheek standing out to the right
-    const head = [[640, 90], [722, 106], [778, 168], [792, 246], [842, 264], [890, 288], [884, 326], [846, 342], [800, 348], [764, 372], [752, 452, 1], [528, 452, 1], [522, 370], [494, 280], [498, 190], [544, 118]];
-    P.fill(head, { col: "#eee6ea", ink: INK, inkW: 9, rim: "#ffc06a", rimW: 18, rimDir: [0.9, -0.4] });
+    // head and nape in one shape down into the ruff
+    const head = [[640, 90], [724, 106], [782, 164], [800, 236], [806, 300], [788, 358], [752, 452, 1], [528, 452, 1], [520, 370], [492, 278], [498, 188], [546, 116]];
+    P.fill(head, { col: "#eee6ea", ink: INK, inkW: 8, rim: "#ffc06a", rimW: 18, rimDir: [0.9, -0.4] });
     P.fill([[494, 150], [560, 190], [566, 270], [590, 340], [664, 392], [768, 376], [752, 460], [480, 460]], { col: "#aeb6cc", clip: head, soft: 2 });
-    P.line([[596, 130], [640, 112], [694, 122]], [0, 7, 0], "#ffffff");
-    P.fill([[866, 270, 1], [894, 280], [900, 298], [884, 302, 1], [870, 290]], { col: INK, ink: INK, inkW: 3 });
-    P.line([[842, 322], [866, 318], [884, 308]], [0, 6, 2], INK);
-    P.line([[764, 228], [782, 250], [804, 254]], [0, 11, 4], INK); // the lid, just past the curve of the head
-    const band = [[500, 196], [566, 222], [650, 228], [730, 210], [782, 172]];
-    P.line(band, [20, 30, 34, 30, 16], INK); P.line(band, [11, 20, 23, 20, 8], G.base); P.line(band.map(([px, py]) => [px, py - 6]), [0, 6, 7, 6, 0], G.lit);
-    for (const [px, py, r] of [[566, 222, 9], [650, 228, 14], [730, 210, 9]]) P.fill(S_ring(px, py, r), { col: C.base, ink: INK, inkW: 4, rim: M.lit, rimW: 5, rimDir: [-0.6, -0.8] });
-    for (const [a, b] of [[298, 272], [312, 320], [326, 362]]) P.line([[842, a], [892, a - 8], [944, b]], [4, 3, 0], "#fff7ee");
+    // the muzzle standing out past the cheek: a round white pad, a small nose, the corner of the mouth
+    const muzzle = [[786, 262], [826, 250], [870, 262], [894, 292], [884, 320], [850, 338], [808, 342], [780, 326]];
+    P.fill(muzzle, { col: "#fbf6f4", ink: INK, inkW: 5, rim: "#ffc06a", rimW: 8, rimDir: [0.9, -0.3] });
+    P.fill([[790, 268, 1], [806, 300], [800, 340], [770, 340], [770, 268]], { col: "#eee6ea", soft: 3 });
+    P.fill([[862, 262], [886, 266], [896, 280], [884, 290], [868, 280]], { col: "#2a1c28", ink: INK, inkW: 3 });
+    P.line([[834, 318], [856, 322], [876, 310]], [0, 5, 2], INK);
+    P.line([[870, 292], [868, 308], [856, 322]], [2, 3, 0], INK);
+    for (const [px, py] of [[836, 296], [848, 302], [838, 310]]) P.fill(S_ring(px, py, 3), { col: INK });
+    // one eye, just this side of the curve: coral, lidded, lashed
+    P.fill([[752, 232, 1], [772, 222], [794, 230, 1], [790, 248], [770, 252]], { col: C.base, col2: C.deep, grad: [772, 252, 772, 226], ink: INK, inkW: 3 });
+    P.fill(S_ring(782, 236, 5), { col: "#14101c" });
+    P.line([[746, 236], [768, 220], [798, 229]], [3, 13, 5], INK);
+    for (const [px, py, qx, qy] of [[794, 228, 808, 218], [786, 222, 794, 210]]) P.line([[px, py], [qx, qy]], [6, 0], INK);
+    P.line([[778, 266], [764, 298], [776, 338]], [0, 5, 0], INK);
+    for (const [y0, x1, y1] of [[298, 950, 276], [310, 956, 318], [322, 936, 356]]) { const w = [[846, y0], [900, y0 - 6], [x1, y1]]; P.line(w, [7, 5, 0], INK); P.line(w, [3.5, 2.5, 0], "#fff7ee"); }
+    // short locks falling from the crown over the back of the skull
+    [[[[668, 94], [596, 108], [526, 180], [478, 300]], 68], [[[680, 100], [620, 148], [580, 224], [568, 326]], 46], [[[694, 100], [712, 128], [704, 176]], 30]].forEach(([s, w], i) => {
+      const q = S.lockShape(s.map(([px, py], j) => [px, py + (j > 1 ? sway(i + j) * 0.6 : 0)]), w);
+      P.fill(q, { col: M.lit, col2: M.mid, grad: [s[1][0] - 10, s[1][1], s[1][0] + 30, s[1][1] + 40], hard: 0.95, ink: INK, inkW: 5, rim: "#ff9a80", rimW: 6, rimDir: [0.9, -0.2] });
+      P.line(s.map(([px, py]) => [px + 8, py + 5]), [0, 6, 4, 0], M.dark, { clip: q });
+    });
+    const band = [[500, 196], [566, 222], [650, 228], [730, 206], [786, 164]];
+    P.line(band, [20, 30, 34, 28, 14], INK); P.line(band, [11, 20, 23, 18, 7], G.base); P.line(band.map(([px, py]) => [px, py - 6]), [0, 6, 7, 5, 0], G.lit);
+    for (const [px, py, r] of [[566, 222, 9], [650, 228, 14], [724, 208, 9]]) P.fill(S_ring(px, py, r), { col: C.base, ink: INK, inkW: 4, rim: M.lit, rimW: 5, rimDir: [-0.6, -0.8] });
     const ruff = [[486, 388, 1], [560, 420], [640, 432], [720, 420], [794, 388, 1], [800, 446], [640, 490], [480, 446]];
     P.fill(ruff, { col: "#150b11", ink: INK, inkW: 8, rim: "#ff9a80", rimW: 12, rimDir: [0.8, -0.6] });
     P.line([[488, 394], [560, 424], [640, 436], [720, 424], [792, 394]], [6, 14, 16, 14, 6], G.base);
@@ -408,7 +445,7 @@ const SHOTS = [
   // the island; the water comes down on it
   [0, (F, t) => {
     const k = smooth(0.7, 1.35, t), z = mix(1, 1.9, inCubic(ramp(0.6, 1.3, t)));
-    F.sky("SINK", { t, tex: F.plate(t), k, b: [PUP[0], PUP[1], 0, 0], x: mix(640, PUP[0], k), y: mix(360, PUP[1], k), zoom: z });
+    F.sky("SINK", { t, tex: F.plate(Math.min(t, 0.7)), k, b: [PUP[0], PUP[1], 0, 0], x: mix(640, PUP[0], k), y: mix(360, PUP[1], k), zoom: z });
     return { bloom: 0.5 * k, vig: 0.45 * k, grain: 0.035 * k, sat: 1 + 0.05 * k, fringe: 0.012 * k };
   }],
   // it sinks, and the light of the sea winds round it
@@ -438,17 +475,17 @@ const SHOTS = [
   }],
   // the shape of light breaks open: the Regent
   [2.25, (F, t) => {
-    const a = t - 2.25, d = twos(t), born = a >= 0.12, smear = a >= 0.08 && !born;
-    const cam = { x: 625, y: 290, zoom: mix(0.82, 0.98, outCubic(a * 1.1)) * (born ? 1 + 0.16 * (1 - outBack(ramp(0.12, 0.4, a))) : 1) };
+    const a = t - 2.25, d = twos(t), born = a >= 0.075, smear = born && a < 0.12;
+    const cam = { x: 625, y: 290, zoom: mix(0.82, 0.98, outCubic(a * 1.1)) * (born ? 1 + 0.16 * (1 - outBack(ramp(0.08, 0.36, a))) : 1) };
     sea(F, t, 1, [640, 20], 1.2, { zoom: 0.95 });
     F.cels((P) => { rings(P, 640, 300, a); burst(P, a - 0.1, 640, 300, 40, 760, M.lit, 7); }, cam);
     const e = smooth(0.62, 0.8, a);
     F.cels((P) => {
       if (born) S.bust(P, { t: d, expr: "calm", open: Math.max(0.03, e * 0.8), glow: 1 + Math.max(0, 1 - Math.abs(a - 0.75) * 5), wind: 1 + 2 * (1 - smooth(0.1, 1, a)) });
       else {
-        const k = a < 0.04 ? 0.5 : a < 0.08 ? 0.8 : 1;
-        blaze(P, S.BUST_SILHOUETTE, k, 640, 300);
-        P.with((px, py) => [640 + (px - 640) * k, 300 + (py - 300) * k, k], () => { for (const q of S.BUST_LINES) P.line(q, [3, 13, 3], G.base, { wob: 0 }); });
+        const k = a < 0.04 ? 0.75 : 1;
+        blaze(P, [...S.BUST_SILHOUETTE, [[400, 420, 1], [880, 420, 1], [1140, 1200, 1], [140, 1200, 1]]], k, 640, 300);
+        P.with((px, py) => [640 + (px - 640) * k, 300 + (py - 300) * k, k], () => { for (const q of S.BUST_LINES) P.line(q, [3, 13, 3], G.base, { wob: 0 }); P.fill(S.BUST_LINES.at(-1), { col: G.base }); });
       }
       bubbles(P, t, 30, 11, 1.4);
     }, cam);
@@ -478,6 +515,7 @@ const SHOTS = [
     sea(F, t, 0.7, [640, -60], 1, { zoom: 1.6 });
     const f = S.mixFace("calm", "power", k);
     F.cels((P) => S.bust(P, { t: twos(t), ...f, open: mix(0.22, 0.98, k), glow: mix(0.7, 1.15, k) + 1.3 * Math.exp(-Math.max(0, a - 0.36) * 7) * (a > 0.34) }), cam);
+    if (a > 0.35 - 1e-3 && a < 0.39) F.cels((P) => S.glint(P, 640, 140, 70), cam);
     if (a > 0.34) F.sky("SPEED", { t, a: "#ffe3b0", aa: 0.6 * (1 - ramp(0.34, 0.9, a)), b: [640, 340, 0.5, 0], blend: "over" });
     return { bars: 0.13, bloom: 1.1 };
   }],
@@ -491,7 +529,7 @@ const SHOTS = [
   }],
   // one finger
   [8.2, (F, t) => {
-    const a = t - 8.2, lift = outBack(smooth(0.12, 0.55, twos(a))), cam = { x: mix(440, 425, smooth(0, 1.1, a)), y: mix(480, 312, smooth(0.1, 0.65, a)), zoom: mix(2.3, 2.15, outCubic(a / 1.1)), roll: 0.06 };
+    const a = t - 8.2, lift = outBack(smooth(0.12, 0.55, twos(a))), cam = { x: mix(440, 425, smooth(0, 1.1, a)), y: mix(450, 274, smooth(0.1, 0.65, a)), zoom: mix(2.3, 2.15, outCubic(a / 1.1)), roll: 0.06 };
     sea(F, t, 0.75 - 0.3 * ramp(0.5, 1.1, a), [200, -60], 0.8, { zoom: 1.5 });
     F.cels((P) => S.bust(P, { t: twos(t), pose: "finger", lift, expr: "power", glow: 1 + 0.6 * smooth(0.55, 0.9, a) }), cam);
     F.cels((P) => { // the light comes to it
@@ -517,21 +555,21 @@ const SHOTS = [
   }],
   // silence: the curve stands over the dark city, and the one who drew it is very small under it
   [10.65, (F, t) => {
-    const a = t - 10.65, cam = { x: 660, y: 356, zoom: 1.0 + 0.03 * a }, hold = 10.65, at = { x: 640, y: 600, h: 310 };
+    const a = t - 10.65, cam = { x: 660, y: 378, zoom: 1.0 + 0.03 * a }, hold = 10.65, at = { x: 640, y: 566, h: 300 };
     sea(F, hold, 0.04, [700, -80], 0.2);
-    F.cels((P) => city(P, hold, { drain: 0.45, blank: [640, 480, 140] }), cam);
+    F.cels((P) => city(P, hold, { drain: 0.45, blank: [640, 450, 140] }), cam);
     F.cels((P) => {
       P.fill(FULL, { col: "#07020a", a1: 0.62 });
       S.beam(P, CUSP, 7, {});
-      stair(P, 598);
-      P.fill(S_ring(640, 490, 130), { col: [1.4, 0.8, 0.3], add: 1, soft: 110, a1: 0.6 });
+      terrace(P, 564);
+      P.fill(S_ring(640, 456, 130), { col: [1.4, 0.8, 0.3], add: 1, soft: 110, a1: 0.6 });
       P.with(S.at(at), () => { for (const q of S.SEATED_SILHOUETTE) P.line([...q, q[0]], [46, 46], "#fff0c4", { step: 30, wob: 0 }); });
     }, cam);
     F.cels((P) => S.figure(P, { t: hold, ...at, pose: "finger", expr: "calm", glow: 1.6, wind: 0.3, rim: "#fff0c4" }), cam);
     return { bars: 0.14, bloom: 0.9, sat: 1 };
   }],
   [11.35, (F, t) => {
-    const a = t - 11.35, cam = { x: 455 + 24 * a, y: 358, zoom: 1.42 + 0.1 * a, roll: -0.13 }, hold = 10.65, wake = smooth(0.12, 0.3, a);
+    const a = t - 11.35, cam = { x: 455 + 24 * a, y: 316, zoom: 1.42 + 0.1 * a, roll: -0.13 }, hold = 10.65, wake = smooth(0.12, 0.3, a);
     sea(F, hold, 0.06, [200, -100], 0.35, { zoom: 1.2 });
     F.cels((P) => S.bust(P, { t: hold + 0.12 * a, pose: "draw", draw: 1, expr: "calm", open: 0.3 + 0.65 * wake, glow: 0.8 + 1.4 * wake, yaw: -0.3, pitch: 0.05, roll: -0.05, wind: 0.35 }), cam);
     return { bars: 0.14, bloom: 0.9 + 0.3 * wake, sat: 1 };
@@ -559,25 +597,32 @@ const SHOTS = [
     F.cels((P) => { S.beam(P, CUT, 4 + 7 * gone, { k: 0.35 + 0.65 * gone }); P.line(CUT, [2, 4 + 26 * gone, 2], S.WHITE, { a1: 0.8 * gone, soft: 10, wob: 0 }); }, cam);
     return { bloom: 1.3, flash: frame === 3 ? 0.9 : 0, flashC: [1, 0.94, 0.8] };
   }],
-  // the false skyline slides apart along it
+  // the false skyline slides apart along it, seen from below against the light of the surface
   [12.1, (F, t) => {
-    const a = t - 12.1, cam = { x: mix(660, 690, a / 1.9), y: mix(356, 340, a / 1.9), zoom: mix(1.1, 1.0, outCubic(a / 1.7)), roll: mix(0, 0.022, smooth(0, 1.8, a)) };
-    sea(F, t, 0.1 + 0.35 * smooth(0.6, 1.9, a), [700, -80], 0.3 + 0.4 * smooth(0.6, 1.8, a));
-    F.cels((P) => city(P, t, { cut: a, seam: 6 }), cam);
+    const a = t - 12.1, cam = { x: mix(660, 690, a / 1.9), y: mix(356, 340, a / 1.9), zoom: mix(1.08, 1.0, outCubic(a)) + 0.12 * smooth(0.9, 1.75, a), roll: mix(0, 0.022, smooth(0, 1.8, a)) };
+    // towers narrow as they climb away
+    const below = (x, y) => { const s = 0.9 + 0.36 * ramp(100, 700, y); return [660 + (x - 660) * s, 668 + (y - 668) * 1.12, s]; };
+    const lit = 1 - 0.55 * smooth(0.8, 1.7, a);
+    sea(F, t, 0.9 * lit, [700, 40], 1.1 * lit);
+    F.cels((P) => P.with(below, () => {
+      const open = outCubic(ramp(0, 0.45, a)) * (1 - smooth(0.9, 1.7, a));
+      if (open > 0) for (const [h, col, al] of [[230, [1.0, 0.55, 0.14], 0.55], [90, [1.4, 1.0, 0.4], 0.6]]) P.fill([...CUT.map(([x, y]) => [x, y - h]), ...[...CUT].reverse().map(([x, y]) => [x, y + h * 0.4])], { col, add: 1, soft: h * 0.5, a1: al * open, wob: 0, step: 40 });
+      city(P, t, { cut: a, seam: 6 });
+      const f = 1 - smooth(0.1, 0.4, a);
+      if (f > 0) S.beam(P, CUT, 8 * f, { k: f });
+    }), cam);
     F.cels((P) => {
-      const f = 1 - smooth(0.15, 0.8, a);
-      if (f > 0) S.beam(P, CUT, 7 * f, { k: f });
       for (let i = 0; i < 6; i++) burst(P, a - 0.05 - i * 0.04, 120 + 232 * i, cutY(120 + 232 * i), 9, 320, i % 2 ? G.lit : C.lit, i * 13);
-      burst(P, a - 0.75, 420, 640, 16, 520, C.base, 31); burst(P, a - 0.8, 960, 630, 16, 520, G.base, 61);
+      burst(P, a - 0.55, 420, 640, 16, 520, C.base, 31); burst(P, a - 0.7, 960, 630, 16, 520, G.base, 61);
       bubbles(P, t * 2.4, 34, 120, 1.5);
     }, cam);
     return { bloom: 1.1, zoomBlur: 0.07 * Math.exp(-a * 9), bars: 0.05 };
   }],
   // the true ones stay where they stand, and the Regent watches the rest go down
   [13.85, (F, t) => {
-    const a = t - 13.85, cam = { x: 660, y: 396 - 8 * a, zoom: mix(1.14, 1.24, outCubic(a)), roll: -0.03 };
+    const a = t - 13.85, cam = { x: 660, y: 396 - 8 * a, zoom: 1.14 + 0.16 * ramp(0, 0.9, a), roll: -0.03 };
     sea(F, t, 0.35, [500, -60], 0.6);
-    F.cels((P) => { city(P, t, { cut: 1.55 + 0.6 * a, seam: 6 }); bubbles(P, t, 22, 200, 0.6); }, cam);
+    F.cels((P) => { city(P, t, { cut: 1.75 + 0.6 * a, seam: 6 }); bubbles(P, t, 22, 200, 0.6); }, cam);
     F.cels((P) => behind(P, t, 990, 1130, 990), cam);
     return { bars: 0.09, bloom: 1.15 };
   }],
@@ -601,9 +646,9 @@ const SHOTS = [
     }, cam);
     else if (a < 0.54) F.cels((P) => P.with(S.at({ x: PUP[0], y: PUP[1] + 70, h: 410 }), () => blaze(P, S.SILHOUETTE, 1, 640, 330)), cam);
     if (!still && a < 1.3) F.cels((P) => {
-      // the light over the pup opens from its middle
-      const open = 112 * smooth(0.54, 0.95, a), fade = 1 - smooth(0.85, 1.05, a);
-      if (a >= 0.54 && fade > 0) P.fill(S_ring(mx, my, 100), { col: [1.3, 1.08, 0.62], a1: 0.95 * fade, soft: 22, cut: open > 4 ? S_ring(mx, my, open) : null });
+      // the light over the whole pup thins away
+      const fade = 1 - smooth(0.54, 0.9, a);
+      if (a >= 0.54 && fade > 0) P.fill(S_ring(mx, my, 105), { col: [1.3, 1.08, 0.62], a1: 0.98 * fade, soft: 40 });
       motes(P, ramp(0.5, 1.22, a), mx, my);
     }, cam);
     const out = 1 - smooth(0.6, 1.2, a);

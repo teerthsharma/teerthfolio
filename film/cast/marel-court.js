@@ -15,7 +15,8 @@ float bank(vec2 p, float i) {
 void main() {
   vec2 p = sheet(); float y = clamp(p.y / max(uB.x, 1.), 0., 1.), k = uK;
   float al = uA.a;
-  if (uA.b > 0.) al *= smoothstep(3., -3., length(p - uA.rg) + 90. * (fbm9(p * .012) - .5) - uA.b);
+  float edge = length(p - uA.rg) - uA.b;
+  if (uA.b > 0.) al *= smoothstep(2., -2., edge);
   if (al <= 0.) discard;
   vec3 top = mix(vec3(.055, .05, .09), vec3(.13, .17, .07), k), mid = mix(vec3(.2, .15, .2), vec3(.62, .38, .08), k), low = mix(vec3(.62, .4, .3), vec3(1.05, .8, .34), k);
   vec3 c = y < .62 ? mix(top, mid, smoothstep(0., .62, y)) : mix(mid, low, smoothstep(.62, 1., y));
@@ -31,6 +32,7 @@ void main() {
   }
   c += uB.w * vec3(.5, .3, .05) * exp(-R / 420.);
   c *= .94 + .12 * fbm(p * vec2(.012, .11));
+  if (uA.b > 0.) c = mix(c, vec3(1.25, 1.02, .6), smoothstep(-22., -19., edge));
   o = vec4(c * al, al);
 }`;
 

@@ -109,7 +109,7 @@ export function anchor(P, x, y, k, ang = 0, o = {}) {
 const ROW = [[436, 414, -1.5, 150, 72], [480, 338, -1.42, 186, 88], [506, 262, -1.18, 196, 92], [534, 196, -0.88, 190, 92], [578, 148, -0.52, 172, 84], [644, 128, -0.1, 150, 72]];
 export function crest(P, o = {}) {
   const { charge = 0, glow = GLOW, rim = RIM, t = 0 } = o;
-  ROW.forEach(([x, y, a, L, w], i) => blade(P, x, y, a, L, w, { lit: Math.max(0, Math.min(1, charge * ROW.length - i)) * (0.92 + 0.08 * Math.sin(t * 17 + i)), glow, rim, bend: -0.14, z: -20 }));
+  ROW.forEach(([x, y, a, L, w], i) => blade(P, x, y, a, L, w, { lit: Math.max(0, Math.min(1, charge * ROW.length - i)) * (0.92 + 0.08 * Math.sin(t * 17 + i)) * (o.crestLit ?? 1), glow, rim, ink: o.crestLit ? 3.6 : 2.4, bend: -0.14, z: -20 }));
 }
 
 // ---- reef horns: branching coral, one tree a side
@@ -183,26 +183,7 @@ function crown(P, o) {
   for (const [y, L, w] of [[118, 60, 40], [150, 32, 24]]) blade(P, CX, y, 0, L, w, { bend: 0, z: 30, ink: 2, rim, lit: Math.max(0, (o.charge ?? 0) * 2 - 1), glow: o.glow ?? GLOW });
 }
 
-// the roar: the shared head only stretches its teeth, so the open throat is drawn here, with the charge in it
 const TOOTH = (P, x, y, dy, w) => P.fill([[x - w, y, 1], [x - w * 0.35, y + dy * 0.6], [x, y + dy, 1], [x + w * 0.55, y + dy * 0.45], [x + w, y, 1]], { z: 24, col: "#f2f0ea", col2: "#8f93b0", grad: [x, y + dy, x, y], ink: INK, inkW: 1.8 });
-const GAPE_TOP = [[560, 281, 1], [586, 297], [614, 299], [640, 291, 1], [666, 299], [694, 297], [720, 281, 1]];
-const GAPE_LOW = [[730, 330], [718, 392], [686, 434], [640, 448], [594, 434], [562, 392], [550, 330]];
-const GAPE = [...GAPE_TOP, ...GAPE_LOW];
-// jaws wide for the beam, one drawing in two passes: all of it under the beam, then its teeth and lower lip again over the root
-export function gapeMouth(P, front, glow = GLOW) {
-  if (!front) {
-    P.fill([[540, 290, 1], [590, 312], [640, 306], [690, 312], [740, 290, 1], [752, 370], [722, 446], [640, 478], [558, 446], [528, 370]], { z: 23, col: PAL.light, col2: PAL.dark, grad: [640, 420, 640, 478], ink: INK, inkW: 4.4, shade: HIDE.deep, shadeW: 16 });
-    P.fill(GAPE, { z: 24, col: "#3a0c2a", col2: "#08040f", grad: [CX, 448, CX, 292], ink: INK, inkW: 4.6 });
-    P.fill([[584, 438], [600, 408], [628, 396], [640, 404], [652, 396], [680, 408], [696, 438]], { z: 24, clip: GAPE, col: "#a0446a", col2: "#431638", grad: [CX, 396, CX, 436], ink: INK, inkW: 2 });
-    P.fill(circle(CX, 342, 50, 44, 16), { z: 24, clip: GAPE, col: hdr(glow, 1.6), add: 1, soft: 30, a1: 0.95 });
-  }
-  for (const s of [-1, 1]) {
-    [[9, 294, 17, 7], [24, 298, 20, 7.5], [43, 298, 46, 10], [62, 293, 20, 7.5], [74, 286, 14, 6]].forEach(([u, y, d, w]) => TOOTH(P, CX + s * u, y, d, w));
-    [[11, 446, -20, 7], [29, 440, -22, 8], [50, 424, -46, 10], [70, 400, -20, 7.5], [82, 374, -15, 6]].forEach(([u, y, d, w]) => TOOTH(P, CX + s * u, y, d, w));
-  }
-  P.line([[552, 352], [568, 400], [600, 438], [640, 452], [680, 438], [712, 400], [728, 352]], [0, 9, 13, 14, 13, 9, 0], PAL.light, { z: 24 });
-  P.line([[552, 346], [568, 394], [600, 431], [640, 444], [680, 431], [712, 394], [728, 346]], [0, 3.4, 4.4, 4.6, 4.4, 3.4, 0], INK, { z: 24 });
-}
 export function maw(P, k, grin, glow = GLOW) {
   if (grin > 1.15) {
     const open = Math.min(1, (grin - 1.15) / 0.7), Y = (y) => 292 + (y - 292) * (0.55 + 0.45 * open);
@@ -232,8 +213,7 @@ export function head(P, o = {}) {
     sealHead(P, { ...e, pal: e.pal ?? PAL, four: false, glow: e.eyes + 0.5 * power, rim });
     muzzle(P, e);
     crown(P, { ...e, charge, glow, rim });
-    if (e.gape) gapeMouth(P, false, glow);
-    else maw(P, power, e.grin, glow);
+    maw(P, power, e.grin, glow);
   });
 }
 

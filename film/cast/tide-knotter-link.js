@@ -1,5 +1,5 @@
-// The proof: two loops of braid, linked. Under load a loop is not round: a thin doubled lead, a flattened shoulder, then two
-// taut lines into a sharp bight that hooks the other one. Aqua passes over at the top, pink at the bottom.
+// The proof: two loops of braid, linked. Under load a loop is a teardrop: a fat belly by its hand, drawn into one hard V where it
+// bears on the other. Aqua passes over at the top, pink at the bottom.
 import { curve, mix } from "../painter.js";
 import { hash } from "./seal-head.js";
 import { ROPE } from "./tide-knotter.js";
@@ -8,27 +8,29 @@ const INK = "#1a1020";
 const at = (x, y, w, corner) => Object.assign(corner ? [x, y, 1] : [x, y], { w });
 const clamp = (v) => Math.min(1, Math.max(0, v));
 
-// s = -1 the left loop, 1 the right: from the grip, over the top, round the bight and back underneath. pull drags the bearing
-// point toward the left grip, so the right loop draws out long and thin; depth scales the two ends for a low diagonal view
+// s = -1 the left loop, 1 the right. pull drags the bearing point toward the left grip, so the right loop draws out long and thin;
+// depth scales the two ends for a low diagonal view
 export function outline(s, { l, r, H = 140, d, w = 24, bite = 0.3, hit = -1, pull = 0, depth = [1, 1] }) {
   const D = Math.hypot(r[0] - l[0], r[1] - l[1]), ux = (r[0] - l[0]) / D, uy = (r[1] - l[1]) / D, c = 0.5 - 0.13 * pull;
   const bounce = hit >= 0 ? Math.exp(-hit * 3) * Math.sin(hit * 24) : 0, o = (d ?? D * 0.075) * (1 - 0.3 * bounce);
-  const len = (s < 0 ? c : 1 - c) * D, h = H * (s < 0 ? 1.12 : 0.86) * (1 + 0.24 * bounce), grip = s < 0 ? l : r;
+  // the two are not twins: the left belly is deep, the right one slim
+  const len = (s < 0 ? c : 1 - c) * D, h = H * (s < 0 ? 1.18 : 0.78) * (1 + 0.24 * bounce), grip = s < 0 ? l : r;
   // x runs from this loop's grip toward the middle and past it, y across
   const P = (x, y, k, corner) => {
     const along = s < 0 ? x : D - x, z = mix(depth[0], depth[1], clamp(along / D));
     return at(l[0] + ux * along - uy * y * z, l[1] + uy * along + ux * y * z, k * z, corner);
   };
-  const tipW = w * (1 - 0.35 * bite), apex = len + o, shoulder = len * 0.6, squeeze = 1 - 0.14 * bite;
+  const apex = len + o, thin = 1 - 0.3 * Math.min(1, bite), tipW = w * (1 - 0.35 * bite);
+  // on the line from the belly to the tip, so the loaded sides are dead straight
+  const taut = (f, k) => [len * f, h * 0.88 * (apex - len * f) / (apex - len * 0.52), k];
   const top = [
-    [len * 0.1, h * 0.03, 0.56], [len * 0.22, h * 0.05, 0.6], [len * 0.3, h * 0.11, 0.68],
-    [len * 0.42, h * (0.56 - 0.06 * bite), 0.92], [shoulder * 0.88, h * 0.96, 1], [shoulder, h, 1, true], [len * 0.7, h * 0.94, 1, true],
-    [mix(len * 0.7, apex, 0.5), h * 0.45 * squeeze, 0.94], [apex - tipW * 1.1, tipW * 0.72, 0.86, true],
+    [len * 0.04, h * 0.1, 0.72], [len * 0.07, h * 0.52, 0.95], [len * 0.18, h * 0.93, 1.06], [len * 0.34, h * 1.02, 1.04],
+    taut(0.52, 0.9), taut(0.68, thin), taut(0.84, thin), [apex - tipW * 1.5, h * 0.88 * tipW * 1.5 / (apex - len * 0.52), 1.12],
   ];
-  const skew = s < 0 ? 0.93 : 1.07;
+  const skew = s < 0 ? 0.9 : 1.12;
   return [
-    P(0, 0, 0.56, true), ...top.map(([x, y, k, q]) => P(x, -y, k, q)), P(apex, 0, 1.08),
-    ...top.map(([x, y, k, q]) => P(x, y * skew, k, q)).reverse(), at(grip[0], grip[1], 0.56 * mix(depth[0], depth[1], s < 0 ? 0 : 1), true),
+    P(0, 0, 0.7, true), ...top.map(([x, y, k]) => P(x, -y, k)), P(apex, 0, 1.18, true),
+    ...top.map(([x, y, k]) => P(x, y * skew, k)).reverse(), at(grip[0], grip[1], 0.7 * mix(depth[0], depth[1], s < 0 ? 0 : 1), true),
   ];
 }
 
@@ -47,30 +49,49 @@ function body(P, c, w, col) {
   }
   for (const q of segs(c)) stroke(P, q.map(([x, y, k]) => [x - w * k * 0.12, y - w * k * 0.22, k]), w * 0.16, [1.5, 1.7, 1.8], { a1: 0.45, wob: 0.2 });
 }
-// a strand torn out of the braid: it whips open out of a curl in nine frames, then hangs
-function frayed(P, x, y, a, curl, len, w, col, age, t) {
-  const open = 1 - (1 - clamp(age / 0.38)) ** 3, droop = clamp((age - 0.3) / 0.6), L = len * (0.25 + 0.75 * open), q = [[x, y]];
-  for (let j = 1; j <= 12; j++) {
-    const u = j / 12, free = a + curl * u * u * 5 * (1 - open) + 0.45 * Math.sin(u * 6 - t * 11 + a) * u * (1 - 0.5 * droop);
-    const down = Math.atan2(Math.sin(1.5708 - free), Math.cos(1.5708 - free)), b = free + down * droop * u * 0.85;
-    x += Math.cos(b) * L / 12; y += Math.sin(b) * L / 12; q.push([x, y]);
+// a strand torn out of the braid: a notch where it broke, then thin fibres that whip open in eight frames and droop
+function frayed(P, x, y, a, curl, len, w, col, age, t, inward) {
+  const open = 1 - (1 - clamp(age / 0.33)) ** 3, droop = clamp((age - 0.3) / 0.6);
+  const nx = Math.cos(inward), ny = Math.sin(inward), bite = w * 2.3 * clamp(age * 8);
+  P.fill([[x - ny * w * 0.9 - nx * w * 0.5, y + nx * w * 0.9 - ny * w * 0.5, 1], [x + nx * bite, y + ny * bite, 1], [x + ny * w * 0.9 - nx * w * 0.5, y - nx * w * 0.9 - ny * w * 0.5, 1], [x - nx * w * 0.2, y - ny * w * 0.2]], { col: INK, wob: 0.6 });
+  for (let f = 0; f < 4; f++) {
+    const spread = (f - 1.5) * 0.34, L = len * (0.25 + 0.75 * open) * (0.6 + 0.4 * hash(f * 7 + w)), q = [[x + nx * bite * 0.4, y + ny * bite * 0.4]];
+    let [X, Y] = q[0];
+    for (let j = 1; j <= 8; j++) {
+      const u = j / 8, free = a + spread * (0.4 + u) + curl * u * u * 5 * (1 - open) + 0.5 * Math.sin(u * 5 - t * 13 + f * 2) * u * (1 - 0.4 * droop);
+      const down = Math.atan2(Math.sin(1.5708 - free), Math.cos(1.5708 - free)), b = free + down * droop * u * 0.85;
+      X += Math.cos(b) * L / 8; Y += Math.sin(b) * L / 8; q.push([X, Y]);
+    }
+    P.line(q, [w * 0.7, w * 0.42, 0], INK, { wob: 0 });
+    P.line(q, [w * 0.38, w * 0.22, 0], col, { wob: 0 });
   }
-  P.line(q, [w * 1.8, w * 1.3, w * 0.6], INK, { wob: 0 });
-  P.line(q, [w, w * 0.75, w * 0.25], col, { wob: 0 });
-  const [px, py] = q[11], e = Math.atan2(y - py, x - px);
-  for (const d of [-0.75, -0.2, 0.3, 0.85]) {
-    const end = [x + Math.cos(e + d) * w * 3, y + Math.sin(e + d) * w * 3], mid = [(x + end[0]) / 2 + Math.sin(d * 3) * w * 0.3, (y + end[1]) / 2 + w * 0.3 * droop];
-    P.line([[x, y], mid, end], [w * 0.5, w * 0.32, 0], INK, { wob: 0 }); P.line([[x, y], mid, end], [w * 0.26, w * 0.14, 0], col, { wob: 0 });
+  for (const d of [0.9, 1.9]) {
+    const cx = x + Math.cos(a) * w * d * open, cy = y + Math.sin(a) * w * d * open;
+    P.line([[cx - Math.cos(a - 0.7) * w * 0.7, cy - Math.sin(a - 0.7) * w * 0.7], [cx, cy], [cx - Math.cos(a + 0.7) * w * 0.7, cy - Math.sin(a + 0.7) * w * 0.7]], [w * 0.16, w * 0.26, w * 0.16], INK, { wob: 0 });
   }
 }
 const star = (P, x, y, r) => P.fill([[x - r, y, 1], [x - r * 0.14, y - r * 0.14], [x, y - r, 1], [x + r * 0.14, y - r * 0.14], [x + r, y, 1], [x + r * 0.14, y + r * 0.14], [x, y + r, 1], [x - r * 0.14, y + r * 0.14]], { col: [1.9, 1.9, 1.8], add: 0.8, soft: 1.2, wob: 0 });
 const loops = (g, w) => [-1, 1].map((s) => curve(outline(s, g), false, w * 0.5));
 const bearing = ({ l, r, pull = 0 }) => { const c = 0.5 - 0.13 * pull; return [mix(l[0], r[0], c), mix(l[1], r[1], c)]; };
 
-// the two loops as one flat shape, for impact frames
-export function flat(P, g, col) {
-  const { w = 24 } = g;
-  for (const c of loops(g, w)) for (const q of segs(c)) stroke(P, q, w * 1.35, col, { wob: 0 });
+// where the two cross: the pink point nearest the aqua cord, above and below the bearing
+function crossings({ l, r, d, pull }, A, B) {
+  const [mx, my] = bearing({ l, r, pull }), D = Math.hypot(r[0] - l[0], r[1] - l[1]), ux = (r[0] - l[0]) / D, uy = (r[1] - l[1]) / D, o = d ?? D * 0.075;
+  return [-1, 1].map((v) => {
+    let best = 1e12, k = 0;
+    B.forEach(([x, y], i) => { if (Math.abs((x - mx) * ux + (y - my) * uy) > o * 0.85 || ((y - my) * ux - (x - mx) * uy) * v < 0) return; for (const [u, z] of A) { const q = (x - u) ** 2 + (y - z) ** 2; if (q < best) { best = q; k = i; } } });
+    return k;
+  });
+}
+// the two loops as flat shapes, for impact frames; a sliver of the ground round the cord on top keeps them two
+export function flat(P, g, col, bg) {
+  const { w = 24 } = g, [A, B] = loops(g, w), W = w * 1.15;
+  for (const c of [A, B]) for (const q of segs(c)) stroke(P, q, W, col, { wob: 0 });
+  crossings(g, A, B).forEach((k, i) => {
+    const [x, y] = B[k], near = A.reduce((b, p, j) => (Math.hypot(p[0] - x, p[1] - y) < Math.hypot(A[b][0] - x, A[b][1] - y) ? j : b), 0);
+    const [c, at] = i ? [B, k] : [A, near], piece = (n) => c.slice(Math.max(0, at - n), at + n + 1);
+    stroke(P, piece(2), W * 1.6, bg, { wob: 0 }); stroke(P, piece(4), W, col, { wob: 0 });
+  });
 }
 
 // l, r: where each loop is held. H: half height. bite: how hard they are cinched. hit, snap: seconds since (below 0: not yet)
@@ -79,24 +100,18 @@ export function linked(P, g) {
   const [A, B] = loops(g, w);
   if (glow > 0) for (const [c, col] of [[B, cols[1]], [A, cols[0]]]) for (const q of segs(c, 24)) stroke(P, q, w * 2.6, col, { add: 1, soft: w * 1.3, a1: 0.07 * glow, wob: 0 });
   for (const [c, col] of [[B, cols[1]], [A, cols[0]]]) { ink(P, c, w); body(P, c, w, col); }
-  // where the two cross: the pink point nearest the aqua cord, above and below the bearing
   const [mx, my] = bearing(g), D = Math.hypot(r[0] - l[0], r[1] - l[1]), ux = (r[0] - l[0]) / D, uy = (r[1] - l[1]) / D, o = g.d ?? D * 0.075;
   const along = (x, y) => (x - mx) * ux + (y - my) * uy, across = (x, y) => (y - my) * ux - (x - mx) * uy;
-  const cross = [-1, 1].map((v) => {
-    let best = 1e12, k = 0;
-    B.forEach(([x, y], i) => { if (Math.abs(along(x, y)) > o * 0.85 || across(x, y) * v < 0) return; for (const [u, z] of A) { const q = (x - u) ** 2 + (y - z) ** 2; if (q < best) { best = q; k = i; } } });
-    return k;
-  });
-  const k = cross[1], n = 6;
+  const cross = crossings(g, A, B);
+  const k = cross[1], n = 3;
   // pink comes over at the bottom: its ink over a short piece, its body over a longer one, so no end of the piece shows
   ink(P, B.slice(Math.max(0, k - n), k + n + 1), w);
-  body(P, B.slice(Math.max(0, k - n - 3), k + n + 4), w, cols[1]);
+  body(P, B.slice(Math.max(0, k - n - 1), k + n + 2), w, cols[1]);
   // the two sharp bights bite: stress strokes thrown off each, redrawn on twos
   if (bite > 0.45) for (const s of [-1, 1]) {
     const x = mx - s * (o + w * 0.9) * ux, y = my - s * (o + w * 0.9) * uy, base = Math.atan2(uy, ux) + (s < 0 ? 0 : Math.PI), j = Math.floor(t * 12);
-    for (let i = -2; i <= 2; i++) {
-      if (!i) continue;
-      const a = base + i * 0.42, r0 = w * (0.9 + 0.3 * hash(i + j)), r1 = r0 + w * (0.7 + 1.1 * hash(i * 3 + j)) * bite;
+    for (const i of [-1, 1]) {
+      const a = base + i * 0.7, r0 = w * (1.2 + 0.3 * hash(i + j)), r1 = r0 + w * (0.4 + 0.6 * hash(i * 3 + j)) * bite;
       P.line([[x + Math.cos(a) * r0, y + Math.sin(a) * r0], [x + Math.cos(a) * r1, y + Math.sin(a) * r1]], [w * 0.2, 0], [1.8, 1.7, 1.6], { wob: 0 });
     }
   }
@@ -107,8 +122,10 @@ export function linked(P, g) {
       const want = s * (o + w * 2.6);
       let best = 1e12, p = c[0];
       for (const q of c) { const e = Math.abs(along(q[0], q[1]) - want); if (across(q[0], q[1]) * v > 0 && e < best) { best = e; p = q; } }
+      // sit on the outer edge of the braid, the notch cutting inward
+      const out = rot + v * 1.5708, edge = w * 0.55;
       const a = rot + (s < 0 ? Math.PI - v * -0.95 : v * 0.95);
-      frayed(P, p[0], p[1], a, s * v, w * (7.5 + 2 * hash(j + 3)), w * 0.52, col, snap, t);
+      frayed(P, p[0] + Math.cos(out) * edge, p[1] + Math.sin(out) * edge, a, s * v, w * (4.5 + 1.5 * hash(j + 3)), w * 0.52, col, snap, t, out + Math.PI);
     });
   }
   if (hit >= 0 && hit < 1.2) for (const i of cross) {

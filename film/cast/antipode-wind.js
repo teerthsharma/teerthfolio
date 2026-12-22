@@ -26,13 +26,13 @@ export function uturn(P, { x, y, r = 80, from = 0.6, sweep = 4.6, w = 12, col = 
 }
 
 // The gathered wind: a torus seen from below. charge 0..1 winds it up, r is its outer radius.
-export function gale(P, { x = 640, y = 160, r = 190, t = 0, charge = 1, tilt = 0.92, roll = -0.1 } = {}) {
+export function gale(P, { x = 640, y = 160, r = 190, t = 0, charge = 1, tilt = 0.92, roll = -0.1, halo = 1 } = {}) {
   if (charge <= 0) return;
   const R = r * 0.72, a = r * 0.28, ct = Math.cos(tilt), st = Math.sin(tilt), cr = Math.cos(roll), sr = Math.sin(roll), w = r * 0.026;
   const flat = (X, sy) => [x + X * cr - sy * sr, y + X * sr + sy * cr];
   const at = (u, v) => { const m = R + a * Math.cos(v); return [...flat(m * Math.cos(u), a * Math.sin(v) * ct - m * Math.sin(u) * st), Math.cos(v) * Math.sin(u) * ct + Math.sin(v) * st]; };
   const oval = (rx, ry, dy = 0, n = 28) => Array.from({ length: n }, (_, i) => flat(rx * Math.cos((i / n) * TAU), ry * Math.sin((i / n) * TAU) + dy));
-  P.fill(oval(r * 1.3, r * 1.05), { col: [0.9, 0.28, 0.01], add: 1, a1: 0.42 * charge, soft: r * 0.5, wob: 0 });
+  P.fill(oval(r * 1.3, r * 1.05), { col: [0.9, 0.28, 0.01], add: 1, a1: 0.42 * charge * halo, soft: r * 0.5, wob: 0 });
   // matter spiralling in, more of it the fuller the charge
   for (let i = 0; i < 40; i++) {
     const h = hash(i), u = (hash(i + 7) + t * (0.35 + 0.3 * h)) % 1, th = h * TAU + u * 3.2, d = r * (2.2 - 1.15 * u);

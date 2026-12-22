@@ -5,7 +5,7 @@ import { both, flip, hash } from "./seal-head.js";
 const INK = "#0a0406";
 export const FUR = { lit: "#e3e5ee", shade: "#98a0b8", deep: "#474a66", pale: "#f6f7fc" };
 const MUZ = { lit: "#f2ead8", shade: "#b4aebb" };
-export const SKULL = both([[640, 130], [560, 134], [498, 158], [456, 198], [434, 250], [427, 306], [417, 354], [396, 408], [470, 436], [640, 446]]);
+export const SKULL = both([[640, 130], [560, 134], [498, 158], [456, 198], [434, 250], [427, 306], [410, 360], [380, 420], [470, 448], [640, 456]]);
 export const EYES = [[566, 240], [714, 240]];
 const R = 37;
 const id = (p) => p;
@@ -14,7 +14,7 @@ const oval = (x, y, rx, ry, n = 16) => Array.from({ length: n }, (_, i) => [x + 
 
 // a slanted eye with a hard flat upper lid that cuts the iris; tilt > 0 lowers the lid at the inner corner
 export function eye(P, x, y, r, o = {}) {
-  const { open = 1, tilt = 0, glow = 1, side = 1, z = 15, look = [0, 0] } = o, k = r / R, t = tilt * 0.9;
+  const { open = 1, tilt = 0, glow = 1, side = 1, z = 15, look = [0, 0], pupil = 1 } = o, k = r / R, t = tilt * 0.9;
   const out = x - side * r * 1.25, inn = x + side * r * 1.12;
   if (open < 0.12) return P.line([[out, y - r * 0.12], [x, y + r * 0.2], [inn, y + r * 0.3]], [2 * k, 10 * k, 5 * k], INK, { z });
   const top = (e) => y - r * 0.5 * Math.min(1.1, open) + e;
@@ -25,13 +25,13 @@ export function eye(P, x, y, r, o = {}) {
   const px = x + look[0], py = y + r * 0.12 + look[1];
   P.fill(oval(px, py, r * 0.66, r * 0.68), { ...on, col: "#c0050c", col2: "#ff3020", grad: [px, py - r * 0.2, px, py + r * 0.6], hard: 0.7, ink: "#3a0004", inkW: 2.4 * k });
   P.fill(oval(px, py + r * 0.4, r * 0.42, r * 0.15), { ...on, col: [2 * glow, 0.62, 0.3], soft: 2 });
-  P.fill(oval(px, py, r * 0.21, r * 0.3), { ...on, col: "#12020a" });
+  P.fill(oval(px, py, r * 0.21 * pupil, r * 0.3 * pupil), { ...on, col: "#12020a" });
   P.fill(oval(px - r * 0.26, py - r * 0.12, r * 0.13, r * 0.11, 8), { ...on, col: [2.4, 2.25, 2.1] });
   // the lid: one heavy straight stroke
   P.line([[out - side * r * 0.14, top(-t * 0.25) - r * 0.08], [x, top(t * 0.25)], [inn, top(t * 0.75)]], [3 * k, 13 * k, 7 * k], INK, { z });
 }
 
-function muzzle(P, mouth) {
+function muzzle(P, mouth, t = 0) {
   if (mouth === "shout") {
     P.fill(both([[640, 334], [592, 336], [598, 376], [616, 396], [640, 402]]), { z: 22, col: FUR.lit, col2: FUR.shade, grad: [640, 384, 640, 398], hard: 0.9, ink: INK, inkW: 4 });
     const hole = [[596, 332, 1], [616, 342], [640, 328, 1], [664, 342], [684, 332, 1], [670, 368], [656, 384], [640, 389], [624, 384], [610, 368]];
@@ -47,8 +47,9 @@ function muzzle(P, mouth) {
     for (const [x, y] of [[601, 303], [614, 300], [598, 315], [612, 313]]) P.fill(m(oval(x, y, 2.4, 2.4, 6)), { z: 29, col: "#4a4258", wob: 0 });
     // whiskers, fine and tapered to nothing at both ends
     for (const q of [[[596, 303], [546, 294], [500, 304]], [[596, 314], [550, 319], [508, 338]], [[600, 324], [566, 340], [540, 364]]]) {
-      P.line(m(q), [0, 4.6, 2.6, 0], INK, { z: 30 });
-      P.line(m(q), [0, 1.9, 1, 0], "#fbf6ea", { z: 30 });
+      const w = q.map(([x, y], k) => [x, y + k * k * 1.1 * Math.sin(t * 7 + y * 0.3)]);
+      P.line(m(w), [0, 4.6, 2.6, 0], INK, { z: 30 });
+      P.line(m(w), [0, 1.9, 1, 0], "#fbf6ea", { z: 30 });
     }
   }
   const nose = [[640, 278], [653, 279], [660, 286], [652, 295], [640, 303, 1], [628, 295], [620, 286], [627, 279]];
@@ -58,7 +59,7 @@ function muzzle(P, mouth) {
 
 // mouth: calm | power | shout
 export function face(P, o = {}) {
-  const { rim = "#ff2430", open = 1, tilt = 0, glow = 1, mouth = "calm", look } = o, on = { clip: SKULL };
+  const { rim = "#ff2430", open = 1, tilt = 0, glow = 1, mouth = "calm", look, t = 0, pupil, shine } = o, on = { clip: SKULL };
   P.fill(SKULL, { col: FUR.lit, ink: INK, inkW: 4.6, inkV: 0.5, tex: 0.16 });
   // one hard cool shade: the side away from the light, and under the chin
   P.fill([[752, 100], [736, 210], [800, 272], [810, 342], [762, 390], [660, 408], [550, 402], [470, 372], [396, 388], [460, 470], [900, 470], [900, 90]], { ...on, z: 4, col: FUR.shade });
@@ -67,8 +68,13 @@ export function face(P, o = {}) {
   P.fill([[420, 60], [900, 60], [880, 250], [818, 196, 1], [764, 206], [716, 174, 1], [660, 188], [604, 162, 1], [552, 174], [496, 190, 1], [456, 226], [420, 230]], { ...on, z: 8, col: FUR.deep, a1: 0.85 });
   P.line([[478, 186], [448, 248], [440, 320], [424, 384]], [0, 10, 9, 0], "#ffffff", { ...on });
   P.line([[830, 214], [848, 284], [856, 352], [874, 398]], [0, 14, 12, 0], rim, { ...on });
-  muzzle(P, mouth);
-  for (const [i, [x, y]] of EYES.entries()) eye(P, x, y, R, { open, tilt, glow, look, side: i ? -1 : 1 });
+  // a bar of red light climbing the face
+  if (shine != null) {
+    P.fill([[380, shine + 26], [900, shine - 40], [900, shine + 24], [380, shine + 90]], { ...on, z: 9, col: [0.45, 0.06, 0.04], add: 1, soft: 14, wob: 0 });
+    P.fill([[380, shine], [900, shine - 66], [900, shine - 52], [380, shine + 14]], { ...on, z: 9, col: [0.5, 0.26, 0.18], add: 1, soft: 3, wob: 0 });
+  }
+  muzzle(P, mouth, t);
+  for (const [i, [x, y]] of EYES.entries()) eye(P, x, y, R, { open, tilt, glow, look, pupil, side: i ? -1 : 1 });
   // hard brows, driving down to the bridge
   for (const m of sides) P.line(m([[514, 204 - tilt * 0.5], [564, 204], [618, 214 + tilt * 0.55]]), [2, 16, 6], INK, { z: 20 });
   if (tilt > 10) for (const m of sides) P.line(m([[626, 214], [632, 232], [628, 248]]), [0, 3.4, 0], FUR.deep, { z: 20 });

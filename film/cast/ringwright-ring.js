@@ -39,12 +39,8 @@ export function ring(P, o = {}) {
   }
   // loops inside the loop, each turning against the one that holds it
   if (inner > 0) ring(P, { ...o, r: r * 0.68, w: w * 0.7, inner: inner - 1, t: -t * 1.5 - 1, shape: shape * 1.25, freeze: freeze * 0.7 });
-  if (freeze > 0) for (let i = 0; i < 44; i++) {
-    const a = from + (span * i) / 44 + 0.05 * hash(i), k = hash(i + 60), out = i % 3 ? 1 : -1, L = w * (0.5 + 2.2 * k * k) * freeze * (out > 0 ? 1 : 0.5);
-    if (!keep(a)) continue;
-    const base = r + out * w * 0.5, lean = 0.06 * (hash(i + 80) - 0.5);
-    P.fill([[...at(a - 0.04, base), 1], [...at(a + lean, base + out * L), 1], [...at(a + 0.04, base), 1], [...at(a, base - out * w * 0.25), 1]], { col: "#e8fffb", col2: "#5cc8d8", grad: [...at(a - 0.04, base), ...at(a + 0.04, base)], hard: 1, ink: INK, inkW: 1.6, wob: 0 });
-  }
+  // shut for good: two hard white edges lock the band
+  if (freeze > 0) for (const s of [-1, 1]) { arc(r + s * w * 0.72, 7 * freeze + 1, INK); arc(r + s * w * 0.72, 4.5 * freeze, [1.9, 2.3, 2.3]); }
 }
 
 // F.shader("RINGSKY", RINGSKY); F.sky("RINGSKY", { t, a: "#11a39c", b: [cx, cy, radius, close], k })

@@ -13,7 +13,7 @@ const PUP = [690, 572]; // the pup in the plates
 const FACE = [690, 556]; // and the middle of its body, which the first in-between has to cover
 const SOLE = 650;
 const RIM = "#cfe6ff", PINK = "#ff2f8e", LIME = "#9cff2a", GOLD = "#ffb020";
-const HITS = [[2.29, 16], [3.95, 9], [4.02, 9], [5.15, 16], [11.58, 22, 0.12], [11.79, 40, 0.28], [12.5, 28, 0.35]];
+const HITS = [[2.29, 16], [3.95, 9], [4.02, 9], [5.15, 16], [11.58, 34, 0.16], [11.79, 40, 0.28], [12.5, 28, 0.35]];
 
 // ---- the air ---------------------------------------------------------------------------------------------------------------------
 const SKY = `
@@ -137,17 +137,19 @@ function harbour(F, t) {
   const arc = (p, q, v) => [mix(p[0], q[0], v), mix(p[1], q[1], v) - 190 * Math.sin(Math.PI * v)];
   F.cels((P) => {
     city(P, { t: twos(t), y: 440 });
-    B.wreck(P, { t: twos(t), ...WIDE, y: WIDE.y + 30 * (1 - outCubic(u * 2)), glow: 1 + 0.6 * ramp(3.2, 3.45, t) });
+    // it rears and lurches as the two leave it
+    const rear = t >= 3.2 && t < 3.7 ? [34, -30, -18, 12, 5, 0][Math.floor((t - 3.2) * 12 + 1e-6)] : 0;
+    B.wreck(P, { t: twos(t), ...WIDE, k: WIDE.k * (1 - rear * 0.0025), y: WIDE.y + 30 * (1 - outCubic(u * 2)) + rear, glow: 1 + 0.6 * ramp(3.2, 3.45, t) });
     shallows(P, { t: twos(t), y: 522 });
-    for (const [from, to, kind] of [[A, [440, 318], "a"], [C, [1165, 415], "b"]]) {
+    for (const [from, to, kind] of [[A, [545, 250], "a"], [C, [1165, 415], "b"]]) {
       if (t < 3.2) continue;
       if (fly > 0 && fly < 1) for (let i = 5; i > 0; i--) { const [x, y] = arc(from, to, Math.max(0, fly - i * 0.055)); P.fill(ring(x, y, 30 - i * 4), { col: B.ANSWERS[kind].col, a1: 0.8 - i * 0.12, soft: 4 }); }
       const [x, y] = arc(from, to, fly);
       B.answer(P, { x, y, r: fly > 0 ? 34 : 34 * outBack(ramp(3.2, 3.45, t)), kind, t: twos(t) });
       burst(P, t - 3.98, to[0], to[1], 22, 210, B.ANSWERS[kind].col, kind === "a" ? 1 : 9);
     }
-    roof(P, { y: 640, x1: 430 });
-    B.figure(P, { t: twos(t), x: 270, y: 644, h: 270, pose: "hips", expr: "calm", glow: 1.2, rim: RIM, wind: 1.6 });
+    roof(P, { y: 588, x1: 450 });
+    B.figure(P, { t: twos(t), x: 285, y: 592, h: 430, pose: "wind", coil: 0.22, expr: t < 3.45 ? "power" : "fierce", glow: 1.2, rim: RIM, wind: 1.8, yaw: 0.25 });
   }, cam);
   rain(F, t, 1, cam);
   return { bars: 0.08, bloom: 1 };
@@ -192,16 +194,16 @@ function lantern(F, t) {
 const FAR = { x: 955, y: 372, k: 0.6 };
 function found(F, t) {
   const u = ramp(6.65, 7.6, t), cam = { x: mix(600, 680, smooth(6.65, 7.5, t)), y: 372, zoom: 1.04 + 0.07 * u, roll: -0.085 };
-  const sweep = smooth(6.7, 7.15, t), hit = smooth(7.1, 7.22, t), ang = mix(-1.15, -0.13, sweep);
+  const sweep = smooth(6.7, 7.15, t), hit = smooth(7.1, 7.22, t), ang = mix(-1.2, -0.37, sweep);
   sky(F, t, { ...cam, zoom: 1 }, { eye: [955, 300], a: hit > 0 ? "#ffb020" : "#3a2a90", aa: 0.3 * hit + 0.15, bolt: bolts(t, [6.7]) });
   F.cels((P) => {
     city(P, { t: twos(t), y: 535 });
     B.wreck(P, { t: twos(t), ...FAR, glow: 1 + hit });
     shallows(P, { t: twos(t), y: 590 });
-    B.beam(P, 370, 500, ang, { len: 1350, spread: 0.075, k: 1.5 });
+    B.beam(P, 360, 590, ang, { len: 1350, spread: 0.075, k: 1.5 });
     if (hit > 0) { P.fill(ring(955, 360, 250), { col: [1.2, 0.95, 0.35], a1: 0.3 * hit, add: 0.8, soft: 130, wob: 0 }); for (const [x, y, k] of [[790, 312, "a"], [1136, 306, "b"]]) B.answer(P, { x, y, r: 30 * outBack(hit), kind: k, t: twos(t) }); }
-    P.fill(ring(330, 530, 250), { col: [1.3, 0.9, 0.25], a1: 0.3, add: 1, soft: 160, wob: 0 });
-    P.with((x, y) => [335 + (x - 640) * 0.8, 478 + (y - 420) * 0.8, 0.8], () => back(P, { t: twos(t) }));
+    P.fill(ring(340, 500, 270), { col: [1.3, 0.9, 0.25], a1: 0.3, add: 1, soft: 160, wob: 0 });
+    P.with((x, y) => [335 + (x - 640) * 0.8, 424 + (y - 420) * 0.8, 0.8], () => back(P, { t: twos(t) }));
   }, cam);
   rain(F, t, 1, cam);
   return { bars: 0.08, bloom: 1.05 };
@@ -229,15 +231,16 @@ function declare(F, t) {
   return { bars: 0.07, bloom: 1.1 };
 }
 
-// the arm winds back behind his head; the last third of a second nothing moves
+// the arm winds back behind his head and keeps loading up to the blow
 function windup(F, t) {
-  const held = Math.min(t, 11.0), d = twos(held), u = ramp(9.8, 11.0, t), still = t >= 11.0;
-  // the coil never settles before the hold: fast back, then a slow lean while the fist shakes on ones
-  const coil = outCubic(ramp(9.8, 10.5, d)) * 0.82 + 0.18 * ramp(10.5, 11.0, held), strain = still ? 0 : ramp(10.3, 11.0, t), f = Math.floor(t * 24 + 1e-6);
-  const jit = [(hash(f) - 0.5) * 18 * strain, (hash(f + 40) - 0.5) * 18 * strain], lean = ramp(10.4, 11.0, held);
-  const cam = { x: 640 - 20 * u, y: 372 - 12 * u, zoom: mix(0.9, 1.02, inCubic(ramp(9.8, 11.3, t)) * 0.6 + 0.4 * u), roll: -0.06 };
+  const held = Math.min(t, 11.2), d = twos(held), u = ramp(9.8, 11.2, t), still = t >= 11.2;
+  // fast back, then the whole body sinks and leans away while the fist is dragged further out and shakes on ones
+  const coil = outCubic(ramp(9.8, 10.5, d)) * 0.75 + 0.25 * ramp(10.5, 11.0, held), pull = smooth(10.4, 11.2, held), strain = still ? 0 : ramp(10.3, 11.0, t), f = Math.floor(t * 24 + 1e-6);
+  const jit = [(hash(f) - 0.5) * 20 * strain, (hash(f + 40) - 0.5) * 20 * strain];
+  const cam = { x: 640 - 34 * u, y: 372 - 12 * u, zoom: mix(0.9, 1.02, inCubic(ramp(9.8, 11.3, t)) * 0.6 + 0.4 * u), roll: -0.06 };
   // where the cocked mitt is: the light and the lines go there
-  const fx = mix(505, 118, coil), fy = mix(668, 342, coil);
+  const fx = mix(505, 290, coil) - 136 * pull, fy = mix(668, 340, coil) - 66 * pull;
+  const lean = (x, y) => { const a = -0.11 * pull, c = Math.cos(a), s = Math.sin(a); return [700 + (x - 700) * c - (y - 900) * s, 900 + (x - 700) * s + (y - 900) * c + 22 * pull]; };
   sky(F, held, { ...cam, zoom: 0.9, roll: 0 }, { eye: [150, 300], a: GOLD, aa: 0.25 + 0.5 * u });
   F.cels((P) => city(P, { t: d, y: 612 }), cam);
   F.cels((P) => {
@@ -245,11 +248,11 @@ function windup(F, t) {
     const k = smooth(9.95, 10.3, t);
     for (let i = 0; i < 46; i++) { const a = hash(i) * 6.283, v = still ? hash(i + 8) : (hash(i + 8) + held * (1.4 + hash(i + 2))) % 1, r = 150 + 520 * (1 - v), L = 40 + 110 * v; if (k > 0) P.line([[fx + Math.cos(a) * (r + L), fy + Math.sin(a) * (r + L)], [fx + Math.cos(a) * r, fy + Math.sin(a) * r]], [0, (3 + 5 * hash(i + 4)) * k * v], i % 3 ? [2.2, 1.7, 0.5] : [2.4, 2.4, 2.2], { add: 0.4 }); }
     P.fill(ring(fx, fy, 150 + 60 * u), { col: [1.4, 1.0, 0.25], a1: 0.45 * k, add: 1, soft: 90, wob: 0 });
-    B.bust(P, { t: d, pose: "wind", coil, jit, expr: d < 10.3 ? "power" : "fierce", yaw: mix(-0.1, 0.34, coil), pitch: 0.16 * coil, roll: 0.07 * lean, dx: 26 * coil + 24 * lean, dy: 16 * coil + 14 * lean, wind: still ? 1 : 1.2 + 1.8 * u, flare: 1.2, glow: 1 + 0.9 * u, rim: "#ffe08a" });
-    if (still) B.glint(P, fx + 30, fy - 90, 110 * outBack(ramp(11.02, 11.14, t)) * (1 - ramp(11.2, 11.3, t)), [2.8, 2.6, 1.8]);
+    P.with(lean, () => B.bust(P, { t: d, pose: "wind", coil, jit, pull, expr: d < 10.3 ? "power" : "fierce", yaw: mix(-0.1, 0.34, coil), pitch: 0.16 * coil, roll: -0.04 * pull, dx: 26 * coil, dy: 16 * coil + 10 * pull, wind: 1.2 + 1.8 * u, flare: 1.2 + 0.3 * pull, glow: 1 + 0.9 * u + 0.6 * pull, rim: "#ffe08a" }));
+    if (still) B.glint(P, fx + 30, fy - 90, 120 * outBack(ramp(11.19, 11.27, t)), [2.8, 2.6, 1.8]);
   }, cam);
   rain(F, held, 0.9, cam);
-  return { bars: 0.08 + 0.06 * smooth(11.0, 11.12, t), bloom: 1 + 0.4 * u, sat: still ? 0.82 : 1.05, vig: still ? 0.7 : 0.45 };
+  return { bars: 0.08 + 0.06 * smooth(11.15, 11.27, t), bloom: 1 + 0.4 * u, sat: still ? 0.82 : 1.05, vig: still ? 0.7 : 0.45 };
 }
 
 // one punch, left to right: the smear, the hit, the two answers driven into each other, then one sun
@@ -300,9 +303,12 @@ function punch(F, t) {
     const fy = a < 0 ? mix(470, 450, ramp(11.3, 11.58, t)) : 440 - 10 * drive;
     B.lunge(P, { x: 290 + 90 * drive, y: 1055, h: TALL, t: twos(t), lean: 0.05 * drive, rim: "#ffe08a", blow: smooth(0.2, 0.55, twos(t) - 11.58), fistAt: [fx, fy], s: (smearing || a < 0 ? 1.15 : 1.5) / (TALL / 1776), stretch: smearing ? 1.8 : 1 });
     if (burstA >= 0) sparks(P, HIT[0], HIT[1], burstA, 26, 330, [2.6, 2.3, 1.2], 40);
+    // the shock of the blow, a ring out to the edges
+    const w = ramp(0, 0.42, d);
+    if (d >= 0 && w < 1) { const R = 130 + 1300 * outCubic(w), q = ring(HIT[0], HIT[1], R, R * 0.86, 40); P.line([...q, q[0]], [1, 1].map(() => 46 * (1 - w) + 6), B.INK); P.line([...q, q[0]], [1, 1].map(() => 28 * (1 - w) + 2), "#fff6d0"); }
   }, cam);
-  // one frame of negative as the two close, one of white as the sun comes out of them
-  const neg = t >= MERGED - 1 / 24 - 0.005 && t < MERGED - 0.005 ? 1 : 0;
+  // two frames of negative on contact, one of white as the sun comes out of the two
+  const neg = f === 278 || f === 279 ? 1 : 0;
   return { neg, flash: t >= MERGED + 0.035 && t < MERGED + 0.077 ? 0.75 : 0, flashC: [1, 0.96, 0.8], bars: 0.09, bloom: a >= 0 && burstA < 0 ? 0.75 : 1.15, zoomBlur: a < 0 ? 0.03 : burstA > 0 ? 0.14 * Math.exp(-burstA * 8) : 0.012, zoomAt: [HIT[0] / 1280, 1 - HIT[1] / 720] };
 }
 
@@ -325,7 +331,9 @@ function opened(F, t) {
   // cracked from the first frame: its lights are out and its two faces already parting
   const split = outCubic(ramp(0.02, 0.9, a)), gone = smooth(0.4, 1.25, a);
   // he is thrown back by his own blow and settles; the cape keeps whipping
-  const kick = Math.exp(-a * 5), beat = twos(t, 12), hero = { x: 305 - 26 * kick, y: 630, h: 480 * (1 + 0.014 * Math.sin(beat * 8)), t: beat, blow: kick, expr: a < 0.7 ? "shout" : "cheer", lean: -0.13 * kick + 0.025 * Math.sin((beat - 12.5) * 6) };
+  const kick = Math.exp(-a * 5), beat = twos(t, 12), back2 = a >= 0.62, up = a >= 0.79;
+  const hero = { x: 345 - 26 * kick - (back2 ? 30 : 0), y: 664, h: (back2 ? 600 : 650) * (1 + 0.014 * Math.sin(beat * 8)), t: beat, blow: back2 ? 0.7 : kick, expr: "shout", lean: back2 ? -0.24 : -0.13 * kick + 0.03 * Math.sin((beat - 12.5) * 8) };
+  const beatN = Math.floor(t * 8 + 1e-6), stand = { t: twos(t), x: 345, y: 652, h: 560 * (1 + 0.022 * Math.sin(twos(t) * 9)), pose: "hips", expr: "cheer", wind: 2.8, flare: [0.8, 1.2, 1.55][beatN % 3], blow: beatN % 2 ? 0.3 : 0.05, glow: 1.5 };
   F.cels((P) => {
     city(P, { t: twos(t), day, y: 440 });
     if (gone < 1) {
@@ -342,7 +350,8 @@ function opened(F, t) {
     burst(P, a - 0.08, EYE[0], 340, 46, 720, "#1b1d3c", 11); burst(P, a - 0.12, EYE[0], 340, 30, 560, "#38243c", 61);
     B.answer(P, { x: EYE[0], y: 128 - 34 * outCubic(ramp(0.2, 1.5, a)), r: mix(70, 40, smooth(0.1, 1.2, a)), kind: "sun", t });
     roof(P, { day, y: 624, x1: 560 });
-    B.lunge(P, { ...hero, rim: day > 0.3 ? "#fff3b0" : RIM, glow: 1.5 });
+    const rim = day > 0.3 ? "#fff3b0" : RIM;
+    if (up) B.figure(P, { ...stand, rim }); else B.lunge(P, { ...hero, rim, glow: 1.5 });
     sparks(P, EYE[0], 300, a * 0.5, 30, 420, [2.4, 2.1, 1.0], 80);
   }, cam);
   rain(F, t, 1 - smooth(0.1, 0.7, a), cam);
@@ -358,13 +367,6 @@ function fistUp(F, t) {
   F.cels((P) => {
     city(P, { t: d, day: 0.35, y: 640 });
     for (let i = 0; i < 9; i++) B.beam(P, 904, 40, i * 0.698 + t * 0.3, { len: 1200, spread: 0.075, k: 0.45 });
-    // the last of the storm torn apart and driven clean off the frame
-    for (const [x, y, k, side] of [[430, 120, 1.1, -1], [260, 300, 0.75, -1], [1110, 110, 0.9, 1], [1180, 340, 0.7, 1]]) {
-      const X = x + side * 900 * u ** 1.3;
-      // every point sharp: torn, not rolled
-      const q = [[20, -4], [-34, -20], [-44, -38], [-84, -26], [-150, -42], [-166, -22], [-290, -34], [-500, -26], [-310, -8], [-420, 6], [-240, 8], [-340, 30], [-180, 18], [-136, 36], [-84, 20], [-30, 30], [-30, 10]];
-      P.fill(q.map(([px, py]) => [X - side * px * k, y + py * k, 1]), { col: "#1d2a66", ink: B.INK, inkW: 3, rim: "#ffe9a0", rimW: 8, rimDir: [-side * 0.9, -0.4], jag: 10 });
-    }
     B.raise(P, { d, drop: 110 * (1 - up), pump });
     B.glint(P, 1010, 170 + 70 * pump, 80 * outBack(ramp(14.35, 14.52, t)) * (1 - ramp(14.55, 14.9, t)), [2.8, 2.6, 1.8]);
     B.glint(P, 928, 280, 120 * outBack(ramp(14.72, 14.84, t)) * (1 - ramp(14.9, 15.2, t)), [2.8, 2.6, 1.8]);

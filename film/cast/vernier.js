@@ -21,15 +21,16 @@ export const FEET = 1150 + LIFT, TOP = 20; // flipper soles and hair top, in bus
 const big = (x, y) => [CX + (x - CX) * HEAD_K, 400 + DROP + (y - 400) * HEAD_K, HEAD_K];
 // where a point of the head's own coordinates lands in the bust, after the head's turn
 const onHead = (o, x, y, z = 16) => { const p = big(...turn(o)(x, y, z)); return [p[0], p[1] + LIFT]; };
-const EYE_X = 83, EYE_Y = 204, RX = 33, RY = 33; // wide-set round eyes
+const EYE_X = 82, EYE_Y = 210, RX = 37; // wide-set, long and narrow
 // an eye in bust coordinates, for cameras and effects. side -1 the left of the screen, 1 the right (the measured one)
 export const eyePoint = (o = {}, side = 1) => onHead(o, CX + EYE_X * side, EYE_Y + 3);
 export const EYE_L = eyePoint({}, -1), EYE_R = eyePoint({}, 1);
+// where the heavy lid crosses: y from the eye centre at the outer and inner corners, and how hard the brow drops to the nose
 const FACE = {
-  shut: { lid: 0, tilt: 0, dial: 0, glow: 0 },
-  calm: { lid: 0.86, tilt: 0, dial: 0.35, glow: 0.5 },
-  power: { lid: 0.9, tilt: 4, dial: 1, glow: 1.3 },
-  reveal: { lid: 1, tilt: 2, dial: 1, glow: 2.1 },
+  shut: { outer: 0, inner: 0, brow: 8, dial: 0, glow: 0 },
+  calm: { outer: -13, inner: -3, brow: 10, dial: 0.35, glow: 0.5 },
+  power: { outer: -15, inner: 0, brow: 13, dial: 1, glow: 1.3 },
+  reveal: { outer: -19, inner: -6, brow: 14, dial: 1, glow: 2.1 },
 };
 const ring = (x, y, rx, ry = rx, n = 16) => Array.from({ length: n }, (_, i) => { const a = (i / n) * 6.2832; return [x + rx * Math.cos(a), y + ry * Math.sin(a)]; });
 const sharp = (pts) => pts.map(([x, y]) => [x, y, 1]);
@@ -58,12 +59,11 @@ export function hair(P, o = {}) {
     const u = i / 5;
     P.line([[582 - 4 * u, 68 + 34 * u], [mix(512, 556, u), mix(86, 150, u)], [mix(482, 510, u), mix(190, 214, u)]], [0, 1.6, 1.3, 0], i % 2 ? "#4d394a" : "#040208", on);
   }
-  // the part: a clean line of skin from the hairline back over the crown
-  P.line([[592, 108], [584, 84], [590, 62], [604, 48]], [6, 4.6, 3, 0], FUR.base, { z: 13, wob: 0.2 });
-  // one pale lock, combed from the part and tapering to a point over the far temple
-  const lock = sharp([[594, 100], [610, 82]]).concat([[650, 78], [700, 88], [744, 112], [776, 152, 1], [738, 132], [696, 118], [650, 108], [618, 106]]);
-  P.fill(lock, { z: 13, col: PALE.col, shade: PALE.shade, shadeW: 12, light: [0.3, -1], ink: INK, inkW: 1.6, wob: 0.3 });
-  for (const q of [[[602, 96], [662, 84], [738, 118]], [[606, 101], [668, 96], [724, 118]], [[622, 104], [672, 108], [712, 124]]]) P.line(q, [0, 2, 1.4, 0], "#8c7880", { z: 13 });
+  P.line([[592, 108], [588, 84], [594, 64], [606, 50]], [4, 3, 2, 0], "#040208", on);
+  // one pale lock, combed from the part and swept down to the far temple, sharp at both ends
+  const lock = [[594, 98, 1], [640, 84], [704, 92], [762, 126], [800, 172], [814, 224, 1], [780, 182], [736, 144], [682, 116], [634, 106]];
+  P.fill(lock, { z: 13, col: PALE.col, shade: PALE.shade, shadeW: 9, light: [0.3, -1], ink: INK, inkW: 1.6, wob: 0.3 });
+  for (const q of [[[618, 98], [684, 100], [752, 134], [792, 178]], [[650, 90], [712, 104], [762, 136]], [[688, 108], [748, 146], [806, 208]]]) P.line(q, [0, 3, 2.4, 0], HAIR.base, { z: 13 });
   // comb tracks running on beside it
   for (const q of [[[604, 72], [690, 64], [782, 126]], [[598, 112], [690, 128], [756, 160], [790, 214]], [[596, 120], [670, 144], [736, 162]]]) P.line(q, [0, 3, 2.4, 0], "#8a6a80", on);
 }
@@ -88,30 +88,31 @@ export function dialEye(P, x, y, R, o = {}) {
   if (!one) P.fill(ring(x + R * 0.42, y + R * 0.34, R * 0.09), { ...b, col: [1.5, 1.4, 1] });
   if (glow > 0) P.fill(ring(x, y, R * 2.4, R * 1.5), { z, col: [0.14 * glow, 0.11 * glow, 0.04 * glow], add: 1, soft: R * 1.3, wob: 0 });
 }
-// one eye in head coordinates: round, the lid lowered over it. side -1 left of the screen, 1 right
+// one eye in head coordinates: long, a heavy lid slanting down to the nose, a sharp brow. side -1 left of the screen, 1 right
 export function eye(P, side, o = {}) {
-  const f = FACE[o.expression ?? "calm"], look = o.look ?? [0, 0], lid = f.lid * (1 - (o.blink ?? 0)), tilt = f.tilt;
-  const m = side < 0 ? same : flip, cx = CX - EYE_X, cy = EYE_Y, z = 16;
-  const by = Math.max(cy - RY, mix(cy + 16, cy - RY, lid)) - 17;
-  P.fill(m([[cx - 35, by + 3 - tilt, 1], [cx - 4, by - 4 - tilt * 0.3], [cx + 33, by + 3 + tilt, 1], [cx + 31, by + 9 + tilt, 1], [cx - 2, by + 3], [cx - 20, by + 4 - tilt * 0.7]]), { z: 18, col: HAIR.base, ink: INK, inkW: 1.2 });
-  if (lid < 0.12) { // shut: the pup's own two arcs
-    P.line(m([[cx - 29, cy - 1], [cx - 14, cy + 9], [cx, cy + 12], [cx + 14, cy + 9], [cx + 29, cy - 1]]), [3, 7, 8, 7, 3], INK, { z });
-    P.line(m([[cx - 29, cy - 1], [cx - 38, cy - 6]]), [4, 0], INK, { z });
+  const f = FACE[o.expression ?? "calm"], look = o.look ?? [0, 0], open = f.dial || f.glow ? 1 - (o.blink ?? 0) : 0;
+  const m = side < 0 ? same : flip, cx = CX - EYE_X, cy = EYE_Y, z = 16, k = f.brow;
+  // the brow: a black blade, high at the temple, driven down onto the inner corner
+  P.fill(m([[cx - 42, cy - 27, 1], [cx - 14, cy - 41 + k * 0.3, 1], [cx + 38, cy - 28 + k, 1], [cx + 36, cy - 17 + k, 1], [cx - 12, cy - 30 + k * 0.3]]), { z: 18, col: HAIR.base, ink: INK, inkW: 1.4, wob: 0 });
+  if (open < 0.2) { // shut: two hard lines, still slanted
+    P.line(m([[cx - 36, cy - 4], [cx - 8, cy + 8], [cx + 31, cy + 9]]), [3, 9, 5], INK, { z });
     return;
   }
-  const yl = cy - RY + (1 - lid) * RY * 1.75;
-  const topAt = (u) => Math.max(cy - RY * Math.sqrt(1 - u * u), yl + tilt * u * 0.6 - 3 * (1 - u * u));
-  const top = [-1, -0.78, -0.4, 0, 0.4, 0.78, 1].map((u) => [cx + u * RX, Math.abs(u) === 1 ? Math.max(topAt(u), cy - 4) : topAt(u)]);
-  const shape = m([...top, ...[0.72, 0.36, 0, -0.36, -0.72].map((u) => [cx + u * RX, cy + RY * 0.92 * Math.sqrt(1 - u * u)])]);
-  // the lowered lid: the part of the round eye above the lid line, in fur
-  if (lid < 0.97) P.fill(m([...[-1, -0.85, -0.5, 0, 0.5, 0.85, 1].map((u) => [cx + u * (RX + 2), cy - 2 - (RY + 3) * Math.sqrt(1 - u * u)]), ...[...top].reverse()]), { z, col: FUR.base, ink: INK, inkW: 1.4, wob: 0 });
-  P.fill(shape, { z, col: "#fbf5e8", ink: INK, inkW: 2, wob: 0, step: 2 });
-  const c = m([[cx + 2, cy + 3]])[0];
-  dialEye(P, c[0] + look[0], c[1] + look[1], 23.5, { one: o.one, dial: o.dial ?? f.dial, t: o.t, z, clip: shape, dir: -side, glow: f.glow * (o.glow ?? 1) });
-  P.fill(m([[cx - 40, cy - 45], [cx + 40, cy - 45], [cx + 40, yl + 8], [cx, yl + 3], [cx - 40, yl + 8]]), { z, clip: shape, wob: 0, col: "#8a6a86", a1: 0.3 });
-  P.line(m(top), [2.6, 6, 7, 7, 6, 4.4, 2.4], INK, { z, step: 2 });
-  P.line(m([[cx - 24, cy + RY - 2], [cx, cy + RY + 3], [cx + 20, cy + RY - 4]]), [0, 2.6, 0], INK, { z });
-  P.line(m([[cx - 26, yl - 14], [cx - 2, yl - 18], [cx + 24, yl - 12]]), [0, 1.8, 0], INK, { z, a1: 0.8 });
+  const O = [cx - 39, cy + f.outer - 2], I = [cx + 33, cy + f.inner + 3];
+  const lidAt = (u) => [mix(O[0], I[0], u), mix(O[1], I[1], u) - 4 * Math.sin(Math.PI * u) + (1 - open) * 22];
+  const top = [0, 0.25, 0.5, 0.75, 1].map(lidAt);
+  const low = [[cx + 24, cy + 16], [cx + 6, cy + 23], [cx - 16, cy + 22], [cx - 31, cy + 12]];
+  const shape = m([[...top[0], 1], ...top.slice(1, -1), [...top[4], 1], ...low]);
+  // the upper lid itself, heavy, over the top of the eye
+  P.fill(m([[O[0], O[1], 1], [cx - 22, cy - 30 + k * 0.3], [cx + 10, cy - 28 + k * 0.6], [I[0], I[1], 1], ...[...top].reverse().slice(1, -1)]), { z, col: FUR.dark, wob: 0 });
+  P.line(m([[cx - 32, cy - 26], [cx - 6, cy - 30 + k * 0.4], [cx + 26, cy - 17 + k * 0.7]]), [0, 2.4, 0], INK, { z, a1: 0.8 });
+  P.fill(shape, { z, col: "#efe6d6", ink: INK, inkW: 2, wob: 0, step: 2 });
+  const c = m([[cx + 3, cy + 2]])[0];
+  dialEye(P, c[0] + look[0], c[1] + look[1], 21, { one: true, dial: o.dial ?? f.dial, t: o.t, z, clip: shape, dir: -side, glow: f.glow * (o.glow ?? 1) });
+  // the lid's shadow falls across the eye
+  P.fill(m([...[...top].map(([x, y]) => [x, y - 4]), ...[...top].reverse().map(([x, y]) => [x, y + 9])]), { z, clip: shape, wob: 0, col: "#3a1c34", a1: 0.55 });
+  P.line(m([[O[0] - 9, O[1] - 6], ...top]), [0, 7, 10, 10, 9, 5], INK, { z, step: 2 });
+  P.line(m([[cx - 24, cy + 23], [cx + 4, cy + 27], [cx + 24, cy + 20]]), [0, 2.6, 0], INK, { z });
 }
 
 // ---- the calliper: its own coordinates put the measured eye at (0, 0) and the beam to the right of it --------------------------------
@@ -178,13 +179,14 @@ export function glint(P, x, y, g, size = 70) {
 
 // only the muzzle, nose and whiskers of the shared head: its skull is a fighter's, too straight for this seal
 // whiskers (z 34) are cut short and every other one dropped: long ones read as a cat
+const nib = (p) => p.map(([x, y, ...r]) => [CX + (x - CX) * 0.8, 254 + (y - 254) * 0.8, ...r]); // the pup's nose is small
 const muzzleOf = (P) => {
   let n = 0;
   return {
-    fill: (p, o) => o.z >= 26 && P.fill(p, o),
+    fill: (p, o) => o.z >= 26 && P.fill(o.z === 40 ? nib(p) : p, o),
     line: (p, w, col, o = {}) => {
       if (o.z === 34) { if (n++ % 4 < 2) P.line([p[0], p[1], [mix(p[1][0], p[2][0], 0.2), mix(p[1][1], p[2][1], 0.2)]], w, col, o); }
-      else if (o.z > 26) P.line(p, w, col, o);
+      else if (o.z > 26) P.line(o.z === 40 ? nib(p) : p, w, col, o);
     },
   };
 };
@@ -222,7 +224,8 @@ export function head(P, o = {}) {
     P.fill([[490, 210], [520, 150], [590, 108], [616, 140], [680, 154], [726, 162], [760, 184], [790, 240], [830, 100], [460, 100]], { ...on, z: 9, col: "#8d769a", a1: 0.5 });
     const muzzle = both([[640, 252], [600, 244], [552, 254], [526, 288], [530, 330], [564, 360], [604, 368], [640, 362]]);
     P.fill(both([[640, 386], [580, 378], [534, 352], [500, 376], [520, 450], [640, 450]]), { ...on, col: FUR.dark });
-    P.fill(muzzle, { ...on, z: 20, col: FUR.cream, ink: "#9c8494", inkW: 2 });
+    P.fill(muzzle, { ...on, z: 20, col: "#f3eeee" });
+    P.line([[540, 336], [566, 361], [604, 369], [640, 363], [676, 369], [714, 361], [740, 336]], [0, 2, 2.4, 1.6, 2.4, 2, 0], "#9c8494", { z: 20 });
     for (const m of [same, flip]) {
       for (let i = 0; i < 12; i++) {
         const a = hash(i), b = hash(i + 50), [x, y, dx, dy] = i < 5 ? [548 + 80 * a, 128 + 30 * b, -6, -6 + 6 * a] : [492 + 34 * a, 270 + 90 * b, 3, 11];
@@ -230,17 +233,17 @@ export function head(P, o = {}) {
       }
       // the pup's blush
       const bl = m([[532, 258]])[0];
-      P.fill(ring(bl[0], bl[1], 24, 12), { z: 20, clip: DOME, col: "#e0646e", a1: 0.72, wob: 0 });
+      P.fill(ring(bl[0], bl[1], 24, 12), { z: 20, clip: DOME, col: "#e0646e", a1: 0.45, wob: 0 });
       for (let i = -1; i <= 1; i++) P.line(m([[534 + i * 12, 251], [526 + i * 12, 265]]), [0, 2.6, 0], "#ffc0b4", { z: 20 });
     }
-    P.with(broad, () => sealHead(muzzleOf(P), { pal: { pale: FUR.cream, light: "#f0e2d8", dark: FUR.dark, fur: FUR.base, nose: "#2a2830" }, open: 0, four: false, grin: 0, t: o.t ?? 0 }));
+    P.with(broad, () => sealHead(muzzleOf(P), { pal: { pale: "#f7f1ee", light: "#e2dade", dark: FUR.dark, fur: FUR.base, nose: "#2a2830" }, open: 0, four: false, grin: 0, t: o.t ?? 0 }));
     // the mouth: the pup's small w, closed
     const still = name === "calm" || name === "shut";
     P.line([[640, 297], [640, 310]], [2.8, 2.4], INK, { z: 30 });
-    P.line(still ? [[612, 312], [625, 317], [640, 309], [655, 317], [668, 312]] : [[612, 315], [626, 313], [640, 309], [654, 313], [668, 315]], [0, 3.6, 3, 3.6, 0], INK, { z: 30 });
+    P.line(still ? [[612, 312], [625, 317], [640, 309], [655, 317], [668, 312]] : [[612, 315], [626, 314], [640, 309], [656, 312], [674, 303]], [0, 3.6, 3, 3.6, 0], INK, { z: 30 });
     P.line([[622, 331], [640, 334], [658, 331]], [0, 2.4, 0], INK, { z: 24, a1: 0.7 });
-    eye(P, -1, o); eye(P, 1, o);
     if (o.hair !== false) hair(P, q);
+    eye(P, -1, o); eye(P, 1, o);
   }));
 }
 
@@ -336,16 +339,10 @@ export function coatRear(P, o = {}) {
   P.fill(body, cloth(rim, { col: COAT.base, col2: COAT.dark, grad: [640, 1120, 640, 520], rimDir: [0.93, -0.36], inkW: 4.4 }));
   P.fill(sharp([[406, 578], [500, 700], [470, 900], [500, 1140], [290, 1140], [320, 880]]), { ...B, col: COAT.dark });
   P.fill(sharp([[800, 640], [900, 700], [952, 890], [962, 1010], [920, 1100], [884, 940], [850, 790]]), { ...B, col: COAT.lit });
-  const u = o.turn ?? 0, seam = -110 * u; // turned a quarter round: the seam slides away and the front edge shows
+  const seam = 0;
   P.line([[640 + seam * 0.3, 452], [634 + seam, 700], [644 + seam, 960], [640 + seam * 0.6, 1060]], [3, 13, 13, 3], "#14030a", B);
   P.line([[654 + seam * 0.3, 470], [650 + seam, 700], [660 + seam, 950]], [0, 6, 0], COAT.lit, B);
   for (const q of [[[500, 520], [580, 610], [626, 700]], [[780, 520], [700, 610], [654, 700]], [[520, 860], [480, 1000], [440, 1110]], [[760, 860], [800, 1000], [840, 1110]], [[590, 880], [580, 1000], [556, 1090]]]) P.line(q.map(([x, y]) => [x + seam, y]), [0, 11, 0], COAT.deep, B);
-  if (u > 0) {
-    const bib = [[726, 414], [796, 440], [852, 540], [882, 700], [902, 880], [900 - 56 * u, 940], [846 - 56 * u, 760], [812 - 70 * u, 560]];
-    P.fill(bib, { ...B, col: SHIRT.base, ink: INK, inkW: 3.4, shade: SHIRT.dark, shadeW: 26, light: [-0.8, -0.4] });
-    for (const y of [640, 710, 780]) P.fill(ring(876 - 62 * u + (y - 640) * 0.12, y, 8), { col: GOLD.base, ink: INK, inkW: 2, shade: GOLD.dark, shadeW: 6 });
-    P.line(bib.slice(4).reverse(), [2, 6, 6, 2], GOLD.base, B);
-  }
   P.line([[942, 1100], [858, 1124], [770, 1106], [686, 1128], [640, 1060], [594, 1128], [510, 1106], [422, 1126], [330, 1106]], [2, 8, 7, 7, 7, 7, 7, 8, 2], GOLD.base);
   P.fill(sharp([[520 + seam * 0.5, 786], [760 + seam * 0.5, 786], [766 + seam * 0.5, 824], [514 + seam * 0.5, 824]]), { col: COAT.deep, ink: INK, inkW: 3, rim: rim ?? undefined, rimW: 5 });
   for (const x of [544, 736]) P.fill(ring(x + seam * 0.5, 805, 13), { col: GOLD.base, ink: INK, inkW: 2.4, shade: GOLD.dark, shadeW: 9 });
@@ -359,59 +356,49 @@ function collarRear(P, rim) {
   }
 }
 
-// the back of the head: the same dome, the hair from behind with its streak
+// the back of the head: the same dome, hair down to the nape with its streak, a sliver of cheek on the side he will turn to
 function headRear(P, o = {}) {
-  const rim = o.rim === undefined ? RIM : o.rim;
+  const rim = o.rim === undefined ? RIM : o.rim, v = o.peek ?? 0;
   P.with(big, () => {
     P.fill(DOME, { col: FUR.base, col2: FUR.pale, grad: [640, 130, 640, 340], ink: INK, inkW: 4, rim: rim ?? undefined, rimW: 9, rimDir: [0.92, -0.35], tex: 0.22 });
     P.fill([[470, 180], [540, 200], [530, 300], [580, 380], [590, 430], [470, 430]], { clip: DOME, col: FUR.dark });
-    const h = [[500, 250, 1], [490, 196], [506, 146], [546, 110], [606, 88], [670, 86], [738, 108], [778, 150], [794, 206], [782, 262], [750, 294], [704, 308], [662, 330, 1], [634, 306], [590, 310], [548, 290]];
+    const h = [[488, 300, 1], [478, 210], [506, 138], [552, 100], [610, 82], [680, 84], [746, 108], [790, 156], [806 - v, 196], [796 - v, 230, 1], [770 - v, 252], [748 - v, 300], [738 - v, 372], [700 - v * 0.6, 420, 1], [668, 396], [630, 428, 1], [598, 400], [560, 416, 1], [528, 372], [494, 376, 1]];
     const on = { clip: h, wob: 0 };
-    P.fill(h, { col: HAIR.base, col2: HAIR.lit, grad: [620, 280, 730, 90], hard: 0.6, jag: 24, ink: INK, inkW: 3.4, rim: rim ?? undefined, rimW: 8, rimDir: [0.85, -0.52] });
+    P.fill(h, { col: HAIR.base, col2: HAIR.lit, grad: [620, 300, 730, 90], hard: 0.6, jag: 24, ink: INK, inkW: 3.4, rim: rim ?? undefined, rimW: 8, rimDir: [0.85, -0.52] });
     P.fill(sharp([[560, 120], [610, 100], [690, 98], [742, 126], [712, 120], [700, 132], [676, 112], [648, 124], [630, 108]]), { ...on, col: HAIR.sheen });
-    for (let i = 0; i < 9; i++) { const u = i / 8; P.line([[596, 92], [mix(512, 770, u), 180], [mix(548, 730, u), 310]], [0, 2, 0], i % 2 ? "#4d394a" : "#040208", on); }
-    const st = [[598, 90], [566, 122], [540, 176], [538, 236], [552, 292]];
-    P.line(st, [2, 18, 20, 14, 0], INK, on);
-    P.line(st, [1, 14, 16, 10, 0], PALE.col, on);
-    for (const m of [same, flip]) {
-      for (const [y, lift] of [[330, -18], [352, -2], [372, 16]]) P.line(m([[492, y], [450, y + lift * 0.4 - 4], [412 + Math.abs(lift), y + lift]]), [3, 2, 0], INK);
-      P.line(m([[500, 292], [516, 300], [520, 318]]), [0, 4, 0], "#8d769a");
-      P.line(m([[488, 388], [530, 396], [566, 418]]), [0, 3.4, 0], "#8d769a");
+    for (let i = 0; i < 9; i++) { const u = i / 8; P.line([[596, 92], [mix(512, 760, u), 210], [mix(540, 720, u), 400]], [0, 2.4, 0], i % 2 ? "#4d394a" : "#040208", on); }
+    const st = [[598, 90], [566, 122], [540, 180], [540, 244], [560, 300]];
+    P.line(st, [0, 14, 17, 11, 0], PALE.col, on);
+    P.line(st.map(([x, y]) => [x + 6, y + 3]), [0, 2.4, 2.4, 2, 0], HAIR.base, on);
+    for (const [y, lift] of [[318, -16], [340, 0], [360, 16]]) P.line([[776 - v, y], [826, y + lift * 0.4 - 4], [868 - Math.abs(lift), y + lift]], [3, 2, 0], INK);
+    P.line([[770 - v, 290], [758 - v, 302], [756 - v, 320]], [0, 4, 0], "#8d769a");
+    if (v) { // on the way round: the brow, the slit of the eye and the tip of the nose lead the turn
+      P.fill(sharp([[730, 188], [760, 190], [810, 218], [764, 207]]), { col: HAIR.base, ink: INK, inkW: 1.4, wob: 0 });
+      P.fill(sharp([[746, 216], [804, 226], [782, 240], [758, 234]]), { col: "#e8c46a", ink: INK, inkW: 2, wob: 0 });
+      P.line([[738, 210], [772, 220], [808, 227]], [0, 8, 4], INK);
+      P.line([[786, 224], [784, 238]], [5, 3], INK);
+      P.fill(ring(816, 262, 12, 10), { col: "#2a2830", ink: INK, inkW: 2.4, wob: 0 });
     }
   });
 }
 
-// the near collar stood high between us and the turned face: it takes the muzzle and half the far eye
-function collarHigh(P, rim, u) {
-  const d = (1 - u) * 50;
-  const wing = [[478, 420], [540, 450], [600 - d, 380], [688 - d, 290], [734 - d, 158 + d, 1], [750 - d, 296], [772, 368], [806, 392], [862, 372], [922, 306, 1], [912, 420], [868, 516], [760, 562], [640, 568], [520, 540]];
-  P.fill(wing, cloth(rim, { col: COAT.lit, col2: COAT.base, grad: [600, 250, 720, 560], rimDir: [0.95, -0.3] }));
-  P.fill(sharp([[734 - d, 188 + d], [746 - d, 310], [770, 386], [710, 460], [636, 512], [628, 380]]), { clip: wing, col: COAT.dark });
-  P.line(wing.slice(0, 11), [2, 6, 7, 8, 9, 8, 7, 7, 7, 8, 3], GOLD.base);
-  for (const q of [[[560, 470], [640, 510], [720, 544]], [[830, 396], [834, 460], [800, 536]]]) P.line(q, [0, 9, 0], COAT.deep, { clip: wing });
-}
-
-// one rear drawing: cape on the far side, hands clasped behind with the calliper. o.u 0..1: how far the shoulders have come round
+// one rear drawing: cape on the far side, hands clasped low behind with the calliper. o.headTurned: the head looking back over the
+// shoulder, o.u < 1 the drawing on the way round
 export function rear(P, o = {}) {
-  const { t = 0, rim = RIM } = o, u = o.headTurned ? o.u ?? 1 : 0, q = { ...o, t, rim, turn: u };
+  const { t = 0, rim = RIM } = o, u = o.headTurned ? o.u ?? 1 : 0, q = { ...o, t, rim };
   P.boil = Math.floor(t * 8) % 3;
   P.with((x, y) => [x, y + LIFT], () => {
-    P.with((x, y) => [CX + (x - CX) * (1 - 0.16 * u), y], () => { coatBack(P, q); coatRear(P, q); });
-    P.with((x, y) => [2 * CX - x + 26 * u, y], () => { P.with(squat, () => { cape(P, { ...q, rim: null }); mantle(P, { ...q, rim: null }); }); });
-    if (u) {
-      head(P, o.headTurned);
-      collarHigh(P, rim, u);
-      // the near arm has come round to the side, the calliper hanging from it
-      sleeve(P, [432, 520], [414, 690], [560, 780], q);
-      sleeve(P, [822, 540], [926, 690], [884, 826], q);
-      calliper(P, { x: 868, y: 868, k: 0.8, rot: 1.75, gap: 46 });
-      fist(P, 882, 824, 1);
-    } else {
-      headRear(P, q);
-      collarRear(P, rim);
-      for (const [side, m] of [[1, same], [-1, flip]]) sleeve(P, m([[430, 500]])[0], [640 - side * 270, 700], [640 - side * 62, 790], q);
-      calliper(P, { x: 560, y: 830, k: 0.9, rot: -1.45, gap: 46 });
-      for (const m of [same, flip]) { const x = m([[596, 800]])[0][0]; P.fill([[x - 34, 768], [x + 30, 772], [x + 44, 806], [x + 22, 842], [x - 24, 838], [x - 40, 804]], { ...GLOVE, inkW: 3.4, shadeW: 16 }); P.line([[x - 14, 812], [x + 2, 836]], [0, 2.6, 0], INK); }
+    coatBack(P, q); coatRear(P, q);
+    P.with((x, y) => [2 * CX - x, y], () => { P.with(squat, () => { cape(P, { ...q, rim: null }); mantle(P, { ...q, rim: null }); }); });
+    if (u === 1) head(P, o.headTurned);
+    else headRear(P, { ...q, peek: 124 * u });
+    P.with((x, y) => [x, y - (u === 1 ? 30 : 0)], () => collarRear(P, rim));
+    for (const [side, m] of [[1, same], [-1, flip]]) sleeve(P, m([[430, 500]])[0], [640 - side * 268, 742], [640 - side * 58, 862], q, [120, 94, 62]);
+    calliper(P, { x: 556, y: 920, k: 0.85, rot: -1.45, gap: 46 });
+    for (const [side, m] of [[1, same], [-1, flip]]) {
+      const x = 640 - side * 26;
+      P.fill(m([[596, 846, 1], [636, 852], [652, 884], [636, 914], [608, 912], [590, 882]]), { ...GLOVE, inkW: 3.4, shadeW: 16 });
+      P.line([[x - side * 4, 888], [x + side * 14, 908]], [0, 2.8, 0], INK);
     }
   });
 }
@@ -472,27 +459,30 @@ export function mantle(P, o = {}) {
 
 // ---- hands and arms -----------------------------------------------------------------------------------------------------------------
 // a gloved finger: one tapered shape through its joints, round at the tip, a crease at each knuckle
-function digit(P, q, w, col = SHIRT.base) {
+function digit(P, q, w, col = SHIRT.base, crease = true) {
   const side = (s) => q.map((p, i) => { const a = q[Math.max(0, i - 1)], b = q[Math.min(q.length - 1, i + 1)], dx = b[0] - a[0], dy = b[1] - a[1], L = Math.hypot(dx, dy) || 1; return [p[0] - (dy / L) * (w[i] / 2) * s, p[1] + (dx / L) * (w[i] / 2) * s]; });
   const [a, b] = [q.at(-2), q.at(-1)], L = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, tip = [b[0] + ((b[0] - a[0]) / L) * w.at(-1) * 0.5, b[1] + ((b[1] - a[1]) / L) * w.at(-1) * 0.5];
   const shape = [...side(1), tip, ...side(-1).reverse()];
   P.fill(shape, { col, ink: INK, inkW: 3.2, inkV: 0.4, shade: SHIRT.dark, shadeW: w[0] * 0.45, light: [-0.3, -1], wob: 0 });
   const l = side(1), r = side(-1);
-  for (let i = 1; i < q.length - 1; i++) P.line([l[i], [mix(l[i][0], r[i][0], 0.5) + 2, mix(l[i][1], r[i][1], 0.5) + 2]], [2.6, 0], "#7a5a63", { wob: 0 });
+  for (let i = 1; crease && i < q.length - 1; i++) P.line([l[i], [mix(l[i][0], r[i][0], 0.5) + 2, mix(l[i][1], r[i][1], 0.5) + 2]], [2.6, 0], "#7a5a63", { wob: 0 });
 }
 // a gloved hand holding a chess king: the thumb behind it, two jointed fingers wrapped across the front. (x, y) the pinch point.
 // mirror: the hand comes from the left. sliver: draw only the finger outlines in that colour, to part them inside a silhouette
 export function pinch(P, o = {}) {
   const { x = 404, y = 506, k = 1, rot = 0, mirror = true, held = "king", tone = "gold", rim = RIM, sliver = null } = o;
   const c = Math.cos(rot) * k, s = Math.sin(rot) * k, mx = mirror ? -1 : 1, w = { ...GLOVE, inkW: 3.4, shadeW: 16 * k, rim: rim ?? undefined, rimW: 5, rimDir: [-0.9 * mx, -0.4] };
-  const INDEX = [[[50, 14], [10, -6], [-40, -8], [-78, 10]], [34, 29, 24, 17]], MIDDLE = [[[54, 60], [14, 46], [-32, 40], [-70, 52]], [34, 28, 23, 17]];
+  const INDEX = [[[52, 8], [16, -26], [-36, -28], [-70, 10]], [40, 32, 23, 13]], MIDDLE = [[[60, 72], [22, 50], [-24, 46], [-60, 74]], [38, 30, 22, 13]];
   P.with((X, Y) => [x + (mx * X * c - Y * s), y + (mx * X * s + Y * c), k], () => {
     if (sliver) { for (const [q] of [INDEX, MIDDLE]) P.line(q, [0, 9, 9, 7], sliver, { wob: 0 }); return; }
-    digit(P, [[56, 104], [10, 92], [-44, 76], [-92, 40]], [42, 32, 27, 19], "#dccfc0"); // thumb, curling round behind the stem
-    if (held) piece(P, held, -52, 118, 232, { tone, ink: 3.4 * k });
+    digit(P, [[60, 112], [-2, 112], [-60, 88], [-86, 36]], [48, 36, 27, 15], "#dccfc0", false); // thumb, rising behind the stem
+    if (held) {
+      piece(P, held, -52, 118, 232, { tone, ink: 3.4 * k });
+      for (const [q] of [INDEX, MIDDLE]) P.fill(ring(q[3][0] + 6, q[3][1] + 12, 17, 10), { col: "#3a1206", a1: 0.55, soft: 3, wob: 0 });
+    }
     P.fill([[14, -16], [62, -10], [96, 30], [100, 90], [70, 130], [30, 122], [40, 84], [22, 40]], w);
-    digit(P, ...MIDDLE);
-    digit(P, ...INDEX);
+    digit(P, ...MIDDLE, SHIRT.base, false);
+    digit(P, ...INDEX, SHIRT.base, false);
     P.line([[66, 16], [80, 50], [78, 92]], [0, 2.8, 0], INK, { a1: 0.85 });
     P.fill(sharp([[34, 122], [90, 98], [118, 150], [60, 180]]), { col: SHIRT.base, ink: INK, inkW: 3.4, shade: SHIRT.dark, shadeW: 14 });
     P.line([[44, 140], [100, 114]], [5, 5], GOLD.base);
@@ -545,15 +535,26 @@ export function holdingArm(P, o = {}) {
 function calliperArm(P, o) {
   const c = atEye(o), frame = calliperFrame(c), low = -46 + c.gap, wrist = frame(142, low + 168), u = o.lift ?? 1;
   sleeve(P, [838, 506], [mix(930, wrist[0] + 96, u), mix(690, Math.max(wrist[1] + 150, 640), u)], [wrist[0], wrist[1]], o);
-  calliper(P, { ...c, hand: true });
+  if (o.empty) fist(P, wrist[0] - 4, wrist[1] - 70, 1);
+  else calliper(P, { ...c, hand: true });
 }
 
 // ---- the whole --------------------------------------------------------------------------------------------------------------------
 // the island's pup grown to the examiner's size, before anything is put on: white body, blue flippers, shut eyes
 const BLANK = { col: "#fdf8f2", shade: "#c9b6c8", light: [0.4, -0.9], ink: INK, inkW: 4, rim: RIM, rimW: 9, rimDir: [0.9, -0.4] };
 function blankBody(P) {
-  for (const m of [same, flip]) P.fill(m([[470, 690], [360, 740], [262, 846], [300, 880], [410, 836], [492, 790]]), { ...BLANK, col: "#7b9fd6", shade: "#47659c", shadeW: 16 });
+  for (const m of [same, flip]) P.fill(m([[500, 500], [390, 560], [284, 700], [310, 746], [420, 700], [470, 660]]), { ...BLANK, col: "#7b9fd6", shade: "#47659c", shadeW: 16 });
   P.fill(bellOf(0, 0), { ...BLANK, shadeW: 60 });
+}
+function halves(P, gap, rim) {
+  const body = bellOf(0, 0);
+  for (const side of [-1, 1]) {
+    const q = body.filter(([x]) => (x - CX) * side >= 0).map(([x, y, c]) => [x + side * gap, y, c]);
+    const i = side > 0 ? 0 : q.length; // close the open edge down the middle
+    q.splice(i, 0, ...(side > 0 ? [[CX + gap, 1060, 1], [CX + gap, 440, 1]] : [[CX - gap, 440, 1], [CX - gap, 1060, 1]]));
+    P.fill(q, cloth(rim, { col: COAT.base, col2: COAT.dark, grad: [640, 1120, 640, 520], rimDir: [side * 0.93, -0.36] }));
+    P.line([[CX + side * gap, 446], [CX + side * gap, 1052]], [6, 6], GOLD.base);
+  }
 }
 function blankHead(P, crown) {
   P.with(big, () => P.fill(DOME, { ...BLANK, shadeW: 30 }));
@@ -578,16 +579,23 @@ export function bust(P, o = {}) {
   P.boil = Math.floor(t * 8) % 3;
   down(() => {
     if (o.cape !== false) on("cape", 640, () => P.with(squat, () => cape(P, b)));
-    if (off("coat")) blankBody(P);
-    on("coat", 760, () => { coatBack(P, b); coat(P, b); });
+    const gap = w?.coat?.gap;
+    if (off("coat") || gap !== undefined) blankBody(P);
+    if (gap !== undefined) halves(P, gap, rim);
+    else on("coat", 760, () => { coatBack(P, b); coat(P, b); });
     if (off("hair")) { blankHead(P, !w.hair); if (w.hair) on("hair", 200, () => P.with(big, () => hair(P, h))); }
     else on("hair", 200, () => head(P, h));
-    on("coat", 760, () => { stock(P, rim); arms(P, b); });
+    if (gap === undefined) on("coat", 760, () => { stock(P, rim); arms(P, b); });
     if (o.cape !== false) on("cape", 640, () => P.with(squat, () => mantle(P, b)));
     if (b.pose === "move") holdingArm(P, b);
   });
   // drawn in the eye's own place, which already counts LIFT
-  if (o.calliper !== false) on("calliper", 420, () => calliperArm(P, { ...h, rim, pose: o.pose }));
+  if (o.calliper !== false) {
+    if (w && Array.isArray(w.calliper)) { // it leaves alone: the glove and sleeve stay with the coat
+      on("coat", 760, () => calliperArm(P, { ...h, rim, empty: true }));
+      on("calliper", 420, () => calliper(P, atEye({ ...h, rim })));
+    } else on("calliper", 420, () => calliperArm(P, { ...h, rim, pose: o.pose }));
+  }
   if (o.glint) { const [x, y] = eyePoint(h, 1); glint(P, x - 46, y - 44, o.glint); }
 }
 // standing: (x, y) is the point between the soles, h the height in sheet px. h 240 (a third of the frame) to 700+

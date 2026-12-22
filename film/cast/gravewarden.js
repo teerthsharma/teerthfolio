@@ -93,8 +93,8 @@ export function hairOver(P, o = {}) {
   streamer(P, [[752, 130], [880, 90], [930, 210], [1040, 140]], 34, 5, O);
 }
 
-// a swept cap on the crown, off the brow on the windward side and thrown over to the other
-const CAP = [[530, 142, 1], [570, 100], [650, 78], [734, 86], [796, 122], [838, 188], [852, 280, 1], [816, 220], [776, 196, 1], [770, 160], [726, 168, 1], [710, 132], [658, 148, 1], [642, 118], [590, 136, 1]];
+// the crown of the mane hugs the skull and is thrown over to leeward in one sweep
+const CAP = [[498, 164, 1], [540, 108], [616, 76], [704, 72], [786, 102], [842, 164], [868, 246], [876, 340, 1], [840, 262], [800, 212], [744, 178], [668, 158], [586, 150]];
 // root, control, tip, width, shine: the long locks, all combed by the same wind
 const LOCKS = [
   [[554, 118], [642, 98], [742, 190], 46, 3.6], [[592, 92], [712, 76], [834, 170], 62, 4.4],
@@ -114,7 +114,7 @@ export function hairFront(P, o = {}) {
   P.fill(CAP, { z: 12, col: HAIR.base, col2: HAIR.deep, grad: [640, 90, 640, 210], ink: INK, inkW: 3, rim, rimW: 6, rimDir: [-0.6, -0.8] });
   LOCKS.forEach(([r, c, tp, w, shine], i) => { const [a, b] = s(i); lock(P, r, [c[0] + a * 0.4, c[1] + b * 0.4], [tp[0] + a, tp[1] + b], w, { z: 16, shine, rim: i === 2 || i === 3 ? rim : undefined, rimDir: [0.7, -0.5] }); });
   // the hard band of light across the crown, broken into teeth
-  P.fill(sharp([[566, 122], [604, 96], [660, 86], [724, 96], [772, 126], [800, 164], [768, 136], [760, 150], [728, 112], [708, 124], [682, 98], [658, 114], [634, 98], [612, 116], [594, 110]]), { z: 16, col: "#6a3a40", clip: CAP, wob: 1.4 });
+  P.fill([[550, 124, 1], [620, 92], [706, 90], [780, 124], [824, 190, 1], [766, 140], [696, 110], [618, 108]], { z: 16, col: "#6a3a40", clip: CAP, wob: 1.4 });
   for (const [a, b] of [[[620, 96], [650, 108]], [[690, 94], [720, 118]], [[746, 118], [778, 152]]]) P.line([a, mix2(a, b, 0.5), b], [0, 3.6, 0], HAIR.glint, { z: 16, clip: CAP, a1: 0.85 });
   // the crown's lock thrown right over everything, and fine strands to leeward
   const [a, b] = s(3);
@@ -177,23 +177,29 @@ function flare(P, { t, glow, open }) {
 // spread the mane to the width of the dome
 const wide = (x, y) => [640 + (x - 640) * 1.14, y];
 const low = (x, y) => [640 + (x - 640) * 1.14, y + 22]; // the cap and locks sit on the lowered crown
-// the coat rises straight into the dome: no neck
+// the dome runs down a chest of fur into two lapels, so head and body are one outline
 export function cowl(P, rim = RIM) {
-  const q = [[392, 404, 1], [470, 408], [556, 424], [640, 440], [724, 424], [810, 408], [888, 404, 1], [846, 468], [744, 506], [640, 524, 1], [536, 506], [434, 468]];
-  P.fill(q, { z: 26, col: "#24151b", col2: "#0b0507", grad: [640, 420, 640, 510], hard: 0.7, ink: INK, inkW: 5, rim, rimW: 8, rimDir: [0.8, -0.6] });
-  P.line([[400, 408], [470, 414], [556, 431], [640, 448], [724, 431], [810, 414], [880, 408]], [2, 8, 9, 10, 9, 8, 2], BONE.base, { z: 26, clip: q });
-  for (const x of [556, 598, 682, 724]) P.line([[x, 454], [x + (640 - x) * 0.16, 486]], [3, 9, 2], BONE.low, { z: 26, clip: q });
+  const wedge = [[456, 420], [556, 442], [640, 450], [724, 442], [824, 420], [740, 510], [684, 566], [640, 620, 1], [596, 566], [540, 510]];
+  P.fill(wedge, { z: 26, col: FUR.lit });
+  P.fill([[716, 430], [850, 400], [700, 590], [640, 630], [668, 530]], { z: 26, clip: wedge, col: FUR.shade });
+  for (let i = 0; i < 9; i++) { const x = 580 + 120 * hash(i + 61), y = 466 + 90 * hash(i + 67) * (1 - Math.abs(x - 640) / 90); P.line([[x, y], [x + (x - 640) * 0.1, y + 18]], [0, 3, 0], FUR.deep, { z: 26, clip: wedge }); }
+  for (const [i, m] of both2.entries()) {
+    const q = m([[436, 318, 1], [450, 396], [498, 464], [566, 530], [640, 622, 1], [606, 640], [536, 600], [462, 548], [384, 528], [296, 502, 1], [354, 458], [398, 404], [414, 350]]);
+    P.fill(q, { z: 26, col: "#24151b", col2: "#0b0507", grad: [640, 420, 640, 600], hard: 0.7, ink: INK, inkW: 5, rim, rimW: 8, rimDir: [i ? 0.8 : -0.8, -0.6] });
+    P.line(m([[440, 334], [456, 398], [503, 462], [570, 527], [634, 608]]), [2, 9, 10, 9, 2], BONE.base, { z: 26, clip: q });
+  }
 }
 // mid: whatever stands between the back of the mane and the face (the headstone collar)
 export function head(P, o = {}, mid) {
   const e = EXPR[o.expr ?? "calm"];
   const { t = 0, glow = 1, rim = RIM, open = e.open, look = [0, 0] } = o;
   const T = turn(o);
-  P.with(T, () => P.with(wide, () => hairBack(P, o)));
+  const c = Math.cos(o.sweep ?? 0), sn = Math.sin(o.sweep ?? 0), swung = (x, y) => [700 + (x - 700) * c - (y - 130) * sn, 130 + (x - 700) * sn + (y - 130) * c];
+  P.with(T, () => P.with(swung, () => P.with(wide, () => hairBack(P, o))));
   mid?.();
   P.with(T, () => {
-    if (mid) P.with(wide, () => hairOver(P, o));
-    face(P, { t, rim, open, tilt: e.tilt, mouth: e.mouth, glow, look });
+    if (mid) P.with(swung, () => P.with(wide, () => hairOver(P, o)));
+    face(P, { t, rim, open, tilt: e.tilt, mouth: e.mouth, glow, look, pupil: o.pupil, shine: o.shine });
     cowl(P, rim);
     P.with(low, () => hairFront(P, o));
     flare(P, { t, glow, open });
@@ -208,7 +214,10 @@ const COLLAR = [
 ];
 export function coatBack(P, o = {}) {
   const k = o.collar ?? 1;
-  if (k > 0) for (const s of COLLAR) headstone(P, { ...s, x: CX + (s.x - CX) * (0.4 + 0.6 * k), w: s.w * k, h: s.h * k, t: o.t, glow: o.glow, rim: o.rim ?? RIM });
+  if (k <= 0) return;
+  const yoke = [[336, 270, 1], [356, 450], [456, 546], [640, 588], [824, 546], [924, 450], [946, 270, 1], [872, 310, 1], [846, 424], [756, 474], [640, 492], [524, 474], [434, 424], [408, 310, 1]].map(([x, y, c]) => [CX + (x - CX) * k, 506 + (y - 506) * k, c]);
+  P.fill(yoke, { col: BONE.low, col2: BONE.dark, grad: [640, 330, 640, 580], hard: 0.6, jag: 18, ink: INK, inkW: 4, rim: o.rim ?? RIM, rimW: 7, rimDir: [0.6, -0.8], tex: 0.6 });
+  for (const s of COLLAR) headstone(P, { ...s, x: CX + (s.x - CX) * (0.4 + 0.6 * k), w: s.w * k, h: s.h * k, t: o.t, glow: o.glow, rim: o.rim ?? RIM });
 }
 
 // ---- the gauntlets: flippers, not hands ----
@@ -300,6 +309,7 @@ export const POSES = {
   stand: { L: [[540, 246], [500, 326], [500, 400]], R: [[740, 246], [780, 326], [780, 400]], hl: ["down", 2.8], hr: ["down", -2.8] },
   raise: { L: [[540, 246], [458, 270], [392, 180]], R: [[740, 246], [792, 312], [790, 390]], hl: ["palm", -0.3], hr: ["grip"], blade: { x: 792, y: 396, ang: 2.72, len: 320 } },
   plant: { L: [[540, 246], [488, 352], [630, 304]], R: [[740, 246], [806, 376], [652, 352]], hl: ["grip"], hr: ["grip"], blade: { x: 640, y: 338, ang: Math.PI, len: 384 } },
+  rest: { L: [[540, 246], [500, 326], [500, 400]], R: [[740, 246], [846, 292], [900, 350]], hl: ["down", 2.8], hr: ["grip"], blade: { x: 902, y: 356, ang: Math.PI - 0.14, len: 350 } },
   carry: { L: [[540, 246], [500, 326], [500, 400]], R: [[740, 246], [790, 304], [738, 268]], hl: ["down", 2.8], hr: ["grip"], blade: { x: 736, y: 264, ang: 0.85, len: 390, behind: true } },
   cut: { L: [[540, 248], [506, 306], [462, 318]], R: [[740, 248], [660, 346], [508, 308]], hl: ["grip"], hr: ["grip"], blade: { x: 474, y: 318, ang: -1.86, len: 420 } },
 };
@@ -315,7 +325,7 @@ function arm(P, joints, [kind, ang], o) {
   if (kind === "grip") placed(P, w[0], w[1], 0.78, () => mitt(P, e[0] < w[0] ? -1 : 1, rim), o.grip);
   else placed(P, w[0], w[1], kind === "palm" ? 0.9 : 0.72, () => flipper(P, { rim }), kind === "palm" ? ang : ang * 1.06);
 }
-const HS = 0.76; // a pup's big head on the full figure
+const HS = 0.82; // a pup's big head on the full figure
 export function figure(P, o = {}) {
   const { x = 640, y = 700, s = 1, pose = "raise", t = 0, rim = RIM, glow = 1, form = 1, wind = 1, bowed = 0 } = o, p = typeof pose === "object" ? pose : POSES[pose] ?? POSES.stand;
   const f = (i, a = 10) => a * wind * Math.sin(t * 3.2 + i * 1.3);
@@ -338,19 +348,14 @@ export function figure(P, o = {}) {
       P.line(m([[566, 592], [510, 642], [454, 668]]), [2, 6, 2], BONE.base);
     }
     // one heavy coat from the dome's full width down to the hems
-    const torso = [[486, 214, 1], [640, 190], [794, 214, 1], [790, 300], [748, 430], [712, 540], [694, 620, 1], [668, 588], [640, 636, 1], [612, 588], [586, 620, 1], [568, 540], [532, 430], [490, 300]];
+    const torso = [[436, 222, 1], [640, 190], [844, 222, 1], [838, 318], [788, 446], [738, 556], [716, 626, 1], [680, 592], [640, 642, 1], [600, 592], [564, 626, 1], [542, 556], [492, 446], [442, 318]];
     P.fill(torso, { col: COAT.base, col2: COAT.low, grad: [600, 260, 700, 500], hard: 0.75, jag: 14, ink: INK, inkW: 4.4, rim, rimW: 9, rimDir: [0.9, -0.3] });
-    for (const [i, yy] of [262, 298, 334].entries()) for (const m of both2) {
-      const k = 1 - i * 0.14, rib = m(sharp([[634, yy + 8], [634 - 34 * k, yy - 8], [634 - 88 * k, yy - 4], [634 - 94 * k, yy + 24], [634 - 74 * k, yy + 9], [634 - 38 * k, yy + 8], [634, yy + 24]]));
-      P.fill(rib, { col: BONE.lit, col2: BONE.low, grad: [640, yy - 4, 640, yy + 22], hard: 0.6, ink: INK, inkW: 2.6, wob: 0.4 });
-    }
-    P.line([[640, 250], [640, 310], [640, 372]], [12, 10, 6], BONE.base, { ink: INK });
-    P.fill([[548, 380, 1], [640, 398], [732, 380, 1], [726, 414, 1], [640, 432], [554, 414, 1]], { col: "#3a1116", ink: INK, inkW: 3.4, rim: BONE.base, rimW: 4, rimDir: [0, -1] });
+    P.fill([[522, 398, 1], [640, 420], [758, 398, 1], [750, 434, 1], [640, 456], [530, 434, 1]], { col: "#3a1116", ink: INK, inkW: 3.4, rim: BONE.base, rimW: 4, rimDir: [0, -1] });
     for (const m of both2) {
       P.line(m([[566, 420], [584, 500], [592, 560], [586, 612]]), [7, 6, 4, 1], BONE.base);
       for (const [i, q] of [[[540, 320], [556, 440], [578, 540]], [[510, 300], [536, 420], [566, 530]]].entries()) P.line(m(q), [0, 5 - i, 0], COAT.line, { clip: torso });
     }
-    headstone(P, { x: 641, y: 432, w: 36, h: 54, seed: 31, t, glow });
+    headstone(P, { x: 641, y: 456, w: 36, h: 54, seed: 31, t, glow });
     const grip = p.blade?.ang ?? 0;
     arm(P, p.R, p.hr, { rim, t, grip });
     // head and headstone collar

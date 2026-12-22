@@ -30,7 +30,7 @@ export function scaled(P, k, draw) {
 // pen maps each line colour; hot keeps the lit eyes
 export function inked(P, style, pen, draw, hot = false) {
   const was = ["fill", "line"].map((k) => [k, Object.hasOwn(P, k), P[k]]), [fill, line] = was.map((w) => w[2]);
-  P.fill = (q, o = {}) => { if (!o.add && (o.a1 ?? 1) >= 0.9) fill.call(P, q, { z: o.z, clip: o.clip, cut: o.cut, inkW: o.inkW, step: o.step, wob: o.wob, ...style, ...(hot && Array.isArray(o.col) && { col: o.col }) }); };
+  P.fill = (q, o = {}) => { if (!o.add && (o.a1 ?? 1) >= 0.9) fill.call(P, q, { z: o.z, clip: o.clip, cut: o.cut, inkW: o.inkW, step: o.step, wob: o.wob, ...style, ...(hot === true && Array.isArray(o.col) && { col: o.col }), ...(typeof hot === "function" && hot(o.col)) }); };
   P.line = (q, w, col, o = {}) => { if (!o.add) line.call(P, q, w, pen(col), o); };
   try { draw(); } finally { for (const [k, had, own] of was) if (had) P[k] = own; else delete P[k]; }
 }

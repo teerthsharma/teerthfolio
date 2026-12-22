@@ -40,31 +40,35 @@ export function robeBack(P, { t = 0, rim = "#ffcf66", wind = 1 }) {
   trim(P, [[284, 682 + w(1)], [332, 710 + w(2)], [236, 766 + w(3, 20)]], 10);
 }
 
-// ---- the tail that stands for legs. In the bust it curls to the screen's right; seated (o.seat) it hangs down that side --------
+// ---- the tail that stands for legs: one thick seal hindbody in a single contour, out of the hem, sweeping to the screen's right
+// and curling up into a two-lobed fluke. seat (o.seat) lies longer and lower and spreads the hem flat, a lap on air
 export function tail(P, { t = 0, rim = "#ffcf66", wind = 1, seat }) {
-  const s = wave(t, 2, 14 * wind), up = (k) => s * k;
-  const spine = seat ? [[660, 650, 250], [822, 752, 204], [950, 804, 146], [1016, 884 + up(0.3), 104]] : [[660, 640, 250], [790, 704, 200], [880, 720, 150], [944, 698 + up(0.2), 104]];
-  const [ex, ey] = spine.at(-1);
-  // the bare tail grows out of the robe's hem and carries the fluke
-  const root = seat ? [ex - 2 + up(0.4), ey + 112] : [1028, 634 + up(0.4)];
-  const stalk = limb(seat ? [[ex - 14, ey - 30, 84], [ex, ey + 48, 62], [root[0], root[1], 50]] : [[ex - 22, ey + 12, 90], [ex + 38, ey - 26, 66], [root[0], root[1], 54]]);
-  const turn = seat ? 2.25 : 0, k = seat ? 1.12 : 1, c = Math.cos(turn) * k, n = Math.sin(turn) * k;
-  const at = ([x, y, j = 0]) => { const u = x - 1022, v = y - 644; return [root[0] + u * c - v * n, root[1] + u * n + v * c, j]; };
-  const fluke = [[996, 660], [990, 604], [958, 530, 1], [1012, 524], [1046, 566, 1], [1076, 542], [1136, 530, 1], [1114, 594], [1062, 636], [1038, 664]].map(at);
-  const skin = { col: SKIN.lit, col2: SKIN.base, hard: 0.85, ink: INK, inkW: 4.4, tex: 0.2, shade: SKIN.dark, shadeW: 22, rim, rimW: 7, rimDir: [0.6, -0.8] };
-  const grad = (x, y) => [x - 40, y - 40, x + 50, y + 50];
-  P.fill(stalk, { ...skin, grad: grad(...root) });
-  P.fill(fluke, { ...skin, grad: grad(...root) });
-  for (const q of [[[1018, 630], [992, 580], [974, 546]], [[1032, 634], [1022, 584], [1012, 544]], [[1046, 636], [1076, 592], [1104, 556]], [[1050, 644], [1082, 620], [1102, 596]]]) P.line(q.map((p) => at(p).slice(0, 2)), [0, 4, 0], SKIN.deep, { clip: fluke });
-  const q = limb(spine);
-  cloth(P, q, rim, { grad: [760, 640, 840, 800] });
-  P.fill(q, { col: ROBE.base, a1: 0, rim: ROBE.hi, rimW: 7, rimDir: [-0.4, -0.9] });
-  pattern(P, q, seat ? [700, 660, 1060, 900] : [700, 650, 960, 790], { gap: 96, ang: -0.4, size: 42 });
-  P.fill(seat ? [[640, 740], [770, 810], [900, 872], [970, 950], [900, 980], [640, 860]] : [[640, 740], [760, 768], [880, 764], [1040, 700], [1060, 760], [900, 830], [640, 830]], { clip: q, col: ROBE.deep, a1: 0.85 });
-  P.line(seat ? [[690, 700], [840, 728], [950, 804], [1000, 884]] : [[700, 690], [820, 716], [930, 700], [960, 690]], [0, 11, 7, 0], ROBE.deep, { clip: q });
-  // the gold hem closing round the root of the tail
-  const [bx, by] = spine.at(-2), l = Math.hypot(ex - bx, ey - by), dx = (ex - bx) / l, dy = (ey - by) / l, w = spine.at(-1)[2] * 0.52;
-  trim(P, [[ex - dy * w, ey + dx * w], [ex + dx * 18, ey + dy * 18], [ex + dy * w, ey - dx * w]], 20);
+  const s = wave(t, 2, 12 * wind);
+  const spine = seat
+    ? [[660, 690, 220], [830, 750, 170], [960, 772, 116], [1064, 748, 80], [1122, 684 + s * 0.6, 56], [1132, 628 + s, 40]]
+    : [[660, 670, 220], [810, 722, 160], [910, 712, 112], [978, 660, 78], [1012, 592 + s * 0.6, 54], [1016, 540 + s, 40]];
+  const [ex, ey] = spine.at(-1), turn = seat ? 0.12 : 0.02, c = Math.cos(turn), n = Math.sin(turn);
+  const at = ([x, y]) => [ex + x * c - y * n, ey + x * n + y * c];
+  const fluke = [[-18, 16], [-30, -30], [-78, -62], [-96, -100, 1], [-52, -96], [-18, -74], [0, -52, 1], [18, -74], [52, -96], [96, -100, 1], [78, -62], [30, -30], [18, 16]].map(([x, y, j = 0]) => [...at([x, y]), j]);
+  const skin = { col: SKIN.lit, col2: SKIN.base, hard: 0.85, ink: INK, inkW: 4.4, tex: 0.2, shade: SKIN.dark, shadeW: 24, rim, rimW: 7, rimDir: [0.6, -0.8] };
+  const body = limb(spine);
+  P.fill(fluke, { ...skin, grad: [ex - 60, ey - 90, ex + 50, ey] });
+  P.fill(body, { ...skin, grad: [820, 660, 940, 820] });
+  for (const q of [[[-6, -14], [-34, -52], [-68, -78]], [[-2, -20], [-16, -54], [-34, -76]], [[6, -14], [34, -52], [68, -78]], [[2, -20], [16, -54], [34, -76]]]) P.line(q.map(at), [0, 4, 0], SKIN.deep, { clip: fluke });
+  if (seat) {
+    // the lap: the hem spread along one flat line, as if on a ledge nobody else can see
+    const lap = [[470, 640], [640, 660], [820, 672], [930, 704], [952, 790, 1], [700, 796], [470, 792, 1], [432, 724]];
+    cloth(P, lap, rim, { grad: [640, 680, 680, 800] });
+    pattern(P, lap, [460, 690, 920, 780], { gap: 100, ang: -0.3, size: 42 });
+    P.fill([[420, 752], [960, 752], [960, 820], [420, 820]], { clip: lap, col: ROBE.deep, a1: 0.8 });
+    trim(P, [[474, 786], [700, 790], [944, 784]], 18);
+  }
+  // the robe over the hips, closed by a gold hem round the tail
+  const hip = limb(seat ? [[660, 690, 228], [780, 736, 186], [872, 758, 148]] : [[660, 670, 228], [760, 706, 182], [846, 716, 136]]);
+  cloth(P, hip, rim, { grad: [760, 640, 840, 800] });
+  P.fill(hip, { col: ROBE.base, a1: 0, rim: ROBE.hi, rimW: 7, rimDir: [-0.4, -0.9] });
+  pattern(P, hip, [700, 660, 900, 800], { gap: 96, ang: -0.4, size: 42 });
+  trim(P, seat ? [[882, 686], [916, 752], [890, 826]] : [[852, 650], [890, 714], [856, 780]], 20);
 }
 
 // ---- the chubby body: the robe open on a cream belly ----------------------------------------------------------------------------
@@ -151,6 +155,11 @@ export function armUp(P, o = {}) {
     sleeve(P, [[532, 500, 124], [420 - 50 * flick, 540 + 10 * flick, 104], [x, y, 80]], rim);
     return mitten(P, { x, y: y - 8, s: 1.08, ang: -0.1 - 1.2 * flick, glow, rim, spark: flick > 0.5 ? 1.2 * (flick - 0.5) : 0 });
   }
+  if (arm === "sweep") {
+    const a = 0.8 - 1.9 * (o.sweep ?? 0), x = 512 - 240 * Math.cos(a), y = 500 + 210 * Math.sin(a);
+    sleeve(P, [[532, 500, 124], [(532 + x) / 2 - 20, (500 + y) / 2 + 44, 104], [x, y, 80]], rim);
+    return mitten(P, { x, y: y - 8, s: 1.12, ang: -0.3 - 0.9 * Math.cos(a * 1.4), glow: 1.3, rim });
+  }
   const x = arm === "point" ? 340 - 56 * jab : 372, y = arm === "point" ? 372 + 44 * jab : 420;
   sleeve(P, [[532, 500, 124], [404, 546, 104], [x, y, 80]], rim);
   mitten(P, { x, y: y - 8, s: 1, ang: (arm === "point" ? -0.65 - 0.5 * jab : -0.12) + 0.5 * twist, flat: Math.cos(twist * 1.25), glow: arm === "snap" ? 1.5 : glow, rim, spark: arm === "snap" ? glow : 0 });
@@ -158,7 +167,5 @@ export function armUp(P, o = {}) {
     const cx = x - 4, cy = y - 150, a0 = t * 7.5, ring = ell(cx + 36 * Math.cos(a0), cy + 36 * Math.sin(a0), 44, 44, 0, 26);
     for (let i = 0; i < 5; i++) { const a = a0 - i * 0.55, r = 92; key(P, { x: cx + r * Math.cos(a), y: cy + r * Math.sin(a), len: 90, ang: a - 1.57, kind: i, glow: 0.3, ink: 3 }); }
     P.line([...ring, ring[0]], [13, 13], INK); P.line([...ring, ring[0]], [8, 8], GOLD.base);
-    const sweep = Array.from({ length: 16 }, (_, i) => { const a = a0 - 0.3 - i * 0.2; return [cx + 180 * Math.cos(a), cy + 180 * Math.sin(a)]; });
-    P.line(sweep, [12, 0], [1.8, 1.4, 0.5], { add: 0.6, soft: 5, wob: 0 });
   }
 }

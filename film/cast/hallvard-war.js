@@ -27,8 +27,9 @@ function warrior(P, S, { r, t, seed, k, sway, thrown }) {
   // the far arm and what it holds
   const hand = thrown ? [-36, -86 + flail] : kind === 2 ? [-6, -92] : [26, -76 - 4 * Math.sin(t * 6 + seed)], elbow = thrown ? [-28, -62] : [-2, -54];
   limb(P, { ...S, col: dark }, [-9, -68], elbow, hand, 11, stout);
+  const tilt = (r(9) - 0.5) * 1.3, ct = Math.cos(tilt), st = Math.sin(tilt);
   const haft = (a, b) => P.line([a, b], [4.2, 4.2], mixc(S.col, "#a8743c", 0.5), { a1: S.a1, step: 30 });
-  const g = (dx, dy, c) => [hand[0] + dx, hand[1] + dy, c ?? 0];
+  const g = (dx, dy, c) => [hand[0] + dx * ct - dy * st, hand[1] + dx * st + dy * ct, c ?? 0];
   if (kind === 0) { haft(g(-10, 26), g(15, -56)); P.fill([g(19, -74, 1), g(24, -58), g(16, -48, 1), g(10, -56)], { ...S, col: steel }); }
   else if (kind === 1) { haft(g(-7, 24), g(9, -40)); P.fill([g(7, -40, 1), g(26, -52, 1), g(34, -34), g(27, -18, 1), g(5, -28, 1)], { ...S, col: steel }); P.line([g(27, -50), g(33, -34), g(27, -21)], [0, 3, 0], "#f4f0ff", { a1: S.a1 }); }
   else if (kind === 2) { P.fill([g(-4, -10, 1), g(6, -18, 1), g(40, -56), g(50, -76, 1), g(32, -66), g(-4, -20, 1)], { ...S, col: steel }); P.line([g(3, -16), g(42, -66)], [2, 1], "#f4f0ff", { a1: S.a1 }); haft(g(-10, 4), g(2, -8)); P.line([g(-8, -18), g(8, -4)], [5, 5], "#d9a94a", { a1: S.a1 }); }
@@ -41,19 +42,30 @@ function warrior(P, S, { r, t, seed, k, sway, thrown }) {
   P.fill([[-19, -68, 1], [-12, -80], [0, -76], [13, -80], [19, -68, 1], [11, -66], [8, -58, 1], [1, -66], [-6, -56, 1], [-10, -66], [-18, -58, 1]], { ...S, col: dark });
   // face: a seal's muzzle, a slit of an eye with a glint, a beard under it
   P.fill([[-8, -78], [-9, -90], [1, -96], [12, -92], [15, -86], [23, -83], [23, -76], [15, -72], [3, -71]], { ...S, col: pale });
-  P.fill([[1, -88, 1], [15, -87], [14, -83, 1], [3, -83]], { col: ink(S), a1: S.a1 });
-  P.fill(circle(10, -85.2, 1.5, 6), { col: "#fff2cc", a1: S.a1 });
+  // a round seal eye under a heavy brow, not a visor slit
+  P.fill(circle(9, -84.6, 2.8, 8), { col: ink(S), a1: S.a1 });
+  P.fill(circle(8.2, -85.4, 0.9, 5), { col: "#fff2cc", a1: S.a1 });
+  P.line([[3, -89], [9, -90], [15, -87]], [1.4, 3, 1.4], ink(S), { a1: S.a1 });
   P.fill(circle(23, -81, 2.6, 7), { col: ink(S), a1: S.a1 });
   P.fill([[-4, -79, 1], [13, -74], [21, -77], [22, -68], [16, -66], [15, -54, 1], [8, -63], [1, -57, 1], [-1, -68]], { ...S, col: beard });
   P.line([[21, -75], [12, -73], [4, -76]], [0, 2.4, 0], ink(S), { a1: S.a1 });
-  if (head === 0) { P.fill([[-12, -87, 1], [-8, -99], [2, -108, 1], [11, -99], [15, -89, 1]], { ...S, col: steel }); P.line([[12, -92], [17, -82]], [3.6, 2.4], steel, { a1: S.a1 }); P.line([[-12, -89], [2, -91], [15, -91]], [3.4, 3.4, 3.4], dark, { a1: S.a1 }); }
-  else if (head === 1) { P.fill([[-12, -80, 1], [-11, -97], [2, -103], [14, -96], [16, -87, 1], [11, -88], [8, -81, 1], [3, -90], [-3, -83], [-4, -74, 1]], { ...S, col: steel }); P.line([[-9, -98], [2, -104], [13, -97]], [0, 3.4, 0], dark, { a1: S.a1 }); }
-  else if (head === 2) P.fill([[-17, -66, 1], [-16, -92], [-3, -103], [13, -99], [19, -90, 1], [11, -92], [4, -96], [-3, -90], [-4, -74], [-8, -64, 1]], { ...S, col: dark });
+  // helmets are dark forged iron with a lit rim along the dawn side, rounded, never pale and faceted
+  const iron = mixc(S.col, "#8b86a4", 0.34), edge = mixc(S.col, "#ffe4b0", 0.72), gleam = (q) => P.line(q, [0, 2.6, 0], edge, { a1: S.a1 });
+  if (head === 0) { P.fill([[-13, -88, 1], [-10, -100], [1, -106], [12, -100], [16, -89, 1]], { ...S, col: iron }); P.line([[13, -91], [17, -83]], [3.2, 2], iron, { a1: S.a1 }); P.line([[-13, -89], [2, -92], [16, -89]], [3.4, 3.4, 3.4], dark, { a1: S.a1 }); gleam([[1, -105], [10, -101], [14, -93]]); }
+  else if (head === 1) { P.fill([[-13, -84, 1], [-12, -97], [1, -103], [13, -97], [16, -88, 1], [6, -90], [-3, -86], [-5, -78], [-11, -76, 1]], { ...S, col: iron }); P.fill([[-9, -96], [-24, -108, 1], [-19, -94], [-11, -89]], { ...S, col: pale }); gleam([[2, -102], [12, -97], [15, -90]]); }
+  else if (head === 2) { P.fill([[-17, -66, 1], [-16, -92], [-3, -103], [13, -99], [19, -90, 1], [11, -92], [4, -96], [-3, -90], [-4, -74], [-8, -64, 1]], { ...S, col: dark }); gleam([[-4, -102], [10, -100], [18, -92]]); }
   else { P.fill([[-10, -90], [0, -100], [11, -96], [15, -90, 1], [3, -92], [-7, -84], [-15, -74], [-24, -56 + sway, 1], [-18, -78]], { ...S, col: beard }); P.line([[-9, -88], [2, -94], [13, -93]], [3, 3, 3], dark, { a1: S.a1 }); }
   // the near arm and the round shield
   const sh = thrown ? [34, -84 - flail] : [13 + 4 * r(4), -52 - 2 * Math.sin(t * 6 + seed)], R = thrown ? 9 : 15 + 4 * r(5);
   limb(P, A, [8, -68], thrown ? [28, -62] : [-1, -50], sh, 12, stout);
   if (thrown) { fist(sh); return; } // the shield has left his hand
+  if (Math.floor(r(13) * 3) === 0) {
+    const kite = (k2) => [[-R, -R * 0.7], [0, -R * 1.05], [R, -R * 0.7], [R * 0.6, R * 0.6], [0, R * 1.75, 1], [-R * 0.6, R * 0.6]].map(([x, y, c]) => [sh[0] + x * k2, sh[1] + y * k2, c ?? 0]);
+    P.fill(kite(1), { ...S, col: steel });
+    P.fill(kite(0.74), { ...S, col: ["#8a2c34", "#b8873a", "#46306c", "#2c5a60"][Math.floor(r(6) * 4)], shade: ink(S), shadeW: 7 * k });
+    P.fill(circle(sh[0], sh[1], R * 0.24, 8), { ...S, col: "#d9a94a" });
+    return;
+  }
   P.fill(circle(sh[0], sh[1], R, 16), { ...S, col: steel });
   P.fill(circle(sh[0], sh[1], R * 0.8, 14), { ...S, col: ["#8a2c34", "#b8873a", "#46306c", "#2c5a60"][Math.floor(r(6) * 4)], shade: ink(S), shadeW: 7 * k });
   for (const an of [r(7) * 3, r(7) * 3 + 1.57]) P.line([[sh[0] - Math.cos(an) * R * 0.76, sh[1] - Math.sin(an) * R * 0.76], [sh[0] + Math.cos(an) * R * 0.76, sh[1] + Math.sin(an) * R * 0.76]], [1.6, 3.6, 1.6], pale, { a1: S.a1 });

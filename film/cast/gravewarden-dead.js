@@ -8,7 +8,7 @@ import { hash } from "./seal-head.js";
 const STONE = { base: "#4c3b38", low: "#22161a", lit: "#8b7466", deep: "#120a0d" };
 const sharp = (pts) => pts.map(([x, y]) => [x, y, 1]);
 const oval = (x, y, rx, ry, n = 10) => Array.from({ length: n }, (_, i) => [x + rx * Math.cos((i / n) * 6.283), y + ry * Math.sin((i / n) * 6.283)]);
-const stone = (rim) => ({ col: STONE.base, col2: STONE.low, hard: 0.7, jag: 14, ink: INK, inkW: 3.4, tex: 0.6, rim, rimW: 6, rimDir: [-0.6, -0.8] });
+const stone = (rim, pale) => ({ col: pale ? STONE.lit : STONE.base, col2: pale ? STONE.base : STONE.low, hard: 0.7, jag: 14, ink: INK, inkW: 3.4, tex: 0.6, rim, rimW: 6, rimDir: [-0.6, -0.8] });
 // red light leaking from a crack once the grave is woken
 function seam(P, pts, lit, on) {
   P.line(pts, [0, 5, 4, 0], INK, on);
@@ -29,12 +29,12 @@ function curl(root, ang, bend, len, w, n = 9) {
 // kind 0: the coiled arms of something drowned; 1: the horned skull of an angler; 2: the ribs of a leviathan
 export const KINDS = 3;
 export function horror(P, o = {}) {
-  const { x = 640, y = 600, s = 1, kind = 0, seed = 0, lit = 0, t = 0, rim = RIM, flip = 1, ang = 0 } = o, glow = lit * (0.75 + 0.25 * Math.sin(t * 5 + seed));
+  const { x = 640, y = 600, s = 1, kind = 0, seed = 0, lit = 0, t = 0, rim = RIM, flip = 1, ang = 0, pale = false } = o, glow = lit * (0.75 + 0.25 * Math.sin(t * 5 + seed));
   placed(P, x, y, s, () => P.with((px, py) => [px * flip, py], () => {
     if (kind % KINDS === 0) {
       for (const [i, [rx, a, b, len, w]] of [[-46, -1.9, -3.4, 250, 58], [54, -1.2, 3.8, 210, 50], [4, -1.62, 2.6, 310, 76], [-92, -2.4, 2.4, 150, 34], [98, -0.75, -3, 140, 32]].entries()) {
         const c = curl([rx, 26], a + 0.2 * (hash(seed + i) - 0.5), b, len, w);
-        P.fill(c.q, stone(rim));
+        P.fill(c.q, stone(rim, pale));
         P.line(c.C.slice(0, 8).map((p, k) => [mix(p[0], c.R[k][0], 0.55), mix(p[1], c.R[k][1], 0.55)]), [w * 0.14, w * 0.2, 0], STONE.lit, { clip: c.q });
         for (let k = 1; k < 8; k++) { const px = mix(c.C[k][0], c.L[k][0], 0.5), py = mix(c.C[k][1], c.L[k][1], 0.5), r = (w / 9) * (1 - k / 10); P.fill(oval(px, py, r, r, 8), { clip: c.q, col: STONE.deep, ink: STONE.lit, inkW: 1.6 }); }
         if (i === 2) seam(P, [c.C[1], c.L[3], c.C[5], c.R[6]], glow, { clip: c.q });
@@ -42,15 +42,15 @@ export function horror(P, o = {}) {
     } else if (kind % KINDS === 1) {
       // a sea serpent rearing: one thick neck out of the ground, a skull with its socket, short jaws hinged on it
       const neck = curl([-30, 70], -2.1, 1.5, 250, 112);
-      P.fill(neck.q, stone(rim));
+      P.fill(neck.q, stone(rim, pale));
       for (let i = 1; i < 8; i++) P.line([neck.L[i], neck.C[i + 1], neck.R[i]], [0, 5, 0], STONE.deep, { clip: neck.q });
       const [hx, hy] = neck.C[9], at = (pts) => pts.map(([px, py, c]) => [hx + px, hy + py, c]);
-      for (const [rx, ry, a] of [[-30, -52, -2.5], [-52, -26, -2.9], [-58, 6, 3.05]]) P.fill(curl([hx + rx, hy + ry], a, -0.9, 86, 34).q, stone(rim));
+      for (const [rx, ry, a] of [[-30, -52, -2.5], [-52, -26, -2.9], [-58, 6, 3.05]]) P.fill(curl([hx + rx, hy + ry], a, -0.9, 86, 34).q, stone(rim, pale));
       const upper = at([[6, -62, 1], [90, -52], [168, -20], [178, 4, 1], [140, -2, 1], [126, 16, 1], [110, -2, 1], [92, 18, 1], [76, 0, 1], [30, 4, 1]]);
       const lower = at([[18, 24, 1], [62, 22, 1], [76, 6, 1], [92, 28, 1], [110, 16, 1], [126, 38, 1], [160, 34, 1], [138, 62], [72, 62], [16, 52, 1]]);
-      for (const q of [upper, lower]) P.fill(q, stone(rim));
+      for (const q of [upper, lower]) P.fill(q, stone(rim, pale));
       const skull = at([[-62, -8], [-48, -54], [-4, -72], [42, -60], [56, -22], [36, 14], [52, 44], [14, 58], [-36, 42]]);
-      P.fill(skull, stone(rim));
+      P.fill(skull, stone(rim, pale));
       P.line(at([[-50, -18], [-34, -52], [2, -64], [36, -52]]), [2, 9, 8, 1], STONE.lit, { clip: skull });
       P.fill(oval(hx + 6, hy - 22, 23, 19), { col: STONE.deep, ink: INK, inkW: 4 });
       if (glow > 0) { P.fill(oval(hx + 6, hy - 22, 40, 34), { col: [0.55, 0.02, 0.02], add: 1, soft: 24, a1: glow, wob: 0 }); P.fill(oval(hx + 6, hy - 22, 6, 13), { col: BLOOD.hot, a1: glow, wob: 0 }); }
@@ -60,10 +60,10 @@ export function horror(P, o = {}) {
       for (let i = 2; i < 11; i++) {
         const p = spine.C[i], k = 1 - Math.abs(i - 6) / 8;
         const rib = curl(p, 1.45 - 0.09 * i, 1.5, 70 + 190 * k * k, 10 + 18 * k);
-        P.fill(rib.q, { ...stone(rim), col: STONE.lit, col2: STONE.base, inkW: 2.6 });
+        P.fill(rib.q, { ...stone(rim, pale), col: STONE.lit, col2: STONE.base, inkW: 2.6 });
       }
-      P.fill(spine.q, stone(rim));
-      for (let i = 1; i < 11; i++) { const p = spine.C[i]; P.fill(sharp([[p[0] - 11, p[1] - 9], [p[0] + 3, p[1] - 30 + i], [p[0] + 14, p[1] - 6]]), stone(rim)); P.fill(oval(p[0], p[1], 9, 9, 8), { col: STONE.lit, ink: INK, inkW: 2 }); }
+      P.fill(spine.q, stone(rim, pale));
+      for (let i = 1; i < 11; i++) { const p = spine.C[i]; P.fill(sharp([[p[0] - 11, p[1] - 9], [p[0] + 3, p[1] - 30 + i], [p[0] + 14, p[1] - 6]]), stone(rim, pale)); P.fill(oval(p[0], p[1], 9, 9, 8), { col: STONE.lit, ink: INK, inkW: 2 }); }
       seam(P, [spine.C[1], spine.L[4], spine.C[6], spine.R[9]], glow, { clip: spine.q });
     }
     // the mound it stands in
@@ -180,22 +180,54 @@ export function ribbon(P, o = {}) {
   const { from, k = 0, w = 100, pour, seed = 0, t = 0 } = o;
   if (k <= 0 || k >= 1) return;
   const side = from[0] < pour[0] ? -1 : 1;
-  const mid = [mix(from[0], pour[0], 0.45) + side * 50 * (hash(seed + 3) - 0.3), Math.min(from[1], pour[1]) + 40 - 60 * hash(seed + 7)];
-  const at = (u) => { const v = 1 - u; return [v * v * from[0] + 2 * v * u * mid[0] + u * u * pour[0], v * v * from[1] + 2 * v * u * mid[1] + u * u * pour[1]]; };
-  const head = Math.min(1, k * 2.2), tail = smooth(0.6, 1, k); // the tail only lets go once the tip is home
-  const N = 18, C = Array.from({ length: N + 1 }, (_, i) => at(mix(tail, head, i / N)));
+  // up over its own head, then down into the slab
+  const c1 = [from[0] + side * 40 * hash(seed + 3), from[1] - 260 - 90 * hash(seed + 7)], c2 = [pour[0] + side * 250, pour[1] - 90];
+  const at = (u) => { const v = 1 - u; return [0, 1].map((j) => v * v * v * from[j] + 3 * v * v * u * c1[j] + 3 * v * u * u * c2[j] + u * u * u * pour[j]); };
+  const head = smooth(0, 0.55, k), tail = smooth(0.34, 1, k), bulge = smooth(0.1, 0.92, k); // the tip arrives first, the mass after
+  const N = 22, C = Array.from({ length: N + 1 }, (_, i) => at(mix(tail, head, i / N)));
   const L = [], R = [];
   C.forEach(([px, py], i) => {
     const a = C[Math.max(0, i - 1)], b = C[Math.min(N, i + 1)], dx = b[0] - a[0], dy = b[1] - a[1], l = Math.hypot(dx, dy) || 1;
-    const u = i / N, h = (w * (1 - tail * 0.5) * (1 - u) ** 0.75) / 2, sway = 9 * Math.sin(u * 7 - t * 14 + seed) * Math.sin(Math.PI * u);
+    const u = i / N, g = mix(tail, head, u), lump = Math.exp(-(((g - bulge) / 0.13) ** 2));
+    const h = (w / 2) * (1 - 0.6 * k) * (0.22 * (1 - u) ** 0.5 + 0.85 * lump) * (1 - u ** 6), sway = 14 * Math.sin(u * 9 - t * 14 + seed) * Math.sin(Math.PI * u);
     L.push([px - (dy / l) * (h + sway), py + (dx / l) * (h + sway)]); R.push([px + (dy / l) * (h - sway), py - (dx / l) * (h - sway)]);
   });
   const q = [[...L[0], 1], ...L.slice(1, N), [...C[N], 1], ...R.slice(1, N).reverse(), [...R[0], 1]];
-  P.fill(q, { col: DARK, col2: "#8a0a14", grad: [from[0], from[1], pour[0], pour[1]], hard: 0.45, jag: 40, ink: INK, inkW: 5, rim: EDGE, rimW: 13, rimDir: [side * 0.3, -0.95], wob: 2.4 });
-  P.line(C.slice(0, N - 1), [w * 0.07, w * 0.05, 0], "#ff2a1c", { clip: q, a1: 0.9 });
-  // the face stretches away with it
-  const [ex, ey] = at(mix(tail, head, 0.16));
-  for (const m of [-1, 1]) if (tail < 0.4) ember(P, ex + m * w * 0.14, ey, w * 0.055);
+  P.fill(q, { col: DARK, col2: "#8a0a14", grad: [from[0], from[1], pour[0], pour[1]], hard: 0.45, jag: 40, ink: INK, inkW: 5, rim: EDGE, rimW: 11, rimDir: [side * 0.3, -0.95], wob: 2.4 });
+  P.line(C.slice(1, N - 1), [0, w * 0.06 * (1 - k), 0], "#ff2a1c", { clip: q, a1: 0.9 });
+  // the face rides the thick of it
+  const [ex, ey] = at(Math.min(0.96, bulge));
+  for (const m of [-1, 1]) if (k < 0.8) ember(P, ex + m * w * 0.12, ey, w * 0.05 * (1 - 0.5 * k));
+}
+
+// one of the army in profile, on its knees and facing left: bow 0..1 curls the back over and puts the head down
+// kind 0 horned, 1 finned, 2 tendrilled
+export function bower(P, o = {}) {
+  const { x = 640, y = 600, s = 1, bow = 0, kind = 0, t = 0, seed = 0 } = o;
+  const J = [[0, 20]];
+  let a = 0;
+  for (const [i, len] of [90, 76, 56, 48].entries()) {
+    a = -[0.05, 0.02, 0.24, 0.4][i] * (1 - bow) * (i > 1 ? 0.5 : -1) - bow * [0.12, 0.6, 1.4, 2.1][i];
+    const [px, py] = J[i];
+    J.push([px + Math.sin(a) * len, py - Math.cos(a) * len]);
+  }
+  const [hx, hy] = J[4], c = Math.cos(a), sn = Math.sin(a), at = (pts) => pts.map(([px, py, k]) => [hx + px * c - py * sn, hy + px * sn + py * c, k]);
+  placed(P, x, y, s, () => {
+    if (kind % 3 === 1) for (let i = 1; i < 4; i++) { const [px, py] = J[i]; P.fill(sharp([[px - 4, py + 26], [px + 92 - i * 10, py - 46 + 4 * Math.sin(t * 4 + i + seed)], [px + 30, py - 30]]), { col: "#4a0a14", ink: INK, inkW: 3.4, rim: EDGE, rimW: 6, rimDir: [0.4, -0.9] }); }
+    const body = limb(J, [150, 128, 92, 58, 52]);
+    P.fill(body, black(-1, { rimW: 11, rimDir: [0.3, -0.95] }));
+    for (let i = 1; i < 4; i++) P.line([[J[i][0] - 14, J[i][1] + 8], [J[i][0] + 16, J[i][1]], [J[i][0] + 34, J[i][1] - 8]], [0, 5, 0], "#7a1a26", { clip: body });
+    // one arm laid to the ground before it
+    P.line([J[2], [-70 - 20 * bow, -50 + 20 * bow], [-104 - 16 * bow, 16]], [34, 20, 12], DARK, { ink: INK });
+    claws(P, [-104 - 16 * bow, -4], -1);
+    const head = at([[-46, -4], [-30, -54], [14, -66], [48, -38], [42, 8], [2, 22], [-52, 30, 1], [-78, 14, 1]]);
+    P.fill(head, black(-1, { rimW: 9, rimDir: [0.2, -0.98] }));
+    if (kind % 3 === 0) for (const k of [0, 30]) P.fill(curl(at([[k, -52]])[0], a - 1.2 + k * 0.012, 1.3, 96, 26).q, black(-1, { rimW: 5 }));
+    if (kind % 3 === 2) for (let i = 0; i < 4; i++) P.fill(curl(at([[-62 + i * 20, 20]])[0], a + 1.75 + i * 0.1, 0.9 + 0.4 * Math.sin(t * 3 + i), 84 - i * 8, 18, 7).q, black(-1, { inkW: 2.4, rimW: 4 }));
+    const [e] = at([[-28, -14]]);
+    ember(P, e[0], e[1], 9);
+    P.fill(sharp([[-60, 40], [-30, 4], [20, 14], [60, -2], [110, 40]]), { col: "#14070a", ink: INK, inkW: 3, rim: "#b01820", rimW: 5, rimDir: [0, -1] });
+  });
 }
 
 // the dead little world: rock of radius r at (x, y), graves and horrors rooted below its limb, lit from one side
@@ -203,10 +235,6 @@ export function planet(P, o = {}) {
   const { x = 640, y = 520, r = 190, t = 0, lit = 0, rim = RIM, rot = 0, light = [0.75, -0.65] } = o;
   const ball = Array.from({ length: 40 }, (_, i) => { const a = (i / 40) * 6.283, k = 1 + 0.02 * (hash(i + 5) - 0.5) * 2; return [x + r * k * Math.cos(a + rot), y + r * k * Math.sin(a + rot), i % 5 === 0 ? 1 : 0]; });
   const stand = (a, sink) => [x + Math.cos(a) * r * sink, y + Math.sin(a) * r * sink];
-  for (let i = 0; i < 7; i++) { // the horrors, round the whole limb, none taller than the keeper
-    const a = rot + (i / 7) * 6.283 - 1.1 + 0.35 * (hash(i + 3) - 0.5), [px, py] = stand(a, 1.0);
-    horror(P, { x: px, y: py, s: (r / 190) * [0.18, 0.15, 0.17, 0.13, 0.18, 0.14, 0.16][i], kind: i + 1, seed: i, lit, t, rim, flip: i % 2 ? -1 : 1, ang: a + 1.5708 });
-  }
   for (let i = 0; i < 16; i++) { // headstones on the limb, their feet hidden by the rock
     const a = rot + (i / 16) * 6.283 + 0.11 + 0.1 * hash(i + 91), [px, py] = stand(a, 0.95), k = (r / 190) * (0.6 + 0.5 * hash(i + 93));
     placed(P, px, py, k * 0.3, () => headstone(P, { w: 56, h: 100, top: i % 4 ? "arch" : "broken", seed: i, glow: lit * 1.5, t, tone: 1, rim }), a + 1.5708);
@@ -227,6 +255,17 @@ export function planet(P, o = {}) {
     P.fill(oval(cx, cy, c, c * f), { ...on, col: "#10060a", wob: 0.6 });
     P.line([[cx - c, cy + c * f * 0.2], [cx - lx * c * 0.6, cy - ly * c * f], [cx + c, cy + c * f * 0.2]], [0, 2, 0], "#6a3a38", on);
   }
+  // meridians and latitudes of cracks, bending with the ball
+  for (const [tilt, squash] of [[0.5, 0.34], [0.5, -0.6], [-0.9, 0.22], [2.1, 0.5]]) {
+    const c = Math.cos(tilt + rot), sn = Math.sin(tilt + rot);
+    const arc = Array.from({ length: 13 }, (_, k) => { const an = (k / 12) * Math.PI, u = -Math.cos(an) * r, v = Math.sin(an) * r * squash + (k % 2 ? 0.018 : -0.018) * r; return [x + u * c - v * sn, y + u * sn + v * c]; });
+    P.line(arc, [0, r * 0.026, 0], "#0c0407", on);
+    P.line(arc.map(([px, py]) => [px - lx * r * 0.02, py - ly * r * 0.02]), [0, r * 0.009, 0], "#8a4a46", on);
+  }
+  // the failures turned to stone, half buried: where on the ball (angle, depth), which body, how big
+  for (const [a, d, kind, k, flip, lean] of [[-2.75, 0.98, 0, 0.3, 1, -0.9], [-0.25, 0.9, 2, 0.36, 1, 0.9], [0.95, 0.5, 2, 0.26, -1, 0.3], [2.35, 0.62, 1, 0.3, 1, -0.5], [1.75, 0.22, 0, 0.2, -1, 0]]) {
+    horror(P, { x: x + Math.cos(a + rot) * r * d, y: y + Math.sin(a + rot) * r * d, s: (r / 190) * k, kind, flip, seed: kind + 3, lit, t, rim, ang: lean + rot, pale: true });
+  }
   // small headstones over the face, standing outward and foreshortened as the sphere turns away
   const graves = Array.from({ length: 40 }, (_, i) => { const a = i * 2.39996 + rot, d = Math.sqrt((i + 0.6) / 42) * 0.9; return [a, d, i]; }).sort((p, q) => Math.sin(p[0]) * p[1] - Math.sin(q[0]) * q[1]);
   for (const [a, d, id] of graves) {
@@ -234,11 +273,13 @@ export function planet(P, o = {}) {
     // foreshortened toward the limb: narrower and lower as the ground turns away
     const h = r * (0.085 + 0.06 * hash(id + 71)) * (0.45 + 0.55 * face), tall = h * (0.6 + 0.4 * d), w = h * 0.3;
     // up leans with the surface: straight up at the centre, radial at the limb
-    const ux0 = nx, uy0 = ny - (1 - d), ul = Math.hypot(ux0, uy0) || 1, ux = ux0 / ul, uy = uy0 / ul;
+    const ux0 = nx + 0.7 * (hash(id + 87) - 0.5), uy0 = ny - (1 - d), ul = Math.hypot(ux0, uy0) || 1, ux = ux0 / ul, uy = uy0 / ul;
     const q = (u, v, c) => [gx - uy * u * w * 2 * (0.6 + 0.4 * face) + ux * v * tall, gy + ux * u * w * 2 * (0.6 + 0.4 * face) + uy * v * tall, c];
     const sun = nx * lx + ny * ly > -0.15;
     P.line([q(-0.8, 0.02), q(0, -0.1), q(0.8, 0.02)], [0, h * 0.2, 0], "#0a0306", on);
-    const slab = id % 5 === 0
+    const slab = id % 5 === 1 ? [q(-0.5, 0, 1), q(-0.5, 0.9, 1), q(-0.12, 0.66, 1), q(0.2, 1.05, 1), q(0.5, 0.56, 1), q(0.5, 0, 1)]
+      : id % 5 === 2 ? [q(-0.3, 0, 1), q(-0.18, 1.2, 1), q(0, 1.55, 1), q(0.18, 1.2, 1), q(0.3, 0, 1)]
+      : id % 5 === 0
       ? [q(-0.14, 0, 1), q(-0.14, 0.62, 1), q(-0.46, 0.62, 1), q(-0.46, 0.84, 1), q(-0.14, 0.84, 1), q(-0.14, 1.15, 1), q(0.14, 1.15, 1), q(0.14, 0.84, 1), q(0.46, 0.84, 1), q(0.46, 0.62, 1), q(0.14, 0.62, 1), q(0.14, 0, 1)]
       : [q(-0.5, 0, 1), q(-0.5, 0.64), q(0, 1), q(0.5, 0.64), q(0.5, 0, 1)];
     P.fill(slab, { col: sun ? BONE.low : "#35262a", ink: INK, inkW: 1.8, rim: sun ? BONE.base : "#8a2a30", rimW: 3, rimDir: [lx, ly], wob: 0.3 });
@@ -256,6 +297,11 @@ const teeth = (P, x0, y0, x1, y1, n, len, on) => {
   }
 };
 const skin = (o = {}) => ({ col: DARK, col2: "#030102", grad: [0, -300, 0, -40], ink: INK, inkW: 4, rim: EDGE, rimW: 14, rimDir: [-0.45, -0.89], wob: 2.4, ...o });
+// a hide that was stone a moment ago: splits with red in them
+function cracks(P, pts, clip) {
+  P.line(pts, [0, 7, 5, 4, 0], "#8a7468", { clip });
+  P.line(pts, [0, 2.6, 2.2, 1.6, 0], BLOOD.hot, { clip });
+}
 const BEASTS = {
   // many-armed: a great mantle and six coils
   kraken(P, t, bow) {
@@ -268,6 +314,9 @@ const BEASTS = {
     const body = at([[0, -316], [62, -292], [94, -230], [84, -160], [100, -100], [60, -66], [0, -80], [-60, -66], [-100, -100], [-84, -160], [-94, -230], [-62, -292]]);
     P.fill(body, skin());
     P.line(at([[-66, -270], [-10, -302], [50, -282]]), [0, 9, 0], "#8a2430", { clip: body });
+    for (const [k, y] of [-258, -224, -192].entries()) P.line(at([[-86, y + 18], [-30, y - 12], [20, y - 8], [86, y + 14]]), [0, 8 - k, 7, 0], "#6a1620", { clip: body });
+    cracks(P, at([[34, -300], [52, -250], [32, -226], [60, -180], [44, -132], [66, -96]]), body);
+    for (const m of [-1, 1]) for (let i = 0; i < 5; i++) P.fill(oval(m * (30 + i * 15), -112 + d + i * 4 - (i % 2) * 8, 7 - i * 0.6, 7 - i * 0.6, 8), { col: "#2a060c", ink: "#c8404a", inkW: 2 });
     for (const m of [-1, 1]) { P.fill(sharp(at([[m * 14, -156], [m * 66, -184], [m * 56, -148]])), { col: [3, 0.45, 0.25], wob: 0 }); ember(P, m * 42, -162 + d, 7); }
   },
   // all jaw, with a lure
@@ -283,6 +332,13 @@ const BEASTS = {
     const skull = at([[-128, -164, 1], [-126, -222], [-78, -272], [0, -288], [78, -272], [126, -222], [128, -164, 1], [66, -180], [0, -170], [-66, -180]]);
     const jaw = at([[-122, -128, 1], [-60, -112], [0, -106], [60, -112], [122, -128, 1], [96, -74], [44, -46], [-44, -46], [-96, -74]]);
     P.fill(skull, skin()); P.fill(jaw, skin({ rimW: 7 }));
+    for (const m of [-1, 1]) {
+      for (let i = 0; i < 3; i++) P.line(at([[m * 30, -70 + i * 26], [m * (70 - i * 4), -74 + i * 26], [m * (88 - i * 8), -48 + i * 26]]), [3, 8, 0], "#9a8a78");
+      P.fill(oval(m * 118, -146 + d, 17, 17, 10), { col: "#3a1a1e", ink: INK, inkW: 4, rim: EDGE, rimW: 5, rimDir: [m, -0.6] });
+      P.fill(oval(m * 118, -146 + d, 5, 5, 8), { col: BONE.base });
+    }
+    cracks(P, at([[-96, -240], [-70, -226], [-84, -204], [-44, -190]]), skull);
+    cracks(P, at([[70, -262], [52, -250], [72, -222], [100, -204]]), skull);
     teeth(P, -116, -172 + d, 116, -172 + d, 9, 46);
     teeth(P, -108, -116 + d, 108, -116 + d, 8, -40);
     for (const m of [-1, 1]) { ember(P, m * 62, -232 + d, 14); P.line([[m * 34, -262 + d], [m * 90, -238 + d]], [3, 12, 4], INK); }
@@ -303,6 +359,7 @@ const BEASTS = {
     P.fill(upper, skin()); P.fill(lower, skin({ rimW: 8 }));
     teeth(P, hx - 130, hy + 48 * bow + -2, hx - 36, hy + 16 * bow + 4, 4, 26);
     for (const [a, b] of [[0.0, -2.3], [34, -1.4]]) P.fill(curl([hx + 14 + a * 0.6, hy - 40], b, 0.9, 92, 24).q, skin({ rimW: 5 }));
+    cracks(P, [spine[1], [spine[1][0] - 30, spine[1][1] - 40], [spine[2][0] + 6, spine[2][1] + 14], [spine[2][0] - 34, spine[2][1] - 30], spine[3]], body);
     ember(P, hx - 22, hy - 22 + 6 * bow, 13);
   },
 };

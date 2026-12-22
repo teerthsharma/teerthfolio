@@ -49,7 +49,7 @@ export function back(P, { x = 640, y = 1130, k = 1, t = 0, wind = 1 } = {}) {
     P.fill([[560, 364], [640, 376], [720, 364], [746, 404], [640, 424], [534, 404]], { col: FUR.base, wob: 0 });
     P.fill([[490, 200], [556, 190], [570, 300], [620, 366], [560, 420], [490, 380]], { col: FUR.shade, clip: skull });
     for (const m of SIDES) {
-      P.fill(m([[512, 240], [532, 168], [580, 126], [596, 196], [574, 262], [530, 276]]), { col: "#a290b8", clip: skull });
+      P.fill(m([[500, 250], [526, 160], [584, 112], [604, 196], [590, 300], [540, 320]]), { col: "#8773a4", clip: skull });
       for (let i = 0; i < 40; i++) { const sx = 516 + 70 * hash(i), sy = 150 + 120 * hash(i + 40); P.line(m([[sx, sy], [sx + 1.5, sy + 8]]), [2.6, 0.4], "#6d5a8c", { clip: skull }); }
       // cheek tufts and whiskers past the jowl
       for (const y of [282, 310, 336]) P.line(m([[520, y - 16], [500, y - 2], [486, y + 16]]), [9, 7, 0], INK);
@@ -57,9 +57,11 @@ export function back(P, { x = 640, y = 1130, k = 1, t = 0, wind = 1 } = {}) {
     }
     // the fold of the nape
     P.line([[566, 392], [640, 412], [714, 392]], [0, 6, 0], INK, { a1: 0.7 });
-    const up = [[584, 262], [566, 176], [586, 108], [626, 60], [654, 60], [694, 108], [714, 176], [696, 262], [676, 300], [664, 268], [640, 330, 1], [616, 268], [604, 300]];
+    // the ears are two small folds at the sides of the shaved skull
+    for (const m of SIDES) P.line(m([[532, 246], [514, 254], [516, 270], [532, 274]]), [1, 6, 5, 1], INK);
+    const up = [[590, 250], [566, 176], [586, 108], [626, 60], [654, 60], [694, 108], [714, 176], [690, 250], [666, 280], [640, 292], [614, 280]];
     P.fill(up, { col: HAIR.mid, ink: HAIR.ink, inkW: 3, shade: HAIR.dark, shadeW: 30 * k, rim: RIM, rimW: 8 * k });
-    for (let i = 0; i < 9; i++) { const u = i / 8, sx = mix(578, 702, u); P.line([[sx, 270 - 40 * Math.sin(u * 3.14)], [mix(sx, 640, 0.3), 160], [mix(sx, 640, 0.85), 76]], [0, i % 2 ? 3.4 : 2, 0.6], i % 3 ? HAIR.deep : HAIR.lit, { clip: up }); }
+    for (let i = 0; i < 9; i++) { const u = i / 8, sx = mix(578, 702, u); P.line([[sx, 270 - 40 * Math.sin(u * 3.14)], [mix(sx, 640, 0.3), 160], [mix(sx, 640, 0.85), 76]], [0, i % 2 ? 5 : 3, 0.8], i % 3 ? HAIR.ink : HAIR.lit, { clip: up }); }
     tail(P, { t, wind: wind * 1.3, rim: RIM });
     const band = [[614, 58, 1], [650, 50], [688, 56, 1], [692, 86, 1], [652, 80], [612, 88, 1]];
     P.fill(band, { col: GI.base, ink: INK, inkW: 3, shade: GI.dark, shadeW: 12 * k });

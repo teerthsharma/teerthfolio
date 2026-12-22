@@ -36,7 +36,7 @@ export function cape(P, o = {}) {
 }
 
 // ---- suit ----------------------------------------------------------------------------------------------------------------------
-const TORSO = both([[640, 378], [510, 394], [392, 418], [302, 476], [284, 566], [328, 668], [416, 742], [462, 836], [470, 884, 1], [640, 900]]);
+const TORSO = both([[640, 378], [510, 394], [392, 418], [302, 476], [276, 580], [284, 696], [316, 800], [356, 866], [372, 896, 1], [640, 914]]);
 export function torso(P, o) {
   const { rim } = o;
   P.fill(TORSO, { col: YEL.base, ink: INK, inkW: 6.5, inkV: 0.6, tex: 0.2, rim, rimW: 11, rimDir: [0.96, -0.25] });
@@ -62,8 +62,8 @@ export function torso(P, o) {
   }
 }
 export function belt(P, o) {
-  P.fill([[466, 862, 1], [640, 876], [814, 862, 1], [822, 920, 1], [640, 938], [458, 920, 1]], { col: NAVY.base, ink: INK, inkW: 5, shade: NAVY.deep, shadeW: 26, rim: o.rim, rimW: 6 });
-  P.line([[470, 874], [640, 890], [810, 874]], [2.5, 2.5], NAVY.lit, {});
+  P.fill([[376, 858, 1], [640, 878], [904, 858, 1], [908, 916, 1], [640, 942], [372, 916, 1]], { col: NAVY.base, ink: INK, inkW: 5, shade: NAVY.deep, shadeW: 26, rim: o.rim, rimW: 6 });
+  P.line([[382, 872], [640, 892], [898, 872]], [2.5, 2.5], NAVY.lit, {});
   P.fill([[594, 866, 1], [686, 866, 1], [692, 936, 1], [588, 936, 1]], { col: BRASS.base, ink: INK, inkW: 4.5, shade: BRASS.shade, shadeW: 20 });
   P.fill([[610, 882, 1], [670, 882, 1], [674, 920, 1], [606, 920, 1]], { col: BRASS.deep, ink: INK, inkW: 3 });
   P.line([[640, 880], [640, 922]], [8, 8], BRASS.hi, {});
@@ -219,14 +219,14 @@ export const POSES = {
 };
 // the wind-up, c 0..1: the elbow drops back past the far shoulder with the whole forearm in the clear and the mitt cocked beside
 // the hat; the near fist comes in as a guard. jit shakes the cocked fist
-function windPose(c, jit = [0, 0]) {
+function windPose(c, jit = [0, 0], pull = 0) {
   const l = (a, b) => (Array.isArray(a) ? a.map((v, i) => mix(v, b[i], c)) : mix(a, b, c));
-  const j = (p) => [p[0] + jit[0], p[1] + jit[1]];
+  const j = (p) => [p[0] + jit[0] - 50 * pull, p[1] + jit[1] - 26 * pull];
   return [
-    { j: [l(L, [356, 520]), l([180, 700], [10, 682]), j(l([430, 700], [92, 440]))], w: [l([250, 200, 160], [240, 200, 160]), l([170, 196, 130], [164, 176, 112])], hand: { x: l(505, 118) + jit[0], y: l(668, 342) + jit[1], s: l(1.15, 1.02), view: "front", ang: l(0.5, 0.2) }, z: c > 0.4 ? ["under", "under"] : ["over", "top"] },
+    { j: [l(L, [396, 540]), [l(180, 190) - 25 * pull, l(700, 590)], j(l([430, 700], [265, 420]))], w: [l([250, 200, 160], [230, 196, 150]), l([170, 196, 130], [150, 166, 112])], hand: { x: l(505, 290) + jit[0] - 70 * pull, y: l(668, 340) + jit[1] - 40 * pull, s: l(1.15, 1.06), view: "front", ang: l(0.5, 0.1) - 0.25 * pull }, z: ["over", "top"] },
     { j: [l(R, [936, 540]), l([1080, 690], [1150, 742]), l([1000, 700], [1000, 800])], w: [[260, 214, 176], [180, 190, 128]], hand: { x: l(960, 908), y: l(668, 806), s: l(0.9, 1.04), view: "front", ang: l(0.6, -1.45) }, z: ["over", "top"] }];
 }
-const poseOf = (o) => (o.pose === "wind" ? windPose(o.coil ?? 1, o.jit) : POSES[o.pose ?? "hips"]);
+const poseOf = (o) => (o.pose === "wind" ? windPose(o.coil ?? 1, o.jit, o.pull) : POSES[o.pose ?? "hips"]);
 // the torso wound up: the far shoulder back and high, the near one and the lamp brought round
 const twisted = (c) => (x, y) => {
   const u = (x - 640) / 320, h = Math.min(1, Math.max(0, (900 - y) / 420)) * c;
@@ -241,9 +241,14 @@ function arm(P, a, layer, o) {
 }
 
 // ---- legs and sea boots ----------------------------------------------------------------------------------------------------------
-const HIPS = both([[640, 896], [466, 906], [432, 1020], [404, 1180], [376, 1350, 1], [560, 1358, 1], [600, 1190], [628, 1064], [640, 1020, 1]]);
+// hips and belly are one heavy mass on two stubs, with the seal's tail flukes out from the rump
+const HIPS = both([[640, 890], [392, 890], [344, 1000], [340, 1130], [366, 1260], [400, 1350, 1], [560, 1356, 1], [592, 1272], [640, 1250]]);
+const TAIL = [[800, 1150], [960, 1270], [1060, 1330], [1110, 1250], [1200, 1230, 1], [1160, 1350], [1240, 1450, 1], [1110, 1470], [990, 1440], [850, 1390], [760, 1300]];
 const BOOT = [[260, 1308, 1], [500, 1316, 1], [488, 1440], [500, 1492], [478, 1532], [350, 1542], [222, 1538], [192, 1506], [222, 1476], [278, 1446]].map(([x, y, c]) => [x + 88, y, c]);
 function legs(P, o) {
+  P.fill(TAIL, { col: HIDE.base, ink: INK, inkW: 6.5, shade: HIDE.shade, shadeW: 46, tex: 0.3, rim: o.rim, rimW: 11 });
+  P.line([[1050, 1350], [1110, 1340], [1180, 1280]], [0, 8, 0], HIDE.deep);
+  P.line([[1060, 1390], [1130, 1410], [1200, 1430]], [0, 8, 0], HIDE.deep);
   P.fill(HIPS, { col: YEL.base, ink: INK, inkW: 6.5, tex: 0.2, rim: o.rim, rimW: 11 });
   const on = { clip: HIPS };
   P.fill([[640, 930], [720, 960], [760, 1150], [800, 1370], [640, 1370]], { ...on, col: YEL.deep });
@@ -301,6 +306,6 @@ const SOLES = 900 + (FEET - 900) * 0.5;
 export function place(x, y, h) { const k = h / (SOLES - TOP); return (px, py) => [x + (px - 640) * k, y + (py - SOLES) * k, k ** 0.75]; }
 export function figure(P, o = {}) {
   const { x = 640, y = 700, h = 640 } = o, Q = inked(P, h / (SOLES - TOP));
-  Q.with(place(x, y, h), () => Q.with(stout, () => whole(Q, { legs: true, small: h < 420, ...o })));
+  Q.with(place(x, y, h), () => Q.with(stout, () => whole(Q, { legs: true, small: h < 220, ...o })));
 }
 export { turn };

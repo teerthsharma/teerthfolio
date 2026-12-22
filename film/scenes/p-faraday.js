@@ -2,7 +2,8 @@
 // fields curl round the arm wrong and then lock square, and one shot runs the whole street and puts every lamp back on.
 import * as K from "../cast/kite.js";
 import { back } from "../cast/kite-back.js";
-import { between, cel, flat, PUP_PARTS } from "../cast/kite-morph.js";
+import { side } from "../cast/kite-side.js";
+import { between, cel, flat, homing } from "../cast/kite-morph.js";
 import { CITY, RAIN, ROOFS, STREET } from "../cast/kite-air.js";
 import { antenna, blast, crossarm, facade, lamp, parapet, pole, shard, shock, tank, wetLedge, wire } from "../cast/kite-set.js";
 import { burst, clamp, hash, inCubic, outBack, outCubic, ramp, shake, smooth, twos } from "../fx.js";
@@ -112,7 +113,17 @@ function turnShot(F, t) {
         const chin = body.named.head.reduce((a, b) => (b[1] > a[1] ? b : a));
         for (const s of [-1, 1]) cut([[chin[0] + s * 52 * m, chin[1] - 8 * m], [chin[0] + s * 16 * m, chin[1] + 30 * m], [chin[0], chin[1] + 66 * m]]);
       }
-      for (const [x, ey, r] of body.eyes) disc(P, x, ey, r * 0.75, r * 0.6, [0.8, 2.2, 2.6]);
+      // hem, tail and boot tops, pulled in from their outlines
+      const inner = (q, i0, i1, k) => { const c = q.reduce((a, p) => [a[0] + p[0] / q.length, a[1] + p[1] / q.length], [0, 0]); return q.slice(i0, i1).map(([x, py]) => [c[0] + (x - c[0]) * k, c[1] + (py - c[1]) * k]); };
+      if (m > 0.3) { cut(inner(body.named.coat, 6, 17, 0.8), 3); cut(inner(body.named.coat, 17, 27, 0.86), 2.6); for (const n of ["legR", "legL"]) cut(inner(body.named[n], 2, 16, 0.6), 2.4); }
+      // eyes with a lid cut across them, the goggles' two rings riding above
+      body.eyes.forEach(([x, ey, r], i) => {
+        const s = i ? -1 : 1;
+        P.fill([[x - s * r, ey - r * 0.55, 1], [x + s * r * 0.9, ey - r * 0.05, 1], [x + s * r * 0.5, ey + r * 0.6], [x - s * r * 0.4, ey + r * 0.65]], { col: [0.8, 2.2, 2.6], wob: 0 });
+        disc(P, x, ey + r * 0.15, r * 0.2, r * 0.34, "#131c46");
+        if (m > 0.2) ring(P, x - s * r * 0.15, ey - r * 2, r * 0.8, r * 0.7, 2.6, YELLOW);
+      });
+      if (m > 0.2) { const [[x0, y0, r], [x1, y1]] = body.eyes; cut([[x0 - r * 1.8, y0 - r * 1.3], [x0 + r * 0.5, y0 - r * 2], [x1 - r * 0.5, y1 - r * 2], [x1 + r * 1.8, y1 - r * 1.3]], 2.2); }
     } else {
       shadow(P, () => K.full(P, { ...at, t: twos(t), pose: "raise", expr: "calm", charge: 0, wind: 2.6, mane }));
       const k = at.h / K.FULL, to = (x, py) => K.place(at, x, py);
@@ -220,9 +231,10 @@ function fields(F, t) {
   const axis = { a: [236, 668], b: [328, 214], r: 146 + 26 * wrong * Math.sin(t * 9), lock, t, spin: locked ? d - 8.45 : 0 };
   const blink = d >= 9.0 && d < 9.08;
   if (locked && t < 8.53) {
-    const paper = "#070a1c", ink = "#fffbe0";
-    F.cels((P) => ground(P, paper, ink, 330, 430, 330, 44, 8));
-    F.cels((P) => cel(P, paper, ink, () => K.bust(P, { t: d, expr: "power", yaw: -0.12, wind: 1.1, charge: 1 }), 4), cam);
+    // dark ground, the face kept light: the pelt counts as pale here, or the head turns into a black mask
+    const paper = "#fffbe0", ink = "#070a1c";
+    F.cels((P) => ground(P, ink, paper, 330, 430, 330, 44, 8));
+    F.cels((P) => cel(P, paper, ink, () => K.bust(P, { t: d, expr: "power", yaw: -0.12, wind: 1.1, charge: 1 }), 4, 0.55), cam);
     return { bars: 0.1, bloom: 0, grain: 0.05 };
   }
   roofs(F, t, { x: 610, y: 390, zoom: 1.15, roll: cam.roll }, { lit: 0.1, flash: locked ? 0.7 * Math.exp(-(t - 8.53) * 6) : 0 });
@@ -332,24 +344,29 @@ const VP = [465, 282], EYE_H = 10;
 const proj = (x, y, z) => [VP[0] + (x * 640) / z, VP[1] + ((EYE_H - y) * 640) / z];
 function street(F, t) {
   const a = t - 10.7, front = Math.min(240, 5 * Math.exp(2.7 * a)), d = twos(t), pull = outCubic(ramp(10.7, 12.0, t));
-  // the kick throws him back, he settles, blinks, shuts his mouth on it and turns his eyes to the lens
+  // the kick throws the rail up and him back, he catches it, blinks, then holds it on the line with a flipper on his hip
   const rec = outCubic(ramp(10.68, 10.86, d)), settle = smooth(11.08, 11.56, d), turnBack = smooth(11.96, 12.18, d), kick = 46 * rec - 16 * settle;
+  const climb = outBack(ramp(10.68, 10.86, d)) - smooth(11.02, 11.44, d), ease = outBack(ramp(11.6, 12.04, d));
+  const arm = ease > 0 ? K.blend("aim", "hold", ease) : K.blend("aim", "kick", climb);
   const who = {
-    x: 990 + kick, y: 682, h: 550, t: d, pose: "aim", expr: d < 11.75 ? "shout" : "power", charge: 1 - 0.8 * smooth(11.6, 12.4, d), rim: "#ffd23a",
+    x: 990 + kick, y: 682, h: 550, t: d, pose: "aim", arm, expr: d < 11.75 ? "shout" : "power", charge: 1 - 0.8 * smooth(11.6, 12.4, d), rim: "#ffd23a",
     yaw: mix(-0.66, -0.34, turnBack), snout: mix(62, 30, turnBack), pitch: 0.05 * turnBack, wind: mix(3, 1.3, smooth(11.6, 12.3, d)),
-    lean: -0.07 + 0.19 * rec - 0.13 * settle, crouch: 30 * rec - 24 * settle, fling: 120 * Math.sin(3.1416 * ramp(10.76, 11.34, d)) - 50 * Math.sin(3.1416 * ramp(11.34, 11.84, d)),
+    roll: -0.13 * climb + 0.1 * Math.sin(3.1416 * ramp(11.44, 11.9, d)) - 0.05 * turnBack, mane: 1 + 0.16 * climb - 0.06 * Math.sin(3.1416 * ramp(11.3, 11.8, d)) + 0.05 * Math.sin(3.1416 * ramp(12.1, 12.6, d)),
+    lean: -0.07 + 0.19 * rec - 0.13 * settle, crouch: 30 * rec - 24 * settle, fling: 120 * Math.sin(3.1416 * ramp(10.76, 11.34, d)) - 50 * Math.sin(3.1416 * ramp(11.34, 11.84, d)) + 40 * Math.sin(3.1416 * ramp(12.0, 12.55, d)),
     ...(d >= 11.56 && d < 11.68 && { open: 0.05 }),
   };
   const cam = { x: mix(720, 640, pull), y: mix(410, 360, pull), zoom: mix(1.2, 1.01, pull), roll: mix(0.075, 0.025, pull) };
-  const tp = K.tip("aim"), M = K.place(who, tp.x, tp.y), dx = VP[0] - M[0], dy = VP[1] - M[1], L = Math.hypot(dx, dy), U = [dx / L, dy / L];
-  // the three rings of the bang along the line; the first also bends the street behind it
-  const rings = [0.24, 0.55, 0.77].map((s, i) => {
+  const tp = K.tip(arm), M = K.place(who, tp.x, tp.y), dx = VP[0] - M[0], dy = VP[1] - M[1], L = Math.hypot(dx, dy), U = [dx / L, dy / L];
+  // the ring of the bang on the line; it also bends the street behind it
+  const rings = [0.3].map((s, i) => {
     const age = a - i * 0.07;
     if (age < 0 || age > 0.95) return null;
     return { x: mix(M[0], VP[0], s), y: mix(M[1], VP[1], s), R: (60 + 250 * outCubic(age * 1.3)) * (1 - 0.74 * s) * (i ? 0.72 : 1.1), w: (50 - 17 * i) * (1 - 0.45 * age), fade: 1 - smooth(0.35, 0.95, age) };
   });
   const r0 = rings[0];
   F.sky("STREET", { t, k: front, b: [...VP, EYE_H, 0], a: r0 ? [r0.x, r0.y, r0.R] : [0, 0, 0], aa: r0 ? r0.fade : 0, ...cam });
+  // the rush of the release is on the street only: he stays a clean drawing
+  if (a < 0.42) F.sky("SPEED", { t, a: "#fff0a0", aa: 0.6 * (1 - a / 0.42), b: [...VP, 0.4, 0], blend: "over" });
   F.cels((P) => {
     for (let z = 66; z >= 14; z -= 7) for (const s of [-1, 1]) {
       const [x, y] = proj(s * 6.3, 0, z + (s > 0 ? 3.5 : 0));
@@ -366,7 +383,7 @@ function street(F, t) {
     P.line(line, [48 * w, 27 * w, 11 * w, 3], HOT, { wob: 0 });
     for (let i = 0; i < 3; i++) zap(P, M, [VP[0] + 6 * i, VP[1] + 4], t, i + 90, 3.2 * w, 0.07);
     flare(P, VP[0], VP[1], 190 * thin, 9);
-    for (const r of rings) if (r) shock(P, r.x, r.y, U, r.R, r.w, 0.32, r.fade);
+    if (r0) shock(P, r0.x, r0.y, U, r0.R, r0.w, 0.42, r0.fade, t);
     // the slug itself, a black dart riding the head of the line for its first frames
     const s = ramp(10.66, 10.93, t);
     if (s > 0 && s < 1) {
@@ -387,7 +404,11 @@ function street(F, t) {
   F.cels((P) => {
     // his own roof, near: a parapet running back toward the far end of the street, its coping stones under the boots
     const top = [[722, 632, 1], [1540, 606, 1], [1640, 704, 1], [836, 718, 1]];
-    P.fill([[722, 632, 1], [836, 718, 1], [836, 900, 1], [722, 740, 1]], { col: "#070b20", ink: INK, inkW: 5, wob: 0 });
+    tank(P, 1200, 640, 0.8);
+    P.fill([[722, 632, 1], [836, 718, 1], [836, 940, 1], [690, 940, 1]], { col: "#070b20", ink: INK, inkW: 5, wob: 0 });
+    for (let j = 0; j < 4; j++) for (const x of [722, 766]) P.fill([[x, 690 + j * 46 + (x - 722) * 0.6, 1], [x + 24, 706 + j * 46 + (x - 722) * 0.6, 1], [x + 24, 728 + j * 46 + (x - 722) * 0.6, 1], [x, 712 + j * 46 + (x - 722) * 0.6, 1]], { col: hash(j * 3 + x) > 0.5 ? "#e8a526" : "#1d2b58", wob: 0 });
+    P.fill([[718, 612, 1], [1640, 576, 1], [1640, 612, 1], [722, 640, 1]], { col: "#202c60", ink: INK, inkW: 5, tex: 0.6, wob: 0 });
+    P.line([[718, 612], [1640, 576]], [4, 4], "#6f95cf");
     P.fill([[836, 718, 1], [1640, 704, 1], [1640, 900, 1], [836, 900, 1]], { col: "#111a40", col2: "#070a1c", grad: [0, 716, 0, 800], ink: INK, inkW: 5, tex: 0.6, wob: 0 });
     P.fill(top, { col: "#3a5090", col2: "#1a2554", grad: [900, 620, 1100, 716], hard: 0.4, ink: INK, inkW: 5, tex: 0.6, wob: 0 });
     for (const x of [930, 1100, 1290, 1480]) P.line([[x, 718], [x + (VP[0] - x) * 0.21, 718 + (VP[1] - 718) * 0.21]], [6, 3], INK, { clip: top });
@@ -412,7 +433,8 @@ function street(F, t) {
     burst(P, a, M[0], M[1], 30, 420, "#ffe27a", 2);
   }, cam);
   rain(F, t, 0.55, cam);
-  return { flash: t < 10.7 ? 0.45 : 0, flashC: [1, 0.96, 0.7], bloom: 1.05, zoomBlur: 0.09 * Math.exp(-Math.max(0, a) * 9), zoomAt: [VP[0] / 1280, 1 - VP[1] / 720] };
+  // one white-yellow frame for the crack of it
+  return { flash: t < 10.69 ? 0.94 : 0, flashC: [1, 0.96, 0.72], bloom: 1.05 };
 }
 // close on a tower face: the line goes by and every pane goes out into the night
 function windows(F, t) {
@@ -425,7 +447,7 @@ function windows(F, t) {
     if (fade > 0) blast(P, wave, t);
     const thin = 1 - 0.5 * smooth(13.2, 13.85, t), w = thin * (1 + 0.15 * hash(Math.floor(t * 24)));
     const line = [[1760, 398], [mix(1760, head, 0.5), 390], [head, 382]];
-    P.line(line, [200 * w, 180 * w, 60], [1.3, 0.9, 0.05], { add: 1, soft: 66, a1: 0.5, wob: 0 });
+    P.line(line, [150 * w, 130 * w, 50], [1.3, 0.9, 0.05], { add: 1, soft: 46, a1: 0.32, wob: 0 });
     P.line(line, [62 * w, 56 * w, 34], YELLOW, { wob: 3 });
     P.line(line, [32 * w, 28 * w, 16], HOT, { wob: 0 });
     for (let i = 0; i < 3; i++) zap(P, [1760, 400], [head, 382], t, i + 7, 4 * w, 0.05);
@@ -438,54 +460,71 @@ function windows(F, t) {
   }, cam);
   F.cels((P) => { wire(P, [-200, 650], [1480, 520], 40, t, 7 * Math.exp(-a * 2), 12, 4); wire(P, [-200, 90], [1480, 30], 60, t, 6, 9, 1); }, cam);
   rain(F, t, 0.5);
-  return { bloom: 1.0, zoomBlur: 0.07 * Math.exp(-a * 7) };
+  return { bloom: 0.7, zoomBlur: 0.07 * Math.exp(-a * 7) };
 }
 // the whole city comes on behind the line
 function city(F, t) {
-  const u = ramp(13.85, 15.1, t), R = 40 + 1500 * (u * 0.55 + 0.45 * u * u), d = twos(t);
+  const u = ramp(13.85, 15.1, t), d = twos(t), head = ramp(13.92, 14.72, t) ** 0.8;
   const cam = { x: mix(600, 640, outCubic(u)), y: mix(400, 356, outCubic(u)), zoom: mix(1.14, 1.0, outCubic(u)), roll: -0.02 };
-  const who = { x: 980, y: 636, h: 455, t: d, pose: "aim", expr: "power", charge: 0.6 - 0.5 * u, wind: 2.2, rim: "#ffd23a", yaw: -0.66, snout: 62 };
-  const tp = K.tip("aim"), M = K.place(who, tp.x, tp.y), END = [236, 232];
-  F.sky("CITY", { t, k: R, b: [M[0], 640, 0, 0], ...cam });
+  const arm = K.blend("aim", "low", 1), who = { x: 990, y: 640, h: 470, t: d, pose: "aim", arm, expr: "power", charge: 0.6 - 0.5 * u, wind: 2.2 - u, rim: "#ffd23a", yaw: -0.66, snout: 62, fling: 60 * Math.sin(3.1416 * ramp(13.9, 14.5, d)) };
+  const tp = K.tip(arm), M = K.place(who, tp.x, tp.y), END = [250, 268];
+  // q along the avenue, 0 at the rail and 1 at the horizon, foreshortened as it goes
+  const on = (q) => { const k = (q * q + 2 * q) / 3; return [mix(M[0], END[0], k), mix(M[1], END[1], k)]; };
+  const H = on(head), reach = head > 0 ? Math.hypot(H[0] - M[0], (H[1] - M[1]) * 2.4) + 900 * ramp(14.55, 15.05, t) : 0;
+  F.sky("CITY", { t, k: reach, b: [M[0], 640, 0, 0], ...cam });
   F.cels((P) => {
-    const line = [M, [mix(M[0], END[0], 0.3), mix(M[1], END[1], 0.36)], [mix(M[0], END[0], 0.66), mix(M[1], END[1], 0.72)], END], w = 1 - 0.55 * u;
-    P.line(line, [90 * w, 44 * w, 18 * w, 3], [1.3, 0.9, 0.05], { add: 1, soft: 28, a1: 0.55, wob: 0 });
-    P.line(line, [26 * w, 13 * w, 6, 2], YELLOW, { wob: 0 });
-    P.line(line, [12 * w, 6 * w, 2.4, 1], HOT, { wob: 0 });
-    flare(P, ...END, 90 + 130 * u, 6 * w + 2);
+    // the avenue: a canyon cut through the roofs to the horizon, its lamps in two rows
+    const road = [[END[0] - 4, END[1]], [END[0] + 6, END[1]], [860, 660, 1], [330, 660, 1]];
+    P.fill(road, { col: "#0a1130", col2: "#16234e", grad: [END[0], END[1], 560, 660], ink: INK, inkW: 4, wob: 0 });
+    // the unlit street: its crown dashes and the rain's shine, so it reads as a street before the current gets there
+    for (let i = 0; i < 9; i++) { const k = 1 - 1 / (1 + i * 0.38), j = 1 - 1 / (1 + (i + 0.5) * 0.38); P.line([[mix(595, END[0], k), mix(660, END[1], k)], [mix(595, END[0], j), mix(660, END[1], j)]], [9 * (1 - k), 9 * (1 - j)], "#8a8246", { wob: 0 }); }
+    for (const x0 of [420, 505, 720]) P.line([[x0, 660], [mix(x0, END[0], 0.6), mix(660, END[1], 0.6)]], [0, 6, 0], "#35549a", { a1: 0.7, wob: 0 });
+    for (const [x0] of [[330], [860]]) {
+      P.line([[x0, 660], [END[0], END[1]]], [6, 1.5], "#5f86cc", { wob: 0 });
+      if (head > 0.02) P.line([[x0, 660], [mix(x0, END[0], 1 - (1 - head) ** 2), mix(660, END[1], 1 - (1 - head) ** 2)]], [10, 2], "#ffd23a", { wob: 0 });
+    }
+    for (let i = 0; i < 7; i++) for (const [x0, side] of [[330, 1], [860, -1]]) {
+      const k = 1 - 1 / (1 + i * 0.5), x = mix(x0, END[0], k), y = mix(660, END[1], k);
+      lamp(P, x, y, 120 * (1 - k) + 6, side, clamp((head - (i / 8)) * 7));
+    }
+    if (head > 0) {
+      const q = Array.from({ length: 9 }, (_, i) => on((i / 8) * head)), deep = (i) => 1 - 0.9 * (i / 8) * head, w = (1 - 0.4 * u) * (1 + 0.14 * hash(Math.floor(t * 24)));
+      const widths = (m) => q.map((_, i) => m * w * deep(i));
+      P.line(q, widths(150), [1.3, 0.9, 0.05], { add: 1, soft: 40, a1: 0.55, wob: 0 });
+      P.line(q, widths(62), YELLOW, { wob: 2 });
+      P.line(q, widths(30), HOT, { wob: 0 });
+      for (let i = 0; i < 3; i++) zap(P, M, H, t, i + 130, 4 * w * (1 - 0.6 * head), 0.09);
+      const k = 1.5 - 1.15 * head, a = Math.atan2(END[0] - M[0], M[1] - END[1]);
+      flare(P, H[0], H[1], 60 + 150 * k, 10 * k + 2);
+      if (head < 0.98) K.slug(P, H[0], H[1], a, k);
+    }
     wire(P, [-200, 96], [1480, 200], 70, t, 2, 3, 2);
     wire(P, [-200, 150], [1480, 262], 60, t, 2, 2.4, 7);
   }, cam);
   F.cels((P) => {
     pole(P, 90, 720, 600, t, 0.3);
-    tank(P, 290, 646, 0.95);
+    tank(P, 200, 646, 0.95);
     parapet(P, -240, 1520, 634, t);
-    for (const x of [868, 1090]) disc(P, x, 640, 76, 11, "#02040e", { a1: 0.75, soft: 7 });
+    for (const x of [868, 1110]) disc(P, x, 646, 80, 11, "#02040e", { a1: 0.75, soft: 7 });
     P.boil = Math.floor(t * 8) % 3;
     K.full(P, who);
-    glowAt(P, M[0], M[1], 54, 44, 0.9 - 0.5 * u);
+    glowAt(P, M[0], M[1], 60, 50, 0.9 - 0.5 * u);
+    burst(P, t - 13.9, M[0], M[1], 22, 260, "#ffe27a", 41);
   }, cam);
   rain(F, t, 0.6);
   return { bloom: 1.1, bars: 0.08 };
 }
-// after: side on at the parapet, the smoking rail laid across the lit city; one spin of it, and at ease
+// after: side on at the parapet, the smoking rail laid across the lit city; one twirl of it, and at ease
 function after(F, t) {
-  const d = twos(t), u = ramp(15.1, 15.95, t), cam = { x: mix(392, 420, u), y: 430, zoom: mix(0.92, 0.97, u), roll: -0.03 };
-  const spin = 6.283 * smooth(15.28, 15.7, d), turnBack = smooth(15.64, 15.86, d);
+  const d = twos(t), u = ramp(15.1, 15.95, t), cam = { x: mix(640, 660, u), y: mix(362, 358, u), zoom: mix(1.0, 1.05, u), roll: -0.025 };
   F.sky("CITY", { t, k: 2600, b: [1060, 640, 0, 0], x: 520, y: 330, zoom: 1.35 });
   F.cels((P) => {
     wire(P, [-200, 20], [1480, 110], 60, t, 1.5, 6, 2);
     wire(P, [-200, 110], [1480, 190], 50, t, 1.5, 4, 5);
-    antenna(P, 1190, 660, 520, t);
+    antenna(P, 170, 660, 500, t);
+    wetLedge(P, -700, 1700, 652, t);
     P.boil = Math.floor(t * 8) % 3;
-    const arm = { ...K.POSE.aim, fist: { x: 140, y: 500, ang: -1.5708, k: 1.08 } };
-    const me = { noArm: true, t: d, pose: "aim", arm, spin, expr: "calm", charge: 0, wind: 0.9, yaw: mix(-0.74, -0.5, turnBack), snout: mix(70, 44, turnBack), grin: 0.5 * turnBack, open: 0.8 - 0.3 * turnBack, rim: "#ffd23a", glow: 0.6 };
-    K.bust(P, me);
-    wetLedge(P, -700, 1700, 690, t);
-    K.armRaise(P, me);
-    // the sweep of the spin
-    if (spin > 0.3 && spin < 5.9) for (const [r, w] of [[400, 16], [320, 10], [236, 7]]) P.line(Array.from({ length: 10 }, (_, i) => { const q = -3.1416 + spin - (i / 9) * 1.5; return [140 + r * Math.cos(q), 500 + r * Math.sin(q)]; }), [w, 0], r === 320 ? "#ffd9a0" : "#bfe9ff", { a1: 0.8 });
-    for (let i = 0; i < 14; i++) { const q = (hash(i) + (t - 15) * 0.8) % 1, x = -250 + 120 * (i % 3) + 34 * Math.sin(q * 5 + i) + 60 * q, y = 470 - 260 * q; P.fill(oval(x, y, 14 + 36 * q, 11 + 26 * q), { col: "#c8dcff", a1: 0.5 * (1 - q) * Math.min(1, q * 5), soft: 9 + 14 * q }); }
+    side(P, { t: d, spin: ramp(15.3, 15.64, d), glance: smooth(15.64, 15.86, d) });
   }, cam);
   rain(F, t, 0.45);
   return { bloom: 0.9, bars: 0.08 };
@@ -494,7 +533,8 @@ function after(F, t) {
 function home(F, t) {
   const a = t - 15.95, z = mix(1.4, 1, smooth(0.25, 1.2, a)), k = smooth(0.2, 1.2, a);
   const cam = { x: PUP[0], y: mix(PUP[1] - 90, 360, k), zoom: z };
-  F.sky("PLATE", { t, tex: F.plate(t), aa: 0, ...cam });
+  // only the first plates hold the pup where the light lands it (the last three are also hazy), and the film ends on plate 0
+  F.sky("PLATE", { t, tex: F.plates[[0, 1, 2, 1][Math.floor(t * 8) % 4]], aa: 0, ...cam });
   const turn = smooth(0.3, 0.5, a), m = 1 - ramp(0.5, 1.04, twos(t) - 15.95), gone = smooth(1.04, 1.22, a), at = { pose: "rest", x: PUP[0], y: FEET + 8, h: 370 };
   if (gone < 1) {
     F.cels((P) => {
@@ -513,10 +553,11 @@ function home(F, t) {
     if (turn > 0) F.cels((P) => {
       const light = (col, a1) => {
         if (m >= 1) flat(P, col, a1, () => body(P));
-        else for (const q of between(m, { ...at, home: true }).parts) P.fill(q, { col, a1, wob: 2, ...(a > 1.04 && { clip: below }) });
+        else P.fill(homing(m, at).q, { col, a1, wob: 1, ...(a > 1.04 && { clip: below }) });
       };
       for (const [dx, dy] of [[-4, 0], [4, 0], [0, -4], [0, 4]]) P.with((x, y) => [x + dx, y + dy, 1], () => light([1.05, 0.56, 0.04], turn));
       light([1.3, 1.14, 0.55], turn);
+      if (m < 1) for (const q of homing(m, at).face) P.fill(q, { col: [1.05, 0.56, 0.04], a1: turn, wob: 0, ...(a > 1.04 && { clip: below }) });
     }, cam);
     F.cels((P) => { burst(P, a - 1.0, PUP[0], PUP[1], 24, 300, "#ffd84a", 13); for (let i = 0; i < 4; i++) if (a > 0.3 && a < 1) zap(P, [PUP[0] + (i - 1.5) * 40 * (1 + 2 * m), mix(PUP[1] - 40, FEET - 300, m)], [PUP[0] + (i - 1.5) * 30, FEET - 30], t, i + 50, 2.4, 0.25); }, cam);
   }

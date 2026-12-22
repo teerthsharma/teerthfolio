@@ -122,9 +122,9 @@ export function barge(P, x, y, w) {
 
 // opaque cel water thrown up as one lopsided sheet, tall on the side away from the middle of the frame, its torn top
 // breaking into drops
-export function splash(P, age, x, y, w, h, seed = 0) {
+export function splash(P, age, x, y, w, h, seed = 0, lean = 0) {
   if (age < 0 || age > 1.7) return;
-  const fall = 1 - (age > 0.5 ? ((age - 0.5) / 1.2) ** 3 : 0), H = h * (1 - (1 - Math.min(1, age / 0.45)) ** 3) * fall, W = w * (0.65 + 0.35 * Math.min(1, age / 0.6)), dir = x < 640 ? -1 : 1;
+  const fall = 1 - (age > 0.5 ? ((age - 0.5) / 1.2) ** 3 : 0), H = h * (1 - (1 - Math.min(1, age / 0.45)) ** 3) * fall, W = w * (0.65 + 0.35 * Math.min(1, age / 0.6)), dir = lean || (x < 640 ? -1 : 1);
   if (H < 8) return;
   const sheet = (tall, wide, lean, sd, o) => {
     const q = [[x - dir * W * wide * 0.8, y + 26, 1]], tips = [];
@@ -175,10 +175,10 @@ export function wave(P, x, y, w, h, dir = 1) {
 export function spout(P, x, y0, y1, w, t, seed = 0) {
   if (y0 - y1 < 6 || w < 8) return;
   const h = y0 - y1, T = Math.floor(t * 12);
-  const side = (s) => Array.from({ length: 9 }, (_, i) => { const u = i / 8, wide = 0.24 + 0.2 * (1 - u) ** 3 + 0.16 * u ** 5, rag = (i % 2 ? 0.2 : -0.06) * (hash(i + T * 3 + seed + s) + 0.3) + 0.07 * Math.sin(t * 13 - i * 1.7 + seed + s * 2); return [x + s * w * (wide + rag) + w * 0.13 * Math.sin(u * 7 - t * 11 + seed) * Math.sin(u * 3.14), y0 - h * u, i % 2]; });
+  const side = (s) => Array.from({ length: 9 }, (_, i) => { const u = i / 8, wide = 0.15 + 0.34 * (1 - u) ** 2 + 0.18 * u ** 6, rag = (i % 2 ? 0.2 : -0.06) * (hash(i + T * 3 + seed + s) + 0.3) + 0.07 * Math.sin(t * 13 - i * 1.7 + seed + s * 2); return [x + s * w * (wide + rag) + w * 0.13 * Math.sin(u * 7 - t * 11 + seed) * Math.sin(u * 3.14), y0 - h * u, i % 2]; });
   const q = [...side(-1), ...side(1).reverse()];
-  P.fill(q, { col: "#7392de", col2: "#22347c", grad: [x - w * 0.3, y0 - h * 0.5, x + w * 0.3, y0 - h * 0.5], hard: 0.8, jag: 16, ink: INK, inkW: 2.4, wob: 3, tex: 0.4, a1: 0.94 });
-  for (let i = 0; i < 6; i++) { const u = -0.2 + 0.08 * i, f = (t * 2.6 + hash(i + seed)) % 1, at = (v) => [x + u * w + 5 * Math.sin(v * 9 - t * 16 + i), y0 - h * v]; P.line([at(f * 0.7), at(f * 0.7 + 0.16), at(f * 0.7 + 0.3)], [0, 6, 0], i % 2 ? "#e8f1ff" : "#1c2c6c", { clip: q }); }
+  P.fill(q, { col: "#3152b0", col2: "#101a58", grad: [x - w * 0.3, y0 - h * 0.5, x + w * 0.3, y0 - h * 0.5], hard: 0.8, jag: 16, ink: INK, inkW: 2.4, wob: 3, tex: 0.4, a1: 0.94 });
+  for (let i = 0; i < 6; i++) { const u = -0.2 + 0.08 * i, f = (t * 2.6 + hash(i + seed)) % 1, at = (v) => [x + u * w + 5 * Math.sin(v * 9 - t * 16 + i), y0 - h * v]; P.line([at(f * 0.7), at(f * 0.7 + 0.16), at(f * 0.7 + 0.3)], [0, 6, 0], i % 2 ? "#6f92e0" : "#0a1244", { clip: q }); }
   for (let i = 0; i < 16; i++) { const f = (t * 1.7 + hash(i + seed)) % 1, s = i % 2 ? 1 : -1, X = x + s * w * (0.34 + 0.55 * f * hash(i + 3)), Y = y1 + h * f * f + 6, r = 2 + 4.5 * hash(i + seed + 5); P.fill([[X, Y - r * 2.4, 1], [X + r, Y], [X, Y + r], [X - r, Y]], { col: "#d8e8ff", ink: INK, inkW: 1.4, a1: 1 - f * 0.7, wob: 0 }); }
   for (const [Y, k, n] of [[y1 + 4, 0.62, 7], [y0, 1, 9]]) for (let i = 0; i < n; i++) {
     const u = (i / (n - 1)) * 2 - 1, r = w * k * 0.16 * (0.5 + hash(i + T + seed)), X = x + u * w * k * 0.8, up = Y === y0 ? 1 : -0.6;

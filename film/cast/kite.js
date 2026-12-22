@@ -227,7 +227,7 @@ export function bentOutline(s, e, w, r) {
   const at = (p, v, d, c = 0) => [p[0] + v[0] * d, p[1] + v[1] * d, c], half = (p, q) => [(p[0] + q[0]) / 2, (p[1] + q[1]) / 2];
   const turns = (e[0] - s[0]) * (w[1] - e[1]) - (e[1] - s[1]) * (w[0] - e[0]) > 0 ? -1 : 1; // which side is outside
   const side = (g) => (g === turns
-    ? [at(half(s, e), a, g * (r[0] + r[1]) * 0.54), at(e, m, g * k * 1.05), at(half(e, w), b, g * (r[1] + r[2]) * 0.54)]
+    ? [at(half(s, e), a, g * (r[0] + r[1]) * 0.54), at(e, a, g * r[1] * 1.04), at(e, m, g * r[1] * 1.2), at(e, b, g * r[1] * 1.04), at(half(e, w), b, g * (r[1] + r[2]) * 0.54)]
     : [at(half(s, e), a, g * (r[0] + r[1]) * 0.45), at(e, m, g * k * 0.95, 1), at(half(e, w), b, g * (r[1] + r[2]) * 0.48)]);
   return [at(s, a, r[0]), ...side(1), at(w, b, r[2], 1), at(w, b, -r[2], 1), ...side(-1).reverse(), at(s, a, -r[0])];
 }
@@ -259,11 +259,15 @@ export const POSE = {
   raise: { r: [[455, 468], [236, 668], [344, 546]], l: [[825, 470], [985, 590], [1010, 735]], fist: { x: 358, y: 512, ang: -0.1, k: 1 } },
   aim: { r: [[470, 474], [412, 606], [272, 508]], l: [[825, 470], [990, 612], [1064, 728]], fist: { x: 140, y: 500, ang: -1.5708, k: 1.4 } },
   rest: { r: [[455, 468], [300, 620], [300, 770]], l: [[825, 470], [985, 600], [985, 760]], fist: { x: 298, y: 804, ang: 3.0, k: 0.85 } },
+  // the recoil, the rail held on after it with a flipper on the hip, and the low two-flipper hold over the city
+  kick: { r: [[470, 474], [452, 586], [322, 458]], l: [[825, 470], [1036, 496], [1116, 372]], fist: { x: 214, y: 416, ang: -1.22, k: 1.4 } },
+  hold: { r: [[470, 474], [420, 628], [282, 556]], l: [[825, 470], [1012, 604], [880, 712]], fist: { x: 152, y: 556, ang: -1.68, k: 1.36 } },
+  low: { r: [[470, 474], [424, 672], [306, 682]], l: [[825, 470], [930, 672], [716, 736]], fist: { x: 224, y: 676, ang: -1.12, k: 1.38 } },
   front: { r: [[452, 470], [330, 650], [566, 590]], l: [[825, 474], [996, 662], [1052, 506]], fist: { x: 505, y: 532, ang: -1.36, k: 1 } },
 };
 // where the charge sits for a pose: the beam leaves from here along dir (radians, sheet axes); front fires at the lens
 export function tip(pose = "raise") {
-  const f = POSE[pose].fist, c = Math.cos(f.ang), s = Math.sin(f.ang), [u, v] = FORK.ball;
+  const f = (POSE[pose] ?? pose).fist, c = Math.cos(f.ang), s = Math.sin(f.ang), [u, v] = FORK.ball;
   if (pose === "front") return { x: f.x, y: f.y, dir: null };
   return { x: f.x + (u * c - v * s) * f.k, y: f.y + (u * s + v * c) * f.k, dir: f.ang - Math.PI / 2 };
 }
@@ -364,7 +368,17 @@ export function armRaise(P, o = {}) {
   // levelled, the forearm and cuff stay whole and the cell is strapped on top of them
   if (pose === "aim") strap(P, p.r[1], p.r[2], { t: o.t, charge, rim: o.rim, to });
   else bracer(P, p.r[1], p.r[2], { t: o.t, charge, rim: o.rim, to });
-  fork(P, { ...f, t: o.t, charge, rim: o.rim, lift: o.regrip, mitt: o.seal, spin: o.spin });
+  fork(P, { ...f, t: o.t, charge, rim: o.rim, lift: o.regrip, mitt: o.seal });
+  if (pose === "aim") wrist(P, f, p.r[2], o.rim);
+}
+// wrist and storm cuff run over the handle from the heel of the glove, so the two are one limb; the butt peeks out under them
+function wrist(P, f, w, rim) {
+  const c = Math.cos(f.ang), s = Math.sin(f.ang), along = (d, v) => [f.x - s * d * f.k - c * v * f.k, f.y + c * d * f.k - s * v * f.k];
+  P.fill(Array.from({ length: 12 }, (_, i) => along(96 + 15 * Math.cos(i / 1.91), 40 + 19 * Math.sin(i / 1.91))), { col: "#d98a45", ink: INK, inkW: 3.4 });
+  const dx = w[0] - f.x, dy = w[1] - f.y, l = Math.hypot(dx, dy) || 1, n = [-dy / l, dx / l], end = [w[0] + (dx / l) * 30, w[1] + (dy / l) * 30];
+  const side = along(56, 24), flip = (side[0] - f.x) * n[0] + (side[1] - f.y) * n[1] < 0 ? -1 : 1;
+  P.fill([along(46, 2), [...along(58, 28), 1], [end[0] + n[0] * 44 * flip, end[1] + n[1] * 44 * flip, 1], [end[0] - n[0] * 44 * flip, end[1] - n[1] * 44 * flip, 1], [...along(58, -26), 1]], { col: NAVY.base, ink: INK, inkW: 4, shade: NAVY.dark, shadeW: 24, light: [-0.4, -0.9], rim, rimW: 7, rimDir: [0, -1] });
+  P.line([[w[0] + n[0] * 42, w[1] + n[1] * 42], [w[0] - n[0] * 42, w[1] - n[1] * 42]], [8, 8], BAND.base);
 }
 export function armBack(P, o = {}) {
   const [s, e, w] = poseOf(o).l;
@@ -378,8 +392,8 @@ export function armBack(P, o = {}) {
       P.fill([[30, 12], [62, 34], [58, 62], [34, 58], [22, 40]], g);
       for (const x of [-22, 0, 20]) P.line([[x - 4, 76], [x, 62], [x + 2, 50]], [0, 4.5, 0], NAVY.lit);
     } else {
-      P.fill([[-34, -6], [34, -6], [48, 30], [58, 74], [46, 102, 1], [26, 86, 1], [8, 116, 1], [-12, 90, 1], [-34, 104, 1], [-48, 68], [-46, 26]], g);
-      for (const [x, y] of [[30, 80], [6, 88], [-24, 82]]) P.line([[x * 0.5, 34], [x * 0.8, 58], [x, y]], [0, 4.5, 0], NAVY.lit);
+      P.fill([[-34, -6], [34, -6], [50, 34], [56, 74], [40, 102], [10, 114], [-26, 106], [-48, 80], [-48, 40]], g);
+      for (const [x, y] of [[26, 98], [-4, 104]]) P.line([[x * 0.6, 56], [x, 78], [x, y]], [0, 6, 3], INK);
     }
     P.line([[-28, 16], [0, 10], [30, 16]], [0, 5, 0], BRASS.base);
   });
@@ -397,27 +411,23 @@ export function bust(P, o = {}) {
   if (!o.noArm) armRaise(P, p);
 }
 
-// ---- legs, coat tails, boots: feet at y = 1330 --------------------------------------------------------------------------------
-// hip, knee, ankle: screen-left leg, then screen-right
-const STANCE = {
-  stand: [[[556, 1056], [500, 1142], [474, 1222]], [[724, 1056], [780, 1142], [806, 1222]]],
-  brace: [[[552, 1072], [424, 1140], [350, 1222]], [[728, 1072], [860, 1142], [946, 1222]]],
-};
+// ---- the haunches, coat tails, boots: feet at y = 1330 ---------------------------------------------------------------------
 const stanceOf = (o) => o.stance ?? (o.pose === "aim" || o.pose === "front" ? "brace" : "stand");
+// one seal-shaped rump under the slicker and two stub flipper-boots: no thighs, no knees
 function legs(P, o) {
-  STANCE[stanceOf(o)].forEach(([h, k, a], i) => {
-    const side = i ? -1 : 1, at = (pts) => pts.map(([x, y, c]) => [a[0] + side * x, a[1] + y, c]), m = (pts) => pts.map(([x, y, c]) => [k[0] + side * x, k[1] + y, c]);
-    const L = limb(P, h, k, a, [112, 82, 56], { col: NAVY.base, shade: NAVY.dark, shadeW: 50, light: [-0.6, -0.8], rim: o.rim, rimW: 9 });
-    for (const d of [-26, 4, 30]) P.line([[k[0] - 46, k[1] + d - 10], [k[0], k[1] + d + 8], [k[0] + 46, k[1] + d - 14]], [0, 4, 0], NAVY.dark, { clip: L.q });
-    P.line([[h[0] - side * 30, h[1] + 40], [(h[0] + k[0]) / 2 - side * 34, (h[1] + k[1]) / 2], [k[0] - side * 28, k[1] - 30]], [0, 6, 0], NAVY.lit, { clip: L.q });
-    P.fill(m([[-46, -30], [30, -40], [38, 40], [-34, 48]]), { col: NAVY.lit, ink: INK, inkW: 2.6, shade: NAVY.base, shadeW: 20 });
-    const boot = at([[-44, -65], [48, -65], [56, 25], [70, 75], [56, 111, 1], [-100, 115, 1], [-104, 77], [-46, 43]]);
-    P.fill(boot, { col: "#15172c", ink: INK, inkW: 3.6, shade: "#08091a", shadeW: 30, rim: o.rim, rimW: 10, rimDir: [0.4, -0.9] });
-    P.fill(at([[-52, -69], [56, -69], [58, -33], [-48, -29]]), { col: COAT.base, ink: INK, inkW: 3, shade: COAT.dark, shadeW: 16 });
-    P.fill(at([[-130, 93], [90, 87], [90, 121], [-130, 125]]), { clip: boot, col: BRASS.dark, ink: INK, inkW: 2.4 });
-    for (const y of [-1, 29]) P.line(at([[-42, y + 10], [2, y], [52, y + 6]]), [3, 7, 3], BRASS.base, { clip: boot });
-    P.line(at([[-92, 80], [-62, 62], [-26, 58]]), [0, 7, 0], "#4b55a8", { clip: boot });
-  });
+  const brace = stanceOf(o) === "brace", spread = brace ? 64 : 0;
+  for (const side of [1, -1]) {
+    const at = (pts) => pts.map(([x, y, c]) => [640 + side * (x - 640), y, c]);
+    const boot = at([[560 - spread, 1190], [590 - spread, 1262], [580 - spread, 1328, 1], [392 - spread, 1332, 1], [372 - spread, 1298], [424 - spread, 1256], [440 - spread, 1190]]);
+    P.fill(boot, { col: "#15172c", ink: INK, inkW: 5, shade: "#08091a", shadeW: 30, rim: o.rim, rimW: 11, rimDir: [0.4, -0.9] });
+    P.fill(at([[370, 1310], [600, 1306], [598, 1334], [372, 1336]].map(([x, y]) => [x - spread, y])), { clip: boot, col: BRASS.dark, ink: INK, inkW: 3 });
+    P.line(at([[420 - spread, 1282], [480 - spread, 1268], [556 - spread, 1276]]), [3, 9, 3], BRASS.base, { clip: boot });
+  }
+  const hips = [[470, 940], [810, 940], [892, 1040], [912 + spread * 0.3, 1140], [860 + spread * 0.5, 1228], [748, 1258], [640, 1226], [532, 1258], [420 - spread * 0.5, 1228], [368 - spread * 0.3, 1140], [388, 1040]];
+  P.fill(hips, { col: "#dc9a1c", ink: INK, inkW: 5, tex: 0.3, shade: COAT.dark, shadeW: 76, light: [-0.4, -0.9], rim: o.rim, rimW: 11, rimDir: [0.9, -0.2] });
+  P.fill([[360, 1150], [640, 1176], [920, 1150], [920, 1196], [640, 1222], [360, 1196]], { clip: hips, col: BAND.base, ink: INK, inkW: 3, shade: BAND.dark, shadeW: 24 });
+  P.line([[640, 1050], [634, 1140], [640, 1224]], [3, 8, 6], INK, { clip: hips });
+  for (const m of [(p) => p, flip]) for (const q of [[[430, 1040], [480, 1100], [488, 1170]], [[540, 1070], [570, 1140], [556, 1220]]]) P.line(m(q), [0, 8, 0], COAT.deep, { clip: hips });
 }
 function tails(P, o) {
   const { t = 0, wind = 1, rim, fling = 0 } = o, f = (i, k) => k * wind * Math.sin(t * 4.6 + i * 1.9);

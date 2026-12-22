@@ -73,7 +73,7 @@ export function rope(P, pts, w = 16, { clip, rim, a1 = 1 } = {}) {
 }
 
 // A fist seen knuckles first, 200 wide at s = 1, centred on (x, y); ang turns it, the wrist hangs toward +y.
-export function fist(P, { x, y, s = 1, ang = 0, mirror = false, skin, shade, deep, ink = "#140f18", wrap = "#d8c9a6", band = "#c08a34", rim, glow, cord = false } = {}) {
+export function fist(P, { x, y, s = 1, ang = 0, mirror = false, skin, shade, deep, ink = "#140f18", wrap = "#d8c9a6", band = "#c08a34", rim, glow, cord = false, back = false } = {}) {
   local(P, { x, y, s, ang, mirror }, (p) => {
     const line = { ink, inkW: 4, rim, rimW: 9, rimDir: [0.55, -0.83] };
     if (glow) p.fill(oval(0, 0, 150, 130), { col: glow, add: 1, soft: 90, a1: 0.55, wob: 0 });
@@ -83,6 +83,12 @@ export function fist(P, { x, y, s = 1, ang = 0, mirror = false, skin, shade, dee
     if (!cord) p.fill([[-66, 132, 1], [66, 126, 1], [63, 160, 1], [-63, 165, 1]], { ...line, col: band, shade: "#6d4416", shadeW: 18 });
     // the block of the hand
     p.fill([[-94, -46], [-60, -74], [0, -82], [62, -74], [96, -44], [98, 20], [72, 66], [0, 78], [-70, 70], [-100, 26]], { ...line, col: shade, shade: deep, shadeW: 30 });
+    if (back) {
+      for (const v of [46, 70]) if (cord) rope(p, [[-82, v - 10], [0, v + 6], [82, v - 14]], 14, { rim });
+      for (const [cx, cy] of [[-64, -48], [-22, -64], [24, -63], [68, -45]]) p.fill([[cx - 24, cy + 30], [cx - 22, cy - 6], [cx, cy - 22], [cx + 22, cy - 6], [cx + 24, cy + 30], [cx, cy + 22]], { ...line, col: skin, shade, shadeW: 20 });
+      for (const x of [-44, 2, 46]) p.line([[x, -58], [x * 0.8, -20], [x * 0.6, 8]], [4, 3, 0], ink, { a1: 0.7 });
+      return;
+    }
     // four curled fingers, the middle ones highest
     [[-70, -40, 45], [-23, -52, 49], [25, -50, 49], [72, -36, 43]].forEach(([cx, cy, w], i) => {
       const h = w / 2;
@@ -93,14 +99,11 @@ export function fist(P, { x, y, s = 1, ang = 0, mirror = false, skin, shade, dee
     });
     // the wraps stop at the hand's own outline
     const hand = [[-100, -44], [-62, -76], [0, -86], [64, -76], [99, -44], [101, 22], [74, 70], [72, 112], [63, 170], [-63, 170], [-73, 112], [-103, 28]];
-    if (cord) for (const v of [16, 36]) rope(p, [[-99, v - 8], [-56, v + 12], [0, v + 22], [56, v + 10], [99, v - 14]], 13, { rim, clip: hand });
     // the thumb lies across the lower joints
     p.fill([[-104, 4], [-74, -2], [-40, 18], [4, 34], [34, 40], [44, 56], [30, 72], [-8, 70], [-52, 62], [-92, 44]], { ...line, col: skin, shade, shadeW: 24 });
-    p.fill([[14, 46], [34, 44], [40, 55], [30, 64], [14, 62]], { col: "#e7d3c3", ink, inkW: 2 });
     p.line([[-70, 20], [-44, 40], [-12, 46]], [0, 3, 0], ink, { a1: 0.7 });
     if (cord) {
-      for (const v of [84, 106]) rope(p, [[-72, v - 8], [-36, v + 8], [0, v + 12], [36, v + 6], [72, v - 12]], 14, { rim, clip: hand });
-      rope(p, [[60, 104], [92, 126], [96, 158], [120, 178]], 8);
+      for (const v of [80, 100, 120]) rope(p, [[-72, v - 16], [-36, v + 4], [0, v + 10], [36, v + 2], [72, v - 20]], 15, { rim, clip: hand });
     }
   });
 }

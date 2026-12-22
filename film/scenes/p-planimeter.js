@@ -1,7 +1,7 @@
 // Vernier, the examiner: an exam hall at orange sunset. The pup becomes the one who measures, the class hangs as chess pieces on
 // strings, a dial clicks into place, one king moves, the board falls in order, and every paper is stamped exact or refused.
 import * as V from "../cast/vernier.js";
-import { desks, paper, piece, ROOM, square } from "../cast/vernier-pieces.js";
+import { desks, paper, piece, ROOM, square, word } from "../cast/vernier-pieces.js";
 import { burst, hash, inCubic, outBack, outCubic, ramp, shake, smooth, twos } from "../fx.js";
 import { mix } from "../painter.js";
 
@@ -10,7 +10,8 @@ export const fps = 24;
 const PUP = [641, 618]; // where the pup rests in the plates: between its flippers
 const INK = "#1a0a12";
 const REVEAL = 2.5, CLICK = 9, SLAM = 10.5, LAST = 12.375;
-const HITS = [[REVEAL, 30, 0.22], [5.42, 8], [CLICK, 9], [SLAM, 36, 0.24], [11.25, 6], [11.55, 8], [11.85, 10], [LAST, 40, 0.28], [13.05, 10], [13.33, 8], [13.5, 7], [16.55, 14]];
+const SLAMMED = 14.583;
+const HITS = [[REVEAL, 30, 0.22], [5.42, 8], [CLICK, 9], [SLAM, 36, 0.24], [11.25, 6], [11.55, 8], [11.85, 10], [LAST, 40, 0.28], [13.05, 10], [13.33, 8], [13.5, 7], [13.8, 7], [14.08, 9], [14.29, 10], [14.46, 12], [SLAMMED, 34, 0.24], [16.55, 14]];
 
 // the measured sky: a low sun inside dial graticules, a colonnade of tall windows, a chessboard to the horizon.
 // uB: horizon, the near edge of rank 0, the width of a square there, the board's centre x (the same projection as square()); uK: roll
@@ -122,7 +123,8 @@ const SNAP = [1.18, 0.93, 1.04]; // too big, too small, settled: one drawing eac
 // squash and stretch about the soles
 const sole = (P, at, sy, draw) => P.with((x, y) => [at.x + (x - at.x) * (2 - sy), at.y + (y - at.y) * sy, 1], draw);
 const change = (F, t) => {
-  const d = twos(t), out = smooth(1.62, 1.88, t), cam = { x: 640, y: mix(520, 366, out), zoom: mix(1.75, 1.1, out) + 0.05 * ramp(REVEAL, 3.1, t), roll: -0.05 * smooth(REVEAL, 3.1, t) };
+  const d = twos(t), out = smooth(1.62, 1.88, t), room = smooth(2.05, 2.45, t), // wide while he grows, then in
+    cam = { x: 640, y: mix(520, mix(336, 366, room), out), zoom: mix(1.75, mix(0.94, 1.1, room), out) + 0.05 * ramp(REVEAL, 3.1, t), roll: -0.05 * smooth(REVEAL, 3.1, t) };
   F.sky("ROOM", { t, k: 1, x: cam.x, y: cam.y - 30, zoom: 1 + (cam.zoom - 1) * 0.5 });
   F.cels((P) => {
     desks(P);
@@ -130,11 +132,13 @@ const change = (F, t) => {
     if (t < REVEAL) {
       flurry(P, t, 46, { y: 480, r0: 210, r1: 620, age: mix(1, 0.5, inCubic(ramp(1.6, 2.45, t))), spin: 4, size: 34 });
       if (t < 1.8) sole(P, AT, 1 - 0.2 * ramp(1.7, 1.8, t), () => V.pup(P, AT.x, AT.y - 6, 1.45));
-      else if (t < 1.875) sole(P, AT, 1 + 0.55 * outCubic(ramp(1.8, 1.875, t)), () => V.pup(P, AT.x, AT.y - 6, 1.45)); // drawn up like taffy
+      else if (t < 1.875) sole(P, AT, 1 + 0.25 * outCubic(ramp(1.8, 1.875, t)), () => V.pup(P, AT.x, AT.y - 6, 1.45)); // drawn up like taffy
       else {
         const wear = {};
         for (const [key, T] of WEAR) { const k = frameOf(t, T); if (k >= 0) wear[key] = SNAP[k] ?? 1; }
-        const land = frameOf(t, 1.875), sy = land < 3 ? [1.22, 0.84, 1.06][land] : 1 - 0.07 * smooth(2.38, 2.48, d);
+        const land = frameOf(t, 1.875), sy = land < 3 ? [1.1, 0.88, 1.04][land] : 1 - 0.07 * smooth(2.38, 2.48, d);
+        const c = frameOf(t, 2.0); // the coat: two halves, apart, nearly shut, then past and back
+        if (c >= 0 && c < 4) wear.coat = c < 2 ? { gap: [230, 80][c] } : [1.07, 0.96][c - 2];
         shadow(P, AT, 1.3, 0.22, 0.45);
         sole(P, AT, sy, () => V.figure(P, { ...AT, t: d, wear, expression: "shut", lift: 1, wind: t < 2.25 ? 3.4 : 2.4, pitch: 0.12 }));
         for (const [, T, cy] of WEAR) burst(P, t - T, AT.x, AT.y + (cy - V.FEET) * AT.h / (V.FEET - V.TOP), 14, 420, "#fff0c0", T * 40);
@@ -222,11 +226,8 @@ const click = (F, t) => {
   const cam = { x: mix(cx, V.EYE_R[0] - 6, u), y: V.EYE_R[1] + 2, zoom: mix(3.3, 5.0, inCubic(a) * 0.6 + u * 0.4) + (t >= CLICK ? 0.8 * outCubic((t - CLICK) * 14) : 0), roll: mix(-0.06, 0.02, u) };
   const k = frameOf(t, CLICK);
   if (k === 0 || k === 1) { // the click: the same eye, lids and all, on a card
-    F.cels((P) => {
-      all(P, "#12040a");
-      for (let i = 0; i < 36; i++) { const g = (i / 36) * 6.2832 + hash(i) * 0.1, r = 420 + 90 * hash(i + 3 + k); P.line([[640 + r * Math.cos(g), 360 + r * Math.sin(g)], [640 + 900 * Math.cos(g), 360 + 900 * Math.sin(g)]], [0, 34 * hash(i + 8) + 6], "#ffe6b0", { wob: 0 }); }
-    });
-    F.cels((P) => V.eye(P, 1, { expression: "power", dial: 1, glow: 1.1, one: true, t }), { x: 712, y: 198, zoom: k ? 7.6 : 6.8 });
+    F.cels((P) => V.bust(P, { t, expression: "power", dial: 1, glow: 1.1 }), { x: V.EYE_R[0] - 30, y: V.EYE_R[1] - 14, zoom: k ? 4.7 : 4.3, roll: -0.04 });
+    F.sky("SPEED", { t, a: "#fff0c8", aa: 0.95, b: [640, 360, 0.55, 0], blend: "over" });
     return { bloom: 0.8, bars: 0.13 };
   }
   F.cels((P) => {
@@ -303,7 +304,7 @@ const move = (F, t) => {
       for (let i = -3; i <= 3; i++) if (i) P.line([[land[0] + i * 52, hi - 60 * hash(i)], [land[0] + i * 48, lo - 40 - 60 * hash(i + 9)]], [0, 12 + 8 * hash(i)], [2.6, 2.1, 1.1], { wob: 0 });
     }
     const hx = x - 70 * off, hy = y - 80 * off;
-    V.sleeve(P, [-240, hy + 190], [hx - 330, hy + 340], [hx - 108, hy + 212], {}, [250, 196, 130]);
+    V.sleeve(P, [hx - 640, hy + 560], [hx - 372, hy + 384], [hx - 108, hy + 212], {}, [290, 210, 128]);
     if (off > 0) piece(P, "king", land[0], land[1], 232 * k, { tone: "gold", ink: 5 });
     P.with((X, Y) => [land[0] + (X - land[0]) * (sy > 1.2 ? 1.6 - 0.45 * sy : 1 + (1 - sy) * 0.6), base + (Y - base) * sy, 1], () => V.pinch(P, { x: hx, y: hy, k, held: off > 0 ? null : "king", tone: "gold" }));
     V.glint(P, land[0] - 6, base - 222 * k, Math.max(0, 1 - Math.abs(t - 10.12) * 5), 130);
@@ -325,12 +326,16 @@ const BOARD_FALL = (() => {
     for (let n = 1; n <= 6; n++) { const u = n / 6; q.push({ x: mix(x, ex, u), y: mix(y - 16, 386, u ** 0.8), h: mix(h * 0.66, 50, u ** 0.7), at: fallAt(root) + 0.06 + (n - 1) * 0.03, dur: 0.2, far: 1.2, dir: ex > x ? 1 : -1, i: n + r, kind: KINDS[(n + r) % 5], tone: n % 2 ? "ebony" : "ivory" }); }
   });
   for (let i = 0; i < 9; i++) q.push({ x: 250 + i * 110, y: 382 + 5 * (i % 2), h: 52, at: 11.4 + i * 0.05, dur: 0.2, far: 1.3, dir: i < 4 ? -1 : 1, i, kind: KINDS[i % 3], tone: "ebony" });
+  for (let i = 0; i < 15; i++) q.push({ x: 110 + i * 78, y: 368, h: 38, at: 11.6 + i * 0.045, dur: 0.2, far: 1.3, dir: 1, i, kind: KINDS[i % 4], tone: "ivory" });
   return q.sort((a, b) => a.y - b.y);
 })();
 const HIT = 11.2; // the close-up of the strike ends here
+const LOWCUT = [11.55, 12.0];
 const fall = (F, t) => {
   const u = smooth(HIT, 12.3, t), after = Math.max(0, t - LAST), close = t < HIT, first = chain(0);
+  const low = t >= LOWCUT[0] && t < LOWCUT[1], v = ramp(...LOWCUT, t), a = chain(3), b = chain(8);
   const cam = close ? { x: first[0] + 62, y: first[1] - 90, zoom: mix(3.0, 3.35, ramp(10.9, HIT, t)), roll: -0.05 }
+    : low ? { x: mix(a[0] + 40, b[0] + 30, v), y: mix(a[1] - 120, b[1] - 170, v), zoom: mix(2.15, 1.9, v), roll: -0.17 }
     : { x: mix(650, 690, u), y: mix(352, 376, u) + (after ? 16 * Math.exp(-after * 7) * Math.cos(after * 34) : 0), zoom: mix(1.12, 1.0, u), roll: mix(-0.09, -0.06, u) };
   F.sky("VOID", { t, aa: 0.9, k: cam.roll, b: [356, 780, 230, 560], x: cam.x, y: cam.y, zoom: cam.zoom });
   F.cels((P) => {
@@ -356,11 +361,21 @@ const fall = (F, t) => {
     }
     dust(P, 940, 668, after, 420);
     burst(P, after ? after : -1, 940, 660, 30, 780, "#ffd890", 3);
+    if (low) return;
     // he lifts the calliper as the line starts, follows it with his head, takes each blow in the cape, bows it off at the end
-    const d = twos(t), up = outBack(ramp(HIT + 0.05, HIT + 0.35, d)), gust = HITS.reduce((w, [T]) => (T >= HIT && d >= T + 0.083 ? w + 2.6 * Math.exp(-(d - T - 0.083) * 9) : w), 0);
-    const nod = t >= LAST ? Math.sin(Math.PI * ramp(12.5, 12.75, d)) : 0;
-    V.figure(P, { x: 1095, y: 738 + (after ? 14 * Math.exp(-after * 7) * Math.cos(after * 30) : 0), h: 520, t: d, expression: d < HIT + 0.3 ? "calm" : "power", lift: mix(0.1, 1, up), yaw: mix(-0.55, -0.12, smooth(11.4, 12.3, d)), pitch: -0.04 + 0.3 * nod, roll: -0.04 - 0.05 * gust / 3, wind: 1.6 + gust, look: [mix(-9, -3, ramp(11.3, 12.3, d)), 0], blink: d >= 12.58 && d < 12.7 ? 1 : 0 });
+    const d = twos(t), up = outBack(ramp(HIT + 0.05, HIT + 0.35, d));
+    let n = 0, hit = 0; // blows so far, and how fresh the last one is
+    for (let i = 0; i < N; i++) if (d >= fallAt(i) + 0.08) { n = i; hit = Math.exp(-(d - fallAt(i) - 0.08) * 9); }
+    const nod = t >= LAST ? Math.sin(Math.PI * ramp(12.5, 12.75, d)) : 0, k = n / (N - 1);
+    V.figure(P, { x: 1095, y: 738 + (after ? 14 * Math.exp(-after * 7) * Math.cos(after * 30) : 0), h: 520, t: d, expression: d < HIT + 0.3 ? "calm" : "power", lift: mix(0.1, 1, up), gap: 98 - 22 * k, yaw: mix(-0.62, 0.08, k), pitch: -0.06 + 0.12 * k + 0.3 * nod, roll: -0.09 + 0.1 * k + (n % 2 ? 0.035 : -0.015) * hit, dy: 9 * hit, wind: 1.6 + 3.4 * hit, look: [mix(-10, -1, k), 0], blink: d >= 12.58 && d < 12.7 ? 1 : 0 });
   }, cam);
+  if (low) F.cels((P) => { // big ones go over between us and the line
+    for (const [kind, x, y, h, at, dir, tone] of [["rook", 70, 800, 520, 11.56, 1, "ebony"], ["bishop", 1240, 830, 640, 11.72, -1, "ebony"]]) {
+      const k = inCubic(ramp(at, at + 0.4, t));
+      piece(P, kind, x, y, h, { tone, tilt: dir * 1.25 * k, strings: null, ink: 5 });
+      burst(P, t - at - 0.3, x + dir * h * 0.6, 690, 14, 420, "#ffe0a0", at * 9);
+    }
+  });
   if (after) F.sky("SPEED", { t, a: "#fff0c8", aa: 0.8 * (1 - ramp(12.45, 12.7, t)), b: [900, 600, 0.45, 0], blend: "over" });
   return { bloom: 1.0, zoomBlur: after && frameOf(t, LAST) === 3 ? 0.04 : 0, zoomAt: [0.72, 0.2] };
 };
@@ -421,13 +436,25 @@ const verdicts = (F, t) => {
     }
   });
   F.cels((P) => { for (let i = 0; i < 12; i++) leaf(P, 440 + (880 * hash(i + 70) + 90 * t) % 880, (800 * hash(i + 71) + 140 * t * (0.5 + hash(i))) % 820 - 50, 12 + 26 * hash(i + 72), i + t * 2, t * 4 + i); });
-  return { bloom: 0.7, vig: 0.5 };
+  const a = t - SLAMMED;
+  if (a >= -1e-6) F.cels((P) => { // comes down large and bites
+    const g = 0.9 + 0.45 * (1 - outCubic(a * 8 + 0.2)), c = Math.cos(-0.13) * g, s = Math.sin(-0.13) * g;
+    P.with((x, y) => [905 + x * c - y * s, 270 + x * s + y * c, g], () => {
+      const box = (w, h) => poly([[-w, -h], [w, -h], [w, h], [-w, h]]);
+      P.fill(box(392, 124), { col: "#f6e6c4", ink: INK, inkW: 5, wob: 2 });
+      P.fill(box(372, 106), { col: "#8d0f1e", wob: 2 });
+      P.fill(box(350, 86), { col: "#1c060c", wob: 2 });
+      word(P, "REFUSED", -310, -52, 128, 21, "#fbefd2");
+    });
+    burst(P, a, 905, 270, 26, 700, "#fff0c0", 91);
+  });
+  return { bloom: 0.7, vig: 0.5, zoomBlur: frameOf(t, SLAMMED) === 1 ? 0.03 : 0 };
 };
 
 // dismissed: from low behind, hands folded, the finished wall ahead; then a look back over the shoulder
 const dismissed = (F, t) => {
   const u = ramp(14.95, 16.1, t), d = twos(t), turned = d >= 15.4, s = smooth(15.4, 15.75, d);
-  const view = standing({ zoom: 0.36 + 0.012 * u, mx: WW / 2 - 100, my: WH / 2, oy: -96, yaw: -0.0003 });
+  const view = standing({ zoom: 0.66 + 0.02 * u, mx: C0 * PW + 46, my: WH + 30 - 220 / 0.66, yaw: -0.0002 });
   const cam = { x: 640 + 16 * u, y: 360 - 6 * u, zoom: 1 + 0.05 * u, roll: -0.035 };
   F.sky("ROOM", { t, x: 640, y: 330, zoom: 1.2 });
   F.cels((P) => {
@@ -439,8 +466,10 @@ const dismissed = (F, t) => {
     const at = { x: 520, y: 668, h: 640 };
     shadow(P, at, 1.3, -0.16, 0.6);
     const half = d < 15.5; // one in-between drawing on the way round
-    V.figure(P, { ...at, back: true, t: d, wind: 1.6, u: half ? 0.5 : 1, headTurned: turned ? { expression: "calm", t: d, yaw: half ? 0.6 : mix(1.08, 0.94, s), pitch: 0.05, roll: 0.1, dx: half ? 20 : 46, look: [8, 0], blink: d > 15.75 && d < 15.9 ? 1 : 0 } : null });
-    if (turned) { const [gx, gy] = V.figurePoint(V.EYE_R[0] + 96, V.EYE_R[1] - 16, at); V.glint(P, gx, gy, Math.max(0, 1 - Math.abs(t - 15.95) * 6), 70); }
+    const look = { expression: "power", t: d, yaw: mix(0.66, 0.52, s), pitch: 0.04, roll: 0.09, dx: 22, look: [7, 0], blink: d > 15.8 && d < 15.9 ? 1 : 0 };
+    const lag = turned ? 3 * Math.exp(-(d - 15.4) * 5) : 0; // the cape and tails arrive after the head
+    V.figure(P, { ...at, back: true, t: d, wind: 1.6 + lag, u: half ? 0.5 : 1, headTurned: turned ? look : null });
+    if (turned && !half) { const e = V.eyePoint(look, 1), [gx, gy] = V.figurePoint(e[0] - 30, e[1] - 24, at); V.glint(P, gx, gy, Math.max(0, 1 - Math.abs(t - 15.95) * 6), 70); }
     for (let i = 0; i < 14; i++) leaf(P, (i % 2 ? 40 : 940) + 300 * hash(i + 90) + 26 * Math.sin(t * 2 + i), -80 + 500 * hash(i + 91) + (t - 14.95) * (130 + 190 * hash(i + 92)), 22 + 34 * hash(i + 93) ** 2, i + Math.sin(t + i), t * (2 + hash(i)) + i);
   }, cam);
   return { bars: 0.07 };
@@ -460,12 +489,18 @@ const back = (F, t) => {
     if (done < 0) {
       const wear = {};
       for (const [key, T, , dx, dy, turn] of PEEL) {
-        const u = ramp(T, T + 0.25, d);
+        const u = ramp(T, T + (key === "coat" ? 0.01 : 0.25), d);
         if (u < 1) wear[key] = d < T ? 1 : [dx * outCubic(u), dy * outCubic(u), turn * u, 1.1 * (1 - 0.45 * u)];
       }
       shadow(P, at, 1.1, 0.2, 0.3);
       V.figure(P, { ...at, t: twos(t), wear, expression: t < 16.45 ? "calm" : "shut", lift: 1 - 0.75 * smooth(16.2, 16.42, d), pitch: 0.12 * smooth(16.3, 16.45, d), wind: 1.6 + 2 * s });
     } else sole(P, at, [0.78, 1.16, 0.95][done] ?? 1, () => V.pup(P, PUP[0] + 7, PUP[1] - 10, 0.93)); // the size the island's pup is drawn at
+    const torn = t - 16.667;
+    if (torn >= 0 && torn < 0.3) for (let i = 0; i < 22; i++) {
+      const g = (i / 22) * 6.2832 + hash(i), r = 70 + outCubic(torn * 3) * (90 + 190 * hash(i + 2)), w = (22 - 60 * torn) * (0.5 + hash(i + 3));
+      const x = at.x + r * Math.cos(g), y = at.y - at.h * 0.3 + r * 0.7 * Math.sin(g);
+      if (w > 2) P.fill([[x - w, y, 1], [x + w * 0.2, y - w * 0.8, 1], [x + w, y + w * 0.5, 1]], { col: i % 3 ? "#6d1522" : "#f1e4c6", ink: INK, inkW: 2, wob: 0 });
+    }
     for (const [, T, cy] of PEEL) burst(P, t - T, at.x, at.y + ((cy - V.FEET) * at.h) / (V.FEET - V.TOP), 9, 200, "#fff0c0", T * 31);
     for (let i = 0; i < 26; i++) { const h = hash(i + 5), an = hash(i + 6) * 6.283, v = 150 + outCubic(a * 0.9) * (90 + 460 * h); leaf(P, PUP[0] + v * Math.cos(an), PUP[1] - 120 + v * 0.55 * Math.sin(an) + 260 * a * a, (10 + 24 * h) * (1 - ramp(0.45, 1.0, a)), an + a * 4, a * 9 + i, { a1: smooth(0.22, 0.42, a) * (1 - ramp(0.6, 1.0, a)) }); }
   }, { x, y, zoom });
@@ -499,16 +534,17 @@ const CARDS = [
   [REVEAL, 640, 330, (P) => V.figure(P, { ...AT, t: REVEAL, expression: "reveal", gesture: 1, wind: 5, roll: -0.04 }), (P) => {
     // the collar's gaps would read as a second pair of eyes
     P.fill(poly([[560, 432], [720, 432], [712, 516], [640, 540], [568, 516]].map(([x, y]) => V.figurePoint(x, y, AT))), { col: "#0c0207", wob: 0 });
-    for (const e of [V.EYE_L, V.EYE_R]) { const [x, y] = V.figurePoint(e[0], e[1], AT); P.fill([[x - 17, y - 1, 1], [x, y - 8], [x + 17, y - 1, 1], [x, y + 5]], { col: "#fff3cf", wob: 0 }); }
+    for (const e of [V.EYE_L, V.EYE_R]) { const [x, y] = V.figurePoint(e[0], e[1], AT); const d = e === V.EYE_L ? 1 : -1; // slanted down to the nose
+      P.fill([[x - 19 * d, y - 8, 1], [x + 17 * d, y + 1, 1], [x + 2 * d, y + 7]], { col: "#fff3cf", wob: 0 }); }
   }],
   [SLAM, 640, 560, (P) => {
-    const [x, y] = square(4, 0.9, MOVE);
-    V.sleeve(P, [-240, y - 9], [x - 411, y + 140], [x - 189, y + 30], {}, [250, 190, 120]);
-    V.pinch(P, { x: x - 81, y: y - 183, k: 1.55, held: "king", tone: "gold" });
-    P.fill(ring(x, y + 4, 240, 26), { col: "#000000", wob: 6 });
-  }, (P, field) => { // slivers of the field part the fingers from the king
-    const [x, y] = square(4, 0.9, MOVE);
-    V.pinch(P, { x: x - 81, y: y - 183, k: 1.55, sliver: field });
+    V.sleeve(P, [-200, 120], [40, 200], [229, 339], {}, [230, 180, 110]);
+    V.pinch(P, { x: 360, y: 230, k: 1.5, held: null });
+    piece(P, "king", 760, 590, 520, { tone: "gold", strings: null });
+    P.fill(poly([[-300, 592], [1600, 592], [1600, 650], [-300, 650]]), { col: "#000000", wob: 0 });
+  }, (P, field) => { // slivers part the fingers, and the floor cracks under the king
+    V.pinch(P, { x: 360, y: 230, k: 1.5, sliver: field });
+    for (const [dx, dy] of [[-240, 44], [-110, 64], [70, 58], [220, 40]]) P.line([[760, 590], [760 + dx * 0.35 + 14, 590 + dy * 0.45], [760 + dx * 0.6 - 10, 590 + dy * 0.55], [760 + dx, 590 + dy]].map(([u, v]) => [u, v, 1]), [13, 8, 4, 0], field, { wob: 0 });
   }],
   [LAST, 760, 560, (P) => {
     piece(P, "king", 300, 578, 660, { tilt: 1.74, strings: null });

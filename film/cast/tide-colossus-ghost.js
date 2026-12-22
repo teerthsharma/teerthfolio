@@ -43,10 +43,18 @@ export function ghost(P, o = {}) {
       const left = 0.8 * (1 - cx / 1100) + 0.2 * hash(i) - erase * 1.15;
       if (erase > 0 && left < -0.08) return;
       const hot = erase > 0 && left < 0.05, d = hot ? (0.05 - left) * 280 : 0, X = cx + (hash(i + T) > 0.94 ? 12 : 0) - d, Y = cy - d * hash(i + 7) * 0.8;
+      // each block is padded out: a lit top and a shaded side behind its face
+      if (!hot && i % 2 === 0) {
+        const d3 = 8 + 10 * hash(i + 11), L3 = X + 3, T3 = Y + 3, R3 = X + C - 3, B3 = Y + C - 3;
+        P.fill([[L3, T3, 1], [L3 + d3, T3 - d3, 1], [R3 + d3, T3 - d3, 1], [R3, T3, 1]], { col: "#e0b8ff", a1: 0.26 * A, ink: "#e8ccff", inkW: 1.4 * k, inkA: 0.6 * A, wob: 0, step: 40, ...(clip && { clip }) });
+        P.fill([[R3, T3, 1], [R3 + d3, T3 - d3, 1], [R3 + d3, B3 - d3, 1], [R3, B3, 1]], { col: "#2a0850", a1: 0.6 * A, wob: 0, step: 40, ...(clip && { clip }) });
+      }
       P.fill([[X + 3, Y + 3, 1], [X + C - 3, Y + 3, 1], [X + C - 3, Y + C - 3, 1], [X + 3, Y + C - 3, 1]], { col: hot ? [2.4, 2.2, 2.6] : FILL, a1: A * (hot ? 0.9 : 0.12 + 0.24 * hash(i + 3)), ink: "#d9a0ff", inkW: 1.8 * k, inkA: 0.6 * A, wob: 0, step: 40, ...(!hot && clip && { clip }) });
       if (i % 3 === 0 && !hot) P.line([[X + 9, Y + C - 9], [X + C - 9, Y + 9]], [3, 3], LINE, { a1: 0.55 * A, wob: 0 });
       if (hash(i * 7 + T) > 0.82) for (let j = 0; j < 3; j++) { const yy = Y + 6 + 30 * hash(i + j + T * 3), x0 = X + 30 * hash(i * 3 + j + T) - 8; P.line([[x0, yy], [x0 + 12 + 46 * hash(j + i + T), yy]], [3.4, 3.4], j ? "#f6eaff" : "#35104a", { a1: 0.85 * A, wob: 0 }); }
     });
+    // static tears: whole rows knocked sideways, outline and all
+    for (let i = 0; i < 6; i++) { const yy = 120 + 560 * hash(i + T * 11), x0 = 140 + 640 * hash(i * 5 + T), L = 160 + 260 * hash(i + T), h3 = 4 + 10 * hash(i * 3); if (!gone(x0)) { P.fill([[x0, yy, 1], [x0 + L, yy, 1], [x0 + L, yy + h3, 1], [x0, yy + h3, 1]], { col: "#12021f", a1: 0.8 * A, wob: 0 }); P.line([[x0 + 30, yy, 1], [x0 + L + 46, yy, 1]], [4 * k, 4 * k], i % 2 ? "#f6eaff" : "#8fd8ff", { a1: A, wob: 0 }); } }
     // the outline: the same animal, part by part
     for (const q of PARTS.blades) edge(q, 9, { cut: PARTS.body });
     for (const q of PARTS.horns) edge(q, 8, { cut: PARTS.head });
@@ -56,11 +64,6 @@ export function ghost(P, o = {}) {
     edge(PARTS.head, 11);
     edge(PARTS.near, 10);
     if (erase < 0.45) {
-      // its cheap copy of the dressings: a dashed chain and anchor, ruled pleats
-      const dash = (pts, w, n) => { for (let i = 0; i < pts.length - 1; i++) for (let j = 0; j < n; j += 2) { const at = (u) => [pts[i][0] + (pts[i + 1][0] - pts[i][0]) * u, pts[i][1] + (pts[i + 1][1] - pts[i][1]) * u, 1]; P.line([at(j / n), at((j + 1) / n)], [w * k, w * k], LINE, { a1: A, wob: 0 }); } };
-      dash([[700, 262], [680, 350], [626, 422], [542, 450], [462, 490], [420, 566], [404, 648], [350, 702]], 12, 4);
-      dash([[806, 410], [806, 540]], 14, 6); dash([[768, 436], [846, 436]], 12, 4); dash([[752, 508], [774, 540], [806, 548], [838, 540], [860, 508]], 12, 2);
-      for (let j = 1; j < 6; j++) dash([[800 + 7 * j, 300], [730 + 30 * j, 700]], 6, 10);
       // its face is the real one's outlines, in runs that jump out of register
       FACE.forEach(([pts, z], i) => {
         const q = pts.map(([px, py]) => [...headPoint(px, py, z), 1]), j = hash(i * 3 + T) > 0.6 ? (hash(i + T) - 0.5) * 22 : 0;

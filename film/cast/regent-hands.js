@@ -19,21 +19,17 @@ function arm(P, s, e, w, o) {
 }
 // a seal's flipper: one smooth closed shape out of the cuff, one tip, a few short grooves at the back edge
 const skin = { col: FUR.base, shade: FUR.dark, shadeW: 26, ink: INK, inkW: 5.5, inkV: 0.6, rim: RIM, rimW: 5, rimDir: [-0.8, -0.5] };
-const claw = (P, x, y, a, l = 17) => { const c = Math.cos(a), s = Math.sin(a); P.fill([[x - s * 6, y + c * 6], [x + c * l, y + s * l, 1], [x + s * 6, y - c * 6]], { col: "#3d3346", ink: INK, inkW: 2 }); };
-// the tip raised, wrist at (0, 0)
+// the tip raised, wrist at (0, 0): one tapered flipper, two shallow notches down its back edge
 function pointing(P) {
-  // the back edge steps down in two blunt digits under the long one
-  const q = [[-40, 40], [-52, -10], [-58, -66], [-52, -122], [-40, -176], [-28, -214], [-16, -220], [-4, -204], [0, -168], [-2, -112, 1], [18, -144], [34, -132], [30, -72, 1], [50, -92], [64, -78], [60, -24], [48, 14], [38, 40]];
-  for (const [x, y, a] of [[-22, -218, -1.65], [26, -141, -1.15], [58, -88, -0.9]]) claw(P, x, y, a, 12);
+  const q = [[-40, 40], [-54, -16], [-56, -88], [-45, -164], [-32, -212], [-22, -222], [-12, -214], [2, -168], [14, -122], [26, -96, 1], [34, -90], [46, -58], [48, -40, 1], [54, -28], [54, 8], [38, 40]];
   P.fill(q, skin);
-  for (const s of [[[-2, -112], [-8, -76], [-10, -44]], [[30, -72], [18, -48], [14, -22]]]) P.line(s, [6, 4, 0], INK, { clip: q });
+  for (const s of [[[26, -96], [10, -76], [0, -52]], [[48, -40], [34, -24], [26, -6]]]) P.line(s, [5, 3, 0], INK, { clip: q });
 }
-// a flipper laid over the arm of the throne, tips toward us
+// a flipper laid over the arm of the throne, one rounded tip toward us
 function resting(P) {
-  const q = [[-34, -52], [34, -52], [52, -18], [62, 20], [52, 52], [36, 44, 1], [20, 66], [4, 50, 1], [-14, 68], [-30, 50, 1], [-48, 56], [-60, 24], [-50, -18]];
-  for (const [x, y] of [[50, 46], [20, 60], [-14, 62], [-46, 50]]) claw(P, x, y, 1.57, 9);
+  const q = [[-34, -52], [34, -52], [48, -10], [46, 36], [30, 74], [8, 110], [-10, 118], [-19, 104], [-21, 74, 1], [-34, 66], [-37, 46, 1], [-48, 22], [-50, -16]];
   P.fill(q, skin);
-  for (const [x, y] of [[36, 44], [4, 50], [-30, 50]]) P.line([[x, y], [x * 0.8, y - 24], [x * 0.66, y - 48]], [6, 3.5, 0], INK, { clip: q });
+  for (const [x, y] of [[-21, 74], [-37, 46]]) P.line([[x, y], [x * 0.7, y - 20], [x * 0.5, y - 40]], [5, 3, 0], INK, { clip: q });
 }
 // a flipper hanging at the side of a standing figure
 function hanging(P) {

@@ -144,14 +144,17 @@ void main() {
 // uA.r: one drop's radius, uA.g: merge 0..1. uB: centre x, y, alpha
 export const DROPS = `
 vec2 centre(int i, float r, float m) {
-  float f = float(i), a = -1.5708 + f * 2.0944 + 4.2 * m * m + .08 * sin(uT * 1.3), d = r * 2.2 * (1. - m * .92);
+  float f = float(i), a = 1.5708 + f * 2.0944 + 4.2 * m * m + .08 * sin(uT * 1.3), d = r * 2.2 * (1. - m * .92);
   return uB.xy + vec2(cos(a), sin(a)) * d + vec2(0., 5. * sin(uT * 2.4 + f * 2.) * (1. - m));
 }
 float smin(float a, float b, float k) { float h = clamp(.5 + .5 * (b - a) / k, 0., 1.); return mix(b, a, h) - k * h * (1. - h); }
 float field(vec2 p) {
   float r = uA.r, m = uA.g, d = 1e5;
   for (int i = 0; i < 3; i++) d = smin(d, length(p - centre(i, r, m)) - r * (1. + .12 * m), r * (.1 + 2.2 * m));
-  d += sin(p.x * .05 + uT * 9.) * sin(p.y * .05 - uT * 7.) * r * .025 * sin(m * 3.14159);
+  // no hole in the middle and no clean threes: a core swells early and the skin heaves unevenly
+  d = smin(d, length(p - uB.xy - vec2(.18, -.1) * r * (1. - m)) - r * 1.6 * smoothstep(.2, .75, m), r * .5);
+  vec2 v = p - uB.xy;
+  d += (sin(p.x * .05 + uT * 9.) * sin(p.y * .05 - uT * 7.) * .03 + .11 * sin(v.x / r * 2.3 + v.y / r * 1.1 + uT * 7.)) * r * sin(m * 3.14159);
   return mix(d, length(p - uB.xy) - r * 1.75, smoothstep(.78, 1., m));
 }
 void main() {
@@ -160,7 +163,7 @@ void main() {
   vec3 ink = vec3(.17, .07, .22);
   if (d > 4.) { float g = exp(-(d - 4.) / 16.) * .5 * uB.z; o = vec4(vec3(1., .88, .9) * g, 0); return; }
   // twist the plane about the middle: the colours trail round each other as they close
-  vec2 s = p - uB.xy; float L = length(s) / (r * 1.75), sw = smoothstep(.25, .7, m) * (sin(m * 3.14159 * .8) * 2.6 * (1.2 - min(L, 1.2)) + 1.6 * m * (1. - L));
+  vec2 s = p - uB.xy; float L = length(s) / (r * 1.75), sw = smoothstep(.15, .6, m) * (sin(m * 3.14159 * .8) * 2.6 * (1.2 - min(L, 1.2)) + 1.6 * m * (1. - L));
   vec2 q = uB.xy + mat2(cos(sw), sin(sw), -sin(sw), cos(sw)) * s;
   float a0 = 1e5, a1 = 1e5; int id = 0;
   for (int i = 0; i < 3; i++) { float v = length(q - centre(i, r, m)); if (v < a0) { a1 = a0; a0 = v; id = i; } else a1 = min(a1, v); }
@@ -170,8 +173,9 @@ void main() {
   float depth = clamp(-d / (r * .9), 0., 1.), lit = dot(nr, vec2(-.6, -.8));
   vec3 c = mix(hue, hue * vec3(.62, .48, .78), smoothstep(.0, .06, dot(nr, vec2(.4, .9)) - depth * .9));
   c = mix(c, vec3(1., .97, .9), smoothstep(.35, .75, dot(nr, vec2(.1, 1.)) * (1. - depth) * 1.3) * .75);
-  c = mix(c, vec3(1., .99, .95), smoothstep(5., 2., a1 - a0) * smoothstep(.05, .2, m));
-  c = mix(c, ink, smoothstep(9., 6., a1 - a0) * smoothstep(3.5, 6., a1 - a0) * .7 * smoothstep(.05, .2, m));
+  float seam = smoothstep(.05, .2, m) * (1. - smoothstep(.3, .5, m));
+  c = mix(c, vec3(1., .99, .95), smoothstep(5., 2., a1 - a0) * seam);
+  c = mix(c, ink, smoothstep(9., 6., a1 - a0) * smoothstep(3.5, 6., a1 - a0) * .7 * seam);
   c = mix(c, vec3(1.), smoothstep(5., 2., abs(-d - r * .14) - 6. * smoothstep(.5, 1., lit)) * step(.55, lit));
   vec2 w = -s / (r * 1.75);
   float h = .1 - w.y, clear = smoothstep(.72, 1., m) * smoothstep(.15, .5, depth);
@@ -181,6 +185,25 @@ void main() {
   see = mix(see, vec3(.28, .08, .34), smoothstep(.02, -.02, h));
   see = mix(see, vec3(1., .98, .86), smoothstep(.17, .15, length(vec2(w.x - .1, h - .18))));
   c = mix(c, see, clear * .7);
+  // one water: the three run into uneven braided streams, the sky bending through them
+  float one = smoothstep(.18, .55, m);
+  if (one > 0.) {
+    vec2 u = w * 1.05 + .9 * vec2(fbm(w * 1.7 + vec2(uT * .8, 0.)), fbm(w * 1.7 + vec2(5., -uT * .7))) - .45;
+    u = mat2(cos(sw * .5), sin(sw * .5), -sin(sw * .5), cos(sw * .5)) * u;
+    float v = u.y * 1.25 + u.x * .45 + .32 * sin(u.x * 3.4 + uT * 3.) + uT * .35, k = fract(v) * 3.;
+    float id3 = floor(k), f = fract(k);
+    vec3 h0 = id3 < 1. ? vec3(.30, .92, .72) : id3 < 2. ? vec3(1., .40, .64) : vec3(1., .77, .27);
+    vec3 h1 = id3 < 1. ? vec3(1., .40, .64) : id3 < 2. ? vec3(1., .77, .27) : vec3(.30, .92, .72);
+    vec3 b = mix(h0, h1, smoothstep(.62, 1., f));
+    b = mix(b, b * vec3(.62, .46, .80), smoothstep(.0, .5, dot(nr, vec2(.4, .9)) - depth * .6));
+    b = mix(b, see, .38 * smoothstep(.25, .8, depth));
+    b = mix(b, vec3(1., .98, .92), smoothstep(.07, .02, abs(f - .24 - .2 * noise(u * 3.))) * step(.45, noise(u * 2.3 + 7.)));
+    b += vec3(.55, 1., .86) * .45 * smoothstep(.68, .92, ridge(w * 2.6 + vec2(uT * .5, -uT * .4))) * smoothstep(-.1, .6, w.y);
+    b = mix(b, vec3(.86, 1., .95), smoothstep(.45, .1, depth) * smoothstep(-.1, .6, dot(nr, vec2(.5, .85))));
+    b = mix(b, vec3(1.), smoothstep(.045, .02, length((w - vec2(-.34, -.46)) * vec2(1., 1.6)) - .09));
+    b = mix(b, vec3(1.), smoothstep(5., 2., abs(-d - r * .15)) * smoothstep(.3, .8, lit));
+    c = mix(c, b, one);
+  }
   // each drop carries its own window of light
   for (int i = 0; i < 3; i++) {
     vec2 g = (p - centre(i, r, m) - vec2(-.36, -.42) * r) / r;
@@ -188,7 +211,8 @@ void main() {
     c = mix(c, vec3(1., .99, .95), k * smoothstep(.02, .0, length(g * vec2(1.2, 1.7)) - .2));
     c = mix(c, vec3(1., .97, .88), k * smoothstep(.015, .0, length(g - vec2(.68, .72)) - .07));
   }
-  c = mix(c, ink, smoothstep(6.5, 4.5, abs(d + 1.)));
+  float thick = 4.5 + 6. * one * smoothstep(-.5, .9, dot(nr, vec2(.5, .85)));
+  c = mix(c, ink, smoothstep(thick + 2., thick, abs(d + thick - 3.5)));
   float al = smoothstep(5., 3., d) * .97 * uB.z;
   o = vec4(c * al, al);
 }`;
@@ -211,19 +235,24 @@ void main() {
   c = mix(c, vec3(.56, .28, .72), smoothstep(.34, .66, h));
   c = mix(c, vec3(.32, .80, .70), smoothstep(.70, 1.05, h));
   c = mix(c, vec3(1., .98, .86), smoothstep(.17, .15, length(vec2(w.x - .1, h - .18))));
-  float tri = abs(fract(w.x * 2.6 + .5 * sin(w.x * 5.)) - .5) * 2.;
-  if (h < .06 + .14 * tri * step(.4, hash(vec2(floor(w.x * 2.6), 3.))) + .05 * noise(vec2(w.x * 14., 3.)) * smoothstep(300., 800., R)) c = mix(vec3(.45, .13, .38), vec3(.13, .03, .22), smoothstep(0., -.6, h));
-  // memory, files, scheduler: three broad braided waters
+  // a low smooth range: no steps and no spikes to tear the picture
+  float ridgeline = .09 + .045 * sin(w.x * 4.2 + 1.) + .025 * sin(w.x * 9.7);
+  c = mix(c, mix(vec3(.45, .13, .38), vec3(.13, .03, .22), smoothstep(0., -.6, h)), smoothstep(.012, -.012, h - ridgeline));
+  // memory, files, scheduler: three broad waters wrapped round the ball, tipped so each one curves
   vec2 g = n / max(1., length(n) * 1.02);
-  float z = sqrt(max(0., 1. - dot(g, g))), lon = atan(g.x, z), lat = asin(clamp(g.y, -1., 1.));
+  float z = sqrt(max(0., 1. - dot(g, g)));
+  vec3 q = vec3(g, z);
+  q.yz = mat2(cos(.75), sin(.75), -sin(.75), cos(.75)) * q.yz;
+  q.xy = mat2(cos(.35), sin(.35), -sin(.35), cos(.35)) * q.xy;
+  float lon = atan(q.x, q.z), lat = asin(clamp(q.y, -1., 1.));
   for (int i = 0; i < 3; i++) {
-    float f = float(i), y = lat + .34 * g.x - (.2 * sin(lon * 1.8 + tt * 4.5 + f * 1.3) + .46 * (f - 1.)), half_ = .13;
+    float f = float(i), y = lat - (.16 * sin(lon * 2.4 + tt * 4.5 + f * 2.1) + .5 * (f - 1.) + .12), half_ = .15 + .05 * sin(lon * 1.3 - tt * 3. + f);
     float a = (abs(y) - half_) * max(z, .25), px = 1.6 / R;
     vec3 hue = i == 0 ? vec3(.36, .95, .74) : i == 1 ? vec3(1., .40, .64) : vec3(1., .78, .28);
     vec3 band = mix(hue, hue * vec3(.66, .56, .82), step(.04, y));
-    band = mix(band, vec3(1., .98, .92), step(y, -.09) * step(-.125, y));
+    band = mix(band, vec3(1., .98, .92), step(y, -.07) * step(-.11, y));
     float far = smoothstep(350., 900., R);
-    c = mix(c, band, smoothstep(px, -px, a) * (.82 - .5 * far));
+    c = mix(c, band, smoothstep(px, -px, a) * (.82 - .35 * far));
     c = mix(c, ink, smoothstep(px * 3., px, abs(a)) * .75 * (1. - far));
   }
   c += vec3(.4, 1., .85) * .3 * smoothstep(.7, .9, ridge(w * 3. + vec2(tt * .7, -tt))) * smoothstep(300., 800., R);
@@ -238,6 +267,29 @@ void main() {
   c = mix(c, ink, smoothstep(rim + 1.5, rim - 1.5, abs(e + 2.)));
   float al = smoothstep(7., 4., e) * mix(.95, 1., smoothstep(200., 600., R)) * uB.w;
   o = vec4(c * al, al);
+}`;
+
+// the swallow: the sphere's water closing in from all four edges. uB: centre x, y, hole radius, alpha
+export const WALL = `
+void main() {
+  vec2 p = sheet(), s = (p - uB.xy) * vec2(.69, 1.); float L = length(s), a = atan(s.y, s.x), R = uB.z, tt = floor(uT * 12.) / 12.;
+  float wob = (24. * sin(a * 5. + tt * 9.) + 13. * sin(a * 9. - tt * 13.) + 8. * sin(a * 14. + tt * 7.)) * smoothstep(0., 190., R);
+  float e = L - R - wob;
+  vec3 ink = vec3(.17, .07, .22);
+  float pin = exp(-L / 34.) * smoothstep(170., 0., R);
+  if (e < 0.) { float g = exp(e / 26.) * .55 * uB.w; o = vec4(vec3(1., .9, .94) * g + vec3(1.6, 1.5, 1.3) * pin * uB.w, pin * uB.w); return; }
+  // bands of the three waters, running round the mouth of it
+  float v = e / 210. + .16 * sin(a * 3. + tt * 4.) + .2 * fbm(p * .006 + tt) - tt * .8, k = fract(v) * 3., id = floor(k), f = fract(k);
+  vec3 c = id < 1. ? vec3(.36, .93, .74) : id < 2. ? vec3(1., .42, .65) : vec3(1., .77, .29);
+  c = mix(c, c * vec3(.68, .52, .84), smoothstep(.5, .54, f));
+  c = mix(c, vec3(1., .98, .92), smoothstep(.05, .0, abs(f - .14)) * step(.35, noise(vec2(a * 4., id * 3.))));
+  c += vec3(.5, 1., .85) * .4 * smoothstep(.7, .93, ridge(p * .011 + vec2(tt * .9, -tt * .7)));
+  c = mix(c, vec3(.45, .14, .50), smoothstep(160., 520., e) * .55);
+  c = mix(c, vec3(.80, 1., .93), smoothstep(64., 46., e));
+  c = mix(c, vec3(1.), smoothstep(7., 3., abs(e - 30.)) * step(-.3, sin(a * 2. - 2.)));
+  c = mix(c, ink, smoothstep(17., 13., e));
+  c += vec3(1.6, 1.5, 1.3) * pin;
+  o = vec4(c * uB.w, uB.w);
 }`;
 
 // the island turning: uTex the plate, uB: centre x, y, age (s), strength

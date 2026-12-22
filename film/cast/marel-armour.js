@@ -106,14 +106,12 @@ export function armourBack(P, o = {}) {
     P.fill(back, s);
     P.line([[0, Y(-326)], [2, Y(-270)], [0, Y(-214)]], [3 * k, 8 * k, 3 * k], INK);
     for (const m of [-1, 1]) {
-      P.line([[m * 12, Y(-308)], [m * 46, Y(-296)], [m * 56, Y(-258)], [m * 14, Y(-236)]], [0, 4 * k, 4 * k, 0], INK, { clip: back });
-      P.line([[m * 68, Y(-312)], [m * 20, Y(-244)]], [9 * k, 9 * k], STEEL.deep, { clip: back });
       const q = (u, v, c) => [m * u, Y(v), c], pad = [q(40, -340), q(86, -348), q(118, -316), q(122, -280, 1), q(90, -294), q(54, -286, 1)];
       P.fill(pad, s);
       P.line([q(52, -302), q(88, -312), q(116, -292)], [0, 4 * k, 0], INK, { clip: pad });
     }
     // the helm, sunk between the pauldrons, its plume fallen down the back
-    const hy = Y(mix(-382, -354, K)), dome = [[-42, hy + 34, 1], [-44, hy - 6], [-28, hy - 36], [0, hy - 46], [28, hy - 36], [44, hy - 6], [42, hy + 34, 1], [0, hy + 44]];
+    const hy = Y(mix(-382, -360, K)), dome = [[-42, hy + 34, 1], [-44, hy - 6], [-28, hy - 36], [0, hy - 46], [28, hy - 36], [44, hy - 6], [42, hy + 34, 1], [0, hy + 44]];
     P.fill(dome, s);
     P.line([[-40, hy + 18], [0, hy + 28], [40, hy + 18]], [2 * k, 5 * k, 2 * k], INK);
     const plume = [[-7, hy - 45], [8, hy - 45], [15, hy - 6], [19, hy + 34], [12, hy + 72, 1], [3, hy + 48], [-6, hy + 80, 1], [-11, hy + 40], [-20, hy + 56, 1], [-13, hy + 6]].map(([u, v, c]) => [u - lean * 26 * K * Math.max(0, v - hy) / 110, v, c]);

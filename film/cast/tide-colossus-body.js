@@ -3,7 +3,7 @@
 import { ramp, smooth } from "../fx.js";
 import { mix, mixc } from "../painter.js";
 import { hash, SKULL, turn } from "./seal-head.js";
-import { GLOW, HIDE, INK, PAL, RIM, anchor, barnacles, blade, chain, circle, express, frond, gapeMouth, head, hdr, horns, limb, spots } from "./tide-colossus.js";
+import { GLOW, HIDE, INK, PAL, RIM, anchor, barnacles, blade, chain, circle, express, frond, head, hdr, horns, limb, spots } from "./tide-colossus.js";
 
 const HEAD_K = 0.76;
 // (x, y) is where the middle of the waterline lands: design x 560, y 712
@@ -40,7 +40,7 @@ const REAR = {
   body: [[640, 44], [584, 80], [560, 150], [548, 250], [504, 342], [446, 430], [404, 530], [352, 622], [270, 660], [196, 640], [150, 590, 1], [120, 622], [136, 678], [210, 716], [330, 726], [480, 724], [640, 724], [756, 712], [806, 640], [828, 530], [836, 430], [806, 336], [774, 268], [764, 200], [768, 140], [742, 80], [700, 46]],
   fluke: [[170, 622], [110, 590], [66, 536], [30, 450, 1], [80, 484], [78, 402, 1], [120, 456], [160, 400, 1], [166, 484], [154, 540], [176, 586], [192, 616]],
   near: [[700, 312], [790, 322], [884, 372], [958, 436], [1014, 520], [1052, 612, 1], [990, 576], [982, 640, 1], [928, 562], [892, 604, 1], [854, 500], [776, 452], [700, 430]],
-  far: [[752, 250], [852, 232], [934, 180], [1000, 96, 1], [990, 178], [1064, 152, 1], [1006, 236], [1070, 250, 1], [970, 288], [880, 330], [796, 360]],
+  far: [[764, 300], [846, 322], [906, 396], [948, 462], [1008, 488], [1052, 524, 1], [1004, 524], [1014, 558, 1], [966, 540], [948, 574, 1], [904, 532], [840, 492], [792, 420]],
   blades: [[196, 646, -0.75, 66, 38], [284, 652, -0.9, 88, 50], [356, 608, -1.02, 116, 66], [412, 520, -1.12, 150, 82], [454, 424, -1.14, 178, 98], [506, 340, -1.2, 196, 106], [546, 250, -1.34, 180, 98], [556, 170, -1.3, 146, 82], [574, 98, -1.02, 116, 66], [622, 56, -0.6, 82, 48]],
   lit: [[640, 48], [588, 84], [566, 156], [554, 254], [512, 346], [454, 434], [412, 536], [358, 628], [286, 668], [392, 636], [466, 544], [528, 440], [578, 330], [590, 190], [616, 100]],
   deep: [[646, 420], [686, 540], [676, 640], [720, 732], [430, 732], [200, 694], [340, 668], [520, 640], [606, 556]],
@@ -52,7 +52,7 @@ const REAR = {
   anchor: [752, 348],
 };
 const BRACE = {
-  head: [872, 318],
+  head: [872, 318], profile: true,
   body: [[872, 216], [792, 248], [712, 288], [610, 320], [500, 378], [396, 456], [306, 526], [232, 528], [184, 470], [160, 392], [134, 344, 1], [104, 372], [112, 456], [154, 566], [216, 656], [306, 712], [450, 728], [620, 724], [760, 712], [860, 668], [916, 590], [946, 500], [962, 424], [990, 372], [996, 296], [950, 234]],
   fluke: [[140, 370], [94, 342], [54, 286], [30, 200, 1], [78, 244], [84, 160, 1], [116, 228], [168, 170, 1], [164, 262], [150, 312], [168, 344], [178, 366]],
   near: [[680, 470], [782, 456], [852, 528], [924, 612], [1026, 650], [1120, 694, 1], [1048, 696], [1066, 726, 1], [996, 716], [984, 744, 1], [916, 722], [894, 746, 1], [826, 724], [752, 704], [690, 646], [656, 540]],
@@ -65,13 +65,13 @@ const BRACE = {
   chest: [[760, 280], [806, 372], [866, 448], [930, 466], [972, 440]],
   flank: [[760, 280], [690, 356], [610, 400], [520, 450], [440, 530], [390, 620], [330, 690]],
   trail: [[330, 690], [250, 718], [150, 708], [60, 722]],
-  anchor: [906, 456],
+  anchor: [846, 500],
 };
 const PROFILE = {
   head: [892, 236], profile: true,
-  body: [[858, 152], [812, 232], [760, 312], [660, 340], [560, 344], [472, 370], [392, 420], [300, 500], [226, 516], [170, 468], [152, 408, 1], [116, 424], [128, 508], [176, 602], [250, 706], [420, 730], [650, 732], [860, 716], [938, 640], [966, 530], [956, 420], [978, 356], [1000, 296], [978, 236], [932, 170]],
+  body: [[858, 140], [798, 188], [776, 250], [744, 316], [660, 344], [560, 344], [472, 370], [392, 420], [300, 500], [226, 516], [170, 468], [152, 408, 1], [116, 424], [128, 508], [176, 602], [250, 706], [420, 730], [650, 732], [860, 716], [938, 640], [966, 530], [956, 420], [978, 356], [1000, 296], [978, 236], [932, 170]],
   fluke: [[156, 420], [112, 388], [72, 330], [48, 246, 1], [96, 290], [102, 206, 1], [134, 274], [188, 216, 1], [184, 308], [168, 358], [182, 392], [196, 416]],
-  near: [[690, 490], [790, 486], [836, 556], [862, 636], [930, 690], [1010, 716, 1], [930, 716], [942, 742, 1], [868, 722], [846, 746, 1], [780, 724], [716, 694], [676, 590]],
+  near: [[688, 388], [786, 386], [842, 440], [884, 494], [960, 516], [1046, 548, 1], [972, 546], [992, 578, 1], [916, 556], [898, 588, 1], [830, 558], [742, 520], [674, 456]],
   far: [[862, 468], [930, 492], [976, 572], [1074, 650, 1], [1014, 650], [1022, 694, 1], [946, 662], [892, 640], [862, 556]],
   blades: [[188, 484, -0.8, 84, 46], [262, 512, -0.55, 108, 60], [330, 480, -0.55, 138, 76], [404, 428, -0.5, 172, 92], [486, 384, -0.4, 202, 108], [568, 362, -0.3, 220, 116], [650, 356, -0.22, 212, 110], [724, 342, -0.34, 184, 96], [786, 284, -0.66, 146, 78], [828, 214, -0.85, 104, 58]],
   lit: [[852, 166], [808, 240], [758, 318], [662, 348], [562, 352], [478, 378], [398, 428], [306, 508], [240, 530], [330, 540], [430, 470], [540, 410], [680, 398], [790, 368], [846, 290], [884, 190]],
@@ -95,10 +95,16 @@ export const headPoint = (x, y, z = 0) => onNeck(SIT, ...POSE(x, y, z)).slice(0,
 const onHead = (pts) => pts.map(([x, y]) => headPoint(x, y));
 export const PARTS = { body: SIT.body, fluke: SIT.fluke, near: SIT.near, far: SIT.far, head: onHead(SKULL), horns: hornShapes.map(onHead), blades: SIT.blades.map(tri) };
 
+// the roar as one smooth bend of the whole drawing: neck stretched and arched, chest swelled, flippers braced, tail lifted
+const roarBend = (r = 0) => (x, y) => {
+  const up = Math.max(0, (500 - y) / 400), chest = Math.exp(-((x - 830) ** 2 + (y - 470) ** 2) / 26000), tail = Math.max(0, (300 - x) / 260), hand = Math.max(0, Math.min(1, (x - 880) / 120)) * Math.max(0, Math.min(1, (y - 420) / 160));
+  return [x + r * (72 * chest - 46 * up + 44 * hand), y - r * (64 * up + 120 * tail), 1];
+};
 // where the mouth, eyes and chest of the figure land on the sheet: pass the same options as to figure()
 export function anchors(o = {}) {
-  const e = express(o), Q = POSES[o.pose ?? "sit"], T = turn({ ...e, yaw: e.yaw ?? 0.34 }), at = (x, y, z) => { const [X, Y] = onNeck(Q, ...T(x, y, z)); return stand(o)(X, Y).slice(0, 2); };
-  return { mouth: at(640, e.gape ? 356 : 296 + 16 * e.grin, 24), eyes: [at(580, 198, 14), at(700, 198, 14)], chest: stand(o)(800, 420).slice(0, 2), crest: Q.blades.map(([x, y, a, L]) => stand(o)(x + Math.sin(a) * L * 0.6, y - Math.cos(a) * L * 0.6).slice(0, 2)) };
+  const e = express(o), Q = POSES[o.pose ?? "sit"], side = Q.profile && e.gape, T = turn(side ? { roll: e.roll ?? 0 } : { ...e, yaw: e.yaw ?? 0.34 }), W = roarBend(e.roar), S = stand(o);
+  const on = (X, Y) => S(...W(X, Y)).slice(0, 2), at = (x, y, z) => on(...onNeck(Q, ...T(x, y, z), e.headK ?? HEAD_K));
+  return { mouth: side ? at(862, 362, 0) : at(640, 296 + 16 * e.grin, 24), eyes: [at(580, 198, 14), at(700, 198, 14)], chest: on(800, 420), crest: Q.blades.map(([x, y, a, L]) => on(x + Math.sin(a) * L * 0.6, y - Math.cos(a) * L * 0.6)) };
 }
 
 // count: how many blades have punched out, tail first; the one arriving overshoots
@@ -189,7 +195,7 @@ export function surfacing(P0, o = {}) {
 // the teeth and lower lip of the open jaws, drawn again over the root of the beam. Same options as figure()
 export function mouthFront(P0, o = {}) {
   const e = express(o), P = thin(P0, weight(e.s ?? 1));
-  P0.with(stand(e), () => atNeck(P, e, () => P.with(turn({ ...e, yaw: e.yaw ?? 0.34 }), () => gapeMouth(P, true, e.glow ?? GLOW))));
+  P0.with(stand(e), () => atNeck(P, e, () => P.with(turn({ roll: e.roll ?? 0 }), () => jaw(P, e))));
 }
 const breath = (e) => (e.breath ?? 2) * Math.sin((e.t ?? 0) * 1.8);
 // the head's place on the neck, breathing
@@ -198,12 +204,25 @@ function atNeck(P, e, draw) {
   P.with((x, y) => [x, y + dy], () => P.with((x, y) => onNeck(Q, x, y, e.headK ?? HEAD_K), draw));
 }
 
+// the jaws wide for the beam: a solid wedge hinged at the cheek, dropped along the snout, teeth on its edge
+const HINGE = [722, 330];
+const dropped = (pts, a = 0.6) => pts.map(([x, y, c]) => [HINGE[0] + x * Math.cos(a) - y * Math.sin(a), HINGE[1] + x * Math.sin(a) + y * Math.cos(a), c ?? 0]);
+function jaw(P, o) {
+  const glow = o.glow ?? GLOW;
+  const q = dropped([[-26, -8], [44, 2], [176, -8, 1], [190, 12], [162, 44], [96, 66], [16, 62], [-40, 24]]);
+  P.fill(q, { z: 30, col: PAL.light, col2: HIDE.deep, grad: [760, 370, 730, 460], ink: INK, inkW: 5, shade: HIDE.deep, shadeW: 20, rim: o.rim ?? RIM, rimW: 7, rimDir: [-0.4, 0.9], tex: 0.4 });
+  P.fill(dropped([[14, 6], [60, 10], [172, -2, 1], [150, 16], [60, 26], [12, 22]]), { z: 30, col: "#8c3a62", col2: "#3a0c2a", grad: [760, 350, 750, 400], ink: INK, inkW: 2 });
+  for (const [u, h] of [[168, 34], [142, 18], [116, 22], [90, 18], [64, 14]]) P.fill(dropped([[u - 10, 2, 1], [u + 3, -h, 1], [u + 10, 1, 1]]), { z: 31, col: "#f2f0ea", ink: INK, inkW: 2 });
+  P.fill(circle(786, 350, 44, 30, 14), { z: 31, col: hdr(glow, 1.4), add: 1, soft: 30, a1: 0.8, wob: 0 });
+}
+
 // the head side on, facing right: the short round muzzle, one eye, both antlers, the far one smaller
 function profileHead(P, o) {
   const { rim = RIM, glow = GLOW, grin = 0, t = 0, eyes = 1.4 } = o, open = Math.max(0, Math.min(1, grin - 0.1)) * 46;
   P.with((x, y) => [648 + (x - 566) * 0.66, 130 + (y - 146) * 0.66, 0.66], () => horns(P, { rim, sides: [(p) => p] }));
+  if (o.gape) P.fill([[706, 318, 1], [896, 306, 1], ...dropped([[172, -6], [40, 6]])], { col: "#4a1032", col2: "#10040f", grad: [860, 330, 730, 380], ink: INK, inkW: 4 });
   const skull = [[560, 400], [494, 320], [488, 220], [522, 142], [596, 102], [678, 100], [742, 134], [776, 188], [806, 206], [854, 218], [890, 248], [898, 290], [880, 320], [830, 334], [774, 338], [728, 354], [668, 388]];
-  if (open > 2) {
+  if (!o.gape && open > 2) {
     const jaw = [[746, 318, 1], [806, 334 + open * 0.3], [866, 318 + open, 1], [846, 348 + open], [790, 366 + open * 0.8], [724, 356]];
     P.fill([[742, 310, 1], [884, 308, 1], [868, 320 + open, 1], [800, 334 + open * 0.4]], { col: "#3a0c2a", ink: INK, inkW: 3 });
     P.fill(jaw, { col: PAL.light, col2: PAL.dark, grad: [800, 330, 800, 380], ink: INK, inkW: 4 });
@@ -220,7 +239,8 @@ function profileHead(P, o) {
   P.fill([[844, 222, 1], [880, 228], [898, 250], [886, 272], [862, 264], [848, 244]], { col: "#0b0e22", col2: "#3a4474", grad: [870, 268, 870, 228], hard: 0.6, ink: INK, inkW: 3.4, rim: "#aab8e6", rimW: 4, rimDir: [-0.3, -0.95] });
   P.line([[872, 254], [884, 258], [890, 248]], [2, 7, 1], "#02030a");
   P.line([[882, 316], [826, 328], [772, 322], [734, 298]], [2, 5, 5, 0], INK);
-  if (open > 2) for (const [x, y, dy] of [[860, 320, 22], [832, 327, 14], [806, 327, 12], [780, 323, 10]]) P.fill([[x - 8, y, 1], [x + 2, y + dy, 1], [x + 8, y, 1]], { col: "#f2f0ea", ink: INK, inkW: 1.8 });
+  if (o.gape) { for (const [x, y, dy] of [[866, 320, 38], [838, 328, 20], [812, 329, 22], [786, 326, 18], [760, 320, 14]]) P.fill([[x - 10, y, 1], [x + 2, y + dy, 1], [x + 10, y, 1]], { col: "#f2f0ea", ink: INK, inkW: 2 }); jaw(P, o); }
+  else if (open > 2) for (const [x, y, dy] of [[860, 320, 22], [832, 327, 14], [806, 327, 12], [780, 323, 10]]) P.fill([[x - 8, y, 1], [x + 2, y + dy, 1], [x + 8, y, 1]], { col: "#f2f0ea", ink: INK, inkW: 1.8 });
   // socket, eye, brow ridge
   P.fill(circle(700, 204, 74, 48, 14), { clip: skull, col: HIDE.deep, a1: 0.85, soft: 14 });
   const almond = [[652, 214, 1], [682, 188], [722, 182], [748, 196, 1], [720, 220], [680, 226]];
@@ -244,7 +264,7 @@ export function morph(P, o = {}) {
   const x = (o.x ?? 640) - 160 * size * (1 - grow);
   const lit = 1 - smooth(0.86, 1, k), rim = mixc(o.rim ?? RIM, [1.5, 2.3, 2.9], lit);
   if (lit > 0.01) P.fill(circle(x + 30 * size, y - 300 * size, 420 * size + 40, 360 * size + 30, 20), { col: [0.22, 0.6, 1.5], add: 1, soft: 130 * size + 34, a1: 0.6 * lit, wob: 0 });
-  figure(P, { x, y, s: size, t, day: o.day, expression: "calm", open: 0.95 - 0.2 * colour, brow: mix(2, 0, colour), grin: 0.04, charge: 0, morph: colour, headK, rim, eyes: 0.9, horns: back(ramp(0.66, 0.82, k)), chainK: ramp(0.8, 0.96, k), blades: ramp(0.28, 0.68, k) * 10 });
+  figure(P, { x, y, s: size, t, day: o.day, expression: "calm", open: 0.95 - 0.2 * colour, brow: mix(2, 0, colour), grin: 0.04, charge: 0, morph: colour, headK, rim, eyes: 0.9, horns: back(ramp(0.5, 0.84, k)), chainK: ramp(0.8, 0.96, k), blades: ramp(0.28, 0.68, k) * 10 });
   // a spark where each new part breaks out
   for (const [at, px, py] of [[0.3, 196, 640], [0.38, 310, 560], [0.46, 430, 402], [0.54, 590, 296], [0.62, 696, 172], [0.68, 776, 60], [0.82, 806, 398]]) {
     const u = (k - at) / 0.09; if (u < 0 || u > 1) continue;
@@ -272,7 +292,7 @@ export function figure(P0, o = {}) {
   // the sharp corners of a flipper are its toes: a rib to each, and a claw on it
   const toes = (q) => q.filter((p) => p[2]).slice(0, 3);
   const ribs = (q, lit) => { const r = q[0]; toes(q).forEach(([x, y], i) => { const a = [r[0] + 40 - 18 * i, r[1] + 60 + 30 * i], mid = [(a[0] + x) / 2 + 14, (a[1] + y) / 2 - 8]; P.line([a, mid, [x - 8, y - 4]], [0, 5, 0], INK, { clip: q }); if (lit) P.line([[a[0] - 8, a[1] - 4], [mid[0] - 8, mid[1] - 4], [x - 16, y - 8]], [0, 3, 0], lit, { clip: q }); }); };
-  P0.with(stand(e), () => {
+  P0.with(stand(e), () => P0.with(roarBend(e.roar), () => {
     // behind: far flipper, then the crest, whose roots the body covers
     P.fill(Q.far, far);
     ribs(Q.far, C.base);
@@ -316,20 +336,23 @@ export function figure(P0, o = {}) {
     });
     // the near flipper, a prop planted on the sea
     P.fill(Q.near, { ...skin, col2: C.dark, grad: [640, 440, 860, 720], shadeW: 36 });
-    const palm = Q.near[0];
-    P.fill([[palm[0] + 12, palm[1] + 6], [palm[0] + 84, palm[1] - 4], [palm[0] + 128, palm[1] + 74], [palm[0] + 166, palm[1] + 160], [palm[0] + 236, palm[1] + 214], [palm[0] + 156, palm[1] + 200], [palm[0] + 100, palm[1] + 90]], { clip: Q.near, col: C.lit, tex: 0.5 });
-    if (!pup) spots(P, Q.near, palm[0] + 62, palm[1] + 114, 70, 110, 30, 171);
+    const [p0, , p2, p3, p4] = Q.near;
+    P.line([[p0[0] + 30, p0[1] + 14], [p2[0] - 26, p2[1] + 6], [p3[0] - 16, p3[1] + 2], [p4[0] - 10, p4[1] + 14]], [0, 26, 16, 0], C.lit, { clip: Q.near, a1: 0.8 });
+    if (!pup) spots(P, Q.near, p0[0] + 62, p0[1] + 114, 70, 110, 30, 171);
     ribs(Q.near, C.lit);
     claws(toes(Q.near).map(([x, y]) => [x - 2, y]));
     const [hx, hy] = Q.head;
     // the chin's cast shadow seats the head on the neck
     P.with((x, y) => [x, y + breathe], () => P.fill(circle(hx + 22, hy + 114, 92, 40, 18), { clip: BODY, col: C.deep, a1: 0.7, soft: 12 }));
     atNeck(P, e, () => { if (Q.profile) P.with(turn({ roll: e.roll ?? 0 }), () => profileHead(P, e)); else head(P, { ...e, yaw: e.yaw ?? 0.34, noCrest: true, pal, young: pup, hornK }); });
+    // no line where the back of the skull runs into the neck
+    if (Q.profile) P.with((x, y) => [x, y + breathe], () => P.fill(circle(hx - 80, hy + 66, 50, 70, 18), { clip: BODY, col: C.base, col2: C.dark, grad: [hx - 80, hy, hx - 80, hy + 140], soft: 12, wob: 0 }));
     if (!pup) P.with((x, y) => [x + hx - 776, y + hy - 204 + breathe], () => { for (const [x0, y0, x1, y1, w] of Q.profile ? [[800, 290, 770, 396, 20]] : [[712, 252, 690, 356, 22], [846, 264, 868, 340, 18]]) frond(P, [x0, y0], [x1 + sway(4), y1], w, { t, seed: x0, rim }); });
     // the sea coming off it in whole sheets
     if (e.sheet) for (let i = 2; i < 8; i++) {
-      const [x, y] = Q.blades[i], k = (t * (0.8 + 0.5 * hash(i)) + hash(i + 3)) % 1, X = x + 34 + 30 * hash(i + 8), Y = y - 20 + 150 * k, L = 70 + 120 * k, w = 14 + 26 * hash(i + 5);
-      P.fill([[X - w * 0.4, Y], [X + w * 0.5, Y + 6], [X + w, Y + L * 0.7], [X + w * 0.4, Y + L, 1], [X + w * 0.2, Y + L * 0.6], [X - w * 0.3, Y + L * 1.2, 1], [X - w * 0.6, Y + L * 0.5]], { clip: BODY, col: "#b4d0ff", col2: "#5a7ad0", grad: [X, Y, X, Y + L], a1: 0.55 * e.sheet * (1 - k * 0.6), wob: 3 });
+      const [x, y] = Q.blades[i], k = (t * (0.8 + 0.5 * hash(i)) + hash(i + 3)) % 1, X = x + 34 + 30 * hash(i + 8), Y = y - 20 + 150 * k, L = 70 + 120 * k, w = 3 + 5 * hash(i + 5);
+      P.fill([[X - w * 0.4, Y], [X + w * 0.5, Y + 6], [X + w, Y + L * 0.7], [X + w * 0.4, Y + L, 1], [X + w * 0.2, Y + L * 0.6], [X - w * 0.3, Y + L * 1.2, 1], [X - w * 0.6, Y + L * 0.5]], { clip: BODY, col: "#b4d0ff", col2: "#5a7ad0", grad: [X, Y, X, Y + L], a1: 0.8 * e.sheet * (1 - k * 0.6), wob: 3 });
+      P.fill(circle(X + w, Y + L * 1.3, w * 0.8, w * 1.5, 8), { clip: BODY, col: "#e2ecff", a1: e.sheet * (1 - k), wob: 0 });
       P.line([[X, Y + 4], [X + w * 0.5, Y + L * 0.5], [X + w * 0.35, Y + L * 0.96]], [0, 5, 0], "#f4f8ff", { clip: BODY, a1: e.sheet * (1 - k) });
     }
     // sea water still running off it
@@ -338,5 +361,5 @@ export function figure(P0, o = {}) {
       P.line([[X, Y], [X, Y + 8 + 26 * k]], [0, 3.6, 1], "#d4e8ff", { a1: e.wet * (1 - k) });
     }
     if (e.foam) foam(P, { x: 560, y: 714, w: 540, t, a: e.foam });
-  });
+  }));
 }

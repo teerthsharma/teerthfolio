@@ -14,7 +14,8 @@ const FACE = {
   power: { lid: 0.1, slant: 0.24, glow: 1.6, up: [0, 0], pupil: "key" },
 };
 const sway = (t, wind, i, a) => a * wind * (Math.sin(t * 4.2 + i * 1.7) + 0.4 * Math.sin(t * 9 + i));
-const SKULL = both([[640, 86], [722, 94], [786, 132], [818, 192], [826, 256], [838, 312], [820, 362], [768, 396], [700, 410], [640, 412]]);
+// a pup's head: round crown, widest at the whisker pads, the chin soft enough to spill over the collar
+const SKULL = both([[640, 84], [712, 94], [770, 128], [808, 182], [826, 242], [852, 300], [860, 352], [832, 396], [774, 422], [708, 434], [640, 436]]);
 
 // ---- the turban --------------------------------------------------------------------------------------------------------------------
 const WRAP = [[500, 196, 1], [468, 168], [448, 108], [466, 40], [518, -8], [594, -36], [678, -38], [756, -12], [812, 36], [840, 98], [832, 156], [806, 186], [780, 196, 1], [752, 164], [704, 140], [650, 126], [596, 134], [548, 154], [520, 176]];
@@ -115,13 +116,17 @@ function eye(P, f, m, { open = 1, glow = 1, squint = 0 }) {
   const top = [-1, -0.6, 0, 0.6, 1].map((u) => { const x = cx + m * u * rx * 0.98; return [x, Math.max(cy - ry * Math.sqrt(1 - u * u * 0.94), Math.min(lidY(x), cy + ry - 4))]; });
   P.line(top, [7, 11, 12, 13, 9], INK, z);
   const [ex, ey] = top[4];
-  P.fill([[ex - m * 12, ey - 5, 1], [ex + m * 20, ey - 8], [ex + m * 38, ey - 24, 1], [ex + m * 18, ey + 6], [ex - m * 6, ey + 10]], { ...z, col: INK });
+  P.fill([[ex - m * 12, ey - 5, 1], [ex + m * 20, ey - 8], [ex + m * 29, ey - 17, 1], [ex + m * 18, ey + 6], [ex - m * 6, ey + 10]], { ...z, col: INK });
   P.line([[cx - m * 30, cy + ry - 9], [cx, cy + ry + 2], [cx + m * 30, cy + ry - 8]], [1, 4, 2], INK, z);
   if (lid > 0.24) P.line([[cx - m * 34, cy - 30], [cx, cy - 41], [cx + m * 34, cy - 30]], [0, 2.6, 0], FUR.deep, z);
   const up = f.up[m < 0 ? 0 : 1];
   P.line([[cx + m * 44, 188 - up * 0.5], [cx + m * 6, 180 - up], [cx - m * 34, 188 - up * 0.4 + f.slant * 34]], [1, 10, 6], INK, { z: 16 });
 }
-function muzzle(P, mood) {
+// the pup's nose and mouth, large and low
+function muzzle(Q, mood) {
+  Q.with((x, y) => [640 + (x - 640) * 1.14, 322 + (y - 312) * 1.14, 1.14], () => face(Q, mood));
+}
+function face(P, mood) {
   const pad = both([[640, 296], [670, 284], [704, 292], [722, 318], [712, 348], [684, 362], [654, 356], [640, 348]]);
   P.fill(pad, { z: 26, col: CREAM.base, col2: CREAM.dark, grad: [640, 318, 640, 366], hard: 0.75, ink: INK, inkW: 2.6, tex: 0.25 });
   if (mood === "bored") P.line([[612, 340], [640, 337], [668, 340]], [1.5, 5, 1.5], INK, { z: 27 });
@@ -142,10 +147,10 @@ function fur(P, rim) {
   P.fill(SKULL, { col: FUR.base, col2: FUR.shade, grad: [590, 270, 690, 400], hard: 0.82, jag: 14, ink: INK, inkW: 5, inkV: 0.9, tex: 0.22, rim, rimW: 9, rimDir: [0.85, -0.52] });
   const on = { clip: SKULL };
   P.fill(both([[640, 90], [560, 112], [500, 176], [478, 250], [530, 236], [580, 180], [640, 168]]), { ...on, col: FUR.lit, a1: 0.7, soft: 10 });
-  P.fill([[840, 236], [800, 300], [772, 350], [704, 388], [640, 398], [640, 430], [860, 430]], { ...on, col: FUR.shade, soft: 1.5 });
+  P.fill([[880, 250], [826, 324], [790, 376], [710, 410], [640, 420], [640, 460], [880, 460]], { ...on, col: FUR.shade, soft: 1.5 });
   for (const m of [1, -1]) {
-    P.fill(ell(640 + m * 130, 312, 40, 22, -m * 0.12, 20), { ...on, z: 8, col: "#f4899c", a1: 0.85, soft: 9, wob: 0 });
-    for (let i = 0; i < 3; i++) { const x = 640 + m * (112 + i * 18); P.line([[x + 6, 304], [x - 4, 321]], [0, 3.4, 0], "#c84a66", { ...on, z: 9 }); }
+    P.fill(ell(640 + m * 150, 328, 42, 23, -m * 0.12, 20), { ...on, z: 8, col: "#f4899c", a1: 0.85, soft: 9, wob: 0 });
+    for (let i = 0; i < 3; i++) { const x = 640 + m * (132 + i * 18); P.line([[x + 6, 320], [x - 4, 337]], [0, 3.4, 0], "#c84a66", { ...on, z: 9 }); }
   }
   for (let i = 0; i < 70; i++) {
     const a = hash(i + 3), b = hash(i + 71), x = 470 + 340 * a, y = 150 + 240 * b;
@@ -233,6 +238,14 @@ export function profile(P, o = {}) {
   });
 }
 
+function chin(P, { roll = 0, dx = 0, dy = 0 }) {
+  const c = Math.cos(roll), s = Math.sin(roll), lip = [[512, 386], [540, 420], [584, 446], [640, 456], [696, 446], [740, 420], [768, 386]];
+  P.with((x, y) => [640 + (x - 640) * c - (y - 380) * s + dx, 380 + (x - 640) * s + (y - 380) * c + dy], () => {
+    P.fill([[512, 386, 1], ...lip.slice(1, -1), [768, 386, 1], [640, 392]], { col: FUR.base, col2: FUR.shade, grad: [590, 270, 690, 400], hard: 0.82, jag: 14, tex: 0.22 });
+    P.line(lip, [2, 5, 5, 5, 5, 5, 2], INK);
+  });
+}
+
 // A bust or figure is many painter points and a flush holds 262k: give each its own F.cels call, two at the very most.
 // ---- the figure ----------------------------------------------------------------------------------------------------------------
 // arm: "prop" (cheek on flipper) | "ready" | "snap" | "flick" | "point" | "twirl". side: the head in profile
@@ -248,7 +261,10 @@ function body(P, o) {
   sash(P, q);
   if (q.side) profile(P, q);
   else head(P, { ...q, roll: q.roll ?? (bored ? -0.25 : 0), dx: q.dx ?? (bored ? -14 : 0), dy: q.dy ?? (bored ? 8 : 0), mood: q.mood ?? (bored ? "bored" : undefined) });
-  if (!bored) collar(P, q);
+  if (!bored) {
+    collar(P, q);
+    if (!q.side) chin(P, q);
+  }
   armRest(P, q);
   if (bored) {
     collar(P, q);

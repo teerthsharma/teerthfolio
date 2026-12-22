@@ -10,18 +10,28 @@ const box = (x, y, w, h) => [[x, y, 1], [x + w, y, 1], [x + w, y + h, 1], [x, y 
 export function shard(P, x, y, s, th, seed) {
   const kind = Math.floor(hash(seed + 0.7) * 4), k = [0.4, 1.9, 1, 0.55][kind];
   const shape = [[[0, 1.5], [2.5, 0.55], [3.9, 0.8]], [[0, 1.6], [1.4, 0.2], [3.14, 1.3], [4.6, 0.16]], [[0.3, 1.1], [1.7, 0.75], [2.9, 1.15], [4.2, 0.6], [5.3, 0.95]], [[0, 0.9], [2.4, 0.5], [3.3, 0.8], [4.9, 0.6]]][kind];
-  const q = shape.map(([a, r], j) => [x + s * k * r * (0.75 + 0.5 * hash(seed + j)) * Math.cos(th + a), y + s * k * r * (0.75 + 0.5 * hash(seed + j)) * Math.sin(th + a), 1]);
+  const q = shape.map(([a, r], j) => { const u = th + a + (hash(seed + j * 3) - 0.5) * 0.9, m = s * k * r * (0.5 + hash(seed + j)); return [x + m * Math.cos(u), y + m * Math.sin(u), 1]; });
   P.fill(q, { col: hash(seed + 3) > 0.7 ? "#fff3b0" : "#b4d2fa", col2: "#35538f", grad: [x - s, y - s, x + s, y + s], hard: 0.9, ink: INK, inkW: Math.min(3.2, 1 + s * 0.05), wob: 0 });
   P.line([q[0], q[1]], [0, Math.min(3.5, s * 0.09), 0], "#ffffff", { wob: 0 });
 }
-// the shock of the shot: a thick band of pressed air, white on its leading edge. u: the way it travels, squash: its thinness along u
-export function shock(P, x, y, u, R, w, squash, a) {
-  const ring = (r) => Array.from({ length: 41 }, (_, j) => { const q = (j / 40) * 6.283, c = r * Math.cos(q), s = r * squash * Math.sin(q); return [x - u[1] * c + u[0] * s, y + u[0] * c + u[1] * s]; });
+// the shock of the shot: one torn smear of pressed air, heavy over the top, broken twice, redrawn on twos
+// u: the way it travels, squash: its thinness along u
+export function shock(P, x, y, u, R, w, squash, a, t) {
   if (a <= 0.02 || R - w < 4) return;
-  P.fill(ring(R + w).slice(1), { cut: ring(R - w).slice(1), col: [0.36, 0.6, 1.0], add: 0.3, a1: 0.62 * a, wob: 0 });
-  P.line(ring(R + w * 0.72), [w * 0.34, w * 0.34], [1.25, 1.6, 1.95], { a1: a, wob: 0 });
-  P.line(ring(R - w), [w * 0.14, w * 0.14], INK, { a1: 0.55 * a, wob: 0 });
-  P.line(ring(R + w * 1.45), [3, 3], INK, { a1: 0.7 * a, wob: 0 });
+  const f = Math.floor(t * 12);
+  const at = (q, r, c = 0) => { const i = r * Math.cos(q), j = r * squash * Math.sin(q); return [x - u[1] * i + u[0] * j, y + u[0] * i + u[1] * j, c]; };
+  [[-3.3, -0.05, 1.3], [0.35, 1.5, 0.75], [1.9, 2.75, 0.5]].forEach(([q0, q1, k], n) => {
+    const N = 22, out = [], inn = [];
+    for (let j = 0; j <= N; j++) {
+      const v = j / N, q = mix(q0, q1, v), taper = Math.sin(Math.PI * v) ** 0.6, jag = (hash(j * 7 + f + n * 31) - 0.4) * w * 1.3 * taper;
+      out.push(at(q, R + w * k * taper + jag, j % 2 ? 1 : 0));
+      inn.push(at(q, R - w * k * taper * 0.8 + jag * 0.25));
+    }
+    P.fill([...out, ...inn.slice(1, -1).reverse()], { col: [0.4, 0.7, 1.3], add: 0.8, a1: 0.45 * a, wob: 2 });
+    P.line(out, [0, w * 0.42 * k, w * 0.2 * k, 0], [1.5, 1.8, 2.1], { a1: a, wob: 2 });
+    P.line(inn, [0, w * 0.16 * k, 0], INK, { a1: 0.45 * a, wob: 2 });
+  });
+  for (let i = 0; i < 18; i++) { const q = -3.3 + (i / 18) * 6.3 + 0.3 * hash(i + f), r0 = R + w * (1.3 + hash(i)); P.line([at(q, r0), at(q, r0 + w * (0.7 + 2.4 * hash(i + 4)))], [w * 0.14, 0], "#e8f4ff", { a1: a, wob: 0 }); }
 }
 // the same shock close on a wall: a wide ragged ring of lit air, hard white in front, ink behind, grit running out of it
 export function blast(P, { x, y, R, w, a }, t) {
@@ -145,15 +155,27 @@ export function facade(P, t, front, t0, speed, wave) {
         P.line([[x + 73, y], [x + 73, y + 108]], [5, 5], INK);
         continue;
       }
-      P.fill(win, { col: "#ffd21e", col2: "#fff6b0", grad: [x, y + 108, x, y], hard: 0.7, jag: 10, ink: INK, inkW: 4 });
-      // what is left of the frame: teeth of glass
+      P.fill(win, { col: "#e8960c", col2: "#ffdc5c", grad: [x, y + 108, x, y], hard: 0.7, jag: 10, ink: INK, inkW: 4 });
       // someone's curtain, blind, plant or lamp
       const room = Math.floor(hash(id + 40) * 5);
       if (room === 0) P.fill([[x, y, 1], [x + 40, y, 1], [x + 22, y + 60], [x + 30, y + 108, 1], [x, y + 108, 1]], { col: "#c9591c", shade: "#7a2c14", shadeW: 16 });
       else if (room === 1) for (let j = 0; j < 4; j++) P.line([[x + 6, y + 10 + j * 13], [x + 140, y + 8 + j * 13 + 9 * hash(id + j)]], [5, 5], "#c9731c");
       else if (room === 2) { P.line([[cx + 20, y], [cx + 20, y + 30]], [3, 3], INK); P.fill([[cx + 20, y + 26], [cx + 42, y + 48, 1], [cx - 2, y + 48, 1]], { col: "#a2451a", ink: INK, inkW: 2 }); }
       else if (room === 3) { P.fill(box(x + 100, y + 86, 26, 22), { col: "#7a2c14" }); for (const [dx, dy] of [[-18, -26], [2, -40], [20, -22]]) P.line([[x + 113, y + 88], [x + 113 + dx * 0.4, y + 88 + dy], [x + 113 + dx, y + 92 + dy]], [6, 4, 0], "#5a3a20"); }
-      for (let i = 0; i < 3 + Math.floor(7 * hash(id + 2)); i++) {
+      // no two panes go the same way: teeth left in the frame, a web of cracks still holding, one great slab hanging
+      const kind = Math.floor(hash(id + 91) * 3);
+      if (kind === 1) {
+        const o = [x + 30 + 86 * hash(id + 7), y + 24 + 60 * hash(id + 8)], n = 5 + Math.floor(4 * hash(id + 5));
+        const ends = Array.from({ length: n }, (_, i) => { const q = ((i + 0.6 * hash(id + i * 5)) / n) * 6.283; return [clamp(o[0] + 130 * Math.cos(q), x, x + 146), clamp(o[1] + 130 * Math.sin(q), y, y + 108)]; });
+        const mid = ends.map((e, i) => [mix(o[0], e[0], 0.3 + 0.35 * hash(id + i * 2)) + 18 * (hash(id + i) - 0.5), mix(o[1], e[1], 0.3 + 0.35 * hash(id + i * 2)) + 18 * (hash(id + i + 3) - 0.5), 1]);
+        ends.forEach((e, i) => { P.line([o, mid[i], e], [6, 3.5, 1.5], INK, { wob: 0 }); if (hash(id + i * 9) > 0.62) P.line([mid[i], mid[(i + 1) % n]], [3, 1.4], INK, { wob: 0 }); });
+        P.fill(oval(...o, 9 + 8 * hash(id + 6), 8, 7), { col: "#10193a", ink: INK, inkW: 2 });
+      } else if (kind === 2) {
+        const l = hash(id + 6) > 0.5, X = (v) => (l ? x + v : x + 146 - v);
+        P.fill([[X(0), y, 1], [X(62 + 40 * hash(id)), y, 1], [X(34), y + 46, 1], [X(52), y + 62, 1], [X(0), y + 108, 1]], { col: "#7fa4e0", col2: "#35538f", grad: [x, y, x + 146, y + 108], hard: 0.6, ink: INK, inkW: 3 });
+        P.line([[X(8), y + 70], [X(44), y + 8]], [0, 6, 0], "#e8f4ff", { wob: 0 });
+      }
+      for (let i = 0; i < (kind === 1 ? 2 : 3 + Math.floor(7 * hash(id + 2))); i++) {
         const u = i / 9, side = i % 4, q = side === 0 ? [x + 146 * hash(id + i), y] : side === 1 ? [x + 146, y + 108 * hash(id + i + 1)] : side === 2 ? [x + 146 * hash(id + i + 2), y + 108] : [x, y + 108 * hash(id + i + 3)];
         const to = [mix(q[0], cx, 0.1 + 0.55 * hash(id + i + u) ** 2), mix(q[1], cy, 0.1 + 0.55 * hash(id + i + 9) ** 2)];
         P.fill([[q[0] - (side % 2 ? 0 : 14), q[1] - (side % 2 ? 14 : 0), 1], [...to, 1], [q[0] + (side % 2 ? 0 : 14), q[1] + (side % 2 ? 14 : 0), 1]], { col: "#8fb4ee", ink: INK, inkW: 1.6 });

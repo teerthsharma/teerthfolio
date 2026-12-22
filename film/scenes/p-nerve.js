@@ -175,8 +175,8 @@ function back(P, t, x, y, k) {
       const M = (q) => q.map(([a, b, c]) => [a * m, b, c]);
       P.fill(M([[60, 190], [180, 120], [244, -10, 1], [150, 50], [90, 80], [30, 120]]), { ...o, col: COAT.lit, shade: COAT.dark, shadeW: 26, light: [0, -1], rim: m < 0 ? RIM : MAGENTA, rimW: 8, rimDir: [m * 0.9, -0.4] });
       P.line(M([[228, 4], [170, 110], [66, 180]]), [2, 5, 3], SILVER.base);
-      P.fill(M([[210, 180], [300, 190], [372, 270], [350, 300], [250, 262]]), { ...o, col: SILVER.base, shade: SILVER.dark, shadeW: 18 });
-      for (let i = 0; i < 9; i++) for (const [w, c] of [[[17, 13, 7], INK], [[11, 8, 3], i % 2 ? SILVER.base : SILVER.lit]]) P.line(M([[222 + i * 17, 258 + i * 5], [226 + i * 18 + s(i) * 0.5, 296 + i * 5], [228 + i * 19 + s(i) * 0.8, 338 + i * 4]]), w, c);
+      P.fill(M([[212, 188], [276, 196], [328, 250], [312, 270], [244, 236]]), { ...o, col: SILVER.base, shade: SILVER.dark, shadeW: 18 });
+      for (let i = 0; i < 7; i++) for (const [w, c] of [[[13, 10, 6], INK], [[8, 6, 2], i % 2 ? SILVER.base : SILVER.lit]]) P.line(M([[218 + i * 14, 236 + i * 5], [221 + i * 15 + s(i) * 0.4, 260 + i * 5], [223 + i * 15.5 + s(i) * 0.6, 288 + i * 4]]), w, c);
     }
     // skull, thick neck, cheek and muzzle in one outline
     const skull = [[-60, 170], [-96, 90], [-146, 20], [-158, -68], [-122, -144], [-48, -184], [40, -182], [108, -144], [142, -90], [152, -46], [196, -34], [238, -12], [252, 26], [240, 66], [206, 88], [166, 90], [130, 112], [112, 170]];
@@ -185,7 +185,8 @@ function back(P, t, x, y, k) {
     for (let i = 0; i < 16; i++) { const a = 30 + 90 * hash(i), b = 40 + 100 * hash(i + 30); P.line([[a, b], [a - 5, b + 9], [a - 12, b + 14]], [0, 2.2, 0], FUR.dark, { clip: skull }); }
     // the muzzle pad, round and thick, that the whiskers grow from
     const pad = ring(202, 40, 46, 36, 22);
-    P.fill(pad, { col: FUR.pale, ink: INK, inkW: 3.4, shade: FUR.dark, shadeW: 14, light: [0.3, -0.95] });
+    P.fill(pad, { col: FUR.pale, shade: FUR.dark, shadeW: 14, light: [0.3, -0.95] });
+    P.line(pad.slice(0, 12), [0, 3, 4, 3.4, 2, 0], INK);
     P.fill(ring(100, 36, 30, 18), { col: BLUSH, a1: 0.6, soft: 12, clip: skull });
     for (let i = 0; i < 3; i++) P.line([[84 + i * 14, 28], [76 + i * 14, 46]], [0, 3, 0], "#b8305c", { clip: skull });
     const lid = [[88, -36, 1], [112, -54], [142, -44, 1], [128, -22], [104, -22]];
@@ -202,13 +203,12 @@ function back(P, t, x, y, k) {
     for (const [w, c] of [[11, INK], [5, SILVER.lit]]) P.line([...ring(118, -36, 40, 44, 18), [158, -36]], [w, w], c);
     for (let i = 0; i < 6; i++) P.fill(ring(152 + i * 2 + s(i) * 0.3, 6 + i * 20, 5), { col: SILVER.lit, ink: INK, inkW: 2 });
     // one smooth cap of hair, combed back to the nape
-    const cap = [[-84, 100], [-148, 42], [-172, -52], [-142, -144], [-66, -200], [34, -204], [110, -166], [150, -104, 1], [122, -108], [134, -62, 1], [94, -102], [58, -96], [44, -40], [58, 8, 1], [22, -10], [8, 54], [-18, 104]];
+    const cap = [[-84, 100], [-134, 84], [-178, 126, 1], [-156, 50], [-170, 18], [-212, 24, 1], [-176, -30], [-142, -144], [-66, -200], [34, -204], [110, -166], [150, -104, 1], [122, -108], [134, -62, 1], [94, -102], [58, -96], [44, -40], [58, 8, 1], [22, -10], [8, 54], [-18, 104]];
     P.fill(cap, { ...o, inkW: 5, col: HAIR.lit, shade: HAIR.mid, shadeW: 34, light: [0.5, -0.85], rim: RIM, rimW: 10, rimDir: [-0.9, -0.4] });
     P.fill([[-220, -20], [-110, -30], [-90, 50], [-40, 80], [-10, 130], [-220, 130]], { col: HAIR.mid, clip: cap });
     for (const q of [[[96, -150], [-20, -168], [-108, -60], [-62, 88]], [[60, -124], [-30, -110], [-76, -10], [-52, 92]], [[46, -84], [-12, -50], [-30, 30], [-44, 92]], [[20, -190], [-94, -150], [-140, -40], [-86, 70]], [[10, -20], [-14, 40], [-34, 96]]]) P.line(q, [0, 5.5, 2], HAIR.dark, { clip: cap });
     // three heavy locks parted off the crown, their points breaking the cap
     for (const q of [[[34, -196], [-78, -172], [-142, -96], [-136, 10], [-96, 70]], [[60, -170], [-30, -138], [-84, -62], [-80, 24], [-40, 84]], [[88, -130], [20, -96], [-24, -30], [-20, 30], [6, 66]]]) P.line(q, [2, 15, 13, 8, 0], HAIR.dark, { clip: cap });
-    for (const q of [[[-138, -70], [-196, -34], [-214, 24, 1], [-176, 0], [-146, 2]], [[-126, 24], [-174, 66], [-178, 128, 1], [-138, 88], [-112, 86]]]) P.fill(q, { ...o, col: HAIR.lit, shade: HAIR.mid, shadeW: 14, light: [0.5, -0.85] });
     for (const q of [[[-110, -128], [-60, -166], [6, -178]], [[30, -172], [80, -150], [112, -122]]]) P.line(q, [0, 18, 0], "#ffffff", { clip: cap });
     const tail = [[-78, 92], [-138, 150 + s(1, 2)], [-178, 260 + s(2, 3)], [-184, 380 + s(3, 5)], [-262, 500 + s(4, 8), 1], [-184, 474 + s(5, 5)], [-164, 556 + s(6, 8), 1], [-104, 442 + s(7, 5)], [-88, 320 + s(8, 3)], [-72, 210], [-22, 112]];
     P.fill(tail, { ...o, inkW: 5, col: HAIR.lit, col2: HAIR.mid, grad: [-60, 120, -220, 480], hard: 0.9, jag: 26, shade: HAIR.dark, shadeW: 30, rim: RIM, rimW: 9, rimDir: [-0.9, 0.2] });
@@ -231,25 +231,25 @@ function cocoon(P, t, x, y, k, fly = 0) {
     for (const half of [0, 1]) P.line([0, 0.25, 0.5, 0.75, 1].map((j) => at((half + j) / 2, 0)), (half ? [w, w, 0] : [0, w, w]).map((v) => v * 2.4), hot ? [2.2, 0.25, 1.3] : [0.4, 0.8, 2.4], { add: 1, soft: 12, a1: 0.35, wob: 0 });
     // words of running cursive threaded along the turn: gaps between them, a tall letter now and then
     for (let n = 0; n < 4; n++) {
-      const u0 = n / 4 + 0.02 * hash(i * 7 + n), u1 = u0 + 0.14 + 0.06 * hash(i * 11 + n);
+      const u0 = n / 4 + 0.02 * hash(i * 7 + n), u1 = u0 + 0.1 + 0.05 * hash(i * 11 + n), front = Math.sin(a0 + u0 * 3.6 * k) > 0, th = w * (front ? 0.5 : 1), a1 = front ? 0.5 : 1;
       const q = Array.from({ length: 34 }, (_, j) => { const u = mix(u0, u1, j / 33), v = u * 150 + i, h2 = hash(i * 40 + Math.floor(v / 6.283)), p = at(u, loop * (0.35 + 0.65 * h2)); p[1] += (h2 > 0.72 ? 2.6 : 0) * loop * Math.min(0, Math.sin(v)); return p; });
-      P.line(q, [w * 0.4, w * 1.25, w * 1.1, w * 0.3], "#5b25a8", { wob: 0.6, step: 4 });
-      P.line(q, [0, w * 0.4, w * 0.35, 0], "#f4f0ff", { wob: 0.6, step: 4 });
+      P.line(q, [th * 0.4, th * 1.25, th * 1.1, th * 0.3], "#5b25a8", { a1, wob: 0.6, step: 4 });
+      P.line(q, [0, th * 0.4, th * 0.35, 0], "#f4f0ff", { a1, wob: 0.6, step: 4 });
     }
   }
 }
 // loose leaves of his draft: curled upright sheets with a few lines of script and a torn foot
-function pages(P, t, x, y, n, spread, age, seed = 0, hole = 0, alpha = 1, keep) {
+function pages(P, t, x, y, n, spread, age, seed = 0, hole = 0, alpha = 1, keep, size = 1) {
   if (age < 0 || alpha <= 0) return;
   for (let i = 0; i < n; i++) {
-    const a = hash(i + seed) * 6.283, d = hole + spread * (0.3 + hash(i + seed + 8)) * outCubic(age), r = 8 + 34 * hash(i + seed + 20) ** 2, th = 0.8 * Math.sin(t * 3 * (hash(i + seed + 2) - 0.5) * 2 + i), f = 0.5 + 0.5 * Math.abs(Math.cos(t * 5 + i));
+    const a = hash(i + seed) * 6.283, d = hole + spread * (0.3 + hash(i + seed + 8)) * outCubic(age), r = size * (8 + 34 * hash(i + seed + 20) ** 2), th = 0.8 * Math.sin(t * 3 * (hash(i + seed + 2) - 0.5) * 2 + i), f = 0.5 + 0.5 * Math.abs(Math.cos(t * 5 + i));
     const X = x + Math.cos(a) * d + 14 * Math.sin(t * 3 + i), Y = y + Math.sin(a) * d * 0.7 + 90 * age * age;
     if (keep?.some(([a, b, c]) => Math.hypot(X - a, Y - b) < c)) continue;
     const at = (u, v, c) => [X + u * r * f * Math.cos(th) - v * r * Math.sin(th), Y + u * r * f * Math.sin(th) + v * r * Math.cos(th), c];
     const q = [at(-0.82, -1.15, 1), at(0, -0.96), at(0.82, -1.2, 1), at(0.62, 0), at(0.84, 1.05, 1), at(0.46, 0.86, 1), at(0.2, 1.16, 1), at(-0.16, 0.9, 1), at(-0.5, 1.2, 1), at(-0.86, 0.98, 1), at(-0.66, 0)];
     P.fill(q, { col: "#f3e7cf", shade: "#8a6a98", shadeW: 9, ink: INK, inkW: 2, a1: alpha, inkA: alpha });
     P.line([at(-0.82, -1.1), at(0, -0.9), at(0.82, -1.14)], [3, 5, 3], "#b89c94", { a1: alpha });
-    for (let j = 0; j < 4; j++) P.line(Array.from({ length: 7 }, (_, m) => at(-0.5 + m * (j === 3 ? 0.1 : 0.17), -0.55 + j * 0.34 + (m % 2 ? -0.07 : 0.06), 1)), [1.8, 1.8], INK, { a1: alpha, wob: 0 });
+    for (let j = 0; j < 2 + (i % 3); j++) P.line(Array.from({ length: 7 }, (_, m) => at(-0.5 + m * (0.09 + 0.09 * hash(i * 5 + j + seed)), -0.55 + j * 0.34 + (m % 2 ? -0.07 : 0.06), 1)), [1.8, 1.8], INK, { a1: alpha, wob: 0 });
   }
 }
 const chainUp = (P, x, y) => { P.line([[x, -120], [x, y]], [9, 9], "#05030e"); P.line([[x, -120], [x, y]], [3.4, 3.4], "#6a74b4"); };
@@ -293,9 +293,9 @@ const SHOTS = [
       if (a < 0.15) for (const [dt, an] of [[0, -0.7], [0.03, 0.55], [0.06, 1.45]]) V.inkSlash(P, a - dt, 640, 370, an, 1500, 14, dt ? COBALT : MAGENTA);
       cocoon(P, t, 640, 420, 1, 0.12 + ramp(2.3, 2.85, t));
       P.with(low(0.0004), () => {
-        P.fill([[-90, 648, 1], [640, 628], [1370, 648, 1], [1370, 830, 1], [-90, 830, 1]], { col: "#0c0826", rim: "#8a5cff", rimW: 7, rimDir: [0, -1], ink: "#02010a", inkW: 4, tex: 0.6 });
-        P.fill(ring(624, 648, 230, 34), { col: "#04020c", a1: 0.8, soft: 16 });
-        V.full(P, { x: 624, y: 650, h: 500 * mix(0.82, 1, up), t: d, rim: RIM, aura: 0.55, swing: mix(0.3, -1, up), fling: up, wind: 2.4, written: 4, struck: 0 });
+        P.fill([[-90, 606, 1], [640, 586], [1370, 606, 1], [1370, 830, 1], [-90, 830, 1]], { col: "#0c0826", rim: "#8a5cff", rimW: 7, rimDir: [0, -1], ink: "#02010a", inkW: 4, tex: 0.6 });
+        P.fill(ring(624, 606, 230, 34), { col: "#04020c", a1: 0.8, soft: 16 });
+        V.full(P, { x: 624, y: 608, h: 500 * mix(0.82, 1, up), t: d, rim: RIM, aura: 0.55, swing: mix(0.3, -1, up), fling: up, wind: 2.4, written: 4, struck: 0 });
       });
       pages(P, t, 640, 380, 22, 620, a * 1.5, 5, 250);
     }, cam);
@@ -360,16 +360,17 @@ const SHOTS = [
       const arc = (a, b, c, u) => [mix(mix(a[0], b[0], u), mix(b[0], c[0], u), u), mix(mix(a[1], b[1], u), mix(b[1], c[1], u), u)];
       // the hold is not dead: the wrist keeps creeping up and back until it breaks
       const creep = smooth(8.0, hit - 0.17, d);
-      const wrist = (u) => (u > 0 ? arc([296, 320], [720, 40], [1010, 560], u) : [mix(470, 320, wind) - 24 * creep, mix(500, 342, wind) - 22 * creep]);
-      const elbow = (u) => (u > 0 ? arc([108, 528], [520, 620], [720, 830], u) : [mix(250, 130, wind) - 22 * creep, mix(720, 550, wind) - 22 * creep]);
+      const wrist = (u) => (u > 0 ? arc([296, 320], [720, 40], [1010, 480], u) : [mix(470, 320, wind) - 24 * creep, mix(500, 342, wind) - 22 * creep]);
+      const elbow = (u) => (u > 0 ? arc([108, 528], [520, 620], [720, 750], u) : [mix(250, 130, wind) - 22 * creep, mix(720, 550, wind) - 22 * creep]);
       // his hand is the subject: grown about the wrist, so the sleeve leaves the frame thick
       const g = 1.55, W = wrist(cut), E = elbow(cut);
       const nib = (u) => { const w = wrist(u), e = elbow(u), L = Math.hypot(w[0] - e[0], w[1] - e[1]); return [w[0] + ((w[0] - e[0]) / L) * 80, w[1] + ((w[1] - e[1]) / L) * 80]; };
       // the smear: the hand's own arc from the raised pose, thin at the tail, shorter every frame
       const from = Math.max(0, cut - mix(0.95, 0.25, ramp(hit - 0.15, hit + 0.04, d)));
       if (cut > 0 && age < 0.05) for (const [wd, col, a1] of [[96, MAGENTA, 0.7], [40, "#f7eefc", 0.95]]) P.line(Array.from({ length: 17 }, (_, i) => nib(mix(from, cut, i / 16))), [0, wd * 0.18, wd * 0.5, wd], col, { a1, wob: 2 });
+      const shrink = ramp(0.08, 0.3, age);
+      V.inkSlash(P, age, mix(905, 862, shrink), 362, 0.14, mix(400, 180, shrink), mix(6, 2, shrink));
       P.with((x, y) => [W[0] + (x - W[0]) * g, W[1] + (y - W[1]) * g, g], () => scaled(P, g, () => V.strokeArm(P, [mix(20, 250, cut), 940], E, W, mix(mix(-1.25, -0.36, wind) - 0.06 * creep, -0.2, cut), { t: d, rim: RIM, quillGlow: 1 })));
-      V.inkSlash(P, age, 862, 370, 0.42, 1200, 12);
       burst(P, age, 862, 370, 24, 520, "#f3e7cf", 11);
       pages(P, t, 862, 370, 7, 320, age * 1.6, 40, 260, 1, [[862, 370, 250], [300, 430, 190]]);
     }, cam);
@@ -397,7 +398,7 @@ const SHOTS = [
   }],
   // the third toll: the town, the tower, the seal very small under the judge it raised
   [10.35, (F, t) => {
-    const hit = 10.96, age = t - hit, d = twos(t), cam = { x: 640, y: mix(380, 352, smooth(10.35, 11, t)), zoom: mix(1.14, 1.0, outCubic((t - 10.35) / 1.4)) };
+    const hit = 10.96, age = t - hit, d = twos(t), cam = { x: 640, y: mix(380, 352, smooth(10.35, 11, t)) + 14 * smooth(11.1, 11.4, t), zoom: mix(1.14, 1.0, outCubic((t - 10.35) / 1.4)) * (1 + 0.11 * smooth(11.1, 11.4, t)) };
     if (age >= 0 && age < 0.125) { // two-tone: the stroke and nothing else
       const paper = age < 0.083 ? "#f7eefc" : "#0a0418", ink = age < 0.083 ? "#0a0418" : "#f7eefc";
       F.cels((P) => {
@@ -405,12 +406,15 @@ const SHOTS = [
         for (let i = 0; i < 26; i++) { const a = hash(i) * 6.283; P.line([[840 + 1100 * Math.cos(a), 240 + 1100 * Math.sin(a)], [840 + (150 + 200 * hash(i + 3)) * Math.cos(a), 240 + (150 + 200 * hash(i + 3)) * Math.sin(a)]], [9 + 26 * hash(i + 9), 0], ink); }
         // writ III and the man who struck it, the same drawings in one ink
         inked(P, { col: ink, ink, inkW: 3 }, (c) => (c === INK || c === RED.base ? paper : ink), () => V.decree(P, { x: 950, y: 232, k: 0.86, n: 3, t: d, lean: 0.08 }));
-        const at = { x: 330, y: 800, h: 780 }, nib = V.onFull(1240, 338, at);
-        inked(P, { col: ink, ink, inkW: 3 }, (c) => (c === INK ? paper : ink), () => V.full(P, { ...at, t: d, wind: 2, struck: 2, pose: STRIKE }));
+        const at = { x: 465, y: 800, h: 780 }, nib = V.onFull(1240, 338, at);
+        inked(P, { col: ink, ink, inkW: 3 }, (c) => (c === HAIR.dark || c === "#f2e9e6" ? paper : ink), () => V.full(P, { ...at, t: d, wind: 2, struck: 2, pose: STRIKE }),
+          (c) => c === RED.base && { col: V.MAGENTA, col2: V.MAGENTA }); // the crimson collar, lapels and bow stay as the one accent
         // eyes and monocle, cut back out of the black
-        P.with(place(at.x, at.y, at.h / 1500, 640, 1278), () => P.with((a, b) => [640 + (a - 640) * 1.4, 398 + (b - 380) * 1.4], () => {
+        P.with(place(at.x, at.y, at.h / 1500, 640, 1278), () => P.with((a, b) => V.big(a, b), () => {
           for (const m of [1, -1]) P.fill([[640 - 100 * m, 178, 1], [640 - 52 * m, 188], [640 - 30 * m, 212, 1], [640 - 72 * m, 208]], { col: paper, wob: 0 });
           P.line([...ring(703, 199, 47, 45, 22), [750, 199]], [9, 9], paper, { wob: 0 });
+          P.fill([[614, 240], [666, 240], [640, 270]], { col: paper, wob: 0 });
+          P.line([[570, 286], [610, 302], [640, 292], [670, 302], [710, 286]], [0, 7, 6, 7, 0], paper, { wob: 0 });
         }));
         for (const [wd, col] of [[62, MAGENTA], [18, "#ffffff"]]) P.line([nib, [800, 250], [930, 205], [1250, 70]], [wd * 0.12, wd * 0.6, wd, 0], col, { wob: 1 });
       });
@@ -429,7 +433,7 @@ const SHOTS = [
       parapet(P);
       const at = { x: 610, y: 656, h: 300 };
       V.full(P, { ...at, t: d, rim: RIM, aura: 1, swing: -1, struck: age > 0 ? 3 : 2, ...(age > 0 && { pose: STRIKE }) });
-      if (age > 0) { V.inkSlash(P, age - 0.12, 912, 200, -0.72, 550, 14); burst(P, age, 912, 200, 34, 640, "#f3e7cf", 31); pages(P, t, 912, 220, 9, 420, (age - 0.1) * 1.4, 60, 150, 1, [[912, 200, 150], [1130, 250, 160]]); }
+      if (age > 0) { V.inkSlash(P, (age - 0.12) * 2.4, 912, 200, -0.72, 300, 10); burst(P, age, 912, 200, 34, 640, "#f3e7cf", 31); pages(P, t, 912, 220, 9, 420, (age - 0.1) * 1.4, 60, 150, 1, [[912, 200, 150], [1130, 250, 160]]); }
       if (age >= 0.19 && age < 0.32) {
         const a = V.onFull(1240, 338, at), tie = [a, [mix(a[0], 912, 0.5), mix(a[1], 200, 0.5) - 34], [912, 200]];
         P.line(tie, [8, 34, 16], [2.2, 0.25, 1.3], { add: 1, soft: 14, a1: 0.6, wob: 0 });
@@ -459,8 +463,8 @@ const SHOTS = [
   // the laugh, head thrown back, seen from under him
   [13.45, (F, t) => {
     const a = t - 13.45, d = twos(t), up = outBack(ramp(13.45, 13.75, d)), beat = Math.floor(d * 12 + 1e-6) % 4;
-    const jaw = [1, 0.25, 0.8, 0.45][beat] * up, dy = [-20, 24, -8, 16][beat] * up + 7 * Math.sin(d * 5), shrug = [46, -16, 30, -8][beat] * up, swing = [1, -0.7, 0.55, -0.35][beat] * up;
-    const cam = { x: 640 + 10 * a, y: mix(296, 250, outCubic(a)), zoom: mix(1.1, 1.34, outCubic(a / 1.75)), roll: mix(0.02, 0.13, outCubic(a / 1.4)) };
+    const jaw = [1, 0.6, 0.88, 0.7][beat] * up, dy = [-20, 24, -8, 16][beat] * up + 7 * Math.sin(d * 5), shrug = [46, -16, 30, -8][beat] * up, swing = [1, -0.7, 0.55, -0.35][beat] * up;
+    const cam = { x: 640 + 10 * a, y: mix(316, 270, outCubic(a)), zoom: mix(1.06, 1.24, outCubic(a / 1.75)), roll: mix(0.02, 0.13, outCubic(a / 1.4)) };
     sky(F, t, { ...cam, zoom: 1.05, roll: 0 }, 1.4);
     F.cels((P) => { // the spires lean in over him
       for (const [x0, w, top, rim] of [[-60, 250, 120, RIM], [150, 120, 330, "#3450b8"], [1010, 130, 300, "#b0308c"], [1120, 280, 60, MAGENTA]]) {
@@ -483,7 +487,8 @@ const SHOTS = [
   }],
   // release: the Tocsin's last toll over the whole figure
   [15.25, (F, t) => {
-    const a = t - 15.25, d = twos(t), cam = { x: 640 - 14 * a, y: 360, zoom: mix(1.12, 1.0, outCubic(a)), roll: -0.05 };
+    const a = t - 15.25, d = twos(t), push = smooth(15.9, 16.45, t), cam = { x: 640 - 14 * a, y: 360 + 36 * push, zoom: mix(1.12, 1.0, outCubic(a)) + 0.13 * push, roll: -0.05 };
+    const lift = outBack(ramp(15.9, 16.08, d));
     const white = inCubic(ramp(16.48, 16.6, t));
     sky(F, t, { ...cam, roll: 0 }, 1.5);
     F.cels((P) => P.with(low(0.00035), () => V.tocsin(P, { x: 760, y: 270, k: 0.98, t, glow: 2, swing: 0.9 * Math.sin(a * 6) * Math.exp(-a) })), cam);
@@ -495,8 +500,8 @@ const SHOTS = [
         P.fill([[-80, 668, 1], [240, 690], [470, 708], [700, 690], [1360, 656, 1], [1360, 820, 1], [-80, 820, 1]], { col: "#0c0826", rim: "#8a5cff", rimW: 7, rimDir: [0, -1], ink: "#02010a", inkW: 4, tex: 0.6 });
         const b = d - 15.25, sweep = outCubic(ramp(0, 0.42, b)), turned = (x, y) => [440 + (x - 440) * mix(1, 0.86, sweep) + (712 - y) * 0.1 * sweep, 712 + (y - 712) * (1 + 0.018 * Math.sin(b * 9))];
         const way = (from, to) => [mix(from[0], to[0], sweep) + 14 * Math.sin(b * 6) * sweep, mix(from[1], to[1], sweep) + 18 * Math.sin(b * 7) * sweep];
-        P.with(turned, () => V.full(P, { x: 440, y: 712, h: 590, t: d, rim: RIM, aura: 0.7, fling: 1, struck: 3, expr: "power", yaw: mix(0.14, 0.5, sweep), roll: 0.09 * sweep, wind: 6, grin: 1, flare: sweep * (0.9 + 0.12 * Math.sin(b * 8)),
-          pose: [[838, 450], way([1040, 340], [1010, 640]), way([1180, 190], [1130, 780]), mix(-1.1, 0.72, sweep) + 0.07 * Math.sin(b * 6)] }));
+        P.with(turned, () => V.full(P, { x: 440, y: 712, h: 590, t: d, rim: RIM, aura: 0.7, fling: 1, struck: 3, expr: "power", yaw: mix(0.14, 0.5, sweep) - 0.3 * lift, pitch: 0.04 - 0.24 * lift, roll: 0.09 * sweep - 0.16 * lift, open: 1 - 0.6 * lift, wind: 6, grin: 1, flare: sweep * (0.9 + 0.12 * Math.sin(b * 8)),
+          pose: [[838, 450], [0, 1].map((i) => mix(way([1040, 340], [1010, 640])[i], [1060, 360][i], lift)), [0, 1].map((i) => mix(way([1180, 190], [1130, 780])[i], [1140, 170][i], lift)), mix(mix(-1.1, 0.72, sweep), -1.15, lift) + 0.09 * Math.sin(b * 9)] }));
       });
       for (const [i, x] of [[0, 190], [1, 1000], [2, 1220]]) { // the three struck claims burn down
         const y = 180 + i * 90 + 240 * a * a, k = 0.4 * (1 - ramp(0.4, 1.3, a));
@@ -519,17 +524,18 @@ const SHOTS = [
         P.fill(ring(PUP[0], 578, 90, 66), { col: "#2a1260", col2: "#7a3ad0", grad: [PUP[0], 540, PUP[0], 640], soft: 14 });
         for (let i = 0; i < 4; i++) P.line(ring(PUP[0], 562 + i * 22, 70 + i * 9, 13 + 3 * Math.sin(t * 9 + i), 24), [2, 6, 2], i % 2 ? [2.2, 0.3, 1.3] : [0.5, 0.9, 2.4], { wob: 1.6 });
       }
+      // the winding closes behind him, so he stays readable while it takes him
+      cocoon(P, t, PUP[0], 598, smooth(0.18, 0.62, a), ramp(0.75, 1.3, a));
       // dressed, then monocle off, head gone, linen gone, ink shape, two white drawings
       if (a < 0.78) V.full(P, { x: PUP[0] + 4, y, h, t: d, rim: RIM, expr: "calm", swing: mix(-1, 0, smooth(0.05, 0.4, a)), fling: mix(1, 0, smooth(0.05, 0.4, a)), struck: 3, quillGlow: 1 - smooth(0.3, 0.6, a), grin: 0.5, stage: a < 0.42 ? 9 : 3 - Math.floor((a - 0.42) / 0.09) });
       else if (a < 0.86) inked(P, { col: [1.9, 1.75, 2.3], ink: "#e8e0ff", inkW: 6 }, () => "#e8e0ff", () => V.full(P, { x: PUP[0] + 4, y, h, t: d, expr: "calm", swing: 0, fling: 0 }));
       if (a >= 0.86 && gone < 1) P.fill(ring(PUP[0], PUP[1], 22 + 60 * gone, 20 + 44 * gone), { col: [0.9, 0.5, 2.0], add: 1, soft: 40, a1: 0.55 * (1 - gone), wob: 0 });
-      cocoon(P, t, PUP[0], 555, smooth(0.18, 0.62, a), ramp(0.75, 1.3, a));
       // the claim that stood comes down to the pup and goes out in sparks
       const f = smooth(0.1, 1.0, a), k = 0.3 * (1 - ramp(0.6, 0.95, a));
       if (k > 0.02) V.decree(P, { x: mix(920, 1010, f), y: mix(170, 110, f), k, n: 4, stands: 1, lean: (1 - f) * 0.5 });
       burst(P, a - 0.85, 1005, 112, 14, 130, "#8fb4ff", 77);
       burst(P, a - 0.98, PUP[0], PUP[1] - 20, 22, 190, "#cfe0ff", 51);
-      pages(P, t, PUP[0], 480, 14, 300, a * 0.9, 200, 170, 1 - smooth(0.35, 0.8, a));
+      pages(P, t, PUP[0], 480, 7, 300, a * 0.9, 200, 170, 1 - smooth(0.2, 0.5, a), undefined, 0.55);
     }, cam);
     const fade = 1 - smooth(0.9, 1.55, a);
     return { flash: a < 0.08 ? 0.8 : 0, flashC: [0.97, 0.94, 1], bloom: 0.8 * fade, vig: 0, grain: 0.03 * fade, fringe: 0.008 * fade, sat: 1, knee: mix(1.05, 0.8, fade) };

@@ -3,7 +3,7 @@ import { mix } from "../painter.js";
 import { MAGENTA, RED, place, ring, scaled, sway } from "./vell-kit.js";
 import { hash } from "./seal-head.js";
 
-const BELL = [[-78, -392, 1], [0, -404], [78, -392, 1], [134, -352], [166, -240], [184, -110], [216, -40], [278, 8, 1], [206, 36], [0, 56], [-206, 36], [-278, 8, 1], [-216, -40], [-184, -110], [-166, -240], [-134, -352]];
+const BELL = [[-78, -392, 1], [0, -404], [78, -392, 1], [134, -352], [166, -240], [184, -110], [216, -40], [278, 12, 1], [241, 41], [139, 61], [0, 68], [-139, 61], [-241, 41], [-278, 12, 1], [-216, -40], [-184, -110], [-166, -240], [-134, -352]];
 
 // links alternate face-on and edge-on, each turned to the chain's own direction
 function chain(P, at, n) {
@@ -51,7 +51,7 @@ export function tocsin(P, { x = 640, y = 360, k = 1, t = 0, glow = 1, swing = 0,
         P.fill(ring(side * 86, -156, 70, 34), { col: [1.8, 0.1, 0.55], add: 1, soft: 34, a1: 0.6 * glow, wob: 0 });
         P.line([[side * 20, -170], [side * 90, -198], [side * 164, -238]], [4, 20, 0], "#05030c");
       }
-      P.fill(ring(0, 24, 232, 46, 28), { col: "#03020a", ink: "#8a5670", inkW: 3 });
+      P.fill(ring(0, 16, 250, 34, 28), { col: "#03020a", ink: "#8a5670", inkW: 3, clip: BELL });
       const cl = 30 * Math.sin(t * 3) - swing * 110, tip = [cl, 128];
       P.line([[0, 20], [cl * 0.5, 72], tip], [15, 13, 11], "#05030c");
       P.fill(ring(tip[0], tip[1] + 14, 27, 34), { col: "#5a2a48", shade: "#1a0a20", shadeW: 18, ink: "#03020a", inkW: 4, rim: RED.lit, rimW: 8, rimDir: [0.4, 0.9] });

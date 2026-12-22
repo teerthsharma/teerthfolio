@@ -51,7 +51,7 @@ const MOTIF = [
 export const PARTS = ["mint", "rose", "gold"].map((tint, i) => ({ tint, motif: MOTIF[i], col: ["#3fe0ae", "#ff5f96", "#ffc23a"][i] }));
 // where each of the three is: the same sums as the DROPS shader in droplet-air.js
 export function dropAt(i, x, y, r, m, t) {
-  const a = -1.5708 + i * 2.0944 + 4.2 * m * m + 0.08 * Math.sin(t * 1.3), d = r * 2.2 * (1 - m * 0.92);
+  const a = 1.5708 + i * 2.0944 + 4.2 * m * m + 0.08 * Math.sin(t * 1.3), d = r * 2.2 * (1 - m * 0.92);
   return [x + Math.cos(a) * d, y + Math.sin(a) * d + 5 * Math.sin(t * 2.4 + i * 2) * (1 - m)];
 }
 

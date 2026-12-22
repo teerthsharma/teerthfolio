@@ -35,8 +35,7 @@ const TAIL_LOW = [[604, 96, 1], [532, 102], [478, 146], [460, 214], [416, 284, 1
 // the tail hangs from a topknot, drawn in toward its tie so that the round head still reads
 const knot = (x, y) => [636 + (x - 636) * 0.8, 80 + (y - 80) * 0.74];
 export const hairBack = (P, o = {}) => P.with(knot, () => sheaf(P, o));
-function sheaf(P, { t = 0, wind = 1, rim }) {
-  const z = -22;
+function sheaf(P, { t = 0, wind = 1, rim, z = -22 }) {
   const up = lock(P, TAIL_UP, t, wind, 1, { rim, z });
   strands(P, up, [[[608, 76], [546, 14], [466, -20], [384, -12]]], t, wind, 1, HAIR.shine, 4, z);
   const tail = lock(P, TAIL, t, wind, 2, { rim, z, col: HAIR.lit, col2: HAIR.base, grad: [470, 30, 390, 210], hard: 0.95 });
@@ -76,6 +75,21 @@ export function hairFront(P, { t = 0, wind = 1, rim } = {}) {
     const q = [[608, v + 8], [636, v - 2 + i], [666, v + 2]];
     P.line(q, [15, 17, 15], INK, { z: z + 8 });
     P.line(q, [10, 12, 10], i === 1 ? RED.lit : RED.base, { z: z + 8 });
+  }
+}
+
+// the same hair seen from behind: the whole back of the head swept up into the tie, and the one heavy tail thrown off it
+const NAPE = [[492, 262, 1], [476, 190], [502, 112], [556, 74], [640, 60], [724, 74], [778, 112], [804, 190], [788, 262, 1], [760, 236, 1], [752, 334, 1], [716, 282, 1], [694, 370, 1], [662, 304, 1], [628, 388, 1], [600, 300, 1], [566, 366, 1], [540, 272, 1], [512, 316, 1]];
+export function hairNape(P, { t = 0, wind = 1, rim } = {}) {
+  const cap = lock(P, NAPE, t, wind * 0.3, 3, { rim, z: 16 });
+  strands(P, cap, [[[514, 230], [516, 140], [580, 88], [628, 76]], [[552, 330], [550, 190], [590, 108], [634, 80]], [[624, 360], [620, 210], [626, 120], [640, 82]], [[700, 340], [706, 200], [676, 108], [648, 80]], [[766, 236], [760, 136], [706, 90], [654, 74]]], t, wind * 0.3, 3, HAIR.lit, 6, 16);
+  P.fill([[530, 150, 1], [560, 104], [572, 130, 1], [600, 92], [608, 122, 1], [636, 96, 1], [614, 138, 1], [596, 124], [574, 170, 1], [560, 140, 1]], { z: 16, clip: cap, col: HAIR.shine, a1: 0.9, jag: 8 });
+  P.with((x, y) => [1280 - x, y + 34], () => P.with(knot, () => sheaf(P, { t, wind: wind * 1.3, rim, z: 20 })));
+  P.fill([[612, 68, 1], [668, 68, 1], [664, 116, 1], [616, 116, 1]], { z: 30, col: HAIR.dark, ink: INK, inkW: 3 });
+  for (const [i, v] of [72, 88, 104].entries()) {
+    const q = [[608, v + 6], [640, v - 3 + i], [672, v + 4]];
+    P.line(q, [15, 17, 15], INK, { z: 30 });
+    P.line(q, [10, 12, 10], i === 1 ? RED.lit : RED.base, { z: 30 });
   }
 }
 
@@ -130,7 +144,7 @@ export function head(P, o = {}) {
   const e = { ...EXPRESSIONS[o.expression ?? "calm"], ...o };
   const rim = e.rim ?? "#ffd36a";
   P.with(turn(e), () => P.with(pup, () => {
-    hairBack(P, { ...e, rim });
+    if (!e.bald) hairBack(P, { ...e, rim });
     sealHead(P, { ...e, rim, grin: 0, four: false, pal: { fur: "#8b848a", dark: "#655d6c", light: "#b4a9a8", pale: "#e6dacb", eye: "#cfd6ff", eyeDark: "#2b2058", eyeHot: [1.05, 1.15, 1.75] } });
     // the cream that runs from the muzzle down to the belly
     P.fill([[586, 312], [640, 322], [694, 312], [724, 420], [556, 420]], { z: 6, clip: SKULL, col: "#e6dacb", soft: 3, tex: 0.3 });
@@ -152,7 +166,7 @@ export function head(P, o = {}) {
     for (const m of [(p) => p, flip]) for (const [x, y] of [[626, 188], [630, 200]]) P.line(m([[x, y], [x + 5, y + 8], [x + 3, y + 18]]), [0, 2.6, 0], INK, { z: 18 });
     if (e.roar > 0.02) mouth(P, e.roar);
     else if (e.grin > 0.3) mouth(P, 0.55 * e.grin, 0.86);
-    hairFront(P, { ...e, rim });
+    if (!e.bald) hairFront(P, { ...e, rim });
   }));
 }
 

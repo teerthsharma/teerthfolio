@@ -115,7 +115,7 @@ export function wreck(P, { t = 0, x = 640, y = 360, k = 1, glow = 1, split = 0, 
   Q.with(at(260 * part, bob - 60 * split + 4 * Math.sin(t * 2.6 + 2), 0.3 * split), () => hullFace(Q, t, glow, dead));
 }
 
-// one answer: a ball of its colour with its own sign in it. kind "a" (cross star), "b" (triangle), "sun" (the two made one)
+// one answer: a ball of its colour with its own sign in it. kind "a" (cross star), "b" (crescent), "sun" (the two made one)
 export function answer(P, { x, y, r = 60, kind = "a", t = 0, k = 1 } = {}) {
   const c = ANSWERS[kind], n = kind === "sun" ? 14 : 9, spin = t * (kind === "b" ? -2.2 : 2.2);
   P.fill(ring(x, y, r * 2.3), { col: c.hot, a1: 0.22 * k, add: 1, soft: r * 1.2, wob: 0 });
@@ -126,7 +126,10 @@ export function answer(P, { x, y, r = 60, kind = "a", t = 0, k = 1 } = {}) {
   const sign = { col: kind === "sun" ? [2.8, 2.7, 2.2] : "#ffffff", ink: INK, inkW: r * 0.07, a1: k, wob: 0 };
   const poly = (m, R, a0) => Array.from({ length: m }, (_, i) => { const a = a0 + (i / m) * 6.283; return [x + R * Math.cos(a), y + R * Math.sin(a), 1]; });
   if (kind === "a") P.fill(poly(8, 1, spin).map(([, , c1], i) => { const a = spin + (i / 8) * 6.283, R = r * (i % 2 ? 0.16 : 0.58); return [x + R * Math.cos(a), y + R * Math.sin(a), c1]; }), sign);
-  else if (kind === "b") { P.fill(poly(3, r * 0.56, spin - 1.571), sign); P.fill(poly(3, r * 0.22, spin + 1.571), { col: c.deep, a1: k, wob: 0 }); }
+  else if (kind === "b") { // a crescent, horns sharp
+    const arc = (R, a, off) => [x + R * Math.cos(spin + a) + off * Math.cos(spin), y + R * Math.sin(spin + a) + off * Math.sin(spin)];
+    P.fill([[...arc(r * 0.56, 0.75, 0), 1], ...[1.6, 2.4, 3.14, 3.9, 4.7].map((a) => arc(r * 0.56, a, 0)), [...arc(r * 0.56, -0.75, 0), 1], ...[4.5, 3.7, 3.14, 2.6, 1.8].map((a) => arc(r * 0.4, a, r * 0.13))], sign);
+  }
   else { P.fill(ring(x, y, r * 0.34), { ...sign }); glint(P, x, y, r * 1.5, SUN); }
 }
 export const wreckPoint = ([px, py], { x = 640, y = 360, k = 1 } = {}) => [x + (px - 640) * k, y + (py - 360) * k];

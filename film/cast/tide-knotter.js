@@ -192,9 +192,8 @@ export function openHand(P, x, y, a = 0, s = 1, k = 1, pal = PAL, { curl = 0, he
     const mid = p(len * 0.55, 0, ang), end = ang + bend, q = (u, v) => { const [X, Y] = p(u, v, end); return [X + mid[0] - bx, Y + mid[1] - by]; };
     const shape = m([p(-10, -r, ang), p(len * 0.5, -r * 0.84, ang), q(len * 0.36, -r * 0.6), q(len * 0.52, 0), q(len * 0.36, r * 0.6), p(len * 0.5, r * 0.84, ang), p(-10, r, ang)]);
     P.fill(shape, on);
-    // flipper tips, as the pup's are
-    const tipped = [q(len * 0.3, -r * 1.4), q(len * 0.9, -r * 1.4), q(len * 0.9, r * 1.4), q(len * 0.3, r * 1.4)];
-    P.fill(m(tipped), { clip: shape, col: "#7fa0d8" });
+    // a soft shadow under each, not a painted tip
+    P.line(m([p(0, r * 0.62, ang), p(len * 0.5, r * 0.6, ang), q(len * 0.4, r * 0.4)]), [0, r * 0.75, 0], S.dark, { clip: shape, a1: 0.85 });
   };
   for (const [u, v, g, l, r, i] of [[18, -22, -0.42, 48, 16, 2], [30, -2, -0.06, 76, 18, 1], [22, 19, 0.28, 56, 17, 0]]) digit(u, v, g, l * (1 - 0.22 * curl), r, curl * (0.9 + 0.25 * i));
   const palm = m([[-48, -26], [-16, -40], [26, -38], [40, -14], [40, 18], [24, 38], [-12, 38], [-48, 22]]);
@@ -370,12 +369,12 @@ export function figure(Q, o = {}) {
   const P = weigh(Q, o.k ?? 1, dir), s = { t, wind, pal, rim }, strain = flex * 14 + (pose === "pull" ? 1.6 * Math.sin(t * 23) : 0);
   // a runner pumps each arm against the leg on its side: the upper arm swings from the shoulder, the forearm stays cocked
   const pump = (i) => {
-    const th = (i ? -1.05 : 1.05) * Math.sin(ph), [sx, sy] = SHOULDERS[i], e = [sx + 170 * Math.sin(th), sy + 170 * Math.cos(th)], f = th + 1.6;
+    const th = (i ? -1.4 : 1.4) * Math.sin(ph), [sx, sy] = SHOULDERS[i], e = [sx + 170 * Math.sin(th), sy + 170 * Math.cos(th)], f = th + 1.6;
     return [e, [e[0] + 140 * Math.sin(f), e[1] + 140 * Math.cos(f)]];
   };
   const arms = run ? [pump(0), pump(1)] : ARMS[pose].map(([e, w], i) => [[e[0] + (i ? strain : -strain), e[1]], [w[0] + (i ? strain : -strain), w[1]]]);
   // a runner leans into it and bobs; the legs stay under the hips
-  const c = Math.cos(run ? 0.36 : 0), sn = Math.sin(run ? 0.36 : 0), bob = run ? -52 * Math.abs(Math.cos(ph)) : 0;
+  const c = Math.cos(run ? 0.54 : 0), sn = Math.sin(run ? 0.54 : 0), bob = run ? -52 * Math.abs(Math.cos(ph)) : 0;
   const lean = (x, y) => [640 + c * (x - 640) - sn * (y - 770), 770 + bob + sn * (x - 640) + c * (y - 770)];
   // the one cord: stretched between both fists, its end loose on the left, its lead running off toward whoever holds the other
   const solo = () => {
@@ -431,15 +430,4 @@ export function figure(Q, o = {}) {
   if (dir < 0) Q.with((x, y) => [1280 - x, y], body); else body();
 }
 
-// flat shapes of the pull pose, for silhouettes: coat, skirt, legs, crest, back hair, arms, cape
-export const SILHOUETTE = [
-  TORSO,
-  [[556, 700], [362, 888], [114, 940, 1], [270, 978], [156, 1076, 1], [430, 1020], [560, 1046, 1], [640, 800], [724, 1030, 1], [812, 1002], [876, 1062, 1], [800, 800], [728, 700]],
-  [[514, 760], [456, 990], [418, 1180], [416, 1310, 1], [540, 1304, 1], [540, 1140], [588, 1000], [640, 830], [710, 1000], [764, 1130], [762, 1300, 1], [890, 1292, 1], [872, 1170], [842, 978], [766, 760]],
-  WAVE.map(([x, y, c]) => { const [X, Y] = big(x, y); return [X, Y, c]; }),
-  BACK.map(([x, y, c]) => { const [X, Y] = big(x, y); return [X, Y, c]; }),
-  [[500, 420], [318, 540], [300, 640], [420, 640], [520, 520]],
-  [[780, 414], [1000, 470], [1000, 580], [870, 590], [760, 510]],
-  [[598, 420], [448, 418], [120, 386, 1], [266, 458], [196, 512, 1], [446, 530], [590, 446]],
-];
 export { turn, legs, weigh, foam, blow, WAVE };

@@ -3,7 +3,7 @@ import { curve, mix } from "../painter.js";
 import { hash } from "./seal-head.js";
 
 export const INK = "#140d26";
-export const FUR = { fur: "#837e8e", dark: "#565069", light: "#b0aabb", pale: "#ddd6df" };
+export const FUR = { fur: "#a5a2b6", dark: "#76728f", light: "#b7b3c6", pale: "#efeae8" };
 export const METAL = { base: "#cfd5e8", shade: "#66679a", deep: "#2f2c55", hi: "#ffffff" };
 export const GOLD = { glow: [1.5, 0.75, 0.12], sheath: [2.3, 1.5, 0.4], core: [2.6, 2.5, 2.1] };
 
@@ -75,7 +75,9 @@ export function staff(P, hand, ang, o = {}) {
   P.fill(q([[-190, -11, 1], [270, -13, 1], [270, 13, 1], [-190, 11, 1]]), { col: "#352a63", col2: "#19123a", grad: [...f(0, -12), ...f(0, 12)], hard: 0.9, ink: INK, inkW: 2.6, rim, rimW: 4 });
   for (let i = 0; i < 9; i++) P.line([f(-150 + i * 13, -11), f(-139 + i * 13, 11)], [4, 4], "#d2573a");
   for (const u of [-188, -34, 150, 245]) P.fill(q([[u, -17, 1], [u + 20, -18, 1], [u + 20, 18, 1], [u, 17, 1]]), metal);
-  P.line(Array.from({ length: 17 }, (_, i) => f(-214 + 24 * Math.cos(i / 2.546), 24 * Math.sin(i / 2.546))), Array(2).fill(9), METAL.base);
+  const butt = Array.from({ length: 17 }, (_, i) => f(-204 + 17 * Math.cos(i / 2.546), 17 * Math.sin(i / 2.546)));
+  P.line(butt, [14, 14], INK);
+  P.line(butt, [8, 8], METAL.base);
   // the fork: two hooked tines off one socket
   for (const s of [-1, 1]) {
     const tine = q([[262, 0, 1], [288, s * 30], [318, s * 70], [372, s * 76], [440, s * 56], [516, s * 20, 1], [446, s * 30], [382, s * 40], [342, s * 30], [322, 0, 1]]);

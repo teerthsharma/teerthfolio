@@ -198,36 +198,19 @@ function debris(P, age, x, y) {
     P.fill([p(0, 1), p(1.5, 0.7), p(2.9, 1.1), p(4.6, 0.6)], { col: i % 3 ? "#4a2a2c" : K.BONE.low, ink: K.INK, inkW: 3, rim: "#ff5a40", rimW: 6, rimDir: [0, -1] });
   }
 }
-// the keeper's upper body over a grip at (x, y): shoulders, collar stones, the mane and the face that owns the arms
-function warden(P, t, x, y, o) {
-  const s = 0.8;
-  for (const m of [-1, 1]) K.headstone(P, { x: x + m * 225, y: y - 130, w: 112, h: 210, ang: m * 0.3, top: m > 0 ? "broken" : "arch", side: m, seed: m + 4, t, glow: 1.4 });
-  const torso = [[x - 140, y - 190, 1], [x - 270, y - 160], [x - 310, y - 80, 1], [x - 205, y - 46], [x - 130, y - 20], [x - 70, y + 60, 1], [x, y + 20, 1], [x + 70, y + 60, 1], [x + 130, y - 20], [x + 205, y - 46], [x + 310, y - 80, 1], [x + 270, y - 160], [x + 140, y - 190, 1], [x + 70, y - 260], [x - 70, y - 260]];
-  P.fill(torso, { col: "#2a1a22", col2: "#0d0508", grad: [x, y - 180, x, y - 20], hard: 0.7, jag: 18, ink: K.INK, inkW: 5, rim: K.RIM, rimW: 12, rimDir: [0.7, -0.7] });
-  for (const m of [-1, 1]) for (const [i, k] of [-70, -28].entries()) P.line([[x + m * 26, y + k], [x + m * (110 - i * 20), y + k - 22], [x + m * (150 - i * 30), y + k + 12]], [9, 7, 1], K.BONE.low, { clip: torso });
-  K.placed(P, x - 640 * s, y - 150 - 384 * s, s, () => K.head(P, { t, expr: o.expr, glow: 1.9, wind: o.wind }));
-  for (const m of [-1, 1]) {
-    const pad = [[x + m * 180, y - 196, 1], [x + m * 275, y - 182], [x + m * 334, y - 92, 1], [x + m * 290, y - 110], [x + m * 276, y - 80, 1], [x + m * 240, y - 128], [x + m * 188, y - 150]];
-    P.fill(pad, { col: "#5a453c", col2: "#1d1214", grad: [x + m * 220, y - 190, x + m * 270, y - 100], hard: 0.8, ink: K.INK, inkW: 4.4, rim: K.BONE.base, rimW: 6, rimDir: [0, -1] });
-  }
-}
-// one arm from its shoulder down into a gauntlet wrapped round the upright grip at (x, fy): a full elbow, a thin wrist
-function grasp(P, x, fy, m, y, kick = 0) {
-  const sh = [x + m * 250, y - 150], el = [x + m * 236, fy - 46 - kick], wr = [x + m * 34, fy + 2];
-  P.fill(K.limb([sh, el], [104, 96]), { col: "#32202a", col2: "#110709", grad: [sh[0], sh[1], el[0], el[1]], hard: 0.6, jag: 14, ink: K.INK, inkW: 5, rim: K.RIM, rimW: 9, rimDir: [m, -0.4] });
-  const fore = K.limb([el, [mix(el[0], wr[0], 0.5), mix(el[1], wr[1], 0.5) + 8], wr], [100, 70, 40]);
-  P.fill(fore, { col: "#3a252f", col2: "#160a0e", grad: [el[0], el[1] - 30, el[0], el[1] + 60], hard: 0.6, jag: 12, ink: K.INK, inkW: 5, rim: K.RIM, rimW: 9, rimDir: [m * 0.3, -1] });
-  const at = (k) => [mix(el[0], wr[0], k), mix(el[1], wr[1], k) + 8 * Math.sin(Math.PI * k)];
-  P.fill(K.limb([at(0.62), at(0.8)], [58, 52]), { col: K.BONE.base, col2: K.BONE.low, grad: [x, fy - 30, x, fy + 20], hard: 0.9, ink: K.INK, inkW: 3.4 });
-  K.placed(P, x, fy, 0.86, () => K.mitt(P, m));
-}
-
+// the plant: held high and wide of the face, one smear down, then both fists driven low on the grip
+const HIGH = { L: [[540, 246], [452, 262], [396, 172]], R: [[740, 246], [902, 222], [892, 96]], hl: ["palm", -0.3], hr: ["grip"], blade: { x: 894, y: 98, ang: Math.PI + 0.2, len: 384 } };
+const MID = { L: [[540, 246], [478, 316], [700, 238]], R: [[740, 246], [838, 300], [724, 220]], hl: ["grip"], hr: ["grip"], blade: { x: 712, y: 228, ang: Math.PI + 0.12, len: 384 } };
+const DOWN = { L: [[540, 246], [458, 392], [628, 362]], R: [[740, 246], [822, 420], [654, 408]], hl: ["grip"], hr: ["grip"], blade: { x: 640, y: 370, ang: Math.PI, len: 384 } };
 // the army in the wide: three giants, then a sparse front rank of small dead
 const GIANTS = [["angler", 858, 548, 0.62, -1, 9.3], ["kraken", 262, 600, 1.08, 1, 9.05], ["serpent", 1110, 606, 1.02, -1, 9.18]];
-const RISERS = [[88, 692, 0.6], [352, 668, 0.44], [486, 700, 0.5], [872, 690, 0.52], [1214, 716, 0.66]];
+const RISERS = [[88, 692, 0.6], [486, 700, 0.5], [1214, 716, 0.66]];
 
-// the ranks he looks out on: kind, x, foot, size, when the head goes down (front rank first)
-const ARMY = [["angler", 742, 566, 0.6, 10.6], ["kraken", 968, 578, 0.66, 10.76], ["serpent", 1214, 596, 0.72, 10.92]];
+// the ranks he looks out on: x, foot, size, when the head goes down (front rank first)
+const ARMY = [
+  [800, 506, 0.45, 10.8], [960, 500, 0.42, 10.86], [1120, 506, 0.46, 10.92], [1262, 500, 0.4, 10.98],
+  [756, 634, 0.82, 10.4], [976, 644, 0.9, 10.5], [1206, 638, 0.86, 10.6],
+];
 
 // the blade very close: tilted across the frame, the face in the polish turned to steel with the carving showing through it
 const tilted = (x, y) => { const c = Math.cos(-0.33), s = Math.sin(-0.33), dx = (x - 640) * 1.14, dy = (y - 366) * 1.06; return [640 + dx * c - dy * s, 366 + dx * s + dy * c, 1]; };
@@ -241,16 +224,20 @@ function mirrorEdge(P, t, open, flare) {
     P.fill(band, { col: "#c9cdda", col2: "#4c4a60", grad: [640, 240, 700, 510], hard: 0.55, ink: K.INK, inkW: 7 });
     const on = { clip: band };
     // the reflection, all in steel: cheek, muzzle, mane and the one eye
-    P.fill([[520, 150], [700, 190], [1000, 210], [1090, 340], [1040, 560], [560, 560], [430, 420]], { ...on, col: "#e3e6f0" });
-    P.fill([[880, 260], [1060, 300], [1030, 560], [860, 560], [960, 420]], { ...on, col: "#8d91aa" });
-    P.fill([[520, 440], [600, 408], [690, 420], [724, 470], [690, 530], [560, 530]], { ...on, col: "#f4f1ea", ink: K.INK, inkW: 5 });
-    P.fill([[600, 426], [660, 420], [672, 444], [640, 466], [608, 448]], { ...on, col: "#17101a" });
-    for (const [a, b] of [[[590, 470], [440, 452]], [[592, 488], [452, 500]]]) P.line([a, [(a[0] + b[0]) / 2, a[1] - 6], b], [0, 5, 0], "#2a2436", on);
-    P.fill([[430, 190], [1100, 190], [1090, 320, 1], [1000, 262, 1], [950, 300, 1], [880, 248], [812, 276, 1], [720, 244], [650, 296, 1], [610, 258], [520, 340, 1], [500, 270]], { ...on, col: "#1c1420" });
-    eye(P, 776, 362, 96, { open, tilt: 46, glow: 1.3 + flare, side: -1, look: [-12, 0] });
-    P.line([[636, 292], [748, 292], [908, 270]], [4, 36, 8], K.INK, on);
+    P.fill([[520, 150], [700, 190], [1000, 210], [1090, 340], [1040, 560], [560, 560], [430, 420]], { ...on, col: "#a9aebd" });
+    P.fill([[880, 260], [1060, 300], [1030, 560], [860, 560], [960, 420]], { ...on, col: "#666a80" });
+    P.fill([[522, 392], [604, 360], [694, 372], [726, 424], [692, 480], [556, 482], [506, 440]], { ...on, col: "#c6cad6", ink: K.INK, inkW: 5 });
+    P.fill([[596, 376], [660, 370], [674, 396], [640, 420], [606, 400]], { ...on, col: "#17101a" });
+    P.line([[640, 420], [640, 446], [604, 458], [580, 444]], [6, 6, 4, 0], K.INK, on);
+    for (const [a, b] of [[[584, 426], [440, 402]], [[588, 444], [446, 450]]]) P.line([a, [(a[0] + b[0]) / 2, a[1] - 6], b], [0, 5, 0], "#2a2436", on);
+    P.fill([[430, 190], [1100, 190], [1090, 320, 1], [1000, 250, 1], [950, 284, 1], [880, 236], [812, 252, 1], [720, 226], [650, 270, 1], [610, 244], [520, 330, 1], [500, 260]], { ...on, col: "#1c1420" });
+    eye(P, 790, 352, 90, { open, tilt: 40, glow: 1.3 + flare, side: -1, look: [-12, 0] });
+    P.line([[650, 300], [764, 290], [920, 236]], [8, 40, 6], K.INK, on);
+    P.line([[700, 450], [830, 466], [950, 430]], [0, 8, 0], "#5a5e74", on);
     // the carving lies over the reflection: tallies and a cross cut in the steel
     for (let g = 0; g < 3; g++) for (let i = 0; i < 5; i++) { const x = 96 + g * 120 + i * 17; P.line(i < 4 ? [[x, 330], [x - 7, 400]] : [[x - 74, 386], [x - 2, 342]], [2, 7, 2], "#2c2438", on); }
+    for (let g = 0; g < 3; g++) for (let i = 0; i < 4; i++) { const x = 846 + g * 76 + i * 14, y = 430 - g * 8; P.line([[x, y], [x - 6, y + 54]], [1, 5, 1], "#2c2438", on); P.line([[x + 4, y], [x - 2, y + 54]], [0, 1.6, 0], "#e8ecf6", on); }
+    P.line([[440, 494], [700, 488], [1100, 440]], [0, 6, 0], "#2c2438", on);
     for (const q of [[[1190, 268], [1180, 470]], [[1130, 340], [1250, 332]]]) { P.line(q, [9, 16, 9], "#2c2438", on); P.line(q, [2, 4, 2], K.BLOOD.hot, on); }
     for (const [x, w] of [[386, 36], [434, 10], [1056, 26]]) P.line([[x + 110, 214], [x, 512]], [w, w], "#ffffff", { ...on, a1: 0.45 });
     P.line([[-190, 502], [420, 516], [900, 508], [1470, 482]], [8, 12, 12, 8], "#fff4da");
@@ -320,33 +307,32 @@ function shards(P, hit, wide) {
 // the pup swallows what is left, holds, and bursts off it
 function unravel(P, t, age) {
   const x = PUP[0];
-  const chip = (cx, cy, r, th, col) => { if (r > 0.8) P.fill([0, 1.7, 3.1, 4.8].map((o, k) => [cx + Math.cos(th + o) * r * (k % 2 ? 0.6 : 1.2), cy + Math.sin(th + o) * r, 1]), { col, ink: K.INK, inkW: 2.4 }); };
-  for (let i = 0; i < 22; i++) {
-    const born = hash(i + 4) * 0.16, life = age - born;
-    if (life < 0 || life > 0.3) continue;
-    const u = life / 0.3, sx = x + (hash(i + 8) - 0.45) * 250, sy = mix(260, 520, hash(i + 2)) - 250 * u * (0.6 + hash(i)), sw = 34 * Math.sin(u * 7 + i);
-    P.line([[sx, sy + 90 * (1 - u)], [sx + sw, sy + 44], [sx - sw * 0.5, sy]], [0, 17 * (1 - u), 0], i % 3 ? K.INK : "#c4101c");
+  // the stones break and fall inward, into the cloud
+  for (const [side, px, py] of [[-1, x - 70, 360], [1, x + 74, 364]]) for (let i = 0; i < 6; i++) {
+    const an = hash(i + side * 9 + 20) * 6.283, k = smooth(0.04, 0.26, age), r = (9 + 14 * hash(i + 90)) * (1 - k * 0.6);
+    const cx = mix(px + Math.cos(an) * 46, x, k), cy = mix(py + Math.sin(an) * 60, 470, k), th = i + age * 12 * side;
+    if (age < 0.3) P.fill([0, 1.7, 3.1, 4.8].map((o, j) => [cx + Math.cos(th + o) * r * (j % 2 ? 0.6 : 1.2), cy + Math.sin(th + o) * r, 1]), { col: i % 3 ? K.BONE.base : K.BONE.dark, ink: "#3a2230", inkW: 2.4 });
   }
-  for (const [side, px, py] of [[-1, x - 122, 372], [1, x + 128, 376]]) { // wide of the face
-    if (age < 0.08) K.headstone(P, { x: px + side * 260 * age, y: py - 80 * age, w: 62, h: 132, ang: side * (0.3 + 2 * age), side, top: side > 0 ? "broken" : "arch", seed: 5 + side, t, glow: 1.4 });
-    else for (let i = 0; i < 5; i++) { const h = age - 0.08, an = hash(i + side * 9 + 20) * 6.283, v = 190 + 240 * hash(i + 7); chip(px + side * 40 + Math.cos(an) * v * h, py - 70 + Math.sin(an) * v * h + 260 * h * h, (7 + 15 * hash(i + 90)) * (1 - smooth(0.14, 0.36, h)), i + h * 12, i % 3 ? K.BONE.base : K.BONE.dark); }
-  }
-  for (let i = 0; i < 9; i++) { // the slab, from where it was held
-    const u = hash(i + 33), [bx, by] = K.bladeAt(x, FEET - 178, 3.14, 185, u), h = age - 0.04 * u;
-    chip(bx + (hash(i + 61) - 0.5) * 300 * Math.max(0, h), by - 120 * Math.max(0, h) + 500 * Math.max(0, h) ** 2, (7 + 13 * hash(i + 90)) * (1 - smooth(0.2, 0.42, age)), i + Math.max(0, h) * 9, i % 4 ? K.BONE.base : K.BONE.dark);
-  }
-  // one cloud: every ball inked first, then filled again so the inner lines vanish; after the hold the balls fly apart
-  const grow = outBack(ramp(0, 0.17, age)), gone = ramp(0.4, 0.62, age), fly = outCubic(gone);
-  if (grow > 0 && gone < 1) {
-    const balls = Array.from({ length: 11 }, (_, i) => {
-      const core = i === 10, an = (i / 10) * 6.283 + 0.5 * (hash(i + 2) - 0.5), d = core ? 0 : 56 + 26 * hash(i + 31);
-      const far = core ? 0 : (110 + 130 * hash(i + 41)) * fly, r = (core ? (gone > 0 ? 0 : 92) : (32 + 34 * hash(i + 17)) * (1 - gone) ** 0.8) * grow;
-      return [x + Math.cos(an) * (d * grow + far), 540 + Math.sin(an) * (d * grow + far) * 0.85, r, an, core ? 0 : fly];
-    });
+  // one cloud in the dock's own pinks: it stands as tall as he did for three frames, sinks to the pup, and bursts
+  const grow = outBack(ramp(-0.03, 0.08, age)), sink = smooth(0.17, 0.34, age), gone = ramp(0.42, 0.62, age), fly = outCubic(gone);
+  if (grow > 0 && gone < 0.75) {
+    const mane = [[150, 232], [228, 262], [215, 320], [130, 372], [118, 452], [105, 525], [70, 590]].map(([px, py], i) => [x + mix(px, 22 * (i - 3), sink) + 190 * fly, mix(py, 540, sink), mix(66, 30, sink) * grow * (1 - gone * 0.6), 0.1 * i, fly]);
+    const balls = Array.from({ length: 15 }, (_, i) => {
+      const u = (i % 5) / 4, col = Math.floor(i / 5) - 1, wide = 40 + 70 * u; // five rows of three, narrow at the crown
+      const tx = col * wide + 24 * (hash(i + 2) - 0.5), ty = mix(245, 590, u) + 24 * (hash(i + 31) - 0.5);
+      const sx = col * 46 + 24 * (hash(i + 2) - 0.5), sy = 540 + (u - 0.5) * 110, an = Math.atan2(sy - 540, sx || 1) + (hash(i + 7) - 0.5);
+      const bx = mix(tx, sx, sink), by = mix(ty, sy, sink), r = mix(mix(62, 88, u), 36 + 24 * hash(i + 17), sink) * grow * (1 - gone * 0.6);
+      return [x + bx + Math.cos(an) * 190 * fly, by + Math.sin(an) * 130 * fly, r, an, fly];
+    }).concat(mane);
     // scalloped, and drawn out along its flight once it bursts
     const ball = ([cx, cy, r, an, f], k) => Array.from({ length: 16 }, (_, n) => { const a = (n / 16) * 6.283, R = r * k * (n % 2 ? 0.86 : 1.08), u = Math.cos(a) * R * (1 + 0.5 * f), v = Math.sin(a) * R * (1 - 0.18 * f); return [cx + u * Math.cos(an) - v * Math.sin(an), cy + u * Math.sin(an) + v * Math.cos(an), n % 2]; });
-    for (const b of balls) if (b[2] > 2) P.fill(ball(b, 1), { col: K.INK, ink: K.INK, inkW: 6, wob: 3 });
-    for (const b of balls) if (b[2] > 2) P.fill(ball(b, 0.98), { col: "#fbf2e6", col2: "#c7b4bc", grad: [b[0], b[1] - b[2] * 0.2, b[0], b[1] + b[2] * 0.7], hard: 0.9, jag: 8, wob: 3 });
+    const a1 = 1 - smooth(0.45, 0.75, gone);
+    for (const b of balls) if (b[2] > 18) P.fill(ball(b, 1), { col: "#4a2a3c", ink: "#4a2a3c", inkW: 5, wob: 3, a1 });
+    for (const b of balls) if (b[2] > 18) {
+      const q = ball(b, 0.98), [cx, cy, r] = b;
+      P.fill(q, { col: "#fbeae6", wob: 3, a1 });
+      P.fill(Array.from({ length: 12 }, (_, n) => [cx + r * (0.3 + 0.9 * Math.cos((n / 12) * 6.283)), cy + r * (0.55 + 0.7 * Math.sin((n / 12) * 6.283))]), { clip: q, col: "#dba9b8", wob: 3, a1 });
+    }
   }
   burst(P, age - 0.4, x, PUP[1], 26, 320, K.BONE.lit, 55);
 }
@@ -377,14 +363,18 @@ const SHOTS = [
       // the head climbs, the flippers stay low and spread into the skirts of a coat
       const tall = (px, py) => [x + (px - x) * (py > 562 ? 1 + 0.75 * stretch : 1 - 0.1 * stretch), y + (py - y) * (py > 562 ? 1 + 0.5 * stretch : 1 + 1.75 * stretch) - (py > 562 ? 0 : 57.5 * stretch)];
       let eyes = [[637, 541], [682, 541]].map(([ex, ey]) => tall(ex, ey)), size = 9 + 3 * stretch;
-      if (d < 1.75) {
+      if (d > 1.62 && d < 1.7) { // in between: still narrow as the pup, mane hauled out, the base splitting into hems
+        const s = 0.52;
+        P.with((px, py) => [x + (px - x) * 0.68, y + (py - y) * 1.04], () => shadow(P, () => K.figure(P, { t: d, x, y, s, pose: "stand", wind: 3.4, sweep: -0.2, collar: 0.55 })));
+        eyes = [579, 701].map((px) => { const [ex, ey] = K.onFigure({ x, y, s }, px, 77); return [x + (ex - x) * 0.68, y + (ey - y) * 1.04]; });
+      } else if (d < 1.75) {
         const k = d < 1.57 ? 0 : d < 1.65 ? 0.55 : 1;
         if (k) sprout(P, k);
         P.with(tall, () => P.fill(PUPSHAPE, { col: "#0a0306", a1: smooth(1.15, 1.3, t), rim: "#ff2430", rimW: 7, rimDir: [0, -1], wob: 3 + 6 * stretch }));
       } else {
         const s = mix(0.55, 0.66, outBack(smooth(1.75, 2.08, d)));
         shadow(P, () => K.figure(P, { t: d, x, y, s, pose: "stand", wind: 2.4 }));
-        eyes = [590, 690].map((px) => K.onFigure({ x, y, s }, px, 94));
+        eyes = [579, 701].map((px) => K.onFigure({ x, y, s }, px, 77));
         size = 19 * s;
       }
       const o = outBack(ramp(1.3, 1.46, t));
@@ -404,7 +394,7 @@ const SHOTS = [
         P.fill([[-80, -80, 1], [1360, -80, 1], [1360, 800, 1], [-80, 800, 1]], { col: bone ? "#f4e6cc" : "#080204" });
         for (let i = 0; i < 22; i++) { const an = (i / 22) * 6.283 + 0.2 * hash(i), c = Math.cos(an), n = Math.sin(an), R = 330 + 140 * hash(i + 5); P.line([[640 + c * R, 360 + n * R], [640 + c * 1000, 360 + n * 1000]], [0, 16 + 26 * hash(i + 2)], bone ? "#080204" : "#c20d1c"); }
         shadow(P, () => K.figure(P, { t: d, x: 640, y: 760, s: 1.04, pose: "stand", wind: 2.4 }), bone ? "#080204" : "#c20d1c", bone ? "#c20d1c" : "#f4e6cc");
-        for (const px of [588, 692]) { const [ex, ey] = K.onFigure({ x: 640, y: 760, s: 1.04 }, px, 94); P.fill([[ex - 24, ey - 4, 1], [ex, ey - 8], [ex + 24, ey - 4, 1], [ex, ey + 7]], { col: bone ? "#f4e6cc" : "#080204", wob: 0 }); }
+        for (const px of [579, 701]) { const [ex, ey] = K.onFigure({ x: 640, y: 760, s: 1.04 }, px, 77); P.fill([[ex - 24, ey - 4, 1], [ex, ey - 8], [ex + 24, ey - 4, 1], [ex, ey + 7]], { col: bone ? "#f4e6cc" : "#080204", wob: 0 }); }
       });
       return { bloom: 0, grain: 0.06, vig: 0 };
     }
@@ -422,11 +412,19 @@ const SHOTS = [
   // the eyes, very close: shut, then open
   [2.75, (F, t) => {
     const a = t - 2.75, d = twos(t), open = d < 3.0 ? 0 : d < 3.08 ? 0.5 : 1; // shut, half, open: two drawings
-    const cam = { x: 640, y: 262 - 8 * a, zoom: mix(3.5, 3.9, a / 1.1), roll: 0.09 };
+    const cam = { x: 640 + 14 * a, y: 270 - 22 * a, zoom: mix(3.15, 4.3, a / 1.1), roll: mix(0.11, 0.05, a / 1.1) };
     halo(F, t, [640, 200], { ...cam, zoom: 1.6 });
-    F.cels((P) => K.head(P, { t: d, expr: "power", open: Math.max(0.04, open * 0.8), glow: 1.15 + 0.75 * smooth(3.05, 3.3, t), wind: 1.4 }), cam);
+    F.cels((P) => {
+      K.head(P, { t: d, expr: "power", open: Math.max(0.04, open * 0.8), glow: 1.15 + 0.75 * smooth(3.05, 3.3, t), wind: 1.4, pupil: mix(1.6, 0.72, smooth(3.1, 3.4, d)), shine: t < 3.5 ? mix(520, 80, ramp(2.75, 3.5, d)) : null });
+      for (let i = 0; i < 6; i++) { // loose strands blown across the brow and the far cheek
+        const w = (j) => 11 * Math.sin(d * 8 - j * 1.8 + i * 2);
+        const q = i < 4 ? [[900, 120 + 14 * i], [800, 160 + 17 * i + w(1)], [710, 150 + 13 * i + w(2)], [600 - 34 * i, 176 + 6 * i + w(3)]]
+          : [[900, 150 + 40 * i], [820, 120 + 40 * i + w(1)], [790, 160 + 40 * i + w(2)], [745 - 6 * i, 150 + 38 * i + w(3)]];
+        P.line(q.map(([px, py]) => [px, py + 30]), [10 - i, 6, 3, 0], i % 2 ? "#3a1c24" : "#0e0709", { z: 40 });
+      }
+    }, cam);
     embers(F, t, 0.5);
-    return { bars: 0.13, bloom: 0.75, fade: 0.55 * (1 - smooth(2.75, 3.05, t)) };
+    return { bars: 0.13, bloom: 0.75, fade: 0.25 * (1 - smooth(2.75, 2.95, t)) };
   }],
   // the keeper on its world, seen from the ground; the gaze climbs from the boots
   [3.85, (F, t) => {
@@ -434,7 +432,7 @@ const SHOTS = [
     night(F, t, 0, [930, 210, 170, 0], { x: 640, y: mix(440, 360, u), zoom: mix(1.2, 1, u) });
     F.cels((P) => {
       yard(P, t, { y: 610, lit: () => 0.25, seed: 2 });
-      P.with(lowAngle(0.24), () => K.figure(P, { t: d, x: 700, y: 668, s: 0.9, pose: "carry", expr: "power", glow: 1.55, wind: 1.5 }));
+      P.with(lowAngle(0.24), () => K.figure(P, { t: d, x: 700, y: 668, s: 0.9, pose: "rest", expr: "power", glow: 1.55, wind: 1.5 }));
       ground(P, 674, 8);
       foreStones(P, t, 0.8);
     }, cam);
@@ -448,7 +446,7 @@ const SHOTS = [
     eyeSky(F, t, 872, 250, 168, 0.08 + 0.92 * open, { x: mix(560, 640, u), y: mix(330, 360, u), zoom: mix(1.9, 1.03, u) + 0.03 * a }, -smooth(7.15, 7.4, t));
     F.cels((P) => {
       D.planet(P, { x: 420, y: 522, r: 196, t, lit: 0.2, rot: a * 0.05, light: [0.75, -0.65] });
-      K.figure(P, { t: twos(t), x: 420, y: 328, s: 0.17, pose: "carry", glow: 1.7, wind: 1.6 });
+      K.figure(P, { t: twos(t), x: 420, y: 328, s: 0.17, pose: "rest", glow: 1.7, wind: 1.6 });
       for (let i = 0; i < 22; i++) { const h = hash(i + 4), an = h * 6.283 + t * (0.12 + 0.1 * hash(i + 9)), R = 250 + 110 * hash(i + 2), x = 420 + R * Math.cos(an), y = 522 + R * 0.34 * Math.sin(an), r = 3 + 8 * hash(i + 6); if (y > 470 || Math.abs(x - 420) > 195) P.fill([[x - r, y, 1], [x - r * 0.2, y - r * 1.1, 1], [x + r, y - r * 0.2, 1], [x + r * 0.3, y + r, 1]], { col: "#2a1518", ink: K.INK, inkW: 2, rim: "#ff5040", rimW: 3, rimDir: [0.7, -0.7] }); }
     }, cam);
     embers(F, t, 0.6);
@@ -456,42 +454,34 @@ const SHOTS = [
   }],
   // both hands: the blade hangs clear of the ground, then drops into the world
   [7.55, (F, t) => {
-    const a = t - 7.55, hit = t - 8.0, d = twos(t, 24);
-    const fall = d < 7.875 ? 0 : d < 7.94 ? 0.42 : d < 8.0 ? 0.8 : 1; // hold, two drawings of the drop, the landing
-    const x = 660, hold = 190 - 14 * outCubic(a / 0.25), y = mix(hold, 340, fall) + (fall > 0 ? 0 : 3 * Math.sin(t * 9));
-    const recoil = hit > 0 ? 34 * Math.exp(-hit * 8) * Math.cos(hit * 28) : 0, kick = hit > 0 ? 80 * Math.exp(-hit * 4) * Math.abs(Math.sin(hit * 16)) : 0;
-    const cam = { x: 640, y: mix(218, 350, fall) + (hit > 0 ? 10 * Math.exp(-hit * 8) : 0), zoom: mix(0.84, 0.94, fall) + 0.015 * a, roll: -0.1 };
+    const a = t - 7.55, hit = t - 8.0, d = twos(t, 24), step = d < 7.93 ? 0 : d < 7.99 ? 1 : 2, pose = [HIGH, MID, DOWN][step];
+    const recoil = hit > 0 ? 22 * Math.exp(-hit * 8) * Math.cos(hit * 28) : 0;
+    const x = 660, y = 668, s = 0.8, fig = { t: d, x, y: y + recoil + (step ? 0 : -6 * outCubic(a / 0.35)), s, pose, expr: step === 2 ? "shout" : "power", glow: 1.9, bowed: step === 2 ? 0.8 : 0, sweep: step === 2 ? 0.1 + 0.36 * Math.exp(-hit * 3) : -0.14 * step - 0.1, wind: hit > 0 ? 1.4 + 3 * Math.exp(-hit * 5) : 1.2 };
+    const cam = { x: 640, y: (step ? 366 : 340) + (hit > 0 ? 10 * Math.exp(-hit * 8) : 0), zoom: (step ? 0.98 : 0.93) + 0.02 * a, roll: -0.06 };
+    // the broken earth that takes the buried point
+    const mound = (P) => P.fill([[x - 150, 712, 1], [x - 96, 678, 1], [x - 58, 690, 1], [x - 22, 666, 1], [x + 20, 682, 1], [x + 62, 668, 1], [x + 98, 694, 1], [x + 156, 712, 1], [x + 40, 744], [x - 60, 742]], { col: "#14070a", col2: "#050102", grad: [x, 670, x, 730], ink: K.INK, inkW: 4, rim: "#ff4030", rimW: 7, rimDir: [0, -1] });
     night(F, t, 1, [640, 360, 0, 0], { ...cam, zoom: 1.05 });
     F.cels((P) => {
       yard(P, t, { y: 560, lit: () => smooth(0, 0.25, hit), horrors: false, seed: 6 });
-      warden(P, t, x, y + recoil, { expr: hit > 0 ? "shout" : "power", wind: hit > 0 ? 1.4 + 3 * Math.exp(-hit * 5) : 1.2 });
-      if (fall > 0 && fall < 1) for (let i = -4; i <= 4; i++) P.line([[x + i * 17, hold - 110], [x + i * 18, mix(hold, y, 0.6) + 60], [x + i * 11, y + 290]], [0, 16 - 3 * Math.abs(i), 0], i % 2 ? K.BONE.lit : "#fff6e6", { a1: 0.9 });
-      K.blade(P, { x, y, ang: Math.PI + (hit > 0 ? 0.04 * Math.sin(hit * 70) * Math.exp(-hit * 6) : 0), len: 300, haft: 90, t, glow: 1 + (hit > 0 ? 1.2 : 0) });
-      grasp(P, x, y - 8 + recoil * 0.25, 1, y + recoil, kick);
-      grasp(P, x, y - 60 + recoil * 0.25, -1, y + recoil, kick);
-      ground(P, 600, 11);
+      ground(P, 640, 11);
       if (hit > 0) {
         const g = 0.35 + 0.65 * outCubic(ramp(0.04, 0.46, d - 8.0));
         // the struck ground lights up, and black cracks run out through it
-        P.fill(Array.from({ length: 18 }, (_, i) => [x + Math.cos((i / 18) * 6.283) * 640 * g * (0.8 + 0.3 * hash(i + 5)), 648 + Math.sin((i / 18) * 6.283) * 66 * g]), { col: "#b3121c", col2: "#ff6a3a", grad: [x + 330, 650, x, 650], soft: 16, a1: 0.95 });
+        P.fill(Array.from({ length: 18 }, (_, i) => [x + Math.cos((i / 18) * 6.283) * 640 * g * (0.8 + 0.3 * hash(i + 5)), 690 + Math.sin((i / 18) * 6.283) * 56 * g]), { col: "#b3121c", col2: "#ff6a3a", grad: [x + 330, 690, x, 690], soft: 16, a1: 0.95 });
         for (let i = 0; i < 9; i++) {
-          const an = -0.12 + (i / 8) * 3.38, L = (300 + 420 * hash(i + 33)) * g, q = [[x, 606, 1]];
-          for (let k = 1; k <= 4; k++) q.push([x + (Math.cos(an) * L * k) / 4 + 50 * (hash(i * 7 + k) - 0.5), 608 + Math.max(-8, (Math.sin(an) * L * k) / 14) + 26 * (hash(i * 9 + k) - 0.5), 1]);
+          const an = -0.12 + (i / 8) * 3.38, L = (300 + 420 * hash(i + 33)) * g, q = [[x, 682, 1]];
+          for (let k = 1; k <= 4; k++) q.push([x + (Math.cos(an) * L * k) / 4 + 50 * (hash(i * 7 + k) - 0.5), 684 + Math.max(-8, (Math.sin(an) * L * k) / 14) + 26 * (hash(i * 9 + k) - 0.5), 1]);
           P.line(q, [40, 26, 16, 8, 0], K.INK);
           P.line(q, [8, 5, 3, 1, 0], K.BLOOD.hot);
         }
-        debris(P, hit, x, 606);
-        burst(P, hit, x, 604, 30, 700, "#1c0b0f", 13);
       }
+      K.figure(P, fig);
+      if (step === 1) smear(P, HIGH.blade, DOWN.blade, x, y, s);
+      if (step === 2) { mound(P); debris(P, hit, x, 682); burst(P, hit, x, 680, 30, 700, "#1c0b0f", 13); }
     }, cam);
     embers(F, t, hit > 0 ? 1.6 : 0.7);
     if (hit >= 0.035 && hit < 0.12) {
-      twoTone(F, hit < 0.075, cam, (P) => {
-        warden(P, t, x, y + recoil, { expr: "shout", wind: 3 });
-        K.blade(P, { x, y, ang: Math.PI, len: 300, haft: 90, t });
-        grasp(P, x, y - 8, 1, y + recoil); grasp(P, x, y - 60, -1, y + recoil);
-        P.fill([[x - 420, 604, 1], [x, 588], [x + 420, 604, 1], [x, 640]], { col: "#000000" });
-      }, [-52, 52].map((dx) => [x + dx, y + recoil - 265, 24]));
+      twoTone(F, hit < 0.075, cam, (P) => { K.figure(P, { ...fig, wind: 3 }); mound(P); }, [-61, 61].map((dx) => [x + dx * s, fig.y - 599 * s, 20]));
       return { bloom: 0, grain: 0.06, vig: 0, bars: 0.045 };
     }
     return { bars: 0.045, flash: hit >= 0 && hit < 0.035 ? 1 : 0, flashC: [1, 0.85, 0.75], zoomBlur: hit > 0 ? 0.1 * Math.exp(-hit * 8) : 0, zoomAt: [0.5, 0.7] };
@@ -518,7 +508,14 @@ const SHOTS = [
       // the giants heave out of the graves: unmatched in size, depth and time
       for (const [kind, x, y, s, face, at] of GIANTS) {
         P.fill(Array.from({ length: 16 }, (_, i) => [x + Math.cos((i / 16) * 6.283) * 170 * s, y - 180 * s + Math.sin((i / 16) * 6.283) * 190 * s]), { col: "#b0101a", a1: 0.75 * ramp(at, at + 0.4, d), soft: 80 * s, wob: 0 });
-        D.beast(P, { kind, x, y, s, face, rise: outCubic(ramp(at, at + 0.62, d)), t: d });
+        const up = outCubic(ramp(at, at + 0.62, d)), tip = -face * 0.3 * (1 - outBack(ramp(at + 0.15, at + 0.75, d))), c = Math.cos(tip), n = Math.sin(tip);
+        P.with((px, py) => [x + (px - x) * c - (py - y) * n, y + (px - x) * n + (py - y) * c], () => D.beast(P, { kind, x, y, s, face, rise: up, t: d }));
+        for (let i = 0; i < 9; i++) { // rubble off its flanks
+          const age = t - at - 0.1 - 0.5 * hash(i + x), r = (3 + 7 * hash(i + 3)) * s;
+          if (age < 0 || age > 0.5) continue;
+          const rx = x + (i % 2 ? 1 : -1) * (100 + 60 * hash(i + y)) * s, ry = y - (40 + 130 * hash(i + 8)) * s * up + 620 * age * age;
+          P.fill([[rx - r, ry, 1], [rx, ry - r * 1.2, 1], [rx + r, ry + 2, 1], [rx - 2, ry + r, 1]], { col: "#4a2a2c", ink: K.INK, inkW: 2.4, rim: "#ff5040", rimW: 3, rimDir: [0, -1] });
+        }
       }
       for (const [i, [x, y, s]] of RISERS.entries()) D.shade(P, { x, y, s, seed: i * 3 + 1, rise: outCubic(ramp(9.25 + 0.05 * i, 9.65 + 0.05 * i, d)), face: x < 640 ? 1 : -1, ang: 0.16 * (hash(i + 8) - 0.5), t: d });
       K.figure(P, { t: d, x: 640, y: 612, s: 0.52, pose: "plant", expr: "power", glow: 1.9, wind: 1.8 });
@@ -531,12 +528,12 @@ const SHOTS = [
     const a = t - 10.2, d = twos(t), cam = { x: 640 + 26 * a, y: 360 - 6 * a, zoom: 1.04 + 0.03 * a, roll: -0.04 };
     eyeSky(F, t, 930, 150, 112, 1, { ...cam, zoom: 1.02 }, -0.8, 0.8);
     F.cels((P) => {
-      // the pale cloud bank the lowered heads are read against
-      const bank = Array.from({ length: 30 }, (_, i) => { const u = i / 29; return [-120 + 1560 * u, 356 + 30 * Math.sin(u * 19) * hash(i + 3) + 26 * hash(i + 11), i % 3 === 0 ? 1 : 0]; });
-      P.fill([...bank, [1440, 640, 1], [-120, 640, 1]], { col: "#f3dcae", col2: "#c2141c", grad: [640, 470, 640, 580], hard: 0.55, jag: 34, ink: "#3a0509", inkW: 3, tex: 0.4 });
-      ridge(P, 548, 26, "#5c0c14", 39, "#c02830");
-      for (const [kind, x, y, s, at] of ARMY) D.beast(P, { kind, x, y, s, face: -1, rise: 0.8 + 0.2 * outCubic(ramp(10.2, 10.55, d)), bow: inCubic(ramp(at - 0.1, at + 0.2, d)), t: d });
-      ridge(P, 628, 30, "#2a060c", 47, "#a01c26");
+      // a painted horizon: blood ground under a thin rim of bone, for the black bodies to be read against
+      const land = Array.from({ length: 17 }, (_, i) => [-120 + 97.5 * i, 392 - 10 * Math.sin(i * 0.9) - 8 * hash(i + 11), 0]);
+      P.fill([...land, [1440, 900, 1], [-120, 900, 1]], { col: "#a3141f", col2: "#2a050b", grad: [640, 420, 640, 700], hard: 0.6, ink: K.INK, inkW: 4 });
+      P.line(land, land.map(() => 3.4), "#f4e2c0");
+      for (const [i, [x, y, s, at]] of ARMY.entries()) D.bower(P, { x, y, s, kind: i + 1, seed: i, bow: smooth(at, at + 0.32, d), t: d });
+      ridge(P, 686, 24, "#2a060c", 47, "#a01c26");
     }, cam);
     F.cels((P) => P.with((x, y) => [262 + (x - 640) * 1.04, 118 + (y - 100) * 1.04, 1.04], () => backView(P, { t: d, wind: 1.3 })), { x: 640 + 8 * a, y: 360, zoom: 1 + 0.015 * a, roll: -0.02 });
     embers(F, t, 1.1);
@@ -548,8 +545,8 @@ const SHOTS = [
     night(F, t, 2, [640, 250, 250, 0], cam);
     // each effort leaves in turn: the body shrinks to nothing as one stroke of it is drawn into the slab
     const host = Array.from({ length: 8 }, (_, i) => {
-      const side = i % 2 ? 1 : -1, n = Math.floor(i / 2), start = 11.8 + 0.1 * i;
-      const x = 640 + side * (250 + 115 * n + 40 * hash(i)), y = 690 - 56 * (n % 2) + 18 * n, s = 1.2 - 0.1 * n, p = ramp(start, start + 0.62, t);
+      const side = i % 2 ? 1 : -1, n = Math.floor(i / 2), start = 11.8 + 0.07 * i;
+      const x = 640 + side * (250 + 115 * n + 40 * hash(i)), y = 690 - 56 * (n % 2) + 18 * n, s = 1.2 - 0.1 * n, p = ramp(start, start + 0.6, t);
       const left = 1 - 0.9 * smooth(0.08, 0.7, p);
       return { x, y, s, left, seed: i, side, k: p, to: [640 + side * 14, 468 - 76 * n + 22 * side] };
     });
@@ -560,11 +557,13 @@ const SHOTS = [
         if (h.k < 0.72) D.shade(P, { x: h.x, y: h.y, s: h.s * h.left, seed: h.seed, bow: 0.5 * (1 - smooth(0, 0.3, a - 0.03 * h.seed)), face: -h.side, t: d, mound: false });
         D.ribbon(P, { from: [h.x, h.y - 205 * h.s * h.left], w: 128 * h.s * (1 - 0.3 * h.k), k: h.k, seed: h.seed, t, pour: h.to });
       }
-      const form = 0.66 + 0.34 * (got / 8), gulp = host.reduce((v, h) => Math.max(v, h.k > 0.45 && h.k < 0.75 ? 1 - Math.abs(h.k - 0.6) / 0.15 : 0), 0);
-      K.blade(P, { x: 640, y: 560, ang: 0, len: 470, form, t, glow: 1 + 1.6 * k + 0.8 * gulp, specks: false });
+      const full = outBack(ramp(12.84, 13.02, t)), form = 0.66 + 0.34 * (got / 8), gulp = host.reduce((v, h) => Math.max(v, h.k > 0.45 && h.k < 0.75 ? 1 - Math.abs(h.k - 0.6) / 0.15 : 0), 0);
+      K.blade(P, { x: 640, y: 560, ang: 0, len: 470 + 70 * full, form, t, glow: 1 + 1.6 * k + 0.8 * gulp + 2.4 * full, specks: false });
+      // the last one home: every carving flares and the stone grows
+      if (full > 0) for (const [dx, w] of [[-10, 17], [34, 6], [-46, 6]]) P.line([[640 + dx, 500], [640 + dx, 260], [640 + dx, 40]], [0, w * full, 0], [2.6, 0.7, 0.4], { add: 1, soft: w, a1: 0.8 });
       // one red tally lights on the stone for every effort it takes in
       for (let i = 0; i < Math.round(got); i++) {
-        const yy = 470 - i * 36 * form, w = 34 * form;
+        const yy = 470 - i * 36 * form * (1 + 0.15 * full), w = 34 * form * (1 + 0.3 * full);
         P.line([[640 - w, yy + 7], [640, yy], [640 + w, yy - 7]], [4, 13, 4], "#c4101c", { add: 1, soft: 9 });
         P.line([[640 - w, yy + 7], [640, yy], [640 + w, yy - 7]], [2, 7, 2], K.BLOOD.hot);
       }
@@ -573,14 +572,14 @@ const SHOTS = [
       P.fill(arm, { col: "#32202a", col2: "#110709", grad: [700, 600, 880, 800], hard: 0.6, jag: 16, ink: K.INK, inkW: 5, rim: K.RIM, rimW: 14, rimDir: [0.6, -0.8] });
       P.fill(K.limb([[752, 640], [712, 612]], [132, 112]), { col: K.BONE.base, col2: K.BONE.low, grad: [700, 590, 760, 660], hard: 0.9, ink: K.INK, inkW: 4 });
       K.placed(P, 640, 588, 1.75, () => K.mitt(P, 1));
-      if (a > 0.9) burst(P, a - 0.9, 640, 180, 26, 420, "#ff6a50", 90);
+      if (t > 12.86) burst(P, t - 12.86, 640, 160, 26, 460, "#ff6a50", 90);
     }, cam);
     embers(F, t, 1.2 + k);
     return { bloom: 0.9 + 0.5 * k, zoomBlur: 0.07 * inCubic(k), zoomAt: [0.5, 0.72] };
   }],
   // everything is in it: the edge of the blade, and one eye caught in the polish, narrowing
   [13.15, (F, t) => {
-    const a = t - 13.15, d = twos(t), flare = ramp(13.49, 13.55, d), open = flare > 0 ? 1 : mix(0.86, 0.42, smooth(13.2, 13.42, d));
+    const a = t - 13.15, d = twos(t), flare = ramp(13.49, 13.55, d), open = flare > 0 ? 1.1 : mix(1, 0.78, smooth(13.2, 13.42, d));
     const cam = { x: 640 + 26 * a, y: 360, zoom: 1.04 + 0.12 * a + 0.06 * flare, roll: -0.09 };
     halo(F, t, [330, 150], { ...cam, zoom: 1.5 }, 1.5);
     F.cels((P) => mirrorEdge(P, t, open, flare), cam);
@@ -590,8 +589,8 @@ const SHOTS = [
   // one cut, and the world behind the world
   [13.65, (F, t) => {
     const hit = t - 13.9, d = twos(t, 24);
-    const wide = 16 * smooth(0, 0.05, hit) + 92 * smooth(0.06, 0.33, hit) + 34 * smooth(0.33, 0.7, hit) + 900 * inCubic(ramp(0.66, 1.3, hit));
-    const part = hit > 0 ? Math.min(70, wide * 0.42) : 0;
+    const wide = 16 * smooth(0, 0.05, hit) + 92 * smooth(0.06, 0.33, hit) + 34 * smooth(0.33, 0.7, hit) + 950 * ramp(0.36, 1.1, hit) ** 2;
+    const part = hit > 0 ? wide * 0.7 : 0;
     const back = hit < 0 ? smooth(13.66, 13.76, t) : 0; // the camera gives the raised slab room, then snaps in on the cut
     const cam = { x: 640 + 90 * back, y: mix(340, 244, back), zoom: mix(1.1, 0.8, back) + (hit < 0 ? 0 : -0.08 * (1 - outCubic(hit / 0.3))) + 0.04 * smooth(0.3, 1.3, hit), roll: 0.08 * (1 - smooth(0.6, 1.3, hit)) };
     const apart = (x, y) => { const s = Math.sign((x - 640) * 0.333 + (y - 380) * 0.943); return [x + 0.333 * s * part, y + 0.943 * s * part]; };
@@ -615,7 +614,7 @@ const SHOTS = [
         const pose = { ...K.POSES.cut, blade: { ...K.POSES.cut.blade, ang: K.POSES.cut.blade.ang + over, y: K.POSES.cut.blade.y + 40 * over * -1 } };
         aura(P, t, x, y, land);
         if (hit < 0.09) smear(P, SWING[4].blade, pose.blade, x, y, 0.85);
-        P.with(lowAngle(0.18 * (1 - land)), () => K.figure(P, { t: d, x, y, s: mix(0.85, 0.66, land), pose, expr: "shout", glow: 1.9, wind: 2.4 - land + 2.4 * Math.exp(-hit * 5) }));
+        P.with(lowAngle(0.18 * (1 - land)), () => K.figure(P, { t: d, x, y, s: mix(0.85, 0.66, land), pose, expr: hit > 0.62 ? "power" : "shout", glow: 1.9, wind: 2.4 - land + 2.4 * Math.exp(-hit * 5) }));
         if (hit < 0.9) ground(P, 694 + 260 * smooth(0.45, 0.85, hit), 27);
       }
     }, cam);
@@ -623,7 +622,7 @@ const SHOTS = [
     embers(F, t, 1 - smooth(0.8, 1.3, hit));
     if (hit >= 0.035 && hit < 0.12) {
       const bone = hit < 0.075, x = 870 + 30 * (1 - outCubic(hit / 0.2));
-      twoTone(F, bone, cam, (P) => K.figure(P, { t: d, x, y: 690, s: 0.85, pose: "cut", wind: 3.4 }), [-52, 52].map((dx) => [x + dx * 0.85, 690 - 608 * 0.85, 20]));
+      twoTone(F, bone, cam, (P) => K.figure(P, { t: d, x, y: 690, s: 0.85, pose: "cut", wind: 3.4 }), [-61, 61].map((dx) => [x + dx * 0.85, 690 - 623 * 0.85, 20]));
       F.cels((P) => {
         const c = Math.cos(-0.34), n = Math.sin(-0.34), line = [-900, 0, 900].map((u) => [640 + c * u, 380 + n * u]);
         P.line(line, [0, 44, 0], bone ? "#080204" : "#f4e6cc", { wob: 0 });
@@ -631,26 +630,30 @@ const SHOTS = [
       }, cam);
       return { bloom: 0, grain: 0.06, vig: 0, bars: 0.07 };
     }
-    return { bars: 0.07 * (1 - smooth(0.8, 1.3, hit)), flash: hit >= 0 && hit < 0.035 ? 1 : 0, flashC: [1, 0.9, 0.82], bloom: 1.0, vig: 0.45 * (1 - smooth(0.9, 1.3, hit)), zoomBlur: hit > 0 ? 0.1 * Math.exp(-hit * 7) : 0 };
+    return { bars: 0.07 * (1 - smooth(0.8, 1.3, hit)), flash: hit >= 0 && hit < 0.035 ? 1 : 0, flashC: [1, 0.9, 0.82], bloom: 1.0, vig: 0.45 * (1 - smooth(0.7, 1.1, hit)), zoomBlur: hit > 0 ? 0.1 * Math.exp(-hit * 7) : 0 };
   }],
   // daylight on the dock: the keeper stands where the pup stood, plants the blade, shuts its eyes, and gives the shape back
   [15.15, (F, t) => {
-    const a = t - 15.15, d = twos(t), z = mix(1.6, 1.22, outCubic(a / 1.0));
-    const out = smooth(16.45, 17.15, t), cam = { x: mix(mix(PUP[0], 640, 1 - z + 0.6), 640, out), y: mix(PUP[1] - 110, 360, out), zoom: mix(z, 1, out) };
+    const a = t - 15.15, d = twos(t), in_ = smooth(0, 0.9, a), z = 1 + 0.22 * in_;
+    const out = smooth(16.45, 17.15, t), cam = { x: mix(640, PUP[0], in_ * (1 - out)), y: mix(360, PUP[1] - 110, in_ * (1 - out)), zoom: mix(z, 1, out) };
     plate(F, t, cam, 0);
     const age = d - 16.22, fold = ramp(0, 0.18, age) ** 2;
     F.cels((P) => {
       if (t < 17.1) ringStones(P, d, (i) => 1 - smooth(16.0 + 0.05 * i, 16.4 + 0.05 * i, d), 1);
       aura(P, d, PUP[0], FEET + 6, 1 - smooth(0.05, 0.18, age));
-      if (age < 0.18) {
+      // his weight on the sand, and the stones' own
+      const soft = (sx, sy, rx, a1) => P.fill(Array.from({ length: 16 }, (_, i) => [sx + Math.cos((i / 16) * 6.283) * rx, sy + Math.sin((i / 16) * 6.283) * rx * 0.17]), { col: "#4a1c3a", a1, soft: 7, wob: 0 });
+      if (age < 0.1) soft(PUP[0] + 26, FEET + 14, 170, 0.5);
+      for (const [i, [rx, ry, w]] of RING.entries()) if (t < 17.1) { const k = 1 - smooth(16.0 + 0.05 * i, 16.4 + 0.05 * i, d); if (k > 0.05) soft(rx + w * 0.3 * k, ry + 6, w * 0.95 * k, 0.45); }
+      if (age < 0.09) {
         const planted = d >= 15.5, shut = d >= 15.75, going = age >= 0;
-        const pose = planted ? LOWPLANT : K.POSES.carry;
-        K.figure(P, { t: d, x: PUP[0], y: FEET + 6, s: mix(0.6, 0.22, fold), pose: going ? { ...pose, blade: undefined } : pose, collar: going ? 0 : 0.96, expr: "calm", open: shut ? 0.05 : undefined, pitch: shut ? 0.16 : 0, bowed: shut ? 1 : 0, glow: 1.2 - 0.6 * ramp(0, 0.3, age), wind: 1.3 - 0.8 * smooth(0, 1, a) });
+        const pose = planted ? LOWPLANT : K.POSES.rest;
+        K.figure(P, { t: d, x: PUP[0], y: FEET + 6, s: mix(mix(0.66, 0.6, in_), 0.22, fold), pose: going ? { ...pose, blade: undefined } : pose, collar: going ? 0 : 0.96, expr: "calm", open: shut ? 0.05 : undefined, pitch: shut ? 0.16 : 0, bowed: shut ? 1 : 0, glow: 1.2 - 0.6 * ramp(0, 0.3, age), wind: 1.3 - 0.8 * smooth(0, 1, a) });
       }
       if (age >= 0 && t < 17.1) unravel(P, t, age);
     }, cam);
     const calm = smooth(16.3, 17.0, t);
-    return { bloom: 0.55 * (1 - calm), vig: 0.3 * (1 - calm), grain: 0.03 * (1 - calm), fringe: 0.01 * (1 - calm), sat: 1, knee: 1.05, flash: a < 0.08 ? 0.5 : 0, flashC: [1, 0.95, 0.9] };
+    return { bloom: 0.55 * (1 - calm), vig: 0.3 * (1 - calm), grain: 0.03 * (1 - calm), fringe: 0.01 * (1 - calm), sat: 1, knee: 1.05 };
   }],
   // the dock, untouched
   [17.2, (F, t) => { plate(F, t); return { bloom: 0, vig: 0, grain: 0, fringe: 0, sat: 1, knee: 1.05 }; }],

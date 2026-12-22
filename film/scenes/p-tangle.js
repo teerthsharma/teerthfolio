@@ -6,7 +6,7 @@ import { clasp, HAIR, partner, partnerHead } from "../cast/tide-knotter-partner.
 import { rear, rearFist } from "../cast/tide-knotter-rear.js";
 import * as T from "../cast/tide-knotter.js";
 import { burst, clamp, hash, inCubic, outBack, outCubic, ramp, shake, smooth, twos } from "../fx.js";
-import { curve, mix } from "../painter.js";
+import { curve, mix, mixc } from "../painter.js";
 
 export const dur = 18.6;
 export const fps = 24;
@@ -47,6 +47,15 @@ const dusk = (F, t, cam = {}, o = {}) => {
 const frames = (t, at, n) => { const f = Math.round(t * 24) - Math.round(at * 24); return f >= 0 && f < n; };
 const disc = (x, y, rx, ry = rx, n = 12) => Array.from({ length: n }, (_, i) => [x + rx * Math.cos((i / n) * 6.2832), y + ry * Math.sin((i / n) * 6.2832)]);
 const spark = (P, x, y, r, col) => { P.fill(disc(x, y, r), { col, add: 0.8, soft: r * 1.8, a1: 0.7, wob: 0 }); P.fill(disc(x, y, r * 0.34), { col: [2.4, 2.3, 2.2], soft: r * 0.3, wob: 0 }); };
+// every colour drawn through it is burnt toward white-pink by k, the shape staying solid
+function lit(P, k) {
+  const f = (c) => c && mixc(c, [1.5, 1.05, 1.35], k);
+  return {
+    fill: (q, o = {}) => P.fill(q, { ...o, col: f(o.col ?? "#000000"), col2: f(o.col2), shade: f(o.shade), rim: f(o.rim), ink: mixc(o.ink ?? "#120d12", "#ff8ec4", k) }),
+    line: (q, w, c, o) => P.line(q, w, f(c), o),
+    with: (g, d) => P.with(g, d),
+  };
+}
 // drifting petals of foam and light across the lens
 function motes(P, t, n, seed = 0, k = 1) {
   for (let i = 0; i < n; i++) {
@@ -118,6 +127,8 @@ const even = (q, n = 72) => {
   });
 };
 const KEEPER = even([[640, -70], [790, -20], [870, 140], [830, 300], [806, 390], [900, 450], [1010, 500], [940, 600], [870, 700], [800, 780], [830, 900], [930, 1050], [850, 1110], [870, 1290], [740, 1310], [690, 1100], [640, 940], [590, 1100], [540, 1310], [410, 1300], [440, 1100], [260, 1070], [380, 900], [500, 760], [420, 640], [290, 610], [300, 500], [450, 440], [470, 330], [420, 240], [390, 90], [480, -30]]);
+// the keeper's costume as a few lines, figure coordinates
+const FADING = [[[500, 200], [600, 80], [760, 110], [800, 230]], [[560, 250], [590, 266], [620, 250]], [[660, 250], [690, 266], [720, 250]], [[522, 380], [640, 430], [760, 380]], [[574, 420], [606, 540], [628, 724]], [[516, 692], [640, 704], [766, 692]], [[516, 752], [640, 772], [764, 752]], [[640, 780], [620, 900], [560, 1040]], [[660, 780], [730, 900], [800, 1000]]];
 const HOME = even([[651, 498], [674, 501], [692, 513], [701, 532], [703, 552], [698, 570], [686, 582], [685, 596], [690, 608], [696, 629], [686, 631], [674, 621], [664, 608], [657, 593], [646, 587], [632, 586], [620, 584], [606, 586], [590, 588], [576, 582], [568, 571], [580, 564], [596, 558], [602, 548], [603, 538], [606, 523], [616, 510], [632, 501]]);
 
 // ---- the shots, in order: [start, draw]
@@ -127,22 +138,15 @@ const SHOTS = [
     const flood = smooth(0.75, 1.5, t), z = mix(1, 2.5, smooth(0.9, 2.25, t)), k = smooth(0.8, 1.9, t);
     const cam = { x: mix(640, PUP[0], k), y: mix(360, PUP[1] - 22, k), zoom: z };
     F.sky("TIDE", { t, tex: F.plate(t), a: "#000000", aa: flood, b: [PUP[0], PUP[1] + 26, mix(900, 208, outCubic(ramp(0.75, 1.9, t))), flood], ...cam });
-    const rise = ramp(1.05, 2.1, t), tight = 1 - 0.45 * inCubic(ramp(1.7, 2.25, t));
+    const rise = ramp(1.05, 2.1, t), tight = 1 - 0.3 * inCubic(ramp(1.7, 2.25, t));
     if (rise > 0) F.cels((P) => {
-      // each cord is one unbroken line up out of the floor, circling no higher than the belly. The pup is the plate, so a
-      // cord goes behind it by not being drawn where the body is
-      const coilAt = (j, u) => { const a = u * 10 + j * Math.PI + t * 4, r = (96 - 34 * u) * tight; return [PUP[0] + 6 + r * Math.cos(a), FEET + 18 - 68 * u + 0.3 * r * Math.sin(a), Math.sin(a) > 0]; };
-      const hidden = ([x, y, front]) => !front && ((x - 650) / 58) ** 2 + ((y - 556) / 60) ** 2 < 1;
-      for (const front of [false, true]) for (let j = 0; j < 2; j++) {
-        let run = [];
-        const flush = () => { if (run.length > 7) T.braid(P, run, 8, j ? PINK : AQUA, { glow: 1 }); run = []; };
-        for (let i = 0; i <= 120; i++) {
-          const q = coilAt(j, (i / 120) * rise);
-          if (q[2] === front && !hidden(q)) run.push([q[0], q[1]]); else flush();
-        }
-        flush();
-      }
-      for (let j = 0; j < 2; j++) { const q = coilAt(j, rise); if (!hidden(q)) spark(P, q[0], q[1], 9, j ? PINK : AQUA); }
+      // each cord is one unbroken line in from past the frame's edge, round in front of the pup, ending clear of its body
+      const drawn = (path) => path.map(([x, y]) => [PUP[0] + (x - PUP[0]) * tight + 5 * Math.sin(y * 0.05 + t * 8), FEET + (y - FEET) * tight]);
+      [[[-240, 610], [120, 660], [450, 708], [590, 694], [700, 668], [746, 622], [738, 558], [700, 514]], [[1520, 600], [1160, 660], [830, 710], [690, 704], [574, 672], [532, 620], [540, 556], [578, 510]]].forEach((path, j) => {
+        const q = H.upTo(drawn(path), rise), col = j ? PINK : AQUA;
+        T.braid(P, q, 8, col, { glow: 1 });
+        spark(P, ...q[q.length - 1], 9, col);
+      });
       const cocoon = inCubic(ramp(1.95, 2.25, t));
       if (cocoon > 0) P.fill(disc(PUP[0], PUP[1], 40 + 70 * cocoon, 46 + 80 * cocoon), { col: [2.2, 1.9, 2], add: 0.7, soft: 60, a1: cocoon, wob: 6 });
     }, cam);
@@ -162,14 +166,16 @@ const SHOTS = [
       const coil = (front) => {
         if (open > 0.96) return;
         for (let j = 0; j < 2; j++) {
-          let run = [];
+          let run = [], last;
           const flush = () => { if (run.length > 2) T.braid(P, run, 15 * (1 - open), j ? PINK : AQUA, { glow: 0.9 }); run = []; };
           for (let i = 0; i <= 70; i++) {
             const v = i / 70, a = v * 17 + j * Math.PI - t * 7, r = 120 + 90 * Math.sin(v * 3.14) + 190 * open;
             const y = 712 - 640 * v - 70 * open + r * 0.34 * Math.sin(a) + 0.34 * r * Math.cos(a) * (j ? -1 : 1);
-            // in front of the body only: never across the face
-            if (v > open && Math.sin(a) > 0 === front && !(front && y < 430)) run.push([640 + r * Math.cos(a), y]);
-            else flush();
+            // in front below the chest, behind everywhere else; the two share their end points so the strand never breaks
+            const q = [640 + r * Math.cos(a), y], mine = (Math.sin(a) > 0 && y >= 430) === front;
+            if (v > open && mine) { if (!run.length && last) run.push(last); run.push(q); }
+            else { if (run.length) run.push(q); flush(); }
+            last = v > open ? q : null;
           }
           flush();
         }
@@ -178,9 +184,8 @@ const SHOTS = [
       H.wall(P, t, { top: 668, k: 1.3, tide: 790 });
       P.with(low, () => P.with(T.place(640, 690, 560), () => {
         const d = twos(t), o = { t: d, expr: "calm", wind: 1 + 1.6 * Math.exp(-Math.max(0, t - 2.6) * 1.6), flex: 0.3 * smooth(3.5, 3.8, d), yaw: mix(-0.3, 0.14, smooth(3.2, 3.7, d)), shut: 1 - smooth(3.6, 3.75, d), k: T.inkFor(560) };
-        T.figure(P, o);
-        const burnt = 1 - smooth(2.45, 2.66, t);
-        if (burnt > 0) for (const q of T.SILHOUETTE) P.fill(q, { col: [1.5, 1.05, 1.35], a1: burnt, wob: 8 });
+        const burnt = 1 - smooth(2.34, 2.64, t);
+        T.figure(burnt > 0 ? lit(P, burnt) : P, o);
       }));
       coil(true);
       burst(P, t - 2.25, 640, 420, 38, 700, "#ffe6f2", 4);
@@ -200,7 +205,7 @@ const SHOTS = [
       H.lamp(P, t, 236, 568, 0.66); H.lamp(P, t, 1052, 568, 0.66, -1);
       H.bollard(P, 420, 568, 0.45); H.bollard(P, 880, 568, 0.45);
       const go = ramp(4.45, 6.1, t) ** 1.3 * 330, x = 150 + go;
-      runner(P, t, x, 572, 232, 1); runner(P, t, 1130 - go, 572, 232, -1, partner);
+      runner(P, t, x, 572, 325, 1); runner(P, t, 1130 - go, 572, 325, -1, partner);
       H.flood(P, t, mix(612, 560, water), { k: 0.8, feet: water > 0.6 ? [[x, 566, 22], [1130 - go, 566, 22]] : [] });
       motes(P, t, 26, 40);
     }, cam);
@@ -217,7 +222,7 @@ const SHOTS = [
       H.wall(P, t, { top: 566, scroll: t * 820, k: 1.3, tide: 640 });
       const x = mix(380, 800, ramp(6, 6.45, t));
       runner(P, t, x, 580, 440, 1, T.figure, { yaw: 0.42 });
-      H.flood(P, t, 556, { scroll: t * 1500, k: 1.2, feet: [[x + 40, 562, 62]] });
+      H.flood(P, t, 590, { scroll: t * 1500, k: 1, feet: [[x + 40, 578, 62]] });
       motes(P, t * 5, 40, 7, 1.3);
     }, cam);
     F.cels((P) => { for (let i = 0; i < 2; i++) H.bollard(P, 1900 - (((t - 6) * 2500 + i * 1100) % 2300), 770, 2.4); }, { roll: -0.075 });
@@ -233,7 +238,7 @@ const SHOTS = [
       H.wall(P, t, { top: 566, scroll: -t * 820, k: 1.3, tide: 640 });
       const x = mix(900, 480, ramp(6.45, 6.9, t));
       runner(P, t, x, 580, 440, -1, partner, { yaw: 0.42 });
-      H.flood(P, t, 552, { scroll: -t * 1500, k: 1.2, feet: [[x - 40, 560, 62]] });
+      H.flood(P, t, 588, { scroll: -t * 1500, k: 1, feet: [[x - 40, 576, 62]] });
       motes(P, -t * 5 + 90, 40, 70, 1.3);
     }, cam);
     F.cels((P) => { for (let i = 0; i < 2; i++) H.bollard(P, -600 + (((t - 6.45) * 2500 + i * 1100) % 2300), 770, 2.4); }, { roll: 0.075 });
@@ -256,7 +261,7 @@ const SHOTS = [
       const o = { t: twos(t), expr: a < 0.4 ? "call" : "grit", wind: 1.2 + 1.8 * part, clasp: joined, k: T.inkFor(880) };
       stand(P, xl, 910, ll, () => P.with(T.place(xl, 910, 880), () => T.figure(P, { ...o, pose: "meet", yaw: 0.42, roll: 0.14 - 0.2 * part })));
       P.with(flipX, () => stand(P, xr, 910, lr, () => P.with(T.place(xr, 910, 880), () => T.figure(P, { ...o, pose: "trail", yaw: 0.22, roll: -0.07, pal: T.PARTNER, hair: HAIR, side: -1 }))));
-      if (joined) clasp(P, wl, wr, 1.34);
+      if (joined) clasp(P, wl, wr, 1.7);
       H.flood(P, t, mix(668, 606, smooth(6.9, 7.6, t)), { k: 1.2 });
       H.spray(P, t - 7.28, 640, 720, 1.5, 60, 17); H.spray(P, t - 7.36, 600, 640, 1.1, 40, 71);
       motes(P, t * (1 + 3 * part), 34, 60, 1.3);
@@ -290,15 +295,15 @@ const SHOTS = [
       // after the release the wrist carries through, snaps back and sags as the fingers come in
       const late = Math.max(0, twos(t) - 8.9), swing = t > 8.9 ? 0.46 * Math.exp(-late * 3) * Math.sin(late * 15) : 0, sag = smooth(9.08, 9.5, twos(t));
       const turn = -0.62 + swing + 0.4 * sag, px = hx + 36 + 46 * sag, py = hy - 24 + 34 * sag, c = Math.cos(turn) * 2.7, n = Math.sin(turn) * 2.7;
-      const local = (u, v) => [px + u * c - v * n, py + u * n + v * c], lead = local(80, 8);
+      const local = (u, v) => [px + u * c - v * n, py + u * n + v * c], lead = local(86, 34);
       // the cord that has left the hand runs on behind its digits
       if (flies > 0) {
-        const path = [local(20, 27), lead, local(124, -10), [890, 410], [1060, 500], [1150, 340], [900, 160], [560, 120], [250, 210], [-90, 90]], q = H.upTo(path, flies);
+        const path = [local(30, 39), lead, local(132, 10), [890, 410], [1060, 500], [1150, 340], [900, 160], [560, 120], [250, 210], [-90, 90]], q = H.upTo(path, flies);
         T.braid(P, q, 36, AQUA);
         spark(P, ...q[q.length - 1], 40 * (1 - throwT * 0.5), AQUA);
       }
       arm(P, hx - 34 + 30 * sag, hy + 22 + 22 * sag, -0.54 + swing * 0.3 + 0.12 * sag, 1.12, T.PAL, "#ff9a5c");
-      const held = () => T.braid(P, [local(-58, 14), local(-26, 30), local(6, 32), local(44, 22), lead], 28, AQUA, { glow: 0.5 });
+      const held = () => T.braid(P, [local(-60, 22), local(-24, 40), local(6, 45), local(44, 40), lead], 24, AQUA, { glow: 0.3 });
       T.openHand(P, px, py, turn, 1, 2.7, T.PAL, { curl: 0.2 * smooth(9, 9.15, twos(t)) + 0.7 * smooth(9.12, 9.55, twos(t)), held });
       for (const d of [-40, 6]) T.braid(P, [[hx - 66 + d, hy - 42], [hx - 20 + d, hy + 16], [hx - 4 + d, hy + 92]], 24, AQUA, { glow: 0.6 });
       burst(P, t - 8.9, hx + 70, hy - 50, 30, 620, "#e8fdff", 9);
@@ -311,10 +316,11 @@ const SHOTS = [
   [9.55, (F, t) => {
     const hit = 10.33, u = ramp(9.55, hit, t) ** 0.75, after = Math.max(0, t - hit), cam = { x: 640, y: 352, zoom: t < hit ? mix(1.0, 1.06, u) : 1.1 - 0.05 * outCubic(after * 4), roll: mix(0.09, -0.05, outCubic(ramp(9.55, 10.6, t))) };
     dusk(F, t, { x: 640, y: 340, zoom: 1.3 }, { h: 600, sun: 640, star: 1, dark: 0.2 * smooth(9.55, 10.2, t), roll: cam.roll });
-    const G = { l: [132, 366], r: [1150, 316], H: 172, d: 66, bite: 0.6, w: 30 };
+    const rung = twos(after), kick = Math.exp(-rung * 3.2) * Math.sin(rung * 19);
+    const G = { l: [132 - 34 * kick, 366 + 30 * kick], r: [1150 + 34 * kick, 316 - 26 * kick], H: 172 + 34 * kick, d: 90 - 14 * kick, bite: 0.6, w: 30 };
     if (frames(t, hit, 3)) {
-      F.cels((P) => impact(P, frames(t, hit + 2 / 24, 1), 640, 341, (fg) => {
-        flat(P, { ...G, w: 34, t, hit: 0 }, fg);
+      F.cels((P) => impact(P, frames(t, hit + 2 / 24, 1), 640, 341, (fg, bg) => {
+        flat(P, { ...G, w: 34, t, hit: 0 }, fg, bg);
         P.line([G.l, [20, 450], [-180, 620]], [30, 30], fg); P.line([G.r, [1270, 240], [1450, 60]], [30, 30], fg);
       }), cam);
       return { ...PLAIN, bars: 0.075 };
@@ -324,7 +330,7 @@ const SHOTS = [
       T.braid(P, H.upTo([[-120, 120], [300, 10], [700, 60], [1100, -10], [1400, 160]], u * 1.4), 22, PINK, { glow: 0.5 });
       T.braid(P, H.upTo([[1400, 610], [1000, 720], [560, 660], [180, 730], [-120, 560]], u * 1.4), 22, AQUA, { glow: 0.5 });
       if (t < hit) {
-        for (const [side, col] of [[1, PINK], [-1, AQUA]]) { const q = H.upTo(loopPath(side, G), u); T.braid(P, q, 30, col); spark(P, ...q[q.length - 1], 44, col); }
+        for (const [side, col] of [[1, PINK], [-1, AQUA]]) { const q = H.upTo(loopPath(side, G), 0.14 + 0.86 * u); T.braid(P, q, 30, col); spark(P, ...q[q.length - 1], 44, col); }
       } else {
         T.braid(P, [G.l, [20, 450], [-180, 620]], 24, AQUA); T.braid(P, [G.r, [1270, 240], [1450, 60]], 24, PINK);
         linked(P, { ...G, w: 34, t, hit: after });
@@ -342,11 +348,11 @@ const SHOTS = [
     F.cels((P) => {
       shore(P, t * 0.3, 0);
       H.wall(P, t * 0.3, { top: 612, k: 0.8, tide: 690 });
-      const G = { l: [352, 306], r: [928, 292], H: 98, d: 40, bite: 0.55, w: 18, t: twos(t), glow: 0.7, hit: t - 10.33 };
+      const G = { l: [352, 306], r: [928, 292], H: 108, d: 56, bite: 0.55, w: 18, t: twos(t), glow: 0.7, hit: t - 10.33 };
       linked(P, G);
       keep(P, 0.02 * a, 176, 616, 286, -0.17, G.l, { w: 12, expr: "calm" });
       keep(P, 0.02 * a, 1104, 616, 286, -0.17, G.r, { w: 12, expr: "calm", mirror: true });
-      H.flood(P, t, 601, { k: 0.7, feet: [[176, 606, 24], [1104, 606, 24]] });
+      H.flood(P, t, mix(586, 572, ramp(10.65, 11.8, t)), { k: 0.7, feet: [[176, mix(586, 572, ramp(10.65, 11.8, t)), 24], [1104, mix(586, 572, ramp(10.65, 11.8, t)), 24]] });
       motes(P, t * 0.4, 30, 120);
     }, cam);
     return { bloom: 0.9, bars: 0.075 * (1 - ramp(11.6, 11.8, t)) };
@@ -360,10 +366,10 @@ const SHOTS = [
       H.wave(P, t, 560 - 20 * a, 566, 0.62, 1, up * 0.85, 4); H.wave(P, t, 1400 - 50 * a, 640, 1.08, -1, up, 2);
       H.wall(P, t, { top: 626, k: 0.85, tide: 690 - 50 * up });
       const tug = smooth(11.8, 11.95, t), jerk = outCubic(ramp(crash, crash + 0.3, t)), px = 1040 + 84 * away + 52 * jerk, ph = 430 - 80 * away;
-      const G = { l: [550, 372 + 5 * Math.sin(t * 27)], r: [920 + 36 * away, 392], H: 136 - 34 * tug, d: 34, bite: 0.7 + 0.25 * tug, pull: 0.35 + 0.45 * away, w: 23, t: twos(t, 24), glow: 1.1, hit: t >= crash ? t - crash : a };
+      const G = { l: [550, 372 + 5 * Math.sin(t * 27)], r: [920 + 36 * away, 392], H: 136 - 34 * tug, d: 50, bite: 0.7 + 0.25 * tug, pull: 0.35 + 0.45 * away, w: 23, t: twos(t, 24), glow: 1.1, hit: t >= crash ? t - crash : a };
       linked(P, G);
       keep(P, t, px, 648, ph, -0.22, G.r, { w: 14, mirror: true });
-      H.flood(P, t, 632 - 20 * up, { feet: [[px, 634 - 18 * up, 44]] });
+      H.flood(P, t, 604 - 34 * up, { feet: [[px, 606 - 34 * up, 44]] });
       // the wake its boots leave as it is dragged
       for (const d of [-8, 14, 34]) P.line([[px - 46, 630 + d * 0.5], [px - 120 - 60 * jerk, 628 + d], [px - 210 - 120 * jerk, 636 + d * 1.3]], [8, 5, 0], "#ffe4d2", { a1: tug });
       // the keeper, near: its back to us, the cord going out from its fist
@@ -394,8 +400,9 @@ const SHOTS = [
     const hit = 14.96, a = t - 14.45, after = Math.max(0, t - hit), strain = inCubic(ramp(14.45, hit, t)), held = smooth(hit + 0.08, hit + 0.4, t);
     const tremble = (1 - held) * 7 * strain * Math.sin(t * 75);
     const cam = { x: 640 + tremble, y: 356, zoom: mix(1.02, 1.1, strain) - 0.07 * outCubic(after * 3) + 0.03 * after, roll: -0.04 };
-    const out = 30 * strain - 16 * outBack(ramp(hit, hit + 0.3, t)) + 10 * after;
-    const G = { l: [236 - out, 540 + 0.5 * out], r: [1086 + out, 226 - 0.4 * out], H: mix(158, 122, strain) + 10 * held, d: mix(62, 50, strain), bite: mix(0.7, 1, strain), pull: 0.25 * strain, depth: [1.5, 0.6], w: 31, t: twos(t, 24), glow: mix(1.2, 0.6, held), hit: t >= hit ? after : -1, snap: t >= hit ? after : -1 };
+    const rung = twos(after), kick = Math.exp(-rung * 3) * Math.sin(rung * 17);
+    const out = 30 * strain - 16 * outBack(ramp(hit, hit + 0.3, t)) + 10 * after + 24 * kick;
+    const G = { l: [236 - out, 540 + 0.5 * out], r: [1086 + out, 226 - 0.4 * out], H: mix(158, 122, strain) + 10 * held + 30 * kick, d: mix(84, 68, strain), bite: mix(0.7, 1, strain), pull: 0.25 * strain, depth: [1.5, 0.6], w: 31, t: twos(t, 24), glow: mix(1.2, 0.6, held), hit: t >= hit ? after : -1, snap: t >= hit ? after : -1 };
     const [lx, ly] = G.l, [rx, ry] = G.r, tilt = Math.atan2(ry - ly, rx - lx);
     const hands = (P, near, far) => {
       arm(P, lx - 34, ly + 20, tilt * 0.8, 1.4, near, "#ff9a5c");
@@ -403,7 +410,7 @@ const SHOTS = [
       P.with(flipX, () => { arm(P, 1280 - rx - 16, ry + 4, 0.12, 0.46, far, "#ff77b0"); T.fist(P, 1280 - rx - 6, ry, 0.12, 1, 1.25, far); });
     };
     if (frames(t, hit, 2)) {
-      F.cels((P) => impact(P, frames(t, hit + 1 / 24, 1), 690, 382, (fg) => { flat(P, G, fg); hands(P, solid(fg), solid(fg)); }), cam);
+      F.cels((P) => impact(P, frames(t, hit + 1 / 24, 1), 690, 382, (fg, bg) => { flat(P, G, fg, bg); hands(P, solid(fg), solid(fg)); }), cam);
       return { ...PLAIN, bars: 0.11 };
     }
     dusk(F, t, { x: 640, y: 320, zoom: 1.4 }, { h: 560, sun: 760, star: 1, pull: 1 - held, dark: mix(0.3, 0.05, held), roll: -0.04 });
@@ -412,7 +419,8 @@ const SHOTS = [
       hands(P, T.PAL, T.PARTNER);
       for (const [p, d, col, k] of [[G.l, -1, AQUA, 1.6], [G.r, 1, PINK, 0.6]]) {
         for (const dx of [-30, 14]) T.braid(P, [[p[0] + (dx - 14) * k, p[1] - 96 * k], [p[0] + (dx + 8) * k, p[1]], [p[0] + (dx - 10) * k, p[1] + 94 * k]], 24 * k, col, { glow: 0.4 });
-        T.tail(P, [[p[0], p[1] + 74 * k], [p[0] + d * 60 * k, p[1] + (180 + 14 * Math.sin(t * 9)) * k], [p[0] + d * 20 + 30 * Math.sin(t * 7), p[1] + 300 * k]], 20 * k, col);
+        const swing = 16 * Math.sin(twos(t) * 8 + d) + 130 * kick * d;
+        T.tail(P, [[p[0], p[1] + 74 * k], [p[0] + d * 60 * k + swing * 0.5 * k, p[1] + (180 + 14 * Math.sin(t * 9)) * k], [p[0] + d * 20 + swing * 1.6 * k, p[1] + (300 - Math.abs(swing) * 0.4) * k]], 20 * k, col);
       }
       burst(P, after, 690, 382, 40, 700, "#fff4fb", 21);
       motes(P, t * (held < 0.5 ? 6 : 1), 44, 250, 1.5);
@@ -430,12 +438,13 @@ const SHOTS = [
       H.wall(P, t, { top: 640, k: 1.1, tide: 724 });
       H.lamp(P, t, 92, 644, 1.05); H.lamp(P, t, 1188, 644, 1.05, -1);
       const close = smooth(15.6, 16.34, t), h = 480, y = 652, x = 392, lean = 0.05 + 0.13 * close, hand = [1000, 596], place = T.place(x, y, h), k = T.inkFor(h);
-      const grip = tip(place(hand[0] + 34, hand[1]), x, y, lean), bob = 3 * Math.sin(t * 2);
-      const G = { l: [grip[0] + 16, grip[1] + bob], r: [1264 - grip[0], grip[1] + bob], H: 44, bite: 0.45, w: 10, t, glow: 0.55 };
+      const grip = tip(place(hand[0] + 34, hand[1]), x, y, lean), bob = 3 * Math.sin(t * 2) + 14 * Math.exp(-a * 2.5) * Math.sin(twos(t) * 13);
+      const G = { l: [grip[0] + 16, grip[1] + bob], r: [1264 - grip[0], grip[1] + bob], H: 48 + 7 * Math.sin(twos(t) * 6), d: 28, bite: 0.45, w: 10, t, glow: 0.55 };
+      const turned = smooth(15.78, 16.02, twos(t));
       linked(P, G);
       for (const [who, side, col, to] of [[T.PAL, 1, AQUA, G.l], [T.PARTNER, -1, PINK, [1280 - G.r[0], G.r[1]]]]) {
         const both = () => {
-          stand(P, x, y, lean, () => P.with(place, () => rear(P, { t: twos(t) + (side < 0 ? 1.4 : 0), who, hand, k, side, nod: (side > 0 ? 0.17 : 0.12) * close })));
+          stand(P, x, y, lean, () => P.with(place, () => rear(P, { t: twos(t) + (side < 0 ? 1.4 : 0), who, hand, k, side, wind: 1.9, nod: mix(-0.1, side > 0 ? 0.2 : 0.15, turned), watch: turned > 0.5 && "soft" })));
           T.braid(P, [grip, to], 7, col, { glow: 0.8 });
           stand(P, x, y, lean, () => P.with(place, () => rearFist(P, { hand, who, k })));
         };
@@ -450,15 +459,15 @@ const SHOTS = [
     const a = t - 16.35, ebb = ramp(16.45, 17.45, t), out = smooth(17.0, 17.75, t);
     const cam = { x: mix(PUP[0], 640, out), y: mix(PUP[1] - 118, 360, out), zoom: mix(1.9, 1, out) };
     const wet = 1 - smooth(17.3, 17.75, t);
-    F.sky("TIDE", { t, tex: F.plate(t), a: t < 17.3 ? "#ff0000" : "#000000", aa: wet, b: [PUP[0], PUP[1] + 26, mix(208, 940, inCubic(ebb)), wet], ...cam });
+    F.sky("TIDE", { t, tex: t < 17.45 ? F.plate(t) : F.plates[0], a: t < 17.3 ? "#ff0000" : "#000000", aa: wet, b: [PUP[0], PUP[1] + 26, mix(208, 940, inCubic(ebb)), wet], ...cam });
     if (t < 17.75) F.cels((P) => {
-      const h = 268, y = FEET + 4, light = smooth(16.98, 17.12, t), k = smooth(17.1, 17.47, t);
-      const reveal = smooth(17.47, 17.72, t), fall = ramp(17.08, 17.75, t);
+      const h = 268, y = FEET + 4, light = smooth(16.9, 17.02, t), k = smooth(17.0, 17.3, t);
+      const reveal = smooth(17.47, 17.72, t), fall = ramp(16.92, 17.45, t);
       // the cords slip off it as two loose turns with tapered ends, riding down the body and sinking with the tide
       const coil = (front) => {
         if (fall <= 0) return;
         for (const [j, col] of [[0, AQUA], [1, PINK]]) {
-          const w = 11 * (1 - smooth(0.6, 0.85, fall)) * clamp(fall * 6), y0 = mix(515 + 22 * j, 628 + 7 * j, inCubic(fall));
+          const w = 11 * (1 - smooth(0.75, 1, fall)) * clamp(fall * 6), y0 = mix(515 + 22 * j, 662 + 7 * j, smooth(0, 0.7, fall));
           if (w < 1) continue;
           const rx = mix(64, 48, k) + 30 * smooth(0.45, 0.85, fall), run = [];
           for (let i = 0; i <= 18; i++) {
@@ -480,10 +489,14 @@ const SHOTS = [
       }));
       // one shape of light: the keeper's outline draws itself in to the pup's over nine frames, and the pup shows through it
       if (light > 0 && reveal < 1) {
-        const place = T.place(PUP[0], y, h), m = smooth(17.1, 17.47, t), a1 = light * (1 - reveal);
+        const place = T.place(PUP[0], y, h), m = outCubic(ramp(17.0, 17.3, t)), a1 = light * (1 - reveal);
         const shape = KEEPER.map(([u, v], i) => { const [X, Y] = place(u, v), [hx, hy] = HOME[i]; return [mix(X, hx, m), mix(Y, hy, m)]; });
-        P.line([...shape, shape[0]], [mix(26, 20, m), mix(26, 20, m)], [1.7, 0.7, 1.3], { add: 1, soft: 22, a1: 0.75 * a1, wob: 1, step: 999 });
-        P.fill(shape, { col: [1.45, 1.3, 1.65], ink: "#ff8ec4", inkW: 2.6, a1, wob: 1.2 * (1 - m), step: 999 });
+        P.line([...shape, shape[0]], [mix(26, 20, m), mix(26, 20, m)], [1.7, 0.7, 1.3], { add: 1, soft: 22, a1: 0.45 * a1, wob: 1, step: 999 });
+        const top = y - h;
+        P.fill(shape, { col: [1.12, 0.94, 1.14], col2: [0.72, 0.2, 0.52], grad: [PUP[0], mix(top + 60, 520, m), PUP[0], mix(y, 700, m)], ink: "#ff8ec4", inkW: 2.6, a1, wob: 1.2 * (1 - m), step: 999 });
+        // what the keeper wore, going out last: hair, shut eyes, collar, flap, sash, the split of the coat
+        const worn = a1 * (1 - smooth(17.06, 17.24, t));
+        if (worn > 0.02) for (const q of FADING) P.line(q.map(([u, v]) => place(u, v)), [0, 4.2, 4.2, 0].slice(0, q.length), "#9c2468", { a1: worn, clip: shape });
       }
       coil(true);
       for (let i = 0; i < 40; i++) {

@@ -8,16 +8,14 @@ const PAL = { fur: "#f4ebe6", dark: "#ab9bbb", light: "#fffaf7", pale: "#fffaf7"
 export const EXPR = { calm: { open: 0, grin: 0, brow: -4 }, power: { open: 1, grin: 0, brow: 3 }, shout: { open: 1, grin: 1, brow: 16 } };
 
 const TIE = [650, 68];
-// the knot's one tall mass: a bundle that climbs from the cord and falls open into four long points
-const PLUME = [[620, 68], [590, 34], [570, -8], [548, -44], [516, -52], [486, -30], [458, 14, 1], [462, -46], [496, -92], [540, -102], [556, -90, 1], [584, -140], [632, -178], [696, -194], [770, -188], [838, -158], [886, -104], [910, -40], [912, 30, 1], [878, -30], [836, -74, 1], [862, -14], [872, 60], [868, 130], [892, 206, 1], [842, 162], [812, 100], [792, 22, 1], [792, 96], [776, 150], [780, 222, 1], [738, 150], [722, 66], [704, 14], [690, 26], [684, 68]];
-const PLUME_SHADE = [[684, 68], [690, 26], [704, 14], [722, 66], [738, 150], [780, 222], [776, 150], [792, 96], [792, 22], [812, 100], [842, 162], [892, 206], [868, 130], [866, 60], [838, -16], [800, -60], [742, -74], [694, -52], [664, -6]];
-// one long loose length that has slipped the cord and hangs behind
-const SPILL = [[672, 62], [752, 34], [826, 78], [852, 160], [840, 250], [856, 310], [896, 366, 1], [838, 344], [808, 286], [806, 200], [786, 130], [730, 80]];
+// one loose knot standing on the cord, and its single tail falling behind
+const PLUME = [[624, 70], [598, 40], [562, 26], [548, -18], [566, -66], [610, -96], [668, -108], [724, -92], [760, -58], [764, -16, 1], [812, -8], [868, 34], [892, 100], [884, 172], [894, 236], [930, 292, 1], [868, 276], [826, 224], [818, 150], [800, 98], [756, 62], [712, 46], [686, 68]];
+const PLUME_SHADE = [[686, 68], [712, 46], [756, 62], [800, 98], [818, 150], [826, 224], [868, 276], [930, 292], [880, 232], [852, 160], [838, 90], [780, 40], [736, 4], [708, -40], [690, 6], [660, 50]];
 const FLOW = [
-  [[640, 56], [588, -30], [540, -76], [490, -66], [468, -10]],
-  [[650, 56], [622, -40], [640, -122], [708, -170], [806, -148], [872, -80], [900, 0]],
-  [[660, 56], [654, -28], [696, -100], [772, -116], [830, -68], [852, 20], [856, 110], [878, 180]],
-  [[668, 56], [682, -16], [724, -52], [770, -28], [774, 50], [766, 150], [776, 204]],
+  [[640, 56], [586, 20], [574, -36], [606, -74], [664, -88]],
+  [[656, 56], [620, 6], [634, -52], [694, -80], [740, -54], [750, -20]],
+  [[668, 56], [700, 16], [762, 8], [828, 40], [862, 104], [856, 180], [884, 250], [918, 286]],
+  [[668, 62], [730, 32], [800, 64], [838, 130], [838, 208], [872, 260]],
 ];
 
 // the hair answers the wind more the farther it is from the tie. droop 0..1: it hangs when the body is beaten
@@ -36,48 +34,39 @@ const strand = (P, q, w, z, col = HAIR.lit) => { P.line(q, [0.6, w + 2.4, w * 0.
 export function hairBack(P, o = {}) {
   const { rim } = o;
   P.with(sway(o), () => {
-    P.fill(SPILL, { z: -34, col: HAIR.mid, ink: HAIR.ink, inkW: 3.2, shade: HAIR.dark, shadeW: 26, rim, rimW: 6 });
-    P.line([[690, 62], [778, 70], [826, 150], [818, 250], [878, 352]], [0, 4, 3, 2.4, 0], HAIR.deep, { z: -34, clip: SPILL });
-    P.line([[730, 58], [812, 96], [836, 180], [826, 262]], [0, 10, 0], HAIR.lit, { z: -34, clip: SPILL });
-
-    P.fill(PLUME, { z: -34, col: HAIR.lit, ink: HAIR.ink, inkW: 3.6, inkV: 0.7, rim, rimW: 9, rimDir: [0.95, -0.2], tex: 0.07 });
+    P.fill(PLUME, { z: -34, col: HAIR.lit, ink: HAIR.ink, inkW: 3.8, inkV: 0.7, rim, rimW: 9, rimDir: [0.95, -0.2], tex: 0.07 });
     P.fill(PLUME_SHADE, { z: -34, clip: PLUME, col: HAIR.mid });
-    P.fill([[668, 70], [672, 14], [700, -34], [744, -46], [708, 0], [694, 66]], { z: -34, clip: PLUME, col: HAIR.dark });
-    P.fill([[556, -90], [580, -20], [616, 40], [590, 50], [540, -30], [500, -50]], { z: -34, clip: PLUME, col: HAIR.mid });
-    // the splits between the four lengths
-    for (const q of [[[556, -90], [566, -40], [622, 44]], [[836, -74], [770, -96], [690, -58], [656, 48]], [[792, 22], [760, -40], [704, -30], [674, 52]]]) P.line(q, [4.4, 3, 0], HAIR.ink, { z: -34, clip: PLUME });
-    FLOW.forEach((f, i) => P.line(f, [0, 4.2 - i * 0.6, 3, 2.4, 0], i ? HAIR.deep : HAIR.ink, { z: -34, clip: PLUME }));
-    for (const [a, b, c] of [[[520, -80], [486, -64], [472, -26]], [[604, -126], [650, -164], [716, -178]], [[760, -166], [840, -130], [884, -60]], [[820, -40], [846, 30], [846, 100]], [[730, -30], [762, 20], [758, 110]]]) P.line([a, b, c], [0, 2, 0], HAIR.dark, { z: -34, clip: PLUME });
-    P.line([[594, -104], [640, -156], [716, -178]], [0, 22, 0], "#ffffff", { z: -34, clip: PLUME });
-    P.line([[486, -82], [504, -88], [536, -82]], [0, 13, 0], "#ffffff", { z: -34, clip: PLUME });
-    P.line([[860, -112], [900, -48], [906, 12]], [0, 15, 0], HAIR.pink, { z: -34, clip: PLUME });
-    P.line([[866, 70], [868, 140], [886, 196]], [0, 11, 0], HAIR.pink, { z: -34, clip: PLUME });
+    P.fill([[690, 68], [704, 34], [742, 30], [790, 62], [800, 98], [750, 66], [712, 52]], { z: -34, clip: PLUME, col: HAIR.dark });
+    // the fold where the knot turns over into the tail
+    P.line([[764, -16], [722, -34], [676, -30], [642, 4], [648, 50]], [4.6, 3.6, 2, 0], HAIR.ink, { z: -34, clip: PLUME });
+    FLOW.forEach((f, i) => P.line(f, [0, 4.4 - i * 0.5, 3, 2.4, 0], i ? HAIR.deep : HAIR.ink, { z: -34, clip: PLUME }));
+    P.line([[572, -34], [600, -74], [660, -96]], [0, 20, 0], "#ffffff", { z: -34, clip: PLUME });
+    P.line([[786, 8], [838, 34], [872, 90]], [0, 15, 0], "#ffffff", { z: -34, clip: PLUME });
+    P.line([[880, 120], [872, 190], [900, 262]], [0, 13, 0], HAIR.pink, { z: -34, clip: PLUME });
     // flyaways
-    strand(P, [[620, -110], [690, -218], [806, -206]], 2.6, -34);
-    strand(P, [[862, -80], [950, 10], [948, 104]], 2.6, -34);
-    strand(P, [[554, -40], [498, -20], [486, 42]], 2.4, -34);
+    strand(P, [[600, -90], [640, -132], [702, -128]], 2.6, -34);
+    strand(P, [[808, -4], [884, 30], [910, 112]], 2.6, -34);
+    strand(P, [[566, -46], [530, -34], [522, 8]], 2.4, -34);
   });
 }
 
 // the shaved sides: a close dark nap on the upper corners of the skull, two lines cut into it
 // inside the skull's own outline, so no stubble floats in the air
-const NAP = [[506, 240, 1], [511, 205], [521, 175], [539, 141], [565, 116], [601, 101], [614, 94, 1], [603, 122], [582, 142], [556, 150, 1], [536, 160], [527, 186], [522, 212]];
+const NAP = [[506, 232, 1], [511, 200], [523, 170], [541, 138], [568, 113], [600, 100], [624, 96, 1], [606, 124], [586, 142], [564, 154], [548, 172], [534, 194], [520, 214]];
 const inside = (x, y) => NAP.reduce((c, [ax, ay], i) => { const [bx, by] = NAP[(i + 1) % NAP.length]; return (ay > y) !== (by > y) && x < ax + ((y - ay) / (by - ay)) * (bx - ax) ? !c : c; }, false);
 // picked once: clipping each stroke would copy the outline a hundred times a frame
-const STUBBLE = Array.from({ length: 300 }, (_, i) => [508 + 104 * hash(i), 98 + 122 * hash(i + 40)]).filter(([x, y]) => inside(x, y) && inside(x + 2, y - 3));
+const STUBBLE = Array.from({ length: 300 }, (_, i) => [508 + 110 * hash(i), 98 + 160 * hash(i + 40)]).filter(([x, y]) => inside(x, y) && inside(x + 2, y - 3));
 function shaved(P) {
   for (const m of SIDES) {
-    P.fill(m(NAP), { z: 4, col: "#a290b8" });
-    STUBBLE.forEach(([x, y], i) => P.line(m([[x, y], [x + 1.2, y - 2.2]]), [1.3, 0.3], i % 3 ? "#6d5a8c" : "#d8cce4", { z: 4 }));
-    P.line(m([[520, 196], [533, 162], [558, 130], [598, 106]]), [0, 5.5, 5.5, 0], "#efe6f6", { z: 5, clip: m(NAP) });
-    P.line(m([[540, 165], [552, 144], [576, 128], [596, 120]]), [0, 4, 3.4, 0], "#efe6f6", { z: 5, clip: m(NAP) });
+    P.fill(m(NAP), { z: 4, col: "#ab98c1" });
+    STUBBLE.forEach(([x, y], i) => P.line(m([[x, y], [x + 1.2, y - 2.6]]), [1.6, 0.4], i % 3 ? "#56416f" : "#d8cce4", { z: 4 }));
   }
 }
 
 // the hair pulled tight up into the knot, its cord, and a few loose strands round the face
 export function hairFront(P, o = {}) {
   const { rim } = o;
-  const cap = [[560, 138, 1], [564, 106], [590, 78], [626, 60], [670, 60], [706, 78], [728, 108], [732, 142, 1], [714, 122], [688, 114], [668, 122], [650, 150, 1], [632, 122], [610, 114], [580, 122]];
+  const cap = [[578, 134, 1], [580, 102], [598, 78], [628, 60], [668, 60], [696, 76], [714, 102], [716, 138, 1], [702, 120], [684, 112], [668, 122], [650, 150, 1], [632, 122], [612, 114], [594, 120]];
   P.fill(cap, { z: 8, col: HAIR.lit, ink: HAIR.ink, inkW: 3, shade: HAIR.mid, shadeW: 26, rim, rimW: 5, tex: 0.07 });
   P.fill([[684, 66], [716, 90], [732, 120], [732, 146], [712, 126], [694, 116], [696, 92]], { z: 8, clip: cap, col: HAIR.mid });
   [[566, 128], [580, 106], [602, 112], [628, 116], [650, 146], [674, 116], [698, 112], [722, 126], [594, 84], [706, 88]].forEach(([x, y], i) => {
@@ -93,28 +82,38 @@ export function hairFront(P, o = {}) {
   P.fill(band, { z: 10, col: GI.base, ink: INK, inkW: 3, shade: GI.dark, shadeW: 12 });
   for (const x of [630, 648, 666]) { P.line([[x - 4, 52], [x + 3, 68], [x - 2, 86]], [6, 7, 6], HAIR.lit, { z: 10, clip: band }); P.line([[x + 2, 52], [x + 9, 68], [x + 4, 86]], [1.8, 2, 1.8], INK, { z: 10, clip: band }); }
   P.with(sway(o), () => {
-    lockShape(P, [[716, 116], [762, 144], [790, 206], [786, 272], [808, 310], [798, 380]], [3, 24, 20, 16, 10, 0], HAIR.lit, HAIR.mid, { z: 12, rim });
+    lockShape(P, [[702, 96], [756, 122], [806, 184], [806, 260], [826, 308], [818, 384]], [3, 24, 20, 16, 10, 0], HAIR.lit, HAIR.mid, { z: 12, rim });
     strand(P, [[724, 130], [802, 176], [812, 250]], 3, 12);
     strand(P, [[650, 140], [626, 158], [628, 178]], 3.4, 12);
   });
 }
 
-// the shared head printed flat: only its outline, muzzle, nose, mouth and whiskers, so it is cel like the body
-const cel = (P, hurt) => ({
+// the shared head printed flat: only its outline, nose, mouth and whiskers, so it is cel like the body; the muzzle is the pup's
+// the nose and whiskers are held back in `top`, to be laid over the muzzle
+const cel = (P, hurt, set, top) => ({
   with: (fn, draw) => P.with(fn, draw),
   fill(pts, o = {}) {
     const z = o.z ?? 0;
     if (pts === SKULL) P.fill(pts, { col: FUR.base, ink: INK, inkW: 4.6, inkV: 0.7 });
-    else if (z === 26) P.fill(pts, o.col2 ? { z, col: FUR.lit, ink: INK, inkW: 2.2, inkV: 0.4 } : { z, col: "#cdbdd0" });
     else if (z === 30) P.fill(pts, o);
-    else if (z === 40) P.fill(pts, { ...o, col2: undefined, tex: 0, jag: 0 });
+    else if (z === 40) top.push(() => P.fill(pts, { ...o, col2: undefined, tex: 0, jag: 0 }));
   },
   line(pts, w, col, o = {}) {
     const z = o.z ?? 0;
-    if (z === 34) P.line(pts, [2.8, 2.2, 0], INK, { z });
-    else if ([20, 22, 26, 30, 40].includes(z) && !(hurt && (z === 22 || z === 26))) P.line(pts, w, col, o);
+    if (z === 34) top.push(() => P.line(pts.map(([x, y]) => [CX + (x - CX) * 0.76, y]), [2.4, 1.8, 0], INK, { z }));
+    else if (z === 40) top.push(() => P.line(pts, w, col, o));
+    else if ([20, 22, 26, 30].includes(z) && !((hurt || set) && (z === 22 || z === 26))) P.line(pts, w, col, o);
   },
 });
+function muzzle(P, hurt, set) {
+  for (const m of SIDES) {
+    P.fill(m(oval(562, 272, 31, 19, 14)), { z: 24, col: "#ff9fc0", a1: 0.75, soft: 7 });
+    P.fill(m(oval(611, 270, 38, 30, 16)), { z: 25, col: FUR.lit, ink: INK, inkW: 2.6, inkV: 0.3 });
+    for (const [x, y] of [[598, 268], [610, 280], [592, 282]]) P.fill(oval(m([[x, y]])[0][0], y, 2.4), { z: 33, col: INK });
+  }
+  // the mouth: the pup's little smile, or set flat when it means it
+  if (!hurt) for (const m of SIDES) P.line(m(set ? [[640, 300], [622, 302], [604, 310]] : [[640, 297], [624, 308], [606, 300]]), [3.6, 3.2, 0], INK, { z: 33 });
+}
 // a seal's head is widest at the jowl and runs into the neck
 const jowl = (x, y) => { const u = Math.min(1, Math.max(0, (y - 200) / 130)), v = Math.min(1, Math.max(0, (y - 320) / 70)); return [CX + (x - CX) * (1 + 0.1 * u * u * (3 - 2 * u) - 0.14 * v), y]; };
 // one hard shadow down the far side and the cap's cast shadow
@@ -123,13 +122,11 @@ function shading(P) {
   P.fill([[718, 96], [728, 148], [722, 200], [736, 246], [724, 296], [690, 340], [640, 362], [582, 364], [640, 420], [800, 420], [800, 96]], on);
   P.fill([[556, 108], [556, 150], [584, 134], [612, 130], [634, 142], [650, 172], [668, 138], [692, 128], [716, 138], [736, 160], [736, 108], [650, 74]], on);
 }
-// knotted brows, squeezed lids and clenched teeth
+// one knotted brow and one squeezed eye a side, and clenched teeth
 function pain(P) {
   for (const m of SIDES) {
-    P.line(m([[530, 196], [556, 195], [586, 203], [610, 214]]), [2, 8, 10, 3], INK, { z: 17.5 });
-    P.line(m([[544, 218], [570, 219], [600, 227]]), [0, 4.5, 0], INK, { z: 17.5 });
-    P.line(m([[526, 180], [558, 176], [590, 164], [616, 141]]), [1, 10, 13, 2], "#3c3150", { z: 18 });
-    P.line(m([[628, 148], [622, 164], [630, 178]]), [0, 3.4, 0], INK, { z: 18 });
+    P.line(m([[534, 199], [566, 204], [608, 214], [568, 224], [540, 226]]), [2, 7, 10, 6, 1], INK, { z: 34 });
+    P.line(m([[526, 178], [558, 176], [590, 166], [616, 146]]), [1, 10, 13, 2], "#3c3150", { z: 34 });
   }
   const q = [[598, 334, 1], [616, 312], [640, 305], [664, 312], [682, 334, 1], [662, 327], [640, 323], [618, 327]];
   P.fill(q, { z: 30, col: "#fff6f2", ink: INK, inkW: 4 });
@@ -184,45 +181,52 @@ function shout(P, k) {
 function wounds(P, hurt) {
   if (hurt < 0.5) return;
   const cut = (a, b, c) => {
-    const low = ([x, y]) => [x + 3, y + 10];
-    P.fill(tube([low(a), low(b), low(c)], [0, 18, 0]), { z: 20, col: FUR.shade });
-    P.fill(tube([a, b, c], [0, 9.5, 0]), { z: 20, col: "#d8356f", ink: INK, inkW: 3, inkV: 0.3 });
-    P.line([a, b, c], [0, 2.6, 0], "#ffa3c4", { z: 20 });
+    const low = ([x, y]) => [x + 2, y + 7];
+    P.fill(tube([low(a), low(b), low(c)], [0, 13, 0]), { z: 34, col: FUR.shade });
+    P.fill(tube([a, b, c], [0, 7, 0]), { z: 34, col: "#a81e58", ink: INK, inkW: 2.6, inkV: 0.3 });
   };
   cut([708, 264], [730, 248], [756, 248]);
-  cut([716, 282], [734, 268], [752, 269]);
+  cut([718, 284], [734, 274], [748, 275]);
   cut([538, 134], [556, 148], [562, 172]);
 }
 
-// o: expr ("calm" | "power" | "shout"), open, grin, brow (each overrides the expression), glow, rim, t, wind, droop, hurt, yaw, pitch, roll
+// o: expr ("calm" | "power" | "shout"), open, grin, brow (each overrides the expression), glow, rim, t, wind, droop, hurt, yaw, pitch,
+// roll, set (a flat mouth), under (seen from below)
 export function head(P, o = {}) {
   const e = { ...EXPR[o.expr ?? "calm"] };
   for (const k of ["open", "grin", "brow"]) if (o[k] !== undefined) e[k] = o[k];
   const { glow = 1, t = 0, hair = 1 } = o, open = Math.min(1, Math.max(0, e.open)), hurt = (o.hurt ?? 0) > 0.5;
-  P.with(turn(o), () => {
+  // the pup's round dome: everything on the head is a tenth wider than the shared drawing
+  P.with(turn(o), () => P.with((x, y) => [CX + (x - CX) * 1.1, y], () => {
     // a growing knot swells out of the crown, where the cord will be
     if (!o.noTail && hair > 0) P.with((x, y) => [TIE[0] + (x - TIE[0]) * hair, TIE[1] + 40 * (1 - hair) + (y - TIE[1]) * hair, hair], () => hairBack(P, o));
+    const top = [];
     P.with(jowl, () => {
-      sealHead(cel(P, hurt), { t, pal: PAL, four: false, open: 0.02, grin: 0 });
+      sealHead(cel(P, hurt, o.set, top), { t, pal: PAL, four: false, open: 0.02, grin: 0 });
       shading(P);
-      // cheek tufts
-      for (const m of SIDES) for (const y of [272, 296, 318]) P.line(m([[520, y - 14], [503, y - 2], [492, y + 12]]), [7, 5, 0], INK, { z: -4 });
     });
+    muzzle(P, hurt, o.set);
+    P.with(jowl, () => top.forEach((draw) => draw()));
+    // the underside of the chin, when the lens is below it
+    if (o.under) {
+      P.fill([[548, 322], [592, 344], [640, 350], [688, 344], [732, 322], [728, 372], [640, 404], [552, 372]], { z: 32, clip: SKULL, col: FUR.shade, a1: o.under });
+      P.line([[560, 338], [598, 358], [640, 364], [682, 358], [720, 338]], [0, 5, 5, 5, 0], INK, { z: 32, a1: o.under });
+    }
     if (hurt) pain(P);
     else eyes(P, open, e.brow, glow);
     if (hair > 0.6) shaved(P);
     if (e.grin > 0.02) shout(P, Math.min(1, e.grin));
     if (o.hurt) wounds(P, o.hurt);
     if (hair > 0.6) hairFront(P, o);
-  });
+  }));
 }
-// the neck behind the head, narrowing into the collar; no points for the vest to show
-export const neckBack = (P, o, rim) => P.with(turn(o), () => P.fill([[520, 270], [640, 260], [760, 270], [768, 340], [754, 398], [752, 438], [706, 462], [640, 474], [574, 462], [528, 438], [526, 398], [512, 340]], { col: FUR.base, ink: INK, inkW: 4.2, shade: FUR.shade, shadeW: 30, rim, rimW: 6 }));
+// the neck behind the head, widening into the shoulders: head and trunk are one seal
+export const neckBack = (P, o, rim) => P.with(turn(o), () => P.fill([[502, 268], [640, 256], [778, 268], [792, 340], [788, 420], [800, 492], [740, 540], [640, 556], [540, 540], [480, 492], [492, 420], [488, 340]], { col: FUR.base, ink: INK, inkW: 4.2, shade: FUR.shade, shadeW: 40, rim, rimW: 8 }));
 // painted over the chin's outline, which would close the head into a ball
 export const neckFront = (P, o) => P.with(turn(o), () => {
-  P.fill([[556, 356], [596, 366], [640, 372], [684, 366], [724, 356], [726, 396], [704, 424], [640, 436], [576, 424], [554, 396]], { col: FUR.base, wob: 0 });
-  P.fill([[724, 356], [726, 396], [704, 424], [640, 436], [652, 402], [696, 382]], { col: FUR.shade, wob: 0 });
-  P.line([[600, 362], [640, 376], [680, 362]], [0, 3, 0], INK, { a1: 0.6 });
+  P.fill([[536, 350], [590, 368], [640, 374], [690, 368], [744, 350], [750, 402], [712, 438], [640, 452], [568, 438], [530, 402]], { col: FUR.base, wob: 0 });
+  P.fill([[744, 350], [750, 402], [712, 438], [640, 452], [668, 410], [710, 384]], { col: FUR.shade, wob: 0 });
+  P.line([[596, 366], [640, 380], [684, 366]], [0, 3, 0], INK, { a1: 0.6 });
 });
 // only the knot's tail, for a figure that draws it behind the body
 export const tail = (P, o = {}) => P.with(turn(o), () => hairBack(P, o));

@@ -204,32 +204,36 @@ function clump(P, x, y, r, seed, sweep = 0) {
   if (r < 2) return;
   const c = Math.cos(sweep), n = Math.sin(sweep);
   const q = Array.from({ length: 13 }, (_, i) => {
-    const a = (i / 13) * 6.2832, k = i % 2 ? 0.68 + 0.2 * hash(seed + i) : 0.92 + 0.45 * hash(seed + i + 3) ** 2, u = Math.cos(a) * r * k * 1.8, v = Math.sin(a) * r * k * 0.62;
-    return [x + u * c - v * n, y + u * n + v * c, i % 2 ? 1 : 0];
+    const a = (i / 13) * 6.2832, k = i % 2 ? 0.74 + 0.18 * hash(seed + i) : 0.95 + 0.28 * hash(seed + i + 3) ** 2, u = Math.cos(a) * r * k * 1.8, v = Math.sin(a) * r * k * 0.62;
+    return [x + u * c - v * n, y + u * n + v * c, i % 2];
   });
   P.fill(q, { col: FOAM, ink: INK, inkW: Math.min(2.6, r * 0.12), shade: "#d98ac0", shadeW: r * 0.4, wob: 1.6 });
   for (let i = 0; i < 4; i++) { const a = sweep + (hash(seed + i + 11) - 0.5) * 2.6, d = r * (1.5 + 1.3 * hash(seed + i)); P.fill(disc(x + Math.cos(a) * d, y + Math.sin(a) * d, r * 0.1 + 1.6 * i % 3, r * 0.08 + 1.4, 7), { col: FOAM, wob: 0 }); }
 }
-// a burst of water: a heaving hump whose crown breaks into short claws curling outward, in a cloud of beads of every size
-function splash(P, t, x, y, wide, high, seed, tone, up) {
-  const h = high * up, q = [[x - wide * 1.6, y + 40, 1], [x - wide * 1.2, y - h * 0.3]], tips = [];
-  for (let i = 0; i < 5; i++) {
-    const u = (i - 2) / 2, hump = h * (1 - 0.34 * u * u), k = 0.8 + 0.4 * hash(seed + i), X = x + u * wide * 0.86, side = u < 0 ? -1 : 1, sw = 9 * Math.sin(t * 13 + i + seed);
-    const tx = X + side * wide * (0.18 + 0.22 * hash(seed + i + 5)) + sw, ty = y - hump * k;
-    q.push([X - wide * 0.24, y - hump * (0.52 + 0.14 * hash(seed + i + 2)), 1], [X - wide * 0.12 + side * 8, y - hump * k * 0.84], [X + (tx - X) * 0.45, ty - h * 0.045], [tx, ty, 1], [X + (tx - X) * 0.42, ty + h * 0.07], [X + wide * 0.13, y - hump * k * 0.66]);
-    tips.push([tx, ty, side, X]);
-  }
-  q.push([x + wide * 1.2, y - h * 0.3], [x + wide * 1.6, y + 40, 1]);
-  P.fill(q, { col: tone, col2: "#24104e", grad: [x, y - h * 0.9, x, y - h * 0.15], hard: 0.55, jag: 40, ink: INK, inkW: 2.4, rim: "#ff8ec4", rimW: 16, rimDir: [-0.2, -1], tex: 0.7, wob: 3.4 });
-  tips.forEach(([tx, ty, side, X], i) => {
-    P.line([[X - side * 8, ty + h * 0.2], [X + (tx - X) * 0.4, ty + h * 0.025], [tx, ty]], [0, 13, 2], FOAM, { a1: 0.9 });
-    for (const [dx, dy, r] of [[-wide * 0.2, h * 0.34, 7], [wide * 0.14, h * 0.44, 5]]) P.line([[X + dx, ty + dy + h * 0.16], [X + dx * 0.6, ty + dy], [X + dx * 0.6 + side * 30, ty + dy - 16]], [0, r, 0], "#ff8ec4", { a1: 0.75, clip: q });
-    for (let j = 0; j < 7; j++) {
-      const d = 8 + 17 * j + 34 * ((t * 2.2 + j * 0.37 + hash(seed + i)) % 1), r = Math.max(2.4, (12 - 1.5 * j) * (0.25 + hash(seed + i + j))) * Math.min(1, up);
-      const bx = tx + side * d + 50 * (hash(j + i * 7 + seed) - 0.5), by = ty - d * up * 0.6 + 0.0045 * d * d + 34 * (hash(j * 3 + i) - 0.5);
-      P.fill(disc(bx, by, r * 0.8, r, 8), { col: (i + j) % 3 ? FOAM : "#ff8ec4", ink: INK, inkW: 1.4, wob: 1 });
-    }
+// a burst of water: broad round heads of unequal height over a base that sinks into the flood, and loose drops flung above
+function splash(P, t, x, y, wide, high, seed, up) {
+  const h = high * up, q = [[x - wide * 1.4, y + 40, 1]], tops = [];
+  let left = x - wide;
+  [0.7, 1.35, 0.85, 1.15, 0.65].forEach((size, i) => {
+    const ww = (wide * 2 * size) / 4.7, X = left + ww / 2, k = [0.54, 0.68, 0.6, 0.74, 0.5][i] * h + 8 * Math.sin(t * 11 + i * 2);
+    q.push([left, y - k * 0.8], [left + ww * 0.14, y - k * 0.94], [X, y - k], [left + ww * 0.86, y - k * 0.93]);
+    tops.push([[left + ww * 0.12, y - k * 0.88], [X, y - k * 0.97], [left + ww * 0.8, y - k * 0.9]]);
+    left += ww;
   });
+  q.push([left, y - h * 0.2], [x + wide * 1.4, y + 40, 1]);
+  P.fill(q, { col: "#c04aa8", col2: "#4a1a78", grad: [x, y - h * 0.75, x, y - h * 0.2], hard: 0.35, jag: 30, rim: "#ffc4e6", rimW: 18, rimDir: [-0.2, -1], tex: 0.6, soft: 3, wob: 4 });
+  tops.forEach((l, i) => P.line(l, [0, 13 - (i % 2) * 4, 0], FOAM, { a1: 0.95 }));
+  // torn-off gobs of water between the heads and the drops
+  for (let i = 0; i < 9; i++) {
+    const X = x + (hash(seed + i * 19) - 0.5) * wide * 2.1, Y = y - h * (0.66 + 0.42 * hash(seed + i * 23)), R = (9 + 20 * hash(seed + i * 29)) * Math.min(1, up);
+    P.fill(Array.from({ length: 7 }, (_, j) => { const a = (j / 7) * 6.2832 + i, r = R * (0.6 + 0.7 * hash(seed + i * 7 + j)); return [X + r * Math.cos(a), Y + r * Math.sin(a) * 0.8 + 3 * Math.sin(t * 12 + i)]; }), { col: i % 3 ? "#d86ab8" : FOAM, rim: "#ffffff", rimW: 4, rimDir: [-0.2, -1], wob: 1.4 });
+  }
+  for (let i = 0; i < 46; i++) {
+    const u = hash(seed + i * 7), v = (hash(seed + i * 11) + t * 1.1) % 1, side = u - 0.5;
+    const bx = x + side * wide * (2.2 + v), by = y - h * (0.45 + 0.75 * hash(seed + i * 5) * Math.sin(Math.PI * u) + 0.2 * v) + h * 0.5 * v * v;
+    const r = (2.5 + 11 * hash(seed + i) ** 3) * Math.min(1, up) * (1 - 0.5 * v);
+    P.fill(disc(bx, by, r * 0.85, r * (1 + 0.5 * v), 9), { col: i % 3 ? FOAM : "#ff8ec4", ink: INK, inkW: Math.min(1.8, r * 0.2), wob: 1 });
+  }
 }
 // a curling wall of water, dir 1 rears from the left toward the middle: long back, steep hollow face, one lip thrown far over
 export function wave(P, t, x, y, s, dir = 1, rise = 1, seed = 0) {
@@ -253,9 +257,9 @@ export function wave(P, t, x, y, s, dir = 1, rise = 1, seed = 0) {
     const [[px, py]] = m([[u, v]]);
     clump(P, px, py, r * s * Math.min(1, rise * 1.2), seed * 7 + u, dir > 0 ? a : 3.1416 - a);
   }
-  for (const [u, v, long, w] of [[372, -150, 92, 17], [402, -224, 46, 11], [330, -340, 62, 10]]) {
-    const q = m([[u, v], [u + 26, v + long * 0.45], [u + 18 + sw(v), v + long]]);
-    P.line(q, [w * 1.6 * s, w * s, 0], INK); P.line(q, [w * s, w * 0.6 * s, 0], FOAM);
+  for (const [u, v, r] of [[376, -176, 17], [384, -256, 13], [347, -340, 15]]) {
+    const [[px, py]] = m([[u, v]]);
+    clump(P, px, py, r * s * Math.min(1, rise * 1.2), seed * 5 + u, dir > 0 ? 1.4 : 1.74);
   }
   for (let i = 0; i < 26; i++) {
     const u = (t * 1.3 + hash(i + seed)) % 1, [[px, py]] = m([[150 + 330 * hash(i + 2) + 130 * u, -460 + 170 * hash(i + 5) - 60 * u + 220 * u * u]]), r = (3 + 11 * hash(i + 4) ** 2) * s * (1 - u);
@@ -270,10 +274,7 @@ export function wave(P, t, x, y, s, dir = 1, rise = 1, seed = 0) {
 // water thrown up over the wall between two figures, broken into sheets and beads. Painted before them, so it breaks behind the arms
 export function surge(P, t, up) {
   if (up <= 0.02) return;
-  splash(P, t, 512, 770, 120, 330, 3, "#7a2a9a", up);
-  splash(P, t, 776, 774, 112, 300, 21, "#7a2a9a", up);
-  splash(P, t, 640, 800, 150, 430, 9, "#a4369e", up);
-  for (let i = 0; i < 6; i++) clump(P, 440 + i * 82 + 30 * hash(i), 700 - 40 * up * hash(i + 2), (16 + 26 * hash(i + 5)) * up, i * 13 + 5, -1.5708 + (i - 2.5) * 0.3);
+  splash(P, t, 645, 760, 205, 380, 3, up);
 }
 // the tide over the top of the wall: thin water in front of whoever stands there, a ragged lip of foam, rings at their boots
 export function flood(P, t, y, { scroll = 0, k = 1, feet = [] } = {}) {

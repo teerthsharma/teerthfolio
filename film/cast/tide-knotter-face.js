@@ -5,8 +5,10 @@ import { both, CX, flip } from "./seal-head.js";
 const INK = "#2b1830";
 export const FUR = { base: "#ece3d8", shade: "#aab4e0", crown: "#a9c4ee", muzzle: "#f6dcb6", blush: "#ff85a2", lit: "#fffdf6" };
 // the pup's own outline: a squat dome, far wider at the cheeks than at the crown. The partner's cheeks end in two tufts of fur
-const HEADLINE = both([[640, 116], [590, 122], [546, 144], [514, 180], [492, 224], [477, 268], [464, 310], [468, 348], [492, 378], [538, 398], [592, 408], [640, 410]]);
-const TUFTED = both([[640, 116], [592, 122], [550, 145], [520, 182], [502, 226], [490, 268], [478, 304], [452, 330, 1], [478, 336], [460, 362, 1], [496, 368], [520, 388], [576, 404], [640, 414]]);
+const HEADLINE = both([[640, 134], [586, 139], [538, 158], [502, 190], [476, 230], [456, 272], [440, 314], [446, 354], [474, 384], [528, 402], [590, 410], [640, 412]]);
+const TUFTED = both([[640, 134], [590, 139], [543, 160], [508, 194], [486, 234], [470, 274], [454, 308], [424, 336, 1], [454, 344], [434, 370, 1], [476, 372], [510, 394], [574, 409], [640, 416]]);
+// the underside turned from the light: one drawn curve, not the noisy band the shade option gives at this size
+const CHIN = [[826, 226], [862, 300], [858, 368], [812, 408], [720, 424], [640, 428], [560, 424], [486, 402], [432, 346], [478, 372], [544, 388], [640, 392], [728, 386], [792, 362], [820, 316]];
 const oval = (x, y, rx, ry = rx, n = 16) => Array.from({ length: n }, (_, i) => [x + rx * Math.cos((i / n) * 6.2832), y + ry * Math.sin((i / n) * 6.2832)]);
 
 // yi, yo: brow height at the inner and outer end; mouth; open: how far the lids are up; tilt: the lid's slant toward the nose
@@ -66,10 +68,11 @@ function mouth(P, kind, t) {
 export function face(P, o) {
   const { t = 0, pal, expr = "calm", rim, shut = 0, look = [0, 0], lash } = o, e = EXPR[expr];
   const open = e.open * (1 - shut), glow = o.glow ?? e.glow, headline = lash ? TUFTED : HEADLINE;
-  P.fill(headline, { col: FUR.base, ink: INK, inkW: 6, inkV: 0.5, shade: FUR.shade, shadeW: 52, rim, rimW: 9, rimDir: [0.95, -0.15] });
+  P.fill(headline, { col: FUR.base, ink: INK, inkW: 6, inkV: 0.5, rim, rimW: 9, rimDir: [0.95, -0.15] });
   const on = { clip: headline };
+  P.fill(CHIN, { ...on, col: FUR.shade });
   // the pup's blue crown: one soft cel crescent along the top of the skull
-  P.fill([[508, 196], [530, 150], [578, 120], [640, 110], [702, 120], [750, 150], [772, 196], [736, 164], [694, 144], [640, 137], [586, 144], [544, 164]], { ...on, col: FUR.crown });
+  P.fill([[506, 212], [530, 169], [578, 141], [640, 130], [702, 139], [750, 169], [774, 212], [736, 182], [694, 163], [640, 156], [586, 163], [544, 182]], { ...on, col: FUR.crown });
   for (const m of [(q) => q, flip]) {
     P.fill(m(oval(lash ? 528 : 522, lash ? 312 : 318, lash ? 25 : 32, lash ? 15 : 19)), { ...on, z: 8, col: FUR.blush });
     for (const d of [-12, 1, 14]) P.line(m([[524 + d + 5, 311], [524 + d - 4, 326]]), [0, 3.4, 0], "#d8486e", { z: 8 });

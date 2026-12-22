@@ -199,12 +199,13 @@ export function newHands(P, o = {}) {
 
 // ---- the body, under the head. pose: "rest" | "raise" (one finger up) | "look" (both palms) -------------------------------------
 export function legs(P, o) { lower(P, o); }
-const TAIL = [[690, 940], [772, 980], [838, 1052], [884, 1096], [926, 1062], [978, 1052], [1000, 1084], [982, 1118], [942, 1134, 1], [990, 1152], [1006, 1190], [976, 1214], [924, 1204], [862, 1182], [784, 1130], [680, 1030]];
+// a hind flipper in the pup's cream and blue-grey: one root under the coat, two round lobes
+const TAIL = [[660, 930], [760, 985], [846, 1052], [912, 1064], [968, 1034], [1002, 1054], [996, 1096], [948, 1124], [926, 1132, 1], [956, 1146], [990, 1186], [976, 1220], [928, 1218], [858, 1180], [770, 1120], [660, 1040]];
 function tail(P, o) {
   const wag = 16 * Math.sin((o.t ?? 0) * 2.6);
   P.with((x, y) => [x, y - wag * Math.max(0, x - 780) / 200], () => {
-    P.fill(TAIL, { col: "#aca1b2", col2: "#7a6d90", grad: [760, 1000, 960, 1180], shade: "#5c5074", shadeW: 26, ink: INK, inkW: 4, rim: o.rim, rimW: 8 });
-    for (const q of [[[890, 1118], [936, 1100], [982, 1078]], [[892, 1144], [938, 1166], [984, 1190]], [[930, 1110], [962, 1108], [984, 1100]], [[930, 1162], [960, 1172], [988, 1170]]]) P.line(q, [0, 5, 0], "#5c5074", { clip: TAIL });
+    P.fill(TAIL, { col: "#dcd5e8", col2: "#9d9ac2", grad: [780, 1000, 970, 1200], shade: "#77739e", shadeW: 26, ink: INK, inkW: 4, rim: o.rim, rimW: 8 });
+    for (const q of [[[884, 1100], [930, 1096], [976, 1068]], [[880, 1140], [926, 1162], [962, 1192]]]) P.line(q, [0, 4.5, 0], "#8d86b4", { clip: TAIL });
   });
 }
 export function body(P, o = {}) {
@@ -216,12 +217,16 @@ export function body(P, o = {}) {
 export function arms(P, o = {}) {
   const { pose = "rest", t = 0, glow = 1 } = o, b = 2.5 * Math.sin(t * 2.1);
   const rest = (m) => {
-    const p = (x, y) => [m > 0 ? x : 1280 - x, y];
-    sleeve(P, p(494, 470), p(430, 596), p(408, 712 + b), o);
-    openHand(P, ...p(406, 716 + b), { s: 0.64, m, a: Math.PI + 0.12 * m, wet: 0, t });
+    const p = (x, y) => [m > 0 ? x : 1280 - x, y], f = o.fling ?? 0; // fling: the free arm thrown out by a blast
+    sleeve(P, p(494, 470), p(430 - 110 * f, 596 - 40 * f), p(408 - 200 * f, 712 - 190 * f + b), o);
+    openHand(P, ...p(406 - 200 * f, 716 - 190 * f + b), { s: 0.64 + 0.3 * f, m, a: Math.PI + 0.12 * m + 0.9 * f * m, wet: 0, t });
   };
   if (pose === "look") {
     for (const m of [1, -1]) { const p = (x, y) => [m > 0 ? x : 1280 - x, y]; P.fill(tube([p(492, 476), p(400, 640)], [88, 84], true), { ...cloth(o.rim), shadeW: 22 }); sleeve(P, p(400, 644), p(420, 580), p(462, 512 + b), o); openHand(P, ...p(464, 504 + b), { s: 0.9, m, a: 0.14 * m, wet: 0.6, t }); }
+    return;
+  }
+  if (pose === "both") {
+    for (const m of [1, -1]) { const p = (x, y) => [m > 0 ? 1280 - x : x, y]; sleeve(P, p(786, 468), p(968, 530), p(986, 344 + b), o); pointHand(P, ...p(986, 340 + b), { s: 1.45, m: -m, a: 0.08 * m, glow, t }); }
     return;
   }
   rest(1);

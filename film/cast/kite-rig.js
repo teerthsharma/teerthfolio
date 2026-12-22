@@ -22,9 +22,9 @@ export function bolt(P, a, b, t, seed = 0, w = 5, amp = 0.16) {
 
 // o: x, y (the fist), ang (0 = prongs up), k (size), charge 0..1, t, rim
 export function fork(P, o = {}) {
-  const { x = 640, y = 500, ang = 0, k = 1, charge = 1, t = 0, rim = "#5ff0ff", spin = 0 } = o, c = Math.cos(ang), s = Math.sin(ang), cs = Math.cos(spin), ss = Math.sin(spin);
+  const { x = 640, y = 500, ang = 0, k = 1, charge = 1, t = 0, rim = "#5ff0ff" } = o, c = Math.cos(ang), s = Math.sin(ang);
   const at = (px, py) => [x + (px * c - py * s) * k, y + (px * s + py * c) * k, k];
-  P.with((px, py) => at(px * cs - py * ss, px * ss + py * cs), () => {
+  P.with(at, () => {
     const metal = { ink: INK, inkW: 3, shade: COPPER.dark, shadeW: 14, light: [-0.8, -0.5], rim: COPPER.lit, rimW: 5, rimDir: [-c, s] };
     // grip and pommel
     P.fill([[-17, -96], [17, -96], [20, 90], [-20, 90]], { ...metal, col: COPPER.base });
@@ -42,8 +42,7 @@ export function fork(P, o = {}) {
     }
     P.fill([[-30, -138], [30, -138], [34, -90], [-34, -90]], { col: GLOVE.base, ink: INK, inkW: 3, rim: GLOVE.lit, rimW: 6, rimDir: [-0.7, -0.7] });
     P.fill(oval(0, -114, 11), { col: ARC, ink: INK, inkW: 2.4 });
-    // the hand does not turn with a spinning rail
-    P.with((px, py) => [px * cs + py * ss, -px * ss + py * cs], () => fist(P, c, s, rim, o.lift, o.mitt));
+    fist(P, c, s, rim, o.lift, o.mitt);
     // charge: the iron slug seated between the rails, arcs climbing them to it
     if (charge > 0.01) {
       const [bx, by] = FORK.ball, at = by + 90 * (1 - charge);
@@ -204,27 +203,21 @@ export function armField(P, o = {}) {
     const q = (i / 7) * 6.283 + 0.2 + turnBy;
     if (Math.sin(q) >= -0.02 === front) stroke([at(0, q), at(0.5, q), at(1, q)], [2.4, 1.5, 0.45], 3.4);
   }
-  if (!front) return;
-  for (let i = 0; i < 7; i++) for (let j = 0; j < 5; j++) {
-    const q = (i / 7) * 6.283 + 0.2 + turnBy, u = 0.07 + j * 0.19 + slide;
-    if (Math.sin(q) < 0.25) continue;
-    const s = 17 / L, sq = 17 / r;
-    P.line([at(u + s, q), at(u + s, q + sq), at(u, q + sq)], [3.6, 3.6], CORE, { a1: alpha, wob: 0 });
-  }
 }
 // one ring and one line lit where they cross, the right angle drawn along those two curves. k: how large the light is
 export function crossing(P, o, k = 1) {
   const { at, L, r, slide, turnBy } = sleeveAir(o);
   const q = Array.from({ length: 7 }, (_, i) => (i / 7) * 6.283 + 0.2 + turnBy).reduce((best, v) => (Math.sin(v) > Math.sin(best) ? v : best));
-  const u = 0.45 + slide * 0.5, s = (40 * k) / L, sq = (40 * k) / r;
-  const ring = Array.from({ length: 24 }, (_, j) => at(u, (j / 23) * Math.PI)), line = [at(u - 0.34, q), at(u, q), at(u + 0.34, q)];
+  const u = 0.45 + slide * 0.5, s = (48 * k) / L, sq = (48 * k) / r;
+  const ring = Array.from({ length: 41 }, (_, j) => at(u, (j / 40) * 6.283)), line = [at(0, q), at(u, q), at(1, q)];
   for (const [pts, col] of [[ring, [0.6, 2.2, 2.6]], [line, [2.6, 1.9, 0.3]]]) {
-    P.line(pts, [44 * k, 44 * k], col, { add: 1, soft: 20 * k, a1: 0.4, wob: 0 });
-    P.line(pts, [5, 22 * k, 5], INK, { wob: 0 });
-    P.line(pts, [2, 13 * k, 2], col, { wob: 0 });
+    P.line(pts, [30 * k, 30 * k], col, { add: 1, soft: 16 * k, a1: 0.35, wob: 0 });
+    P.line(pts, [10 * k, 14 * k, 10 * k], INK, { wob: 0 });
+    P.line(pts, [4 * k, 8 * k, 4 * k], col, { wob: 0 });
   }
-  const c = [at(u + s, q), at(u + s, q + sq), at(u, q + sq)];
-  P.fill([at(u, q), ...c], { col: [2.4, 2.6, 2.8], a1: 0.55, wob: 0 });
-  P.line(c, [18 * k, 18 * k, 18 * k], INK, { wob: 0 });
-  P.line(c, [9 * k, 9 * k, 9 * k], CORE, { wob: 0 });
+  // the square in the corner, each side in the colour of the curve it runs beside
+  for (const [e, col] of [[[at(u + s, q), at(u + s, q + sq)], [0.6, 2.2, 2.6]], [[at(u + s, q + sq), at(u, q + sq)], [2.6, 1.9, 0.3]]]) {
+    P.line(e, [8 * k, 8 * k], INK, { wob: 0 });
+    P.line(e, [4 * k, 4 * k], col, { wob: 0 });
+  }
 }

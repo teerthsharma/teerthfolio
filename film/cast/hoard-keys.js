@@ -55,7 +55,8 @@ export function greatKey(P, { x, y, h = 900, ang = 0, spin = 0, t = 0, glow = 1 
   const ink = { ink: INK, inkW: w, inkV: 0.5, step, wob: Math.min(0.8, s), tex: 0.25 };
   const metal = (pts, extra = {}) => P.fill(pts, { ...ink, col: GOLD.base, col2: GOLD.dark, grad: [-60, 0, 50, 0], hard: 0.85, jag: 8, rim: GOLD.lit, rimW: 9 * s, rimDir: [-0.95, -0.3], ...extra });
   const box = (u0, v0, u1, v1, extra) => metal(sharp([[u0, v0], [u1, v0], [u1, v1], [u0, v1]]), extra);
-  const bit = [[20, 650], [190, 650], [190, 700], [120, 700], [120, 735], [215, 735], [215, 790], [150, 790], [150, 830], [190, 830], [190, 870], [110, 870], [110, 905], [200, 905], [200, 955], [20, 955]];
+  // stepped wards of unequal reach: a key's bit, not a letter
+  const bit = [[20, 650], [212, 650], [212, 688], [158, 688], [158, 716], [228, 716], [228, 832], [184, 832], [184, 782], [134, 782], [134, 866], [82, 866], [82, 896], [176, 896], [176, 872], [214, 872], [214, 955], [20, 955]];
   P.with(xf(x, y, s, ang), () => {
     P.line([[0, -150], [0, 400], [0, 1010]], [330, 190, 120], [1.1 * glow, 0.72 * glow, 0.2 * glow], { add: 1, soft: 110 * s, a1: 0.4, wob: 0, step });
     const flat = Math.sign(c || 1) * Math.max(0.12, Math.abs(c));
@@ -88,8 +89,9 @@ export function greatKey(P, { x, y, h = 900, ang = 0, spin = 0, t = 0, glow = 1 
     P.with((u, v) => [u * flat, v], () => {
       if (sn) metal(sharp(bit).map(([u, v, k]) => [u + (sn * 30) / flat, v, k]), { col: GOLD.deep, col2: GOLD.dark });
       metal(sharp(bit), { grad: [20, 650, 200, 955] });
-      for (const [v, u1] of [[668, 165], [760, 190], [850, 165], [928, 175]]) P.line([[48, v], [u1, v]], [5, 3], GOLD.dark, { step });
-      P.line([[40, 690], [90, 700], [90, 915], [40, 925]].map(([u, v]) => [u, v, 1]), [4, 4, 4, 4], GOLD.deep, { step });
+      // the warding slot, open through the metal
+      P.fill(sharp([[70, 704], [96, 704], [96, 744], [204, 744], [204, 766], [96, 766], [96, 830], [70, 830]]), { col: "#04100a", ink: INK, inkW: w, step, wob: 0 });
+      for (const [v, u1] of [[668, 190], [928, 190]]) P.line([[48, v], [u1, v]], [5, 3], GOLD.dark, { step });
     });
   });
 }

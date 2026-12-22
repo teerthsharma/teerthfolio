@@ -118,7 +118,7 @@ function eyes(P, { open, glow, fierce, squint, look = [0, 0], reflect }) {
 function sign(P, x, y, kind, clip) {
   const c = kind === "a" ? "#ff2f8e" : "#9cff2a", o = { z: 16, clip, wob: 0 };
   P.fill(ring(x, y, 11, 13, 20), { ...o, col: c, a1: 0.85 });
-  const q = kind === "a" ? [[x, y - 9, 1], [x + 2, y - 2, 1], [x + 7, y, 1], [x + 2, y + 2, 1], [x, y + 9, 1], [x - 2, y + 2, 1], [x - 7, y, 1], [x - 2, y - 2, 1]] : [[x, y - 8, 1], [x + 7, y + 5, 1], [x - 7, y + 5, 1]];
+  const q = kind === "a" ? [[x, y - 9, 1], [x + 2, y - 2, 1], [x + 7, y, 1], [x + 2, y + 2, 1], [x, y + 9, 1], [x - 2, y + 2, 1], [x - 7, y, 1], [x - 2, y - 2, 1]] : [[x + 4, y - 8, 1], [x - 4, y - 6], [x - 8, y], [x - 4, y + 6], [x + 4, y + 8, 1], [x - 2, y + 3], [x - 3, y], [x - 2, y - 3]];
   P.fill(q, { ...o, col: "#ffffff", a1: 0.85 });
 }
 // short pale tufts: high and round at rest, the inner ends come down to fight
@@ -172,7 +172,7 @@ const MOUTH = {
 };
 
 // clipped short and square: a brush, not handlebars
-function moustache(P, { t, shout, blow = 0 }) {
+export function moustache(P, { t, shout, blow = 0 }) {
   const lift = shout * 6 + blow * (22 + 8 * Math.sin(t * 30));
   for (const m of [same, flip]) {
     const q = m([[642, 272, 1], [624, 265], [600, 264], [574, 270], [550, 280 - lift], [524, 290 - lift, 1], [534, 310 - lift, 1], [548, 304 - lift], [556, 311 - lift, 1], [568, 300 - lift * 0.6], [580, 306 - lift * 0.5, 1], [592, 297], [606, 302, 1], [618, 294], [630, 298, 1], [642, 288, 1]]);

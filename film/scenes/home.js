@@ -86,31 +86,36 @@ const BREAK = [[-30, -460], [-52, -300], [-16, -250], [-48, -130], [-14, -90], [
 function breaking(P, t, crack) {
   const ship = () => longship(P, 560, 590, 1.25, { t, col: "#1a0c18" });
   if (crack <= 0) return ship();
+  // the gap: black water seen through the hull, splinters across it
+  P.fill([[540, 90], [470, 380], [505, 470], [448, 560], [500, 640], [486, 745], [575, 740], [560, 650], [606, 580], [552, 500], [600, 420], [640, 90]].map(([x, y]) => [515 + (x - 515) * crack, y, 1]), { col: "#14060e" });
   for (const s of [-1, 1]) {
-    const an = s * 0.14 * crack, half = [...BREAK.map(([x, y]) => [x, y, 1]), [s * 600, 120, 1], [s * 600, -460, 1]], f = P.fill, l = P.line;
-    P.with((px, py) => { const dx = px - 515, dy = py - 650; return [515 + dx * Math.cos(an) - dy * Math.sin(an) + s * 30 * crack, 650 + dx * Math.sin(an) + dy * Math.cos(an)]; }, () => {
+    const an = s * 0.27 * crack, half = [...BREAK.map(([x, y]) => [x, y, 1]), [s * 600, 120, 1], [s * 600, -460, 1]], f = P.fill, l = P.line;
+    P.with((px, py) => { const dx = px - 515, dy = py - 650; return [515 + dx * Math.cos(an) - dy * Math.sin(an) + s * 66 * crack, 650 + dx * Math.sin(an) + dy * Math.cos(an)]; }, () => {
       P.fill = (q, o) => f.call(P, q, { ...o, clip: half }); P.line = (q, w, c, o = {}) => l.call(P, q, w, c, { ...o, clip: half });
       try { ship(); } finally { P.fill = f; P.line = l; }
       const edge = BREAK.slice(3).map(([x, y]) => [560 + 1.25 * x + s * 3, 590 + 1.25 * y, 1]);
-      P.line(edge, [3, 13, 10, 12, 4], [2.2, 1.1, 0.25], { wob: 2 });
+      P.line(edge, [2, 5, 4, 5, 2], [1.7, 0.6, 0.12], { wob: 2 });
+      for (let i = 0; i < edge.length - 1; i++) { const [x, y] = edge[i], L = 40 + 30 * hash(i + s * 7); P.fill([[x, y - 12, 1], [x - s * L, y + 8, 1], [x, y + 16, 1]], { col: i % 2 ? "#6a3420" : "#2a1018", ink: INK, inkW: 3 }); }
     });
   }
 }
 // three dry brush strokes flicked across the cut; the next card always shows between them
 const STROKES = [[[-80, 250], [520, 40], [1380, 170]], [[1360, 300], [700, 470], [-90, 420]], [[-60, 700], [640, 520], [1360, 610]]];
-function brush(P, age) {
+function brush(P, age, n) {
   if (age < -0.032 || age > 0.048) return;
+  const mx = n % 2 ? 1280 : 0, my = n % 4 > 1 ? 720 : 0, W = [1, 0.7, 1.35, 0.85, 1.1][n % 5];
   const u = (age + 0.032) / 0.08, head = outCubic(u * 1.6), tail = inCubic(u);
   if (head - tail < 0.05) return;
-  STROKES.forEach(([a, b, c], i) => {
+  // every other cut is flicked down the frame, not across it
+  P.with((x, y) => { const X = mx ? mx - x : x, Y = my ? my - y : y; return n % 2 ? [Y * (1280 / 720), X * (720 / 1280)] : [X, Y]; }, () => STROKES.slice(0, n % 3 === 1 ? 2 : 3).forEach(([a, b, c], i) => {
     const at = (v, off) => { const p = [0, 1].map((k) => (1 - v) ** 2 * a[k] + 2 * v * (1 - v) * b[k] + v * v * c[k]); return [p[0] + off * 0.18, p[1] + off]; };
     const path = (off, from, to) => [0, 0.34, 0.68, 1].map((v) => at(mix(from, to, v), off));
-    P.line(path(0, tail, head), [0, 66, 52, 6], INK, { wob: 7 });
+    P.line(path(0, tail, head), [0, 66 * W, 52 * W, 6], INK, { wob: 7 });
     for (let j = 0; j < 8; j++) {
       const off = (j - 3.5) * 17 + 8 * (hash(i * 9 + j) - 0.5), from = tail + 0.12 * hash(j + i * 3), to = head + 0.1 * (hash(j * 5 + i) - 0.5);
       if (to > from) P.line(path(off, from, to), [0, 5 + 13 * hash(i + j * 7), 3, 0], INK, { wob: 4 });
     }
-  });
+  }));
 }
 function sword(P, x0, y0, ang, len, k) {
   const c = Math.cos(ang), s = Math.sin(ang);
@@ -202,9 +207,15 @@ const WAR = [
     paper(F, t, "#c7891f", 700, 300, 400, 13, cam);
     F.cels((P) => {
       P.fill(ellipse(760, 330, 230, 230, 40), { col: "#a81f2a", tex: 0.7, wob: 9 });
-      for (let i = 0; i < 17; i++) raider(P, 40 + i * 82 + 160 * a, 560 + 30 * hash(i), 150 + 60 * hash(i + 4), { t: twos(t), seed: i + 40, col: "#3a2038", lean: 0.3, rim: "#e8b050" });
-      for (let i = 0; i < 9; i++) raider(P, -80 + i * 190 + 330 * a + 60 * hash(i), 700 + 40 * hash(i + 2), 270 + 90 * hash(i + 6), { t: twos(t), seed: i + 3, col: "#170c1c", lean: 0.34 });
-      for (let i = 0; i < 12; i++) { const x = 90 + 100 * i + 120 * a, y = 110 + 120 * hash(i + 8); P.line([[x - 190, y + 90], [x, y]], [3, 5], INK); P.fill([[x, y - 8], [x + 30, y - 16, 1], [x + 8, y + 6]], { col: INK }); }
+      // knots of men, some close on each other's heels and some with a gap, never a ruled line
+      for (let i = 0; i < 17; i++) raider(P, 40 + Math.floor(i / 3) * 250 + (i % 3) * 62 + 90 * hash(i + 14) + 160 * a, 540 + 80 * hash(i), 140 + 80 * hash(i + 4), { t: twos(t), seed: i + 40, col: "#3a2038", lean: 0.12 + 0.45 * hash(i + 21), rim: "#e8b050" });
+      for (let i = 0; i < 9; i++) raider(P, -80 + Math.floor(i / 2) * 340 + (i % 2) * 120 + 330 * a + 90 * hash(i), 690 + 80 * hash(i + 2), 250 + 140 * hash(i + 6), { t: twos(t), seed: i + 3, col: "#170c1c", lean: 0.16 + 0.42 * hash(i + 33), rim: "#f0a840" });
+      for (let i = 0; i < 12; i++) {
+        const fly = twos(a, 24) * (1.3 + 0.7 * hash(i + 2)), u0 = 0.1 + 0.7 * hash(i + 8) + fly * 0.8, at = (u) => [-120 + 1350 * u + 120 * (hash(i + 5) - 0.5), 330 + 160 * hash(i) - 640 * u * (1 - u * 0.75)];
+        const u = u0 % 1.15, A = at(u - 0.11), B = at(u - 0.055), [x, y] = at(u), an = Math.atan2(y - B[1], x - B[0]), c = Math.cos(an), sn = Math.sin(an), p = (l, v) => [x + c * l - sn * v, y + sn * l + c * v, 1];
+        P.line([at(u - 0.24), at(u - 0.15), A], [0, 4, 5], "#f6e2b0", { a1: 0.6 });
+        P.line([A, B, [x, y]], [3, 4.5, 5], INK); P.fill([p(30, 0), p(0, -9), p(6, 0), p(0, 9)], { col: INK });
+      }
       const g = inCubic((a - 0.05) / 0.13), hit = a - 0.18, jar = hit > 0 ? 16 * Math.exp(-hit * 12) * Math.cos(hit * 70) : 0;
       for (let i = 0; i < 6; i++) boarded(P, 60 + 236 * i - 260 * (1 - g) + jar, 668 + 18 * (i % 2) + 250 * (1 - g), 128 + 14 * hash(i + 3), 0.22 * (hash(i + 6) - 0.5) - 0.4 * (1 - g), i);
       if (hit >= 0) {
@@ -252,12 +263,17 @@ function sinking(F, t) {
     P.fill(ellipse(x, y + 120, 90, 190), { col: [1, 0.72, 0.3], add: 1, a1: 0.22 * (1 - down * 0.7), soft: 80, wob: 0 });
     P.line([[x - Math.sin(ang) * 20, y + Math.cos(ang) * 20], [x - Math.sin(ang) * 300, y + Math.cos(ang) * 300]], [30, 70, 10], [1.3, 0.95, 0.45], { add: 0.8, a1: 0.45 * (a > hit), soft: 34 });
     H.seax(P, { x, y, ang, k: 0.95, glint: a > 0.9 ? Math.max(0.5, 1 - Math.abs(a - 1.02) / 0.13) : 0 });
-    const u = (a - hit) / 0.6; // the crown of the splash: thin jets thrown out and falling, a bead at each tip
-    if (u > -0.02 && u < 1) for (let i = 0; i < 11; i++) {
-      const d = (i / 10 - 0.5) * 2 + 0.16 * (hash(i + 21) - 0.5), up = (24 + 74 * hash(i + 13) ** 2 + (90 + 170 * hash(i + 2)) * Math.sin(clamp(u) * 3.14)) * (1 - 0.35 * Math.abs(d)), x0 = 610 + d * 60, tx = x0 + d * (52 + 190 * u) + 34 * (hash(i + 8) - 0.5), ty = surf - up;
-      P.line([[x0, surf + 4], [mix(x0, tx, 0.45), surf - up * 0.85], [tx, ty]], [15 * (1 - u) + 3, 8 * (1 - u) + 2, 0], "#fff1cf", { wob: 1.5 });
-      const r = smooth(0.12, 0.35, u) * (3 + 7 * hash(i));
-      if (r > 0.6) P.fill(ellipse(tx + d * 14, ty - (6 + 26 * hash(i + 30)) * (1 - u), r, r * 1.3, 8), { col: "#fff1cf", ink: "#4a2c50", inkW: 1.6, wob: 0 });
+    const u = (a - hit) / 0.25; // the splash in section: two thick tongues of water curling away from the blade, then gone
+    if (u > -0.02 && u < 1) {
+      const rise = Math.sin(clamp(0.2 + 0.8 * u) * 3.14);
+      for (const [s, k] of [[-1, 1], [1, 0.76], [-1, 0.5], [1, 0.42]]) {
+        const H1 = 150 * k * rise + 10, R = (40 + 120 * k) * (0.7 + 0.6 * u), p = (x, y, c) => [610 + s * x, surf - y, c ?? 0];
+        const q = [p(8, -8, 1), p(R * 0.3, H1 * 0.42), p(R * 0.66, H1 * 0.88), p(R * 1.02, H1), p(R * 1.25, H1 * 0.8), p(R * 1.2, H1 * 0.56, 1), p(R * 1.04, H1 * 0.72), p(R * 0.84, H1 * 0.62), p(R * 0.74, H1 * 0.3), p(R * 0.96, -8, 1)];
+        P.fill(q, { col: "#fff4d8", col2: "#b487a8", grad: [610, surf - H1, 610, surf + 8], hard: 0.55, ink: "#4a2c50", inkW: 3, wob: 1.4 });
+        const r = (5 + 9 * k) * (1 - 0.5 * u);
+        P.fill(ellipse(610 + s * R * 1.38, surf - H1 * 0.3 + 60 * u * u, r * 0.8, r, 10), { col: "#fff1cf", ink: "#4a2c50", inkW: 2.2, wob: 0 });
+      }
+      P.line([[610 - 190, surf + 4], [610, surf + 9], [610 + 180, surf + 3]], [0, 9, 0], "#fff1cf", { wob: 1 });
     }
     burst(P, a - hit, 610, surf - 20, 34, 300, "#fff0c8", 33);
   }, cam);
@@ -273,11 +289,9 @@ function mirrored(P, x, y, h, o, wl = y) {
 }
 
 // ---- beacons -------------------------------------------------------------------------------------------------------------------
-// two rows closing on the fjord mouth at vx; the near ones spread from x0 to the right edge
-const site = (i, vx = 850) => {
-  const z = i / (BEACONS - 1), side = i % 2 ? 1 : -1;
-  return [vx + side * ((side < 0 ? 235 : 385) - (side < 0 ? 180 : 320) * z ** 0.8) + 10 * Math.sin(i * 3), 326 + 262 * (1 - z) ** 1.8 + 5, 0.2 + 0.92 * (1 - z) ** 1.5];
-};
+// fourteen headlands and skerries, near ones first, none level with its neighbour and water between every flame
+const SITES = [[540, 628, 1.04], [1178, 592, 1.12], [702, 532, 0.8], [1046, 500, 0.76], [534, 468, 0.66], [1222, 452, 0.68], [662, 424, 0.54], [968, 420, 0.5], [566, 382, 0.42], [1134, 386, 0.44], [724, 366, 0.32], [1052, 350, 0.3], [812, 342, 0.24], [920, 336, 0.22]];
+const site = (i) => SITES[i];
 const lightsAt = (i) => 13.3 + i * 0.125;
 // firelight washing over water and hills
 function warmth(P, vx, k) {
@@ -290,10 +304,10 @@ function fromBehind(P, t, x, y, h, rimCol = H.GOLD, fire = 0) {
   const at = H.place(x, y, h), k = at(0, 0)[2], on1 = twos(t, 24), sway = (i, a) => a * Math.sin(on1 * 5 + i * 1.3);
   P.with((px, py) => at(px + sway(py * 0.01, 14) * clamp((px - 700) / 300), py), () => {
     const [cloak, legs] = H.SILHOUETTE, o = { ink: "#0b0614", inkW: 4, rim: rimCol, rimW: 24 * k, rimDir: [0.45, -0.9] };
-    const skull = ellipse(628, 256, 156, 168, 28), muzzle = [[556, 190], [486, 214], [446, 246], [396, 258], [372, 292], [378, 340], [414, 370], [470, 372], [540, 394], [590, 360]];
+    const skull = ellipse(632, 256, 158, 170, 28), muzzle = [[560, 214], [508, 232], [478, 258], [444, 266], [420, 292], [420, 336], [446, 364], [498, 374], [560, 394], [600, 360]];
     const fur = [[545, 420], [735, 420], [880, 462], [985, 572], [912, 590, 1], [902, 662, 1], [830, 610, 1], [790, 678, 1], [722, 622, 1], [660, 690, 1], [600, 628, 1], [528, 676, 1], [484, 608, 1], [402, 658, 1], [378, 586, 1], [296, 588, 1], [388, 474]];
     // one gold line round the whole of him: every mass laid down fat in gold first
-    for (const q of [legs, cloak, fur, skull, muzzle]) P.fill(q, { col: rimCol, ink: rimCol, inkW: 10 + 14 * k, inkV: 0 });
+    for (const q of [legs, cloak, fur, skull, muzzle]) P.fill(q, { col: rimCol, ink: rimCol, inkW: 3 + 5 * k, inkV: 0 });
     P.fill(legs, { ...o, col: "#2a2038" });
     P.fill(cloak, { ...o, col: "#342254", col2: "#150b28", grad: [640, 440, 640, 1100], hard: 0.4, jag: 80 * k, tex: 0.5 });
     // deep folds: a shadow valley with a lit ridge beside it
@@ -306,35 +320,43 @@ function fromBehind(P, t, x, y, h, rimCol = H.GOLD, fire = 0) {
     for (let i = 0; i < 44; i++) { const X = 350 + 580 * hash(i + 3), Y = 470 + 140 * hash(i + 9); P.line([[X, Y], [X + (X - 640) * 0.06, Y + 34 + 24 * hash(i)]], [11 * k + 3, 0], i % 3 ? "#160e22" : mixc("#8a5e68", "#d08a58", fire), { clip: fur }); }
     // cheek, whisker pad and nose past the edge of the skull: unmistakably the seal
     P.fill(muzzle, { ...o, col: "#d9c8c8", col2: "#8a748c", grad: [400, 270, 540, 390], hard: 0.55 });
-    const pad = ellipse(424, 326, 54, 44, 16);
-    P.fill(pad, { col: "#f0e2d8", col2: "#b49ca8", grad: [400, 310, 450, 360], hard: 0.6, ink: "#0b0614", inkW: 3.4, rim: rimCol, rimW: 12 * k });
-    for (let i = 0; i < 9; i++) P.fill(ellipse(404 + (i % 3) * 20 + 4 * (i > 2), 310 + Math.floor(i / 3) * 17, 4.6, 4.6, 6), { col: "#4a2c3c" });
-    P.fill([[362, 268], [388, 250], [418, 258], [414, 280], [390, 292], [368, 286]], { col: "#1a1020", ink: "#0b0614", inkW: 3.4, rim: "#d9b4b8", rimW: 6 });
-    for (const [sx, sy, ex, ey, i] of [[400, 316, 268, 292, 0], [402, 332, 258, 344, 1], [412, 346, 286, 408, 2], [442, 354, 366, 440, 3]]) { const w = [[sx, sy], [mix(sx, ex, 0.5), mix(sy, ey, 0.5) - 26], [ex + sway(i, 8), ey + sway(i + 2, 7)]]; P.line(w, [11, 7, 0], "#0b0614"); P.line(w, [6, 3.6, 0], "#fff4e2"); }
-    P.fill(skull, { ...o, col: "#a898ac", col2: "#4c3e62", grad: [760, 120, 480, 380], hard: 0.55, tex: 0.3, rimW: 34 * k });
+    // the pad is part of the cheek: no ring round it, only its own lower edge
+    P.fill(ellipse(466, 322, 48, 42, 18), { col: "#f0e2d8", col2: "#b49ca8", grad: [440, 300, 490, 366], hard: 0.6, soft: 2 });
+    P.line([[424, 340], [450, 364], [488, 366], [514, 346]], [0, 4, 4, 0], "#0b0614");
+    for (let i = 0; i < 9; i++) P.fill(ellipse(446 + (i % 3) * 18 + 4 * (i > 2), 308 + Math.floor(i / 3) * 16, 4.2, 4.2, 6), { col: "#4a2c3c" });
+    P.fill([[420, 294], [430, 270], [458, 266], [470, 280], [458, 296], [438, 298]], { col: "#1a1020", ink: "#0b0614", inkW: 3, rim: "#d9b4b8", rimW: 6 });
+    for (const [sx, sy, ex, ey, i] of [[442, 318, 320, 296, 0], [444, 334, 308, 346, 1], [454, 346, 332, 408, 2], [480, 354, 410, 438, 3]]) { const w = [[sx, sy], [mix(sx, ex, 0.5), mix(sy, ey, 0.5) - 24], [ex + sway(i, 8), ey + sway(i + 2, 7)]]; P.line(w, [9, 6, 0], "#0b0614"); P.line(w, [5, 3, 0], "#fff4e2"); }
+    P.fill(skull, { ...o, col: "#a898ac", col2: "#4c3e62", grad: [760, 120, 480, 380], hard: 0.55, tex: 0.3, rimW: 18 * k });
+    // the crown is his seal's round skull: the cheek runs into the pad without a seam
+    P.fill([[470, 286], [512, 258], [552, 262], [540, 340], [500, 368], [508, 320]], { col: "#c2b0bc", soft: 12 });
     // the far eye under its heavy white brow, narrowed and lit
     const eye = [[482, 232, 1], [506, 222], [536, 232, 1], [508, 246]];
     P.fill(eye, { col: [0.5, 1.3, 1.6], ink: "#0b0614", inkW: 5 });
     P.fill(ellipse(504, 234, 7, 11, 8), { col: "#101428", clip: eye });
     H.lock(P, [480, 214], [526, 180], [598, 214 + sway(2, 6)], 36, { col: "#f0e8e0", col2: "#a89cb8", shade: "#6f648c", ink: 3.4, rim: rimCol });
     for (let i = 0; i < 26; i++) { const x = 500 + 100 * hash(i), y = 250 + 140 * hash(i + 40); P.line([[x, y], [x + 8, y + 18]], [4, 0], "#4a3c60", { clip: skull }); }
-    // the mane: ONE silhouette from the crown, three broad flat masses streaming right, no loose curls
-    const w1 = sway(1, 22), w2 = sway(3, 28), w3 = sway(5, 24);
-    const mane = [[560, 158], [618, 104], [704, 96], [786, 136], [880, 172], [1064 + w1, 214 + w1 * 0.6, 1], [900, 270, 1], [1004, 334], [1096 + w2, 420 + w2 * 0.5, 1], [896, 398, 1], [950, 488], [968 + w3, 584 + w3 * 0.4, 1], [838, 516, 1], [790, 556], [712, 590, 1], [690, 520], [604, 530], [556, 440], [566, 320], [596, 236]];
-    P.fill(mane, { col: "#9d93b4", col2: "#463668", grad: [720, 120, 640, 540], hard: 0.55, jag: 50 * k, ink: "#0b0614", inkW: 4, rim: rimCol, rimW: 20 * k, rimDir: [0.5, -0.87], tex: 0.3 });
+    // the mane: ONE mass that leaves the skull below the ear line, so the round head owns the top; blunt soft ends
+    const w1 = sway(1, 20), w2 = sway(3, 26), w3 = sway(5, 22);
+    const mane = [[636, 232], [716, 206], [796, 234], [890, 268], [984 + w1, 300 + w1 * 0.5], [994 + w1, 330 + w1 * 0.5], [916, 344], [990, 392], [1052 + w2, 440 + w2 * 0.4], [1040 + w2, 470 + w2 * 0.4], [900, 460], [940, 512], [968 + w3, 570 + w3 * 0.4], [936 + w3, 590 + w3 * 0.4], [830, 556], [748, 582], [690, 540], [610, 532], [566, 440], [582, 320]];
+    P.fill(mane, { col: "#9d93b4", col2: "#463668", grad: [720, 220, 640, 540], hard: 0.55, jag: 30 * k, ink: "#0b0614", inkW: 4, rim: rimCol, rimW: 20 * k, rimDir: [0.5, -0.87], tex: 0.3 });
     const C = { clip: mane };
-    // the underside of each mass in shadow
-    for (const q of [[[700, 250], [890, 262], [1064, 214], [900, 300], [720, 320]], [[690, 370], [890, 388], [1096, 420], [900, 440], [700, 440]], [[640, 480], [830, 500], [968, 584], [838, 540], [700, 600]]]) P.fill(q, { ...C, col: "#372856" });
-    for (const [a, b, c, wd, col] of [[[650, 120], [840, 150], [1040, 214], 22, "#e4dae8"], [[620, 160], [760, 250], [900, 262], 12, "#2c1f46"], [[660, 210], [860, 270], [1060, 408], 24, "#d4c8de"], [[640, 250], [760, 360], [890, 390], 12, "#2c1f46"], [[640, 300], [820, 390], [950, 560], 24, "#c8bcd4"], [[610, 330], [680, 440], [830, 510], 12, "#2c1f46"], [[590, 300], [600, 440], [710, 572], 18, "#d4c8de"]]) P.line([a, b, c], [0, wd, 0], col, C);
+    for (const q of [[[700, 300], [880, 350], [996, 326], [900, 380], [720, 380]], [[690, 420], [890, 446], [1050, 466], [880, 490], [700, 480]], [[640, 500], [830, 530], [960, 590], [830, 570], [700, 600]]]) P.fill(q, { ...C, col: "#372856", soft: 3 });
+    for (const [a, b, c, wd, col] of [[[640, 236], [820, 260], [980, 310], 20, "#e4dae8"], [[640, 280], [760, 340], [920, 350], 11, "#2c1f46"], [[660, 290], [860, 360], [1030, 448], 22, "#d4c8de"], [[640, 340], [760, 430], [890, 462], 11, "#2c1f46"], [[640, 350], [820, 450], [950, 570], 22, "#c8bcd4"], [[610, 380], [680, 480], [800, 540], 11, "#2c1f46"], [[590, 340], [600, 460], [700, 532], 16, "#d4c8de"]]) P.line([a, b, c], [0, wd, 0], col, C);
+    const cap = [[476, 210], [492, 150], [546, 96], [632, 82], [718, 98], [774, 148], [794, 214], [786, 262], [720, 236], [660, 210], [590, 196], [520, 206]];
+    P.fill(cap, { col: "#c4bcd4", col2: "#6f628e", grad: [720, 90, 560, 230], hard: 0.55, jag: 20 * k, clip: skull, rim: rimCol, rimW: 14 * k, rimDir: [0.45, -0.9] });
+    for (let i = 0; i < 9; i++) { const u = i / 8; P.line([[490 + 70 * u, 200 - 96 * Math.sin(u * 2.2)], [590 + 100 * u, 96 + 70 * u * u], [736 + 44 * u + sway(i, 6), 130 + 130 * u]], [0, i % 3 ? 5 : 9, 0], i % 3 ? "#4c3e62" : "#efe8f4", { clip: skull }); }
     // the thong that holds it
     P.line([[556, 240], [604, 204], [668, 190], [736, 202], [786, 236]], [18, 30, 34, 30, 16], "#0b0614");
     P.line([[560, 239], [604, 204], [668, 190], [736, 202], [782, 235]], [9, 18, 21, 18, 8], "#8a5638");
-    // one plait of his own hair: crossing strands, wide at the nape and thinner to the ring
+    // one plait of his own hair: one soft rope, its strands crossing inside it, no line round each turn
     const spine = (u) => [636 + 26 * Math.sin(u * 2.6) + sway(2, 16) * u, 236 + 400 * u];
+    const lay = Array.from({ length: 10 }, (_, i) => { const u = i / 9; return { p: spine(u), w: 50 - 26 * u }; });
+    const rope = [...lay.map(({ p: [x, y], w }, i) => [x - w - (i % 2 ? 7 : -3), y]), ...lay.map(({ p: [x, y], w }, i) => [x + w + (i % 2 ? -3 : 7), y]).reverse()];
+    P.fill(rope, { col: "#aea2c2", col2: "#5c4e80", grad: [690, 300, 590, 420], hard: 0.55, ink: "#0b0614", inkW: 3.4, rim: rimCol, rimW: 9 * k, rimDir: [1, -0.4] });
     for (let i = 0; i < 9; i++) {
-      const u = i / 9, [cx, cy] = spine(u), [nx, ny] = spine(u + 0.15), d = i % 2 ? 1 : -1, w = 66 - 36 * u;
-      P.fill([[cx + d * w * 0.95, cy - 6], [cx + d * w * 0.8, cy + 36], [mix(cx, nx, 0.95) - d * w * 0.25, ny + 8, 1], [cx - d * w * 0.32, cy + 30], [cx + d * w * 0.05, cy - 2, 1]], { col: d > 0 ? "#c4b8d0" : "#978aae", col2: "#54467a", grad: [cx + d * w, cy, cx - d * w * 0.4, cy + 50], hard: 0.55, ink: "#0b0614", inkW: 3.6, rim: d > 0 ? rimCol : undefined, rimW: 9 * k, rimDir: [1, -0.4] });
-      for (const v of [0.34, 0.66]) P.line([[cx + d * w * (0.9 - v * 0.4), cy + 2], [cx + d * w * (0.55 - v * 0.5), cy + 30], [nx - d * w * (v * 0.3), ny]], [0, 5, 0], v > 0.5 ? "#372856" : "#efe8f0");
+      const u = i / 9, [cx, cy] = spine(u), [nx, ny] = spine(u + 0.14), d = i % 2 ? 1 : -1, w = 50 - 26 * u;
+      P.line([[cx + d * w, cy - 4], [cx + d * w * 0.35, cy + 30], [nx - d * w * 0.15, ny + 6]], [2, 9, 1], "#372856", { clip: rope });
+      P.line([[cx + d * w * 0.85, cy - 14], [cx + d * w * 0.3, cy + 8], [nx - d * w * 0.2, ny - 16]], [0, 8, 0], "#e8e0f0", { clip: rope });
     }
     const [bx, by] = spine(1), ring = [[bx - 28, by], [bx + 28, by], [bx + 24, by + 28], [bx - 24, by + 28]];
     for (const d of [-1, 0, 1]) H.lock(P, [bx + d * 8, by + 26], [bx + d * 26 + sway(3, 8), by + 62], [bx + d * 36 + 14 + sway(5, 18), by + 118 - 18 * Math.abs(d)], 30, { col: "#a298b8", col2: "#5a4a7c", shade: "#372a58", ink: 3, rim: rimCol });
@@ -343,14 +365,14 @@ function fromBehind(P, t, x, y, h, rimCol = H.GOLD, fire = 0) {
 }
 
 // the climax: low and close. FIG is where he stands, PALM where the army's wave meets his flipper
-const FIG = [430, 748, 600], PALM = H.place(...FIG)(884, 546);
+const FIG = [430, 748, 600], PALM = H.place(...FIG)(1196, 370);
 // raiders thrown off the burst: solid shapes turning over, gone under the foam
-function flung(P, t, b, [px, py], front) {
+function flung(P, t, b, [px, py]) {
   if (b < 0 || b > 1.3) return;
-  for (let i = front ? 1 : 0; i < 5; i += 2) {
-    const an = [-2.05, -1.3, -0.75, -0.1, 0.5][i], v = [760, 1080, 640, 960, 720][i], x = px + 170 + Math.cos(an) * v * b * 1.1, y = py + Math.sin(an) * v * b + 760 * b * b, h = (front ? 215 : 165) + 50 * hash(i + 29);
-    raider(P, x, y, h, { t: twos(t), seed: i + 60, dir: -1, col: i % 3 ? "#2e1c48" : "#54305c", rim: "#ffd488", lean: -0.2, rot: (i % 2 ? 1 : -1) * (0.5 + 2.6 * b), thrown: true });
-  }
+  [[-1.75, 900, 40, 190], [-0.42, 980, 330, 250], [0.06, 620, 250, 215]].forEach(([an, v, ahead, h], i) => {
+    const x = px + ahead + Math.cos(an) * v * b * 0.9, y = py - 20 + Math.sin(an) * v * b + 760 * b * b;
+    raider(P, x, y, h, { t: twos(t), seed: i + 60, dir: -1, col: ["#3a2458", "#54305c", "#2e1c48"][i], rim: "#ffe0a0", lean: -0.2, rot: (i % 2 ? 1 : -1) * (0.5 + 2.6 * b), thrown: true });
+  });
 }
 // drops crossing the lens
 function lensSpray(P, age, n, seed) {
@@ -386,10 +408,10 @@ const SHOTS = [
       ribbons(P, t, g, w);
       burst(P, t - 1.05, PUP[0], PUP[1], 26, 260, "#ffd27a", 90);
       burst(P, t - 2.04, PUP[0], 440, 60, 720, "#ffe2a0", 9);
-      inLight(P, 0.82 * w, () => H.rise(P, ...SPOT, g, { t: twos(t), rim: H.GOLD, expr: g < 1 ? "calm" : "power", wind: 1.6 * g, pose: g < 1 ? "rest" : "knife" }));
+      inLight(P, 0.82 * w, () => H.rise(P, ...SPOT, g, { t: twos(t), lie: 1 - smooth(0.99, 1.22, twos(t, 24)), rim: H.GOLD, expr: g < 1 ? "calm" : "power", wind: 1.6 * g, pose: g < 1 ? "rest" : "knife" }));
       motes(P, t, 40, u);
     }, cam);
-    return { bloom: 0.5 - 0.1 * u, vig: 0.35 * u, grain: 0.04 * u, fringe: 0.006, flash: t >= 2.16 ? 0.85 : 0, flashC: [1, 0.93, 0.7] };
+    return { bloom: 0.5 - 0.1 * u, vig: 0.35 * u, grain: 0.04 * u, fringe: 0.006, flash: t >= 2.16 ? 0.85 : t < 0.99 ? 0.55 : 0, flashC: [1, 0.93, 0.7] };
   }],
   // Hallvard on his rock, the dragon ship behind him, the wind in the cloak
   [2.29, (F, t) => {
@@ -413,11 +435,7 @@ const SHOTS = [
     fjord(F, t, { h: 505, sun: 760, night: 0.45 * u, x: 700, y: 330, zoom: 2.2 });
     const war = smooth(3.98, 4.35, t);
     F.cels((P) => {
-      H.hallvard(P, { t: twos(t), rim: war > 0.5 ? "#ff8a3c" : H.GOLD, expr: "calm", open: 0.62 + 0.28 * outCubic((t - 3.95) / 0.2), brow: mix(-12, 9, war), glow: 0.6, pose: "knife" });
-      if (war > 0) for (const x of [580, 700]) for (const [w, h, col] of [[7, 19, [1.5, 0.3, 0.06]], [4, 12, [2.1, 1.1, 0.2]], [2, 6, [2.4, 2.1, 1]]]) {
-        const s = 1.6 * (hash(Math.floor(t * 12) + x + w) - 0.5);
-        P.fill([[x - w, 204], [x - w * 0.6, 204 - h * 0.5], [x + s * 2, 204 - h, 1], [x + w * 0.3, 204 - h * 0.45], [x + w * 0.9, 204 - h * 0.6, 1], [x + w, 203], [x, 208]], { col, a1: war, wob: 0.3 });
-      }
+      H.hallvard(P, { t: twos(t, 24), close: true, fire: war, rim: war > 0.5 ? "#ff8a3c" : H.GOLD, expr: "calm", open: 0.62 + 0.28 * outCubic((t - 3.95) / 0.2), brow: mix(-12, 9, war), glow: 0.6, pose: "knife" });
     }, cam);
     return { bloom: 0.8, vig: 0.55, grain: 0.05, fringe: 0.01, bars: 0.12, tint: [1, 1 - 0.14 * war, 1 - 0.24 * war] };
   }],
@@ -426,7 +444,7 @@ const SHOTS = [
     let i = WAR.length - 1;
     while (i > 0 && WAR[i][0] > t + 1e-6) i--;
     WAR[i][1](F, t, t - WAR[i][0]);
-    F.cels((P) => { for (const [at] of WAR.slice(1)) brush(P, t - at); brush(P, t - 6.86); });
+    F.cels((P) => { WAR.slice(1).forEach(([at], n) => brush(P, t - at, n)); brush(P, t - 6.86, 3); });
     return { bloom: 0.25, vig: 0.4, grain: 0.085, fringe: 0.008, sat: 1.02 };
   }],
   // the hand. The knife. He lets go
@@ -440,7 +458,7 @@ const SHOTS = [
         P.fill([[-500, 1262], [0, 1254], [500, 1268], [1400, 1258], [1400, 1900], [-500, 1900]], { col: "#7a4a62", col2: "#1a1034", grad: [0, 1260, 0, 1600], rim: "#ffd27a", rimW: 16, rimDir: [0, -1], tex: 0.5, wob: 3 });
         for (let i = 0; i < 16; i++) { const x = -300 + 1200 * hash(i), y = 1285 + i * 22; P.line([[x, y], [x + 110, y + 3], [x + 220, y]], [0, 6, 0], "#ffd9a0", { a1: 0.55 }); }
       }
-      P.with((x, y) => [x + tremble, y + tremble * 0.6], () => H.hallvard(P, { t: twos(t), rim: H.GOLD, expr: t < 7.15 ? "calm" : "closed", wind: mix(1.2, 0.4, ramp(6.9, 8, t)), pose: t < open ? "knife" : "drop", fall: f }));
+      P.with((x, y) => [x + tremble, y + tremble * 0.6], () => H.hallvard(P, { t: twos(t), rim: H.GOLD, expr: t < 7.15 ? "calm" : "closed", wind: mix(1.2, 0.4, ramp(6.9, 8, t)), pose: t < open ? "knife" : t < open + 0.084 ? "uncurl" : "drop", curl: t < open + 0.084 ? 0.85 : 0.12, fall: f }));
       motes(P, t, 26, 0.7);
     }, cam);
     return { bloom: 0.55, vig: 0.45, grain: 0.045, fringe: 0.006, bars: 0.08 };
@@ -452,12 +470,14 @@ const SHOTS = [
   }],
   // and the sea goes still
   [9.35, (F, t) => {
-    const u = smooth(9.35, 10.4, t), calm = smooth(9.35, 10.05, t), cam = { x: mix(470, 640, u), y: mix(392, 366, u), zoom: mix(1.24, 1.0, u) };
+    const u = smooth(9.35, 10.4, t), calm = smooth(9.35, 10.05, t), cam = { x: mix(470, 640, u) - 14 * (t - 9.35), y: mix(392, 366, u), zoom: mix(1.24, 1.0, u) + 0.05 * (t - 9.35) };
     fjord(F, t, { h: 432, sun: 900, calm: mix(0.35, 1, calm), ...cam });
     F.cels((P) => {
       for (let i = 0; i < 5; i++) { const R = 70 + 640 * outCubic((t - 9.0 - 0.17 * i) / 2), a1 = clamp(1.15 - R / 540) * (1 - calm * 0.5); if (a1 > 0.03 && t > 9 + 0.17 * i) { P.line([...ellipse(800, 590, R, R * 0.2, 28), [800 + R, 590]], [1, 4, 1.5, 4.5, 1], "#ffe2ac", { a1, wob: 0 }); P.line([...ellipse(800, 594, R, R * 0.2, 28), [800 + R, 594]], [2, 2], "#3a2048", { a1: a1 * 0.7, wob: 0 }); } }
       for (let i = 0; i < 3; i++) { const R = 190 + 70 * i + 260 * u, a1 = 0.8 * (1 - u) + 0.15; P.line([...ellipse(424, 552, R, R * 0.13, 28), [424 + R, 552]], [1, 3.4, 1, 3.4, 1], "#ffe2ac", { a1: a1 * (1 - i * 0.25), wob: 0 }); }
-      mirrored(P, 420, 500, 336, { t: twos(t), rim: H.GOLD, expr: t < 10.22 ? "closed" : "calm", wind: mix(2.6, 0.06, smooth(9.42, 10.3, t)), fly: 1 - smooth(9.4, 10.2, t), ripple: 1 - calm }, 550);
+      // one slow ring still crossing the glass
+      const W = 120 + 300 * (t - 9.8); if (W > 120) P.line([...ellipse(424, 556, W, W * 0.14, 36), [424 + W, 556]], [2, 4.5, 2], "#ffe2ac", { a1: 0.75 * clamp(1.6 - W / 520), wob: 0 });
+      mirrored(P, 420, 500, 336, { t: twos(t, 24), yaw: -0.3, rim: H.GOLD, expr: t < 10.22 ? "closed" : "calm", wind: mix(2.6, 0.06, smooth(9.42, 10.3, t)), fly: 1 - smooth(9.4, 10.2, t), ripple: 1 - calm }, 550);
       motes(P, t, 24, 1 - calm * 0.5);
     }, cam);
     return { bloom: 0.5, vig: 0.3, grain: 0.04, fringe: 0.004 };
@@ -486,12 +506,12 @@ const SHOTS = [
   }],
   // one open hand
   [11.3, (F, t) => {
-    const a = t - 11.3, g = outCubic(a / 0.12), cam = { x: mix(700, 744, g), y: mix(430, 440, g), zoom: mix(1.02, 1.3, g) + 0.09 * a, roll: -0.05 };
+    const a = t - 11.3, g = outCubic(a / 0.12), cam = { x: mix(760, 860, g), y: mix(400, 392, g), zoom: mix(0.98, 1.13, g) + 0.11 * a, roll: -0.05 };
     fjord(F, t, { h: 505, sun: 1010, calm: 0.3, x: 690, y: 340, zoom: 1.25 });
     F.cels((P) => {
-      for (let i = 0; i < 3; i++) { const R = 190 + 1000 * outCubic((a - i * 0.07) / 0.55); if (a > i * 0.07) P.line([...ellipse(880, 530, R, R * 0.92, 40), [880 + R, 530]], [4, 26 * clamp(1 - a * 1.6), 4], [2.2, 1.7, 0.8], { a1: clamp(1 - a * 1.5), add: 0.3, wob: 0 }); }
-      H.hallvard(P, { t: twos(t), rim: H.GOLD, expr: "power", pose: "still", wind: 2, yaw: 0.14 });
-      burst(P, a - 0.05, 880, 520, 46, 700, "#fff0c8", 51);
+      for (let i = 0; i < 3; i++) { const R = 190 + 1000 * outCubic((a - i * 0.07) / 0.55); if (a > i * 0.07) P.line([...ellipse(1196, 390, R, R * 0.92, 40), [1196 + R, 390]], [4, 26 * clamp(1 - a * 1.6), 4], [2.2, 1.7, 0.8], { a1: clamp(1 - a * 1.5), add: 0.3, wob: 0 }); }
+      P.with((x, y) => [x + 0.07 * Math.max(0, 900 - y), y], () => H.hallvard(P, { t: twos(t, 24), rim: H.GOLD, expr: "power", pose: "still", wind: 2, yaw: 0.14 }));
+      burst(P, a - 0.05, 1220, 370, 40, 700, "#fff0c8", 51);
       motes(P, t * 4, 40);
     }, cam);
     if (a > 0.1) F.sky("SPEED", { t, a: "#fff2cc", aa: 0.8 * (1 - ramp(0.1, 0.45, a)), b: [720, 360, 0.5, 0], blend: "over" });
@@ -499,34 +519,38 @@ const SHOTS = [
   }],
   // the wave meets the flipper, stops dead, and bursts in two
   [11.75, (F, t) => {
-    const a = t - 11.75, b = a - 0.184, [px, py] = PALM, cam = { x: 640, y: 360, zoom: 1.04 + 0.08 * smooth(0.18, 0.6, a), roll: -0.07 };
-    const him = (P) => H.figure(P, ...FIG, { t: twos(t), rim: H.GOLD, expr: "power", pose: "still", wind: 2, yaw: 0.14 });
-    const dx = (1 - inCubic(ramp(-0.04, 0.1, a))) * 640;
+    const a = t - 11.75, b = a - 0.184, px = PALM[0] + 0.09 * (FIG[1] - PALM[1]), py = PALM[1], cam = { x: 640, y: 360, zoom: 1.04 + 0.08 * smooth(0.18, 0.6, a), roll: -0.07 };
+    // he leans his weight in behind the flipper
+    const him = (P) => P.with((x, y) => [x + 0.09 * Math.max(0, FIG[1] - y), y], () => H.figure(P, ...FIG, { t: twos(t, 24), rim: H.GOLD, expr: "power", pose: "still", wind: 2, yaw: 0.14 }));
+    // it arrives, and for two frames its face is pressed flat against the flipper before it gives
+    const dx = (1 - inCubic(ramp(-0.04, 0.025, a))) * 640, flat = smooth(0.02, 0.06, a), hand = 74;
     const wave = (P) => {
-      crest(P, px + dx + 8, py, t);
-      for (let i = 0; i < 6; i++) raider(P, px + dx + 190 + i * 118, py - 150 - 40 * Math.sin(i * 2.2), 120 + 40 * hash(i), { t, seed: i + 8, dir: -1, col: "#1a0f2c", rim: "#ffc868", lean: 0.4 });
+      const at = px + hand;
+      P.with((x, y) => [at + (x - at) * (1 - (x < at ? 0.75 : 0.34) * flat), py + (y - py) * (1 + 0.2 * flat)], () => crest(P, at + dx, py, t));
+      for (let i = 0; i < 4; i++) raider(P, px + dx + 260 + i * 150, py - 150 - 40 * Math.sin(i * 2.2), 120 + 40 * hash(i), { t, seed: i + 8, dir: -1, col: "#1a0f2c", rim: "#ffc868", lean: 0.4 });
     };
     if (a >= 0.1 && b < 0) {
       const [bg, fg] = a < 0.142 ? ["#fff0c8", INK] : [INK, "#ffd27a"];
-      F.cels((P) => card(P, t, bg, fg, PALM, () => { him(P); wave(P); }), cam);
+      F.cels((P) => card(P, t, bg, fg, [px, py], () => { him(P); wave(P); }), cam);
       return { bloom: 0.15, vig: 0.3, grain: 0.05, fringe: 0.012 };
     }
     fjord(F, t, { h: 545, sun: 210, calm: 0.25, night: 0.2, ...cam });
     F.cels((P) => {
       const grow = 0.34 + 0.66 * outCubic(b / 0.34);
       // the half that goes over and behind him
-      if (b >= 0) sheet(P, [px + 10, py - 30], [px + 10, py - 470], [px - 500, py - 250], 210, grow, t, 17);
+      if (b >= 0) sheet(P, [px + 40, py - 90], [px - 10, py - 420], [px - 560, py - 180], 160, grow, t, 17);
+      const R = 90 + 800 * outCubic(b / 0.4);
+      if (b >= 0 && b < 0.2) P.line([...ellipse(px + 60, py, R * 0.5, R, 36), [px + 60 + R * 0.5, py]], [2, 16 * clamp(1 - b * 4), 2], [2.2, 1.8, 1], { a1: clamp(1 - b * 4), add: 0.3, wob: 0 });
       him(P);
       if (b < 0) wave(P);
       else {
-        flung(P, t, b, PALM, false);
-        sheet(P, [px + 30, py - 10], [px + 260, py - 420], [px + 860, py - 130], 270, grow, t, 3);
-        sheet(P, [px + 30, py + 10], [px + 470, py + 70], [px + 170, py + 500], 300, grow, t, 41);
-        smash(P, px + 58, py, 74 * (0.5 + 0.5 * outCubic(b / 0.08)) * (1 - 0.35 * ramp(0.2, 0.6, b)), t);
-        flung(P, t, b, PALM, true);
-        for (let i = 0; i < 2; i++) { const R = 90 + 800 * outCubic((b - i * 0.07) / 0.4); if (b > i * 0.07 && b < 0.25) P.line([...ellipse(px, py, R * 0.55, R, 36), [px + R * 0.55, py]], [2, 14 * clamp(1 - b * 4), 2], [2.2, 1.8, 1], { a1: clamp(1 - b * 4), add: 0.3, wob: 0 }); }
-        burst(P, b, px, py, 60, 800, "#fff0c8", 77);
-        lensSpray(P, b, 34, 13);
+        // two great shapes of foam, both starting beyond the flipper so that the hand and the face stay clean
+        sheet(P, [px + 110, py - 40], [px + 290, py - 400], [px + 800, py - 210], 230, grow, t, 3);
+        sheet(P, [px + 100, py + 70], [px + 430, py + 100], [px + 200, py + 470], 270, grow, t, 41);
+        smash(P, px + 118, py + 14, 56 * (0.5 + 0.5 * outCubic(b / 0.08)) * (1 - 0.35 * ramp(0.2, 0.6, b)), t);
+        flung(P, t, b, [px, py], true);
+        burst(P, b, px + 110, py, 22, 800, "#fff0c8", 77);
+        lensSpray(P, b, 11, 13);
       }
       for (let i = 0; i < 7; i++) spray(P, 560 + i * 130, 716 + 14 * (i % 2), 190, 46 + 30 * hash(i), t, i + 90, 1, 24);
       motes(P, t * 4, 30);
@@ -536,14 +560,12 @@ const SHOTS = [
   }],
   // and goes round him, past the lens
   [12.35, (F, t) => {
-    const a = t - 12.35, heave = 1 - 0.14 * smooth(0.2, 0.8, a), push = ramp(0, 0.8, a), cam = { x: mix(640, 560, push), y: mix(374, 318, push), zoom: mix(1.05, 1.32, push * (0.5 + 0.5 * push)), roll: 0.065 };
+    const a = t - 12.35, heave = 1 + 0.16 * ramp(0, 0.8, a), push = ramp(0, 0.8, a), cam = { x: mix(640, 560, push), y: mix(374, 318, push), zoom: mix(1.05, 1.32, push * (0.5 + 0.5 * push)), roll: 0.065 };
     const gust = Math.sin(twos(t, 24) * 15);
     fjord(F, t, { h: 486, sun: 190, calm: mix(0.3, 0.9, smooth(0, 0.8, a)), night: 0.12, ...cam });
     F.cels((P) => {
-      flung(P, t, a + 0.42, [660, 330], false);
-      flung(P, t, a + 0.42, [660, 330], true);
-      wall(P, 470, 500, -10, 800, -1, 560 * heave, t, a * 7);
-      wall(P, 640, 500, 1230, 820, 1, 640 * heave, t, a * 7 + 0.45);
+      wall(P, 470, 500, -150, 830, -1, 440 * heave, t, a * 9);
+      wall(P, 640, 500, 1330, 860, 1, 740 * heave, t, a * 9 + 0.45);
       for (let i = 0; i < 3; i++) { const R = 120 + 760 * outCubic((a + 0.3 - i * 0.22) / 1.4); if (a + 0.3 > i * 0.22) P.line([...ellipse(520, 716, R, R * 0.2, 36), [520 + R, 716]], [3, 11, 3], "#fff1cf", { a1: clamp(1.1 - R / 800), wob: 0 }); }
       H.figure(P, 505 + 3 * gust, 738, 600, { t: twos(t, 24), rim: H.GOLD, expr: "power", pose: "still", wind: 2.5 + 0.9 * gust, fly: 0.35 + 0.18 * gust, yaw: -0.18, pitch: -0.04 });
       for (const [x, w, hh, seed] of [[60, 420, 130, 7], [1210, 460, 160, 19]]) spray(P, x, 726, w, hh * heave, t, seed, 1);
@@ -569,20 +591,20 @@ const SHOTS = [
   }],
   // and the light of them in his face
   [15.2, (F, t) => {
-    const a = t - 15.2, g = outCubic(a / 0.5), cam = { x: 640, y: 360 - 10 * g, zoom: 1.0 + 0.09 * g, roll: -0.035 };
+    const a = t - 15.2, g = outCubic(a / 0.5), cam = { x: 640 + 26 * a, y: 360 - 10 * g, zoom: 1.0 + 0.07 * g + 0.075 * a, roll: -0.035 };
     const surge = Math.exp(-(t - 15) * 2.2);
     fjord(F, t, { h: 396, sun: 280, calm: 0.85, night: 0.3, ...cam });
     F.cels((P) => {
       warmth(P, 430, 1 + surge);
-      for (let i = BEACONS - 1; i >= 0; i--) { const [x, y, s] = site(i, 390); beacon(P, x, y + 66, s * 1.25, 2 + i * 0.07, t, i, surge); }
-      H.figure(P, 855, 1150, 1000, { t: twos(t), rim: "#ffb254", expr: a < 0.12 ? "calm" : "power", glow: 0.9, brow: -6, wind: 1.3, yaw: -0.3, pitch: -0.03 });
+      for (let i = BEACONS - 1; i >= 0; i--) { const [x, y, s] = site(i); beacon(P, x - 450, y + 66, s * 1.25, 2 + i * 0.07, t, i, surge); }
+      H.figure(P, 855, 1150, 1000, { t: twos(t, 24), rim: "#ffb254", expr: a < 0.12 ? "calm" : "power", glow: 0.9, brow: -6, wind: 1.3, yaw: -0.3, pitch: -0.03 });
       motes(P, t * 3, 50);
     }, cam);
     return { bloom: 0.75 + 0.3 * surge, vig: 0.4, grain: 0.045, fringe: 0.007 };
   }],
   // day. He stands in it, at peace; the paint draws back into the snow, and the light into the pup
   [15.7, (F, t) => {
-    const a = t - 15.7, u = smooth(0.35, 1.4, a), cam = { x: mix(650, 640, u), y: mix(440, 360, u), zoom: mix(1.55, 1, u) };
+    const a = t - 15.7, u = smooth(0.35, 1.4, a), cam = { x: mix(650, 640, u), y: mix(484, 360, u), zoom: mix(1.42, 1, u) };
     const reveal = a < 0.45 ? -1 : 1150 * (1 - smooth(0.45, 1.05, a));
     const gr = 1 - smooth(0.55, 1.2, twos(a, 24)), w = smooth(0.45, 0.66, a) * (1 - smooth(1.34, 1.49, a));
     if (reveal >= 0) {
@@ -598,12 +620,12 @@ const SHOTS = [
       }
       P.fill(ellipse(PUP[0], mix(PUP[1], 480, gr), 100 + 90 * gr, 90 + 180 * gr), { col: [1.3, 0.85, 0.25], add: 1, soft: 90, a1: 0.5 * w, wob: 0 });
       ribbons(P, t, gr, w);
-      inLight(P, 0.82 * w, () => H.rise(P, ...SPOT, gr, { t: twos(t), rim: H.GOLD, expr: "closed", wind: 0.55 * gr, roll: -0.05 * smooth(0.2, 0.6, a) * gr }));
+      inLight(P, 0.82 * w, () => H.rise(P, ...SPOT, gr, { t: twos(t, 24), sit: smooth(0.55, 1, gr), lie: smooth(1.22, 1.45, a), rim: H.GOLD, expr: "closed", wind: 0.55 * gr, roll: -0.05 * smooth(0.2, 0.6, a) * gr }));
       burst(P, a - 1.3, PUP[0], PUP[1], 34, 330, "#ffd27a", 120);
       motes(P, t, 40, 1 - smooth(0.6, 1.35, a));
     }, cam);
     const g = 1 - smooth(0.8, 1.45, a);
-    return { flash: a < 0.042 ? 0.8 : a < 0.083 ? 0.4 : 0, flashC: [1, 0.93, 0.72], bloom: 0.75 * g, vig: 0.3 * g, grain: 0.04 * g, fringe: 0.006 * g, sat: 1 + 0.05 * g };
+    return { flash: a < 0.042 ? 0.8 : a < 0.083 ? 0.4 : a > 1.45 ? 0.5 : 0, flashC: [1, 0.93, 0.72], bloom: 0.75 * g, vig: 0.3 * g, grain: 0.04 * g, fringe: 0.006 * g, sat: 1 + 0.05 * g };
   }],
   // the island, untouched
   [HOME, (F, t) => {

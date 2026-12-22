@@ -1,6 +1,7 @@
 // What the film needs beyond the character: the painted port in depth, the back of Antipode, and the light the change is made of.
 import { mix, scale } from "../painter.js";
 import { hash } from "./seal-head.js";
+import { head } from "./antipode.js";
 import { container, crane } from "./antipode-port.js";
 import { arrow, ellipse, ORANGE, BONE } from "./antipode-wind.js";
 
@@ -55,8 +56,12 @@ export function quay(P, { t = 0, lean = 0, near = true } = {}) {
   for (let i = 0; i < 9; i++) crane(P, { x: 40 + 150 * i + 60 * hash(i), y: 478, h: 92 + 40 * hash(i + 2), lean: sway * 1.4, col: "#2b303f", rim: "#8d93a6", boom: i % 2 ? 1 : -1 });
   stacks(P, { y: 484, seed: 29, haze: 0.62, w: 44, h: 11, max: 4 });
   const sea = box(-200, 478, 1480, 590);
-  P.fill(sea, { col: "#c4bca8", col2: "#0a0c13", grad: [640, 478, 640, 560], ink: INK, inkW: 2 });
-  for (let i = 0; i < 46; i++) { const x = -100 + 1480 * hash(i + 7), y = 486 + 68 * hash(i + 3) + 1.5 * Math.sin(t * 4 + i), L = 16 + 70 * hash(i) * ((y - 470) / 70); P.line([[x, y], [x + L, y]], [0, 1.6 + (y - 486) * 0.05, 0], i % 3 ? "#cfc6b0" : "#fff3da", { clip: sea, wob: 0 }); }
+  P.fill(sea, { col: "#777a84", col2: "#05070d", grad: [640, 474, 640, 556], ink: INK, inkW: 2 });
+  for (let i = 0; i < 22; i++) { const x = -160 + 1600 * hash(i + 31), y = 496 + 88 * hash(i + 41) + 3 * Math.sin(t * 3 + i), L = 60 + 130 * hash(i + 2); P.fill([[x, y, 1], [x + L * 0.5, y - 5 - 14 * hash(i)], [x + L, y, 1], [x + L * 0.55, y - 2]], { clip: sea, col: "#05060b", a1: 0.9, wob: 0 }); }
+  for (const [x, col] of [[70, "#ff9a30"], [330, "#d9cfb8"], [640, "#ff9a30"], [905, "#d9cfb8"], [1215, "#ff9a30"]]) for (let j = 0; j < 9; j++) { const y = 488 + 11 * j, w = (10 + 3.4 * j) * (0.6 + 0.6 * hash(x + j)), dx = 9 * Math.sin(t * 5 + j * 1.9 + x); P.line([[x + dx - w, y], [x + dx + w, y]], [0, 4.4, 0], col, { clip: sea, a1: 0.95 - j * 0.07, wob: 0 }); }
+  for (let i = 0; i < 46; i++) { const x = -100 + 1480 * hash(i + 7), y = 486 + 68 * hash(i + 3) + 1.5 * Math.sin(t * 4 + i), L = 10 + 40 * hash(i) * ((y - 470) / 70); P.line([[x, y], [x + L, y]], [0, 1.2 + (y - 486) * 0.03, 0], i % 3 ? "#8d93a6" : "#fff3da", { clip: sea, wob: 0 }); }
+  // spray thrown up where the swell hits the quay
+  for (let i = 0; i < 9; i++) { const x = 40 + 150 * i + 50 * hash(i + 5), u = (t * 0.9 + hash(i + 9)) % 1; for (let j = -2; j <= 2; j++) P.line([[x + j * 7, 590 - 14 * u], [x + j * (10 + 26 * u), 590 - (52 - 7 * j * j) * Math.sin(Math.PI * u)]], [5, 0], "#e6e0d0", { a1: 0.8 * (1 - u), wob: 0 }); }
   ship(P, 420, 520, 0.9);
   for (const [x, h, b] of [[120, 250, 1], [560, 210, -1], [860, 270, 1], [1180, 230, -1]]) crane(P, { x, y: 520, h, lean: sway * 0.8, col: "#0e1119", rim: "#6d7488", boom: b });
   stacks(P, { y: 556, x1: 250, seed: 5, haze: 0.5, w: 96, h: 30 });
@@ -68,6 +73,41 @@ export function quay(P, { t = 0, lean = 0, near = true } = {}) {
   crane(P, { x: 1060, y: 604, h: 440, lean: sway * 1.8, boom: -1, col: "#090b11", rim: "#b9b1a0" });
   mast(P, 70, 610, 470, t); mast(P, 1215, 620, 420, t);
   for (let i = 0; i < 7; i++) { const x = 60 + 195 * i; P.fill([[x - 16, 640, 1], [x - 12, 616], [x - 22, 606], [x, 596], [x + 22, 606], [x + 12, 616], [x + 16, 640, 1]], { col: "#0b0c12", ink: INK, inkW: 2.4, rim: "#ff8a1f", rimW: 4, rimDir: [-0.5, -0.86] }); }
+}
+
+// a ship's side close up, for the shot over his shoulder: its rail, ports and the sea it rides
+export function hull(P, t = 0) {
+  const h = 6 * Math.sin(t * 2.1);
+  P.with((u, v) => [u, v + h], () => {
+    for (let i = 0; i < 5; i++) crane(P, { x: 420 + 200 * i + 60 * hash(i + 4), y: 520, h: 130 + 60 * hash(i), lean: 0.02 * Math.sin(t * 2 + i), col: "#232938", rim: "#8d93a6", boom: i % 2 ? 1 : -1 });
+    const side = [[-260, 448, 1], [200, 476], [620, 520], [900, 512], [1150, 444], [1420, 396, 1], [1240, 800, 1], [-260, 800, 1]];
+    P.fill(side, { col: "#1b1e29", col2: "#07080d", grad: [640, 470, 640, 720], ink: INK, inkW: 6, rim: "#b9b1a0", rimW: 9, rimDir: [-0.2, -0.98], tex: 0.3 });
+    const on = { clip: side };
+    P.fill([[-260, 640], [640, 664], [1420, 560], [1420, 800], [-260, 800]], { col: "#4a170c", ...on });
+    P.line([[-260, 640], [640, 664], [1420, 560]], [7, 7, 7], "#c9bca8", on);
+    for (let i = 0; i < 15; i++) { const x = -150 + 108 * i + 20 * hash(i); P.line([[x, 470], [x - 8, 800]], [3, 3], "#06070b", { ...on, wob: 0 }); P.line([[x + 36, 530 + 30 * hash(i + 1)], [x + 34, 620 + 60 * hash(i + 2)]], [7, 0], "#7a2f10", { ...on, a1: 0.8 }); }
+    for (let i = 0; i < 10; i++) { const x = -40 + 126 * i, y = 560 + 24 * Math.sin((i / 10) * Math.PI) - (i > 7 ? (i - 7) * 26 : 0); P.fill(ellipse(x, y, 19), { col: "#8a857c", ink: INK, inkW: 4 }); P.fill(ellipse(x, y, 11), { col: hash(i + 6) > 0.4 ? [2.2, 1.1, 0.3] : "#0b0d14", wob: 0 }); }
+    const rail = [[-260, 410], [200, 440], [620, 484], [900, 476], [1150, 408], [1420, 358]];
+    for (let i = 0; i < 22; i++) { const x = -220 + 76 * i, y = x < 200 ? 452 + x * 0.065 : x < 620 ? 465 + (x - 200) * 0.105 : x < 900 ? 514 : 514 - (x - 900) * 0.27; P.line([[x, y], [x, y - 40]], [6, 5], "#0b0c12", { wob: 0 }); }
+    P.line(rail, rail.map(() => 8), "#0b0c12"); P.line(rail.map(([x, y]) => [x, y - 3]), rail.map(() => 2.5), "#b9b1a0");
+  });
+}
+// looking up from under a portal crane: two legs closing overhead, the braces between, the wet deck
+export function under(P, t = 0) {
+  const sw = 7 * Math.sin(t * 2.3);
+  // the floodlit cloud behind the crane, so its steel reads as a black cut-out
+  P.fill(ellipse(700, 330, 620, 300, 28), { col: [0.62, 0.55, 0.45], add: 1, a1: 0.2, soft: 190, wob: 0 });
+  stacks(P, { y: 600, seed: 29, haze: 0.5, w: 58, h: 16, max: 5 });
+  const deck = box(-200, 596, 1480, 800);
+  P.fill(deck, { col: "#262a36", col2: "#05060a", grad: [640, 596, 640, 700], ink: INK, inkW: 3 });
+  for (let i = 0; i < 26; i++) { const x = -100 + 1480 * hash(i + 17), y = 604 + 100 * hash(i + 23), L = 20 + 80 * hash(i); P.line([[x, y], [x + L, y]], [0, 3 + (y - 600) * 0.03, 0], i % 3 ? "#8d93a6" : "#ff9a30", { clip: deck, wob: 0 }); }
+  const steel = { col: "#10141d", ink: INK, inkW: 4, rim: "#efe6d2", rimW: 12, rimDir: [-0.8, -0.6] };
+  const legs = [[70, 330], [1210, 940]];
+  for (let i = 0; i < 4; i++) { const u = i / 4, v = (i + 1) / 4, at = (k, s) => [mix(legs[k][0], legs[k][1], s) + sw * s, mix(800, -80, s)]; for (const k of [0, 1]) P.line([at(k, u), at(k, v)].map((q, j) => [q[0] + (k ? 90 : -90) * (1 - (j ? v : u) * 0.6), q[1]]), [10, 10], "#0d1017"); P.line([at(0, u), [at(0, v)[0] - 70 * (1 - v), at(0, v)[1]]], [9, 9], "#161a24"); P.line([at(1, u), [at(1, v)[0] + 70 * (1 - v), at(1, v)[1]]], [9, 9], "#161a24"); }
+  for (const [x0, x1] of legs) P.fill([[x0 - 74, 800, 1], [x0 + 74, 800, 1], [x1 + sw + 30, -80, 1], [x1 + sw - 30, -80, 1]], steel);
+  P.fill([[150, 76, 1], [1130, 76, 1], [1122, 132, 1], [158, 132, 1]].map(([x, y]) => [x + sw, y, 1]), steel);
+  for (let i = 0; i < 12; i++) P.line([[180 + i * 78 + sw, 128], [219 + i * 78 + sw, 80], [258 + i * 78 + sw, 128]], [6, 6, 6], "#2b303f", { wob: 0 });
+  for (const x of [260, 1020]) { P.fill(ellipse(x + sw, 146, 17, 12), { col: [3, 1.7, 0.5], wob: 0 }); P.fill([[x + sw - 12, 150, 1], [x + sw + 12, 150, 1], [x + 170, 620, 1], [x - 170, 620, 1]], { col: [0.75, 0.66, 0.5], add: 1, a1: 0.09, soft: 40, wob: 0 }); }
 }
 
 // arrows of the wind spiralling on a centre; flip reverses every one where it stands
@@ -116,41 +156,16 @@ export function back(P, { t = 0, x = 0, y = 0 } = {}) {
     const on = { clip: coat };
     for (const q of [[[738, 478], [652, 522], [578, 578], [552, 630], [600, 760], [500, 760], [478, 640], [540, 560], [620, 512]], [[-90, 760], [-40, 580], [60, 520], [20, 620], [30, 760]]]) P.fill(q, { col: "#8a7a74", ...on });
     P.fill([[228, 556, 1], [302, 556, 1], [304, 648, 1], [358, 646, 1], [272, 756, 1], [178, 652, 1], [230, 650, 1]], { col: INK, ...on });
+    P.fill([[470, 474], [560, 462], [650, 432], [712, 414], [640, 468], [556, 506], [470, 522], [392, 512]], { col: "#c9bca8", ...on });
+    P.line([[110, 508], [210, 500], [330, 488], [430, 512], [478, 640]], [0, 5, 5, 5, 0], INK, on);
+    for (const x of [500, 566]) P.line([[x - 14, 430, 1], [x + 30, 510, 1], [x + 2, 600, 1]], [16, 22, 16], INK, on);
     for (const q of [[[60, 540], [128, 620], [132, 750]], [[470, 494], [446, 570], [492, 660]], [[520, 500], [570, 510], [612, 480]], [[392, 560], [404, 650], [440, 720]]]) P.line(q, [0, 12, 3], INK, on);
     P.line([[456, 540], [560, 500], [710, 456]], [30, 24, 18], INK, on);
-    // neck and round skull in one outline, a short muzzle past the far cheek
-    const head = [[190, 480, 1], [164, 392], [162, 296], [204, 218], [288, 180], [378, 190], [436, 240], [460, 302], [470, 334], [500, 344], [514, 372], [504, 402], [472, 422], [424, 428], [390, 452], [372, 490, 1]];
-    P.fill(head, { col: "#f3ebdc", col2: "#bda896", grad: [440, 300, 190, 440], hard: 0.85, ink: INK, inkW: 5.5, rim: "#ff8a1f", rimW: 12, rimDir: [0.9, -0.3], tex: 0.18 });
-    const h = { clip: head };
-    P.fill(ellipse(466, 378, 48, 40, 18), { col: "#f4ddb8", col2: "#d9b489", grad: [490, 360, 430, 410], hard: 0.85, ink: INK, inkW: 4 });
-    P.fill(ellipse(496, 350, 21, 15), { col: "#2a232c", ink: INK, inkW: 3 });
-    P.fill(ellipse(488, 345, 6, 4), { col: "#a9adbb", wob: 0 });
-    const maw = [[506, 392, 1], [476, 398], [444, 394], [422, 380, 1], [436, 410], [464, 424], [490, 416]];
-    P.fill(maw, { col: "#2a060d", col2: "#8c2030", grad: [460, 394, 460, 426], ink: INK, inkW: 4.5 });
-    P.fill([[466, 397, 1], [481, 395, 1], [472, 413, 1]], { col: "#fffaf0", ink: INK, inkW: 2 });
-    P.line([[418, 372], [422, 380], [434, 386]], [0, 4.5, 0], INK);
-    P.line([[500, 368], [498, 380], [506, 390]], [3, 3, 1], INK);
-    for (const [dx, dy] of [[448, 366], [462, 372], [446, 380], [478, 378], [462, 386]]) P.fill(ellipse(dx, dy, 3.2), { col: INK, wob: 0 });
-    P.fill(ellipse(392, 364, 27, 14), { col: "#f2969c", a1: 0.75, soft: 5, ...h });
-    // the same eye as the front face: tipped down to the nose, orange under an ink lid
-    const eye = [[362, 290, 1], [388, 286], [416, 300], [436, 322], [446, 330, 1], [424, 334], [398, 326], [378, 312]];
-    P.fill(eye, { col: "#ff5600", col2: "#ffc23a", grad: [400, 292, 410, 332], ink: INK, inkW: 5, wob: 0.3 });
-    P.fill(ellipse(414, 314, 6, 12), { col: "#2a0602", clip: eye, wob: 0 });
-    P.fill(ellipse(404, 305, 4.5), { col: "#fffaf0", wob: 0 });
-    P.line(eye.slice(0, 5).map(([x, y]) => [x, y]), [3, 9, 7, 5, 2], INK);
-    P.line([[356, 262], [398, 270], [444, 304]], [3, 16, 4], INK, h);
-    for (let i = 0; i < 5; i++) P.line([[470, 366 + i * 7], [532, 360 + i * 14 + w(i, 4)[1]], [590, 370 + i * 22]], [3, 2, 0], "#fbf6ea", { a1: 0.95 });
-    // the hair lies back over the skull and streams off behind it
-    const mane = [[436, 262], [398, 206], [326, 168], [246, 174], [186, 212], [92, 252], T(-60, 300, 1), [70, 322], T(-30, 410, 2), [98, 392], T(40, 492, 3), [150, 440], [204, 448, 1], [226, 382], [256, 320], [310, 262], [372, 240]];
-    P.fill(mane, { col: "#100c12", col2: "#2b222c", grad: [220, 420, 360, 170], hard: 0.45, jag: 30, ink: INK, inkW: 5, rim: "#ff8a1f", rimW: 12, rimDir: [0.4, -0.9] });
-    const c = { clip: mane };
-    [[[420, 248], [300, 186], [170, 240], [-20, 296]], [[396, 242], [290, 212], [180, 290], [0, 400]], [[340, 248], [256, 270], [190, 370], [70, 476]]].forEach((q, i) => {
-      P.line(q, [0, 12, 7, 0], i % 2 ? "#453643" : "#80686e", c);
-      P.line(q.map(([X, Y]) => [X + 10, Y + 24]), [0, 6, 4, 0], INK, c);
-    });
+    // the same seal and the same hair as from the front, turned into the storm
+    P.with((u, v) => [320 + (u - 640) * 1.06, 326 + (v - 250) * 1.06, 1.06], () => head(P, { t, expr: "power", wind: 2, yaw: 0.55, pitch: -0.04, roll: 0.05 }));
     // the two wings stand out of the collar band, which covers their roots
     for (const [q, col] of [[[[150, 476, 1], [104, 376, 1], [190, 432], [246, 500, 1]], "#eee6d2"], [[[330, 502, 1], [452, 390, 1], [428, 452], [406, 492, 1]], "#ab9a88"]]) P.fill(q, { col, ink: INK, inkW: 5, rim: "#ff8a1f", rimW: 8, rimDir: [0.5, -0.86] });
-    const band = [[150, 446], [268, 484], [390, 446], [410, 500], [272, 548], [136, 500]];
+    const band = [[70, 540, 1], [138, 466], [176, 448], [268, 486], [390, 448], [466, 468, 1], [404, 508], [272, 546], [160, 530]];
     P.fill(band, { col: "#eee6d2", col2: "#ab9a88", grad: [150, 470, 400, 520], hard: 0.6, ink: INK, inkW: 5, rim: "#ff8a1f", rimW: 8, rimDir: [0.5, -0.86] });
     P.line([[146, 466], [268, 508], [398, 468]], [16, 20, 16], INK, { clip: band });
   });
