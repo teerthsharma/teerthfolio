@@ -44,12 +44,12 @@ const HANDS = {
     lines: [[[2, -102], [-8, -80], [-10, -62]], [[10, -84], [30, -90], [46, -76]], [[8, -62], [30, -68], [50, -54]]],
     claws: [[-22, -198, -0.25], [40, -94, 0.7], [52, -68, 1.3]],
   },
-  // the tip curls over from above, the thumb lobe comes up to meet it on the cord at (26, -128)
+  // two digits closing on the cord at (26, -128) like tongs, open air between them
   pinch: {
-    body: [[-30, 8, 1], [-46, -44], [-44, -96], [-20, -142], [14, -156], [40, -140], [34, -124, 1], [14, -126], [2, -108], [22, -92], [46, -72], [48, -34], [30, 8, 1]],
-    lines: [[[8, -82], [26, -70], [42, -68]], [[2, -58], [22, -46], [40, -46]]],
-    claws: [[38, -134, 1.9], [46, -66, 1.4]],
-    thumb: [[-34, -36], [-40, -76], [-20, -104], [8, -122], [30, -128, 1], [26, -108], [8, -92], [-6, -66], [-10, -40]],
+    body: [[-30, 8, 1], [-50, -44], [-50, -104], [-30, -150], [4, -170], [30, -156], [34, -134, 1], [14, -134], [-6, -120], [-12, -94], [0, -72], [22, -62], [30, 8, 1]],
+    lines: [[[-42, -72], [-26, -62], [-12, -66]], [[-38, -50], [-20, -42], [-4, -46]]],
+    claws: [[30, -142, 2.2]],
+    thumb: [[4, -20], [6, -56], [30, -66], [44, -86], [44, -106], [30, -118, 1], [46, -132], [68, -110], [70, -70], [54, -28], [34, 4]],
   },
   fist: { body: PALM, lines: [[[-22, -104], [-18, -84], [-20, -70]], [[4, -112], [8, -90], [6, -74]], [[28, -102], [30, -82], [27, -68]], [[-44, -42], [-14, -58], [14, -48]]], claws: [[-33, -101, -0.6], [-8, -114, -0.1], [18, -114, 0.25], [41, -96, 0.8]] },
   open: {
@@ -71,7 +71,7 @@ export function hand(P, kind, x, y, ang, s = 1, o = {}) {
       // the wrist band, kept inside the flipper's outline
       P.fill([[-90, -26, 1], [90, -30, 1], [90, -8, 1], [-90, -4, 1]], { clip: H.body, col: GOLD.lit, col2: GOLD.base, grad: [-20, -28, 20, -4], hard: 0.9, ink: INK, inkW: 2.4 * k });
     }
-    if (H.thumb) { P.fill(H.thumb, { ...skin, shadeW: 10 * s }); P.line([[-28, -70], [-14, -92], [6, -108]], [0, 3, 0], INK, { clip: H.thumb }); }
+    if (H.thumb) { P.fill(H.thumb, { ...skin, shadeW: 10 * s }); P.line([[22, -44], [48, -62], [58, -92]], [0, 3, 0], INK, { clip: H.thumb }); }
   });
 }
 
@@ -80,11 +80,11 @@ const LONG = {
   rest: { L: [[446, 452], [392, 610], [398, 760], "fist", 3.25, 1], R: [[834, 452], [890, 610], [884, 760], "fist", -3.25, 1] },
   drop: { L: [[446, 452], [296, 596], [482, 716], "fist", 1.9, 1.05], R: [[834, 452], [1046, 556], [1036, 338], "pinch", -0.25, 1.25] },
   point: { L: [[446, 452], [330, 610], [240, 740], "open", -2.35, 1.1], R: [[834, 452], [1000, 450], [1150, 372], "one", 1.12, 1.35] },
-  finger: { L: [[446, 452], [318, 566], [246, 712], "fist", -2.6, 1.1], R: [[834, 452], [1110, 440], [1005, 340], "one", -0.06, 1.45] },
+  finger: { L: [[446, 452], [318, 566], [246, 712], "fist", -2.6, 1.1], R: [[834, 452], [1150, 470], [1045, 320], "one", -0.06, 1.16] },
   // winding the cord back, low
   wind: { L: [[446, 452], [262, 560], [126, 520], "one", -1.7, 1.25], R: [[834, 452], [1010, 650], [1150, 760], "fist", 2.3, 1.2] },
   // the finger flicked through
-  flick: { L: [[446, 452], [318, 566], [246, 712], "fist", -2.6, 1.1], R: [[834, 452], [1090, 500], [1020, 360], "one", 0.62, 1.45] },
+  flick: { L: [[446, 452], [318, 566], [246, 712], "fist", -2.6, 1.1], R: [[834, 452], [1150, 490], [1060, 335], "one", 0.62, 1.16] },
   // the coat slung over one shoulder
   after: { L: [[446, 452], [392, 610], [420, 770], "fist", 3.25, 1.1], R: [[834, 452], [1010, 570], [860, 430], "fist", -0.9, 1.15] },
   // the arms are the volley itself (see volley in plumb.js)
@@ -96,14 +96,16 @@ export const ARMS = Object.fromEntries(Object.entries(LONG).map(([k, v]) => [k, 
 const along = (a, b, u) => [mix(a[0], b[0], u), mix(a[1], b[1], u)];
 export function arm(P, side, a, o) {
   const [s, e, w, kind, ang, size] = a, rim = o.rim ?? RIM, back = along(e, s, 0.1);
-  const up = tube([[...s, 58], [...along(s, e, 0.5), 46], [...e, 44]]).map(([x, y], i) => (i === 2 || i === 3 ? [x, y, 1] : [x, y]));
+  // heavy: shoulder, elbow and forearm in one piece, so the raised arm cannot read as two cushions
+  const up = o.heavy && side === "R" ? tube([[...s, 70], [...along(s, e, 0.5), 54], [...e, 48], [...along(e, w, 0.3), 38], [...along(e, w, 0.55), 30]]) : tube([[...s, 58], [...along(s, e, 0.5), 46], [...e, 44]]).map(([x, y], i) => (i === 2 || i === 3 ? [x, y, 1] : [x, y]));
   P.fill(up, cloth(rim, { grad: [...s, ...e], shadeW: 24 }));
   P.line([along(s, e, 0.1), along(s, e, 0.55), along(s, e, 0.94)], [0, 9, 0], MAG.lit, { clip: up });
   const d = [e[0] - s[0], e[1] - s[1]], l = Math.hypot(...d) || 1;
   for (const [u, k] of [[0.72, 1], [0.86, -1], [0.55, -1]]) { const [x, y] = along(s, e, u), nx = (-d[1] / l) * k, ny = (d[0] / l) * k; P.line([[x + nx * 46, y + ny * 46], [x + nx * 6 + d[0] * 0.06, y + ny * 6 + d[1] * 0.06], [x - nx * 14 + d[0] * 0.1, y - ny * 14 + d[1] * 0.1]], [0, 6, 0], MAG.deep, { clip: up }); }
   hatch(P, up, ...[along(s, e, 0.3)[0] - 30, along(s, e, 0.3)[1]], 30, 40, 6, 12, 7, MAG.deep);
   const fore = tube([[...back, 44], [...along(e, w, 0.35), 36], [...w, 24]]).map(([x, y], i) => (i === 0 || i === 5 ? [x, y, 1] : [x, y]));
-  P.fill(fore, cloth(rim, { grad: [...e, ...w], shadeW: 20 }));
+  if (o.heavy && side === "R") P.line([along(s, e, 0.86), [e[0] - 12, e[1] - 14], along(e, w, 0.2)], [0, 10, 0], MAG.deep, { clip: up });
+  else P.fill(fore, cloth(rim, { grad: [...e, ...w], shadeW: 20 }));
   P.line([along(e, w, 0.02), along(e, w, 0.24), along(e, w, 0.42)], [0, 7, 0], MAG.lit, { clip: fore });
   // the turned cuff, chartreuse, a flat-ended funnel
   const cuff = tube([[...along(e, w, 0.42), 56], [...along(e, w, 0.68), 40], [...along(e, w, 0.82), 32]]).map(([x, y], i) => (i === 0 || i === 2 || i === 3 || i === 5 ? [x, y, 1] : [x, y]));
@@ -113,12 +115,12 @@ export function arm(P, side, a, o) {
   hand(P, kind, w[0], w[1], ang, size * 1.12, { mirror: side === "L", rim, heavy: o.heavy && side === "R" });
 }
 // the flat epaulette: the crest's level top again, on each shoulder
-export function shoulders(P) {
+export function shoulders(P, sway = 0) {
   for (const m of SIDES) {
     gold(P, m([[520, 388, 1], [384, 394, 1], [368, 440, 1], [392, 448, 1], [410, 424], [516, 420, 1]]), { shadeW: 16 });
     gold(P, m([[500, 372, 1], [406, 374, 1], [398, 398, 1], [504, 398, 1]]), { shadeW: 8 });
     P.line(m([[396, 414], [440, 408], [508, 405]]), [3, 4, 3], GOLD.deep);
-    for (let i = 0; i < 6; i++) { const x = 382 + i * 14; P.line(m([[x, 436 - i * 3], [x - 6, 480 - i * 5 + 6 * hash(i)]]), [7, 4], INK); P.line(m([[x, 436 - i * 3], [x - 6, 478 - i * 5 + 6 * hash(i)]]), [4, 2], GOLD.base); }
+    for (let i = 0; i < 6; i++) { const x = 382 + i * 14, w = x - 6 + sway * 16 * Math.sin(i * 0.7 + 1); P.line(m([[x, 436 - i * 3], [w, 480 - i * 5 + 6 * hash(i)]]), [7, 4], INK); P.line(m([[x, 436 - i * 3], [w, 478 - i * 5 + 6 * hash(i)]]), [4, 2], GOLD.base); }
   }
 }
 
@@ -284,4 +286,21 @@ export function cape(P, o = {}) {
   gold(P, [[508, 716, 1], [772, 716, 1], [770, 752, 1], [510, 752, 1]], { shadeW: 10 });
   for (const x of [540, 724]) gold(P, rect(x, 722, x + 18, 744), { shadeW: 5, inkW: 2.4 });
   hatch(P, q, 720, 800, 50, 70, 10, 18, 12, MAG.deep, 4);
+  // turned away from the front: the coat's opening edge, the far side in shade
+  if (!o.front) return;
+  const C = { clip: q };
+  P.fill([[720, 360], [900, 390], [900, 700], [1060, 1130], [820, 1130], [700, 760], [690, 500]], { ...C, col: MAG.dark, a1: 0.92 });
+  // the front edge sits clear of the near arm
+  P.with((x, y) => [x + 92, y], () => {
+    const tail = 34 * wind * Math.sin(t * 9);
+    const turned = [[560, 400, 1], [470, 420], [486, 600], [500, 760], [380, 960], [290 + tail, 1110, 1], [440 + tail, 1040], [520, 880], [560, 740], [548, 560], [590, 440]];
+    P.fill(turned, { col: LIME.base, col2: LIME.dark, grad: [520, 400, 420, 1100], hard: 0.6, ink: INK, inkW: 5, shade: LIME.deep, shadeW: 18, light: [-0.4, -0.9] });
+    P.line([[548, 430], [516, 600], [528, 760], [410, 980], [300 + tail, 1096]], [0, 9, 0], LIME.lit, { clip: turned });
+    const lapel = [[590, 378, 1], [486, 400], [424, 500, 1], [494, 494, 1], [466, 540, 1], [552, 640, 1], [566, 520]];
+    P.fill(lapel, { col: MAG.lit, col2: MAG.base, grad: [500, 390, 540, 620], hard: 0.6, ink: INK, inkW: 5 });
+    P.line([[574, 396], [500, 414], [450, 490]], [0, 6, 0], LIME.base, { clip: lapel });
+    for (const y of [640, 700]) gold(P, rect(566, y, 588, y + 22), { shadeW: 5, inkW: 2.4 });
+  });
+  P.line([[760, 420], [782, 560], [752, 712]], [3, 6, 3], INK, C);
+  P.line([[850, 430], [810, 520], [770, 540]], [0, 9, 0], MAG.deep, C);
 }

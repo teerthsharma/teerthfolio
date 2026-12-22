@@ -32,7 +32,7 @@ const COLS = [ // x, y, half width, height, lean
 function steam(Q, t, x, y, seed, k = 1) {
   for (let i = 0; i < 7; i++) {
     const u = (hash(seed + i) + t * 0.45) % 1, r = (18 + 62 * u) * k;
-    Q.fill(ring(x + 70 * (hash(seed + i + 9) - 0.5) + 90 * u * (hash(seed) - 0.4), y - 220 * u * k, r, 0.8), { col: "#f6d3b0", a1: 0.5 * (1 - u), soft: 10 + 32 * u });
+    Q.fill(ring(x + 70 * (hash(seed + i + 9) - 0.5) + 90 * u * (hash(seed) - 0.4), y - 220 * u * k, r, 0.8), { col: "#f6d3b0", a1: 0.32 * (1 - u), soft: 10 + 32 * u });
   }
 }
 
@@ -96,7 +96,7 @@ function arm(Q, t, s, hand, rim, glow, up_, open) {
   column(Q, E[0] + s * 24, E[1] + 40, 26, 96, s * 70, rim);
   const fore = boulder(Q, E, wrist, 74, 108, 50 + s, rim);
   seam(Q, [fore.p(0.05, 0), fore.p(0.3, s * 34), fore.p(0.5, -s * 12), fore.p(0.7, s * 30), fore.p(0.95, 0)], 10, glow);
-  for (const [u, w] of [[0.62, 112], [0.9, 118]]) {
+  for (const [u, w] of open ? [] : [[0.9, 118]]) {
     iron(Q, [fore.p(u - 0.08, w), fore.p(u + 0.07, w * 1.04), fore.p(u + 0.09, -w * 1.04), fore.p(u - 0.06, -w)], rim);
     for (const k of [-0.62, 0, 0.62]) { const [x, y] = fore.p(u, w * k); bolt(Q, x, y, 10, rim); }
   }
@@ -116,9 +116,12 @@ const SEAMS = [[[0, -740], [10, -668], [-8, -590], [8, -508], [-4, -424]], [[-27
 const SHOULDERS = [[136, -792], [214, -852], [330, -834], [420, -756], [414, -668], [344, -626], [268, -648], [204, -700]];
 
 // the mane: his own clumps in rust iron, ember glowing at the roots
-function ironMane(P, H, t, rim, glow) {
-  const sway = mane(t, 1.2, 0.35), q = sway(BACK.map(([x, y, c]) => [640 + (x - 640) * 1.04, y, c]));
-  H.fill(q, { z: -16, col: RUST.shade, col2: RUST.deep, grad: [760, 80, 600, 420], hard: 0.9, jag: 34, ink: INK, inkW: 9, rim, rimW: 20, rimDir: [0.9, -0.3], tex: 0.5 });
+// clumps thrown off the outline, so that no side of the mane closes into a round lobe
+const SPIKES = [[[560, 110], [476, 96], [[398, 76], [430, 130]], 40], [[720, 110], [806, 92], [[900, 70], [868, 132]], 40], [[528, 200], [442, 202], [[350, 250], [402, 188], [396, 300]], 44], [[752, 200], [846, 210], [[944, 262], [890, 186], [878, 318]], 44], [[534, 300], [462, 340], [[382, 430], [386, 356]], 44], [[748, 300], [830, 350], [[902, 446], [906, 368]], 44]];
+function ironMane(P, H, t, rim, glow, wind) {
+  const sway = mane(t, wind, 0.35), q = sway(BACK.map(([x, y, c]) => [640 + (x - 640) * 1.04, y, c]));
+  SPIKES.forEach((l, i) => lock(H, l, i % 2 ? [RUST.mid, RUST.shade, RUST.deep] : [RUST.shade, RUST.mid, RUST.deep], { sway, rim, z: -18, inkW: 7 }));
+  H.fill(q, { z: -16, col: RUST.shade, col2: RUST.deep, grad: [760, 80, 600, 420], hard: 0.9, jag: 34, ink: INK, inkW: 9, rim, rimW: 12, rimDir: [0.9, -0.3], tex: 0.5 });
   UNDER.forEach((l, i) => lock(H, l, i % 2 ? [RUST.lit, RUST.mid, RUST.shade] : [RUST.mid, RUST.shade, RUST.deep], { sway, rim, z: -16, inkW: 7, hi: i % 2 ? RUST.hi : null }));
   H.fill(ring(640, 230, 190, 1, 24), { z: -16, clip: q, col: [1, 0.36, 0.04], add: 1, soft: 90, a1: 0.18 * glow });
 }
@@ -128,13 +131,23 @@ const jowls = (x, y) => { const dx = x - 640, dy = y - 285, w = Math.max(0, 1 - 
 
 // a seal's head in stone: the round smooth dome, broad pads, round eyes, long whiskers, two small fangs
 function head(P, k, t, o) {
-  const { rim, glow, shout, yaw, pitch } = o, hk = 0.86, H = scaled(P, k * hk, 0.5);
+  const { rim, glow, shout, roar, wind, yaw, pitch } = o, hk = 0.98, H = scaled(P, k * hk, 0.5);
   P.with(at(0, -734, hk, 640, 360), () => P.with(turn({ yaw, pitch }), () => {
-    ironMane(P, H, t, rim, glow);
+    ironMane(P, H, t, rim, glow, wind);
+    // a heavy nape of basalt from the cheeks down into the chest
+    stone(H, [[524, 232], [498, 320], [440, 404], [486, 442], [560, 424], [640, 474], [720, 424], [794, 442], [840, 404], [782, 320], [756, 232]], rim, { z: -15, inkW: 7, col: "#4a393a" });
     H.with(jowls, () => H.with(pads, () => {
       sealHead(H, { t, pal: PAL, four: false, open: 1, grin: 0, glow: 1.6 * glow, brow: 0, rim });
-      if (shout) mouth(H, 1.3, 0.95, [2.0, 1.55, 0.8], 0.55);
+      if (shout) mouth(H, 0.25 + 1.25 * roar, 0.95, [2.0, 1.55, 0.8], 0.55);
     }));
+    // a jaw of broken stone under the muzzle, and plates on the skull, so the head is rock and not a ball
+    for (const s of [-1, 1]) {
+      const m = (q) => q.map(([x, y]) => [640 + s * x, y]);
+      stone(H, m([[136, 264], [152, 326], [112, 372], [44, 398 + 16 * roar], [0, 392 + 22 * roar], [0, 358 + 20 * roar], [62, 350], [104, 318]]), rim, { z: 24, inkW: 7, shadeW: 24, col: "#564648" });
+      H.fill(c1(m([[52, 110], [96, 128], [130, 180], [108, 176], [92, 156], [64, 148]])), { z: 16, col: "#7a666a", ink: INK, inkW: 5, rim, rimW: 6, tex: 0.6 });
+      H.line(m([[30, 118], [44, 146], [26, 164]]), [0, 7, 0], INK, { z: 17 });
+      seam(H, m([[96, 130], [110, 152], [132, 184], [140, 214]]), 6, glow, { z: 17 });
+    }
     if (shout) H.fill(ring(640, 314, 70, 0.55), { z: 27, col: [1.8, 0.6, 0.06], add: 0.7, soft: 28, a1: 0.55 });
     // the gleam that makes the dome read round and bare
     H.fill(ring(676, 134, 36, 0.5, 14), { z: 20, col: "#c9b4a8", a1: 0.6, soft: 14 });
@@ -147,13 +160,13 @@ function head(P, k, t, o) {
       seam(H, [[640 + s * 66, 244], [640 + s * 100, 268], [640 + s * 92, 304], [640 + s * 118, 330]], 6, glow, { z: 14 });
     }
     seam(H, [[640, 108], [632, 134], [648, 156], [640, 180]], 6, glow, { z: 20 });
-    FRONT.forEach((l, i) => lock(H, l, [RUST.lit, RUST.mid, RUST.shade], { sway: mane(t, 1.2, 0.35), rim, z: 24, inkW: 7, hi: i ? null : RUST.hi }));
+    FRONT.forEach((l, i) => lock(H, l, [RUST.lit, RUST.mid, RUST.shade], { sway: mane(t, wind, 0.35), rim, z: 24, inkW: 7, hi: i ? null : RUST.hi }));
   }));
 }
 
 // o: x, y (feet, sheet px), h, t, glow, rim, expression (calm | shout), yaw, pitch, stride (walk phase), raise (right fist high),
 // handL, handR (a POSES name or [x, y] in the giant's units: feet at 0, 0, 1000 tall), flat (a colour: silhouette only), elbowsUp, fistsOnly,
-// open: [left, right] leaves a fist off for gripPalm() and gripThumb()
+// open: [left, right] leaves a fist off for gripPalm() and gripThumb(); roar 0..1 how far the jaw has opened, wind in the mane
 export function colossus(P, t, o = {}) {
   const { x = 640, y = 710, h = 640, stride = 0, glow = 1, rim = EMBER, flat, yaw = 0, pitch = 0 } = o, k = h / 1000, hands = handsOf(o);
   const lift = (s) => (stride ? Math.max(0, Math.sin(stride + (s > 0 ? Math.PI : 0))) * 50 : 0);
@@ -175,7 +188,7 @@ export function colossus(P, t, o = {}) {
     // just the two fists, to lay over something they are pressing on
     if (o.fistsOnly) { for (const s of [-1, 1]) { const { E, H } = solve(s, hands[s < 0 ? 0 : 1], o.elbowsUp); fist(Q, E, H, s, rim, glow); } return; }
     for (const s of [-1, 1]) steam(Q, t, s * 300, -900, 20 + s);
-    for (const s of [-1, 1]) Q.fill(ring(s * 300, -800, 150, 0.8, 20), { col: [1, 0.35, 0.04], add: 1, soft: 110, a1: 0.3 * glow });
+    for (const s of [-1, 1]) Q.fill(ring(s * 300, -800, 100, 0.8, 20), { col: [1, 0.35, 0.04], add: 1, soft: 110, a1: 0.16 * glow });
     for (const s of [-1, 1]) for (const [cx, cy, w, ch, lean] of COLS[0]) column(Q, s * cx, cy, w, s > 0 ? ch * 0.86 : ch, s * lean, rim);
     for (const s of [-1, 1]) {
       const m = flipX(s), up = (q) => m(q).map(([px, py]) => [px, py - lift(s)]);
@@ -203,7 +216,7 @@ export function colossus(P, t, o = {}) {
     Q.fill(ring(0, -632, 15), { col: [2.6, 2, 0.8], a1: glow, soft: 8 });
     for (let i = 0; i < 6; i++) bolt(Q, 66 * Math.cos(i * 1.047), -632 + 66 * Math.sin(i * 1.047), 10, rim);
     // the head sunk between the shoulders
-    head(P, k, t, { rim, glow, shout: o.expression === "shout", yaw, pitch });
+    head(P, k, t, { rim, glow, shout: o.expression === "shout", roar: o.roar ?? 0.85, wind: o.wind ?? 1.2, yaw, pitch });
     for (const s of [-1, 1]) {
       const m = flipX(s);
       for (const [cx, cy, w, ch, lean] of COLS[1]) column(Q, s * cx, cy, w, ch, s * lean, rim);
@@ -219,11 +232,13 @@ export function colossus(P, t, o = {}) {
 // ---- the gripping hand, one cel in two halves: palm and fingers go behind the stone, the thumb over its near face.
 // (x, y) is the wrist and (ux, uy) the forearm's direction, as colossusHands gives them; side mirrors the thumb
 const hand = (P, x, y, ux, uy, side, draw) => P.with((px, py) => [x + px * side * -uy + py * ux, y + px * side * ux + py * uy], draw);
-const finger = (P, a, b, c, w, rim) => { boulder(P, a, b, w, w * 0.9, a[0], rim); boulder(P, b, c, w * 0.86, w * 0.62, b[0] + 3, rim); };
+// the gripping hand is the lightest stone on him, so that it stands off the arm and the wall
+const SKIN = { col: "#8c6c60", col2: "#c8a08a", shade: "#4a302e" };
+const finger = (P, a, b, c, w, rim) => { boulder(P, a, b, w, w * 0.9, a[0], rim, SKIN); boulder(P, b, c, w * 0.86, w * 0.62, b[0] + 3, rim, SKIN); };
 export function gripPalm(P, x, y, ux, uy, side = 1) {
   hand(P, x, y, ux, uy, side, () => {
     [[-76, 250, -34], [-20, 278, -6], [40, 274, 28], [92, 240, 66]].forEach(([bx, ly, tx]) => finger(P, [bx, 44], [bx * 1.5, 176], [tx * 1.7, ly], 30, EMBER));
-    stone(P, [[-112, -30], [104, -34], [124, 54], [84, 104], [-90, 100], [-126, 46]], EMBER, { grad: [0, 90, 0, -40] });
+    stone(P, [[-112, -30], [104, -34], [124, 54], [84, 104], [-90, 100], [-126, 46]], EMBER, { grad: [0, 90, 0, -40], ...SKIN });
     iron(P, [[-118, -8], [116, -12], [118, 26], [-118, 30]], EMBER);
     for (const bx of [-78, -26, 28, 82]) bolt(P, bx, 9, 10, EMBER);
   });
@@ -231,7 +246,6 @@ export function gripPalm(P, x, y, ux, uy, side = 1) {
 export function gripThumb(P, x, y, ux, uy, side = 1) {
   hand(P, x, y, ux, uy, side, () => {
     finger(P, [-106, 40], [-84, 140], [6, 138], 40, EMBER);
-    iron(P, [[-132, 84], [-62, 70], [-52, 100], [-126, 118]], EMBER);
   });
 }
 

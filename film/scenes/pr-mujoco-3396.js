@@ -189,10 +189,6 @@ function spill(P, t, top, seed) {
     if (i % 3 === 0) P.fill(C.ring(x, top - 4, 10 + 12 * u, 0.55), { col: [1.7, 1.2, 0.6], a1: 0.8 * (1 - u), soft: 4 });
   }
 }
-// the sea pouring through what is left of the last course: a ragged lip, three chutes between broken stumps, in three planes.
-// fall 0..1: how far it has dropped, front: how far to the right the break has run
-const sill = (x) => mix(486, 366, ramp(-100, 1400, x)) + 7 * Math.sin(x * 0.011);
-const lip = (x) => sill(x) + 30 * hash(Math.floor(x / 52) + 9) - 10;
 // torn foam: a long ragged sheet, its claws swept the way the water runs, flecks ripped off it
 function foam(P, t, x, y, r, seed) {
   const f = Math.floor(t * 12), sheet = (k, dy) => [[x - 1.7 * r * k, y + dy + 0.12 * r], ...Array.from({ length: 5 }, (_, i) => { const x0 = x + r * k * (-1.4 + 0.58 * i), h = hash(seed + i * 3 + f * 0.1), g = hash(seed + i * 7 + 2), top = Math.sin((i + 0.7) / 5.4 * 3.14); return [[x0, y + dy - r * k * (0.2 + 0.3 * h) * top], [x0 + r * k * 0.3, y + dy - r * k * (0.45 + 0.45 * g) * top], [x0 + r * k * (0.6 + 0.35 * g), y + dy - r * k * (0.2 + 0.55 * g) * top, 1], [x0 + r * k * 0.4, y + dy - r * k * 0.12 * h, 1]]; }).flat(), [x + 1.9 * r * k, y + dy + 0.08 * r, 1], ...[1.3, 0.75, 0.2, -0.35, -0.9, -1.4].map((u, i) => [x + u * r * k, y + dy + r * k * (i % 2 ? 0.2 : 0.3 + 0.35 * hash(seed + i + 70)), i % 2 ? 0 : 1])];
@@ -200,69 +196,40 @@ function foam(P, t, x, y, r, seed) {
   P.fill(sheet(0.66, -r * 0.1), { col: [1.3, 1.12, 0.76], step: 8 });
   for (let i = 0; i < 12; i++) { const u = (t * 1.4 + hash(seed + i + 50)) % 1, X = x + r * 3 * (hash(seed + i + 3) - 0.4) * (0.4 + u), Y = y - r * 0.3 - r * 4 * u * (1 - u) * (0.4 + hash(seed + i + 5)), k = (5 * hash(seed + i + 7) + 2) * (1 - u); P.fill([[X - 2.4 * k, Y + k * 0.6, 1], [X + k, Y - k, 1], [X + k * 0.6, Y + k * 0.7, 1]], { col: [2.2, 1.8, 1], a1: 1 - u }); }
 }
-const CHUTES = [[-60, 330, 1], [420, 720, 0.86], [800, 1150, 0.62], [1210, 1420, 0.5]];
-const STUMPS = [[330, 420, 96, 3], [720, 800, 62, 11], [1150, 1210, 44, 19], [-130, -50, 90, 27]];
-function falls(P, t, fall, front) {
-  const end = Math.min(1400, front);
-  if (end <= -90) return;
-  const depth = (x) => mix(270, 100, ramp(-100, 1400, x)) * fall * smooth(0, 220, front - x);
-  const run = (a, b, n = 10) => Array.from({ length: n + 1 }, (_, i) => mix(a, b, i / n));
-  // far plane: the whole body of water behind, in shadow
-  const xs = run(-100, end, 34);
-  P.fill([...xs.map((x) => [x, lip(x)]), ...[...xs].reverse().map((x) => [x, lip(x) + depth(x) * 0.82])], { col: "#a8481a", ink: "#4a150a", inkW: 3, step: 20 });
-  CHUTES.forEach(([x0, x1, k], c) => {
-    const a = x0, b = Math.min(x1, end);
-    if (b - a < 60) return;
-    const top = run(a, b), w = b - a, foot = (x) => lip(x) + depth(x) * (1.02 + 0.12 * Math.sin(x * 0.05 - t * 8 + c));
-    // middle plane: a chute that spreads as it falls
-    P.fill([...top.map((x) => [x, lip(x) + 2]), ...[...top].reverse().map((x, i) => [x + (x - a - w / 2) * 0.22, foot(x) + (i % 2) * 14 * fall])], { col: "#ee9428", ink: "#4a150a", inkW: 4 * k, step: 16 });
-    // near plane: two tongues leaping out ahead of it, brightest at the lip
-    for (const [u, v] of [[0.3, 0.2], [0.7, 0.13]]) {
-      const x = a + w * u, hw = w * v, y = lip(x), d = depth(x), sw = 9 * Math.sin(t * 7 + c * 2 + u * 9);
-      if (d < 20) continue;
-      P.fill([[x - hw * 0.5, y + 4, 1], [x + hw * 0.5, y + 4, 1], [x + hw * 0.75 + sw, y + d * 0.5], [x + hw * 1.15 + sw, y + d * 1.08, 1], [x + hw * 0.25, y + d * 0.82, 1], [x - hw * 0.15 + sw, y + d * 1.14, 1], [x - hw * 1.0 + sw, y + d * 0.92, 1], [x - hw * 0.66, y + d * 0.4]], { col: "#ffc456", col2: "#f49a2c", grad: [x, y, x, y + d], shade: "#d8701e", shadeW: 16 * k, rim: [2.2, 1.9, 1.2], rimW: 8 * k, rimDir: [-0.3, -0.95], step: 14 });
-    }
-    for (let i = 0; i < 14; i++) { // streaks, straight down and fast
-      const x = a + w * hash(c * 31 + i), y0 = lip(x), d = depth(x), u = (t * (1.6 + hash(i + 2)) + hash(i + c * 7)) % 1;
-      if (d > 20) P.line([[x, y0 + d * u * u], [x + (x - a - w / 2) * 0.06 * u, y0 + Math.min(d, d * u * u + d * 0.34)]], [0, (2 + 7 * hash(i + 9) ** 2) * k, 0], i % 4 === 0 ? "#8a2e14" : [2.2, 1.85, 1.15]);
-    }
-    P.line(top.map((x) => [x, lip(x) + 4]), [0, 15 * k, 0], [2.1, 1.65, 0.8]);
-  });
-  // what still stands: broken stumps of the wall splitting the fall
-  STUMPS.forEach(([x0, x1, h, seed]) => {
-    if (x0 > end) return;
-    const y = lip((x0 + x1) / 2), d = depth(x0);
-    P.fill([[x0 + 4, y + d * 0.9, 1], [x0, y - h * 0.5, 1], [x0 + 22, y - h * 0.46, 1], [x0 + 26, y - h, 1], [x0 + 54, y - h * 0.82, 1], [x0 + 58, y - h * 0.3, 1], [x1, y - h * 0.22, 1], [x1 + 12, y + d * 0.9, 1]], { col: "#54222a", col2: "#2a0c10", grad: [x0, y - h, x0, y + d], ink: C.INK, inkW: 4, rim: "#ffc050", rimW: 7, rimDir: [-0.2, -1], tex: 0.7, step: 20 });
-    for (let r = 1; r < 6; r++) P.line([[x0 + 4, y - h * 0.5 + r * 30], [x1 + 4, y - h * 0.5 + r * 30 + 5 * (hash(seed + r) - 0.5)]], [3, 3], C.INK, { a1: d > r * 30 ? 1 : 0 });
-  });
-  // fallen blocks lie where they landed, their feet in the foam
-  if (fall > 0.5) [[190, 118, 0.3], [600, 76, -0.5], [1000, 52, 0.6]].forEach(([x, w, a], i) => {
-    if (x + w > end) return;
-    const y = lip(x) + depth(x);
-    block(P, x - w / 2, y - w * 0.5, w, w * 0.66, i + 3, { a, ink: 4, col: "#54222a" });
-    foam(P, t, x + 6, y + w * 0.08, w * 0.42, i * 31 + 5);
-  });
-  if (fall > 0.05) [[70, 66], [280, 44], [520, 50], [690, 30], [900, 38], [1090, 24], [1300, 24]].forEach(([x, r], i) => { if (x < end - 60) foam(P, t, x, lip(x) + depth(x), r * (0.8 + 0.3 * fall), i * 31); });
+// the sea through the gap: one sheet, fanning from the gap toward the lens. yF: how far down it has run, spread: how wide
+const depthOf = (y) => ramp(352, 720, y);
+const half = (y, spread) => mix(175, 640, depthOf(y) ** 1.15) * spread;
+function sheetOfWater(P, t, yF, spread, k, lag, o) {
+  const end = yF - lag, ys = Array.from({ length: 9 }, (_, i) => mix(352, end, i / 8));
+  const side = (s) => ys.map((y, i) => [645 + s * (half(y, spread) * k + 14 * Math.sin(i * 2.3 - t * 7 + s)), y]);
+  const w = half(end, spread) * k;
+  const front = Array.from({ length: 13 }, (_, i) => { const u = i / 12; return [645 - w + 2 * w * u, end + 54 * Math.sin(u * 3.1416) + (i % 2 ? 34 : -8) * (0.5 + hash(i + lag)) * depthOf(end) + 10 * Math.sin(t * 9 + i), i % 2]; });
+  P.fill([...side(-1), ...front, ...side(1).reverse()], o);
 }
-// the wave through the lower town: a torn head at `front`, a heavy swell behind it that keeps rising by `rise`
-const swell = (x, t, front, rise = 0) => 662 - rise - 54 * smooth(1420, 1800, front) - (x > front ? 0 : 40 + 120 * Math.exp(-(front - x) / 210) * smooth(0, 90, front - x) + 22 * Math.sin(x * 0.019 - t * 5));
-function surge(P, t, front, rise = 0) {
-  const end = Math.min(1380, front);
-  if (end <= -60) return;
-  const xs = Array.from({ length: 34 }, (_, i) => mix(-100, end, i / 33));
-  P.fill([...xs.map((x) => [x, swell(x, t, front, rise)]), [end + 46, 660 - rise], [end + 20, 900, 1], [-100, 900, 1]], { col: "#c4561c", col2: "#35101a", grad: [640, 560 - rise, 640, 780], hard: 0.6, ink: "#4a150a", inkW: 4, rim: [2.2, 1.7, 0.8], rimW: 14, rimDir: [0.2, -1], tex: 0.5, step: 24 });
-  // two more planes of water nearer the lens, each with its own crest
-  for (const [dy, col, col2] of [[82, "#96381a", "#4a1418"], [150, "#5a1c18", "#1c080e"]]) {
-    // sharp leaning crests and long troughs, not rolling hills
-    const q = xs.map((x, i) => [x, swell(x + dy * 3, t * 1.3, front, rise) + dy + 18 - 44 * (0.5 + 0.5 * Math.sin(i * 0.8 - t * 5 + dy)) ** 4, (0.5 + 0.5 * Math.sin(i * 0.8 - t * 5 + dy)) > 0.93 ? 1 : 0]);
-    P.fill([...q, [end + 20, 900, 1], [-100, 900, 1]], { col, col2, grad: [640, 620 - rise + dy, 640, 800], rim: "#ffc050", rimW: 9, rimDir: [0, -1], tex: 0.5, step: 24 });
-    for (let i = 2; i < 32; i += 5) if (xs[i] < end - 60) P.line([q[i - 2], [xs[i], q[i][1] - 4], q[i + 2]], [0, 9, 0], [2.0, 1.5, 0.75]);
+function torrent(P, t, yF, spread) {
+  sheetOfWater(P, t, yF, spread, 1, 0, { col: "#b4501c", col2: "#e8862a", grad: [645, 352, 645, 720], ink: "#4a150a", inkW: 5, rim: [2.2, 1.8, 0.9], rimW: 12, rimDir: [0, 1], step: 16 });
+  sheetOfWater(P, t, yF, spread, 0.68, 34, { col: "#e08024", col2: "#ffb640", grad: [645, 352, 645, 720], step: 16 });
+  sheetOfWater(P, t, yF, spread, 0.3, 74, { col: "#ffb848", col2: [1.45, 1.1, 0.55], grad: [645, 352, 645, 720], step: 16 });
+  for (let i = 0; i < 46; i++) { // the current: streaks running out of the gap, longer and faster as they near
+    const u = (t * (0.9 + 0.6 * hash(i + 2)) + hash(i)) % 1, q = hash(i + 7) * 2 - 1, y0 = mix(356, yF, u * u), y1 = Math.min(yF, y0 + 14 + 90 * u * u);
+    if (y1 - y0 > 8) P.line([[645 + q * half(y0, spread) * 0.94, y0], [645 + q * half(y1, spread) * 0.94, y1]], [0, 2 + 9 * u, 0], i % 3 ? [2.2, 1.8, 0.95] : "#8a2e14");
   }
-  if (front > 1420) return;
-  // the breaking lip: claws of foam reaching forward and down
-  const fx = front - 70, fy = swell(fx, t, front, rise);
-  P.fill([[fx - 190, fy + 50], [fx - 130, fy - 8], [fx - 56, fy - 58], [fx + 20, fy - 44, 1], [fx + 62, fy - 70, 1], [fx + 80, fy - 30, 1], [fx + 150, fy - 4, 1], [fx + 112, fy + 12, 1], [fx + 140, fy + 86, 1], [fx + 96, fy + 40, 1], [fx + 84, fy + 98, 1], [fx + 58, fy + 30, 1], [fx + 30, fy + 70, 1], [fx + 14, fy + 12, 1], [fx - 40, fy + 6]], { col: [1.75, 1.45, 0.95], ink: "#4a150a", inkW: 5, shade: "#e8902a", shadeW: 22, step: 16 });
-  foam(P, t, fx, fy - 34, 52, 401); foam(P, t, fx + 80, fy + 70, 46, 433); foam(P, t, fx - 190, fy + 40, 30, 467);
+  for (let j = 0; j < 5; j++) { // swells riding down the sheet: a shadowed face under a bright lip, wider and taller as they near
+    const u = (t * 0.55 + j / 5) % 1, y = mix(372, yF - 30, u * u), w = half(y, spread) * 0.92, h = 4 + 30 * u;
+    if (y > yF - 40) continue;
+    const q = Array.from({ length: 11 }, (_, i) => [645 - w + (w * i) / 5, y + h * 1.4 * Math.sin((i / 10) * 3.1416) - (i % 2) * h * 0.7, 0]);
+    P.fill([...q, ...[...q].reverse().map(([x, yy], i) => [x, yy + h * (i % 2 ? 1.7 : 0.8) * Math.sin(((i + 0.5) / 11) * 3.1416)])], { col: "#a8461a", a1: 0.85, step: 16 });
+    P.line(q, [0, ...Array(9).fill(2 + 7 * u), 0], [2.2, 1.75, 0.85]);
+  }
+  P.line(Array.from({ length: 9 }, (_, i) => [470 + 44 * i, 357 + 7 * hash(i + Math.floor(t * 12))]), [0, 9, 14, 11, 16, 12, 14, 9, 0], [2.3, 1.9, 1.1]);
+}
+// water standing against the foot of a house it has taken
+function skirt(P, t, x0, x1, y, k, seed) {
+  const n = 12, q = Array.from({ length: n + 1 }, (_, i) => { const u = i / n, claw = i % 3 === 1; return [x0 - 30 * k + (x1 - x0 + 60 * k) * u + (claw ? 10 * k : 0), y - (claw ? 30 : 4) * k * (0.5 + hash(i + seed)) - 5 * k * Math.sin(u * 17 - t * 8 + seed), claw ? 1 : 0]; });
+  const low = Array.from({ length: n + 1 }, (_, i) => [x1 + 70 * k - ((x1 - x0 + 140 * k) * i) / n, y + (i % 2 ? 62 : 30) * k * Math.sin(((i + 1) / (n + 2)) * 3.1416), i % 2]);
+  P.fill([...q, ...low], { col: "#b85218", col2: "#6a2210", grad: [x0, y - 10 * k, x0, y + 50 * k], ink: "#3a0e08", inkW: 3, step: 16 });
+  P.fill([...q, ...[...q].reverse().map(([x, yy], i) => [x, yy + (i % 2 ? 18 : 9) * k])], { col: "#ffb446", step: 16 });
+  P.line(q.map(([x, yy]) => [x, yy + 2]), [0, ...Array.from({ length: n - 1 }, (_, i) => (i % 3 ? 3 : 7) * k), 0], [2.3, 1.85, 1.0]);
 }
 
 // ---- the line of trees ----------------------------------------------------------------------------------------------------------
@@ -352,6 +319,20 @@ function pupCel(P, up, a = 1) {
 // the face and flippers that travel from the pup to him while the outline changes (u 0: pup, 1: him, 250 tall)
 function features(P, u) {
   const go = (a, b) => [mix(a[0], b[0], u), mix(a[1], b[1], u)];
+  // the coat closing over him: lapels, the iron at his heart, the apron's edge
+  const at = (a, b) => { const [x, y] = go(a, b); return [x, y]; };
+  for (const s of [-1, 1]) {
+    P.fill([[...at([628 + 6 * s, 612], [640 + 34 * s, 470]), 1], [...at([628 + 22 * s, 608], [640 + 50 * s, 488]), 1], [...at([628 + 8 * s, 634], [640 + 8 * s, 528]), 1]], { col: "#2c1a13", ink: C.INK, inkW: 3, a1: u, inkA: u, rim: [2.2, 1.2, 0.3], rimW: 3 * u });
+    P.line([at([628 + 10 * s, 622], [640 + 26 * s, 540]), at([628 + 16 * s, 628], [640 + 36 * s, 596])], [3, 3], "#8a5432", { a1: u });
+  }
+  P.fill(C.ring(...go([630, 624], [640, 505]), mix(5, 12, u)), { col: "#b4aaa8", ink: C.INK, inkW: 2.5 });
+  P.fill(C.ring(...go([630, 624], [640, 505]), mix(2, 5, u)), { col: [2.4, 0.9, 0.1] });
+  // muzzle pads and whiskers
+  const [mx, my] = go([618, 607], [646, 468]), mw = mix(8, 12, u);
+  for (const s of [-1, 1]) {
+    P.fill(C.ring(mx + s * mw * 0.8, my + 3, mw, 0.7), { col: "#d6c8bc", ink: C.INK, inkW: 2 });
+    for (const dy of [-3, 3]) P.line([[mx + s * mw, my + 3 + dy * 0.4], [mx + s * mw * 2.2, my + dy], [mx + s * mw * 3.2, my + 4 + dy * 2.4]], [2.6, 1.8, 0], C.INK);
+  }
   for (const [a, b, s] of [[[694, 601], [612, 646], -1], [[662, 646], [680, 646], 1]]) { const [x, y] = go(a, b), w = mix(9, 34, u); P.fill([[x, y - w * 0.3], [x + s * w * 0.8, y - w * 0.24], [x + s * w * 1.25, y + w * 0.16], [x + s * w * 0.3, y + w * 0.32], [x - s * w * 0.3, y + w * 0.1]], { col: "#857574", ink: C.INK, inkW: 3, rim: [2.2, 1.2, 0.3], rimW: 4 }); }
   for (const [a, b] of [[[603, 596], [632, 449]], [[637, 602], [660, 449]]]) {
     const [x, y] = go(a, b), r = mix(6.4, 7.5, u);
@@ -360,7 +341,7 @@ function features(P, u) {
     P.fill(C.ring(x, y, r, 0.72), { col: [2.4, 0.85, 0.08] });
     P.fill(C.ring(x - r * 0.3, y - r * 0.25, r * 0.28), { col: [2.6, 2.3, 1.6] });
   }
-  P.fill(C.ring(...go([618, 604], [646, 462]), mix(3.6, 6, u), 0.75), { col: C.INK, rim: [2, 1.2, 0.5], rimW: 2 });
+  P.fill(C.ring(...go([618, 604], [646, 463]), mix(3.6, 6, u), 0.75), { col: C.INK, rim: [2, 1.2, 0.5], rimW: 2 });
 }
 // what of the frame lies above a torn line of flame at y
 const above = (y, t) => { const f = Math.floor(t * 24); let x = PUP[0] + 196; const q = [[PUP[0] - 200, FEET - 660, 1], [PUP[0] + 200, FEET - 660, 1], [x, y, 1]];
@@ -394,15 +375,16 @@ const SHOTS = [
     F.sky("PLATE", { t, tex: F.plate(t), a: "#ff5a10", aa: 1.05 * smooth(0.8, 1.35, t), b: [PUP[0], PUP[1], 0, 0], ...cam });
     const g = outCubic(ramp(0.9, 1.3, t));
     // the plate's own pup stays until fire is over it; then the outline grows into his, face and all, and a torn flame wipes it off
-    const u = ramp(1.17, 1.37, twos(t, 24)), wipe = mix(FEET + 24, FEET - 272, ramp(1.38, 1.5, t));
+    const u = ramp(1.17, 1.37, twos(t, 24)), wipe = mix(FEET - 60, FEET - 272, ramp(1.38, 1.46, t));
     F.cels((P) => { for (let i = 0; i < 9; i++) { const a = i * 0.7 + 0.2, r = 150 + 130 * hash(i); fissure(P, zig(PUP[0], FEET - 6, PUP[0] + r * Math.cos(a) * 1.25, FEET - 6 + r * Math.sin(a) * 0.42, 6, 26, i * 9), 6, g); } }, cam);
     if (t > 0.98) flames(F, t, PUP[0], FEET + 4, 92, 330 * outCubic(ramp(0.98, 1.3, t)), 1 - 0.55 * smooth(1.4, 1.65, t), cam);
     if (t > 1.02 && t < 1.3) flames(F, t + 5, PUP[0] - 4, FEET + 16, 62, 170 * outCubic(ramp(1.02, 1.15, t)), 1, cam);
     F.cels((P) => {
-      if (t >= 1.17 && t < 1.38) { const v = smooth(0, 1, u), q = morph(v, 0, 250); P.fill(q, { col: v < 0.3 ? "#eaf2fc" : v < 0.7 ? [1.5, 1.1, 0.55] : "#3a1408", col2: v < 0.7 ? "#ffd07a" : "#8a3410", grad: [640, FEET, 640, FEET - 250] }); edge(P, q); features(P, v); }
+      if (t > 1.0 && t < 1.17) pupCel(P, 0);
+      if (t >= 1.17 && t < 1.38) { const v = smooth(0, 1, u), q = morph(v, 0, 250); P.fill(q, { col: v < 0.3 ? "#eaf2fc" : v < 0.6 ? "#c98a5a" : "#3a1408", col2: v < 0.6 ? "#ffd8a0" : "#8a3410", grad: [640, FEET, 640, FEET - 250], shade: "#6a2a14", shadeW: 16 }); edge(P, q); features(P, v); }
       if (t >= 1.38) {
         pool(P, 1); halo(P, 250, 1); C.figure(P, t, { x: PUP[0], y: FEET, h: 250, expression: "power" });
-        if (t < 1.5) {
+        if (t < 1.46) {
           P.fill(morph(1, 0, 256), { col: "#3a1408", col2: "#8a3410", grad: [640, FEET, 640, FEET - 250], clip: above(wipe, t), ink: C.INK, inkW: 4, rim: [2.4, 1.3, 0.3], rimW: 7 });
           if (wipe > 462) features(P, 1);
           torn(P, wipe, t);
@@ -438,7 +420,7 @@ const SHOTS = [
       smoke(P, t, 90, 470, 1, 4);
       P.fill(C.ring(636, 668, 110, 0.14, 20), { col: "#0a0204", a1: 0.8, soft: 10 });
       P.fill(C.ring(640, 560, 150, 1.2, 24), { col: [1, 0.55, 0.15], add: 1, soft: 120, a1: 0.5 });
-      C.figure(P, twos(t), { x: 640, y: 668, h: 336, back: true, wind: 1.8 });
+      C.figure(P, twos(t), { x: 640, y: 668, h: 336, back: true, wind: 1.8, tilt: smooth(2.1, 2.8, t), turn: 0.6 * smooth(2.5, 3.1, t), clench: smooth(2.7, 3.2, t) });
     }, cam);
     embers(F, t, 0.5);
     return { bloom: 0.6, bars: 0.06 };
@@ -507,40 +489,51 @@ const SHOTS = [
   }],
   // worm's eye from behind the small figure: the giant stands up off centre, the whole wall no higher than its waist
   [7.6, (F, t) => {
-    const up = ramp(7.6, 8.8, t), a = t - 8.8, e = smooth(0, 1, up);
-    const cam = { x: 640, y: mix(392, 360, e), zoom: mix(1.16, 0.92, e), roll: 0.07 };
-    F.sky("DUSK", { t, b: [150, 170, 610, 66], ...cam });
+    const a = t - 8.8, e = smooth(0, 1, ramp(7.6, 8.8, t)), stand = outCubic(ramp(7.6, 8.2, t));
+    const cam = { x: 640, y: mix(392, 362, e), zoom: mix(1.1, 0.94, e), roll: 0.07 };
+    F.sky("DUSK", { t, b: [150, 190, 640, 66], ...cam });
     // seen from below: the courses close in toward the top
-    const lean = (x, y) => [640 + (x - 640) * (1 - 0.17 * clamp((690 - y) / 380, 0, 1.2)), y];
-    const gx = 810, look = (x, y) => [gx + (x - gx) * (1.2 - 0.46 * clamp((720 - y) / 660, 0, 1.1)), y];
-    // both fists go up and come down on the top of the wall at 8.8
-    const rear = outCubic(ramp(8.3, 8.62, t)), slam = inCubic(ramp(8.68, 8.8, t)), hx = mix(mix(430, 330, rear), 480, slam), hy = mix(mix(-80, -1150, rear), -690, slam);
-    const giant = { x: gx, y: mix(1200, 738, outCubic(up)), h: 655, expression: a > 0 ? "shout" : "calm", yaw: -0.22, pitch: a > 0 ? 0.08 : 0.18, handL: [-hx, hy], handR: [hx, hy], elbowsUp: t > 8.3 };
-    const hits = colossusHands({ ...giant, y: 738 }).map(([x, y, ux, uy]) => look(x + ux * 70, y + uy * 70));
+    const lean = (x, y) => [640 + (x - 640) * (1 - 0.14 * clamp((690 - y) / 260, 0, 1.2)), y];
+    // turned three quarters: the far half narrower, the chest swung toward him; seen from below, broad at the feet
+    const gx = 830, look = (x, y) => { const h = clamp((716 - y) / 690, 0, 1.1); return [gx + (x - gx) * (x > gx ? 0.76 : 1.08) * (1.14 - 0.34 * h) - 46 * h, 716 - (716 - y) * mix(0.78, 1, stand)]; };
+    // up from the ground, over the head, down on the top of the wall at 8.8, and thrown back off it
+    const lift = smooth(7.85, 8.55, t), slam = inCubic(ramp(8.66, 8.8, t)), back = a > 0 ? Math.sin(Math.min(1, a / 0.24) * 3.1416) : 0;
+    const hx = mix(mix(440, 390, lift), 520, slam), hy = mix(mix(-150, -1120, lift), -455, slam) - 190 * back;
+    const giant = { x: gx, y: mix(775, 716, stand), h: 690, expression: a > 0 ? "shout" : "calm", yaw: -0.46, pitch: a > 0 ? 0.08 : mix(-0.05, 0.2, e), handL: [-hx, hy], handR: [hx, hy], elbowsUp: t > 8.25 };
+    const hits = colossusHands({ ...giant, y: 716, handL: [-520, -455], handR: [520, -455], elbowsUp: true }).map(([x, y, ux, uy]) => look(x + ux * 70, y + uy * 70));
+    const top = 446;
     F.cels((P) => {
-      gulls(P, t * 2, 330, 120, 8);
-      P.with(lean, () => { seawall(P, -460, 318, 690, 84, 1760); spill(P, t, 320, 21); buttresses(P, [-20, 300, 570, 1110, 1390], 318, 690); });
-      if (a > 0) for (const [i, [px]] of hits.entries()) for (let j = 0; j < 3; j++) fissure(P, zig(px + (j - 1) * 30, 322, px + (j - 1) * 120 + (i ? 30 : -30), 470 + 70 * hash(i * 3 + j), 7, 46, i * 40 + j * 9), 8, outCubic(a * 7));
-    }, cam);
-    flames(F, t, gx, 694, 380, 190 * (1 - 0.4 * ramp(8.8, 9.3, t)), 0.95, cam);
-    F.cels((P) => P.with(look, () => colossus(P, a > 0 ? t : twos(t), giant)), cam);
-    if (a >= 0) F.cels((P) => {
-      for (const [i, [px]] of hits.entries()) {
-        C.cracks(P, px, 330, 210, outCubic(a * 9 + 0.3) * (1 - ramp(0.25, 0.55, a)), i + 4);
-        burst(P, a, px, 320, 22, 620, "#ffb060", i * 50);
-        for (let j = 0; j < 7; j++) { const h = hash(i * 20 + j), X = px + (h - 0.5) * 520 * a, Y = 322 - (260 + 380 * hash(j + i * 7)) * a + 900 * a * a; block(P, X - 24, Y - 15, 48 + 20 * h, 30 + 12 * h, j + i, { a: (h - 0.5) * 12 * a, ink: 3 }); P.fill(C.ring(px + 190 * (hash(j + 3) - 0.5) * (0.5 + a * 3), 330 - 90 * a * hash(j + i), 16 + 120 * a * (0.4 + hash(j + 5)), 0.7), { col: "#e0a066", a1: 0.75 * (1 - ramp(0.2, 0.55, a)), soft: 12 }); }
+      gulls(P, t * 2, 330, 160, 8);
+      P.with(lean, () => { seawall(P, -460, top, 690, 66, 1760); spill(P, t, top + 2, 21); buttresses(P, [-20, 300, 570, 1110, 1390], top, 690); });
+      // where they land the wall is notched, and the sea's light stands in the notch
+      if (a >= 0) for (const [i, [px]] of hits.entries()) {
+        const g = outCubic(a * 12 + 0.4);
+        P.fill(poly([[px - 128 * g, top - 8], [px - 84, top + 34 * g], [px - 92, top + 80 * g], [px - 34, top + 70 * g], [px - 6, top + 132 * g], [px + 30, top + 76 * g], [px + 96, top + 92 * g], [px + 82, top + 34 * g], [px + 132 * g, top - 8]]), { col: "#c8501c", col2: "#1c0408", grad: [px, top, px, top + 120], ink: C.INK, inkW: 10, rim: [2.2, 1.4, 0.5], rimW: 10, rimDir: [0, 1], step: 16 });
+        for (let j = 0; j < 3; j++) fissure(P, zig(px + (j - 1) * 50, top + 60, px + (j - 1) * 150 + (i ? 30 : -30), 600 + 70 * hash(i * 3 + j), 7, 46, i * 40 + j * 9), 7, outCubic(a * 7));
       }
     }, cam);
-    flames(F, t + 2, gx, 706, 430, 70, 0.9, cam);
+    flames(F, t, gx, 720, 300, 40 + 150 * (1 - ramp(7.6, 8.3, t)), 0.95, cam);
+    const gt = a > 0 ? t : twos(t);
+    F.cels((P) => P.with(look, () => colossus(P, gt, giant)), cam);
+    if (a >= 0) {
+      F.cels((P) => {
+        for (const [i, [px]] of hits.entries()) {
+          C.cracks(P, px, top + 20, 190, outCubic(a * 9 + 0.3) * (1 - ramp(0.25, 0.55, a)), i + 4);
+          burst(P, a, px, top, 22, 620, "#ffb060", i * 50);
+          for (let j = 0; j < 7; j++) { const h = hash(i * 20 + j), X = px + (h - 0.5) * (120 + 620 * a), Y = top - (260 + 380 * hash(j + i * 7)) * a + 900 * a * a; block(P, X - 33, Y - 20, 66 + 26 * h, 40 + 14 * h, j + i, { a: (h - 0.5) * 12 * a, ink: 4, col: "#8a4a3e" }); P.fill(C.ring(px + 230 * (hash(j + 3) - 0.5) * (0.5 + a * 3), top + 10 - 90 * a * hash(j + i), 16 + 120 * a * (0.4 + hash(j + 5)), 0.7), { col: "#e0a066", a1: 0.7 * (1 - ramp(0.2, 0.55, a)), soft: 12 }); }
+        }
+      }, cam);
+      F.cels((P) => P.with(look, () => colossus(P, gt, { ...giant, fistsOnly: true })), cam);
+    }
     F.cels((P) => {
-      houses(P, 672, 22, 0.42, 51, "#22090f", "#ff8a30", [2, 1.0, 0.25]);
-      mud(P, 678, "#1c080a");
-      if (a > 0) for (let i = 0; i < 18; i++) { const s = i % 2 ? 1 : -1, d = (130 + 620 * hash(i)) * outCubic(a * 2); P.fill(C.ring(gx + s * d, 686 - 34 * hash(i + 3), 28 + 70 * hash(i + 9) * outCubic(a * 2), 0.7), { col: "#c9764a", a1: 0.75 * (1 - ramp(0.15, 0.55, a)), soft: 14 }); }
+      houses(P, 694, 30, 0.34, 51, "#22090f", "#ff8a30", [2, 1.0, 0.25]);
+      mud(P, 702, "#1c080a");
+      if (a > 0) for (let i = 0; i < 18; i++) { const s = i % 2 ? 1 : -1, d = (130 + 620 * hash(i)) * outCubic(a * 2); P.fill(C.ring(gx + s * d, 706 - 34 * hash(i + 3), 28 + 70 * hash(i + 9) * outCubic(a * 2), 0.7), { col: "#c9764a", a1: 0.75 * (1 - ramp(0.15, 0.55, a)), soft: 14 }); }
       // the quay rock under him, running out of the frame
       P.fill(poly([[-200, 640], [40, 604], [150, 616], [276, 600], [372, 632], [404, 672], [498, 698], [552, 860], [-200, 860]]), { col: "#2c1012", col2: "#0e0406", grad: [200, 600, 200, 740], ink: C.INK, inkW: 6, rim: "#ff9a3a", rimW: 11, rimDir: [0.3, -1], tex: 0.8, step: 30 });
       for (const q of [[[150, 600], [172, 660], [142, 760]], [[262, 588], [300, 668], [380, 700], [420, 780]], [[-40, 650], [50, 690], [40, 780]]]) P.line(q, [2, 7, 2], "#0a0204");
       P.fill(C.ring(236, 618, 96, 0.16, 16), { col: "#0a0204", a1: 0.85, soft: 8 });
-      C.figure(P, twos(t), { x: 232, y: 620, h: 272, back: true, wind: 2.6 });
+      C.figure(P, twos(t), { x: 232, y: 620, h: 272, back: true, wind: 2.6, turn: 0.5, tilt: smooth(7.7, 8.3, t) });
     }, cam);
     embers(F, t, 1.3);
     return { flash: a >= 0 && a < 0.04 ? 0.7 : 0, flashC: [1, 0.85, 0.6], zoomBlur: a > 0 ? 0.07 * Math.exp(-a * 9) : 0, zoomAt: [0.62, 0.65], bloom: 0.8, bars: 0.04 };
@@ -549,7 +542,9 @@ const SHOTS = [
   [9.35, (F, t) => {
     const a = t - 9.35, cam = { x: 668, y: 356, zoom: mix(1.0, 1.1, outCubic(a / 0.55)), roll: 0.09 };
     F.sky("DUSK", { t, b: [180, 420, 620, 130], y: 330, zoom: 1.2 });
-    F.cels((P) => colossus(P, twos(t), { x: 690, y: 1850, h: 1800, expression: "shout", yaw: -0.3, pitch: -0.04 }), cam);
+    // the head comes up out of shadow, the seams light, the jaw opens into the roar
+    const up = outCubic(ramp(9.35, 9.62, t)), roar = outBack(ramp(9.6, 9.78, t));
+    F.cels((P) => colossus(P, twos(t), { x: 690, y: mix(1990, 1850, up), h: 1800, expression: "shout", roar, glow: 0.15 + 0.45 * up + 0.7 * roar, yaw: mix(-0.14, -0.34, smooth(9.55, 9.9, t)), pitch: mix(0.3, -0.06, up), wind: 1 + 3 * roar }), cam);
     F.sky("SPEED", { t, a: "#ffb060", aa: 0.55, b: [640, 420, 0.7, 0], blend: "over" });
     embers(F, t, 1.6);
     return { bars: 0.12, bloom: 1.1 };
@@ -565,9 +560,10 @@ const SHOTS = [
     // when a stone leaves and how: 0 gripped, 1 falls with the stone under it, 2 swept off by the backhand, 3 brought down by the blow
     const gone = (r, c) => {
       const [mx] = mid(r, c);
-      if (r === 0 && c === 6) return [ONE, 0];
-      if ((r === 1 || r === 2) && (c === 6 || c === 7)) return [TWO, 0];
-      if (r === 0 && (c === 5 || c === 7)) return [ONE + 0.12, 1];
+      if (r === 1 && c === 5) return [ONE, 0];
+      if ((r === 2 || r === 3) && (c === 3 || c === 4)) return [TWO, 0];
+      if (r === 0 && (c === 5 || c === 6)) return [ONE + 0.12, 1];
+      if (r < 2 && (c === 3 || c === 4)) return [TWO + 0.1, 1];
       if (r <= 2) return [10.72 + 0.22 * ramp(940, 100, mx), 2];
       return r < ROWS - 1 ? [blow + 0.3 * ramp(-150, 1350, mx) + 0.012 * (ROWS - r), 3] : [1e9, 3];
     };
@@ -584,16 +580,16 @@ const SHOTS = [
       if (t > blow) { const g = outCubic(ramp(blow, 11.4, t)); P.fill(C.ring(420, 380, 160 + 520 * g, 0.55, 28), { col: [1, 0.68, 0.24], add: 1, soft: 160, a1: 0.55 * g }); }
     }, cam);
     // he steps across for the two-handed pull, and after the blow stands back out of the way of the fall
-    const d = twos(t, 24), h = 1000, y = 1010, x = mix(1085, 900, smooth(10.22, 10.4, d) * (1 - smooth(10.62, 10.76, d))) + 250 * smooth(11.2, 11.36, d);
+    const d = twos(t, 24), h = 1000, y = 1010, x = 1085 - 185 * smooth(10.92, 11.05, d) + 250 * smooth(11.2, 11.36, d);
     const wrist = (side, X, Y, gx) => colossusHands({ x: gx, y, h, handL: [X - gx, Y - y], handR: [X - gx, Y - y] })[side];
     // the hand's own length lies beyond the wrist, along the forearm, so the wrist stops short of what it takes by that much
     const short = (side, T, by, gx = 1085) => { let p = T; for (let i = 0; i < 6; i++) { const [, , ux, uy] = wrist(side, ...p, gx); p = [mix(p[0], T[0] - ux * by, 0.6), mix(p[1], T[1] - uy * by, 0.6)]; } return p; };
-    const chunk = persp(X0 + 5.3 * W, Y0 + 2 * H), one = mid(0, 6);
+    const chunk = persp(X0 + 4.3 * W, Y0 + 3 * H), one = mid(1, 5);
     const walk = (way) => { let n = 0; while (n < way.length - 2 && d > way[n + 1][0]) n++; const [t0, p0] = way[n], [t1, p1, hard] = way[n + 1], e = (hard ? inCubic : (u) => smooth(0, 1, u))(ramp(t0, t1, d)); return [mix(p0[0], p1[0], e), mix(p0[1], p1[1], e)]; };
-    const L = walk([[9.9, [700, 420]], [ONE, short(0, one, 130)], [ONE + HOLD, [600, 430]], [TWO, short(0, [chunk[0] - 155, chunk[1] + 40], 90, 900)], [TWO + HOLD, [360, 520]], [10.72, [930, 220]], [10.94, [260, 250]], [11.06, [480, 40]], [blow, [330, 420], true], [11.34, [640, 760]], [11.55, [650, 780]]]);
-    const R = walk([[9.9, [1300, 640]], [10.22, [1300, 640]], [TWO, short(1, [chunk[0] + 155, chunk[1] + 40], 90, 900)], [TWO + HOLD, [930, 560]], [10.8, [1330, 600]], [10.98, [1200, 520]], [11.06, [1010, 40]], [blow, [850, 420], true], [11.34, [1340, 700]], [11.55, [1360, 720]]]);
+    const L = walk([[9.9, [700, 420]], [ONE, short(0, one, 130)], [ONE + HOLD, [640, 430]], [TWO, short(0, [chunk[0], chunk[1]], 140)], [TWO + HOLD, [520, 350]], [10.72, [900, 290]], [10.94, [270, 300]], [11.06, [590, 170]], [blow, [330, 420], true], [11.34, [640, 760]], [11.55, [650, 780]]]);
+    const R = walk([[9.9, [1300, 640]], [10.8, [1330, 600]], [10.98, [1230, 420]], [11.06, [1140, 200]], [blow, [850, 420], true], [11.34, [1340, 700]], [11.55, [1360, 720]]]);
     const one_ = d >= ONE - 0.02 && d < ONE + HOLD, two_ = d >= TWO - 0.02 && d < TWO + HOLD;
-    const giant = { x, y, h, expression: "shout", yaw: -0.32, pitch: d > blow ? 0.1 : 0.03, handL: [L[0] - x, L[1] - y], handR: [R[0] - x, R[1] - y], elbowsUp: d > 10.98, open: [one_ || two_, two_] };
+    const giant = { x, y, h, expression: "shout", yaw: -0.32, pitch: d > blow ? 0.1 : 0.03, handL: [L[0] - x, L[1] - y], handR: [R[0] - x, R[1] - y], elbowsUp: d > 10.98, open: [one_ || two_, false] };
     F.cels((P) => colossus(P, twos(t), giant), cam);
     F.cels((P) => {
       const hands = colossusHands(giant), [mx, my, mk] = one, w = W * mk * 1.5, hh = H * mk * 1.9;
@@ -601,16 +597,16 @@ const SHOTS = [
       if (one_) {
         const [gx, gy, ux, uy] = hands[0], bx = gx + ux * 130, by = gy + uy * 130, u = ramp(ONE, ONE + HOLD, d);
         gripPalm(P, gx, gy, ux, uy, 1);
-        block(P, bx - w / 2, by - hh / 2, w, hh, 6, { a: -0.2 + 0.4 * u, k: 1 + 0.14 * u, ink: 8, col: "#96594a" });
+        block(P, bx - w / 2, by - hh / 2, w, hh, 6, { a: -0.2 + 0.4 * u, k: 1 + 0.14 * u, ink: 9, col: "#d08a60" });
         gripThumb(P, gx, gy, ux, uy, 1);
       }
       // two-handed: a slab of four stones torn out between both fists
-      const slab = (cx, cy, k, an) => { const bw = W * chunk[2] * k * 1.15, bh = H * chunk[2] * k * 1.15, c = Math.cos(an), sn = Math.sin(an); for (const [i, j] of [[-1, -1], [0, -1], [-1, 0], [0, 0]]) { const u = (i + 0.5) * bw, v = (j + 0.5) * bh; block(P, cx + u * c - v * sn - bw / 2, cy + u * sn + v * c - bh / 2, bw, bh, 33 + i * 3 + j, { a: an, ink: 7, col: (i + j) % 2 ? "#96594a" : "#83504a" }); } };
+      const slab = (cx, cy, k, an) => { const bw = W * chunk[2] * k * 1.15, bh = H * chunk[2] * k * 1.15, c = Math.cos(an), sn = Math.sin(an); for (const [i, j] of [[-1, -1], [0, -1], [-1, 0], [0, 0]]) { const u = (i + 0.5) * bw, v = (j + 0.5) * bh; block(P, cx + u * c - v * sn - bw / 2, cy + u * sn + v * c - bh / 2, bw, bh, 33 + i * 3 + j, { a: an, ink: 7, col: (i + j) % 2 ? "#d08a60" : "#b4704e" }); } };
       if (two_) {
-        const u = ramp(TWO, TWO + HOLD, d), cx = (hands[0][0] + hands[0][2] * 100 + hands[1][0] + hands[1][2] * 100) / 2, cy = (hands[0][1] + hands[0][3] * 100 + hands[1][1] + hands[1][3] * 100) / 2;
-        for (const i of [0, 1]) gripPalm(P, ...hands[i], i ? -1 : 1);
-        slab(cx, cy, 0.95 + 0.1 * u, -0.12 * u);
-        for (const i of [0, 1]) gripThumb(P, ...hands[i], i ? -1 : 1);
+        const u = ramp(TWO, TWO + HOLD, d), cx = hands[0][0] + hands[0][2] * 140, cy = hands[0][1] + hands[0][3] * 140;
+        gripPalm(P, ...hands[0], 1);
+        slab(cx, cy, 0.95 + 0.08 * u, -0.12 * u);
+        gripThumb(P, ...hands[0], 1);
       }
       // thrown
       const fly = (g, from, draw) => { const age = d - g - HOLD; if (age < 0 || age > 0.5) return; const X = from[0] - 60 - 620 * age, Y = from[1] - 160 * age + 1700 * age * age; P.line([[from[0], from[1]], [X + 40, Y]], [0, 34 * (1 - age / 0.5), 0], [2.2, 1.3, 0.4], { a1: 0.5 }); draw(X, Y, age); };
@@ -633,93 +629,118 @@ const SHOTS = [
     embers(F, t, 1);
     return { bloom: 0.75, bars: 0.07, flash: t >= blow && t < blow + 0.04 ? 0.75 : 0, flashC: [1, 0.88, 0.6], zoomBlur: t > blow ? 0.1 * Math.exp(-(t - blow) * 9) : 0, zoomAt: [0.4, 0.5] };
   }],
-  // the block of 4,096 by 4,096 stones: both fists, and one line is left
+  // the block of 4,096 by 4,096 stones: the torn stones pack between his palms, both fists, and one line is left
   [11.55, (F, t) => {
-    const hit = 11.9, a = t - hit, N = 22, S = 16, X = 640 - (N * S) / 2, Y = 294, BASE = Y + (N - 1) * S, D = 40;
-    const cam = { x: 640, y: mix(348, 360, ramp(11.55, 13.1, t)), zoom: a < 0 ? mix(1.0, 1.06, ramp(11.55, hit, t)) : mix(1.14, 1.0, outCubic(a * 1.4)) };
-    F.sky("GOLD", { t, b: [640, BASE - 40, mix(20, 96, smooth(12.0, 13.0, t)), a < 0 ? 0.62 : mix(0.8, 1.05, smooth(0.1, 1.0, a))], ...cam });
-    const lift = a < 0 ? outCubic(ramp(11.55, 11.74, t)) * (1 - inCubic(ramp(11.76, hit, t))) : 0;
+    const hit = 11.9, a = t - hit, N = 22, S = 13, X = 640 - (N * S) / 2, Y = 384, BASE = Y + (N - 1) * S, D = 34, LINE = 522;
+    const cam = { x: 640, y: mix(350, 364, ramp(11.55, 13.1, t)), zoom: a < 0 ? mix(1.0, 1.05, ramp(11.55, hit, t)) : mix(1.14, 1.0, outCubic(a * 1.4)) };
+    // the grade of the shot before: the same low sun on the same sea
+    F.sky("GOLD", { t, b: [430, 318, 74, a < 0 ? 1.1 : mix(1.25, 1.05, smooth(0.1, 1.0, a))], ...cam });
+    const lift = a < 0 ? smooth(11.7, 11.8, t) * (1 - inCubic(ramp(11.8, hit, t))) : 0;
     // half the collapse is over in the first 0.15 s; the hit frame already shows the dent
-    const press = (d) => (a < 0 ? 0 : outCubic(ramp(-0.03, 0.74, a - d))), top = mix(Y, BASE, press(0));
-    // right after the blow the hands drive out past both edges, so nothing stands between us and the collapse
-    const out = outCubic(ramp(0.02, 0.15, a)), hy = mix(mix((top - 940) / 0.94 - 108, -1120, lift), -720, out), hx = mix(mix(122, 420, lift), 480, out);
-    const gone = smooth(0.2, 0.56, a);
-    const giant = { x: 640, y: 940 + 1100 * inCubic(gone), h: 940, elbowsUp: true, expression: "shout", pitch: a > 0 ? 0.1 : -0.06, handL: [-hx, hy], handR: [hx, hy] };
+    const press = (d) => (a < 0 ? 0 : outCubic(ramp(-0.03, 0.62, a - d))), top = mix(Y, LINE, press(0));
+    // palms beside the block while it packs, up, down on its top edge, then out past both edges
+    const out = outCubic(ramp(0.02, 0.15, a)), cup = smooth(11.66, 11.8, t), hy = mix(mix(mix(-430, -610, cup), -1010, lift), -700, out), hx = mix(mix(mix(300, 150, ramp(11.55, 11.72, t)), 330, lift), 470, out);
+    const crumble = 0.2;
+    const giant = { x: 640, y: 940, h: 940, elbowsUp: cup > 0.5, expression: "shout", pitch: a > 0 ? 0.1 : 0.14, handL: [-hx, a >= 0 && a < 0.1 ? -610 : hy], handR: [hx, a >= 0 && a < 0.1 ? -610 : hy] };
     if (a >= 0.035 && a < 0.115) { F.cels((P) => impactSquare(P, a >= 0.075)); return { bars: 0.06, bloom: 0.25, grain: 0.02 }; }
     const gt = a < 0 ? t : twos(t);
-    if (gone < 1) F.cels((P) => colossus(P, gt, giant), cam);
+    if (a < crumble) F.cels((P) => colossus(P, gt, giant), cam);
+    else F.cels((P) => { // he comes apart where he stood, top stones last, and the chest iron drops with them
+      const age = a - crumble;
+      for (let i = 0; i < 74; i++) {
+        const h = hash(i + 400), side = i % 3 - 1, x0 = 640 + (side ? side * (190 + 190 * hash(i + 401)) : (hash(i + 402) - 0.5) * 330), y0 = 130 + (side ? 90 : 40) + 330 * hash(i + 403);
+        const at = age - 0.13 * clamp((520 - y0) / 360, 0, 1), fall = Math.max(0, at), x = x0 + (x0 - 640) * 0.5 * fall + 80 * (h - 0.5) * fall, y = y0 + 3200 * fall * fall, r = 24 + 76 * hash(i + 404) ** 2 * (1 - 0.3 * Math.abs(side));
+        if (y > 800) continue;
+        const q = Array.from({ length: 6 }, (_, j) => { const an = j * 1.047 + h * 6 + fall * 6 * (h - 0.5), k = r * (0.75 + 0.55 * hash(i * 6 + j)); return [x + k * Math.cos(an), y + k * Math.sin(an) * 0.85, 1]; });
+        P.fill(q, { col: ["#3f3237", "#52413f", "#2b2129"][i % 3], col2: "#6e5650", grad: [x, y + r, x, y - r], ink: C.INK, inkW: 5, shade: "#1a1218", shadeW: 16, rim: "#ff9a3a", rimW: 8, tex: 0.6 });
+        if (i % 5 === 0) P.line([[x - r * 0.5, y + r * 0.2], [x, y - r * 0.1], [x + r * 0.4, y - r * 0.4]], [2, 6, 0], [2.4, 0.9, 0.12]);
+      }
+      const cy = 357 + 2400 * age * age;
+      if (cy < 800) { P.fill(C.ring(640, cy, 66, 1, 18), { col: "#6c6468", col2: "#b4aaa8", grad: [640, cy + 40, 620, cy - 40], ink: C.INK, inkW: 7, rim: "#ff9a3a", rimW: 8 }); P.fill(C.ring(640, cy, 27), { col: [2.2 * (1 - age), 0.7 * (1 - age), 0.05], ink: C.INK, inkW: 5 }); }
+      for (let i = 0; i < 22; i++) P.fill(C.ring(640 + (hash(i + 410) - 0.5) * 760, 200 + 380 * hash(i + 411) + 220 * age, 34 + 190 * age * (0.4 + hash(i + 412)), 0.75), { col: "#c9885c", a1: 0.8 * (1 - ramp(0.1, 0.55, age)), soft: 26 });
+    }, cam);
     F.cels((P) => {
-      // the block has a top and a side: the faces fold down with the courses
-      if (press(0) < 1) {
+      // the block has a top and a side once its stones are in
+      if (a >= -0.1 && press(0) < 0.5) {
         const face = (q, col) => P.fill(poly(q), { col, ink: C.INK, inkW: 5, rim: [2.1, 1.4, 0.5], rimW: 6, rimDir: [0.6, -0.8], tex: 0.7, step: 30 });
         face([[X, top], [X + D, top - D * 0.7], [X + N * S + D, top - D * 0.7], [X + N * S, top]], "#d99560");
         face([[X + N * S, top], [X + N * S + D, top - D * 0.7], [X + N * S + D, BASE + S - D * 0.7], [X + N * S, BASE + S]], "#4a1e22");
         for (let c = 1; c < 8; c++) P.line([[X + (c * N * S) / 8, top], [X + (c * N * S) / 8 + D, top - D * 0.7]], [2.5, 2.5], C.INK);
         P.line([[X + D / 2, top - D * 0.35], [X + N * S + D / 2, top - D * 0.35]], [2.5, 2.5], C.INK);
-        for (let r = 1; r < 14; r++) { const y = mix(top, BASE + S, r / 14); P.line([[X + N * S, y], [X + N * S + D, y - D * 0.7]], [2.5, 2.5], C.INK); }
         P.fill(rect(X - 3, top, N * S + 6, BASE + S - top), { col: "#2a0c0e", ink: C.INK, inkW: 4, step: 30 });
       }
-      for (let r = 0; r < (a > 0.6 ? N - 1 : N); r++) for (let c = 0; c < N; c++) {
-        const i = r * N + c, x = X + c * S, y = Y + r * S, h = hash(i + 1), deep = hash(i + 8);
-        // stones stand at different depths: proud ones lit and casting down, sunk ones dark
-        const proud = deep > 0.86, o = { detail: false, ink: 1.6, col: proud ? "#e0a064" : deep < 0.16 ? "#5c2a2c" : ["#b4654a", "#96503f", "#a85a44", "#c97c52"][Math.floor(hash(i) * 4)] };
-        const p = r === N - 1 ? 0 : press(0.05 * h), dent = a < 0 ? 0 : 30 * (1 - r / N) * (Math.exp(-(((c - 2) / 3) ** 2)) + Math.exp(-(((c - 19) / 3) ** 2))) * (1 - p);
-        if (p < 1) {
-          if (proud) block(P, x + 3, mix(y, BASE, p) + 4 + dent, S, S * (1 - 0.7 * p), i, { detail: false, ink: 0, col: "#1c0608" });
-          block(P, x - (proud ? 2 : 0), mix(y, BASE, p) - (proud ? 2 : 0) + dent, S, S * (1 - 0.7 * p), i, o);
-        }
+      // the courses flatten and run out sideways: they are the line
+      const run = 1 + 4.4 * outCubic(ramp(0.14, 0.7, a)), flat = smooth(0.3, 0.7, a);
+      for (let r = 0; r < N; r++) for (let c = 0; c < N; c++) {
+        const i = r * N + c, h = hash(i + 1), deep = hash(i + 8), side = c < N / 2 ? -1 : 1;
+        // packing: each stone flies in from the wreck of the wall, the lowest courses first
+        const u = outCubic(ramp(11.45 + 0.008 * (N - r) + 0.08 * h, 11.62 + 0.008 * (N - r) + 0.08 * h, t));
+        const x = X + c * S + (1 - u) * side * (260 + 420 * hash(i + 90)), y = Y + r * S - (1 - u) * (-60 + 260 * hash(i + 91));
+        const proud = deep > 0.86, col = proud ? "#e0a064" : deep < 0.16 ? "#5c2a2c" : ["#b4654a", "#96503f", "#a85a44", "#c97c52"][Math.floor(hash(i) * 4)];
+        const p = press(0.04 * h), dent = a < 0 ? 0 : 30 * (1 - r / N) * (Math.exp(-(((c - 2) / 3) ** 2)) + Math.exp(-(((c - 19) / 3) ** 2))) * (1 - p);
+        const X2 = 640 + (x + S / 2 - 640) * run - (S * run) / 2, Y2 = mix(y, LINE - 4 + 8 * deep, p) + dent, w = S * run, hh = mix(S, 9, p);
+        if (proud && p < 0.3) P.fill(rect(X2 + 3, Y2 + 4, w, hh), { col: "#1c0608", step: 30 });
+        P.fill(rect(X2, Y2, w - (flat < 1 ? 0.8 : 0), hh - 0.8), { col: flat < 0.5 ? col : "#2a0e12", col2: flat < 0.5 ? undefined : "#4a1c1e", ink: C.INK, inkW: 1.6 * (1 - flat), step: 30, wob: 0.3 });
         // some are squeezed out sideways and thrown
-        const age = a - 0.03 - 0.3 * hash(i + 70);
-        if (hash(i + 33) > 0.86 && age > 0 && age < 0.55) { const side = c < N / 2 ? -1 : 1; block(P, x + side * (260 + 420 * h) * age, mix(y, BASE, press(0.05 * h)) - (160 + 260 * h) * age + 1100 * age * age, S, S, i, { ...o, a: (h - 0.5) * 14 * age, k: 1.3 - age }); }
+        const age = a - 0.03 - 0.2 * hash(i + 70);
+        if (hash(i + 33) > 0.9 && age > 0 && age < 0.5) block(P, x + side * (260 + 420 * h) * age, mix(y, BASE, press(0.05 * h)) - (160 + 260 * h) * age + 1100 * age * age, S, S, i, { detail: false, col, ink: 1.6, a: (h - 0.5) * 14 * age, k: 1.3 - age });
       }
     }, cam);
     // the fists again, over the block: they are on its top edge
-    if (a < 0.12) F.cels((P) => colossus(P, gt, { ...giant, fistsOnly: true }), cam);
+    if (a >= -0.05 && a < 0.1) F.cels((P) => colossus(P, gt, { ...giant, fistsOnly: true }), cam);
     F.cels((P) => {
       if (a >= 0 && a < 0.5) for (const sx of [X + 56, X + N * S - 56]) { C.cracks(P, sx, top + 8, 190 * (1 - a), outCubic(a * 8 + 0.4) * (1 - ramp(0.25, 0.5, a)), sx); burst(P, a, sx, top, 18, 620, [2.3, 1.5, 0.5], sx); }
-      // what stays: a low bank of crushed stone, and the one line of trees standing on it
-      const g = smooth(0.42, 0.72, a), bank = (x) => BASE + 8 + 11 * Math.sin(x * 0.011 + 1) + 6 * Math.sin(x * 0.037) + 40 * (1 - g);
+      // one thin line, and the trees grow out of it
+      const g = smooth(0.4, 0.66, a);
       if (g > 0) {
-        const xs = Array.from({ length: 46 }, (_, i) => -100 + i * 33);
-        P.fill([...xs.map((x, i) => [x, bank(x) - 9 * hash(i + 4), i % 3 ? 0 : 1]), [1420, BASE + 70, 1], [-100, BASE + 70, 1]], { col: "#5a2a2c", col2: "#220a10", grad: [640, BASE, 640, BASE + 60], a1: g, ink: C.INK, inkA: g, inkW: 4, rim: [2.0, 1.3, 0.45], rimW: 7, rimDir: [0, -1], tex: 0.8, step: 16 });
-        for (let i = 0; i < 34; i++) { const x = 1360 * hash(i + 201) - 40, w = 12 + 22 * hash(i + 7); block(P, x, bank(x) - w * 0.35 + 18 * hash(i + 9), w, w * 0.62, i, { a: (hash(i + 3) - 0.5) * 1.6, ink: 2, detail: false }); }
+        P.line([[-200, LINE], [640, LINE - 2], [1480, LINE]], [13 * g, 15 * g, 13 * g], "#1c080c");
+        P.line([[-200, LINE - 7], [640, LINE - 9], [1480, LINE - 7]], [3 * g, 4 * g, 3 * g], [2.2, 1.5, 0.55]);
+        // the sea behind it lifts and glints
+        for (let i = 0; i < 26; i++) { const u = (t * 0.9 + hash(i + 500)) % 1, x = 1360 * hash(i + 501) - 40, rise = 46 * smooth(0.6, 1.25, a), y = LINE - 12 - rise * hash(i + 502); P.line([[x - 50 * u, y], [x, y - 4], [x + 50 * u, y]], [0, 6 * (1 - u) * g, 0], [2.4, 1.9, 0.9]); }
       }
-      for (let i = 0; i < 52; i++) { const x = -40 + 26 * i + 16 * (hash(i + 61) - 0.5); trees(P, x, x + 26, bank(x) - 3, 1, 0.8 + 0.8 * hash(i + 13), a - 0.62, t + i); }
-      for (let i = 0; i < 18; i++) { const s = i % 2 ? 1 : -1, d = (60 + 520 * hash(i + 4)) * outCubic(a * 1.8); if (a > 0.12) P.fill(C.ring(640 + s * d, BASE + 40 - 40 * hash(i), 24 + 56 * hash(i + 8) * outCubic(a * 1.5), 0.7), { col: "#d89258", a1: 0.8 * (1 - ramp(0.4, 0.9, a)), soft: 12 }); }
+      for (let i = 0; i < 56; i++) { const x = -60 + 25 * i + 12 * (hash(i + 61) - 0.5); trees(P, x, x + 25, LINE - 5, 1, 0.9 + 0.7 * hash(i + 13), a - 0.55, t + i); }
+      // dust off the line, drifting
+      for (let i = 0; i < 18; i++) { const age = a - 0.14; if (age <= 0) break; const s = i % 2 ? 1 : -1, d = (60 + 520 * hash(i + 4)) * outCubic(age * 1.6) + 70 * age; P.fill(C.ring(640 + s * d, LINE + 18 - 30 * hash(i) - 40 * age, 20 + 44 * hash(i + 8) * outCubic(age * 1.5), 0.6), { col: "#d89258", a1: 0.75 * (1 - ramp(0.5, 1.3, a)), soft: 14 }); }
       burst(P, a, 640, Y + 20, 34, 760, [2.3, 1.5, 0.5], 21);
     }, cam);
     F.cels((P) => houses(P, 752, 19, 0.66, 140, "#1a080d", "#ffb040", [2, 1.0, 0.25]), cam);
-    if (a < 0) F.sky("SPEED", { t, a: "#fff0c0", aa: 0.5 * ramp(11.75, hit, t), b: [640, 200, 0.45, 0], blend: "over" });
+    if (a < 0) F.sky("SPEED", { t, a: "#fff0c0", aa: 0.5 * ramp(11.8, hit, t), b: [640, 300, 0.45, 0], blend: "over" });
     embers(F, t, 1);
     return { flash: a >= 0 && a < 0.035 ? 0.9 : 0, zoomBlur: a > 0 ? 0.12 * Math.exp(-a * 7) : 0, zoomAt: [0.5, 0.75], bloom: 0.75 };
   }],
-  // the sea comes in gold
+  // the sea comes in gold, through the gap in the line, straight at the lens
   [13.15, (F, t) => {
-    const a = t - 13.15, cam = { x: mix(560, 690, a / 1.6), y: mix(400, 350, a / 1.6), zoom: mix(1.2, 1.0, outCubic(a / 1.6)), roll: mix(0.03, -0.015, a / 1.6) };
-    F.sky("GOLD", { t, b: [880, 250, 70, 1.02], ...cam });
+    const a = t - 13.15, cam = { x: mix(600, 670, a / 1.6), y: mix(398, 356, a / 1.6), zoom: mix(1.18, 1.0, outCubic(a / 1.6)), roll: mix(0.025, -0.012, a / 1.6) };
+    F.sky("GOLD", { t, b: [660, 250, 70, 1.02], ...cam });
+    const yF = mix(478, 830, ramp(0, 1.05, a) ** 1.3), spread = 1 + 1.7 * smooth(0.35, 1.3, a), rise = smooth(0.55, 1.45, a);
     F.cels((P) => {
-      gulls(P, t * 1.6, 420, 130, 7);
-      // the broken end of the wall, and the one course it leaves
+      gulls(P, t * 1.6, 380, 130, 7);
+      // the broken end of the wall
       courses(P, -160, 96, 3, 8, 124, 58, (r, c) => (c < 2.4 - r * 0.1 - (r < 3 ? 2 - r * 0.6 : 0) ? {} : null));
-      const xs = Array.from({ length: 16 }, (_, i) => -100 + i * 100);
-      P.fill([...xs.map((x) => [x, sill(x) - mix(30, 12, ramp(-100, 1400, x))]), ...[...xs].reverse().map((x) => [x, sill(x) + 4])], { col: "#54222c", ink: C.INK, inkW: 4, rim: [2.0, 1.3, 0.45], rimW: 7, rimDir: [0, -1], tex: 0.8, step: 24 });
-      for (let i = 0; i < 40; i++) { const x = 60 + 34 * i + 14 * (hash(i + 61) - 0.5), k = mix(1.75, 0.75, ramp(0, 1400, x)) * (0.65 + 0.7 * hash(i + 13)), y = sill(x) - mix(28, 11, ramp(-100, 1400, x)); trees(P, x, x + 34, y, 1, k, 9, t + i); }
-      const front = mix(-60, 1560, ramp(0, 1.1, a)) + 500 * ramp(1.05, 1.5, a), took = (x) => smooth(-40, 220, front - x), rise = 66 * smooth(0.45, 1.55, a);
-      // a house the water has taken lifts off its footing and leans
-      const afloat = (x, y, k, dy, draw) => { const g = took(x) * smooth(0.15, 1.2, a), an = k * g + 0.04 * g * Math.sin(t * 5 + x), c = Math.cos(an), sn = Math.sin(an); P.with((px, py) => [x + (px - x) * c - (py - y) * sn, y + (px - x) * sn + (py - y) * c + dy * g], draw); };
-      // the dry harbour bed under the wall, dark until the water has it
-      P.fill([...xs.map((x) => [x, sill(x) + 2]), [1400, 900, 1], [-100, 900, 1]], { col: "#5a2618", col2: "#22090c", grad: [640, 430, 640, 660], ink: C.INK, inkW: 3, tex: 0.8, step: 24 });
-      for (let i = 0; i < 30; i++) { const x = 1360 * hash(i + 71) - 40, y = sill(x) + 40 + 260 * hash(i + 5), k = 0.5 + (y - 400) / 220; P.line([[x - 34 * k, y], [x, y + 8 * (hash(i) - 0.5) * k], [x + 30 * k, y - 3 * k]], [0, 3.5 * k, 0], i % 3 ? "#160608" : "#b0582a"); }
-      falls(P, t, outCubic(a / 0.5), front);
-      afloat(690, 560, -0.22, -16, () => houses(P, 560 + 90 * took(690), 4, 0.62, 23, "#2a0c10", "#ffc050", [2, 1.0, 0.25], 520, 860));
-      P.fill([[480, 572, 1], [700, 562], [900, 574, 1], [930, 900, 1], [450, 900, 1]], { col: "#451a12", col2: "#22090c", grad: [640, 565, 640, 660], ink: C.INK, inkW: 3, rim: "#c8682a", rimW: 4, rimDir: [0, -1], tex: 0.8, step: 24 });
-      afloat(1140, 630, 0.24, -80, () => houses(P, 626 + 40 * took(1100), 3, 1.15, 5, "#2a0c10", "#ffc050", [2, 1.0, 0.25], 930, 1400));
-      afloat(150, 660, -0.3, -120, () => houses(P, 660 + 30 * took(120), 3, 1.3, 61, "#1a070b", "#ffc050", [2, 1.0, 0.25], -130, 380));
-      surge(P, t, front, rise);
-      boat(P, 870, mix(640, swell(870, t, front, rise) - 4, took(830)), 1.25, -0.1 + took(830) * (0.25 * Math.sin(t * 4) + 0.3 * smooth(0.6, 1.4, a)));
-      // a second, nearer wave rolls in over the foreground and throws its crest up
-      const next = mix(-160, 1500, ramp(0.95, 1.75, a));
-      if (a > 0.95) { surge(P, t + 2, next, rise - 96); for (let i = 0; i < 4; i++) foam(P, t, next - 90 - 190 * i, swell(next - 90 - 190 * i, t + 2, next, rise - 96) - 6, 58 - 9 * i, 700 + i * 13); }
+      // the dry harbour bed, then the bank and its line of trees, torn open in the middle
+      P.fill([[-200, 404, 1], [1440, 398, 1], [1440, 900, 1], [-200, 900, 1]], { col: "#5a2618", col2: "#22090c", grad: [640, 420, 640, 700], ink: C.INK, inkW: 3, tex: 0.8, step: 24 });
+      for (let i = 0; i < 30; i++) { const x = 1360 * hash(i + 71) - 40, y = 440 + 260 * hash(i + 5), k = 0.5 + (y - 400) / 220; P.line([[x - 34 * k, y], [x, y + 8 * (hash(i) - 0.5) * k], [x + 30 * k, y - 3 * k]], [0, 3.5 * k, 0], i % 3 ? "#160608" : "#b0582a"); }
+      const bank = { col: "#54222c", col2: "#24090f", grad: [640, 350, 640, 424], ink: C.INK, inkW: 4, rim: [2.0, 1.3, 0.45], rimW: 8, rimDir: [0, -1], tex: 0.8, step: 24 };
+      P.fill(poly([[-200, 356], [200, 348], [392, 354], [416, 322], [444, 330], [452, 364], [484, 368], [462, 392], [492, 426], [-200, 432]]), bank);
+      P.fill(poly([[1440, 350], [1040, 346], [896, 354], [872, 316], [846, 326], [836, 362], [802, 370], [828, 394], [796, 424], [1440, 430]]), bank);
+      for (let i = 0; i < 22; i++) { const x = -170 + 25 * i, k = 0.75 + 0.6 * hash(i + 13); if (x < 380) trees(P, x, x + 25, 358, 1, k, 9, t + i); trees(P, 1415 - 25 * i, 1440 - 25 * i, 354, 1, 1.75 - k * 0.6, x < 380 ? 9 : 0, t + i); }
+      torrent(P, t, yF, spread);
+      // far houses, then nearer: each one the front reaches lifts, leans and stands in the water
+      [[210, 420, 452, 4, 0.55, 23, -1], [880, 1090, 448, 4, 0.55, 37, 1], [250, 480, 540, 3, 0.9, 5, -1], [830, 1050, 552, 3, 0.9, 61, 1], [60, 330, 668, 3, 1.3, 44, -1], [960, 1250, 676, 3, 1.3, 9, 1]].forEach(([x0, x1, y, n, k, seed, sd]) => {
+        const g = smooth(0, 110, yF - y) * smooth(-60, 60, half(y, spread) - Math.abs((x0 + x1) / 2 - 645)), x = (x0 + x1) / 2, an = sd * g * (0.1 + 0.16 * rise + 0.03 * Math.sin(t * 5 + seed)), c = Math.cos(an), sn = Math.sin(an), dy = g * (10 + 44 * rise) * k;
+        P.with((px, py) => [x + (px - x) * c - (py - y) * sn, y + (px - x) * sn + (py - y) * c + dy], () => houses(P, y, n, k, seed, k > 1 ? "#1a070b" : "#2a0c10", "#ffc050", [2, 1.0, 0.25], x0, x1));
+        if (g > 0.05) { skirt(P, t, x0 - 30 * k, x1 + 80 * k, y + 6 - 26 * g * rise * k, k, seed); if (g < 0.8) foam(P, t, x - sd * 60 * k, y - 4, 40 * k, seed); }
+      });
+      const by = Math.min(yF - 46, 610 + 30 * rise);
+      boat(P, 700 + 130 * a, by + 6 * Math.sin(t * 5), mix(0.5, 1.15, depthOf(by)), 0.24 * Math.sin(t * 4) + 0.2 * rise);
+      if (yF < 800) for (let i = 0; i < 7; i++) { const x = 645 + half(yF, spread) * (i / 3 - 1) * 0.92; foam(P, t, x, yF + 44 * Math.sin((i / 6) * 3.1416) - 8, mix(16, 62, depthOf(yF)) * (0.7 + 0.5 * hash(i)), 300 + i * 17); }
+      // the last and nearest wave stands up in front of the lens
+      if (a > 0.9) {
+        const top = mix(830, 596, outCubic(ramp(0.9, 1.45, a))), q = Array.from({ length: 22 }, (_, i) => { const u = i / 21, k = i % 3; return [-160 + 1600 * u + (k === 1 ? 30 : 0), top + 60 * u + [30, -42 - 34 * hash(i), 6][k] + 8 * Math.sin(t * 8 + i), k === 2 ? 1 : 0]; });
+        P.fill([...q, [1440, 900, 1], [-160, 900, 1]], { col: "#a8421a", col2: "#2a0a0e", grad: [640, top, 640, top + 200], ink: "#4a150a", inkW: 6, rim: [2.3, 1.9, 1.0], rimW: 20, rimDir: [0.2, -1], tex: 0.5, step: 16 });
+        P.fill([...q.map(([x, y, c]) => [x, y + 52, c]), [1440, 900, 1], [-160, 900, 1]], { col: "#66221a", col2: "#1c060a", grad: [640, top, 640, top + 220], rim: "#ffc050", rimW: 9, rimDir: [0, -1], step: 16 });
+        for (let i = 1; i < 21; i += 3) foam(P, t, q[i][0], q[i][1] + 14, 36 + 26 * hash(i), 700 + i * 13);
+      }
     }, cam);
     embers(F, t, 0.4);
     return { bloom: 0.5, knee: 0.85, bars: 0.06 };
@@ -751,7 +772,7 @@ const SHOTS = [
       for (const [x0, y0, x1, y1] of [[470, 622, 500, 720], [640, 610, 634, 720], [760, 612, 790, 720], [430, 668, 850, 660]]) P.line([[x0, y0], [x1, y1]], [4, 3], "#12060a");
       P.fill(C.ring(650, 624, 60, 0.15, 18), { col: "#0a0204", a1: 0.8, soft: 8 });
       P.line(closed(FIGE.map(([x, y]) => [650 + x * 0.214, 624 + y * 0.214])), Array(FIGE.length + 1).fill(13), [1.6, 0.9, 0.25], { add: 0.7, soft: 12, a1: 0.7 });
-      C.figure(P, twos(t), { x: 650, y: 624, h: 214, back: true, wind: 1.6 });
+      C.figure(P, twos(t), { x: 650, y: 624, h: 214, back: true, wind: 1.6, turn: 0.35 + 0.65 * smooth(14.95, 15.5, t) });
     }, cam);
     embers(F, t, 0.35);
     return { bloom: 0.8, bars: 0.08 };
@@ -772,27 +793,27 @@ const SHOTS = [
     const a = t - 17.3, z = mix(2.2, 1, smooth(0.45, 1.35, a)), cam = { x: mix(PUP[0], 640, smooth(0.45, 1.35, a)), y: mix(560, 360, smooth(0.45, 1.35, a)), zoom: z };
     F.sky("PLATE", { t, tex: F.plate(Math.max(0, a - 0.4)), aa: 0, ...cam });
     // the same change run backwards: the wipe down, eight frames of outline to the pup's, then the plate's own pup
-    const u = 1 - ramp(0.34, 0.56, twos(a, 24)), wipe = mix(FEET - 272, FEET + 24, ramp(0.22, 0.34, a));
+    const u = 1 - ramp(0.34, 0.56, twos(a, 24)), wipe = mix(FEET - 272, FEET - 60, ramp(0.26, 0.34, a));
     if (a < 1.1) F.cels((P) => {
-      pool(P, 1 - smooth(0.55, 0.9, a));
+      pool(P, 1 - smooth(0.36, 0.6, a));
       if (a < 0.34) {
         halo(P, 250, 1); C.figure(P, t, { x: PUP[0], y: FEET, h: 250, expression: "soft" });
-        if (a >= 0.22) {
+        if (a >= 0.26) {
           P.fill(morph(1, 0, 256), { col: "#3a1408", col2: "#8a3410", grad: [640, FEET, 640, FEET - 250], clip: above(wipe, t), ink: C.INK, inkW: 4, rim: [2.4, 1.3, 0.3], rimW: 7 });
           if (wipe > 462) features(P, 1);
           torn(P, wipe, t);
         }
       } else if (a < 0.56) {
         const v = smooth(0, 1, u), q = morph(v, 0, 250);
-        P.fill(q, { col: v > 0.3 ? "#3a1408" : "#9fc0ea", col2: v > 0.3 ? "#8a3410" : "#eaf2fc", grad: [640, FEET, 640, FEET - 250] }); edge(P, q); features(P, v);
-      } else pupCel(P, 0, 1 - ramp(0.9, 1.05, a));
+        P.fill(q, { col: v > 0.6 ? "#3a1408" : v > 0.3 ? "#c98a5a" : "#9fc0ea", col2: v > 0.6 ? "#8a3410" : v > 0.3 ? "#ffd8a0" : "#eaf2fc", grad: [640, FEET, 640, FEET - 250], shade: "#6a2a14", shadeW: 16 }); edge(P, q); features(P, v);
+      } else if (a < 0.62) pupCel(P, 0);
       for (let i = 0; i < 34; i++) { // the last embers leaving him
         const hh = hash(i), an = hash(i + 5) * 6.283, v = 120 + 320 * hash(i + 9), age = a - 0.35, d = v * outCubic(age), X = PUP[0] + Math.cos(an) * d, Y = PUP[1] - 60 + Math.sin(an) * d * 0.6 - 120 * age, r = (3 + 7 * hh) * (1 - ramp(0.2, 0.9, age)), th = an + age * 7 * (hh - 0.5);
         if (age > 0 && r > 0.8) P.fill([[X + r * Math.cos(th), Y + r * Math.sin(th), 1], [X + r * 0.5 * Math.cos(th + 2), Y + r * 0.5 * Math.sin(th + 2), 1], [X - r * 1.6 * Math.cos(th), Y - r * 1.6 * Math.sin(th), 1]], { col: i % 3 ? [1.8, 0.55, 0.05] : "#3a1c14", wob: 0 });
       }
     }, cam);
     const out = 1 - smooth(0.6, 1.3, a);
-    return { flash: 0.3 * (1 - smooth(0, 0.14, a)), flashC: [1, 0.92, 0.7], bloom: 0.45 * out, vig: 0.3 * out, grain: 0.03 * out, fringe: 0.01 * out, sat: 1, knee: mix(1.05, 0.75, out) };
+    return { flash: a >= 0.62 ? 0.6 * (1 - ramp(0.62, 0.76, a)) : 0.3 * (1 - smooth(0, 0.14, a)), flashC: [1, 0.92, 0.7], bloom: 0.45 * out, vig: 0.3 * out, grain: 0.03 * out, fringe: 0.01 * out, sat: 1, knee: mix(1.05, 0.75, out) };
   }],
 ];
 

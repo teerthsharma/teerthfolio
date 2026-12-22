@@ -59,25 +59,27 @@ export function door(P, p, d, { theta = OPEN, bolts = 0, lit = 0, dim = 0, splay
     P.fill([...edge.map(([u, y]) => [...leaf(u, y).slice(0, 2), 1]), ...edge.slice().reverse().map(([u, y]) => [...leaf(u, y, 1, 30).slice(0, 2), 1])], { step, col: c("#b58f9c"), col2: c("#5a3d58"), grad: [...leaf(DW, DH).slice(0, 2), ...leaf(DW, 0).slice(0, 2)], ink: INK, inkW: ink(p, z, 2.4, X) });
   }
   P.fill(q, { step, col: c(shut ? "#7a536c" : "#5e3f63"), col2: c("#2b1a37"), grad: [...leaf(DW / 2, DH).slice(0, 2), ...leaf(DW / 2, 0).slice(0, 2)], hard: 0.6, jag: 6, ink: INK, inkW: ink(p, z, 3.4, X), rim: lit > 0.05 ? "#ffd98a" : "#d79c4c", rimW: (6 + 8 * lit) * Math.min(1, p.k(z, X) + 0.2), rimDir: [-s, -0.2], tex: 0.6 });
+  const small = Math.min(1.1, p.k(z, X));
   if (near < 3200) {
     for (const u of [0.26, 0.5, 0.74]) P.line([leaf(DW * u, 8), leaf(DW * u, DH * (u === 0.5 ? 0.97 : 0.8))], [ink(p, z, 2, X), ink(p, z, 2, X)], c("#1b0f25"));
     // iron strap hinges from the hanging side, and a row of studs under the point
     for (const v of [0.178, 0.718]) {
       const y = DH * v;
       P.fill([leaf(0, y - 17, 1), leaf(DW * 0.56, y - 9), leaf(DW * 0.68, y, 1), leaf(DW * 0.56, y + 9), leaf(0, y + 17, 1)], { step: 14, col: c("#4a3a62"), col2: c("#1b1029"), grad: [...leaf(0, y + 17).slice(0, 2), ...leaf(0, y - 17).slice(0, 2)], hard: 0.8, ink: INK, inkW: ink(p, z, 2.2, X), rim: "#c9a0e0", rimW: 3 * Math.min(1, p.k(z, X) + 0.2), rimDir: [0, -1] });
-      for (const u of [0.12, 0.32, 0.52]) P.fill(dot(leaf(DW * u, y), 6 * p.k(z, X)), { col: c("#e0ad55"), ink: INK, inkW: ink(p, z, 1.2, X) });
+      for (const u of [0.12, 0.32, 0.52]) P.fill(dot(leaf(DW * u, y), 6 * small), { col: c("#e0ad55"), ink: INK, inkW: ink(p, z, 1.2, X) });
     }
-    for (let i = 1; i < 6; i++) P.fill(dot(leaf((DW * i) / 6, DH * 0.79), 6 * p.k(z, X)), { col: c("#d9a755"), ink: INK, inkW: ink(p, z, 1.2, X) });
-    for (let i = 0; i < BOLTS; i++) {
-      const y = boltY(i), g = outCubic(clamp(bolts * BOLTS - i)), L = DW * (0.46 + 0.26 * hash(d.n * 5 + i)), u1 = mix(DW * 0.84, DW + 34, g), u0 = u1 - L;
+    for (let i = 1; i < 6; i++) P.fill(dot(leaf((DW * i) / 6, DH * 0.79), 6 * small), { col: c("#d9a755"), ink: INK, inkW: ink(p, z, 1.2, X) });
+    for (let i = 0; i < (theta < 2.6 ? BOLTS : 0); i++) {
+      const y = boltY(i), g = outCubic(clamp(bolts * BOLTS - i)), L = DW * (0.3 + 0.48 * hash(d.n * 5 + i)), u1 = mix(DW * 0.84, DW + 34, g), u0 = u1 - L;
       const bar = (y0, y1, a = u0, b = u1) => [leaf(a, y0, 1), leaf(b, y0, 1), leaf(b, y1, 1), leaf(a, y1, 1)];
-      P.fill(bar(y - 16, y + 16), { step: 14, col: cb(g > 0 ? "#f6cc70" : "#a8844a"), col2: cb(BRASS.dark), grad: [...leaf(u0, y + 16).slice(0, 2), ...leaf(u0, y - 16).slice(0, 2)], hard: 0.85, ink: INK, inkW: ink(p, z, 2.8, X) });
+      P.fill(bar(y - 16, y + 16), { step: 14, col: cb(g > 0 ? "#f6cc70" : "#5a4c70"), col2: cb(g > 0 ? BRASS.dark : "#221833"), grad: [...leaf(u0, y + 16).slice(0, 2), ...leaf(u0, y - 16).slice(0, 2)], hard: 0.85, ink: INK, inkW: ink(p, z, 2.8, X) });
       if (near < 2600) {
-        P.line([leaf(u0 + 10, y + 8), leaf(u1 - 10, y + 8)], [1, 5 * p.k(z, X), 1], cb("#fff0c0"));
+        P.line([leaf(u0 + 10, y + 8), leaf(u1 - 10, y + 8)], [1, 5 * p.k(z, X), 1], cb(g > 0 ? "#fff0c0" : "#8d7ca8"));
         // the two staples it slides through, and its thumb knob
         for (const u of [0.34, 0.66]) P.fill(bar(y - 23, y + 23, DW * u - 10, DW * u + 10), { step: 14, col: cb("#3a2c50"), ink: INK, inkW: ink(p, z, 1.8, X) });
-        P.fill(dot(leaf(u0 + L * 0.2, y + 24), 11 * p.k(z, X)), { col: cb("#e0ad55"), ink: INK, inkW: ink(p, z, 1.8, X) });
-        if (g > 0.9) P.fill([wpt(-30, y - 27, 1), wpt(-16, y - 27, 1), wpt(-16, y + 27, 1), wpt(-30, y + 27, 1)], { step: 14, col: cb("#8a76a8"), ink: INK, inkW: ink(p, z, 2, X) });
+        P.fill(dot(leaf(u0 + L * 0.2, y + 24), 11 * small), { col: cb(g > 0 ? "#e0ad55" : "#4a3a62"), ink: INK, inkW: ink(p, z, 1.8, X) });
+        // the socket on the jamb swallows the head of the bolt
+        if (g > 0.9) P.fill([wpt(-58, y - 27, 1), wpt(-22, y - 27, 1), wpt(-22, y + 27, 1), wpt(-58, y + 27, 1)], { step: 14, col: cb("#8a76a8"), col2: cb("#2e2244"), grad: [...wpt(-40, y + 27).slice(0, 2), ...wpt(-40, y - 27).slice(0, 2)], hard: 0.8, ink: INK, inkW: ink(p, z, 2.4, X), rim: "#f2bd66", rimW: 4 * Math.min(1, p.k(z, X)), rimDir: [0, -1] });
       }
     }
     if (shut && bolts > 0.9) keyhole(P, ...leaf(DW * 0.5, DH * 0.87).slice(0, 2), 20 * p.k(z, X), lit);
@@ -204,9 +206,9 @@ export function seal(P, x, y, R, { rot = 0, a = 1, squash = 1, w = 1, teeth = 12
 }
 
 // keys wheeling round a point, on a tilted orbit
-export function orbit(P, x, y, t, { n = 14, R = 200, squash = 0.32, len = 70, spin = 3, rise = 0, a = 1 } = {}) {
+export function orbit(P, x, y, t, { n = 14, R = 200, squash = 0.32, len = 70, spin = 3, rise = 0, a = 1, mask = null } = {}) {
   for (let i = 0; i < n; i++) {
     const g = spin * t + (i / n) * 6.283, r = R * (0.75 + 0.45 * hash(i + 3)), Y = y + r * squash * Math.sin(g) - rise * hash(i + 9);
-    if (a > 0.05) key(P, [x + r * Math.cos(g), Y], g + 1.9, len * (0.7 + 0.6 * hash(i)) * a, { tip: i % 2 ? "bit" : "bow", base: i % 2 === 1, w: len * 0.11 * a, r: len * 0.2 * a, rim: "#ffdf96", mat: { lit: BRASS.lit, dark: BRASS.dark } });
+    if (a > 0.05 && !(mask && Math.hypot(x + r * Math.cos(g) - mask[0], Y - mask[1]) < mask[2])) key(P, [x + r * Math.cos(g), Y], g + 1.9, len * (0.7 + 0.6 * hash(i)) * a, { tip: i % 2 ? "bit" : "bow", base: i % 2 === 1, w: len * 0.11 * a, r: len * 0.2 * a, rim: "#ffdf96", mat: { lit: BRASS.lit, dark: BRASS.dark } });
   }
 }

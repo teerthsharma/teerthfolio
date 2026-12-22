@@ -74,7 +74,7 @@ function body(P, o, A) {
     if (blur > 0) P.line([[Math.max(300, 330 + dx), y], [Math.min(980, 950 + dx), y]], [0, 6 * blur, 0], INK, { clip: q });
   }
   // the arms swing up about the shoulders
-  if (arms) for (const s of [-1, 1]) P.with((x, y) => { const c = Math.cos(A.lift), n = -s * Math.sin(A.lift), u = x - (640 + s * 230), v = y - 360; return [640 + s * 230 + u * c - v * n, 360 + u * n + v * c]; }, () => arm(P, s, t));
+  if (arms) for (const s of [-1, 1]) P.with((x, y) => { const lift = s < 0 ? o.raise ?? A.lift : A.lift, c = Math.cos(lift), n = -s * Math.sin(lift), u = x - (640 + s * 230), v = y - 360; return [640 + s * 230 + u * c - v * n, 360 + u * n + v * c]; }, () => arm(P, s, t));
   // the maw: the teeth stand on the two lips, longest at the corners' inner side
   const low = (y) => 410 + (y - 410) * A.gape;
   const up = [[474, 412], [560, 440], [730, 436], [818, 398]], dn = [[496, 508], [580, low(572)], [700, low(576)], [792, 520]];

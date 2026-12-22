@@ -60,8 +60,8 @@ export const FRONT = [
 ];
 // outside the eyes and the cheeks
 const SIDES = [
-  [[546, 134], [500, 174], [[490, 274], [468, 226], [512, 232]], 36], [[728, 120], [794, 166], [[810, 334], [836, 262], [786, 278]], 46],
-  [[506, 254], [482, 306], [[488, 374], [460, 340]], 26], [[780, 232], [808, 292], [[798, 378], [834, 342]], 30],
+  [[546, 134], [478, 164], [[444, 262], [430, 214], [480, 206]], 30], [[728, 120], [820, 160], [[850, 318], [872, 242], [822, 248]], 40],
+  [[494, 262], [456, 312], [[462, 392], [432, 344]], 22], [[786, 232], [830, 292], [[820, 392], [862, 344]], 26],
 ];
 
 // one shaggy clump: broad at the root, bowed through the bend, split into pointed tips of uneven length
@@ -70,13 +70,19 @@ export function lock(P, [r, m, tips, w], cols, o = {}) {
   const [end] = tips, dx = end[0] - r[0], dy = end[1] - r[1], L = Math.hypot(dx, dy) || 1, n = [-dy / L, dx / L], s = n[1] >= 0 ? 1 : -1;
   const at = (p, k) => [p[0] + n[0] * k * w, p[1] + n[1] * k * w], side = (p) => p[0] * n[0] + p[1] * n[1];
   const to = (a, b, u) => [a[0] + (b[0] - a[0]) * u, a[1] + (b[1] - a[1]) * u];
-  const T = [...tips].sort((a, b) => side(b) - side(a)), notches = T.slice(1).map((tp, i) => to(to(T[i], tp, 0.5), m, 0.55));
-  const q = sway([at(r, 0.5), at(m, 0.5), ...T.flatMap((tp, i) => [...(i ? [[...notches[i - 1], 1]] : []), [...tp, 1]]), at(m, -0.5), at(r, -0.5)]);
+  const T = [...tips].sort((a, b) => side(b) - side(a)), notches = T.slice(1).map((tp, i) => to(to(T[i], tp, 0.5), m, 0.78));
+  // ragged edges: two stray points flick out of each side of the clump, never level with each other
+  const barbs = (k, us) => us.flatMap((u) => { const c = u < 0.5 ? to(r, m, u * 2) : to(m, end, (u - 0.5) * 1.1), j = 0.8 + 0.5 * Math.abs(Math.sin(r[0] * u + r[1])); return [[...at(c, k * 0.34), 1], [...to(at(c, k * 0.78 * j), end, 0.2), 1]]; });
+  const q = sway([at(r, 0.5), ...barbs(1, [0.3, 0.62]), at(m, 0.42), ...T.flatMap((tp, i) => [...(i ? [[...notches[i - 1], 1]] : []), [...tp, 1]]), at(m, -0.42), ...barbs(-1, [0.7, 0.42]), at(r, -0.5)]);
   const g = sway([r, end]);
+  // the darker under-layer, swung off the line of the clump over it
+  const off = (p, k) => [p[0] + n[0] * k * w * s + (dx / L) * k * w * 0.9, p[1] + n[1] * k * w * s + (dy / L) * k * w * 0.9];
+  P.fill(sway([at(r, 0.3 * s), [...at(m, 0.6 * s), 0], [...off(end, 0.62), 1], [...to(m, end, 0.3), 1], [...at(to(m, end, 0.6), -0.5 * s), 1], [...m, 0], at(r, -0.3 * s)]), { z: z - 1, col: cols[2], ink: INK, inkW: inkW * 0.8 });
   P.fill(q, { z, col: cols[0], col2: cols[1], grad: [...g[0].slice(0, 2), ...g[1].slice(0, 2)], hard: 0.7, jag: 30, ink: INK, inkW, inkFade: 0.72, tex: 0.12, rim, rimW: 6, rimDir: [0.9, -0.3] });
   // one hard shadow along the under side, a cut running in from each notch, one gleam: never a grain
   P.fill(sway([at(r, 0.2 * s), at(m, 0.04 * s), [...to(m, end, 0.7), 1], [...end, 1], at(end, 1.4 * s), at(m, 1.5 * s), at(r, s)]), { z, clip: q, col: cols[2] });
   for (const k of notches) P.line(sway([k, to(k, m, 0.55), to(k, r, 0.62)]), [w * 0.09, w * 0.05, 0], INK, { z, clip: q });
+  for (const u of [-0.2, 0.16]) P.line(sway([at(to(r, m, 0.4), u), at(m, u * 1.15), to(at(m, u * 0.5), end, 0.7)]), [0, w * 0.06, 0], INK, { z, clip: q });
   if (hi) P.line(sway([at(to(r, m, 0.55), -0.24 * s), at(m, -0.27 * s), at(to(m, end, 0.55), -0.1 * s)]), [0, w * 0.13, 0], hi, { z, clip: q });
 }
 
@@ -110,7 +116,6 @@ function face(P, o) {
     // the old break: one ink cut through the brow and the lid, running on into the cheek
     if (i) {
       P.line(m([[566, 140], [561, 162], [563, 176]]), [0, 3.4, 1.2], INK, { z: 19 });
-      P.line(m([[558, 214], [554, 228], [549, 242]]), [1.6, 3, 0], PAL.pale, { z: 16 });
     }
     // the long drooping whiskers
     for (const [y0, x1, y1] of [[263, 476, 250], [272, 462, 284], [282, 474, 320], [290, 512, 348]]) {
@@ -156,8 +161,9 @@ export function head(P, o = {}) {
       sealHead(P, { t: o.t ?? 0, pal: PAL, four: false, open, grin: 0, glow, brow: hot ? 3 : 0, rim });
       if (e.grin) mouth(P, e.grin);
     });
-    P.fill(JOWL, { z: -2, col: PAL.dark, tex: 0.3 });
-    P.line([[566, 372], [640, 392], [714, 372]], [0, 3, 0], INK, { a1: 0.5 });
+    // the skull's rounded underside is lost in neck fur; one jaw line, fading out at both ends
+    P.fill(JOWL, { z: -2, col: PAL.dark, soft: 14, tex: 0.3 });
+    P.line([[540, 346], [584, 376], [640, 386], [696, 376], [740, 346]], [0, 3.2, 4.2, 3.2, 0], INK, { a1: 0.85 });
     face(P, { frown: e.frown, rim, glow, hot });
     hair(P, o);
   });

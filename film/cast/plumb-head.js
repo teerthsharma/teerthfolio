@@ -11,9 +11,9 @@ const PINK = "#ff6ba8";
 // ---- the crest -------------------------------------------------------------------------------------------------------------------
 // the flat top: dead straight, set a little higher on the right
 const cut = (x) => 14 - (x - 484) * 0.11;
-const LEFT = [[576, 128, 1], [546, 108], [508, 68], [484, cut(484), 1]], RIGHT = [[812, cut(812), 1], [776, 52], [736, 100], [708, 128, 1]];
+const LEFT = [[544, 160, 1], [532, 118], [508, 68], [484, cut(484), 1]], RIGHT = [[812, cut(812), 1], [776, 52], [750, 104], [738, 156, 1]];
 // the front edge falls in sharp points onto the brow
-const HAIRLINE = [[708, 128, 1], [700, 152, 1], [684, 128, 1], [666, 148, 1], [652, 132, 1], [640, 164, 1], [624, 130, 1], [608, 150, 1], [598, 128, 1], [580, 148, 1], [576, 128, 1]];
+const HAIRLINE = [[738, 156, 1], [722, 126, 1], [708, 144, 1], [690, 114, 1], [668, 136, 1], [652, 112, 1], [640, 154, 1], [624, 111, 1], [606, 134, 1], [592, 114, 1], [574, 146, 1], [560, 128, 1], [544, 160, 1]];
 const SHAPE = [...LEFT, ...RIGHT, ...HAIRLINE.slice(1, -1)];
 export function crestBack(P) {
   const q = [[556, 160], [512, 72], [478, cut(478) - 4, 1], [522, cut(522) - 46, 1], [786, cut(786) - 46, 1], [820, cut(820) - 4, 1], [772, 72], [726, 160]];
@@ -28,24 +28,23 @@ function lock(P, bx, tx, tw, bow, o, i) {
   P.fill([[mix(a, b, 0.64) + 4, cut(tx) - 6, 1], [b + 24, yb - 8, 1], [mx + tw * 1.4, my], [bx + 22, 148, 1], [bx + 3, 140, 1], [mx + tw * 0.05, my + 8]], { ...C, col: HAIR.deep, a1: 0.9 });
   P.line([[bx - 6, 126], [mx - tw * 0.32, my], [a + tw * 0.6, ya + 6]], [0, 4, 0], INK, C);
   P.line([[mx + tw * 0.2, my - 12], [mix(mx, b, 0.55) + 2, mix(my, yb, 0.55)], [b - tw * 0.5, yb + 2]], [0, 3, 0], INK, C);
+  // the shine, broken and running with the hair
+  const s = (u) => [mix(mx, a + tw * 0.75, u), mix(my, ya, u)];
+  P.line([s(0.02), s(0.2), s(0.4)], [0, 9, 0], HAIR.hi, C);
+  P.line([s(0.5), s(0.6), s(0.68)], [0, 6, 0], HAIR.hi, C);
 }
 export function crest(P, o = {}) {
   const { t = 0, wind = 1, rim = RIM } = o;
   // the flat top, seen a little from above
-  const top = [[484, cut(484), 1], [528, cut(528) - 40, 1], [782, cut(782) - 40, 1], [812, cut(812), 1], [648, cut(648) + 4]];
+  const top = [[484, cut(484), 1], [524, cut(524) - 28, 1], [784, cut(784) - 28, 1], [812, cut(812), 1], [648, cut(648) + 4]];
   P.fill(top, { z: 6, col: HAIR.lit, col2: HAIR.mid, grad: [600, -44, 740, 0], hard: 0.85, jag: 20, ink: INK, inkW: 4.4, rim, rimW: 8, rimDir: [0, -1], tex: 0.4 });
-  for (let i = 0; i < 70; i++) { const x = 512 + 278 * hash(i + 3), y = cut(x) - 36 + 32 * hash(i + 60); P.line([[x - 1, y], [x + (x - 640) * 0.04, y + 9]], [0, 4.2, 0], i % 3 ? HAIR.hi : HAIR.dark, { z: 6, clip: top }); }
+  for (let i = 0; i < 70; i++) { const x = 512 + 278 * hash(i + 3), y = cut(x) - 25 + 22 * hash(i + 60); P.line([[x - 1, y], [x + (x - 640) * 0.04, y + 9]], [0, 4.2, 0], i % 3 ? HAIR.hi : HAIR.dark, { z: 6, clip: top }); }
   P.fill(SHAPE, { z: 17, col: HAIR.deep, ink: INK, inkW: 6, rim, rimW: 8, rimDir: [0.95, -0.2] });
   const opt = { t, wind, rim };
   [[584, 512, 30, -16], [700, 786, 30, 18], [606, 566, 32, -11], [680, 730, 33, 13], [642, 642, 36, -5]].forEach(([bx, tx, tw, bow], i) => lock(P, bx, tx, tw, bow, { ...opt, col: tx < 660 ? HAIR.lit : HAIR.mid, col2: tx < 660 ? HAIR.mid : HAIR.dark }, i));
-  // one broken zigzag of shine across all of it
-  const Z = [[496, 0], [522, 20], [538, 6], [560, 38], [580, 10], [606, 24], [622, 4], [646, 42], [664, 12], [690, 22], [710, 2], [730, 30], [754, 6], [792, 16]];
-  const band = [...Z.map(([x, d]) => [x, cut(x) + 36 + d * 0.35, 1]), ...Z.slice().reverse().map(([x, d]) => [x, cut(x) + 44 + d, 1])];
-  P.fill(band, { z: 18, clip: SHAPE, col: HAIR.hi, a1: 0.92 });
-  for (const x of [548, 608, 676, 738]) P.line([[x, cut(x) + 20], [mix(x, 642, 0.28), cut(x) + 96]], [7, 0], HAIR.deep, { z: 18, clip: SHAPE });
   // cropped bristles standing off the level
   for (let i = 0; i < 20; i++) {
-    const x = 496 + i * 16 + 6 * hash(i), h = 6 + 9 * hash(i + 30), sw = wind * 2 * Math.sin(t * 5 + i);
+    const x = 496 + i * 16 + 6 * hash(i), h = 3 + 5 * hash(i + 30), sw = wind * 2 * Math.sin(t * 5 + i);
     P.fill([[x - 7, cut(x - 7) + 4, 1], [x + (x - 640) * 0.04 + sw, cut(x) - h, 1], [x + 7, cut(x + 7) + 4, 1]], { z: 19, col: x < 650 ? HAIR.lit : HAIR.dark, ink: INK, inkW: 2 });
   }
   const sw = wind * 8 * Math.sin(t * 4.1);
@@ -56,8 +55,8 @@ export function crest(P, o = {}) {
 // the shaved sides: skin showing under the stubble, one razored line through each
 function shaved(P, small, sides = SIDES) {
   for (const m of sides) {
-    const q = m([[510, 250], [522, 180], [540, 138], [570, 114], [602, 118], [580, 140], [548, 172], [534, 214], [520, 252]]);
-    P.fill(q, { z: 2, clip: SKULL, col: "#2b2168", col2: "#4a3f86", grad: [560, 110, 510, 260], hard: 0.2, a1: 0.66, soft: 4 });
+    const q = m([[490, 262, 1], [498, 184], [524, 132], [570, 100], [606, 110, 1], [580, 150], [560, 200], [548, 262, 1]]);
+    P.fill(q, { z: 2, clip: SKULL, col: "#2b2168", col2: "#4a3f86", grad: [560, 110, 510, 260], hard: 0.5, a1: 0.94 });
     for (let i = 0; i < (small ? 0 : 170); i++) { const x = 516 + 82 * hash(i + 7), y = 128 + 120 * hash(i + 201); P.line(m([[x, y], [x - 1, y + 4.5]]), [2.6, 0], i % 4 ? "#1c1350" : "#9d92e0", { z: 2, clip: q }); }
     P.line(m([[506, 228], [520, 190], [546, 156], [588, 126]]), [0, 4.6, 4, 0], "#d9d2dc", { z: 3, clip: SKULL });
   }
@@ -134,9 +133,11 @@ const round = (x, y) => [640 + (x - 640) * (1.08 + 0.12 * Math.min(1, Math.max(0
 
 function front(P, o, face) {
   const { glow = 1, rim = RIM, small } = o, open = o.open ?? face.open;
+  // sway: the whisker ends swing on their own
+  const face2 = o.sway ? (x, y, z) => { const [px, py] = pupFace(x, y, z); return [px, z === 34 ? py + o.sway * Math.max(0, Math.abs(x - 640) - 45) * 0.22 : py]; } : pupFace;
   P.with(round, () => {
     crestBack(P);
-    P.with(pupFace, () => sealHead(P, { t: o.t, glow, rim, four: false, open: 0, grin: 0, pal: { fur: FUR.base, dark: FUR.dark, light: FUR.light, pale: FUR.pale, ink: INK, eye: VIOLET.base, nose: "#2c2040", ...o.pal } }));
+    P.with(face2, () => sealHead(P, { t: o.t, glow, rim, four: false, open: 0, grin: 0, pal: { fur: FUR.base, dark: FUR.dark, light: FUR.light, pale: FUR.pale, ink: INK, eye: VIOLET.base, nose: "#2c2040", ...o.pal } }));
     shaved(P, small);
     for (const s of [-1, 1]) { eye(P, 640 + s * (small ? 73 : 71), 210, small ? 42 : 37, small ? 38 : 34, { open, tilt: face.tilt, side: -s, glow, look: o.look }); blush(P, 640 + s * 100, 266, SKULL); }
     brows(P, face.tilt * 0.8);
@@ -149,7 +150,9 @@ function front(P, o, face) {
 // ---- turned heads, all facing screen right -----------------------------------------------------------------------------------------
 const skin = (P, q, o) => P.fill(q, { col: FUR.base, col2: FUR.dark, grad: [640, 250, 640, 100], hard: 0.4, ink: INK, inkW: 6, inkV: 0.6, rim: o.rim ?? RIM, rimW: 9, rimDir: [-0.8, -0.3], tex: 0.3 });
 const pad = (P, x, y, rx, ry, clip) => {
-  P.fill(oval(x, y, rx, ry), { clip, col: FUR.pale, col2: "#d9c8d2", grad: [x, y - ry, x, y + ry], hard: 0.8, ink: INK, inkW: 3 });
+  P.fill(oval(x, y, rx, ry), { clip, col: FUR.pale, col2: "#d9c8d2", grad: [x, y - ry, x, y + ry], hard: 0.8 });
+  // inked underneath only, so it grows out of the head and is not a disc laid on it
+  P.line(Array.from({ length: 9 }, (_, i) => [x + rx * Math.cos(0.15 + i * 0.33), y + ry * Math.sin(0.15 + i * 0.33)]), [0, 4, 0], INK, { clip });
   for (let i = 0; i < 7; i++) P.fill(oval(x - rx * 0.45 + (i % 4) * rx * 0.3 + (i > 3 ? rx * 0.15 : 0), y - 4 + (i > 3 ? 14 : 0), 2.4, 2.4, 6), { col: INK, z: 30 });
 };
 const whiskers = (P, list, t) => list.forEach(([a, b, c], i) => { const w = 3 * Math.sin(t * 3 + i); P.line([a, [b[0], b[1] + w], [c[0], c[1] + 2 * w]], [3, 2.4, 0], i % 2 ? "#fff6ea" : INK); });
@@ -159,14 +162,14 @@ const lift = (f, draw, P) => P.with(f, draw);
 // three quarters: the far eye narrow at the edge, the muzzle pushed out past the cheek
 function quarter(P, o, face) {
   const { glow = 1, t = 0, small } = o, open = o.open ?? face.open, tl = face.tilt;
-  const Q = [[630, 96], [712, 104], [768, 142], [790, 198], [788, 240], [806, 262], [842, 288], [840, 324], [806, 350], [752, 374], [690, 396], [606, 390], [536, 362], [498, 302], [494, 222], [514, 156], [560, 112]];
+  const Q = [[630, 96], [712, 104], [768, 142], [790, 198], [788, 240], [804, 268], [830, 292], [828, 322], [804, 348], [752, 374], [690, 396], [606, 390], [536, 362], [498, 302], [494, 222], [514, 156], [560, 112]];
   lift((x, y) => [x - 34, y], () => crestBack(P), P);
   skin(P, Q, o);
   P.fill([[470, 140], [566, 140], [540, 240], [566, 320], [650, 410], [470, 410]], { clip: Q, col: FUR.dark, a1: 0.8, soft: 2 });
   P.fill(oval(700, 290, 110, 74), { clip: Q, col: FUR.light, soft: 22 });
   lift((x, y) => [x + 22, y], () => shaved(P, small, [SIDES[0]]), P);
-  pad(P, 812, 304, 32, 32, Q);
-  pad(P, 752, 314, 56, 39);
+  pad(P, 796, 304, 30, 30, Q);
+  pad(P, 764, 314, 56, 39, Q);
   if (o.expression === "shout") lift((x, y) => [792 + (x - 640) * 0.6, 328 + (y - 296) * 0.7], () => maw(P, 0.7), P);
   else { P.line([[802, 290], [798, 310], [776, 326], [750, 328]], [3, 5, 4, 0], INK); P.line([[798, 310], [814, 322], [830, 318]], [4, 3, 0], INK); }
   nose(P, [[776, 262], [798, 252], [828, 260], [826, 276], [806, 290], [784, 278]], [[786, 262], [800, 258], [814, 262]]);
@@ -202,7 +205,7 @@ function side(P, o, face) {
   P.fill(C, { col: HAIR.mid, col2: HAIR.deep, grad: [700, 20, 540, 180], hard: 0.6, jag: 22, ink: INK, inkW: 6, rim, rimW: 9, rimDir: [0.4, -0.9], tex: 0.3 });
   P.fill([[476, 2, 1], [522, -28, 1], [822, -50, 1], [814, -18, 1], [520, 4, 1]], { col: HAIR.lit, ink: INK, inkW: 4 });
   for (let i = 0; i < 6; i++) { const x = 500 + i * 56 + 10 * hash(i); P.line([[x + 4, 150 - i * 5], [x + 12, 70], [x + 36, -4 - i * 4]], [0, 9, 0], i % 2 ? HAIR.lit : HAIR.deep, { clip: C }); }
-  P.fill([...[[486, 46], [530, 62], [552, 40], [596, 72], [626, 34], [668, 56], [700, 22], [744, 44], [790, 4]].map(([x, y]) => [x, y, 1]), [786, 18, 1], [744, 62, 1], [700, 42, 1], [668, 78, 1], [626, 54, 1], [596, 94, 1], [552, 60, 1], [530, 84, 1], [488, 68, 1]], { clip: C, col: HAIR.hi });
+  for (let i = 0; i < 6; i++) { const x = 496 + i * 52 + 8 * hash(i + 2), y = 44 - i * 6; P.line([[x + 4, y + 52], [x + 10, y + 22], [x + 20, y - 4]], [0, 10, 0], HAIR.hi, { clip: C }); P.line([[x + 1, y + 84], [x + 3, y + 66]], [0, 7, 0], HAIR.hi, { clip: C }); }
   for (let i = 0; i < (small ? 0 : 90); i++) { const x = 516 + 130 * hash(i + 7), y = 170 + 90 * hash(i + 201); P.line([[x, y], [x - 2, y + 5]], [2.6, 0], i % 4 ? "#1c1350" : "#9d92e0", { clip: Q }); }
 }
 // for a small figure: the same drawing with its ink pressed harder and the dots left out

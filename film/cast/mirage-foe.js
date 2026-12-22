@@ -93,9 +93,9 @@ const seg = ([ax, ay], [bx, by], wa, wb) => {
   return [at(ax, ay, -wa * 0.8, 0), at(ax, ay, -wa * 0.4, wa * 0.85), at(ax, ay, wa * 0.3, wa), at(bx, by, 0, wb), at(bx, by, wb * 0.55, 0), at(bx, by, 0, -wb), at(ax, ay, wa * 0.3, -wa), at(ax, ay, -wa * 0.4, -wa * 0.85)];
 };
 // the upper arm: a black sleeve from a cap on the shoulder to a torn mouth at the elbow
-function upper(P, s, e) {
+function upper(P, s, e, o) {
   const q = seg(s, e, 50, 31);
-  cloth(P, q, { rimW: 9 });
+  cloth(P, q, { rimW: 9, ...o });
   P.line([[(s[0] + e[0]) / 2 - 14, (s[1] + e[1]) / 2 - 8], [(s[0] + e[0]) / 2 + 2, (s[1] + e[1]) / 2 + 6], [e[0], e[1]]], [0, 5, 0], CLOTH.deep, { clip: q });
   P.line([[s[0] - 40, s[1] - 2], [s[0], s[1] + 34], [s[0] + 40, s[1] - 2]], [0, 4.4, 0], INK);
 }
@@ -168,7 +168,8 @@ function body(P, q, o) {
 }
 export const HAND = { base: "#bdb9c2", shade: "#77737f" };
 function arms(P, q) {
-  upper(P, q.s[0], q.e[0]);
+  // the near sleeve a value lighter, so it stands off the jacket
+  upper(P, q.s[0], q.e[0], { col: "#4a4558", col2: "#2b2736" });
   blade(P, q.sword);
   for (const i of [1, 0]) forearm(P, q.e[i], q.w[i]);
   const hand = (p, k, a, m) => fanHand(P, { x: p[0], y: p[1], k, a, flip: m, skin: HAND });

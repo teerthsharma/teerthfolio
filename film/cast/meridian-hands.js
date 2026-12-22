@@ -105,8 +105,9 @@ const BONES = {
 // a pose is only the bend: each bone's angle in degrees from straight up, negative toward the thumb
 const POSE = {
   open: { thumb: [-62, -42, -28], index: [-16, -12, -8], middle: [-1, 0, 2], ring: [13, 14, 16], pinky: [28, 31, 34] },
-  flick: { thumb: [-46, -24, -4], index: [-20, -14, -8], middle: [-20, -62, -128], ring: [20, 30, 46], pinky: [36, 48, 68] },
+  flick: { thumb: [-40, -16, 6], index: [-20, -14, -8], middle: [-24, -74, -156], ring: [20, 30, 46], pinky: [36, 48, 68] },
   flicked: { thumb: [-72, -58, -44], index: [-24, -20, -16], middle: [-6, -3, 0], ring: [18, 26, 38], pinky: [36, 50, 66] },
+  relaxed: { thumb: [-38, -22, -8], index: [-14, 6, 40], middle: [-2, 24, 62], ring: [10, 36, 78], pinky: [22, 48, 92] },
   pinch: { thumb: [-52, -28, -2], index: [-22, -55, -108], middle: [1, 8, 18], ring: [17, 27, 40], pinky: [33, 46, 62] },
 };
 const digit = (name, angles) => angles.reduce((p, a, i) => { const [x, y] = p[i], L = BONES[name].len[i], r = (a * Math.PI) / 180; return [...p, [x + L * Math.sin(r), y - L * Math.cos(r)]]; }, [BONES[name].root]);
@@ -149,7 +150,8 @@ export function hand(P, o = {}) {
     const at = (k) => digit(k, pose === "flick" ? POSE.flick[k].map((a, i) => mix(a, POSE.flicked[k][i], flick) - (k === "middle" ? load * i * 7 : 0)) : POSE[pose][k]);
     // seen from behind, the thumb is on the far side of the hand
     if (back) finger(Q, at("thumb"), BONES.thumb.w, g);
-    for (const k of ["pinky", "ring", "middle", "index"]) finger(Q, at(k), BONES[k].w, g);
+    // the finger that flicks lies over its neighbour, or the ring it makes with the thumb is lost
+    for (const k of pose === "flick" ? ["pinky", "ring", "index", "middle"] : ["pinky", "ring", "middle", "index"]) finger(Q, at(k), BONES[k].w, g);
     Q.fill(PALM, { col: g.base, ink: INK, inkW: 3.2, shade: g.shade, shadeW: 24, light: [-0.7, -0.7], rim: g.r, rimW: 4, rimDir: [0.9, -0.2] });
     if (back) for (const k of ["index", "middle", "ring", "pinky"]) { const [x, y] = BONES[k].root; Q.line([[x - 9, y + 2], [x, y - 5], [x + 9, y + 2]], [0, 3.4, 0], g.deep); }
     else finger(Q, at("thumb"), BONES.thumb.w, g);

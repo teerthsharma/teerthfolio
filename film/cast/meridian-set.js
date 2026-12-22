@@ -2,8 +2,8 @@
 // and the view of him the front-on rig cannot give: from behind.
 import { hash, outCubic } from "../fx.js";
 import { mix } from "../painter.js";
-import { INK, SILVER, chain, hand } from "./meridian-hands.js";
-import { GREEN, RIM, neck, sleeve, wings } from "./meridian-coat.js";
+import { INK, SILVER, chain, hand, tube } from "./meridian-hands.js";
+import { GREEN, RIM, collar, neck, sleeve } from "./meridian-coat.js";
 import { both, flip } from "./seal-head.js";
 import { HAIR } from "./meridian.js";
 
@@ -14,10 +14,6 @@ float falls(vec2 p, float cr, float k) {
   float d = max(p.y - cr, 0.), warp = 6. * fbm(vec2(p.x * .03, d * .012 - uT * .8));
   float fall = fbm(vec2((p.x + warp * 3.) * .06, d * .0055 - uT * 2.6 - sqrt(d) * .05));
   return mix(fall, fbm(vec2((p.x + warp * 5.) * .22, d * .014 - uT * 5.5)), k);
-}
-float masonry(vec2 q) {
-  float row = floor(q.y / 30.);
-  return max(step(abs(fract(q.y / 30.) - .5), .06), step(abs(fract(q.x / 64. + .5 * mod(row, 2.)) - .5), .022));
 }
 void main() {
   vec2 s = sheet(), p = s - vec2(640, 360);
@@ -74,26 +70,41 @@ void main() {
     c = mix(vec3(.8, .91, .84), vec3(.008, .12, .085), smoothstep(.02, .6, l));
     c = mix(c, vec3(.55, .76, .66), .5 * smoothstep(.45, .75, fbm(p * .004)) * step(p.y, cr));
   }
-  // stopped, the same falls stand as blown glass: the wall seen shifted through them, a thin dark contour, long glints
-  if (stop > 0. && p.y > cr) {
-    float u = fract(p.x / 236. + .5) - .5, d = p.y - cr, au = abs(u);
-    float foam = fbm9(p * vec2(.011, .022) + vec2(uT * .7, -uT * .4));
-    float water = (1. - step(.37, au)) * (1. - smoothstep(150., 250., d + 90. * (foam - .5)));
-    vec2 off = vec2(16. + 30. * sin(u * 8.), -15. + 9. * sin(d * .05));
-    vec3 bent = mix(vec3(.62, .83, .73), vec3(.19, .44, .34), masonry(p + off));
-    vec3 glass = mix(bent, vec3(.13, .55, .41), .42 + .34 * smoothstep(.16, .37, au));
-    float s0 = step(.56, falls(p, cr, .25));
-    glass = mix(glass, vec3(.72, .93, .83), s0 * .75);
-    float e = max(abs(s0 - step(.56, falls(p + vec2(2.2, 0.), cr, .25))), abs(s0 - step(.56, falls(p + vec2(0., 2.2), cr, .25))));
-    glass = mix(glass, vec3(.02, .2, .14), e * .9);
-    float x = u * 236. + 5. * sin(d * .021 + floor(p.x / 236. + .5) * 2.);
-    float glint = max(smoothstep(5.5, 4., abs(x + 58.)) * step(10., d), smoothstep(2.2, 1., abs(x + 45.)) * step(30., d) * step(d, 190.));
-    glint = max(glint, smoothstep(2.6, 1.4, abs(x - 52.)) * step(22., d));
-    glass = mix(glass, vec3(.02, .22, .16), smoothstep(3., 1.6, abs(x + 66.)));
-    glass = mix(glass, vec3(.98, 1., .99), glint);
-    glass = mix(glass, vec3(.95, 1., .97), smoothstep(10., 5., d));
-    glass = mix(glass, vec3(.01, .13, .09), smoothstep(.352, .362, au));
-    c = mix(c, glass, water);
+  // stopped, each fall stands as blown glass: one sheet from crest to foot, the wall's courses bent through it
+  if (stop > 0. && p.y > cr - 14.) {
+    float bay = floor(p.x / 236. + .5), d = p.y - cr, u = fract(p.x / 236. + .5) - .5;
+    float h1 = hash(vec2(bay, 7.)), h2 = hash(vec2(bay, 19.));
+    if (abs(u) < .37 && d > 0.) {
+      vec3 wall = mix(vec3(.74, .86, .79), vec3(.45, .63, .55), smoothstep(40., 250., d));
+      c = mix(wall, vec3(.24, .45, .37), step(abs(fract(d / 34.) - .5), .045));
+      c = mix(c, vec3(.2, .44, .35), step(226. + 5. * sin(p.x * .05), d));
+      c = mix(c, vec3(.9, .98, .94), step(abs(d - 244. - 12. * h1), 2.) * step(.55, noise(vec2(p.x * .03, bay))));
+    }
+    float x = p.x - bay * 236. - 18. * (h1 - .5) - 6. * sin(d * .017 + h2 * 6.);
+    float w = 44. + 30. * h2 + 24. * smoothstep(0., 220., d) + 13. * (fbm(vec2(d * .03, bay * 3. + step(0., x) * 11.)) - .5) + 9. * smoothstep(12., 0., d);
+    float top = -12. * (1. - x * x / (w * w)), foot = 192. + 34. * h1 + 16. * abs(sin(x * .07 + h2 * 5.));
+    float e = max(max(abs(x) - w, d - foot), top - d);
+    if (e < 0.) {
+      float a = x / w, course = step(abs(fract((d + 15. + 13. * cos(a * 1.7)) / 34.) - .5), .05);
+      vec3 g = mix(vec3(.4, .72, .58), vec3(.14, .5, .37), smoothstep(.2, .62, abs(a)));
+      g = mix(g, vec3(.04, .3, .21), smoothstep(.66, .72, abs(a + .06)));
+      g = mix(g, vec3(.07, .34, .25), course * .42);
+      float s = x + 3. * sin(d * .03 + h1 * 9.);
+      float glint = smoothstep(6., 4.5, abs(s + w * .58)) * step(12., d) * step(d, foot - 24.);
+      glint = max(glint, smoothstep(2.4, 1.2, abs(s + w * .38)) * step(30., d) * step(d, 100. + 70. * h2));
+      glint = max(glint, smoothstep(2.4, 1.2, abs(s - w * .66)) * step(20., d) * step(d, foot - 40.));
+      g = mix(g, vec3(.98, 1., .99), glint);
+      g = mix(g, vec3(.95, 1., .97), step(d, top + 9.));
+      g = mix(g, vec3(.03, .22, .15), step(abs(d - top - 11.), 1.6));
+      c = mix(g, vec3(.01, .14, .1), smoothstep(-4.5, -3., e));
+    }
+    // the splash at its foot, caught as a ring of round heads
+    for (int i = -2; i <= 2; i++) {
+      float f = float(i), j = hash(vec2(bay + f * 7., 3.)), r = 8. + 11. * j;
+      vec2 q = p - vec2(bay * 236. + f * 36. + 10. * j, cr + foot - 2. - 10. * hash(vec2(f, bay)));
+      float l = length(q * vec2(1., 1.15)) - r;
+      if (l < 0.) c = l > -3.2 ? vec3(.01, .16, .11) : mix(vec3(.96, 1., .98), vec3(.42, .7, .57), step(4., dot(q, vec2(.5, .86))));
+    }
   }
 
   if (uK > 0. && uK < 1500.) {
@@ -140,22 +151,28 @@ const hang = (a, b, sag, u, q = 0) => [mix(a[0], b[0], u), mix(a[1], b[1], u) + 
 const span = (a, b, sag, u0, u1, q) => Array.from({ length: 17 }, (_, i) => hang(a, b, sag, mix(u0, u1, i / 16), q));
 
 // twisted steel: a dark sheath, the strand, the lay of the wire across it
-export function rope(P, pts, w, neg) {
-  const T = tones(neg);
+const SPARE = { cable: "#d8142a", gloss: "#ff9a86", dark: "#6d0414" };
+export function rope(P, pts, w, neg, red) {
+  const T = red ? SPARE : tones(neg);
   P.line(pts, [w * 1.9, w * 1.9], INK, { wob: 0.2 });
   P.line(pts, [w, w], T.cable, { wob: 0.2 });
+  if (red) P.line(pts.map(([x, y]) => [x + w * 0.1, y + w * 0.3]), [w * 0.42, w * 0.42], T.dark, { wob: 0.2 });
   for (let i = 0; i < pts.length - 1; i++) for (const u of [0.25, 0.75]) {
     const x = mix(pts[i][0], pts[i + 1][0], u), y = mix(pts[i][1], pts[i + 1][1], u);
-    P.line([[x - w * 0.5, y + w * 0.45], [x + w * 0.5, y - w * 0.45]], [w * 0.22, w * 0.22], INK, { wob: 0 });
+    P.line([[x - w * 0.5, y + w * 0.45], [x + w * 0.5, y - w * 0.45]], [w * 0.22, w * 0.22], red ? "#3a020b" : INK, { wob: 0 });
   }
   P.line(pts.map(([x, y]) => [x, y - w * 0.28]), [0, w * 0.22, 0], T.gloss, { wob: 0.2 });
+}
+// the strands sprung apart where it broke
+export function fray(P, end, ang, w, col, seed = 0) {
+  for (let i = -3; i <= 3; i++) { const h = ang + i * 0.3, L = w * (2.2 + 1.6 * hash(i + seed)); P.line([end, [end[0] + Math.cos(h) * L * 0.6, end[1] + Math.sin(h) * L * 0.6], [end[0] + Math.cos(h + i * 0.2) * L, end[1] + Math.sin(h + i * 0.2) * L]], [w * 0.34, w * 0.22, 0], col, { ink: INK, wob: 0.2 }); }
 }
 
 // three cables carry the chain tower to tower; the fourth joins the first to the third, which the chain already does.
 // mark: the spare's red warning. bow: px it is pushed aside at `at`. cut: seconds since it snapped (negative: whole).
 // lit: how brightly each of the three is counted. fall: seconds since time ran again. twang: the others ringing.
 export function cables(P, o) {
-  const { heads, w = 8, neg, cut = -1, at = 0.56, fall = 0, twang = 0, sag = [46, 56, 46, 250], only, mark = 0, bow = 0, lit = [] } = o;
+  const { heads, w = 8, neg, cut = -1, at = 0.56, fall = 0, twang = 0, sag = [46, 56, 46, 250], only, mark = 0, bow = 0, bowX = 0, lit = [] } = o;
   const [a, b, c, d] = heads, q = twang ? Math.sin(twang * 70) * 16 * Math.exp(-twang * 4) : 0;
   [[a, b, sag[0]], [b, c, sag[1]], [c, d, sag[2]]].forEach(([p0, p1, s], i) => {
     const pts = span(p0, p1, s, 0, 1, q), k = lit[i] ?? 0;
@@ -165,16 +182,15 @@ export function cables(P, o) {
     for (const x of [p0, p1]) P.fill(ring(x[0], x[1], w * (1.15 + 0.8 * k)), { col: tones(neg).steel, ink: INK, inkW: 2.6, rim: tones(neg).rim, rimW: 3 });
   });
   if (only === "three") return;
-  const push = (pts) => pts.map(([x, y], i) => { const u = i / (pts.length - 1), k = u < at ? u / at : (1 - u) / (1 - at); return [x, y - bow * k ** 1.4]; });
+  const push = (pts) => pts.map(([x, y], i) => { const u = i / (pts.length - 1), k = u < at ? u / at : (1 - u) / (1 - at); return [x + bowX * k ** 1.4, y - bow * k ** 1.4]; });
   if (cut < 0) {
     const pts = push(span(a, c, sag[3], 0, 1, 0));
     if (mark > 0) P.line(pts, [w * 7, w * 7], [1.5, 0.12, 0.2], { a1: 0.6 * mark, soft: w * 3, wob: 0 });
-    rope(P, pts, w, neg);
-    if (mark > 0) P.line(pts, [w * 1.05, w * 1.05], "#e01a30", { a1: Math.min(1, mark), wob: 0 });
+    rope(P, pts, w, neg, mark > 0.3);
     return;
   }
   const k = outCubic(cut / 0.3), drop = fall * fall * 620, m = hang(a, c, sag[3], at);
-  m[1] -= bow;
+  m[0] += bowX; m[1] -= bow;
   for (const [root, u0, dir] of [[a, 0, -1], [c, 1, 1]]) {
     const rest = [root[0] - dir * 50, root[1] + (dir < 0 ? 330 : 270)];
     const end = [mix(m[0], rest[0], k) + dir * 120 * Math.sin(k * 3.14), mix(m[1], rest[1], k) - 170 * Math.sin(k * 3.14) + drop];
@@ -183,11 +199,9 @@ export function cables(P, o) {
     const pts = Array.from({ length: 17 }, (_, i) => { const u = i / 16, v = 1 - u; return [v * v * root[0] + 2 * u * v * q1[0] + u * u * end[0], v * v * (root[1] + drop * 0.7) + 2 * u * v * q1[1] + u * u * end[1]]; });
     // the smear of the whip
     if (cut < 0.22) for (const [dy, o2] of [[60, 0.55], [130, 0.3]]) P.line([m, [(m[0] + end[0]) / 2 + dir * 40, (m[1] + end[1]) / 2 - dy], end], [0, w * 2.4, 0], "#e01a30", { a1: o2 * (1 - cut / 0.22), wob: 0 });
-    rope(P, pts, w, neg);
-    if (mark > 0) P.line(pts, [w * 1.05, w * 1.05], "#e01a30", { a1: mark, wob: 0 });
-    // the frayed end
-    const [px, py] = pts[15], ang = Math.atan2(end[1] - py, end[0] - px);
-    for (let i = -3; i <= 3; i++) { const h = ang + i * 0.3, L = w * (2.2 + 1.6 * hash(i + u0 * 9)); P.line([end, [end[0] + Math.cos(h) * L * 0.6, end[1] + Math.sin(h) * L * 0.6], [end[0] + Math.cos(h + i * 0.2) * L, end[1] + Math.sin(h + i * 0.2) * L]], [w * 0.3, w * 0.2, 0], tones(neg).cable, { ink: INK, wob: 0.2 }); }
+    rope(P, pts, w, neg, mark > 0);
+    const [px, py] = pts[15];
+    fray(P, end, Math.atan2(end[1] - py, end[0] - px), w, mark > 0 ? "#d8142a" : tones(neg).cable, u0 * 9);
   }
 }
 
@@ -257,86 +271,77 @@ export function drops(P, o) {
     } else bead(P, x, y, R * (0.62 + 0.45 * k), R * (0.8 + 0.5 * hash(i + seed + 5)), a, ng, kind, i + seed);
   }
 }
-// the lip of each fall, caught as it poured: ribbons still joined to the crest, tapering to a point, a drop or two let go
-export function lips(P, cr, neg, grow = 1) {
-  if (grow <= 0.02) return;
-  for (let bay = 0; bay <= 5; bay++) for (let j = 0; j < 3; j++) {
-    const h = hash(bay * 7 + j), h2 = hash(bay * 13 + j + 40), x = 236 * bay - 54 + j * 55 + 26 * (h - 0.5), ng = typeof neg === "function" ? neg(x, cr + 60) : neg;
-    const W = (13 + 30 * h2 * h2) * grow, L = (36 + 150 * h * h) * grow, s = (hash(bay + j * 5) - 0.5) * 22 * grow;
-    const q = [[x - W * 1.15, cr - 3, 1], [x + W * 1.15, cr - 3, 1], [x + W * 0.45, cr + L * 0.24], [x + s + W * 0.2, cr + L * 0.66], [x + s * 0.4, cr + L, 1], [x + s - W * 0.24, cr + L * 0.66], [x - W * 0.46, cr + L * 0.24]];
-    P.fill(q, { col: ng ? "#54ab8a" : "#8fdcbc", col2: ng ? "#cdeadc" : "#e8fff6", grad: [x + W, cr + L * 0.5, x - W * 0.6, cr + L * 0.2], hard: 0.7, ink: ng ? "#04261b" : "#04201a", inkW: 2.6, wob: 0.6 });
-    P.line([[x - W * 0.55, cr + 2], [x - W * 0.18, cr + L * 0.26], [x + s - 1, cr + L * 0.7]], [0, 2 + W * 0.16, 0], "#ffffff", { clip: q, wob: 0 });
-    P.line([[x + W * 0.4, cr + 4], [x + W * 0.16, cr + L * 0.3], [x + s + 2, cr + L * 0.62]], [0, 2.4, 0], ng ? "#0d4f39" : "#2f8266", { clip: q, wob: 0 });
-    let v = cr + L + 14 + 20 * h2;
-    for (let i = 0; i < (bay + j) % 3; i++) { const r = (3 + 8 * hash(bay * 3 + j + i * 7)) * grow; bead(P, x + s * 0.3 + (i ? 7 : -2), v, r * 0.8, r * 1.15, 0.1 * (h - 0.5), ng, i ? 0 : 1); v += r * 2 + 12 + 30 * h; }
-  }
-}
-
 // ---- him from behind and a little to one side (bust space), going to the right: one outline for skull, brow, cheek,
 // muzzle and chin; the hair follows the skull down into locks at the nape
-const REAR = [[636, 96], [582, 106], [538, 138], [512, 184], [504, 238], [510, 296], [528, 344], [548, 384], [556, 432], [692, 436], [708, 396], [748, 384], [786, 370], [820, 352], [848, 338], [862, 316], C(858, 294), [834, 280], [806, 270], [788, 252], [780, 230], [786, 208], [776, 164], [744, 124], [694, 100]];
-const LOCKS = [[762, 134], [736, 104], [692, 86], [632, 80], [574, 94], [530, 128], [504, 180], [496, 240], [500, 300], [512, 346], C(524, 372), [530, 362], C(540, 408), [548, 372], C(572, 406), [570, 364], C(594, 376), [584, 340], [588, 300], [606, 264], C(626, 272), [626, 232], [658, 196], C(668, 214), [686, 166], [718, 140]];
+const REAR = [[636, 96], [582, 106], [538, 138], [512, 184], [504, 238], [510, 296], [528, 344], [548, 384], [556, 432], [692, 436], [702, 392], [736, 372], [760, 350], [780, 338], [804, 324], [810, 300], [794, 280], [780, 266], [784, 236], [778, 200], [780, 172], [748, 126], [694, 100]];
+const LOCKS = [[776, 170], [748, 118], [694, 90], [632, 80], [574, 92], [530, 126], [504, 180], [496, 240], [500, 300], [514, 348], [536, 382], C(560, 424), [562, 392], [580, 378], C(602, 404), [602, 368], [624, 352], C(656, 372), [650, 336], [670, 314], C(698, 324), [682, 290], [676, 244], [696, 216], [726, 208], [746, 228], C(756, 270), [756, 218], [772, 200]];
 export function back(P, o = {}) {
-  const { t = 0 } = o, sw = 5 * Math.sin(t * 5.2 - 1);
-  wings(P, { t, rim: RIM, part: "up", wind: 1.6 });
-  const coat = both([[640, 372], [590, 380], [520, 410], [440, 432], [392, 470], [368, 560], [392, 700], [408, 800], [380, 930]]);
-  P.fill(coat, { col: GREEN.base, col2: GREEN.deep, grad: [480, 420, 800, 760], hard: 0.6, ink: INK, inkW: 6, tex: 0.3, rim: RIM, rimW: 14, rimDir: [0.85, -0.5] });
-  P.fill(coat, { col: GREEN.base, a1: 0, rim: GREEN.hi, rimW: 9, rimDir: [-0.85, -0.4] });
-  P.line([[652, 440], [660 + sw, 600], [652, 700]], [3, 7, 4], INK);
-  for (const m of [(p) => p, flip]) {
-    P.line(m([[470, 448], [520, 560], [532, 690], [520, 930]]), [0, 6, 4, 2], INK, { clip: coat });
-    P.line(m([[482, 448], [532, 560], [544, 690], [532, 930]]), [0, 3, 2, 0], GREEN.lit, { clip: coat });
-    P.fill(m([C(548, 690), C(600, 684), [598, 706], [550, 712]]), { col: GREEN.satin, ink: INK, inkW: 3 });
-    P.fill(m([C(560, 698), [568, 690], [576, 698], [568, 706]]), { col: SILVER.lit, ink: INK, inkW: 2.4 });
+  const { t = 0 } = o, s = Math.sin(t * 5.2), sw = 5 * Math.sin(t * 5.2 - 1);
+  // the legs from behind: one heel planted, the other lifting to show its sole
+  for (const side of [-1, 1]) {
+    const up = Math.max(0, side * s), hip = [640 + side * 62, 800], knee = [640 + side * (78 - 14 * up), 1050 - 26 * up], ankle = [640 + side * (86 - 16 * up), 1250 - 110 * up];
+    if (up < 0.3) P.fill(ring(ankle[0], 1296, 92, 20), { col: "#052016", a1: 0.55, wob: 0 });
+    const q = tube([hip, knee, ankle], [118, 78, 54], 0);
+    P.fill(q, { col: "#0d231c", ink: INK, inkW: 6, shade: "#040c09", shadeW: 28, tex: 0.25, rim: RIM, rimW: 9, rimDir: [0.95, -0.2] });
+    P.line([[hip[0], 850], knee, [ankle[0], ankle[1] - 20]], [0, 7, 4], GREEN.lit, { clip: q });
+    const [ax, ay] = ankle;
+    P.fill([[ax - 30, ay - 6], [ax + 30, ay - 6], [ax + 36, ay + 30], [ax, ay + 44], [ax - 36, ay + 30]], { col: SILVER.lit, col2: SILVER.mid, grad: [ax - 20, ay, ax + 30, ay + 20], hard: 0.9, ink: INK, inkW: 4.4 });
+    P.fill(ring(ax, ay + 42 + 10 * up, 34, 13 + 24 * up), { col: up > 0.3 ? SILVER.dark : "#06100d", ink: INK, inkW: 5 });
   }
-  wings(P, { t, rim: RIM, part: "low", wind: 1.6 });
-  P.with((x, y) => [x + 640 - 624, y > 370 ? 370 + (y - 370) * 0.6 : y, 1], () => neck(P));
-  const whisk = (x, y, ex, ey) => { const q = [[x, y], [(x + ex) / 2, (y + ey) / 2 - 10], [ex, ey + sw]]; P.line(q, [7, 4.5, 0], INK); P.line(q, [3.2, 2.2, 0], "#eef6f0"); };
-  // the head turns a little with each step, about the nape
-  const a = 0.035 * Math.sin(t * 5.2), ca = Math.cos(a), sa = Math.sin(a);
-  P.with((x, y) => [600 + (x - 600) * ca - (y - 390) * sa, 390 + (x - 600) * sa + (y - 390) * ca, 1], () => {
-    // shadow side of the fur, then the one lit plane toward the moon
-    P.fill(REAR, { col: "#5a5862", ink: INK, inkW: 5.6, rim: RIM, rimW: 11, rimDir: [0.85, -0.45] });
-    P.fill([[700, 80], [760, 140], [762, 214], [724, 262], [716, 316], [744, 356], [800, 362], [900, 330], [900, 80]], { clip: REAR, col: "#8d8a93" });
-    const PAD = [[790, 288], [824, 276], [856, 292], [860, 316], [838, 336], [804, 344], [780, 328], [774, 304]];
-    P.fill(PAD, { clip: REAR, col: "#dedad6", ink: INK, inkW: 3 });
-    P.fill([[834, 272], [854, 272], [868, 284], [860, 298], [842, 294]], { col: "#1c2425", ink: INK, inkW: 3.4, rim: "#a9adbb", rimW: 4 });
-    P.line([[854, 318], [828, 332], [800, 328], [788, 316]], [2, 4.6, 3, 0], INK);
-    for (const [x, y] of [[808, 298], [820, 308], [804, 314], [834, 312]]) P.fill(ring(x, y, 2.4), { col: INK });
-    whisk(818, 306, 908, 288); whisk(814, 316, 900, 338); whisk(804, 322, 866, 374);
-    // the cheek's own mass, the lid of the far eye and its brow
-    P.line([[762, 248], [738, 286], [738, 326], [766, 358]], [0, 4.4, 3.4, 0], INK);
-    P.line([[742, 228], [760, 240], [782, 228]], [1.4, 9, 1], INK);
-    for (const [x, y] of [[750, 236], [762, 240], [774, 237]]) P.line([[x, y], [x - 3, y + 10]], [3, 0], INK);
-    P.line([[734, 200], [756, 188], [782, 196]], [1, 11, 2], HAIR.dark);
-    P.fill(LOCKS, { col: HAIR.base, col2: HAIR.dark, grad: [640, 170, 560, 300], hard: 1, ink: INK, inkW: 5, rim: RIM, rimW: 11, rimDir: [0.85, -0.45] });
-    for (const [i, q] of [
-      [[752, 130], [690, 94], [590, 100], [522, 180], [512, 280], [534, 376]], [[730, 136], [680, 112], [604, 118], [542, 190], [530, 280], [566, 390]],
-      [[712, 144], [660, 130], [600, 148], [560, 214], [550, 290], [574, 370]], [[686, 164], [640, 156], [592, 190], [570, 250], [566, 320], [588, 368]],
-      [[640, 186], [606, 210], [586, 260], [580, 310]], [[752, 124], [680, 86], [596, 88], [524, 144], [502, 232], [506, 300]],
-    ].entries()) {
-      P.line(q, [0, 8, 6, 4, 0], HAIR.deep, { clip: LOCKS });
-      if (i < 5) P.line(q.map(([x, y]) => [x + 8, y + 9]), [0, 3.4, 2.4, 0], HAIR.lit, { clip: LOCKS });
+  // the shoulders roll with the step
+  const roll = 0.035 * s, cr = Math.cos(roll), sr = Math.sin(roll);
+  P.with((x, y) => [640 + (x - 640) * cr - (y - 700) * sr, 700 + (x - 640) * sr + (y - 700) * cr, 1], () => {
+    const coat = both([[640, 372], [590, 380], [520, 410], [440, 432], [392, 470], [386, 560], [446, 700], [466, 800]]);
+    // two tails swing a beat behind the hips
+    for (const side of [-1, 1]) {
+      const lag = 46 * Math.sin(t * 5.2 - 1.3), q = [[640 + side * 4, 700], [640 + side * 172, 760, 1], [640 + side * 204 + lag, 940], [640 + side * 232 + lag * 1.6, 1090, 1], [640 + side * 118 + lag * 1.4, 1040], [640 + side * 40 + lag, 1060, 1], [640 + side * 14, 860]];
+      P.fill(q, { col: GREEN.base, col2: GREEN.dark, grad: [640, 760, 640 + side * 200, 1040], hard: 0.6, jag: 20, ink: INK, inkW: 6, tex: 0.3, rim: RIM, rimW: 12, rimDir: [side * 0.9, -0.3] });
+      P.line([[640 + side * 70, 780], [640 + side * 96 + lag, 920], [640 + side * 140 + lag * 1.4, 1030]], [3, 9, 0], GREEN.deep, { clip: q });
     }
-    P.line([[718, 110], [646, 96], [580, 118], [534, 176]], [0, 16, 12, 0], HAIR.hi, { clip: LOCKS });
-    // the ear: a seal's, a small hole with no flap, clear of the hair
-    P.fill(ring(648, 290, 10, 15), { col: "#14131a", ink: INK, inkW: 3 });
-    P.line([[662, 272], [668, 292], [658, 310]], [0, 4.4, 0], "#dedad6");
+    P.fill(coat, { col: GREEN.base, col2: GREEN.deep, grad: [480, 420, 800, 760], hard: 0.6, ink: INK, inkW: 6, tex: 0.3, rim: RIM, rimW: 14, rimDir: [0.85, -0.5] });
+    P.fill(coat, { col: GREEN.base, a1: 0, rim: GREEN.hi, rimW: 9, rimDir: [-0.85, -0.4] });
+    P.line([[652, 440], [660 + sw, 600], [652, 700]], [3, 7, 4], INK);
+    for (const m of [(p) => p, flip]) {
+      P.line(m([[470, 448], [520, 560], [532, 690], [540, 790]]), [0, 6, 4, 2], INK, { clip: coat });
+      P.line(m([[482, 448], [532, 560], [544, 690], [552, 790]]), [0, 3, 2, 0], GREEN.lit, { clip: coat });
+      P.fill(m([C(548, 690), C(600, 684), [598, 706], [550, 712]]), { col: GREEN.satin, ink: INK, inkW: 3 });
+      P.fill(m([C(560, 698), [568, 690], [576, 698], [568, 706]]), { col: SILVER.lit, ink: INK, inkW: 2.4 });
+    }
+    collar(P, { t, rim: RIM, wind: 1.6 });
+    P.with((x, y) => [x + 640 - 624, y > 370 ? 370 + (y - 370) * 0.6 : y, 1], () => neck(P));
+    const whisk = (x, y, ex, ey) => { const q = [[x, y], [(x + ex) / 2, (y + ey) / 2 - 10], [ex, ey + sw]]; P.line(q, [7, 4.5, 0], INK); P.line(q, [3.2, 2.2, 0], "#eef6f0"); };
+    // the head turns a little with each step, about the nape
+    const a = 0.035 * s, ca = Math.cos(a), sa = Math.sin(a);
+    P.with((x, y) => [600 + (x - 600) * ca - (y - 390) * sa, 390 + (x - 600) * sa + (y - 390) * ca, 1], () => {
+      whisk(790, 306, 868, 292); whisk(788, 316, 862, 334); whisk(780, 324, 832, 368);
+      P.fill(REAR, { col: "#5a5862", ink: INK, inkW: 5.6, rim: RIM, rimW: 11, rimDir: [0.85, -0.45] });
+      P.fill([[742, 80], [760, 150], [756, 240], [724, 292], [712, 344], [736, 372], [800, 362], [900, 330], [900, 80]], { clip: REAR, col: "#8d8a93" });
+      // only the rim of the far cheek and muzzle shows past the skull
+      P.fill([[786, 288], [804, 286], [812, 304], [802, 322], [784, 326], [776, 306]], { clip: REAR, col: "#dedad6", ink: INK, inkW: 3 });
+      P.line([[764, 238], [772, 243], [780, 237]], [1, 5, 1], INK);
+      P.line([[754, 204], [768, 194], [780, 198]], [1, 9, 2], HAIR.dark);
+      P.fill(LOCKS, { col: HAIR.base, col2: HAIR.dark, grad: [640, 170, 560, 320], hard: 1, jag: 5, ink: INK, inkW: 5, rim: RIM, rimW: 11, rimDir: [0.85, -0.45] });
+      // every strand is combed from the crown down into the nape
+      [[[756, 132], [690, 92], [590, 100], [522, 180], [512, 290], [556, 416]], [[736, 138], [676, 114], [598, 128], [540, 206], [540, 310], [600, 404]], [[716, 150], [658, 138], [590, 176], [564, 260], [588, 340], [656, 376]], [[702, 168], [648, 172], [610, 224], [612, 292], [648, 328], [700, 322]], [[760, 150], [716, 154], [670, 196], [656, 262], [678, 306]], [[752, 122], [674, 86], [590, 92], [522, 146], [500, 240], [516, 340]]].forEach((q) => {
+        P.line(q, [0, 8, 7, 5, 3, 0], HAIR.deep, { clip: LOCKS });
+        P.line(q.map(([x, y]) => [x + 8, y + 10]), [0, 3.4, 2.6, 1.6, 0], HAIR.lit, { clip: LOCKS });
+      });
+      P.line([[730, 116], [654, 94], [578, 116], [530, 184]], [0, 18, 12, 0], HAIR.hi, { clip: LOCKS });
+    });
+    P.fill([C(648, 424), [584, 392], [530, 340], C(470, 276), [494, 372], [546, 434], [640, 462], [724, 436], [762, 388], C(810, 300), [742, 366], [700, 402]], { col: GREEN.satin, col2: GREEN.dark, grad: [640, 320, 640, 450], hard: 0.6, ink: INK, inkW: 5, rim: RIM, rimW: 6 });
+    P.line([[650, 428], [652, 458]], [3, 5], INK);
+    P.line([[480, 296], [530, 350], [588, 396], [648, 422], [704, 400], [748, 364], [800, 312]], [1.5, 5, 5, 4, 5, 4, 2], SILVER.lit);
   });
-
-  P.fill([C(648, 414), [584, 378], [540, 326], C(482, 270), [500, 362], [546, 422], [640, 450], [724, 424], [756, 376], C(792, 300), [736, 356], [700, 392]], { col: GREEN.satin, col2: GREEN.dark, grad: [640, 320, 640, 440], hard: 0.6, ink: INK, inkW: 5, rim: RIM, rimW: 6 });
-  P.line([[650, 418], [652, 446]], [3, 5], INK);
-  P.line([[492, 290], [540, 336], [590, 382], [648, 410], [700, 388], [736, 352], [784, 312]], [1.5, 5, 5, 4, 5, 4, 2], SILVER.lit);
 }
-// his two hands from behind: the red one, raised to the hanging water on the left; the white one with the chain, on the right
+// the arms swing against each other, the gloves loose at the ends of them; the chain trails from the white one
 export function rearArms(P, t = 0) {
-  const s = Math.sin(t * 5.2), c = Math.cos(t * 5.2);
-  sleeve(P, [[476, 442], [346 + 14 * s, 566], [332 + 30 * s, 428 - 26 * c]], [130, 108, 80], { rim: RIM });
-  hand(P, { x: 332 + 30 * s, y: 432 - 26 * c, s: 1.2, rot: -0.3 + 0.22 * s, red: true, pose: "open", back: true });
-  sleeve(P, [[808, 442], [930, 590], [906 - 24 * s, 512 + 14 * c]], [130, 108, 80], { rim: RIM });
-  const sw = 16 * Math.sin(t * 5.2 - 1.4);
-  chain(P, [[904 - 24 * s, 470], [930 + sw, 560], [850 + sw * 2, 650], [760 + sw, 640], [700, 700]], 14);
-  hand(P, { x: 906 - 24 * s, y: 516 + 14 * c, s: 1.1, rot: 0.34, mirror: -1, pose: "pinch", back: true });
+  const s = Math.sin(t * 5.2), trail = 26 * Math.sin(t * 5.2 - 1.4);
+  for (const side of [-1, 1]) {
+    const k = side * s, wrist = [640 + side * (300 + 16 * k), 774 - 62 * Math.abs(k) - 26 * k];
+    if (side > 0) chain(P, [[wrist[0], wrist[1] + 30], [wrist[0] + trail, 900], [800 + trail * 1.5, 920], [720 + trail, 860]], 16);
+    sleeve(P, [[640 + side * 200, 458], [640 + side * (290 + 10 * k), 624 - 24 * k], wrist], [132, 106, 78], { rim: RIM });
+    hand(P, { x: wrist[0], y: wrist[1], s: 1.15, rot: 3.1416 - side * (0.12 + 0.16 * k), mirror: side, red: side < 0, pose: "relaxed", back: true });
+  }
 }
 
 // the dial under his feet: twelve marks and two hands, flat on the ground
@@ -360,9 +365,10 @@ void main() {
   // uB.w: the pup is out of the plate; its box is filled from the clear floor above and below
   vec2 h = smoothstep(vec2(564., 476.), vec2(580., 490.), p) * smoothstep(vec2(738., 648.), vec2(722., 632.), p);
   c = mix(c, mix(plate(vec2(p.x, 474.)), plate(vec2(p.x, 650.)), clamp((p.y - 474.) / 176., 0., 1.)), h.x * h.y * uB.w);
-  float l = dot(c, vec3(.3, .59, .11));
-  vec3 n = mix(vec3(.004, .035, .03), vec3(.03, .17, .12), smoothstep(.5, .72, l));
-  n = mix(n, vec3(.2, .5, .37), smoothstep(.84, .86, l));
+  float l = 0.;
+  for (int i = 0; i < 12; i++) { float a = float(i) * .5236, r = mod(float(i), 2.) < 1. ? 6. : 13.; l += dot(plate(p + r * vec2(cos(a), sin(a))), vec3(.3, .59, .11)) / 12.; }
+  vec3 n = mix(vec3(.004, .035, .03), vec3(.03, .17, .12), smoothstep(.45, .78, l));
+  n = mix(n, vec3(.2, .5, .37), smoothstep(.81, .9, l));
   n *= .85 + .3 * fbm(p * .006 + vec2(uT * .3, 0.));
   vec2 d = (p - uB.xy) * vec2(1., 2.17); float r = length(d), in_ = smoothstep(uB.z + 2., uB.z - 2., r);
   vec3 k = mix(c, n, clamp(uK * (1. - in_), 0., 1.));

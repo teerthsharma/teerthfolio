@@ -2,9 +2,7 @@
 // of the attacker, and the inverted pen of the impact frames.
 import * as M from "./mirage.js";
 import { lantern, oddRoom } from "./mirage-room.js";
-import { cel } from "./mirage-cel.js";
-import { flip, sealHead } from "./seal-head.js";
-import { hash, outBack, outCubic, ramp, smooth } from "../fx.js";
+import { hash, outBack, outCubic, ramp } from "../fx.js";
 import { rgb } from "../painter.js";
 
 const INK = "#08070b";
@@ -12,36 +10,53 @@ const q = (pts) => pts.map(([x, y]) => [x, y, 1]);
 
 const ring = (x, y, rx, ry, n = 12) => Array.from({ length: n }, (_, i) => { const a = (i / n) * 6.283; return [x + rx * Math.cos(a), y + ry * Math.sin(a)]; });
 
-// the first drawing of the change: the pup itself in her ink, same head and muzzle, a collar and a tied forelock starting
-function inkPup(P) {
-  const cream = { col: "#f5f0eb", shade: "#bbb3ba", ink: INK, inkW: 3.4, wob: 0.4 };
-  for (const s of [-1, 1]) P.fill([[640 + s * 26, 654], [640 + s * 54, 668], [640 + s * 76, 694], [640 + s * 58, 690], [640 + s * 50, 700], [640 + s * 24, 684]], { ...cream, shadeW: 8 });
-  P.fill([[612, 636], [668, 636], [688, 668], [682, 694], [660, 704], [620, 704], [598, 694], [592, 668]], { ...cream, shadeW: 18, rim: "#ffffff", rimW: 6 });
-  for (const s of [-1, 1]) {
-    P.fill([[640 + s * 34, 650], [640 + s * 12, 654], [640 - s * 6, 694], [640 + s * 6, 698], [640 + s * 30, 672]], { col: "#ffffff", ink: INK, inkW: 2.4 });
-    P.line([[640 + s * 30, 652], [640 + s * 12, 672], [640 - s * 2, 696]], [3, 4.4, 2], M.VERMILION);
-  }
-  const k = 0.34, head = (x, y) => [640 + (x - 640) * k, 612 + (y - 245) * k, k];
-  P.with(head, () => {
-    sealHead(cel(P, { lit: "#f5f0eb", shade: "#bbb3ba", quiet: true }), { t: 0, pal: M.FUR, four: false, open: 0, low: 0, grin: 0, brow: -8 });
-    for (const m of [(p) => p, flip]) {
-      P.fill(m(ring(578, 200, 25, 29)), { col: "#16121f", ink: INK, inkW: 6, wob: 0.3 });
-      P.fill(m(ring(569, 188, 8, 9)), { col: "#ffffff", wob: 0 });
-      P.fill(m(ring(587, 214, 4, 4)), { col: "#ffffff", wob: 0 });
-      P.fill(m(ring(540, 262, 27, 15)), { col: M.BLUSH, a1: 0.65, soft: 7, wob: 0 });
-    }
-    // the first black hair: a forelock and a small tie with her white cord
-    P.fill([[560, 118], [600, 90], [640, 82], [690, 92], [722, 122, 1], [690, 118], [700, 158, 1], [664, 126], [656, 168, 1], [630, 122], [600, 152, 1], [598, 118], [568, 140, 1]], { col: "#0d0b12", ink: INK, inkW: 8 });
-    P.fill([[626, 92], [606, 56], [624, 28], [662, 24], [684, 50], [662, 88]], { col: "#0d0b12", ink: INK, inkW: 8 });
-    P.line([[612, 88], [644, 98], [680, 86]], [22, 24, 22], INK);
-    P.line([[612, 88], [644, 98], [680, 86]], [12, 14, 12], "#f6f4f0");
-  });
+// the pup as the plate has it: eyes closed, pink cheeks, blue flippers. The last drawing of the way back
+export function platePup(P) {
+  const line = "#2e3054", o = { ink: line, inkW: 2.6, wob: 0.3 };
+  P.fill([[570, 676], [636, 668], [716, 690], [660, 686], [600, 692]], { col: "#7fa9c9", a1: 0.55, wob: 0.3 });
+  P.fill([[614, 640], [586, 650], [560, 660], [573, 664], [606, 658], [624, 650]], { col: "#5b7fc4", ...o });
+  P.fill([[622, 640], [668, 626], [680, 640], [678, 668], [660, 676], [636, 668]], { col: "#f4f4fb", shade: "#aebbe0", shadeW: 16, ...o });
+  P.fill(ring(640, 620, 37, 36, 16), { col: "#fbf3ea", shade: "#b9c4e8", shadeW: 10, ...o });
+  P.fill([[653, 656], [664, 652], [674, 668], [677, 688], [668, 686], [655, 668]], { col: "#5b7fc4", ...o });
+  for (const [x, y] of [[622, 616], [661, 620]]) P.line([[x - 8, y - 1], [x, y + 3], [x + 8, y]], [2, 3.4, 2], line);
+  for (const [x, y] of [[615, 627], [665, 632]]) P.fill(ring(x, y, 6, 5), { col: "#f59aa6", a1: 0.8, wob: 0 });
+  P.fill(ring(642, 620, 5, 4), { col: "#1b1a2e", wob: 0 });
+  P.line([[630, 629], [636, 635], [642, 628], [648, 636], [654, 630]], [2, 3.4, 2.4, 3.4, 2], line);
 }
-// stage 0: the pup in ink; 1: standing, chubby, the head still the pup's; 2: nearly her
+// her first signs on the pup's own head: grey half-lidded eyes and straight black hair falling from the crown to y = end
+function herSigns(P, end) {
+  const skin = "#f6ead9";
+  for (const [x, y] of [[622, 616], [661, 620]]) {
+    P.fill(ring(x, y + 1, 11, 8), { col: skin, wob: 0 });
+    P.fill(ring(x, y + 2, 8, 5), { col: "#ffffff", ink: INK, inkW: 1.2, wob: 0 });
+    P.fill(ring(x, y + 2.6, 4, 4.4), { col: "#8d91a0", wob: 0 });
+    P.fill(ring(x - 1.4, y + 1.4, 1.3, 1.3), { col: "#ffffff", wob: 0 });
+    P.line([[x - 11, y + 1], [x, y - 2.6], [x + 11, y + 1]], [1.6, 4.6, 1.6], INK);
+  }
+  for (const s of [-1, 1]) {
+    const X = (d) => 640 + s * d, mid = (586 + end) / 2;
+    const q = [[X(0), 584], [X(-4 * s), 590], [X(17), 598], [X(27), 614], [X(31), mid], [X(27), end - 8, 1], [X(34), end - 18], [X(39), end, 1], [X(46), end - 14], [X(51), end - 4, 1], [X(52), mid], [X(44), 610], [X(34), 590], [X(18), 581]];
+    P.fill(q, { col: "#0d0b12", ink: INK, inkW: 2.6, rim: "#cfd0dc", rimW: 2.6, rimDir: [s, -0.4], wob: 0.3 });
+    P.line([[X(12), 588], [X(38), 616], [X(42), mid], [X(40), end - 14]], [0, 2, 1.6, 0], "#4a4658", { clip: q });
+  }
+  P.line([[628, 586], [640, 582], [652, 586]], [3, 5, 3], "#f6f4f0");
+}
+// the robe begins: white over the pup's body, crossed, with the one vermilion edge
+function firstRobe(P) {
+  const o = { col: "#f4f2ee", ink: INK, inkW: 2.8, shade: "#a3a1ae", shadeW: 12, wob: 0.3 };
+  P.fill([[616, 648], [664, 648], [682, 674], [696, 704, 1], [640, 696], [586, 704, 1], [600, 672]], o);
+  P.line([[616, 649], [634, 668], [652, 692]], [3, 5, 2.4], M.VERMILION);
+  P.line([[664, 649], [652, 662], [641, 674]], [3, 5, 2.4], M.VERMILION);
+}
+// stage 0: her signs on the pup; 1: longer hair and the robe; 2 and 3: standing, the body and robe stretching; 4: nearly her
 export function change(P, t, stage) {
-  if (stage === 0) return inkPup(P);
-  const q = { t, x: 637, wind: 0.4, stream: 0, shut: 1, lift: 0 };
-  M.figure(P, stage === 1 ? { ...q, y: 696, h: 350, headK: 0.92, squat: 0.56, wide: 1.22, length: 640 } : { ...q, y: 678, h: 520, headK: 0.6, squat: 0.82, wide: 1.08, length: 1000 });
+  if (stage < 2) {
+    if (stage === 1) firstRobe(P);
+    return herSigns(P, stage ? 702 : 650);
+  }
+  const q = { t, x: 637, wind: 0.4, stream: 0, lift: 0, tie: false };
+  const d = [{ y: 696, h: 350, headK: 0.92, squat: 0.56, wide: 1.22, length: 640, shut: 0.45 }, { y: 682, h: 470, headK: 0.68, squat: 0.76, wide: 1.12, length: 900, shut: 0.4 }, { y: 668, h: 565, headK: 0.5, squat: 0.92, wide: 1.04, length: 1200, shut: 0.3 }][stage - 2];
+  M.figure(P, { ...q, ...d });
 }
 // a new drawing lands squeezed for two frames, as a fold snapping open
 export const snap = (P, age, draw) => {
@@ -51,23 +66,17 @@ export const snap = (P, age, draw) => {
 
 // drawn over the plate, at the pup: its eyes open, the crease runs through it, and it unfolds in three drawings
 export function pupWakes(P, t) {
-  const eyes = smooth(1.02, 1.1, t), skin = "#f3e4d6";
-  const STAGES = [1.22, 1.4, 1.6];
+  const STAGES = [1.18, 1.34, 1.5, 1.64, 1.78];
   let stage = -1;
-  while (stage < 2 && t >= STAGES[stage + 1] - 1e-6) stage++;
-  if (eyes > 0 && stage < 0) for (const x of [622, 663]) {
-    const y = x < 640 ? 615 : 620, eye = (rx, ry, dx = 0, dy = 0) => ring(x + dx, y + dy, rx, ry);
-    P.fill(eye(10, 8), { col: skin, wob: 0 });
-    P.fill(eye(6.4, 8.4 * eyes), { col: "#141128", wob: 0.2 });
-    P.fill(eye(2.6, 2.6 * eyes, -1.6, -4), { col: "#ffffff", wob: 0 });
-  }
-  if (stage >= 0) snap(P, t - STAGES[stage], () => change(P, t, stage));
-  // the crease runs through the pup, and flashes again at every unfolding
-  const since = stage < 0 ? 9 : t - STAGES[stage], run = stage < 0 ? outCubic(ramp(1.1, 1.2, t)) : since < 0.083 ? 1 : 0;
+  while (stage < STAGES.length - 1 && t >= STAGES[stage + 1] - 1e-6) stage++;
+  if (stage >= 2) snap(P, t - STAGES[stage], () => change(P, t, stage));
+  else if (stage >= 0) change(P, t, stage);
+  // the crease runs up the body, never over the face, and flashes again at every unfolding
+  const since = stage < 0 ? 9 : t - STAGES[stage], run = stage < 0 ? outCubic(ramp(1.02, 1.16, t)) : since < 0.083 ? 1 : 0;
   if (run > 0) {
-    const top = [566, 500, 380][Math.max(0, stage)], line = [[646, 0], [634, 0.3], [645, 0.55], [637, 1]].map(([x, u]) => [x, top + (700 - top) * u * run, 1]);
-    P.line(line, [2, 9, 9, 2], "#ffffff", { wob: 0.2 });
-    P.line(line, [1, 4.4, 4.4, 1], M.VERMILION, { wob: 0.2 });
+    const top = [648, 648, 560, 520, 500][Math.max(0, stage)], line = [[643, 0], [634, 0.35], [645, 0.65], [637, 1]].map(([x, u]) => [x, 700 - (700 - top) * run * (1 - u), 1]);
+    P.line(line, [2, 7, 7, 2], "#ffffff", { wob: 0.2 });
+    P.line(line, [1, 3.4, 3.4, 1], M.VERMILION, { wob: 0.2 });
   }
 }
 

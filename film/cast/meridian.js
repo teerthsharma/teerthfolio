@@ -3,11 +3,11 @@
 import { mix } from "../painter.js";
 import { CX, SKULL, flip, sealHead, turn } from "./seal-head.js";
 import { INK, SILVER, chain, hand, inked, place, tube, watch } from "./meridian-hands.js";
-import { GREEN, RIM, chest, coatBack, coatFront, neck, sleeve, wings } from "./meridian-coat.js";
+import { GREEN, RIM, chest, coatBack, coatFront, collar, neck, sleeve } from "./meridian-coat.js";
 
 export { turn };
-export { INK, SILVER, chain, hand, place, tip, tube, watch } from "./meridian-hands.js";
-export { GREEN, RIM, wings } from "./meridian-coat.js";
+export { INK, SILVER, chain, hand, inked, place, tip, tube, watch } from "./meridian-hands.js";
+export { GREEN, RIM } from "./meridian-coat.js";
 
 export const HAIR = { hi: "#c99a7c", lit: "#6c3822", base: "#432114", dark: "#2a130c", deep: "#140805" };
 const PAL = { fur: "#8d8a93", dark: "#5a5862", light: "#aca9ad", pale: "#dedad6", ink: INK, eye: "#86bfa4", eyeDark: "#0a2117", eyeHot: [0.95, 1.4, 1.18], nose: "#1c2425" };
@@ -165,11 +165,9 @@ export function bust(P, o = {}) {
   const e = { expression: "calm", ...o }, { t = 0, arms = "none", rim = RIM, glow = 0 } = e;
   const breathe = (e.breath ?? 1.6) * Math.sin(t * 2.6);
   aura(P, 640, 300, 470, e.aura ?? Math.max(0, (FACE[e.expression].glow ?? 1) - 1 + glow), t);
-  wings(P, { ...e, part: "up" });
   coatBack(P, e);
   chest(P, e);
   coatFront(P, e);
-  wings(P, { ...e, part: "low" });
   head(P, { ...e, glow: FACE[e.expression].glow + glow, rim, dy: (e.dy ?? 0) + breathe });
   // the near wing tips of the shirt collar pass in front of the jaw
   for (const m of [(p) => p, flip]) P.fill(m([C(584, 372), C(622, 397), [608, 404], C(596, 428), [584, 404]]), { col: "#f4f5ee", ink: INK, inkW: 3.4, shade: "#93a8a0", shadeW: 9 });
@@ -190,7 +188,7 @@ export function bust(P, o = {}) {
 const HK = 0.335;
 const toFig = (x, y) => [CX + (x - CX) * HK, 36 + (y - 30) * HK, HK];
 // the head alone is a size up, grown from the chin, so the face still reads in a wide shot
-const HEAD_UP = 1.16, bigHead = (x, y) => [CX + (x - CX) * HEAD_UP, 158 + (y - 158) * HEAD_UP, HEAD_UP];
+const HEAD_UP = 1.33, SINK = 26, bigHead = (x, y) => [CX + (x - CX) * HEAD_UP, 158 + (y - 158) * HEAD_UP, HEAD_UP];
 const TAIL = [C(604, 296), [586, 372], [566, 452], [540, 538], C(512, 604), [552, 586], C(566, 566), [580, 590], C(606, 566), [618, 470], [634, 380], C(640, 318)];
 const WAIST = [C(640, 168), [603, 166], [566, 176], [548, 196], [566, 232], [594, 270], [598, 296], C(586, 340), [612, 326], C(640, 306), [668, 326], C(694, 340), [682, 296], [686, 270], [714, 232], [732, 196], [714, 176], [677, 166]];
 const VEST = [C(612, 190), [640, 204], C(668, 190), [672, 268], [668, 322], C(664, 358), C(640, 336), C(616, 358), [612, 322], [608, 268]];
@@ -206,7 +204,7 @@ function legs(P, o) {
   const { walk = 0, rim = RIM, gait = 0, high = 1 } = o;
   [0, 1].forEach((i) => {
     const side = i ? 1 : -1, s = step(walk, i), zz = s.z * gait, up = s.lift * gait, sway = 9 * Math.sin(walk * 6.2832) * gait;
-    const set = o.stance ?? 0, hip = [640 + side * 21 + sway, 322], knee = [640 + side * (30 + 16 * set + 12 * up) + sway * 0.4, 486 + 8 * zz - 34 * up * high], ankle = [640 + side * (38 + 30 * set - 6 * zz + 10 * up), 650 + 22 * zz - 74 * up * high];
+    const set = o.stance ?? 0, hip = [640 + side * 21 + sway, 322 + SINK], knee = [640 + side * (30 + 16 * set + 12 * up) + sway * 0.4, 498 + 8 * zz - 34 * up * high], ankle = [640 + side * (38 + 30 * set - 6 * zz + 10 * up), 650 + 22 * zz - 74 * up * high];
     if (gait && up < 0.2) P.fill(oval(ankle[0] + side * 8, 694 + 22 * zz, 46, 11), { col: "#010604", a1: 0.7, wob: 0 });
     const q = tube([hip, knee, ankle], [58, 38 + 4 * up, 26], 0);
     P.fill(q, { col: "#0d231c", col2: "#081610", grad: [640, 420, 640, 660], ink: INK, inkW: 4.6, shade: "#040c09", shadeW: 12, tex: 0.25, rim, rimW: 5, rimDir: [0.95, -0.2] });
@@ -247,8 +245,8 @@ export function figure(P, o = {}) {
   const e = { expression: "calm", ...o }, { x = 640, y = 700, h = 668, arms = "walk", t = 0, rim = RIM, glow = 0, walk = 0 } = e;
   const s = h / 668, Q = inked(P, s), gait = e.gait ?? (walk ? 1 : 0), bob = gait * (10 - 14 * Math.abs(Math.cos(walk * 6.2832))), pace = gait * Math.sin(walk * 6.2832), lag = gait * Math.sin(walk * 6.2832 - 1.3);
   // the free hand swings against the leading leg
-  const B = ARMS[arms], swung = (pts) => pts.map(([px, py], i) => [px + 22 * pace * i * 0.5, py - 14 * Math.abs(pace) * i * 0.5]);
-  const A = arms === "walk" ? { ...B, red: swung(B.red), rh: { ...B.rh, x: B.rh.x + 24 * pace, y: B.rh.y - 14 * Math.abs(pace), rot: B.rh.rot - 0.25 * pace } } : B;
+  const B = ARMS[arms], sw0 = e.swing ?? 1, swung = (pts) => pts.map(([px, py], i) => [px + 22 * sw0 * pace * i * 0.5, py - 14 * sw0 * Math.abs(pace) * i * 0.5]);
+  const A = arms === "walk" ? { ...B, red: swung(B.red), rh: { ...B.rh, x: B.rh.x + 24 * sw0 * pace, y: B.rh.y - 14 * sw0 * Math.abs(pace), rot: B.rh.rot - 0.25 * sw0 * pace } } : B;
   const aw = [44, 33, 24], twist = e.twist ?? 0;
   Q.with((px, py) => [x + (px - 640) * s, y + (py - 700) * s, s], () => {
     const R = inked(Q, HK), R2 = inked(P, s * HK);
@@ -256,16 +254,14 @@ export function figure(P, o = {}) {
     legs(Q, { stance: arms === "walk" ? 0 : 1, ...e, gait });
     // hips stay, shoulders tip: he never stands square
     const lean = e.lean ?? (arms === "power" ? -0.07 : 0), lc = Math.cos(lean), ls = Math.sin(lean);
-    Q.with((px, py) => [640 + (px - 640) * lc - (py - 322) * ls, 322 + (px - 640) * ls + (py - 322) * lc + bob], () => {
+    Q.with((px, py) => [640 + (px - 640) * lc - (py - 322) * ls, 322 + (px - 640) * ls + (py - 322) * lc + bob + SINK], () => {
       tails(Q, { ...e, gait });
-      Q.with(toFig, () => wings(R2, { ...e, part: "up" }));
-      Q.with(bigHead, () => Q.with(toFig, () => neck(R2, { rim })));
       Q.fill(WAIST, { col: GREEN.base, col2: GREEN.dark, grad: [620, 210, 680, 300], hard: 0.6, ink: INK, inkW: 4.6, tex: 0.3, rim, rimW: 7, rimDir: [0.85, -0.45] });
       Q.fill(VEST, { col: "#f4f5ee", col2: "#d3dcd4", grad: [620, 250, 670, 300], hard: 0.9, ink: INK, inkW: 3, shade: "#93a8a0", shadeW: 10, light: [-0.95, -0.3] });
       Q.line([[640, 206], [641, 336]], [2, 2.6], INK);
       for (const by of [268, 292, 316]) Q.fill([[645, by - 4], [649, by], [645, by + 4], [641, by]], { col: SILVER.lit, ink: INK, inkW: 1.8 });
+      Q.with(bigHead, () => Q.with(toFig, () => { collar(R2, e); neck(R2, { rim }); }));
       Q.with(toFig, () => chest(R2, { ...e, noFob: true }));
-      Q.with(toFig, () => wings(R2, { ...e, part: "low" }));
       for (const m of [(p) => p, flip]) {
         // the coat closes at the waist and sweeps away to the tails
         Q.fill(m([C(562, 206), [590, 252], [616, 288], C(606, 334), [592, 298], [586, 268]]), { col: GREEN.base, ink: INK, inkW: 3.6, shade: GREEN.dark, shadeW: 8, rim, rimW: 4, rimDir: [-0.8, -0.5] });
@@ -290,11 +286,10 @@ export function figure(P, o = {}) {
 const ROUND = [
   [647, 519], [662, 521], [674, 529], [682, 540], [685, 552], [683, 562], [679, 570], [676, 576], [675, 580], [675, 582], [674, 584], [674, 585], [673, 587], [672, 588], [677, 597], [683, 608], [682, 618], [674, 616], [665, 606], [658, 596],
   [650, 591], [642, 590], [636, 589], [630, 588], [624, 586], [620, 583], [617, 580], [614, 578], [611, 576], [608, 575], [603, 576], [596, 577], [587, 576], [586, 572], [592, 567], [601, 563], [610, 560], [609, 550], [613, 537], [622, 526], [634, 521]];
-const TALL = [
-  [640, 30], [678, 34], [700, 66], [686, 104], [696, 130], [756, 148], [736, 174], [750, 192], [716, 198], [762, 262], [782, 356], [748, 346], [722, 268], [694, 270], [724, 420], [776, 606], [702, 566], [696, 650], [718, 696], [668, 694],
-  [652, 540], [640, 400], [628, 540], [612, 694], [562, 696], [584, 650], [578, 566], [504, 606], [556, 420], [588, 268], [558, 270], [534, 312], [516, 262], [552, 196], [532, 194], [546, 174], [524, 148], [584, 128], [594, 104], [580, 66], [602, 34]];
+const HALF = [[672, 46], [700, 68], [714, 102], [712, 142], [700, 176], [704, 208], [722, 242], [740, 282], [764, 328], [806, 382], [822, 424], [792, 430], [752, 398], [748, 450], [752, 522], [740, 592], [712, 642], [740, 678], [720, 698]];
+const TALL = [[640, 40], ...HALF, [640, 664], ...HALF.map(([x, y]) => [1280 - x, y]).reverse()];
 // where the head sits in a full figure, from its feet, and its size
-export const headOf = (x, y, h) => ({ x, y: y + (98 - 700) * (h / 668), k: HK * HEAD_UP * (h / 668) });
+export const headOf = (x, y, h) => ({ x, y: y + (158 + (36 + 210 * HK - 158) * HEAD_UP + SINK - 700) * (h / 668), k: HK * HEAD_UP * (h / 668) });
 export const shape = (k, x, y, h) => TALL.map(([px, py], i) => [mix(ROUND[i][0], x + (px - 640) * (h / 668), k), mix(ROUND[i][1], y + (py - 700) * (h / 668), k)]);
 // k 0: the pup drawn; 1: the figure's outline. The head is the same head all the way
 // flat: head and body one shape of one colour, the way back

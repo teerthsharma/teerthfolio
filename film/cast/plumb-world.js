@@ -68,7 +68,7 @@ const ring = (r, cx = 640, cy = 220, n = 40) => Array.from({ length: n }, (_, i)
 const METAL = { col: GOLD.lit, col2: GOLD.base, hard: 0.9, jag: 10, ink: INK, inkW: 5, shade: "#a01a62", shadeW: 28, light: [-0.3, -0.95], rim: [2.1, 2, 1.5], rimW: 6, tex: 0.3 };
 const metal = (P, q, g, o) => P.fill(q, { ...METAL, grad: g, ...o });
 export function colossus(P, o = {}) {
-  const { t = 0, rise = 1, glow = 1 } = o, down = (1 - rise) * 760, br = 6 * Math.sin(t * 1.3);
+  const { t = 0, rise = 1, glow = 1, beam = true, arms = [], slam = 1 } = o, down = (1 - rise) * 760, br = 6 * Math.sin(t * 1.3);
   P.with((x, y) => [x, y + down + br], () => {
     // the zero: a halo of light, the band, its ticks
     P.fill(ring(430), { col: [0.55, 0.2, 0.8], add: 1, soft: 150, a1: 0.5 * glow, wob: 0 });
@@ -80,12 +80,14 @@ export function colossus(P, o = {}) {
       if (i % 3 === 0) metal(P, [[640 + 356 * c - 18 * s, 220 + 370 * s + 18 * c, 1], [640 + 430 * c - 9 * s, 220 + 447 * s + 9 * c, 1], [640 + 430 * c + 9 * s, 220 + 447 * s - 9 * c, 1], [640 + 356 * c + 18 * s, 220 + 370 * s - 18 * c, 1]], [640, 0, 640, 500], { inkW: 3, shadeW: 10 });
     }
     // the beam of the balance and its pans
+    if (beam) {
     metal(P, [[92, 448, 1], [640, 466], [1188, 448, 1], [1188, 480, 1], [640, 510], [92, 480, 1]], [640, 448, 640, 510], {});
     for (const s of [-1, 1]) {
       const x = 640 + s * 516, sw = 10 * Math.sin(t * 1.5 + s), y = 640 + s * 12;
       for (const d of [-86, 0, 86]) { P.line([[x, 480], [x + d + sw, y]], [9, 9], INK); P.line([[x, 480], [x + d + sw, y]], [4, 4], GOLD.lit); }
       metal(P, [[x - 104 + sw, y, 1], [x + 104 + sw, y, 1], [x + 66 + sw, y + 52, 1], [x - 66 + sw, y + 52, 1]], [x, y, x, y + 52], {});
       metal(P, ring(26, x, 464, 16), [x, 440, x, 490], {});
+    }
     }
     // shoulders: square and level, then the body falling away
     const body = [[640, 392], [500, 398], [304, 420, 1], [272, 480, 1], [276, 590, 1], [390, 556], [456, 620], [520, 760], [640, 900], [760, 760], [824, 620], [890, 556], [1004, 590, 1], [1008, 480, 1], [976, 420, 1], [780, 398]];
@@ -98,6 +100,14 @@ export function colossus(P, o = {}) {
       for (const q of [[[360, 450], [390, 560], [380, 660]], [[420, 440], [446, 580], [430, 800]]]) P.line(m(q), [0, 12, 0], "#560448", { clip: drape });
       for (let i = 0; i < 9; i++) P.line(m([[500 + i * 9, 450 + i * 29], [548 + i * 8, 430 + i * 33]]), [5, 0], "#a01a62", { clip: m(body) });
     }
+    // hunched shoulder mass, high beside the mask
+    for (const m of [(p) => p, flip]) {
+      const hump = m([[560, 330, 1], [470, 190], [340, 150], [220, 210], [180, 340], [230, 470, 1], [420, 520], [580, 430, 1]]);
+      metal(P, hump, [380, 210, 380, 520], { inkW: 7, shadeW: 40 });
+      P.line(m([[540, 340], [430, 220], [300, 190], [214, 290]]), [0, 24, 0], "#f2167f", { clip: hump });
+      for (let i = 0; i < 6; i++) P.line(m([[250 + i * 34, 390 + i * 12], [296 + i * 34, 360 + i * 16]]), [6, 0], "#a01a62", { clip: hump });
+    }
+    for (const h of arms) { upper(P, h, slam); if (rise < 0.92) grip(P, h, slam); }
     // the neck and the mask, split by the line
     metal(P, [[566, 340], [714, 340], [736, 430, 1], [640, 456], [544, 430, 1]], [640, 340, 640, 450], { shadeW: 16 });
     const mask = [[552, 80], [640, 72], [728, 80], [792, 132], [820, 212], [828, 296], [806, 368], [746, 420], [640, 444], [534, 420], [474, 368], [452, 296], [460, 212], [488, 132]];
@@ -129,28 +139,31 @@ export function colossus(P, o = {}) {
   });
 }
 
-// its two arms rise from shoulders behind the wall and take hold of it, fingers over the edge, in the arena's own sheet.
-// slam 0..1: brought down hard. back: shoulders and upper arms, painted before the wall
+// an arm in the colossus's own space: [side, wrist x, wrist y], the wrist just above whatever edge it grips
+const joints = ([side, x, y], slam) => {
+  const Y = y - 260 * (1 - slam), s = [640 + side * 350, 290], e = [mix(s[0], x, 0.5) + side * 150, mix(s[1], Y, 0.5) - 110];
+  return { side, x, Y, s, e };
+};
+// the upper arm stays behind the wall; the forearm comes over it
+function upper(P, h, slam) {
+  const { s, e } = joints(h, slam), limb = tube([[s[0], s[1], 100], [mix(s[0], e[0], 0.55), mix(s[1], e[1], 0.55) - 20, 76], [e[0], e[1], 62]]);
+  metal(P, limb, [s[0], s[1], e[0], e[1]], { inkW: 9 });
+  P.line([[s[0], s[1] - 34], [mix(s[0], e[0], 0.5), mix(s[1], e[1], 0.5) - 44], [e[0], e[1] - 20]], [0, 28, 0], "#f2167f", { clip: limb });
+}
+function fore(P, h, slam) {
+  const { side, x, Y, e } = joints(h, slam), limb = tube([[e[0], e[1], 62], [mix(e[0], x, 0.55) + side * 16, mix(e[1], Y, 0.55), 54], [x, Y, 44]]);
+  metal(P, limb, [e[0], e[1], x, Y], { inkW: 9 });
+  P.line([[e[0], e[1] - 14], [mix(e[0], x, 0.55) + side * 24, mix(e[1], Y, 0.55) - 24], [x + side * 8, Y - 20]], [0, 24, 0], "#f2167f", { clip: limb });
+  metal(P, ring(50, e[0], e[1], 16), [e[0] - 40, e[1] - 40, e[0] + 40, e[1] + 40], { shadeW: 16 });
+}
+function grip(P, h, slam) {
+  const { side, x, Y } = joints(h, slam);
+  fore(P, h, slam);
+  P.fill(ring(80, x + 20, Y + 190, 16), { col: "#3a0d3a", a1: 0.6 * slam, soft: 30 });
+  hand(P, "open", x, Y - 6, Math.PI - side * 0.14, 1.3, { mirror: side > 0, col: GOLD.lit, col2: GOLD.base, rim: "#fffbe0" });
+}
+// painted after the wall, so the fingers lie over its edge
 export function colossusHands(P, o = {}) {
-  const { rise = 1, slam = 1, back } = o;
-  for (const [s, x, y] of [[-1, 392, 450], [1, 934, 414]]) {
-    const up = (1 - rise) * 520, Y = y - 190 * (1 - slam) + up, ex = x + s * 140, ey = y - 262 - 80 * (1 - slam) + up, sx = 700 + s * 234, sy = 420 + up;
-    if (back) {
-      const upper = tube([[sx, sy, 66], [mix(sx, ex, 0.5) + s * 14, mix(sy, ey, 0.5) - 22, 56], [ex, ey, 50]]);
-      P.fill(upper, { ...METAL, inkW: 9, grad: [sx, sy, ex, ey] });
-      P.line([[sx, sy - 30], [mix(sx, ex, 0.5), mix(sy, ey, 0.5) - 46], [ex, ey - 12]], [0, 26, 0], "#f2167f", { clip: upper });
-      // the pauldron, a dome under a level plate like the wearer's own
-      metal(P, [[sx - 72, sy - 40, 1], [sx + 72, sy - 40, 1], [sx + 64, sy + 16], [sx, sy + 66], [sx - 64, sy + 16]], [sx, sy - 40, sx, sy + 66], { inkW: 9, shadeW: 22 });
-      metal(P, [[sx - 90, sy - 62, 1], [sx + 90, sy - 62, 1], [sx + 78, sy - 36, 1], [sx - 78, sy - 36, 1]], [sx, sy - 62, sx, sy - 36], { inkW: 7, shadeW: 8 });
-      continue;
-    }
-    if (rise < 0.92) continue; // the hands come over the wall once the shoulders are up
-    const fore = tube([[ex, ey, 56], [mix(ex, x, 0.45) + s * 20, mix(ey, Y - 40, 0.45) - 10, 52], [x, Y - 36, 42]]);
-    P.fill(fore, { ...METAL, grad: [ex, ey, x, Y] });
-    P.line([[ex, ey], [mix(ex, x, 0.5) + s * 16, mix(ey, Y, 0.5) - 34], [x + s * 10, Y - 50]], [0, 18, 0], "#f2167f", { clip: fore });
-    metal(P, ring(34, ex, ey, 16), [ex - 30, ey - 30, ex + 30, ey + 30], { shadeW: 10 });
-    // the shadow the fingers throw on the stone they grip
-    P.fill(ring(62, x + 14, Y + 70, 16), { col: "#5a1420", a1: 0.55 * slam, soft: 24 });
-    hand(P, "open", x, Y - 40, Math.PI - s * 0.16, 1.02, { mirror: s > 0, col: GOLD.lit, col2: GOLD.base, rim: "#fffbe0", heavy: false });
-  }
+  const { rise = 1, arms = [], slam = 1, t = 0 } = o, down = (1 - rise) * 760 + 6 * Math.sin(t * 1.3);
+  if (rise >= 0.92) P.with((x, y) => [x, y + down], () => { for (const h of arms) grip(P, h, slam); });
 }

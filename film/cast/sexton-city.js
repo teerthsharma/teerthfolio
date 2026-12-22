@@ -12,7 +12,7 @@ const BRIDGES = [[1500, 2400, 90], [2700, 1440, 80], [4000, 480, 70], [5300, 192
 const circle = (x, y, rx, ry, n = 16) => Array.from({ length: n }, (_, i) => [x + rx * Math.cos((i / n) * 6.283), y + ry * Math.sin((i / n) * 6.283)]);
 
 // one tier of one bay on the wall at X: stone, an arched door standing open, what is in it, the gallery's ledge
-function cell(P, p, X, s, z, j, t, haze) {
+function cell(P, p, X, s, z, j, t, haze, near) {
   const y = j * TIER, c = (col) => mixc(col, FOG, haze), h = hash(z * 0.13 + j * 7.7 + s);
   const q = (u, v, k) => p(X, y + v, z + u, k);
   const [cx, cy] = q(BAY / 2, TIER / 2), size = p.k(z, X) * TIER;
@@ -27,14 +27,14 @@ function cell(P, p, X, s, z, j, t, haze) {
   const leaf = (u, v, k) => p(X - s * u * 0.8, y + v, z + 300 - u * 0.6, k);
   if (hash(z + j * 3.1) > 0.12) P.fill([leaf(0, 26, 1), leaf(0, 250), leaf(60, 350), leaf(110, 390, 1), leaf(200, 260), leaf(200, 26, 1)], { step, col: c("#6d4a63"), col2: c("#2e1b3a"), grad: [...leaf(0, 200).slice(0, 2), ...leaf(200, 200).slice(0, 2)], hard: 0.7, ink: INK, inkW: iw, rim: "#e6b25c", rimW: iw * 1.6, rimDir: [-s, -0.4] });
   // what is coming out of it: each in its own time, held by the doorway until it steps out onto the ledge
-  if (!lit && h > 0.45 && haze < 0.6) {
-    const r = hash(z * 0.37 + j * 5.3 + s), born = 2.45 + 1.15 * r, e = clamp((t - born) / 0.45);
+  if (!lit && h > 0.42 && haze < 0.65 && p.depth(X, z) > near) { // closer than this one of them is a shapeless wall across the lens
+    const r = hash(z * 0.37 + j * 5.3 + s), born = 2.4 + 0.9 * r, e = clamp((t - born) / 0.3);
     if (e > 0) {
-      const walks = r > 0.55, out = walks ? clamp((t - born - 0.35) / 0.8) : 0, kind = 1 + (Math.floor(h * 977) % 4), k = p.k(z, X) * (kind === 4 ? 0.62 : 0.74);
-      const [fx, fy] = p(X - s * (10 + 100 * out), y + 26 + (kind === 4 ? 190 : 0) - (1 - e) * 130, z + 190);
+      const walks = r > 0.3, out = walks ? clamp((t - born - 0.1) / 0.75) : 0, kind = 1 + (Math.floor(h * 977) % 4), k = p.k(z, X) * (kind === 4 ? 0.8 : 1);
+      const [fx, fy] = p(X - s * (20 + 50 * out), y + 26 + (kind === 4 ? 190 : 0) - (1 - e) * 130, z + 190);
       const door = arch(0).map(([x, yy]) => [x, yy, 1]);
       const inside = out > 0.05 ? P : { bend: (a, b) => P.bend(a, b), fill: (a, o) => P.fill(a, { clip: door, ...o }), line: (a, w, col, o) => P.line(a, w, col, { clip: door, ...o }) };
-      beast(inside, { kind, x: fx, y: fy, s: k, t, seed: j + Math.floor(z), g: Math.floor(t * 4 + r * 7) % 2 ? 1 : 0.1, face: -s, detail: 0, rim: ["#b07ce8", "#e2b0ff", "#7a68d8"][Math.floor(r * 30) % 3] });
+      beast(inside, { kind, x: fx, y: fy, s: k, t, seed: j + Math.floor(z), g: Math.floor(t * 4 + r * 7) % 2 ? 1 : 0.1, face: -s, detail: 0, rim: ["#d9a6ff", "#f2d0ff", "#a890ff"][Math.floor(r * 30) % 3] });
     }
   }
   // the ledge, its brass rail and posts
@@ -56,7 +56,7 @@ function pier(P, p, s, z, haze) {
   P.fill([p(X, 0, z, 1), p(X, top, z, 1), p(F, top, z, 1), p(F, 0, z, 1)], { step: 16, col: c("#a08ab0"), col2: c("#3f2e5c"), grad: [...p(X, top * 0.7, z).slice(0, 2), ...p(X, 0, z).slice(0, 2)], ink: INK, inkW: 1.6, rim: "#f0bd66", rimW: Math.max(1, p.k(z, X) * 24), rimDir: [-s, 0] });
 }
 
-function bridge(P, p, z, y, th, haze, t) {
+function bridge(P, p, z, y, th, haze, t, n) {
   const c = (col) => mixc(col, FOG, haze), X = WX;
   const under = [-1, -0.8, -0.5, -0.2, 0, 0.2, 0.5, 0.8, 1].map((u) => p(u * X, y - th - 330 * u * u, z));
   P.fill([[...p(-X, y, z), 1], [...p(X, y, z), 1], [...under[8], 1], ...under.slice(1, -1).reverse(), [...under[0], 1]], { step: 16, col: c("#6d5489"), col2: c("#2b1b45"), grad: [...p(0, y, z).slice(0, 2), ...p(0, y - 300, z).slice(0, 2)], hard: 0.6, ink: INK, inkW: 2.4, rim: "#f0bd66", rimW: 5, rimDir: [0, 1] });
@@ -70,11 +70,11 @@ function bridge(P, p, z, y, th, haze, t) {
     P.fill(circle(lx, ly, r * 0.6, r, 8), { col: [2.4, 1.8, 0.8] });
   }
   const [bx, by] = p((hash(z) - 0.5) * 1500, y, z - 80);
-  beast(P, { kind: 1, x: bx, y: by, s: p.k(z) * 0.8, t, seed: Math.floor(z), g: 0.5 + 0.5 * Math.sin(t * 4 + z), face: z % 2 ? 1 : -1, detail: 0, rim: "#d9a6ff" });
+  beast(P, { kind: [2, 1, 3, 2][n], x: bx, y: by, s: p.k(z) * 0.8, t, seed: Math.floor(z), g: 0.5 + 0.5 * Math.sin(t * 4 + z), face: n % 2 ? 1 : -1, detail: 0, rim: "#d9a6ff" });
 }
 
 // the whole city, far to near
-export function city(P, p, t) {
+export function city(P, p, t, near = 0) {
   const fz = (z) => clamp((z - 1800) / (END - 1800)) * 0.82;
   // the floor of it, far below
   P.fill([p(-2400, 0, 300, 1), p(-2400, 0, END, 1), p(2400, 0, END, 1), p(2400, 0, 300, 1)], { col: "#1c102f", col2: "#8f6670", grad: [...p(0, 0, 1800).slice(0, 2), ...p(0, 0, END).slice(0, 2)], ink: INK, inkW: 1.4, tex: 0.5 });
@@ -96,11 +96,11 @@ export function city(P, p, t) {
     const z = Z1 + i * BAY, haze = fz(z);
     for (const s of [-1, 1]) {
       // behind the crossing, another whole wall of galleries further out
-      if (CROSS.includes(i)) for (const dz of [BAY, 0]) for (let j = 0; j < TIERS; j++) cell(P, p, s * 2100, s, z + dz, j, t, clamp(haze + 0.3));
-      else if (p.depth(s * (WX - 160), z) > 120) for (let j = 0; j < TIERS; j++) cell(P, p, s * WX, s, z, j, t, haze);
+      if (CROSS.includes(i)) for (const dz of [BAY, 0]) for (let j = 0; j < TIERS; j++) cell(P, p, s * 2100, s, z + dz, j, t, clamp(haze + 0.3), near);
+      else if (p.depth(s * (WX - 160), z) > 120) for (let j = 0; j < TIERS; j++) cell(P, p, s * WX, s, z, j, t, haze, near);
       pier(P, p, s, z, haze);
     }
-    for (const [bz, y, th] of BRIDGES) if (bz >= z && bz < z + BAY) bridge(P, p, bz, y, th, fz(bz), t);
+    BRIDGES.forEach(([bz, y, th], n) => { if (bz >= z && bz < z + BAY) bridge(P, p, bz, y, th, fz(bz), t, n); });
   }
 }
 

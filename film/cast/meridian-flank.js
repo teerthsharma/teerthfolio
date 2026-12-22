@@ -19,26 +19,20 @@ const tones = (neg) => neg
   ? { wall: "#cfe4d9", wall2: "#86ab9a", seam: "#4d7866", pier: "#eef8f1", side: "#6d9484", cap: "#ffffff", back: "#3c8a6c", mid: "#7cc4a5", hi: "#f4fffa", line: "#05291d" }
   : { wall: "#123a2e", wall2: "#061d17", seam: "#02100c", pier: "#1d5441", side: "#04140f", cap: "#6fc39d", back: "#2f8a6b", mid: "#8fe0bf", hi: "#f4fffa", line: "#031a12" };
 
-// a head of white water: round lobes, each two tones, the back ones first
-export function boil(P, x, y, R, age, seed = 0, neg = false) {
-  const g = outCubic(age * 3.2);
-  if (age < 0 || g < 0.05 || R < 6) return;
-  const T = tones(neg);
-  const lobes = Array.from({ length: 16 }, (_, i) => {
-    const u = hash(i + seed) - 0.5, v = hash(i + seed + 31), back = 1 - i / 16;
-    const r = R * g * (0.13 + 0.24 * v * v + 0.08 * (1 - back)) * (1 - Math.abs(u) * 0.6), cx = x + u * R * 2.3 * g, cy = y - r * 0.3 - back * back * R * 0.9 * g * (1 - Math.abs(u)) + 4 * Math.sin(age * 9 + i);
-    return { r, cx, cy, q: Array.from({ length: 14 }, (_, k) => { const a = (k / 14) * 6.2832, b = 0.86 + 0.3 * hash(seed + i * 17 + k); return [cx + Math.cos(a) * r * b * 1.15, cy + Math.sin(a) * r * b]; }) };
-  });
-  for (const l of lobes) P.fill(l.q, { col: T.hi, ink: T.line, inkW: 6 + R * 0.02, wob: 2.4 });
-  lobes.forEach(({ q, r, cx, cy }, i) => {
-    P.fill(q, { col: T.hi, shade: T.mid, shadeW: r * 0.55, light: [-0.3, -0.95], tex: 0.2, wob: 2.4 });
-    if (i % 3 === 1) P.line([[cx - r * 0.65, cy + r * 0.15], [cx - r * 0.15, cy + r * 0.5], [cx + r * 0.55, cy + r * 0.2]], [0, r * 0.09, 0], T.back, { wob: 1 });
-  });
-  // what is thrown clear of the heap: round, and no two alike
-  for (let i = 0; i < 14; i++) {
-    const a = 0.35 + 2.44 * hash(i + seed + 71), d = R * g * (0.95 + 1.0 * hash(i + seed + 72)), px = x + Math.cos(a) * d * 1.15, py = y - Math.sin(a) * d * 0.9 + 190 * age * age, r = R * (0.012 + 0.05 * hash(i + seed + 73) ** 2);
-    P.fill(Array.from({ length: 8 }, (_, k) => [px + r * Math.cos(k / 1.27) * (1 + 0.4 * hash(i + k)), py + r * Math.sin(k / 1.27) * 1.2]), { col: T.hi, ink: T.line, inkW: 2, wob: 1 });
+// a splash crown: one body of water flung up in blunt-tipped tongues that lean outward, loose drops above them
+export function crown(P, x, y, R, age, seed = 0, neg = false) {
+  const g = outCubic(clamp(age / 0.2)), fade = 1 - clamp((age - 0.2) / 0.3);
+  if (age < 0 || fade <= 0.05 || R < 6) return;
+  const T = tones(neg), drop = 2.2 * R * age * age, q = [[x - R * g, y + 8, 1]];
+  for (let i = 0; i < 6; i++) {
+    const u = i / 5 - 0.5, H = R * (0.35 + 0.6 * hash(i + seed + 9)) * g * fade * (1 - Math.abs(u) * 0.45), bx = x + u * R * 1.6 * g, tx = bx + u * R * 0.9 * g, ty = y - H + drop * 0.4, w = R * 0.07;
+    P.fill(Array.from({ length: 10 }, (_, j) => [tx + w * 1.05 * Math.cos(j / 1.59), ty + w * 0.4 + w * 1.05 * Math.sin(j / 1.59)]), { col: T.hi, ink: T.line, inkW: 4 + R * 0.03, wob: 0.6 });
+    q.push([bx - w * 1.3, y - H * 0.22], [tx - w * 0.55, ty + w], [tx, ty], [tx + w * 0.75, ty + w * 0.7], [bx + w * 1.3, y - H * 0.2]);
+    const r = R * (0.025 + 0.04 * hash(i + seed + 2)) * (0.4 + 0.6 * fade), px = tx + u * R * 0.5 * g, py = y - H * 1.45 + drop;
+    if (r > 1.5) P.fill(Array.from({ length: 9 }, (_, j) => [px + r * Math.cos(j / 1.43), py + r * 1.2 * Math.sin(j / 1.43)]), { col: T.hi, ink: T.line, inkW: 1.5 + R * 0.012, wob: 0.4 });
   }
+  q.push([x + R * g, y + 8, 1], [x, y + 8 + R * 0.1]);
+  P.fill(q, { col: T.hi, ink: T.line, inkW: 2 + R * 0.018, shade: T.mid, shadeW: R * 0.13, light: [-0.3, -1], wob: 1 });
 }
 
 // one fall off the crest between two piers. front: 0 at the lip, 1 landed. glass: it hangs, and the wall shows through
@@ -46,13 +40,15 @@ function fall(P, z0, z1, front, o) {
   const { i, neg, glass, t } = o, T = tones(neg), s = depth((z0 + z1) / 2), N = 9;
   if (front <= 0.01) return;
   const arc = (h) => 150 * (1 - h) ** 0.6; // the sheet leaves the face as it falls
-  const edge = (z) => Array.from({ length: 6 }, (_, k) => { const h = 1 - (k / 5) * front; return at(z, h, arc(h)); });
+  // each side of the sheet waists and swells on its way down, no two the same
+  const edge = (z, d = 1) => Array.from({ length: 9 }, (_, k) => { const h = 1 - (k / 8) * front, zz = z + d * (0.07 * Math.sin((k / 8) * 3.14) - (k > 6 ? (k - 6) * 0.04 : 0) + 0.025 * Math.sin(k * 2.3 + i * 4 + d)) * (z1 - z0); return at(zz, h, arc(h)); });
   // the bottom: tongues of unequal length, leading
+  // hanging, the foot is a rounded hem; falling, it is torn into leading tongues
   const tongues = Array.from({ length: N }, (_, k) => {
-    const u = k / (N - 1), z = mix(z0, z1, u), h = 1 - front * (k % 2 ? 0.7 + 0.18 * hash(i * 7 + k) : 0.92 + 0.14 * hash(i * 11 + k));
+    const u = k / (N - 1), z = mix(z0, z1, u), h = 1 - front * (glass ? 0.97 + 0.06 * Math.sin(u * 3.14) : 0.86 + 0.2 * hash(i * 7 + k));
     return at(z, Math.max(-0.02, h), arc(Math.max(0, h)));
   });
-  const L = edge(z0), R = edge(z1);
+  const L = edge(z0), R = edge(z1, -1);
   const q = [C(L[0]), ...L.slice(1, -1), ...tongues, ...R.slice(1, -1).reverse(), C(R[0]), at((z0 + z1) / 2, 1.04, 0)];
   P.fill(q, glass
     ? { col: neg ? "#4f9f80" : "#3b9777", a1: 0.8, ink: T.line, inkW: 2 + 4 * s, wob: 0.5 }
@@ -60,7 +56,9 @@ function fall(P, z0, z1, front, o) {
   const on = { clip: q };
   if (glass) {
     // the masonry behind, seen shifted by the curve of the water
-    for (let k = 1; k < 9; k++) P.line([at(z0, k / 9 - 0.035, 12), at((z0 + z1) / 2, k / 9 + 0.02, 40), at(z1, k / 9 - 0.035, 12)], [3 * s, 3 * s], T.seam, { ...on, a1: 0.55, wob: 0 });
+    for (let k = 1; k < 7; k++) P.line([at(z0, k / 7 - 0.035, 12), at((z0 + z1) / 2, k / 7 + 0.02, 40), at(z1, k / 7 - 0.035, 12)], [3 * s, 3 * s], T.seam, { ...on, a1: 0.55, wob: 0 });
+    // the side turned from the moon
+    P.line(edge(mix(z0, z1, 0.93)), [20 * s, 46 * s, 34 * s], "#0d5a41", { ...on, a1: 0.8, wob: 0 });
     // long unbroken glints
     for (const [u, w] of [[0.14, 17], [0.22, 5], [0.63, 4], [0.86, 10]]) P.line(Array.from({ length: 7 }, (_, k) => { const h = 0.98 - (k / 6) * front * 0.92; return at(mix(z0, z1, u), h, arc(h)); }), [0, w * s, w * s * 0.7, 0], T.hi, { ...on, wob: 0 });
   } else {
@@ -74,12 +72,14 @@ function fall(P, z0, z1, front, o) {
   // the white lip where it breaks over the crest
   P.line([at(z0, 1), at((z0 + z1) / 2, 1.055, 16), at(z1, 1)], [6 * s, 20 * s, 6 * s], T.line);
   P.line([at(z0, 1), at((z0 + z1) / 2, 1.055, 16), at(z1, 1)], [3 * s, 13 * s, 3 * s], T.hi);
-  // ribbons still joined to the hanging edge
-  if (glass) for (let k = 1; k < N - 1; k += 2) {
-    const [x, y] = tongues[k], w = (10 + 22 * hash(i * 13 + k)) * s, len = (24 + 80 * hash(i * 17 + k)) * s;
-    const r = [[x - w, y - 14 * s, 1], [x + w, y - 14 * s, 1], [x + w * 0.24, y + len * 0.45], [x + w * 0.42, y + len * 0.85], [x, y + len], [x - w * 0.42, y + len * 0.85], [x - w * 0.24, y + len * 0.45]];
-    P.fill(r, { col: T.mid, ink: T.line, inkW: 1.5 + 2 * s, wob: 0.4 });
-    P.line([[x - w * 0.4, y - 4 * s], [x - w * 0.1, y + len * 0.6]], [0, w * 0.4, 0], T.hi, { clip: r, wob: 0 });
+  // falling: the foot turns white, lumpy underneath and drawn up into the sheet in streaks, with drops running ahead
+  if (!glass && front < 0.999) {
+    // one soft-bellied mass of foam; the streaks it sheds taper away up the sheet
+    const up = tongues.map(([x, y], k) => [x, y - (6 + 16 * hash(i + k)) * s]).reverse();
+    const low = tongues.map(([x, y], k) => [x, y + (6 + 20 * hash(i * 7 + k)) * s]);
+    for (let k = 0; k < N; k++) { const [x, y] = tongues[k]; P.line([[x, y], [x - 2 * s, y - (120 + 230 * hash(i * 3 + k)) * s]], [(17 + 15 * hash(i + k * 5)) * s, 0], k % 3 ? T.hi : T.mid, { ...on, wob: 1 }); }
+    P.fill([...low, ...up], { col: T.hi, ink: T.line, inkW: 1.5 + 3 * s, shade: T.mid, shadeW: 26 * s, light: [-0.2, -1], wob: 2.4 });
+    for (let k = 0; k < N; k += 2) { const [x, y] = tongues[k], r = (3 + 8 * hash(i * 5 + k)) * s, dy = (30 + 150 * hash(i + k * 3)) * s; P.fill(Array.from({ length: 8 }, (_, j) => [x + r * Math.cos(j / 1.27), y + dy + r * 1.4 * Math.sin(j / 1.27)]), { col: T.hi, ink: T.line, inkW: 1 + 2 * s, wob: 0.4 }); }
   }
 }
 
@@ -106,6 +106,7 @@ export function flank(P, o) {
   // the pool it falls into
   P.fill([C(at(-1, 0)), C(V), [1900, V[1], 1], [1900, 900, 1], [-600, 900, 1]], { col: T.seam, col2: T.wall, grad: [900, 700, 900, 470], hard: 0.3, tex: 0.4 });
   for (let i = 0; i < 26; i++) { const y = V[1] + 14 + 250 * hash(i + 5) ** 1.5, x = 60 + 1300 * hash(i + 41), L = 10 + (y - V[1]) * 0.4; if (y > at((1210 - x) > 0 ? (1210 / Math.max(60, 1210 - x) - 1) / 0.52 : 9, 0)[1]) P.line([[x - L, y], [x + L, y]], [0, 2 + (y - V[1]) * 0.02, 0], T.cap, { a1: 0.7 }); }
+  P.fill([[1010, 476, 1], [1110, 396], [1190, 372], [1290, 300], [1400, 330], [1560, 250], [1900, 280, 1], [1900, 480, 1]], { col: neg ? "#5f9079" : "#0a2b21", col2: neg ? "#a9ccba" : "#04140f", grad: [1300, 300, 1300, 478], hard: 0.4, ink: T.line, inkW: 4, tex: 0.3 });
   P.fill(wall, { col: T.wall, col2: T.wall2, grad: [0, 200, 0, 700], hard: 0.5, ink: T.line, inkW: 4, tex: 0.3 });
   for (let k = 1; k < 16; k++) P.line([at(-1, k / 16), [V[0], V[1]]], [4, 0.6], T.seam, { wob: 0 });
   for (let i = ZS.length - 2; i >= 0; i--) {
@@ -122,12 +123,17 @@ export function flank(P, o) {
     P.line([at(ZS[i], 1.157, 28), at(ZS[i + 1], 1.157, 28)], [2.6 * depth(ZS[i]), 2.6 * depth(ZS[i + 1])], T.cap);
     // white water where this bay has landed
     const f = front(i), [bx, by] = at((z0 + z1) / 2, 0, 150);
-    if (!glass && z1 > z0 && f > 0.92) boil(P, bx, by + 6, 220 * depth((z0 + z1) / 2), (f - 0.92) * 2 + (o.since?.(i) ?? 0), i * 37, neg);
+    if (z1 > z0 && f > 0.92) {
+      const s = depth((z0 + z1) / 2), age = glass ? 0.16 : (o.since?.(i) ?? 1);
+      crown(P, bx, by + 6, 190 * s, age, i * 37, neg);
+      if (!glass && age > 0.2) crown(P, bx + 70 * s, by + 14, 120 * s, (age - 0.2) % 0.42, i * 53 + Math.floor((age - 0.2) / 0.42), neg);
+    }
     pier(P, ZS[i], { neg });
     const k = towerZ.findIndex((z) => Math.abs(z - ZS[i]) < 0.01);
     if (k >= 0) { const [x, y] = at(ZS[i], 1.04, 40); D.tower(P, x, y + 4, heads[k][1], 46 * depth(ZS[i]) + 4, neg); }
   }
   D.cables(P, { heads, neg, w: 7, sag: [30, 24, 14, 150], ...cable });
+  for (const [x, y, rx, ry] of [[1190, 478, 170, 26], [1290, 456, 130, 30], [1090, 490, 120, 14]]) P.fill(Array.from({ length: 16 }, (_, k) => [x + rx * Math.cos(k / 2.546), y + ry * Math.sin(k / 2.546)]), { col: neg ? "#eef8f1" : "#4f9a7e", a1: 0.85, soft: 14, wob: 0 });
 }
 
 // the foreground he stands on: a stone quay across the foot of the frame

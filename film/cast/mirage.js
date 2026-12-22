@@ -82,17 +82,28 @@ function cord(P, { t = 0, wind = 1, stream = 0 }) {
     P.fill([[e[0] - 5, e[1] - 5], [e[0] + 7, e[1] - 5], [e[0] + 16 + 3 * j, e[1] + 38, 1], [e[0] + 6, e[1] + 28], [e[0] + 2, e[1] + 46, 1], [e[0] - 4, e[1] + 28], [e[0] - 13, e[1] + 36, 1]], { z: -8, col: white, ink: INK, inkW: 2.6, shade: ROBE.shade, shadeW: 10 });
   });
 }
-// hair that only a wind throws out: one mass from the crown ending in three tapered tips, lit along its upper edge only
+// hair that only a wind throws out: three tapered locks rooted at the crown, the light along the top one's upper edge only
 function flyers(P, { t = 0, wind = 1, stream = 0, rim = "#cfd0dc", length = 940 }) {
   const k = Math.min(1, Math.abs(stream) * 1.3);
   if (k < 0.4) return;
   const d = Math.sign(stream), len = Math.min(1.2, length / 1000), w = (i) => wind * 17 * Math.sin(t * 2.6 + i * 1.7);
-  const at = ([x, y, c], i = 0) => [640 + d * (40 + (x - 40) * (x > 40 ? k * len : 1)), y + (x > 250 ? w(x * 0.006 + i) : 0), c];
-  const top = [[20, 92], [150, 110], [300, 190], [470, 214], [660, 186, 1]];
-  const sheet = [...top, [520, 278], [400, 318], [520, 372], [672, 420, 1], [500, 440], [350, 430], [420, 530], [540, 668, 1], [370, 618], [250, 540], [140, 460], [60, 340]].map((p) => at(p));
-  P.fill(sheet, { z: -32, col: HAIR.base, ink: INK, inkW: 4 });
-  P.line(top.map((p) => at(p)), [0, 7, 7, 4.6, 0], rim, { z: -32, a1: 0.95 });
-  [[[90, 150], [300, 250], [640, 196]], [[100, 220], [300, 330], [600, 410]], [[110, 300], [280, 440], [520, 648]]].forEach((q) => P.line(q.map((p) => at(p)), [0, 4.4, 0], HAIR.lit, { z: -32, clip: sheet }));
+  const at = ([x, y, c], i) => [640 + d * (40 + (x - 40) * (x > 40 ? k * len : 1)), y + (x > 250 ? w(x * 0.006 + i * 2) : 0), c];
+  // each lock: its upper edge out to the tip, then the way back
+  const LOCKS = [
+    [[[40, 200], [140, 270], [250, 400], [390, 480], [540, 668, 1]], [[380, 590], [240, 490], [120, 370], [40, 270]]],
+    [[[30, 140], [170, 200], [310, 310], [480, 340], [690, 430, 1]], [[500, 420], [330, 390], [180, 300], [40, 220]]],
+    [[[20, 90], [170, 108], [330, 190], [500, 212], [680, 172, 1]], [[520, 250], [350, 252], [200, 200], [50, 160]]],
+  ];
+  LOCKS.forEach(([top, back], i) => {
+    const lock = [...top, ...back].map((p) => at(p, i));
+    P.fill(lock, { z: -32, col: i === 1 ? "#14121b" : HAIR.base, ink: INK, inkW: 4 });
+    for (const u of [0.35, 0.68]) {
+      const q = [0, 1, 2, 3].map((n) => { const a = top[n], b = back[3 - n]; return at([a[0] + (b[0] - a[0]) * u, a[1] + (b[1] - a[1]) * u], i); });
+      q.push(at(top[4], i));
+      P.line(q, [0, 3, 3, 2, 0], HAIR.lit, { z: -32, clip: lock });
+    }
+  });
+  P.line(LOCKS[2][0].map((p) => at(p, 2)), [0, 4.6, 4.6, 3, 0], rim, { z: -32, a1: 0.9 });
 }
 
 // ---- the face ---------------------------------------------------------------------------------------------------------------------
@@ -288,11 +299,13 @@ export function bust(P, o = {}) {
   P.with(at, () => face(P, o));
   P.with((x, y) => [x + (o.dx ?? 0), y + breathe * 0.5], () => bustCollar(P));
   const prop = o.fan ?? "none";
-  if (prop === "chest") {
-    cuff(P, [[672, 640], [712, 672], [810, 690], [900, 760, 1], [700, 790, 1], [668, 700]], [[668, 646], [712, 674], [700, 694], [672, 686]]);
+  if (prop === "chest") P.with((x, y) => [x + (o.dx ?? 0), y - 58], () => {
     fan(P, { x: 668, y: 596, r: 196, dir: -2.3, open: 0 });
     fanHand(P, { x: 668, y: 596, k: 1.2, a: -0.75, flip: true });
-  } else if (prop === "veil") {
+    // the sleeve closes over the wrist from the lower edge, its lining turned at the mouth
+    cuff(P, [[748, 618], [836, 656], [920, 750], [940, 860, 1], [660, 860, 1], [686, 672]], [[686, 672], [748, 618], [770, 638], [708, 694]]);
+  });
+  else if (prop === "veil") {
     cuff(P, [[600, 590], [662, 584], [690, 660], [706, 790, 1], [520, 790, 1], [560, 660]], [[598, 592], [662, 586], [664, 608], [596, 614]]);
     fan(P, { x: 640, y: 512 + breathe * 0.5, r: 270, dir: -Math.PI / 2, open: 0.86 * open, glow });
     fanHand(P, { x: 640, y: 512 + breathe * 0.5, k: 1.25, a: -0.3 });
@@ -357,26 +370,27 @@ function sleeve(P, outer, lining, folds, o) {
 
 function standArms(P, o) {
   const { t = 0, wind = 1 } = o, w = wind * 4 * Math.sin(t * 2.2);
-  for (const [j, M] of SIDES.entries()) {
-    const out = M([[610, 188], [574, 196], [552, 230], [536, 300], [516, 380], [496 - w, 470], [510 - w, 510, 1], [560, 478], [590, 420], [604, 362], [630, 336], [634, 312], [598, 300], [590, 250]]);
-    sleeve(P, out, [M([[632, 312, 1], [636, 330], [618, 348], [606, 366], [602, 350], [612, 330]]), M([[510 - w, 510, 1], [506 - w, 492], [546, 466], [582, 418], [600, 372], [604, 392], [592, 424], [562, 478]])], {
-      shade: [[M([[590, 246], [600, 300], [580, 360], [546, 430], [512, 490], [560, 470], [592, 420], [606, 360], [632, 320]]), 1], [M([[560, 300], [548, 360], [524, 430], [544, 400], [566, 350]]), 2]],
-      ink: [M([[598, 250], [588, 296], [556, 360], [528, 440]]), M([[606, 306], [578, 340], [552, 400]]), M([[566, 214], [556, 270], [540, 320]])],
-    }, { ...o, rim: j ? o.rim : "#ffffff" });
-  }
   // hands low at the waist until she raises the fan
   const low = (1 - (o.lift ?? 1)) * 78;
   fan(P, { x: 648, y: 346 + low, r: 122, dir: -2.3 + low * 0.008, open: 0, thick: 1.6 });
-  fanHand(P, { x: 650, y: 350 + low, k: 0.62, a: -1.25, flip: true });
-  fanHand(P, { x: 628, y: 362 + low, k: 0.6, a: 1.3 });
-  // the sleeve mouths close over the wrists
+  // one long sleeve a side: shoulder, elbow, wrist, and the bag hanging below the hand
   for (const [j, M] of SIDES.entries()) {
-    const tube = M([[556, 318], [580, 326], [593, 326 + low * 0.6], [606, 332 + low], [612, 386 + low], [592, 392 + low * 0.8], [566, 396 + low * 0.3], [538, 384], [538, 346]]);
-    P.fill(tube, { col: ROBE.lit, ink: INK, inkW: 4, shade: ROBE.shade, shadeW: 18, rim: j ? undefined : "#ffffff" });
-    ribbon(P, M([[595, 329 + low], [607, 332 + low], [613, 387 + low], [601, 389 + low]]), { inkW: 2.6 });
-    P.line(M([[550, 374], [576, 356 + low * 0.5], [596, 362 + low]]), [0, 3.2, 0], INK);
-    P.line(M([[558, 332], [576, 344 + low * 0.3], [590, 336 + low * 0.6]]), [0, 2.6, 0], INK);
+    const out = M([[612, 198], [580, 212], [548, 248], [522, 304], [500, 344 + low * 0.3], [486 - w, 440], [480 - w, 540, 1], [534, 520 + low * 0.2], [586, 462 + low * 0.5], [608, 388 + low], [630, 376 + low, 1], [622, 334 + low, 1], [590, 328 + low * 0.7], [560, 320], [574, 284], [596, 238], [614, 212]]);
+    P.fill(out, { col: ROBE.lit, ink: INK, inkW: 4.4, inkV: 0.7, tex: 0.18, shade: ROBE.shade, shadeW: 22, rim: j ? o.rim ?? "#ffffff" : "#ffffff", rimW: 5 });
+    // the bag under the forearm, one value down
+    P.fill(M([[520, 346], [558, 372 + low * 0.5], [604, 384 + low], [584, 456 + low * 0.5], [532, 512], [486 - w, 530], [492 - w, 440]]), { col: ROBE.shade, clip: out });
+    ribbon(P, M([[478 - w, 528, 1], [480 - w, 540, 1], [534, 520 + low * 0.2], [586, 462 + low * 0.5], [606, 396 + low], [596, 398 + low], [576, 452 + low * 0.5], [530, 506]]), { inkW: 2.6 });
+    // the upper arm down to the elbow, the forearm across to the wrist
+    P.line(M([[600, 214], [564, 256], [538, 306], [524, 350 + low * 0.3]]), [0, 4.4, 3.6, 0], INK, { clip: out });
+    P.line(M([[524, 350 + low * 0.3], [556, 366 + low * 0.5], [612, 374 + low]]), [0, 4.6, 2.4], INK, { clip: out });
+    P.line(M([[546, 318], [576, 338 + low * 0.5], [616, 338 + low]]), [0, 3.2, 1.6], INK, { clip: out });
+    for (const q of [[[520, 390], [508 - w, 450], [494 - w, 516]], [[556, 396 + low * 0.5], [546, 450], [522, 500]]]) P.line(M(q), [0, 3, 0], INK, { clip: out });
+    // the one opening at the wrist
+    ribbon(P, M([[622, 334 + low], [634, 342 + low], [637, 366 + low], [630, 376 + low], [620, 362 + low], [617, 344 + low]]), { inkW: 3, col: VDARK });
   }
+  // the paws come out of the two mouths and close on the fan
+  fanHand(P, { x: 654, y: 350 + low, k: 0.72, a: -1.25, flip: true });
+  fanHand(P, { x: 626, y: 362 + low, k: 0.7, a: 1.3 });
 }
 // the fan arm thrown out at the shoulder's height; the other hand held low with the palm to the floor
 function powerArms(P, o, front) {
@@ -414,10 +428,11 @@ export function figure(P, o = {}) {
   const hk = o.headK ?? HEAD_K, squat = o.squat ?? 1, wide = o.wide ?? 1, ny = 700 - (700 - 188) * squat;
   const place = (px, py) => [x + (px - 640) * k, y + (py - 700) * k, k];
   const short = (px, py) => [640 + (px - 640) * wide, 700 - (700 - py) * squat];
-  const set = (px, py) => [640 + (px - 640) * hk, ny + (py - 392) * hk, 0.62 * (hk / HEAD_K)];
+  // the chin sits down inside the collar, or the head reads as a doll's on a neck
+  const set = (px, py) => [640 + (px - 640) * hk, ny + 17 + (py - 392) * hk, 0.62 * (hk / HEAD_K)];
   const body = inked(P, ink, k), headInk = inked(P, ink * 0.62, k * HEAD_K);
   const hh = (draw) => P.with(place, () => P.with(set, () => P.with(turn({ yaw: o.yaw, pitch: o.pitch, roll: o.roll }), draw)));
-  hh(() => { flyers(headInk, { ...q, length: q.length ?? 1210 }); hairBack(headInk, { ...q, length: q.length ?? 1480, flare: 0.14 }); knot(headInk, q); cord(headInk, q); });
+  hh(() => { flyers(headInk, { ...q, length: q.length ?? 1210 }); hairBack(headInk, { ...q, length: q.length ?? 1480, flare: 0.14 }); if (o.tie !== false) { knot(headInk, q); cord(headInk, q); } });
   const onBody = (draw) => P.with(place, () => P.with(short, draw));
   onBody(() => {
     if (power) powerArms(body, q, false);

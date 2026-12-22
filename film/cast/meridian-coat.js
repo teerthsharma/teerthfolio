@@ -1,5 +1,5 @@
 // Meridian's clothes, in head space (bust): the moth-wing collar, the bottle-green tailcoat, the white waistcoat and cravat.
-import { both, flip, hash } from "./seal-head.js";
+import { both, flip } from "./seal-head.js";
 import { INK, SILVER, WHITE, chain, tube } from "./meridian-hands.js";
 
 export const GREEN = { hi: "#55b585", lit: "#21704a", base: "#0d3b27", dark: "#051e14", deep: "#020c07", satin: "#155037" };
@@ -7,90 +7,45 @@ export const RIM = "#c8f7dc";
 const SIDES = [(p) => p, flip];
 const ring = (x, y, rx, ry = rx, k = 18) => Array.from({ length: k }, (_, i) => { const a = (i / k) * 6.2832; return [x + rx * Math.cos(a), y + ry * Math.sin(a)]; });
 
-// ---- the collar is a luna moth: the fore wings stand up round the head, the hind wings lie on the shoulders and trail two tails
-export const WING_UP = [[604, 392, 1], [552, 318], [494, 232], [420, 170], [318, 118, 1], [348, 176], [334, 214, 1], [368, 244], [358, 296, 1], [396, 318], [394, 368, 1], [448, 388], [524, 410], [592, 424]];
-export const WING_LO = [[598, 404, 1], [528, 396], [450, 406], [386, 428], [336, 468], [310, 522, 1], [344, 544], [332, 586, 1], [356, 604], [334, 662], [298, 704], [270, 760, 1], [318, 732], [356, 678], [386, 618, 1], [424, 590], [462, 580, 1], [504, 532], [552, 478], [592, 430]];
-
-function eyeSpot(P, m, x, y, r, clip, t) {
-  const at = (pts) => m(pts), b = 1 + 0.04 * Math.sin(t * 2);
-  P.fill(at(ring(x, y, r * 1.55, r * 1.4)), { clip, col: "#d9dfb4" });
-  P.fill(at(ring(x, y, r * 1.22, r * 1.12)), { clip, col: GREEN.deep });
-  P.fill(at(ring(x + 2, y + 2, r * 0.9 * b, r * 0.86)), { clip, col: "#c9b35a", col2: "#6f8f4a", grad: [x, y - r, x, y + r], hard: 0.9, ink: INK, inkW: 2.4 });
-  P.fill(at(ring(x + 5, y + 5, r * 0.55, r * 0.6)), { clip, col: "#06120c" });
-  P.line(at([[x - r * 0.55, y + r * 0.1], [x - r * 0.45, y - r * 0.45], [x + r * 0.05, y - r * 0.64]]), [0, r * 0.22, 0], "#f4fbe8", { clip, wob: 0 });
-  P.fill(at(ring(x + r * 0.28, y + r * 0.22, r * 0.11)), { clip, col: "#f4fbe8", wob: 0 });
+// ---- the collar is a luna moth's wings stood up: each side one outline that leaves the lapel, flares past the jaw and closes behind the neck
+const MOTH = [[640, 322], [566, 300], [492, 252], [424, 188], [360, 112, 1], [368, 214], [384, 300], [412, 372], [446, 420], [478, 452, 1], [556, 478], [606, 458], [640, 440]];
+function eyeSpot(P, m, x, y, r, clip) {
+  P.fill(m(ring(x, y, r * 1.5, r * 1.36)), { clip, col: "#d9dfb4" });
+  P.fill(m(ring(x, y, r * 1.2, r * 1.1)), { clip, col: GREEN.deep });
+  P.fill(m(ring(x + 2, y + 2, r * 0.9, r * 0.86)), { clip, col: "#c9b35a", col2: "#6f8f4a", grad: [x, y - r, x, y + r], hard: 0.9, ink: INK, inkW: 2.4 });
+  P.fill(m(ring(x + 4, y + 4, r * 0.52, r * 0.58)), { clip, col: "#06120c" });
+  P.fill(m(ring(x - r * 0.25, y - r * 0.3, r * 0.2)), { clip, col: "#f4fbe8", wob: 0 });
 }
-
-// the wings lie low and broad, springing from under the lapels: nothing of them stands beside the face
-const LIE = { up: (x, y) => [640 + (x - 640) * 1.14, 436 + (y - 392) * 0.46, 1], low: (x, y) => [640 + (x - 640) * 1.06, y + 36, 1] };
-export function wings(P, o = {}) {
-  const { t = 0, rim = RIM, spread = 1, part = "both", wind = 1 } = o;
-  SIDES.forEach((side, k) => {
-    const s = k ? -1 : 1, flap = 0.018 * wind * Math.sin(t * (1.9 + wind) + k * 0.6) + (spread - 1) * 0.5;
-    const rot = (x, y) => { const dx = x - (640 - s * 40), dy = y - 385, a = s * flap * Math.min(1, Math.abs(dx) / 200); return [640 - s * 40 + dx * Math.cos(a) - dy * Math.sin(a), 385 + dx * Math.sin(a) + dy * Math.cos(a)]; };
-    const m = (p) => side(p);
-    P.with(rot, () => {
-      for (const [name, wing, root, edge, spot, band] of [
-        ["up", WING_UP, [592, 396], [[552, 318], [494, 232], [420, 170], [322, 122], [348, 176], [334, 214], [368, 244], [358, 296], [396, 318], [394, 368], [448, 388]], [398, 226, 33], [[530, 366], [478, 350], [488, 318], [436, 318], [446, 282], [398, 278]]],
-        ["low", WING_LO, [590, 414], [[528, 396], [450, 406], [386, 428], [336, 468], [312, 522], [344, 544], [332, 586], [356, 604], [334, 662], [298, 704], [272, 756], [356, 678], [386, 618]], [394, 488, 26], [[526, 424], [470, 438], [476, 470], [430, 486], [434, 526], [384, 544], [382, 582], [348, 600]]],
-      ]) {
-        if (part !== "both" && part !== name) continue;
-        const W = m(wing);
-        P.with(LIE[name], () => {
-        P.fill(W, { col: "#8fb58e", col2: "#235139", grad: side([[330, 160], [560, 420]]).flat(), hard: 0.55, jag: 70, ink: INK, inkW: 6, inkV: 0.5, tex: 0.7, rim, rimW: 8, rimDir: [s * -0.7, -0.7] });
-        // the leading edge is a moth's: thick, pale olive, furred
-        P.line(m(edge.slice(0, 5)), [6, 34, 30, 18, 2], "#c3cfa2", { clip: W });
-        P.line(m(edge.slice(0, 5)), [2, 13, 11, 7, 1], "#eef0d8", { clip: W });
-        P.line(m(edge.slice(4)), [3, 14, 16, 14, 4], "#5f8a68", { clip: W, a1: 0.9 });
-        P.line(m(edge.slice(4).map(([x, y]) => [x + (root[0] - x) * 0.1, y + (root[1] - y) * 0.1])), [1, 4, 5, 4, 1], INK, { clip: W });
-        // the torn pale band across the middle
-        const zig = m(band);
-        P.line(zig, [2, 13, 12, 11, 2], GREEN.deep, { clip: W });
-        P.line(m(band.map(([x, y]) => [x - 7, y - 9])), [1, 6, 5, 4, 1], "#a9bd92", { clip: W, a1: 0.85 });
-        for (let i = 0; i < edge.length; i += 1) {
-          const [x, y] = edge[i];
-          const mx = mix2(root[0], x, 0.55) + (y - root[1]) * 0.06, my = mix2(root[1], y, 0.55) - (x - root[0]) * 0.06;
-          if (i % 2 === 0) P.line(m([root, [mx, my], [x + (root[0] - x) * 0.1, y + (root[1] - y) * 0.1]]), [7, 3, 0.6], "#7fae86", { clip: W, a1: 0.75 });
-        }
-        eyeSpot(P, m, spot[0], spot[1], spot[2], W, t);
-        // fur fringe and scale dust
-        for (let i = 0; i < wing.length - 1; i++) {
-          const [ax, ay] = wing[i], [bx, by] = wing[i + 1], L = Math.hypot(bx - ax, by - ay), n = Math.round(L / 9);
-          for (let j = 0; j < n; j++) {
-            const u = j / n, x = mix2(ax, bx, u), y = mix2(ay, by, u), dx = x - root[0], dy = y - root[1], d = Math.hypot(dx, dy) || 1, len = 4 + 12 * hash(i * 13 + j);
-            if (d > 90) P.line(m([[x - (dx / d) * 5, y - (dy / d) * 5], [x + (dx / d) * len, y + (dy / d) * len + 3]]), [3.4, 0.3], j % 4 ? "#a9c29a" : INK);
-          }
-        }
-        // veins: fine and dark from the root to every point of the edge
-        for (let i = 1; i < edge.length; i += 2) { const [x, y] = edge[i]; P.line(m([root, [mix2(root[0], x, 0.5) + (y - root[1]) * 0.05, mix2(root[1], y, 0.5) - (x - root[0]) * 0.05], [x, y]]), [4, 2, 0.4], GREEN.deep, { clip: W }); }
-        for (let i = 0; i < 60; i++) { const u = hash(i + wing.length), v = hash(i * 3 + 7), [x, y] = edge[Math.floor(u * (edge.length - 1))], X = mix2(root[0], x, 0.3 + 0.6 * v) + 30 * (hash(i + 2) - 0.5), Y = mix2(root[1], y, 0.3 + 0.6 * v) + 30 * (hash(i + 9) - 0.5); P.line(m([[X, Y], [X - 3 - 4 * u, Y - 3]]), [3, 0.4], i % 3 ? GREEN.deep : "#c4d4b4", { a1: 0.75 }); }
-        });
-      }
-    });
+export function collar(P, o = {}) {
+  const { t = 0, rim = RIM, wind = 1 } = o;
+  SIDES.forEach((m, k) => {
+    const flap = 4 * wind * Math.sin(t * 2.6 + k * 0.7);
+    const q = m(MOTH.map(([x, y, c]) => [x, y - (x < 500 ? (flap * (500 - x)) / 100 : 0), c]));
+    P.fill(q, { col: "#b4d0a8", col2: "#2c5f43", grad: m([[380, 160], [540, 420]]).flat(), hard: 0.55, jag: 9, ink: INK, inkW: 6, inkV: 0.4, tex: 0.35, rim, rimW: 7, rimDir: [k ? 0.7 : -0.7, -0.7] });
+    const lead = m([[634, 326], [566, 306], [492, 260], [424, 196], [366, 120]]);
+    P.line(lead, [6, 16, 20, 15, 2], "#e3eccb", { clip: q });
+    for (const [x, y] of [[372, 140], [378, 256], [404, 348], [444, 414]]) P.line(m([[540, 380], [(540 + x) / 2, (380 + y) / 2 - 12], [x, y]]), [6, 3, 0.6], GREEN.lit, { clip: q });
+    eyeSpot(P, m, 430, 288, 17, q);
+    // the satin facing runs down into the lapel
+    P.fill(m([[640, 330], [548, 318], [472, 262], [452, 320], [460, 390], [478, 452, 1], [556, 478], [640, 440]]), { clip: q, col: GREEN.satin, col2: GREEN.dark, grad: m([[470, 290], [600, 450]]).flat(), hard: 0.8, ink: INK, inkW: 3.6 });
+    P.line(m([[548, 318], [474, 266], [454, 322], [462, 392], [482, 448]]), [1, 4, 5, 4, 1], SILVER.lit, { clip: q });
   });
 }
-const mix2 = (a, b, k) => a + (b - a) * k;
 
 // ---- the coat of the bust
 export const TORSO = both([[640, 386], [592, 392], [520, 410], [446, 428], [398, 452], [368, 498], [352, 570], [336, 660], [318, 780]]);
 // the neck is a seal's: one shape, wide, tucked down into the collar
-export const NECK = both([[640, 290], [556, 296], [540, 350], [544, 410], [570, 450], [640, 478]]);
+export const NECK = both([[640, 290], [548, 298], [528, 356], [544, 418], [590, 462], [640, 476]]);
 export function neck(P, o = {}) {
   const { rim = RIM } = o;
   P.fill(NECK, { col: "#5a5862", ink: INK, inkW: 5, rim, rimW: 9, rimDir: [0.95, -0.2] });
 }
 export function coatBack(P, o = {}) {
   const { rim = RIM } = o;
-  neck(P, o);
   P.fill(TORSO, { col: GREEN.base, col2: GREEN.dark, grad: [600, 470, 660, 700], hard: 0.4, ink: INK, inkW: 5, inkV: 0.4, tex: 0.3, rim, rimW: 11, rimDir: [0.8, -0.55] });
   P.fill(TORSO, { col: GREEN.base, a1: 0, rim: GREEN.hi, rimW: 7, rimDir: [-0.85, -0.5] });
-  // the standing collar the wings grow from, its two points beside the jaw
-  for (const m of SIDES) {
-    const q = m([[640, 396, 1], [578, 378], [534, 340], [488, 272, 1], [486, 330], [498, 388], [532, 426], [590, 448], [640, 456, 1]]);
-    P.fill(q, { col: GREEN.satin, col2: GREEN.dark, grad: m([[500, 320], [580, 440]]).flat(), hard: 0.8, ink: INK, inkW: 4.6, tex: 0.25, rim, rimW: 6 });
-    P.line(m([[492, 284], [532, 344], [576, 381], [636, 398]]), [1.5, 5, 5, 2], SILVER.lit, { clip: q });
-    P.line(m([[502, 330], [514, 380], [546, 414], [600, 434]]), [0, 3, 2.4, 0], INK, { clip: q });
-  }
+  collar(P, o);
+  neck(P, o);
 }
 
 const LAPEL = [[600, 392, 1], [556, 406], [478, 452, 1], [528, 476, 1], [494, 494, 1], [522, 560], [566, 648], [622, 742, 1], [606, 650], [590, 560], [578, 470]];
