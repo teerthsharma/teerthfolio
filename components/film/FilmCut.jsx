@@ -52,7 +52,7 @@ function Run({ dock, done }) {
   useEffect(() => {
     const film = FILMS[dock], v = video.current, still = matchMedia("(prefers-reduced-motion: reduce)").matches;
     const end = film.credit.t[1], mine = () => live.arrival.id === dock;
-    const overlay = new Overlay(host.current, { bubbles: film.bubbles, credit: { style: CREDIT_STYLE, ...film.credit } }, {});
+    const overlay = new Overlay(host.current, { bubbles: film.bubbles, credit: { ...film.credit, style: { ...CREDIT_STYLE, ...film.credit.style } } }, {});
     let raf = 0, last = 0, t = 0, over = false, dead = false, free = still;
     const release = () => { live.engineSkip = null; live.engineCover = false; live.film = null; if (mine()) live.arrival.len = 0; };
     const fail = (e) => {

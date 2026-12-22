@@ -148,6 +148,7 @@ function signTexture() {
 
 export default function Fountain() {
   const beads = useRef();
+  const beam = useRef();
   const sparks = useRef();
   const hopf = useRef();
   const lanterns = useRef([]);
@@ -250,6 +251,9 @@ export default function Fountain() {
     mp.needsUpdate = true;
     lanterns.current.forEach((l, n) => l && (l.position.y = 2.6 + Math.sin(t * 1.3 + n * 1.1) * 0.25));
     hopf.current.rotation.y = t * 0.6;
+    // the eye behind the pup at Epsilon-Hollow stands 3 m from the summit: its glow would fill the view
+    const c = state.camera.position;
+    hopf.current.visible = beam.current.visible = beads.current.visible = sparks.current.visible = Math.hypot(c.x - PLACE.x, c.y - TOP - 3, c.z - PLACE.z) > 7;
     m.clouds.children.forEach((c, L) => c.userData.still || (c.position.x = Math.sin(t * 0.05 * CLOUDS[L][2] + L) * 5));
     // the swoosh: a green ring opens at the end the seal left, then at the end it landed, on each throw
     const s = live.seal;
@@ -274,7 +278,7 @@ export default function Fountain() {
   return (
     <>
       <mesh geometry={m.rill} material={m.streamM} renderOrder={2} frustumCulled={false} />
-      <mesh geometry={m.beam} material={m.beamM} position={[PLACE.x, TOP + 4.5, PLACE.z]} frustumCulled={false} />
+      <mesh ref={beam} geometry={m.beam} material={m.beamM} position={[PLACE.x, TOP + 4.5, PLACE.z]} frustumCulled={false} />
       <group position={[PLACE.x, TOP, PLACE.z]} scale={0.9}>
         {m.arms.map((g, n) => <mesh key={n} geometry={g} material={m.inlay} position={[0, 0.16, 0]} />)}
         {m.tierG.map((g, n) => (
