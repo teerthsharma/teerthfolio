@@ -1,0 +1,58 @@
+// The Claimant, Marel's opponent: a tall shade that says the two weights differ. Its mask is split down the middle, a round eye on
+// one half and a stair of steps on the other.
+import { hash } from "./seal-head.js";
+
+const INK = "#0d0614";
+const ROBE = { base: "#3a1438", dark: "#220a27", deep: "#130517", lit: "#6b2450" };
+const BONE = { lit: "#f4e3c4", dark: "#a88a7c" };
+
+// o: t, at [x, y of the hem, height], rim, glow (eyes), bow 0..1 (it gives way), split 0..1 (the mask breaks)
+export function claimant(P, o = {}) {
+  const { t = 0, at = [640, 700, 620], rim = "#ff8a4a", glow = 1, bow = 0, split = 0 } = o;
+  const [x, y, h] = at, k = h / 700, ink = Math.max(1.2, 3.4 * Math.min(1.3, k));
+  // local: hem at (0, 0), crown near (0, -700); bowing bends everything above the waist forward and down
+  P.with((u, v) => { const w = Math.max(0, -v - 160) / 540, a = bow * 0.7 * w; return [x + (u + Math.sin(a) * -v * 0.55) * k, y + (v * (1 - 0.22 * bow * w)) * k, k]; }, () => {
+    const hem = Array.from({ length: 13 }, (_, i) => { const u = 250 - i * (500 / 12); return [u + 12 * Math.sin(t * 3 + i), (i % 2 ? -56 - 30 * hash(i) : 6 * hash(i)), 1]; });
+    const robe = [[-62, -520], [-118, -488], [-160, -400], [-150, -300], [-182, -170], [-262, -40, 1], ...hem.reverse(), [262, -40, 1], [182, -170], [150, -300], [160, -400], [118, -488], [62, -520]];
+    const s = { ink: INK, inkW: ink, rim, rimW: 8 * k, rimDir: [-0.85, -0.5], tex: 0.45 };
+    P.fill(robe, { ...s, col: ROBE.base, col2: ROBE.deep, grad: [0, -380, 0, -40], hard: 0.4, jag: 30 });
+    const C = { clip: robe, tex: 0.4 };
+    for (const m of [-1, 1]) {
+      const M = (q) => q.map(([u, v, c]) => [u * m, v, c]);
+      P.fill(M([[-118, -470], [-96, -330], [-128, -180], [-196, -40], [-150, -30], [-84, -190], [-66, -340], [-72, -470]]), { ...C, col: ROBE.dark });
+      for (const q of [[[-60, -430], [-44, -260], [-70, -80]], [[-100, -300], [-130, -160], [-170, -30]], [[-28, -360], [-18, -200], [-30, -20]]]) P.line(M(q), [0, 6 * k, 4 * k, 0], INK, C);
+      P.line(M([[-12, -470], [-30, -300], [-42, -20]]), [4 * k, 7 * k, 3 * k], "#b9813c", C);
+    }
+    // the hood: tall, bent at the tip
+    const hood = [[-22, -742, 1], [30, -696], [72, -630], [86, -548], [110, -500], [66, -470], [0, -452], [-66, -470], [-110, -500], [-86, -548], [-74, -636], [-58, -700]];
+    P.fill(hood, { ...s, col: ROBE.lit, col2: ROBE.base, grad: [0, -700, 0, -520], hard: 0.6 });
+    P.fill([[-4, -664], [52, -610], [64, -522], [34, -466], [-34, -466], [-64, -522], [-54, -612]], { col: ROBE.deep, ink: INK, inkW: ink * 0.7 });
+    // the mask, two halves that part when it breaks
+    for (const m of [-1, 1]) {
+      const d = m * 34 * split, a = m * 0.22 * split, q = (u, v, c) => [u * Math.cos(a) - (v + 560) * Math.sin(a) + d, -560 + u * Math.sin(a) + (v + 560) * Math.cos(a) + 30 * split * split, c];
+      const half = m < 0 ? [q(0, -636, 1), q(-34, -624), q(-49, -588), q(-44, -538), q(-22, -498), q(0, -482, 1), q(7, -520, 1), q(-5, -556, 1), q(6, -596, 1)] : [q(0, -636, 1), q(34, -624), q(49, -588), q(44, -538), q(22, -498), q(0, -482, 1), q(7, -520, 1), q(-5, -556, 1), q(6, -596, 1)];
+      P.fill(half, { col: m < 0 ? BONE.lit : "#8d3f5e", ink: INK, inkW: ink, shade: m < 0 ? BONE.dark : ROBE.lit, shadeW: 18 * k, rim, rimW: 4 * k, rimDir: [m, -0.4] });
+      if (m < 0) {
+        const c = (r) => Array.from({ length: 12 }, (_, i) => q(-25 + r * Math.cos(i / 1.91), -570 + r * Math.sin(i / 1.91)));
+        P.fill(c(15), { col: INK });
+        P.fill(c(6.5), { col: [2.2 * glow, 1.3 * glow, 0.4 * glow] });
+        P.line([q(-40, -596), q(-24, -591), q(-7, -578)], [0, 7 * k, 2 * k], INK);
+      } else {
+        P.line([q(9, -578, 1), q(20, -578, 1), q(20, -564, 1), q(31, -564, 1), q(31, -550, 1), q(44, -550, 1)], [5 * k, 5 * k], [2.2 * glow, 1.3 * glow, 0.4 * glow]);
+        P.line([q(40, -598), q(24, -592), q(8, -580)], [0, 7 * k, 2 * k], INK);
+      }
+      P.line([q(m * 8, -522), q(m * 20, -518)], [0, 4 * k, 0], INK);
+    }
+    // sleeves hanging from raised thin hands
+    for (const m of [-1, 1]) {
+      const M = (q) => q.map(([u, v, c]) => [u * m + Math.sin(t * 2 + m) * 3, v, c]);
+      const sl = M([[104, -478], [182, -440], [246, -380], [262, -392, 1], [268, -352], [238, -250], [224, -140, 1], [196, -222], [168, -150, 1], [150, -270], [112, -372]]);
+      P.fill(sl, { ...s, col: ROBE.base, col2: ROBE.dark, grad: [150 * m, -440, 220 * m, -200], hard: 0.6, rimDir: [m, -0.4] });
+      P.line(M([[126, -450], [190, -382], [212, -290], [222, -170]]), [0, 5 * k, 3 * k, 0], INK, { clip: sl });
+      for (const [dx, dy] of [[44, -56], [58, -34], [62, -8], [30, -66]]) {
+        const q = M([[252, -376], [256 + dx * 0.6, -382 + dy * 0.75], [252 + dx, -370 + dy * 0.8]]);
+        P.line(q, [15 * k, 9 * k, 0], INK); P.line(q, [10 * k, 5 * k, 0], BONE.dark);
+      }
+    }
+  });
+}

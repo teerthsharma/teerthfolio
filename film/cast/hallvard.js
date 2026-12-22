@@ -1,0 +1,402 @@
+// Hallvard the Still: the seal as an old sea-raider who has put the knife down. An original character: storm-silver hair and two
+// braids, a forked beard, one long scar, a sea-teal cloak with a madder lining. (The file keeps the path the pipeline asked for.)
+// Everything is drawn in the head's space (centre x 640, crown y 105, boots y 1450); the camera or place() frames it.
+import { mix, mixc } from "../painter.js";
+import { CX, flip, hash, sealHead, SKULL, turn } from "./seal-head.js";
+
+const INK = "#1a1420";
+export const GOLD = "#ffd27a";
+const FUR = { fur: "#8b8285", dark: "#655c66", light: "#b3a8a6", pale: "#dccfc4", ink: INK, eye: "#e8e2d6", eyeDark: "#3b3f52", eyeHot: [0.3, 0.82, 0.98], nose: "#3b333d" };
+const HAIR = { lit: "#efe8de", mid: "#aca7ba", dark: "#77728e", deep: "#454260" };
+const CLOAK = { base: "#1f4a57", lit: "#34707a", dark: "#122c3a", line: "#0b1a26", lining: "#9a3f33", liningDark: "#5e231f" };
+const WOOL = { base: "#54463f", lit: "#7a6558", dark: "#33272a" };
+const LEATHER = { base: "#5a3b28", lit: "#86603f", dark: "#321f19" };
+const SKIN = { lit: "#cfa68f", base: "#b98c7c", dark: "#86605c" };
+const BRONZE = { base: "#b8873a", lit: "#f6d98a", dark: "#6b4a1e" };
+
+const EXPR = {
+  calm: { open: 0.66, brow: -12, glow: 0.45, drop: 0 },
+  closed: { open: 0, brow: -12, glow: 0, drop: 0 },
+  power: { open: 0.86, brow: 5, glow: 1.5, drop: 0 },
+  shout: { open: 1, brow: 10, glow: 1, drop: 1 },
+};
+
+// ---- shapes ----------------------------------------------------------------------------------------------------------------------
+// a centre line and a width at every joint, as a closed outline
+function tube(pts, W) {
+  const a = [], b = [];
+  pts.forEach((p, i) => {
+    const q = pts[Math.max(0, i - 1)], r = pts[Math.min(pts.length - 1, i + 1)], dx = r[0] - q[0], dy = r[1] - q[1], L = Math.hypot(dx, dy) || 1, w = W[i] / 2;
+    a.push([p[0] - (dy / L) * w, p[1] + (dx / L) * w]); b.push([p[0] + (dy / L) * w, p[1] - (dx / L) * w]);
+  });
+  return [...a, ...b.reverse()];
+}
+const bez = (a, b, c, u) => [(1 - u) ** 2 * a[0] + 2 * u * (1 - u) * b[0] + u * u * c[0], (1 - u) ** 2 * a[1] + 2 * u * (1 - u) * b[1] + u * u * c[1]];
+const ellipse = (x, y, rx, ry, n = 14) => Array.from({ length: n }, (_, i) => [x + rx * Math.cos((i / n) * 6.283), y + ry * Math.sin((i / n) * 6.283)]);
+
+// one lock of hair: a tapered blade along a curve, a shadow down one side, two drawn strands
+function lock(P, a, b, c, w, o = {}) {
+  const U = [0, 0.2, 0.45, 0.7, 0.88, 1], pts = U.map((u) => bez(a, b, c, u)), q = tube(pts, [w * 0.6, w, w * 0.86, w * 0.56, w * 0.28, 0.5]);
+  const col = o.col ?? HAIR.mid;
+  P.fill(q, { z: o.z, col, col2: o.col2 ?? col, grad: [a[0], a[1], c[0], c[1]], hard: 0.7, jag: 30, ink: INK, inkW: o.ink ?? 2, inkFade: o.fade ?? 0, tex: 0.25, rim: o.rim, rimW: 4, rimDir: [0.9, -0.45] });
+  P.fill(tube(pts.map(([x, y]) => [x - w * 0.22, y + w * 0.16]), [w * 0.2, w * 0.4, w * 0.36, w * 0.24, w * 0.1, 0]), { z: o.z, clip: q, col: o.shade ?? HAIR.dark, a1: 0.8 });
+  for (const s of [-0.16, 0.2]) P.line([0.1, 0.4, 0.7, 0.9].map((u) => { const p = bez(a, b, c, u); return [p[0] + s * w * (1 - u), p[1] + s * w * 0.5 * (1 - u)]; }), [0, 1.5, 0], s < 0 ? INK : HAIR.lit, { z: o.z, clip: q, a1: 0.75 });
+}
+
+const blow = (t, wind, i) => [wind * (9 * Math.sin(t * 4.3 + i * 0.9) + 4 * Math.sin(t * 9.1 + i * 2.3)), wind * 7 * Math.cos(t * 3.7 + i * 1.7)];
+
+// ---- hair ------------------------------------------------------------------------------------------------------------------------
+// the mane behind is ONE shape, so it reads as a mass of hair and never as separate leaves: a heavy fall on the left, five tongues
+// streaming right with the wind
+export function hairBack(P, o = {}) {
+  const { t = 0, wind = 1, rim } = o, w = wind;
+  const sw = (i) => blow(t, w, i);
+  const tip = (x, y, i) => { const s = sw(i); return [x + s[0] * 1.6, y + s[1] * 2]; };
+  const T = [tip(920 + 100 * w, 108 - 34 * w, 1), tip(990 + 130 * w, 268 - 70 * w, 3), tip(970 + 110 * w, 446 - 80 * w, 5), tip(880 + 90 * w, 566 - 40 * w, 7), tip(770 + 40 * w, 620, 9)];
+  const N = [[776, 82], [836, 170], [850, 264], [818, 362], [766, 432], [700, 470]];
+  const q = [[560, 560, 1], [540, 500], [466, 586, 1], [478, 500], [396 + sw(11)[0], 540, 1], [452, 438], [456, 330], [474, 208], [512, 118], [578, 60], [664, 42], [736, 54], [776, 82, 1]];
+  T.forEach((c, i) => {
+    const a = N[i], b = N[i + 1];
+    const split = [mix(c[0], b[0], 0.3) - 10, mix(c[1], b[1], 0.3) - 6];
+    q.push([mix(a[0], c[0], 0.55), mix(a[1], c[1], 0.55) - 30], [...c, 1], [...split, 1], [mix(split[0], c[0], 0.55), mix(split[1], c[1], 0.55) + 34, 1], [mix(c[0], b[0], 0.62), mix(c[1], b[1], 0.62) + 12], [...b, 1]);
+  });
+  q.push([640, 500]);
+  P.fill(q, { z: -16, col: HAIR.mid, col2: HAIR.dark, grad: [640, 90, 900, 430], hard: 0.75, jag: 60, ink: INK, inkW: 3.4, rim, rimW: 10, rimDir: [0.55, -0.85], tex: 0.3, wob: 1.6 });
+  const C = { z: -16, clip: q };
+  T.forEach((c, i) => {
+    const a = N[i], b = N[i + 1], from = [640 + 14 * i, 90 + 46 * i];
+    // the underside of each tongue falls into shadow, the next one lies over it
+    P.fill([[b[0] - 90, b[1] - 30], [mix(b[0], c[0], 0.5), mix(b[1], c[1], 0.5) - 16], [...c, 1], [mix(c[0], b[0], 0.5), mix(c[1], b[1], 0.5) + 14], [b[0], b[1] + 16], [b[0] - 80, b[1] + 26]], { ...C, col: HAIR.deep, a1: 0.9 });
+    for (const [k, col, wd] of [[0.18, HAIR.lit, 7], [0.34, HAIR.lit, 3], [0.55, INK, 3], [0.72, HAIR.dark, 4]]) {
+      const tx = mix(c[0], b[0], k * 0.16), ty = mix(c[1], a[1], (1 - k) * 0.16);
+      P.line([from, [mix(a[0], b[0], k), mix(a[1], b[1], k) - 12], [mix(from[0], tx, 0.9), mix(from[1], ty, 0.9)]], [0, wd, 0], col, { z: -16, a1: 0.85 });
+    }
+  });
+  // the pocket of shadow the face stands against
+  P.fill([[486, 220], [530, 130], [640, 96], [752, 130], [806, 230], [812, 380], [760, 470], [640, 500], [520, 470], [480, 360]], { ...C, col: HAIR.deep, soft: 3 });
+  // the shadowed fall behind the jaw, and its strands
+  P.fill([[520, 250], [600, 300], [600, 520], [540, 500], [478, 500], [520, 420]], { ...C, col: HAIR.deep, a1: 0.85 });
+  for (let i = 0; i < 12; i++) { const u = i / 11, s = sw(i + 12); P.line([[520 + 60 * u, 110 + 30 * u], [458 + 90 * u, 300 + 60 * u], [430 + 120 * u + s[0], 500 + 60 * hash(i)]], [0, 2 + 3 * hash(i + 2), 0], i % 3 ? HAIR.deep : HAIR.mid, { z: -16 }); }
+  // stray hairs leave the outline with the wind
+  T.forEach((c, i) => { const s = sw(i + 20); P.line([[700 + 20 * i, 80 + 80 * i], [mix(700, c[0], 0.65), mix(80 + 60 * i, c[1], 0.6) - 34], [c[0] + 30 + s[0] * 2, c[1] - 26 + s[1] * 3]], [3.4, 2, 0], i % 2 ? HAIR.lit : INK, { z: -16 }); });
+}
+// the combed-back crown: no outline of its own except the hairline, or it reads as a helmet
+export function hairFront(P, o = {}) {
+  const { t = 0, wind = 1, rim } = o;
+  const line = [[512, 250], [520, 196], [530, 148], [558, 114], [606, 108], [641, 142, 1], [674, 106], [722, 114], [750, 150], [760, 196], [770, 250]];
+  const cap = [...line, [782, 186], [766, 122], [722, 76], [662, 60], [600, 62], [546, 88], [508, 138], [496, 196]];
+  P.fill(cap, { z: 4, col: HAIR.mid, col2: HAIR.lit, grad: [520, 150, 720, 90], hard: 0.6, jag: 50, tex: 0.3 });
+  const C = { z: 6, clip: cap };
+  P.fill([[490, 260], [500, 120], [580, 70], [548, 130], [540, 180], [520, 260]], { ...C, col: HAIR.dark });
+  // combed back from the parting: each sweep rises off the brow and turns down behind the temple
+  for (const side of [-1, 1]) for (let i = 0; i < 9; i++) {
+    const v = i / 8, a = [640 + side * (4 + 106 * v), 134 - 34 * Math.sin(v * 2.4) + 22 * v * v * v], b = [640 + side * (50 + 76 * v), 66 + 34 * v], c = [640 + side * (112 + 24 * v), 120 + 108 * v - 40 * (1 - v)];
+    P.line([a, b, c], [0, 2.4 + 2.4 * hash(i + 3 + side), 0], i % 3 ? HAIR.deep : INK, { z: 6, a1: 0.8 });
+    if (i % 3 === 1) P.line([[a[0] + side * 8, a[1] - 10], [b[0] + side * 4, b[1] + 2], [c[0] - side * 6, c[1] - 8]], [0, 6, 0], HAIR.lit, { z: 6 });
+  }
+  P.line(line, [0, 2.6, 3.4, 2.6, 0], INK, { z: 6 });
+  if (rim) P.line([[690, 62], [746, 94], [774, 144], [782, 196]], [0, 7, 6, 0], rim, { z: 6, clip: cap });
+  // a knotted leather thong holds it back, one bronze plate at the parting
+  const thong = [[502, 196], [538, 136], [596, 101], [641, 96], [688, 101], [744, 138], [780, 196]];
+  P.line(thong, [10, 17, 17, 18, 17, 17, 10], INK, { z: 8 });
+  P.line(thong, [6, 11, 11, 12, 11, 11, 6], LEATHER.lit, { z: 8 });
+  for (let i = 0; i < 16; i++) { const u = 0.3 + (i / 15) * 5.4, k = Math.floor(u), f = u - k, x = mix(thong[k][0], thong[k + 1][0], f), y = mix(thong[k][1], thong[k + 1][1], f); P.line([[x - 5, y - 5], [x + 4, y + 5]], [2.6, 3.4], LEATHER.dark, { z: 8 }); }
+  P.fill([[641, 74, 1], [662, 96, 1], [641, 118, 1], [620, 96, 1]], { z: 9, col: BRONZE.base, shade: BRONZE.dark, shadeW: 12, rim: BRONZE.lit, rimW: 6, ink: INK, inkW: 2.6 });
+  P.line([[641, 84], [641, 108]], [0, 4, 0], BRONZE.dark, { z: 9 });
+  // loose strands over the brow and off the crown
+  const s = blow(t, wind, 31);
+  lock(P, [628, 108], [602, 122], [592 + s[0] * 0.5, 172 + s[1] * 0.3], 12, { z: 36, col: HAIR.lit, col2: HAIR.mid, ink: 1.8, rim });
+  lock(P, [658, 106], [704, 122], [742 + s[0], 190 + s[1]], 10, { z: 36, col: HAIR.lit, col2: HAIR.mid, ink: 1.6 });
+  [[[600, 68], [690, 8], [800, 40]], [[660, 60], [770, 40], [850, 96]], [[560, 82], [580, 36], [660, 22]]].forEach(([a, b, c], i) => {
+    const d = blow(t, wind, i + 44);
+    P.line([a, b, [c[0] + d[0] * 2 + 20 * wind, c[1] + d[1] * 2]], [5, 3, 0], INK, { z: 5 });
+    P.line([a, b, [c[0] + d[0] * 2 + 20 * wind, c[1] + d[1] * 2]], [2.6, 1.6, 0], HAIR.lit, { z: 5 });
+  });
+}
+// two plaits from behind the jaw, outside the beard: overlapping slanted lobes, tied off in bronze
+export function braids(P, o = {}) {
+  const { t = 0, wind = 1, rim } = o;
+  for (const side of [-1, 1]) {
+    const s = blow(t, wind, side + 40), path = [[640 + side * 132, 222], [640 + side * 158, 330], [640 + side * 168 + s[0] * 0.4, 430], [640 + side * 172 + s[0], 520], [640 + side * 180 + s[0] * 1.5, 600 + s[1]]];
+    const at = (u) => { const k = Math.min(3, Math.floor(u)), f = u - k; return [mix(path[k][0], path[k + 1][0], f), mix(path[k][1], path[k + 1][1], f)]; };
+    for (let i = 0; i < 15; i++) {
+      const u = 0.1 + i * 0.262, [x, y] = at(u), [x2, y2] = at(Math.min(4, u + 0.15)), L = Math.hypot(x2 - x, y2 - y) || 1, dx = (x2 - x) / L, dy = (y2 - y) / L, d = i % 2 ? 1 : -1, w = 24 - i * 0.55;
+      const p = (a, b, c) => [x + dx * a - dy * d * b, y + dy * a + dx * d * b, c ?? 0];
+      P.fill([p(-20, 0), p(-13, w * 0.8), p(6, w * 0.95), p(22, w * 0.25), p(27, -w * 0.3, 1), p(6, -w * 0.3)], { z: 8, col: HAIR.dark, col2: HAIR.mid, grad: [x + 16, y + 10, x - 8, y - 12], hard: 0.8, ink: INK, inkW: 2.8, shade: HAIR.deep, shadeW: 11, rim: side > 0 ? rim : undefined, rimW: 4, rimDir: [1, -0.2] });
+      P.line([p(-10, w * 0.5), p(6, w * 0.45), p(20, -w * 0.1)], [0, 1.8, 0], HAIR.deep, { z: 8 });
+    }
+    const [ex, ey] = path[4];
+    for (const [dx, len] of [[-9, 58], [2, 74], [11, 52]]) lock(P, [ex + dx * 0.4, ey], [ex + dx, ey + len * 0.5], [ex + dx * 2 + s[0] + 10 * wind, ey + len], 15, { z: 8, col: HAIR.mid, col2: HAIR.lit, ink: 1.6 });
+    const ring = [[ex - 17, ey - 14], [ex + 17, ey - 10], [ex + 15, ey + 11], [ex - 16, ey + 7]];
+    P.fill(ring, { z: 9, col: BRONZE.base, shade: BRONZE.dark, shadeW: 10, rim: BRONZE.lit, ink: INK, inkW: 2.4 });
+    P.line([[ex - 15, ey - 3], [ex, ey + 1], [ex + 15, ey]], [0, 2.4, 0], BRONZE.dark, { z: 9 });
+  }
+}
+
+// ---- face ------------------------------------------------------------------------------------------------------------------------
+function brows(P, brow, rim) {
+  for (const [s, m] of [[0, (p) => p], [1, flip]]) {
+    const q = m([[516, 180], [534, 162], [566, 158], [598, 170 + brow * 0.6], [626, 190 + brow], [621, 205 + brow, 1], [602, 194 + brow], [580, 188 + brow * 0.5], [556, 184], [534, 186], [514, 196, 1]]);
+    P.fill(q, { z: 20, col: HAIR.lit, col2: HAIR.mid, grad: [640, 160, 640, 200], hard: 0.8, jag: 14, ink: INK, inkW: 2.2, shade: HAIR.dark, shadeW: 9, rim: s ? rim : undefined });
+    for (let i = 0; i < 7; i++) P.line(m([[606 - i * 13, 195 + brow * (1 - i / 7) - i * 1.6], [594 - i * 14, 178 + brow * (1 - i / 7) * 0.7], [576 - i * 14, 170 + i * 0.6]]), [2.2, 1.4, 0], HAIR.deep, { z: 20, clip: q, a1: 0.8 });
+  }
+}
+function scar(P) {
+  const path = [[548, 122], [556, 150], [560, 172], [553, 208], [546, 232], [534, 262]];
+  P.fill(tube(path, [1, 13, 17, 15, 11, 1]), { z: 24, col: "#ecc6b6", ink: "#6d3f48", inkW: 2.8, wob: 1.6 });
+  P.line(path, [0, 4, 3, 0], "#b9787a", { z: 24 });
+  for (const [x, y] of [[555, 140], [559, 162], [551, 222], [543, 242]]) P.line([[x - 9, y + 1], [x, y - 2], [x + 9, y - 5]], [0, 2.4, 0], "#4a2a35", { z: 24 });
+}
+export function beard(P, o = {}) {
+  const { t = 0, wind = 1, rim, drop = 0 } = o, y = drop * 38, s = blow(t, wind, 50), w = s[0] + 8 * wind;
+  P.with((x, Y) => [x, Y + y], () => {
+    // full from the sideburns down, forked in two long points
+    const q = [[518, 238, 1], [534, 290], [558, 320], [590, 342], [640, 336], [690, 342], [722, 320], [746, 290], [762, 238, 1], [776, 300], [772, 366], [758, 420], [752 + w, 484], [736 + w * 1.6, 558, 1], [702 + w, 496], [668, 482], [640, 450, 1], [612, 482], [578 + w, 496], [544 + w * 1.6, 558, 1], [528 + w, 484], [522, 420], [508, 366], [504, 300]];
+    P.fill(q, { z: 14, col: HAIR.mid, col2: HAIR.lit, grad: [600, 420, 690, 350], hard: 0.7, jag: 46, ink: INK, inkW: 3.2, rim, rimW: 9, rimDir: [0.9, -0.3], tex: 0.3, wob: 1.8 });
+    const C = { z: 14, clip: q };
+    P.fill([[490, 230], [540, 290], [548, 370], [580, 420], [560, 460], [540, 560], [470, 560], [470, 230]], { ...C, col: HAIR.dark });
+    P.fill([[584, 344], [640, 362], [696, 344], [668, 372], [650, 420], [642, 462, 1], [630, 420], [612, 372]], { ...C, col: HAIR.dark, a1: 0.7 });
+    for (let i = 0; i < 40; i++) {
+      const side = i % 2 ? 1 : -1, u = hash(i + 5), v = hash(i + 25), x = 640 + side * (26 + 100 * u), y0 = 344 - 60 * u * u + 30 * v, ex = 640 + side * (60 + 66 * u) + w * 1.2, ey = 450 + 90 * hash(i);
+      P.line([[x, y0], [mix(x, ex, 0.25) + side * 14, mix(y0, ey, 0.55)], [mix(x, ex, 0.86), mix(y0, ey, 0.86)]], [0, 1.6 + 2.4 * hash(i + 1), 0], i % 5 > 2 ? HAIR.lit : i % 5 ? HAIR.deep : INK, { z: 14, a1: 0.85 });
+    }
+    // a bronze ring on each point
+    for (const side of [-1, 1]) {
+      const x = 640 + side * 86 + w * 1.2, yy = 497, ring = [[x - 18, yy - 9 + side * 7], [x + 18, yy - 9 - side * 7], [x + 16, yy + 9 - side * 7], [x - 16, yy + 9 + side * 7]];
+      P.fill(ring, { z: 15, col: BRONZE.base, shade: BRONZE.dark, shadeW: 9, rim: BRONZE.lit, ink: INK, inkW: 2.4 });
+    }
+    // moustache over it, long past the corners of the mouth
+    for (const m of [(p) => p, flip]) {
+      const mo = m([[640, 290], [612, 297], [582, 296], [556, 308], [532, 340], [508, 392, 1], [540, 366], [560, 336], [588, 320], [618, 318], [640, 304]]);
+      if (!drop) { P.fill(mo, { z: 30, col: HAIR.lit, col2: HAIR.mid, grad: [620, 300, 530, 370], ink: INK, inkW: 2.6, shade: HAIR.dark, shadeW: 11 }); P.line(m([[630, 299], [590, 306], [560, 322], [528, 368]]), [0, 2.4, 1.8, 0], HAIR.deep, { z: 30, clip: mo }); }
+    }
+  });
+}
+// the roar: a tall open mouth painted over the lip line
+function roar(P) {
+  const q = [[570, 285, 1], [600, 294], [640, 288], [680, 294], [710, 285, 1], [704, 330], [682, 362], [640, 374], [598, 362], [576, 330]];
+  P.fill(q, { z: 24, col: "#2a0d16", ink: INK, inkW: 4 });
+  P.fill([[592, 356], [614, 334], [640, 342], [666, 334], [688, 356], [640, 376]], { z: 24, clip: q, col: "#9c3f48", col2: "#d06a66", grad: [640, 372, 640, 336], ink: "#4a1420", inkW: 1.8 });
+  P.line([[640, 342], [640, 366]], [2.4, 0], "#4a1420", { z: 24, clip: q });
+  const tooth = (x, y, w, h) => P.fill([[x - w, y, 1], [x + w, y, 1], [x + w * 0.5, y + h * 0.7], [x, y + h, 1], [x - w * 0.5, y + h * 0.7]], { z: 25, clip: q, col: "#f0e6d6", col2: "#a99690", grad: [x, y + h * 0.4, x, y + h], hard: 0.6, ink: INK, inkW: 1.8 });
+  [[588, 290, 7, 22], [605, 293, 9, 14], [623, 292, 9, 13], [640, 290, 8, 12], [657, 292, 9, 13], [675, 293, 9, 14], [692, 290, 7, 22]].forEach((a) => tooth(...a));
+  [[598, 361, 7, -17], [618, 368, 9, -12], [640, 371, 9, -11], [662, 368, 9, -12], [682, 361, 7, -17]].forEach((a) => tooth(...a));
+}
+
+export function head(P, o = {}) {
+  const e = { ...EXPR[o.expr ?? "calm"], ...o };
+  P.with(turn(o), () => {
+    P.fill([[556, 300], [724, 300], [752, 450], [690, 492], [590, 492], [528, 450]], { z: -40, col: FUR.dark, col2: "#40394a", grad: [640, 330, 640, 440], ink: INK, inkW: 2.6, rim: o.rim, rimW: 8, rimDir: [0.95, -0.2] });
+    sealHead(P, { t: o.t, pal: FUR, four: false, open: e.open, glow: e.glow, grin: 0, brow: e.brow, look: o.look, rim: o.rim });
+    // the dawn is on his right: the other side of the face drops into one hard violet shadow, the lit edge takes a gold blade
+    P.fill([[560, 80], [590, 140], [544, 176], [530, 226], [546, 270], [592, 296], [574, 332], [604, 400], [480, 400], [480, 80]], { z: 12, clip: SKULL, col: "#2a1c48", a1: 0.46 });
+    P.fill([[560, 80], [760, 80], [752, 122], [704, 134], [641, 160, 1], [580, 134], [530, 146]], { z: 12, clip: SKULL, col: "#2a1c48", a1: 0.4 });
+    if (o.rim) P.fill([[734, 130], [790, 190], [794, 300], [730, 380], [694, 388], [736, 352], [760, 296], [748, 250], [766, 206]], { z: 8, clip: SKULL, col: o.rim, a1: 0.8 });
+    scar(P);
+    if (e.drop) roar(P);
+    brows(P, e.brow, o.rim);
+    // the worry and war lines of an old man
+    for (const [q, w] of [[[[598, 150], [612, 162], [622, 178]], 2.4], [[[682, 150], [668, 162], [658, 178]], 2.4], [[[522, 238], [536, 252], [556, 256]], 2], [[[758, 238], [744, 252], [724, 256]], 2]]) P.line(q, [0, w, 0], INK, { z: 14, a1: 0.8 });
+  });
+}
+
+// ---- cloak and body --------------------------------------------------------------------------------------------------------------
+export function cloakBack(P, o = {}) {
+  const { t = 0, wind = 1, rim } = o, w = wind, v = (i, a) => a * (Math.sin(t * 3.4 + i * 1.6) + 0.5 * Math.sin(t * 7.3 + i * 2.9)) * w;
+  const X = (x, i) => x + w * 130 * Math.max(0, (x - 700) / 500) + v(i, 16), Y = (y, i) => y - w * 40 * (i > 2 && i < 9 ? 1 : 0) + v(i + 3, 14);
+  const q = [[455, 420], [640, 396], [830, 420], [930, 470], ...[[1070, 610], [1200, 740], [1370, 760, 1], [1270, 860], [1340, 990, 1], [1180, 970], [1190, 1130, 1], [1050, 1090], [1010, 1290, 1], [910, 1190], [820, 1330, 1], [720, 1220], [610, 1310, 1], [520, 1230], [360, 1320, 1]].map(([x, y, c], i) => [X(x, i), Y(y, i), c]), [350, 1040], [330, 760], [350, 520]];
+  P.fill(q, { col: CLOAK.base, col2: CLOAK.dark, grad: [640, 560, 560, 1180], hard: 0.55, jag: 60, ink: INK, inkW: 4, inkV: 0.7, rim, rimW: 11, tex: 0.45, wob: 2 });
+  const C = { clip: q };
+  // the lining shows where the wind turns the edge over
+  for (const f of [[[930, 520], [1100, 680], [X(1370, 2), Y(760, 2), 1], [X(1180, 3), Y(820, 3)], [1010, 700]], [[900, 760], [1070, 900], [X(1340, 4), Y(990, 4), 1], [X(1140, 5), Y(950, 5)], [980, 880]], [[800, 960], [940, 1100], [X(1010, 8), Y(1290, 8), 1], [890, 1150], [820, 1060]]]) P.fill(f, { ...C, col: CLOAK.lining, col2: CLOAK.liningDark, grad: [f[0][0], f[0][1], f[2][0], f[2][1]], hard: 0.8, jag: 40, ink: INK, inkW: 2.6, tex: 0.4 });
+  // long folds from the shoulders: a lit ridge, a dark valley beside it
+  [[[900, 470], [1060, 700], [1270, 790]], [[860, 520], [980, 820], [1180, 1040]], [[820, 600], [880, 940], [960, 1190]], [[780, 700], [790, 1000], [800, 1250]], [[420, 500], [370, 820], [390, 1240]], [[470, 620], [460, 940], [520, 1210]]].forEach((f, i) => {
+    const m = [f[1][0] + v(i + 9, 22), f[1][1]];
+    P.line([f[0], m, f[2]], [0, 34, 0], CLOAK.lit, { ...C, a1: 0.85 });
+    P.line([f[0], [m[0] - 34, m[1] + 14], [f[2][0] - 40, f[2][1]]], [0, 20, 6], CLOAK.line, C);
+  });
+  // wear: stitched tears near the hem
+  for (let i = 0; i < 40; i++) { const x = 400 + 560 * hash(i + 3), y = 1080 + 130 * hash(i + 33); P.line([[x, y], [x + 16 * hash(i) - 8, y + 26]], [0, 2.4, 0], CLOAK.line, { a1: 0.7 }); }
+}
+
+export function legs(P, o = {}) {
+  const { rim } = o, s = { ink: INK, inkW: 3, tex: 0.35, rim, rimW: 7, rimDir: [0.95, -0.3] };
+  for (const side of [-1, 1]) {
+    const hip = 640 + side * 80, foot = 640 + side * 150, leg = tube([[hip, 990], [640 + side * 112, 1150], [640 + side * 134, 1260], [foot, 1350]], [150, 112, 96, 66]);
+    P.fill(leg, { ...s, col: "#393442", col2: "#211e2c", grad: [640, 1050, 640, 1300] });
+    P.line([[hip - side * 20, 1030], [640 + side * 90, 1130], [640 + side * 130, 1180]], [0, 4, 0], INK, { clip: leg });
+    // wrapped shins and a soft boot
+    const boot = [[foot - 46, 1262], [foot + 46, 1262], [foot + 40, 1370], [foot + side * 20 + 46, 1420], [foot + side * 66 + 24, 1450, 1], [foot + side * 10 - 46, 1452, 1], [foot - 40, 1372]];
+    P.fill(boot, { ...s, col: LEATHER.base, shade: LEATHER.dark, shadeW: 30 });
+    for (let i = 0; i < 5; i++) P.line([[foot - 52, 1270 + i * 26], [foot, 1286 + i * 26], [foot + 52, 1262 + i * 26]], [3, 9, 3], i % 2 ? LEATHER.lit : LEATHER.dark, { clip: boot });
+  }
+}
+
+export function body(P, o = {}) {
+  const { rim } = o, s = { ink: INK, inkW: 3.2, tex: 0.38, rim, rimW: 8, rimDir: [0.95, -0.25] };
+  const tunic = [[560, 400], [720, 400], [848, 468], [868, 570], [806, 720], [786, 868], [830, 1000], [846, 1090, 1], [746, 1072], [690, 1104], [640, 1066], [580, 1100], [520, 1070], [434, 1092, 1], [450, 1000], [494, 868], [474, 720], [412, 570], [432, 468]];
+  P.fill(tunic, { ...s, col: WOOL.base, col2: WOOL.dark, grad: [760, 560, 480, 760], hard: 0.5, jag: 30 });
+  const C = { clip: tunic };
+  P.fill([[432, 468], [520, 500], [545, 640], [516, 760], [530, 860], [500, 868], [412, 570]], { ...C, col: WOOL.dark });
+  P.fill([[730, 470], [820, 500], [800, 600], [740, 660], [760, 560]], { ...C, col: WOOL.lit, a1: 0.9 });
+  for (const q of [[[520, 540], [580, 600], [600, 700]], [[760, 560], [700, 640], [690, 760]], [[500, 760], [560, 800], [640, 830]], [[780, 790], [720, 830], [660, 836]], [[520, 910], [540, 1000], [520, 1070]], [[640, 900], [650, 990], [636, 1066]], [[750, 910], [760, 1000], [790, 1074]], [[590, 920], [580, 980], [588, 1040]]]) P.line(q, [0, 6, 0], INK, C);
+  // the side away from the dawn, and a woven band along the hem
+  P.fill([[400, 420], [590, 400], [540, 540], [584, 690], [520, 860], [590, 990], [540, 1120], [400, 1120]], { ...C, col: "#1a1024", a1: 0.5 });
+  P.line([[450, 1040], [540, 1052], [640, 1024], [720, 1050], [836, 1040]], [26, 26, 26, 26, 26], "#8a6a3c", C);
+  for (let i = 0; i < 13; i++) { const x = 462 + i * 30, y = 1046 - 20 * Math.max(0, 1 - Math.abs(x - 640) / 110); P.line([[x - 9, y + 2], [x, y - 8], [x + 9, y + 2], [x, y + 11], [x - 9, y + 2]], [2, 2.6, 2, 2.6, 2], BRONZE.lit, C); }
+  // neck opening and its laced edge
+  P.fill([[598, 420], [682, 420], [662, 540], [640, 580, 1], [618, 540]], { ...C, col: FUR.dark, ink: INK, inkW: 3 });
+  for (const m of [(p) => p, flip]) P.line(m([[590, 420], [610, 530], [640, 590]]), [12, 10, 6], WOOL.lit, C);
+  for (let i = 0; i < 4; i++) P.line([[616 + i * 5, 474 + i * 28], [664 - i * 5, 492 + i * 28]], [2, 4, 2], LEATHER.lit, C);
+  // baldric and belt
+  const strap = [[800, 436], [850, 480], [560, 858], [500, 860]];
+  P.fill(strap, { ...C, col: LEATHER.base, shade: LEATHER.dark, shadeW: 16, ink: INK, inkW: 2.6, rim, rimW: 4 });
+  for (let i = 1; i < 9; i++) { const x = mix(826, 534, i / 9), y = mix(456, 852, i / 9); P.fill(ellipse(x, y, 5.5, 5.5, 8), { ...C, col: BRONZE.base, rim: BRONZE.lit, ink: INK, inkW: 1.6 }); }
+  const belt = [[488, 846], [640, 866], [792, 846], [800, 900], [640, 924], [480, 900]];
+  P.fill(belt, { ...s, col: LEATHER.base, shade: LEATHER.dark, shadeW: 22 });
+  P.line([[490, 860], [640, 882], [790, 860]], [2, 2.6, 2], LEATHER.lit, { clip: belt });
+  P.fill(ellipse(648, 892, 36, 33), { ...s, col: BRONZE.base, shade: BRONZE.dark, shadeW: 18 });
+  P.fill(ellipse(648, 892, 18, 16, 10), { col: LEATHER.dark, ink: INK, inkW: 2 });
+  P.line([[636, 892], [684, 896]], [7, 3], BRONZE.lit);
+  // the empty sheath: the knife is not coming back to it
+  const sheath = tube([[760, 890], [812, 970], [850, 1070]], [46, 40, 22]);
+  P.fill(sheath, { ...s, col: LEATHER.dark, shade: "#1c1214", shadeW: 14 });
+  for (const u of [0.15, 0.8]) P.line([[mix(744, 836, u), mix(912, 1072, u)], [mix(792, 866, u), mix(878, 1060, u)]], [6, 9, 6], BRONZE.base, { clip: sheath });
+}
+
+// the bear-fur mantle, the cloak's front fold and the great ring brooch
+export function mantle(P, o = {}) {
+  const { t = 0, rim } = o;
+  const fur = [[560, 396], [600, 450], [640, 462], [680, 450], [720, 396], [800, 392], [890, 430], [958, 492], [964, 560], [904, 560], [860, 596], [790, 552], [726, 540], [680, 508], [640, 514], [600, 508], [554, 540], [490, 552], [420, 596], [376, 560], [316, 560], [322, 492], [390, 430], [480, 392]];
+  const tuft = (x, y, dx, dy, w, col) => P.line([[x, y], [x + dx * 0.55 + 2, y + dy * 0.5], [x + dx, y + dy]], [w, w * 0.62, 0], col, {});
+  // ragged locks of fur hang off the lower edge
+  for (let i = 0; i < 74; i++) { const u = i / 73, x = 320 + 640 * u, a = Math.abs(u - 0.5) * 2, y = 500 + 60 * a * a + (a < 0.3 ? 0 : 12) + 8 * hash(i), dx = (u - 0.5) * 40 + 3 * Math.sin(t * 5 + i), L = 24 + 34 * hash(i + 4); tuft(x, y - 16, dx, L, 22, INK); tuft(x, y - 17, dx * 0.9, L - 7, 15, i % 4 ? "#3b3038" : "#564550"); }
+  P.fill(fur, { col: "#3b3038", col2: "#231c28", grad: [700, 420, 560, 560], hard: 0.6, jag: 30, ink: INK, inkW: 3, rim, rimW: 14, rimDir: [0.55, -0.85], tex: 0.6, wob: 6 });
+  // no clip: a clip is re-uploaded for every stroke, and two figures overran the painter's point buffer
+  for (let i = 0; i < 170; i++) { const x = 340 + 600 * hash(i + 1), u = Math.abs(x - 640) / 300, top = 466 - 56 * Math.min(1, u * 2.4) + 40 * u * u * u, y = mix(top, 488 + 44 * u * (1.4 - u), hash(i + 2)), lit = hash(i + 7); P.line([[x, y], [x + (x - 640) * 0.04, y + 14 + 12 * lit]], [6, 0], lit > 0.72 ? "#6a5660" : "#1d1723", {}); }
+  if (rim) for (let i = 0; i < 26; i++) { const u = hash(i + 61), x = 660 + 290 * u, y = 394 + 130 * u * u; tuft(x, y + 6, 18, -10 - 8 * hash(i), 6, rim); }
+  // ring brooch on the sword-arm shoulder
+  const bx = 454, by = 478;
+  P.fill(ellipse(bx, by, 50, 50, 18), { col: BRONZE.base, shade: BRONZE.dark, shadeW: 24, rim: BRONZE.lit, rimW: 7, ink: INK, inkW: 3.4 });
+  P.fill(ellipse(bx, by, 29, 29, 14), { col: "#2b222c", ink: INK, inkW: 2.6 });
+  for (let i = 0; i < 12; i++) { const a = i * 0.5236; P.line([[bx + 33 * Math.cos(a), by + 33 * Math.sin(a)], [bx + 41 * Math.cos(a + 0.25), by + 41 * Math.sin(a + 0.25)], [bx + 47 * Math.cos(a), by + 47 * Math.sin(a)]], [1.6, 3, 1.6], BRONZE.dark); }
+  P.line([[bx - 58, by + 40], [bx, by - 2], [bx + 54, by - 46]], [3, 11, 2], INK); P.line([[bx - 54, by + 37], [bx, by - 3], [bx + 50, by - 43]], [1.6, 6, 1], BRONZE.lit);
+}
+
+// ---- hands, arms, knife -----------------------------------------------------------------------------------------------------------
+// a long knife, point down from the grip at (0, 0); ang turns it, k sizes it
+export function seax(P, o = {}) {
+  const { x = 640, y = 700, ang = 0, k = 1, glint = 0, a1 = 1, col } = o, c = Math.cos(ang) * k, s = Math.sin(ang) * k;
+  P.with((px, py) => [x + px * c - py * s, y + px * s + py * c, k], () => {
+    const I = { a1, ink: INK, inkA: a1, inkW: 2.8 * Math.min(1, k + 0.3), wob: 0.4 };
+    const blade = [[-21, 46, 1], [23, 46, 1], [25, 190], [19, 270], [-2, 338, 1], [-17, 250], [-21, 150]];
+    P.fill(blade, { ...I, col: col ?? "#c9d3da", col2: col ?? "#7d8a9c", grad: [-4, 180, 8, 180], hard: 0.95, rim: "#fff6dd", rimW: 5, rimDir: [1, -0.2] });
+    P.line([[9, 58], [10, 180], [6, 290]], [0, 3, 0], "#4a5366", { clip: blade, a1 });
+    P.fill([[-30, 32, 1], [32, 32, 1], [28, 50, 1], [-26, 50, 1]], { ...I, col: BRONZE.base, shade: BRONZE.dark, shadeW: 10 });
+    P.fill([[-14, -62], [15, -62], [18, 34, 1], [-17, 34, 1]], { ...I, col: "#d9c9a8", col2: "#93805f", grad: [-6, 0, 10, 0], hard: 0.8 });
+    for (let i = 0; i < 5; i++) P.line([[-17, -44 + i * 16], [18, -38 + i * 16]], [3, 4, 3], LEATHER.dark, { a1 });
+    P.fill([[-22, -84], [22, -84], [18, -60, 1], [-18, -60, 1]], { ...I, col: BRONZE.base, shade: BRONZE.dark, shadeW: 12, rim: BRONZE.lit });
+    if (glint > 0) for (const [dx, dy] of [[1, 0], [0, 1]]) P.line([[14 - 90 * dx * glint, 120 - 90 * dy * glint], [14, 120], [14 + 90 * dx * glint, 120 + 90 * dy * glint]], [0, 9 * glint, 0], [2.4, 2.2, 1.7], { add: 0.8, wob: 0 });
+  });
+}
+
+// hands in their own space: wrist at (0, 0), fingers toward -y, thumb toward +x
+function openHand(P, rim, curl) {
+  const s = { ink: INK, inkW: 2.8, tex: 0.2, rim, rimW: 4 };
+  const F = [[-34, -82, -0.3, 66, 26], [-13, -92, -0.1, 84, 28], [13, -92, 0.07, 88, 28], [36, -84, 0.24, 76, 27]];
+  const thumb = tube([[30, -24], [68, -52], [84 - curl * 14, -90 + curl * 8], [90 - curl * 28, -112 + curl * 14]], [44, 34, 25, 15]);
+  P.fill(thumb, { ...s, col: SKIN.base, shade: SKIN.dark, shadeW: 12 });
+  F.forEach(([x, y, a, len, w], i) => {
+    const L = len * (1 - curl * (0.18 + i * 0.03)), mid = [x + Math.sin(a) * L * 0.55, y - Math.cos(a) * L * 0.55], b = a - curl * 0.35, tip = [mid[0] + Math.sin(b) * L * 0.45, mid[1] - Math.cos(b) * L * 0.45];
+    const f = tube([[x, y + 14], mid, tip], [w + 3, w - 3, w - 9]);
+    P.fill([...f.slice(0, 3), [tip[0] + Math.sin(b) * 11, tip[1] - Math.cos(b) * 11], ...f.slice(3)], { ...s, col: SKIN.lit, shade: SKIN.base, shadeW: 12 });
+    P.line([[mid[0] - w * 0.4, mid[1]], [mid[0], mid[1] + 3], [mid[0] + w * 0.4, mid[1]]], [0, 2.2, 0], INK, { a1: 0.75 });
+  });
+  const palm = [[-30, 4], [-46, -40], [-46, -86], [-24, -96], [2, -100], [26, -96], [46, -86], [44, -54], [34, -26], [28, 6]];
+  P.fill(palm, { ...s, col: SKIN.lit, shade: SKIN.base, shadeW: 20 });
+  P.fill([[-24, -10], [-34, -50], [-14, -64], [16, -44], [8, -14]], { clip: palm, col: SKIN.base, a1: 0.6, soft: 10 });
+  P.line([[36, -40], [12, -46], [0, -74]], [0, 2.6, 0], SKIN.dark, {}); P.line([[-42, -64], [-10, -76], [30, -74]], [0, 2.4, 0], SKIN.dark, {});
+  P.line([[-26, -22], [0, -30], [24, -22]], [0, 2, 0], SKIN.dark, {});
+  // an old cut across the palm
+  P.line([[-30, -48], [-4, -38], [20, -56]], [0, 4, 0], "#8d4a50", {});
+}
+function fist(P, rim) {
+  const s = { ink: INK, inkW: 2.8, tex: 0.2, rim, rimW: 4 };
+  P.fill([[-34, 4], [-48, -34], [-44, -90], [-10, -104], [34, -96], [50, -60], [42, -20], [30, 6]], { ...s, col: SKIN.base, shade: SKIN.dark, shadeW: 22 });
+  for (let i = 0; i < 4; i++) {
+    const y = -92 + i * 23, f = tube([[-44, y + 4], [-10, y], [30, y + 3]], [23, 26, 22]);
+    P.fill(f, { ...s, inkW: 2.4, col: SKIN.lit, shade: SKIN.base, shadeW: 10 });
+    P.line([[10, y - 8], [13, y], [10, y + 10]], [0, 2, 0], INK, { a1: 0.6 });
+  }
+  P.fill(tube([[44, -34], [36, -74], [6, -90]], [34, 29, 19]), { ...s, col: SKIN.lit, shade: SKIN.base, shadeW: 14 });
+  P.line([[16, -90], [8, -86]], [3, 1], "#e9c9bc", {});
+}
+
+function arm(P, o, side, [shoulder, elbow, wrist, kind, ang, k = 1], knife) {
+  const { rim, curl = 0.12 } = o, s = { ink: INK, inkW: 3.2, tex: 0.38, rim, rimW: 8, rimDir: [0.9, -0.45] };
+  const sleeve = tube([shoulder, [mix(shoulder[0], elbow[0], 0.5) + side * 12, mix(shoulder[1], elbow[1], 0.5)], elbow, [mix(elbow[0], wrist[0], 0.55), mix(elbow[1], wrist[1], 0.55)], wrist], [142, 122, 98 * mix(1, k, 0.3), 80 * mix(1, k, 0.6), 54 * k]);
+  P.fill(sleeve, { ...s, col: WOOL.base, shade: WOOL.dark, shadeW: 40 });
+  P.line([[shoulder[0] - side * 56, shoulder[1] + 30], [elbow[0] - side * 36, elbow[1]], [wrist[0] - side * 16, wrist[1]]], [20, 56, 24], "#1c1220", { clip: sleeve, a1: 0.6 });
+  P.line([[shoulder[0] + side * 26, shoulder[1] - 6], [mix(shoulder[0], elbow[0], 0.45) + side * 36, mix(shoulder[1], elbow[1], 0.45)], [elbow[0] + side * 22, elbow[1] - 8]], [0, 18, 0], WOOL.lit, { clip: sleeve });
+  for (const [dx, dy] of [[-30, -16], [-20, 14], [6, 30]]) P.line([[elbow[0] - side * 8, elbow[1]], [elbow[0] + side * dx * 0.7, elbow[1] + dy * 0.6], [elbow[0] + side * dx * 1.6, elbow[1] + dy * 1.5]], [8, 4, 0], INK, { clip: sleeve });
+  for (const [u, w] of [[0.82, 0.9], [1.05, 1], [0.95, 0.7]]) { const x = mix(shoulder[0], elbow[0], u), y = mix(shoulder[1], elbow[1], u); P.line([[x - 44 * w, y - 20 * w], [x, y + 6 * u - 4], [x + 40 * w, y - 14 * w]], [0, 5, 0], INK, { clip: sleeve }); }
+  const at = (u) => [mix(elbow[0], wrist[0], u), mix(elbow[1], wrist[1], u)], bracer = tube([at(0.36), at(0.68), at(1.02)], [96, 80 * mix(1, k, 0.6), 66 * k]);
+  P.fill(bracer, { ...s, col: LEATHER.base, shade: LEATHER.dark, shadeW: 24 });
+  const dx = wrist[0] - elbow[0], dy = wrist[1] - elbow[1], L = Math.hypot(dx, dy), nx = -dy / L, ny = dx / L;
+  for (const u of [0.48, 0.66, 0.86]) { const [x, y] = at(u); P.line([[x - nx * 46, y - ny * 46], [x + (dx / L) * 8, y + (dy / L) * 8], [x + nx * 46, y + ny * 46]], [4, 8, 4], LEATHER.dark, { clip: bracer }); P.line([[x - nx * 44 - 4, y - ny * 44 - 5], [x + (dx / L) * 4, y + (dy / L) * 4 - 6]], [0, 3, 0], LEATHER.lit, { clip: bracer }); }
+  // an oath ring on the upper arm
+  const ra = [mix(shoulder[0], elbow[0], 0.72), mix(shoulder[1], elbow[1], 0.72)], rl = Math.hypot(elbow[0] - shoulder[0], elbow[1] - shoulder[1]), ux = (elbow[0] - shoulder[0]) / rl, uy = (elbow[1] - shoulder[1]) / rl;
+  for (const d of [-13, 13]) P.line([[ra[0] + ux * d - uy * 60, ra[1] + uy * d + ux * 60], [ra[0] + ux * (d + 12), ra[1] + uy * (d + 12)], [ra[0] + ux * d + uy * 60, ra[1] + uy * d - ux * 60]], [13, 19, 13], BRONZE.base, { clip: sleeve });
+  P.line([[ra[0] - ux * 18 - uy * 40, ra[1] - uy * 18 + ux * 40], [ra[0] - ux * 7, ra[1] - uy * 7], [ra[0] - ux * 18 + uy * 40, ra[1] - uy * 18 - ux * 40]], [0, 5, 0], BRONZE.lit, { clip: sleeve });
+  // the hand, turned about the wrist; the right one is the left one mirrored
+  const c = Math.cos(ang) * 1.12 * k, sn = Math.sin(ang) * 1.12 * k, m = side < 0 ? 1 : -1;
+  P.with((x, y) => [wrist[0] + m * x * c - y * sn, wrist[1] + m * x * sn + y * c, 1.1 * k], () => {
+    if (kind === "fist") { if (knife) seax(P, { x: -6, y: -56, ang: -ang * m, k: 0.9 }); fist(P, rim); } else openHand(P, rim, kind === "rest" ? 0.9 : curl);
+  });
+}
+
+// shoulder, elbow, wrist, hand, angle of the fingers (0 is up, clockwise)
+const SHL = [452, 500], SHR = [828, 500];
+const POSES = {
+  rest: [[SHL, [392, 700], [404, 868], "rest", Math.PI - 0.1], [SHR, [888, 700], [876, 868], "rest", Math.PI + 0.1]],
+  knife: [[SHL, [336, 690], [446, 668], "fist", 0.42], [SHR, [888, 700], [876, 868], "rest", Math.PI + 0.1]],
+  drop: [[SHL, [318, 648], [268, 590], "open", -1.75], [SHR, [888, 700], [876, 868], "rest", Math.PI + 0.1]],
+  // the palm put out to the viewer: the gesture that stops an army
+  still: [[SHL, [392, 700], [404, 868], "rest", Math.PI - 0.1], [SHR, [968, 704], [872, 722], "open", 0.1, 1.85]],
+  open: [[SHL, [318, 690], [232, 836], "open", 3.55], [SHR, [962, 690], [1048, 836], "open", -3.55]],
+};
+
+// o: t, wind, yaw, pitch, roll, expr (calm | closed | power | shout), glow, rim, pose (rest | knife | drop | open | still), fall 0..1 (the knife's)
+export function hallvard(P, o = {}) {
+  const e = { ...EXPR[o.expr ?? "calm"], ...o }, pose = o.pose ?? "rest", [L, R] = POSES[pose], light = P.light;
+  P.light = o.light ?? [0.75, -0.66];
+  cloakBack(P, o);
+  legs(P, o);
+  P.with(turn({ ...o, yaw: (o.yaw ?? 0) * 0.5 }), () => hairBack(P, o));
+  body(P, o);
+  if (pose !== "still") arm(P, o, 1, R);
+  mantle(P, o);
+  head(P, o);
+  P.with(turn(o), () => { beard(P, { ...o, drop: e.drop }); hairFront(P, o); });
+  P.with(turn({ ...o, yaw: (o.yaw ?? 0) * 0.55 }), () => braids(P, o));
+  arm(P, o, -1, L, pose === "knife");
+  if (pose === "still") arm(P, { ...o, curl: 0 }, 1, R);
+  if (pose === "drop") { const f = o.fall ?? 0.25; seax(P, { x: 150 - 30 * f, y: 660 + 760 * f * f, ang: 0.55 + 2.4 * f, k: 0.95, glint: Math.max(0, 1 - f * 3) }); }
+  P.light = light;
+}
+
+// the transform that stands the figure with its boots at (x, y), h sheet px tall from crown to sole
+export const place = (x, y, h) => { const k = h / 1385; return (px, py) => [x + (px - CX) * k, y + (py - 1450) * k, k]; };
+// the figure in a wide shot: ink and rim thin with the size, so a small one is not a black blot
+export function figure(P, x, y, h, o = {}) {
+  const k = h / 1385, ik = Math.min(1, Math.max(0.42, k * 1.7)), fill = P.fill;
+  P.fill = (pts, f = {}) => fill.call(P, pts, { ...f, inkW: (f.inkW ?? 0) * ik, rimW: (f.rimW ?? 4) * Math.max(0.3, k * 1.6), shadeW: (f.shadeW ?? 10) * k, jag: (f.jag ?? 0) * k, wob: (f.wob ?? 0.8) * Math.min(1, k * 1.5) });
+  try { P.with(place(x, y, h), () => hallvard(P, o)); } finally { P.fill = fill; }
+}
+// flat shapes in head space (draw them inside P.with(place(...))), for light, shadow and reflections
+export const SILHOUETTE = [
+  [[455, 420], [830, 420], [1070, 610], [1370, 760, 1], [1270, 860], [1340, 990, 1], [1180, 970], [1190, 1130, 1], [1010, 1290, 1], [820, 1330, 1], [610, 1310, 1], [360, 1320, 1], [330, 760], [350, 520]],
+  [[452, 440], [456, 330], [512, 118], [664, 42], [776, 82, 1], [1022, 74, 1], [880, 170], [1122, 200, 1], [900, 280], [1082, 366, 1], [870, 380], [972, 526, 1], [776, 440], [738, 558, 1], [640, 450, 1], [542, 558, 1], [510, 420]],
+  [[450, 1000], [830, 1000], [800, 1200], [860, 1450], [720, 1450], [660, 1110], [620, 1110], [560, 1450], [420, 1450], [480, 1200]],
+];
+export { turn, mixc };
