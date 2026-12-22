@@ -2,9 +2,10 @@
 // run at each other, the cords fly, the loops link, the whole sea pulls and they cannot be parted. Then the tide goes out.
 import * as H from "../cast/tide-knotter-harbor.js";
 import { flat, linked } from "../cast/tide-knotter-link.js";
-import { clasp, HAIR, partner, partnerHead } from "../cast/tide-knotter-partner.js";
+import { clasp, HAIR, partnerHead } from "../cast/tide-knotter-partner.js";
 import { rear, rearFist } from "../cast/tide-knotter-rear.js";
 import * as LINK from "../cast/tide-knotter-space.js";
+import * as STAGE from "../cast/tide-knotter-stage.js";
 import * as T from "../cast/tide-knotter.js";
 import { act, burst, clamp, hash, inCubic, outBack, outCubic, ramp, shake, smooth, twos } from "../fx.js";
 import { curve, mix, mixc } from "../painter.js";
@@ -82,11 +83,6 @@ const bend = (t, keys, o = {}) => act(t, { ...BODY, keys: [[0, 0, 0, 0], ...keys
 // key poses on twos: [[time, pose]], a pose any nest of numbers; each change snaps across and overshoots a little
 const blend = (a, b, u) => (Array.isArray(a) ? a.map((v, i) => blend(v, b[i], u)) : mix(a, b, u));
 const keyed = (t, keys) => { const d = twos(t); let v = keys[0][1]; for (let i = 1; i < keys.length; i++) { const [at, pose, len = 0.2, ease = outBack] = keys[i]; if (d >= at) v = blend(v, pose, ease(ramp(at - 1 / 12, at + len, d))); } return v; };
-// a figure on the wall, running or braced
-const runner = (P, t, x, y, h, dir, who = T.figure, o = {}) => {
-  P.fill(disc(x, y + 3, h * 0.17, h * 0.024), { col: "#12031f", a1: 0.6, soft: 7, wob: 0 });
-  P.with(T.place(x, y, h), () => P.with(bend(t, [[4.2, 0.05 * dir, 0.03, 0], [5.2, 0.1 * dir, 0, 0], [6.05, 0.03 * dir, 0.05, 0], [6.3, 0.09 * dir, 0, 0], [6.5, 0.02 * dir, 0.05, 0], [6.72, 0.1 * dir, 0, 0]]), () => who(P, { t: twos(t), pose: "run", dir, expr: "call", phase: twos(t) * 10.5 + (dir < 0 ? 1.4 : 0), k: T.inkFor(h), ...o })));
-};
 // stood at (x, y) and tipped about the feet
 const stand = (P, x, y, lean, draw) => { const c = Math.cos(lean), s = Math.sin(lean); P.with((u, v) => [x + (u - x) * c - (v - y) * s, y + (u - x) * s + (v - y) * c], draw); };
 const tip = ([u, v], x, y, lean) => { const c = Math.cos(lean), s = Math.sin(lean); return [x + (u - x) * c - (v - y) * s, y + (u - x) * s + (v - y) * c]; };
@@ -193,58 +189,8 @@ const SHOTS = [
     }, cam);
     return { flash: frames(t, 2.25, 2) ? 0.9 : 0, flashC: [1, 0.92, 0.96], zoomBlur: whole ? 0.14 * Math.exp(-(t - 2.25) * 9) : 0, bloom: t < 2.42 ? 0.6 : 1 };
   }],
-  // the harbour, huge. The star comes down and splits; two small figures, far apart on the wall, start to run
-  [4.1, (F, t) => {
-    const u = ramp(4.1, 6.0, t), cam = { x: 640, y: mix(318, 350, outCubic(u)), zoom: mix(1.14, 1.02, outCubic(u)) };
-    const star = ramp(4.25, 5.85, t);
-    dusk(F, t, cam, { h: 430, sun: 640, star });
-    F.cels((P) => {
-      shore(P, t);
-      const water = smooth(4.3, 6.0, t);
-      H.wall(P, t, { top: 566, k: 0.9, tide: mix(668, 590, water) });
-      H.lamp(P, t, 236, 568, 0.66); H.lamp(P, t, 1052, 568, 0.66, -1);
-      H.bollard(P, 420, 568, 0.45); H.bollard(P, 880, 568, 0.45);
-      const go = ramp(4.45, 6.1, t) ** 1.3 * 225, x = 215 + go;
-      runner(P, t, x, 590, 430, 1); runner(P, t, 1065 - go, 590, 430, -1, partner);
-      H.flood(P, t, mix(626, 578, water), { k: 0.8, feet: water > 0.6 ? [[x, 586, 30], [1065 - go, 586, 30]] : [] });
-      motes(P, t, 26, 40);
-    }, cam);
-    // the lens: a dark post and rope close by
-    F.cels((P) => { H.bollard(P, 96, 790, 2.6); H.lamp(P, t, 1352, 800, 1.9, -1); }, { x: 640, y: 360 + (cam.y - 350) * 1.6, zoom: 1 + (cam.zoom - 1) * 1.7 });
-    return { bloom: 0.85 };
-  }],
-  // alongside the keeper, running
-  [6.0, (F, t) => {
-    const cam = { x: 640, y: 352, zoom: 1.07 + 0.04 * (t - 6), roll: -0.075 };
-    dusk(F, t, cam, { h: 440, sun: 1060, star: 0.93 });
-    F.cels((P) => {
-      H.town(P, t, 1500 - (t - 6) * 260, 448, 0.7, -1);
-      H.wall(P, t, { top: 566, scroll: t * 820, k: 1.3, tide: 640 });
-      const x = mix(380, 800, ramp(6, 6.45, t));
-      runner(P, t, x, 596, 530, 1, T.figure, { yaw: 0.42 });
-      H.flood(P, t, 590, { scroll: t * 1500, k: 1, feet: [[x + 48, 592, 74]] });
-      motes(P, t * 5, 40, 7, 1.3);
-    }, cam);
-    F.cels((P) => { for (let i = 0; i < 2; i++) H.bollard(P, 1900 - (((t - 6) * 2500 + i * 1100) % 2300), 770, 2.4); }, { roll: -0.075 });
-    F.sky("SPEED", { t, a: "#ffd9e8", aa: 0.42, b: [860, 340, 0.62, 0], blend: "over" });
-    return { bloom: 0.8, bars: 0.075 };
-  }],
-  // alongside the other one, running back the way the keeper came
-  [6.45, (F, t) => {
-    const cam = { x: 640, y: 352, zoom: 1.07 + 0.04 * (t - 6.45), roll: 0.075 };
-    dusk(F, t, cam, { h: 440, sun: 230, star: 0.98 });
-    F.cels((P) => {
-      H.lighthouse(P, t, 1100 + (t - 6.45) * 250, 448, 0.9);
-      H.wall(P, t, { top: 566, scroll: -t * 820, k: 1.3, tide: 640 });
-      const x = mix(900, 480, ramp(6.45, 6.9, t));
-      runner(P, t, x, 596, 530, -1, partner, { yaw: 0.42 });
-      H.flood(P, t, 588, { scroll: -t * 1500, k: 1, feet: [[x - 48, 590, 74]] });
-      motes(P, -t * 5 + 90, 40, 70, 1.3);
-    }, cam);
-    F.cels((P) => { for (let i = 0; i < 2; i++) H.bollard(P, -600 + (((t - 6.45) * 2500 + i * 1100) % 2300), 770, 2.4); }, { roll: 0.075 });
-    F.sky("SPEED", { t, a: "#ffd9e8", aa: 0.42, b: [420, 340, 0.62, 0], blend: "over" });
-    return { bloom: 0.8, bars: 0.075 };
-  }],
+  // the harbour from high over it: the star cracks, and one crane-dive carries the lens down to both of them (cast/tide-knotter-stage.js)
+  [STAGE.FROM, STAGE.shot],
   // they reach each other, a hand apart; then the tide gets between them and drags them off
   [6.9, (F, t) => {
     const a = t - 6.9, come = 1 - outCubic(ramp(6.9, 7.2, t)), part = smooth(7.42, 7.72, t), back = 190 * come + 150 * part;
@@ -501,6 +447,7 @@ export async function load(F) {
   F.shader("DUSK", H.DUSK);
   F.shader("TIDE", TIDE);
   LINK.load(F);
+  STAGE.load(F);
   await F.loadPlates("p-tangle");
 }
 export function draw(F, t) {

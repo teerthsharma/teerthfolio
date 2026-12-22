@@ -2,6 +2,7 @@
 // cusp of a curve, the false city of bright cells slides apart along it, and only the true lights stand where they stood.
 import * as S from "../cast/regent.js";
 import { HIT, load as city3d, shot } from "../cast/regent-space.js";
+import { load as hall3d, stage } from "../cast/regent-stage.js";
 import { act, burst, hash, inCubic, outBack, outCubic, ramp, shake, smooth, twos } from "../fx.js";
 import { mix, mixc } from "../painter.js";
 
@@ -534,36 +535,8 @@ const SHOTS = [
     }, cam);
     return { bloom: born ? 1 : 0.35, flash: smear ? 0.12 : 0, flashC: [1, 0.96, 0.86], zoomBlur: smear ? 0.08 : 0 };
   }],
-  // far below the throne, looking up through the hall
-  [3.35, (F, t) => {
-    const a = t - 3.35, u = smooth(0, 2.0, a), cam = { x: 640, y: mix(230, 368, u), zoom: mix(1.16, 1.02, u), roll: mix(0.035, 0, u) };
-    sea(F, t, 0.3, [660, -30], 1, { y: cam.y, zoom: 1 });
-    F.cels((P) => { hall(P, t); stair(P); dark(P); shaft(P, 640, 500, 0.8); }, cam);
-    const [, lift, sm] = held(twos(a), [[0, 0], [0.75, 0.16], [0.833, 0.62, 0.16], [0.917, 1.14], [1.0, 1.05], [1.083, 1]]);
-    const acting = act(t, { x: 640, foot: 1326, top: -290, snap: 3.5, keys: [[3.35, 0, 0.035, 0], [3.65, 0, -0.012, 0], [3.95, 0.035, 0.04, 0.01], [4.17, -0.06, -0.02, -0.015], [4.8, -0.02, 0.01, 0]] });
-    F.cels((P) => S.figure(P, { t: twos(t), x: 640, y: 494, h: 440, expr: "calm", glow: 1.4, pose: "finger", lift, smear: sm, acting, wind: 1.4, pitch: a > 0.9 ? -0.08 : 0.04 }), cam);
-    F.cels((P) => {
-      for (const [x, y, k, ang] of [[196, 668, 1, -0.5], [1090, 700, 1.3, 0.6]]) { // fallen stone, near the lens
-        P.with((px, py) => [x + (px * Math.cos(ang) - py * Math.sin(ang)) * k, y + (px * Math.sin(ang) + py * Math.cos(ang)) * k, k], () => {
-          P.fill([[-120, 30, 1], [-90, -50], [0, -80], [86, -46, 1], [62, -20, 1], [112, 8, 1], [96, 60, 1], [-60, 80, 1]], { col: "#1d0a12", col2: "#080306", grad: [-30, -40, 30, 40], hard: 0.9, ink: INK, inkW: 6, tex: 0.6, rim: G.base, rimW: 9, rimDir: [-0.4, -0.9] });
-          P.line([[-60, -30], [-20, -4], [-34, 26], [6, 56]], [1, 5, 4, 0], INK);
-          S.coral(P, 20, -50, -1.3, 76, 18, { t, seed: 6, depth: 1, col: C.dark, lit: C.base });
-        });
-      }
-      bubbles(P, t, 34, 40);
-    }, cam);
-    return { bloom: 1.05, bars: 0.06 };
-  }],
-  // the eyes open on it
-  [5.4, (F, t) => {
-    const a = t - 5.4, k = outBack(ramp(0.3, 0.46, twos(a, 24))), cam = { x: 642 - 6 * a, y: 204, zoom: mix(3.55, 4.15, outCubic(a)), roll: -0.07 };
-    sea(F, t, 0.7, [640, -60], 1, { zoom: 1.6 });
-    const f = S.mixFace("calm", "power", k);
-    F.cels((P) => P.with(act(t, { x: 640, foot: 880, top: 40, snap: 4, keys: [[5.4, 0, 0.012, 0], [5.72, 0, -0.022, 0], [6.1, 0.008, 0, 0]] }), () => S.bust(P, { t: twos(t), ...f, open: mix(0.22, 0.98, k), pitch: mix(0.07, -0.02, k), glow: mix(0.7, 1.15, k) + 1.3 * Math.exp(-Math.max(0, a - 0.36) * 7) * (a > 0.34) })), cam);
-    if (a > 0.35 - 1e-3 && a < 0.39) F.cels((P) => S.glint(P, 640, 140, 70), cam);
-    if (a > 0.34) F.sky("SPEED", { t, a: "#ffe3b0", aa: 0.6 * (1 - ramp(0.34, 0.9, a)), b: [640, 340, 0.5, 0], blend: "over" });
-    return { bars: 0.13, bloom: 1.1 };
-  }],
+  // one move through the throne hall: the fallen hand, the drowned kings, their bow, and its eyes
+  [3.35, stage],
   // over its shoulder: the city that says it is all true
   [6.5, (F, t) => {
     const a = t - 6.5, cam = { x: mix(690, 630, a / 1.7), y: mix(372, 338, a / 1.7), zoom: mix(1.1, 1.02, outCubic(a / 1.7)), roll: -0.025 };
@@ -668,6 +641,7 @@ export const load = async (F) => {
   F.shader("SINK", SINK);
   F.shader("CLEAN", CLEAN);
   city3d(F);
+  hall3d(F);
   await F.loadPlates("p-caustic");
 };
 

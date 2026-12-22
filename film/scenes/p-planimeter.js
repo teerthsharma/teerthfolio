@@ -3,7 +3,9 @@
 import * as V from "../cast/vernier.js";
 import { desks, paper, piece, ROOM, square, word } from "../cast/vernier-pieces.js";
 import { act, burst, hash, inCubic, outBack, outCubic, ramp, shake, smooth, twos } from "../fx.js";
-import { mix } from "../painter.js";
+import { mix, rgb } from "../painter.js";
+import { at as project, march, space, stand } from "../space.js";
+import * as H from "../cast/vernier-stage.js";
 
 export const dur = 18;
 export const fps = 24;
@@ -338,80 +340,162 @@ const move = (F, t) => {
   return { bars: 0.08, bloom: 1.05, zoomBlur: after && frameOf(t, SLAM) === 3 ? 0.04 : 0 };
 };
 
-// the board falls in order: the gold king strikes, the gaps close, rows branch off, and the great king lands last
-const N = 11;
-const fallAt = (i) => 10.95 + 0.18 * i - 0.0139 * (i * (i - 1)) / 2;
-const chain = (i) => { const u = i / (N - 1); return [mix(170, 700, u ** 1.1), mix(452, 676, u ** 1.35), mix(180, 390, u ** 1.4)]; };
-const KINDS = ["pawn", "bishop", "knight", "rook", "queen"];
-const BOARD_FALL = (() => {
-  const q = Array.from({ length: N }, (_, i) => { const [x, y, h] = chain(i), end = i === N - 1; return { x, y, h, at: fallAt(i), dur: end ? 0.25 : 0.2, far: end ? 1.5 : 1.1, dir: 1, i, kind: !i || end ? "king" : KINDS[i % 5], tone: !i ? "gold" : i % 2 && !end ? "ivory" : "ebony" }; });
-  // side rows run back toward the horizon from links of the main line
-  [[1, 40], [2, 420], [4, 880], [5, 1120]].forEach(([root, ex], r) => {
-    const [x, y, h] = chain(root);
-    for (let n = 1; n <= 6; n++) { const u = n / 6; q.push({ x: mix(x, ex, u), y: mix(y - 16, 386, u ** 0.8), h: mix(h * 0.66, 50, u ** 0.7), at: fallAt(root) + 0.06 + (n - 1) * 0.03, dur: 0.2, far: 1.2, dir: ex > x ? 1 : -1, i: n + r, kind: KINDS[(n + r) % 5], tone: n % 2 ? "ebony" : "ivory" }); }
+// the board falls, in real space: the camera starts on the floor under the gold king, is overtaken by the fall as it runs between the
+// two armies, goes under the black knight and swings up to the examiner, who stops the colossal king between the jaws of his calliper
+const RUSH_HITS = [[SLAM, 36, 0.24], [11.02, 34, 0.14], [11.62, 24, 0.14], [H.LAND, 56, 0.2]];
+const PIECES = [-1, 1].flatMap((s) => Array.from({ length: H.NP }, (_, j) => { const z = H.rowZ(j, s); return { s, j, z, x: s * H.ROW_X, dir: H.fallDir(s, j), h: H.heightOf(j, s), down: H.reached(z + 11) }; }));
+// a cel of dust: a scalloped heap, lit on top, inked round
+function heap(P, x, y, r, seed) {
+  const at = (g, k) => [x + r * k * Math.cos(g) * 1.35, y - r * k * Math.sin(g) * 0.9], pts = [[x - r * 1.35, y + r * 0.08, 1]];
+  for (const [g, k] of [[2.55, 0.86], [1.7, 1.14], [0.8, 0.94]]) pts.push(at(g + 0.42, k * 0.82), at(g + 0.18, k * (1 + 0.14 * hash(seed + g))), at(g - 0.2, k), [...at(g - 0.45, k * 0.72), 1]);
+  pts.push([x + r * 1.35, y + r * 0.08, 1], [x + r * 0.3, y + r * 0.2], [x - r * 0.6, y + r * 0.17]);
+  P.fill(pts, { col: "#e8a47c", ink: INK, inkW: Math.max(1.5, Math.min(3.2, r * 0.05)), shade: "#86406e", shadeW: r * 0.34, light: [0.3, -1], wob: 0 });
+  if (r > 16) P.line([at(2.4, 0.56), at(1.85, 0.86), at(1.3, 0.72)], [0, r * 0.09, 0], "#fff0cf", { wob: 0 });
+}
+// dust thrown out along the floor where something heavy lands: heaps that swell, then shrink away
+function puff(P, v, c, age, size, seed, [near, far]) {
+  if (age < 0 || age > 0.5) return;
+  const out = outCubic(age * 3.2), k = (0.3 + 0.7 * out) * (1 - ramp(0.2, 0.5, age));
+  for (const i of [0, 4, 1, 3, 2]) {
+    const a = project(v, [c[0] + (i - 2) * size * (0.35 + 0.65 * out), size * 0.9 * age * hash(i + seed), c[2] + (hash(i + seed + 1) - 0.5) * size]);
+    if (a.z < Math.max(7, near) || a.z >= far) continue;
+    const r = Math.min(96, a.k * size * (0.75 - 0.14 * Math.abs(i - 2) + 0.25 * hash(i + seed + 2)) * k);
+    if (r > 4) heap(P, a.x, a.y, r, seed + i);
+  }
+}
+// the blow of one piece on the next: a jagged two-tone star, gone in three drawings
+function hitStar(P, x, y, r, seed) {
+  const star = (k) => Array.from({ length: 16 }, (_, i) => { const g = (i / 16) * 6.2832 + hash(seed), q = r * k * (i % 2 ? 0.34 : 0.7 + 0.5 * hash(seed + i)); return [x + q * Math.cos(g), y + q * Math.sin(g), 1]; });
+  P.fill(star(1), { col: "#ffb640", ink: INK, inkW: 3, wob: 0 });
+  P.fill(star(0.58), { col: "#fff6dc", wob: 0 });
+}
+// the puppet strings: taut from the dark overhead to every standing piece; when the fall reaches it they part and the ends whip up
+function strings(P, v, t, W) {
+  for (const q of PIECES) {
+    const age = W > q.z ? t - H.reached(q.z) : -1;
+    if (age > 0.2) continue;
+    for (const side of [-1, 1]) {
+      const u = age < 0 ? 0 : outCubic(age * 5);
+      const a = project(v, [q.x + side * 0.6, mix(q.h * 0.88, 32, u), q.z]), b = project(v, [q.x + side * 1.6, 32, q.z]);
+      if (a.z < 5 || b.z < 5 || a.z > 60) continue;
+      const w = Math.max(0.8, Math.min(2.8, a.k * 0.028)), sway = Math.sin(t * 3 + q.j * 2 + side) * a.k * 0.08 + (age < 0 ? 0 : side * Math.sin(age * 50) * a.k * 0.6 * (1 - u));
+      P.line([[b.x, b.y], [mix(b.x, a.x, 0.55) + sway, mix(b.y, a.y, 0.55)], [a.x, a.y]], [w * 0.3, w, w * 1.2], "#ffd9a0", { a1: 0.75, wob: 0 });
+    }
+  }
+}
+// dust motes, each drawn from where it was to where it is: the lens's own speed
+function motes3(P, v, was) {
+  for (let i = 0; i < 70; i++) {
+    const p = [(hash(i + 500) - 0.5) * 15, 0.3 + 8 * hash(i + 501), -10 + 60 * hash(i + 502)];
+    const a = project(v, p), b = project(was, p);
+    if (a.z < 3 || a.z > 28 || b.z < 1) continue;
+    const w = Math.max(0.9, Math.min(3.6, a.k * 0.03)), len = Math.hypot(a.x - b.x, a.y - b.y), k = Math.min(1, 120 / Math.max(1, len));
+    P.line([[mix(a.x, b.x, k) - 0.5, mix(a.y, b.y, k)], [a.x + 0.5, a.y]], [0, w], i % 4 ? "#ffd9a0" : "#fff4dc", { a1: 0.8, wob: 0 });
+  }
+}
+// wedges of dust driven along the floor from under him
+function blow(P, x, y, age, reach) {
+  if (age <= 0 || age > 0.5) return;
+  const out = outCubic(age * 3.6), a1 = 1 - ramp(0.25, 0.5, age);
+  [[-1, 0.02, 1], [-0.8, 0.26, 0.7], [0.8, 0.24, 0.75], [1, 0, 0.95]].forEach(([dx, dy, len], i) => {
+    const near = reach * (0.3 + 0.3 * out), far = near + reach * 0.7 * len * (0.3 + 0.7 * out), w = reach * 0.07 * len * (1 - 0.6 * age);
+    const at = (u, up) => [x + dx * mix(near, far, u), y + dy * mix(near, far, u) * 0.3 - w * up, 1];
+    P.fill([at(0, 0), at(0.4, 0.9), at(0.55, 0.6), at(0.74, 1.5), at(0.86, 0.9), at(1.04, 1.1), at(0.94, 0.3), at(1.1, -0.1), at(0.72, -0.4)], { col: i % 2 ? "#e99a66" : "#ffc489", ink: INK, inkW: 2.6, shade: "#8d3f62", shadeW: w * 0.7, light: [0, -1], a1, wob: 0 });
   });
-  for (let i = 0; i < 9; i++) q.push({ x: 250 + i * 110, y: 382 + 5 * (i % 2), h: 52, at: 11.4 + i * 0.05, dur: 0.2, far: 1.3, dir: i < 4 ? -1 : 1, i, kind: KINDS[i % 3], tone: "ebony" });
-  for (let i = 0; i < 15; i++) q.push({ x: 110 + i * 78, y: 368, h: 38, at: 11.6 + i * 0.045, dur: 0.2, far: 1.3, dir: 1, i, kind: KINDS[i % 4], tone: "ivory" });
-  return q.sort((a, b) => a.y - b.y);
-})();
-const HIT = 11.2; // the close-up of the strike ends here
-const LOWCUT = [11.55, 12.0];
-const fall = (F, t) => {
-  const u = smooth(HIT, 12.3, t), after = Math.max(0, t - LAST), close = t < HIT, first = chain(0);
-  const low = t >= LOWCUT[0] && t < LOWCUT[1], v = ramp(...LOWCUT, t), a = chain(3), b = chain(8);
-  const cam = close ? { x: first[0] + 62, y: first[1] - 90, zoom: mix(3.0, 3.35, ramp(10.9, HIT, t)), roll: -0.05 }
-    : low ? { x: mix(a[0] + 40, b[0] + 30, v), y: mix(a[1] - 120, b[1] - 170, v), zoom: mix(2.15, 1.9, v), roll: -0.17 }
-    : { x: mix(650, 690, u), y: mix(352, 376, u) + (after ? 16 * Math.exp(-after * 7) * Math.cos(after * 34) : 0), zoom: mix(1.12, 1.0, u), roll: mix(-0.09, -0.06, u) };
-  F.sky("VOID", { t, aa: 0.9, k: cam.roll, b: [356, 780, 230, 560], x: cam.x, y: cam.y, zoom: cam.zoom });
-  F.cels((P) => {
-    if (close) { // the gold king tips into the first piece
-      const [x, y, h] = first, a = t - 10.95, k = inCubic(ramp(0, 0.16, a)), hit = a - 0.14;
-      for (const [dx, dy, size, q, set] of [[118, 2, 0.78, hit, "pawn"], [0, 0, 1, a, "king"]]) {
-        const king = set === "king", tip = king ? 0.62 * k + (hit > 0 ? 0.12 * ramp(0, 0.1, hit) : 0) : 0.75 * inCubic(ramp(0, 0.22, hit));
-        cast(P, x + dx, y + dy, h * size * 0.25, h * size * 0.6);
-        piece(P, set, x + dx, y + dy, h * size, { tone: king ? "gold" : "ivory", tilt: tip, strings: q < 0 ? -110 : null, t: t * 3, ink: 2 });
-        snapped(P, x + dx, y + dy, h * size, q);
-      }
-      burst(P, hit, x + 96, y - h * 0.62, 12, 150, "#fff0c0", 5);
-      V.glint(P, x + 96, y - h * 0.62, hit >= 0 ? Math.max(0, 1 - hit * 8) : 0, 60);
-      return;
+}
+// an impact frame's figure: every shape one of two inks, by how light it was
+function duotone(P, from, [light, dark]) {
+  const lum = (c) => { const [r, g, b] = rgb(c ?? "#000000"); return 0.3 * r + 0.59 * g + 0.11 * b; };
+  P.queue.splice(from, Infinity, ...P.queue.slice(from).filter((q) => !q.add && !(q.soft > 2) && (q.a1 ?? 1) > 0.6).map((q) => ({ ...q, col: q.line || lum(q.col) < 0.45 ? dark : light, col2: undefined, ink: dark, shade: undefined, rim: undefined, tex: 0, a1: 1 })));
+}
+// eyes shut as he lowers the calliper; he raises it without looking; open once the great king has stopped on it
+const SHUT = 11.79, RAISE = 11.9, OPEN = 12.5;
+const AT_END = { x: 640, y: 700, h: 620 }, TIP = [142 * Math.cos(0.59) - 214 * Math.sin(0.59), 142 * Math.sin(0.59) + 214 * Math.cos(0.59)]; // wrist from the jaws
+const acted = (t) => act(t, { x: 640, foot: 700, top: 80, snap: 4, keys: [[10.625, 0, 0, 0], [11.04, -0.03, 0.03, -0.01], [11.62, -0.07, 0.05, -0.02], [11.88, 0.02, 0.07, 0], [12.08, 0.015, -0.02, 0], [12.42, -0.02, 0.055, -0.01], [12.58, -0.03, 0, 0]] });
+// where the great king meets him, in the figure's own coordinates: the jaws must be there on every drawing
+function reachFor(t, v, s) {
+  const c = project(v, H.CONTACT), roll = -(s.roll ?? 0), dx = c.x - project(v, H.SEAL).x, dy = c.y - project(v, H.SEAL).y;
+  let x = 640 + (dx * Math.cos(roll) - dy * Math.sin(roll)) / s.zoom, y = 700 + (dx * Math.sin(roll) + dy * Math.cos(roll)) / s.zoom;
+  const f = acted(t), [x0, y0] = f(x, y), x1 = 2 * x - x0, y1 = 2 * y - y0; // undo the acting, to first order
+  const k = AT_END.h / (V.FEET - V.TOP);
+  return [640 + (x1 - AT_END.x) / k + TIP[0], V.FEET + (y1 - AT_END.y) / k + TIP[1]];
+}
+function examiner(P, t, wrist) {
+  const d = twos(t, 24), shut = d >= SHUT && d < OPEN - 1e-6, blow = d >= H.LAND ? Math.exp(-(d - H.LAND) * 4) : 0;
+  const lift = d < 10.75 ? 0.2 : d < 11.3 ? outBack(ramp(10.75, 10.96, d)) : mix(1, 0.12, smooth(11.45, 11.95, d));
+  const u = outBack(ramp(RAISE, 12.17, d));
+  const ready = 34 * smooth(12.22, 12.3, d) * (1 - ramp(H.LAND - 0.05, H.LAND, d)), coming = smooth(11.9, 12.35, d);
+  const tool = d >= RAISE ? { wrist: [mix(930, wrist[0], u) - ready * 0.4, mix(720, wrist[1], u) + ready], elbow: [mix(960, (838 + wrist[0]) / 2 + 150, u), mix(690, (506 + wrist[1]) / 2 + 90, u)], rot: mix(0.1, 0.59, u) } : null;
+  P.with(acted(t), () => V.figure(P, {
+    ...AT_END, t: twos(t), expression: shut ? "shut" : d < 10.9 ? "calm" : "power", lift, tool, gesture: d < 11.3 ? 0 : d < OPEN ? 0.45 * smooth(11.4, 11.7, d) : mix(0.45, 1, outBack(ramp(OPEN, OPEN + 0.14, d))),
+    wind: 1.6 + 2.6 * smooth(11.0, 11.6, d) + 4 * coming + 3 * blow, pitch: shut ? 0.03 + 0.13 * coming - 0.1 * (d >= H.LAND ? 1 : 0) : d >= OPEN ? -0.07 : 0.02, roll: shut ? -0.04 - 0.07 * coming : d >= OPEN ? 0.08 : 0, yaw: d >= OPEN ? -0.1 : d > 11.3 && d < SHUT ? 0.22 : 0, glow: d >= OPEN ? 2 : 1.3,
+    glint: Math.max(0, 1 - Math.abs(t - 10.94) * 6, 1 - Math.abs(t - OPEN - 0.06) * 5),
+  }), { snap: 4 });
+}
+// the measure taken: a dial struck in the air where the king stopped
+function stopDial(P, x, y, t) {
+  const a = t - H.LAND;
+  if (a < 0) return;
+  const R = 30 + 56 * outBack(Math.min(1, a * 5)), o = { add: 0.6, wob: 0 }, gold = [2.2, 1.5, 0.55];
+  for (let i = 0; i < 9; i++) { const g = -3.1416 * (i / 8) * 1.3 + 0.45, r0 = R * 1.18, r1 = R * (1.5 + 0.7 * hash(i)) + 150 * outCubic(a * 4); P.line([[x + r0 * Math.cos(g), y + r0 * Math.sin(g)], [x + r1 * Math.cos(g), y + r1 * Math.sin(g)]], [8 * (1 - ramp(0.1, 0.45, a)), 0], "#fff4cf", { wob: 0 }); }
+  for (const k of [1, 0.66]) P.line([...ring(x, y, R * k, R * k, 40), [x + R * k, y]], [3.4, 3.4], gold, o);
+  for (let i = 0; i < 36; i++) { const g = (i / 36) * 6.2832 + t * 1.4, k = i % 6 ? 0.88 : 0.76; P.line([[x + R * k * Math.cos(g), y + R * k * Math.sin(g)], [x + R * Math.cos(g), y + R * Math.sin(g)]], [3, 3], gold, o); }
+}
+const rush = (F, t) => {
+  F.jolt = shake(t, RUSH_HITS);
+  const k = frameOf(t, H.LAND), struck = k === 0 || k === 1, T = struck ? H.LAND : t, v = struck ? H.CARD_VIEW : H.view(T), was = H.view(T - 1 / 32);
+  const s = stand(F, v, H.SEAL, { ax: 640, foot: 700, px: 620, m: mix(11.8, H.SEAL_M, smooth(11.25, 11.95, T)) }), feet = project(v, H.SEAL), jaws = project(v, H.CONTACT), wrist = reachFor(T, v, s);
+  const W = H.wave(T), after = T - H.LAND, first = T - 11.02, great = H.greatTilt(T);
+  const light = after >= 0 ? [...H.CONTACT, 1.5 * Math.exp(-after * 5)] : first >= 0 && first < 0.2 ? [-5.5, 4, 5, 1.3 * (1 - first * 4)] : [0, 4.5, W - 2, W > 5 && W < 44 ? 0.6 : 0];
+  const set = { t, a: [W, H.goldTilt(T), great, H.knightTilt(T)], b: [struck ? k + 1 : 0, after > 0.03 ? 4 + after * 80 : 0, jaws.x, jaws.y], c: light, d: H.GREAT, ink: 2.9 };
+  march(F, "VN_HALL", v, set);
+  const whole = feet.z > 3, far = [whole ? feet.z : 0, 1e9];
+  if (!struck) F.cels((P) => {
+    strings(P, v, t, W);
+    // the great king's own strings, three ropes of light, and they part as it goes
+    for (const side of [-1, 0, 1]) {
+      const u = outCubic(ramp(11.66, 11.95, t)), a = project(v, H.greatAt(mix(H.GREAT_H * 0.96, 70, u), great)), b = project(v, [H.GREAT[0] + side * 4, 70, H.GREAT[1]]);
+      if (u < 1 && a.z > 5 && b.z > 5) P.line([[b.x, b.y], [mix(b.x, a.x, 0.5) + side * Math.sin(u * 20) * 40 * u, mix(b.y, a.y, 0.5)], [a.x, a.y]], [1, 2.6, 3.4], "#ffe9b8", { a1: 0.85, wob: 0 });
     }
-    for (const q of BOARD_FALL) {
-      const { x, y, h } = q, a = t - q.at, k = ramp(0, q.dur, a);
-      const tilt = q.dir * (q.far * k * k - (a > q.dur ? 0.08 * Math.sin(Math.min(1, (a - q.dur) * 5) * Math.PI) : 0));
-      cast(P, x, y, h * 0.25, h * (0.5 + 0.5 * k));
-      if (a > 0.06 && k < 1 && h > 60) { // the crown's path, while it is going over
-        const px = x + q.dir * 0.28 * h, rx = -q.dir * 0.28 * h, crown = (v) => { const c = Math.cos(v), s = Math.sin(v); return [px + rx * c + h * s, y + rx * s - h * c]; };
-        for (const [w, col, back] of [[h * 0.16, "#ffdca0", 0.75], [h * 0.05, "#fff6dc", 0.55]]) P.line([0, 0.34, 0.67, 1].map((u) => crown(tilt - q.dir * back * (1 - u))), [0, w * 0.4, w * 0.8, w], col, { a1: 0.65, wob: 0 });
-      }
-      piece(P, q.kind, x, y, h, { tone: q.tone, tilt, strings: a < 0 ? -110 : null, t: t * 3 });
-      snapped(P, x, y, h, a);
-      if (h > 90) burst(P, a - q.dur * 0.6, x + q.dir * h * 0.75, y - h * 0.3, 9, h * 1.3, "#ffe0a0", q.i * 13);
-    }
-    dust(P, 940, 668, after, 420);
-    burst(P, after ? after : -1, 940, 660, 30, 780, "#ffd890", 3);
-    if (low) return;
-    // he lifts the calliper as the line starts, follows it with his head, takes each blow in the cape, bows it off at the end
-    const d = twos(t), up = outBack(ramp(HIT + 0.05, HIT + 0.35, d));
-    let n = 0, hit = 0; // blows so far, and how fresh the last one is
-    for (let i = 0; i < N; i++) if (d >= fallAt(i) + 0.08) { n = i; hit = Math.exp(-(d - fallAt(i) - 0.08) * 9); }
-    const nod = t >= LAST ? Math.sin(Math.PI * ramp(12.5, 12.75, d)) : 0, k = n / (N - 1);
-    // two strikes: wind up high and back, swing across the body, follow through low; the second bigger than the first
-    const BACK = { wrist: [1010, 372], elbow: [990, 560], rot: 0.95 }, THROUGH = { wrist: [610, 690], elbow: [820, 720], rot: -1.35 }, AFTER = { wrist: [650, 660], elbow: [840, 700], rot: -1.15 };
-    const pose = d < 11.33 ? BACK : d < 11.41 ? THROUGH : d < 11.9 ? AFTER : d < LAST - 0.04 ? { wrist: [1070, 330 - 40 * smooth(12.0, 12.3, d)], elbow: [1030, 540], rot: 1.05 } : d < 12.55 ? THROUGH : d < 12.64 ? AFTER : null;
-    const at = { x: 1052, y: 738, h: 520 };
-    acting(P, t, at, [[10.9, 0, 0, 0], [11.2, 0.09, 0.03, 0.03], [11.38, -0.13, 0.07, -0.04], [11.7, -0.02, 0.01, 0], [12.08, 0.12, -0.02, 0.04], [12.375, -0.17, 0.11, -0.05], [12.56, -0.03, 0.02, 0]], () => V.figure(P, { ...at, t: d, expression: d < HIT + 0.12 ? "calm" : "power", mouth: (d >= 11.33 && d < 11.55) || (d >= LAST - 0.04 && d < 12.55) ? "open" : null, lift: mix(0.1, 1, up), tool: pose, gesture: d >= 11.33 && d < 12.6 ? 1 : 0, gap: 98 - 22 * k, yaw: mix(-0.62, 0.08, k), pitch: -0.06 + 0.12 * k + 0.3 * nod, roll: -0.09 + 0.1 * k + (n % 2 ? 0.035 : -0.015) * hit, dy: 9 * hit, wind: 1.6 + 3.4 * hit, look: [mix(-10, -1, k), 0], blink: d >= 12.66 && d < 12.7 ? 1 : 0 }), { snap: 4.5 });
-    for (const T of [11.33, LAST - 0.04]) if (d >= T - 1e-6 && d < T + 0.08) { const [sx, sy] = V.figurePoint(690, 500, at); sweep(P, sx, sy, 150, 52, -0.35, 2.55); }
-  }, cam);
-  if (low) F.cels((P) => { // big ones go over between us and the line
-    for (const [kind, x, y, h, at, dir, tone] of [["rook", 70, 800, 520, 11.56, 1, "ebony"], ["bishop", 1240, 830, 640, 11.72, -1, "ebony"]]) {
-      const k = inCubic(ramp(at, at + 0.4, t));
-      piece(P, kind, x, y, h, { tone, tilt: dir * 1.25 * k, strings: null, ink: 5 });
-      burst(P, t - at - 0.3, x + dir * h * 0.6, 690, 14, 420, "#ffe0a0", at * 9);
-    }
+    for (const q of PIECES) puff(P, v, [q.x + q.dir[0] * q.h * 0.8, 0, q.z + q.dir[1] * q.h * 0.8], t - q.down, 0.9, q.j * 11 + 40 * q.s, far);
+    if (!whole) return;
+    // the force leaves him along the floor
+    blow(P, feet.x, feet.y - 12, after - 0.02, 620);
+    if (after > 0.05) for (let i = 0; i < 20; i++) { const a = after - 0.05, g = -3.1416 * hash(i + 700), r = (260 + 640 * hash(i + 701)) * outCubic(a * 1.8); leaf(P, jaws.x + Math.cos(g) * r * 1.3, jaws.y + 120 + Math.sin(g) * r * 0.8 + 260 * a * a, 12 + 24 * hash(i + 702), g + a * 5, a * 9 + i); }
+    // a low light round him, his shadow, and the dark under his soles
+    P.fill(ring(feet.x, feet.y - feet.k * 3.6, feet.k * 3.4, feet.k * 4.6, 24), { col: [1.5, 0.78, 0.24], add: 1, soft: feet.k * 2.2, a1: 0.3, wob: 0 });
+    P.fill([[feet.x - 1.6 * feet.k, feet.y], [feet.x + 1.2 * feet.k, feet.y - 0.2 * feet.k], [feet.x + 4.6 * feet.k, feet.y + 0.45 * feet.k], [feet.x + 3.2 * feet.k, feet.y + 0.8 * feet.k], [feet.x - 1.2 * feet.k, feet.y + 0.4 * feet.k]], { col: "#12031a", a1: 0.7, soft: Math.max(2, feet.k * 0.16), wob: 0 });
+    P.fill(ring(feet.x, feet.y, feet.k * 2.6, feet.k * 0.5, 20), { col: "#0c0216", a1: 0.8, soft: 4, wob: 0 });
   });
-  if (after) F.sky("SPEED", { t, a: "#fff0c8", aa: 0.8 * (1 - ramp(12.45, 12.7, t)), b: [900, 600, 0.45, 0], blend: "over" });
-  return { bloom: 1.0, zoomBlur: after && frameOf(t, LAST) === 3 ? 0.04 : 0, zoomAt: [0.72, 0.2] };
+  if (whole) {
+    if (struck) {
+      F.cels((P) => { const rim = P.queue.length; examiner(P, t, wrist); duotone(P, rim, k ? ["#5a0f1a", "#5a0f1a"] : ["#fbefd2", "#fbefd2"]); for (const q of P.queue.slice(rim)) if (!q.line) q.inkW = 9 / s.zoom; const from = P.queue.length; examiner(P, t, wrist); duotone(P, from, k ? ["#0c0207", "#fbefd2"] : ["#fbefd2", "#0c0207"]); for (const d of [-1, 1]) { const e = d < 0 ? V.EYE_L : V.EYE_R, [x, y] = V.figurePoint(e[0], e[1], AT_END); P.fill([[x - 17 * d, y - 7, 1], [x + 15 * d, y + 1, 1], [x + 2 * d, y + 6]], { col: k ? "#fff3cf" : "#c8102e", wob: 0 }); } }, s);
+    } else {
+      // far off, a heavy dark contour holds him out of the hall
+      if (s.zoom < 0.75) F.cels((P) => { const from = P.queue.length; examiner(P, t, wrist); blacken(P, from); for (const d of P.queue.slice(from)) if (!d.line) d.inkW = 7 / s.zoom; }, s);
+      F.cels((P) => examiner(P, t, wrist), s);
+    }
+    march(F, "VN_HALL", v, { ...set, far: feet.z - 1.6 });
+  }
+  if (!struck) F.cels((P) => {
+    const near = [0, whole ? feet.z : 1e9];
+    // the gold king has just been set down: its ring runs out along the floor
+    const set_ = t - SLAM, R = 2.6 + 9 * outCubic(set_ * 1.8);
+    if (set_ < 0.4) for (const [dr, w] of [[0, 0.085], [-0.8, 0.035]]) {
+      const pts = Array.from({ length: 49 }, (_, i) => project(v, [-4.4 + Math.cos(i / 48 * 6.2832) * (R + dr), 0.05, Math.sin(i / 48 * 6.2832) * (R + dr)]));
+      for (let i = 0; i < 48; i++) if (pts[i].z > 3 && pts[i + 1].z > 3) P.line([[pts[i].x, pts[i].y], [pts[i + 1].x, pts[i + 1].y]], [Math.min(14, pts[i].k * w), Math.min(14, pts[i + 1].k * w)], "#ffc45a", { a1: 1 - ramp(0.18, 0.4, set_), wob: 0 });
+    }
+    const g1 = project(v, [-6.3, 6.2, 4.4]);
+    if (first >= 0 && first < 0.16 && g1.z > 3) hitStar(P, g1.x, g1.y, 110 * (1 - first * 3.5), 3);
+    puff(P, v, [1.5, 0, 25], t - 11.62, 1.3, 71, near); // the knight comes down
+    motes3(P, v, was);
+    const crown = project(v, H.CONTACT);
+    stopDial(P, crown.x, crown.y, t);
+    V.glint(P, crown.x, crown.y, 1 - Math.abs(t - H.LAND - 0.1) * 7, 120);
+    const top = project(v, [-4.4, 8.4, 0]);
+    if (t < 10.9) V.glint(P, top.x, top.y, 1 - Math.abs(t - 10.69) * 8, 110);
+  });
+  return { bars: 0.08, bloom: struck ? 0 : 0.6, vig: struck ? 0 : 0.42, sat: struck ? 1 : 1.12, knee: 0.95, zoomBlur: k === 2 ? 0.03 : 0, zoomAt: [jaws.x / 1280, 1 - jaws.y / 720], flash: k === 2 ? 0.22 : 0, flashC: [1, 0.92, 0.74] };
 };
 
 // ---- the wall: 44 x 12 papers, 528; every one stamped, 495 exact and 33 refused
@@ -590,7 +674,7 @@ const back = (F, t) => {
   return { flash: f === 0 || g === 0 ? 0.9 : f === 1 || g === 1 ? 0.45 : 0, flashC: [1, 0.9, 0.72], bloom: 0.9 * k, vig: 0.4 * k, grain: 0.035 * k, fringe: 0.012 * k, sat: 1 + 0.05 * k, knee: mix(1.05, 0.72, k) };
 };
 
-const SHOTS = [[0, island], [1.55, change], [3.1, stature], [4.7, measure], [6.1, wide], [8.0, click], [9.5, move], [10.9, fall], [12.7, verdicts], [14.95, dismissed], [16.1, back]];
+const SHOTS = [[0, island], [1.55, change], [3.1, stature], [4.7, measure], [6.1, wide], [8.0, click], [9.5, move], [10.625, rush], [12.7, verdicts], [14.95, dismissed], [16.1, back]];
 const HOME = dur - 0.8;
 
 // every queued layer from `from` on becomes one black shape
@@ -627,22 +711,12 @@ const CARDS = [
     P.queue.splice(from, Infinity, ...P.queue.slice(from).map((q) => ({ ...q, col: q.line ? "#0c0207" : "#fbefd2", col2: undefined, ink: "#0c0207", inkW: q.line ? q.inkW : 6, shade: undefined, tex: 0, a1: 1 })));
     for (const [dx, dy] of [[-240, 44], [-110, 64], [70, 58], [220, 40]]) P.line([[760, 590], [760 + dx * 0.35 + 14, 590 + dy * 0.45], [760 + dx * 0.6 - 10, 590 + dy * 0.55], [760 + dx, 590 + dy]].map(([u, v]) => [u, v, 1]), [13, 8, 4, 0], field, { wob: 0 });
   }],
-  [LAST, 760, 560, (P) => {
-    piece(P, "king", 300, 578, 660, { tone: "gold", tilt: 1.64, strings: null });
-    P.fill(poly([[-300, 592], [1600, 592], [1600, 650], [-300, 650]]), { col: "#000000", wob: 0 });
-    for (const [x, y, r] of [[470, 572, 34], [424, 584, 22], [516, 586, 24], [446, 536, 15], [1060, 566, 44], [1122, 578, 30], [1166, 590, 18], [1106, 516, 17], [1190, 548, 10], [392, 540, 9]]) {
-      P.fill(Array.from({ length: 11 }, (_, i) => { const g = (i / 11) * 6.2832, q = r * (i % 2 ? 0.7 : 1 + 0.35 * hash(i + x)); return [x + q * Math.cos(g), y + q * Math.sin(g)]; }), { col: "#000000", wob: 0 });
-    }
-  }, (P, field) => { // the turning's grooves, and the floor cracks where the king comes to rest
-    const c = Math.cos(1.64), n = Math.sin(1.64), at = (u, v) => { const dx = (u - 0.28) * 660, dy = -v * 660; return [300 + 0.28 * 660 + dx * c - dy * n, 578 + dx * n + dy * c]; };
-    for (const [v, w] of [[0.075, 0.27], [0.135, 0.17], [0.57, 0.14], [0.63, 0.13], [0.83, 0.13]]) P.line([at(-w, v), at(0, v + 0.014), at(w, v)], [3, 11, 3], field, { wob: 0 });
-    for (const x of [490, 1040]) for (const [dx, dy] of [[-130, 46], [-30, 60], [110, 40]]) P.line([[x, 590], [x + dx * 0.35 + 14, 590 + dy * 0.45], [x + dx * 0.6 - 10, 590 + dy * 0.55], [x + dx, 590 + dy]].map(([a, b]) => [a, b, 1]), [12, 7, 4, 0], field, { wob: 0 });
-  }],
 ];
 
 export async function load(F) {
   F.shader("ROOM", ROOM);
   F.shader("VOID", VOID);
+  space(F, "VN_HALL", H.HALL);
   await F.loadPlates("p-planimeter");
 }
 export function draw(F, t) {

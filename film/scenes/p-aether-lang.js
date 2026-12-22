@@ -9,6 +9,7 @@ import { coil, serpent } from "../cast/ringwright-serpent.js";
 import { glyph } from "../cast/ringwright-script.js";
 import { BITE, RINGWELL, shot } from "../cast/ringwright-space.js";
 import { space } from "../space.js";
+import { CITY, crane, NEAR } from "../cast/ringwright-stage.js";
 import { mix } from "../painter.js";
 
 export const dur = 17.8;
@@ -215,35 +216,8 @@ const SHOTS = [
     }, cam);
     return { flash: a < 1 / 24 ? 0.85 : 0, flashC: [0.85, 1, 0.95], bars: 0.06, bloom: 1.0, zoomBlur: 0.12 * Math.exp(-a * 9) };
   }],
-  // the eyes: open, then the two rings in them close
-  [3.75, (F, t) => {
-    const cam = { x: 640 + 8 * ramp(3.75, 4.75, t), y: 240, zoom: mix(3.6, 4.1, outCubic(ramp(3.75, 4.75, t))), roll: -0.09 };
-    air(F, t, 640, 195, 120, 1, { ...cam, zoom: 1.5 });
-    const d = twos(t, 24), shut = smooth(4.25, 4.45, d);
-    F.cels((P) => {
-      P.with(act(t, { x: 640, foot: 700, top: 60, snap: 4, wind: 0, keys: [[0, 0, 0, 0], [3.75, -0.015, 0.03, 0], [4.45, 0.01, -0.025, 0]] }), () => C.head(P, { t: twos(t), expression: d < 4.45 ? "power" : "focus", flat: 0, open: Math.max(0.06, outBack(ramp(3.83, 4.0, d))), dusk: 1, close: shut, glow: 1 + 1.5 * Math.exp(-Math.abs(t - 4.45) * 7), wind: 1.6, look: [0, 0] }));
-      if (t > 4.45) for (const x of [570, 710]) star(P, x - 13, 227, 34 * Math.exp(-(t - 4.45) * 9), [2.6, 2.4, 1.6], 0.2);
-    }, cam);
-    return { bars: 0.14, bloom: 0.9, fade: 1 - smooth(3.75, 3.86, t) };
-  }],
-  // two hands close the circle
-  [4.75, (F, t) => {
-    const meet = 5.45, d = twos(t, 24), apart = t < meet ? mix(120, 185, outCubic(ramp(4.75, 5.1, d))) * (1 - inCubic(ramp(5.14, meet, d))) : 0;
-    const a = t - meet, cam = { x: 640, y: mix(352, 346, ramp(4.75, 6.3, t)), zoom: t < meet ? 0.95 : mix(1.04, 0.97, outCubic(a * 1.6)), roll: 0.02 };
-    air(F, t, 640, 512, 250, smooth(meet, 5.95, t), { ...cam, zoom: 1.15 }, 0.6);
-    F.cels((P) => {
-      const [pitch] = keyed(d, [[4.75, 0], [5.25, -0.13], [5.38, -0.15], [5.5, 0.09], [5.9, 0.02]]);
-      P.with(act(t, { x: 640, foot: 1000, top: 90, snap: 4, keys: [[0, 0, 0, 0], [4.8, -0.045, -0.02, 0], [5.2, -0.075, -0.055, 0], [5.45, 0.06, 0.11, 0], [5.9, 0.015, 0.015, 0]] }), () =>
-        C.bust(P, { t: twos(t), expression: d < meet ? "focus" : d < 5.9 ? "shout" : "grin", pitch, hands: "sign", apart, close: t < meet ? 0 : smooth(meet, 5.95, t), wind: 1.3 + 2 * Math.exp(-Math.max(0, a) * 3) * (a > 0) }));
-      // the two hands trail their arcs as they drive together
-      if (d > 5.2 && d < meet) for (const m of [-1, 1]) for (let i = 0; i < 3; i++) { const r = apart + 150 + 46 * i; P.line([[640 + m * (r + 60), 420 - 20 * i], [640 + m * (r + 118), 530], [640 + m * (r + 40), 640 + 22 * i]], [0, 16 - 4 * i, 0], i === 1 ? [2.2, 1.2, 0.35] : [1.5, 2.4, 2.2], { wob: 0 }); }
-      // the circle is being written between the two hands before they meet
-      if (a < 0) for (let j = 0; j < 5; j++) { const r = 70 + 26 * j, from = t * (j % 2 ? -7 : 9) + j * 2; P.line(Array.from({ length: 12 }, (_, i) => { const an = from + i * 0.24; return [640 + (r + apart * 0.5) * Math.cos(an), 512 + apart * 0.3 + r * 0.8 * Math.sin(an)]; }), [0, 9 - j, 0], j % 2 ? [2.2, 1.2, 0.35] : [0.5, 2.1, 1.9], { wob: 0 }); }
-      if (a > 0) { for (const r of [110, 190]) ring(P, { x: 640, y: 512, r: r + 330 * outCubic(a * 1.7), t: t * 3, close: 1, w: 8 * Math.exp(-a * 3.5) }); burst(P, a, 640, 512, 30, 520, "#bffff0", 9); star(P, 640, 512, 320 * Math.exp(-a * 8), [2.4, 2.6, 2.4], 0.3); }
-    }, cam);
-    if (a > 0) F.sky("SPEED", { t, a: "#d8fff6", aa: 0.8 * (1 - ramp(0.1, 0.6, a)), b: [640, 360, 0.55, 0], blend: "over" });
-    return { bars: 0.06, flash: a >= 0 && a < 1 / 24 ? 0.6 : 0, flashC: [0.8, 1, 0.95], zoomBlur: a > 0 ? 0.1 * Math.exp(-a * 9) : 0, bloom: 1.1 };
-  }],
+  // one crane-out, her eyes to the sunken city, the clap in the middle of it (cast/ringwright-stage.js)
+  [3.75, (F, t) => crane(F, t)],
   // the well of script, whole; the caster small under loops inside loops
   [6.3, (F, t) => {
     const u = ramp(6.3, 8.5, t), o = outCubic(u), cam = { x: 640, y: mix(420, 360, o), zoom: mix(1.42, 1.0, o) };
@@ -380,6 +354,8 @@ export const load = async (F) => {
   F.shader("RIFT", RIFT);
   F.shader("DIM", DIM);
   space(F, "RINGWELL", RINGWELL);
+  space(F, "RW_CITY", CITY);
+  space(F, "RW_NEAR", NEAR);
   // plates 22 and 23 were shot washed out: the loop stops short of them
   await F.loadPlates("p-aether-lang", 22);
 };

@@ -7,6 +7,7 @@ import { between, cel, flat, homing } from "../cast/kite-morph.js";
 import { CITY, RAIN, ROOFS, STREET } from "../cast/kite-air.js";
 import { antenna, blast, crossarm, facade, lamp, parapet, pole, tank, wetLedge, wire } from "../cast/kite-set.js";
 import * as S from "../cast/kite-space.js";
+import * as W from "../cast/kite-stage.js";
 import { at, march, space, stand } from "../space.js";
 import { act, burst, clamp, hash, inCubic, outBack, outCubic, ramp, shake, smooth, twos } from "../fx.js";
 import { mix } from "../painter.js";
@@ -204,14 +205,6 @@ function reveal(F, t) {
   rain(F, t, 0.85);
   return { bars: 0.06, bloom: 0.9 };
 }
-// the rooftop behind a medium shot: a wet ledge, the lines' crossarm, a mast
-function roofline(F, t, cam, y, { mast, arm } = {}) {
-  F.cels((P) => {
-    if (arm) { P.line([[arm[0] + 30, arm[1] - 40], [arm[0] + 30, y]], [22, 22], INK); crossarm(P, arm[0] - 90, arm[1], 250, 0.9, t, 0.04); }
-    if (mast) antenna(P, mast[0], y, mast[1], t);
-    wetLedge(P, -600, 1700, y, t);
-  }, cam);
-}
 // the eyes open
 function eyes(F, t) {
   const d = twos(t), open = outBack(ramp(4.66, 4.84, d)), cam = { x: 642, y: 186, zoom: mix(3.55, 4.15, outCubic(ramp(4.3, 5.35, t))), roll: 0.055 };
@@ -250,62 +243,9 @@ function hands(F, t) {
   rain(F, t, 0.75);
   return { bars: 0.1, bloom: 0.9 };
 }
-const railArm = (d) => {
-  if (d < 6.99) return K.blend("draw", "raise", 0);
-  if (d < 7.85) return K.blend("draw", "raise", outBack(ramp(6.99, 7.34, d)));
-  if (d < 8.45) return K.blend("raise", "draw", 0.55 * smooth(7.85, 8.34, d));
-  if (d < 9.0) return K.blend(K.blend("raise", "draw", 0.55), "shove", outBack(ramp(8.4, 8.62, d)));
-  return K.blend("shove", "raise", 0.5 * smooth(9.0, 9.16, d));
-};
-// a point fixed to the rail at the raised pose, carried with it wherever the arm now is
-const onRail = (f, [px, py]) => { const r = K.POSE.raise.fist, c = Math.cos(f.ang - r.ang), s = Math.sin(f.ang - r.ang), x = (px - r.x) * f.k, y = (py - r.y) * f.k; return [f.x + x * c - y * s, f.y + x * s + y * c]; };
-// the proof, on the arm itself: two fields wound askew, then square
-function fields(F, t) {
-  const d = twos(t), locked = t >= 8.45, lock = locked ? 1 : 0, wrong = locked ? 0 : ramp(6.9, 8.4, t), push = inCubic(ramp(7.75, 8.45, t));
-  const cam = locked
-    ? { x: 432, y: 348, zoom: mix(1.36, 1.46, outCubic(ramp(8.45, 9.2, t))), roll: 0 }
-    : { x: mix(505, 455, push), y: mix(392, 415, push), zoom: mix(1.08, 1.3, push) + 0.04 * ramp(6.8, 7.75, t), roll: 0.075 };
-  const jx = (hash(Math.floor(t * 24)) - 0.5) * 14 * wrong, jy = (hash(Math.floor(t * 24) + 9) - 0.5) * 14 * wrong;
-  const arm = railArm(d), mid = onRail(arm.fist, [282, 441]);
-  const axis = { a: onRail(arm.fist, [236, 668]), b: onRail(arm.fist, [328, 214]), r: 146 + 26 * wrong * Math.sin(t * 9), lock, t, spin: locked ? d - 8.45 : 0 };
-  // gathers low, swings up, sinks under the strain, and is stood tall by the lock
-  const stand = act(t, { x: 640, foot: 850, top: 60, snap: 4, keys: [[0, 0.04, 0.06, 0], [7.0, -0.09, 0.08, 0.03], [7.3, 0.07, -0.02, -0.04], [7.95, -0.06, 0.07, 0.04], [8.55, 0.1, -0.03, -0.05], [8.98, 0.02, 0.02, 0]] });
-  const blink = d >= 9.0 && d < 9.08;
-  if (locked && t < 8.53) {
-    // dark ground, the face kept light: the pelt counts as pale here, or the head turns into a black mask
-    const paper = "#fffbe0", ink = "#070a1c";
-    F.cels((P) => ground(P, ink, paper, 330, 430, 330, 44, 8));
-    F.cels((P) => cel(P, paper, ink, () => P.with(stand, () => K.bust(P, { t: d, expr: "power", yaw: -0.12, wind: 1.1, charge: 1, arm: railArm(8.4) })), 4, 0.55), cam);
-    return { bars: 0.1, bloom: 0, grain: 0.05 };
-  }
-  roofs(F, t, { x: 610, y: 390, zoom: 1.15, roll: cam.roll }, { lit: 0.1, flash: locked ? 0.7 * Math.exp(-(t - 8.53) * 6) : 0 });
-  roofline(F, t, cam, 505, { mast: [868, 330], arm: [40, 250] });
-  F.cels((P) => {
-    wire(P, [-200, 210], [1480, 150], 60, t, 9 * wrong, 4, 3);
-    wire(P, [-200, 300], [1480, 236], 50, t, 7 * wrong, 3, 8);
-    // askew, the current leaks: it strikes whatever is near, behind him
-    if (!locked) for (let i = 0; i < 5; i++) if (hash(i * 3 + Math.floor(t * 12)) < wrong * 0.8) zap(P, [300 - 30 * hash(i), 300 + 260 * hash(i + Math.floor(t * 12))], [[-60, 130], [30, 640], [900, 90], [-110, 420], [940, 520]][i], t, i + 60, 2.6, 0.2);
-    P.boil = Math.floor(t * 8) % 3;
-    const strain = d >= 7.9 && !locked, up = locked ? outBack(ramp(8.5, 8.75, d)) - 0.6 * smooth(8.95, 9.15, d) : 0;
-    P.with((x, y) => [x + jx * (x < 420 ? 1 : 0.15), y + jy * (x < 420 ? 1 : 0.15)], () => P.with(stand, () => {
-      K.armField(P, { ...axis, side: "back" });
-      K.bust(P, { t: d, arm, expr: locked && d < 8.95 ? "shout" : locked || strain ? "power" : "calm", yaw: locked ? -0.1 - 0.1 * up : mix(-0.34, -0.22, push), pitch: locked ? -0.09 * up : strain ? 0.14 : 0.04, roll: locked ? -0.08 * up : strain ? 0.07 : 0, open: blink ? 0.05 : 1, dy: (strain ? 14 : -16 * up) + 5 * Math.sin((d - 8.45) * 5), charge: locked ? 1 : 0.55 + 0.3 * hash(Math.floor(t * 12)), mane: 1 + 0.14 * up, wind: locked ? 1.1 + 1.6 * up : 1.6, rim: "#8fe8ff" });
-      K.armField(P, { ...axis, side: "front" });
-      // the one fast drawing: the rail on its way up
-      if (d >= 7.07 && d < 7.16) for (const x of [266, 370]) swipe(P, onRail(K.POSE.draw.fist, [x, 116]), [x - 200, 190], onRail(arm.fist, [x, 116]), 15);
-    }));
-    if (!locked) return;
-    const a = ramp(8.45, 9.0, t);
-    if (a < 1) ring(P, ...mid, 120 + 560 * outCubic(a), 120 + 560 * outCubic(a), 12 * (1 - a), YELLOW, 1 - a);
-    burst(P, t - 8.45, ...mid, 30, 460, "#fff0a0", 11);
-    // for eight frames everything else dims round the one place where a ring crosses a line; then it stays lit, smaller
-    const big = t < 8.87;
-    if (big) P.fill(FRAME.map(([x, y]) => [x * 1.4 - 250, y * 1.4 - 150, 1]), { col: "#050818", a1: 0.72, wob: 0 });
-    P.with(stand, () => K.crossing(P, axis, big ? 1.45 * outBack(ramp(8.53, 8.66, t)) : mix(1.45, 0.9, outCubic(ramp(8.87, 9.0, t)))));
-  }, cam);
-  rain(F, locked ? 8.46 + (t - 8.46) * 0.14 : t, locked ? 1.15 : 0.8);
-  return { bars: 0.1, bloom: locked ? 1.05 : 0.9 };
-}
+// the proof, in the whole line yard: one take from under the rail to behind his shoulder, the two fields askew, then square
+// (cast/kite-stage.js); its last drawings are the held breath's own, so that the two run on
+const fields = (F, t) => (t < W.LAND ? W.yard(F, t) : W.landing(F, t, hold(F, t)));
 // the held breath, over the rail shoulder: the dark street, the rain all but still, the slug lined up on the far end of it
 const AIM = [866, 288];
 function hold(F, t) {
@@ -635,11 +575,12 @@ function home(F, t) {
   return { flash: a < 0.08 ? 0.85 : 0, flashC: [1, 0.95, 0.7], bloom: 0.45 * q, vig: 0, grain: 0.02 * q, fringe: 0, sat: 1, knee: 1.05 };
 }
 
-const SHOTS = [[0, island], [1.1, turnShot], [2.5, reveal], [4.3, eyes], [5.35, hands], [6.8, fields], [9.2, hold], [10.15, railgun], [13.0, windows], [13.85, city], [15.1, after], [15.95, home]];
+const SHOTS = [[0, island], [1.1, turnShot], [2.5, reveal], [4.3, eyes], [5.35, hands], [6.8, fields], [9.16, hold], [10.15, railgun], [13.0, windows], [13.85, city], [15.1, after], [15.95, home]];
 
 export async function load(F) {
   for (const [name, body] of Object.entries({ ROOFS, STREET, CITY, RAIN })) F.shader(name, body);
   space(F, "CANYON", S.CANYON);
+  W.load(F);
   F.shader("METRO", S.METRO);
   await F.loadPlates("p-faraday");
 }

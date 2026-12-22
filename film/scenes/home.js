@@ -1,15 +1,15 @@
 // Hallvard the Still. The pup on its snow becomes the old sea-raider; a lifetime of war goes by in ink; the knife sinks
 // and the sea goes still; an army parts round one open hand; fourteen beacons answer. Then the pup again.
 import * as H from "../cast/hallvard.js";
+import * as stage from "../cast/hallvard-stage.js";
 import { raider } from "../cast/hallvard-war.js";
-import { beacon, crest, DEEP, FJORD, longship, PAPER, sheet, skerry, smash, spray, standing, wall } from "../cast/hallvard-fjord.js";
+import { crest, DEEP, FJORD, longship, PAPER, sheet, skerry, smash, spray, standing, wall } from "../cast/hallvard-fjord.js";
 import { act, burst, clamp, hash, inCubic, outCubic, ramp, shake, slash, smooth, twos } from "../fx.js";
 import { mix, mixc, rgb } from "../painter.js";
 
 export const dur = 18;
 export const fps = 24;
 const HOME = 17.2;
-const BEACONS = 14; // the landed contributions; lib/film/home.js takes the word from the data
 const PUP = [646, 576]; // the pup in the plates
 const SPOT = [633, 684, 430]; // where the hero stands up out of it: boots, height
 const INK = "#1a1128";
@@ -286,17 +286,6 @@ function mirrored(P, x, y, h, o, bend, wl = y) {
   for (let i = 0; i < 16; i++) { const Y = wl + 14 + i * i * 0.7 + i * 9, w = h * (0.14 + 0.26 * hash(i)), X = x + h * 0.4 * (hash(i + 3) - 0.5) + 9 * Math.sin(o.t + i); P.line([[X - w, Y], [X, Y + 1], [X + w, Y]], [0, 2 + i * 0.3, 0], i % 3 ? "#7a5474" : "#ffdca0", { a1: 0.85 }); }
   standing(P, x, y, 330, wl - y);
   him();
-}
-
-// ---- beacons -------------------------------------------------------------------------------------------------------------------
-// fourteen headlands and skerries, near ones first, none level with its neighbour and water between every flame
-const SITES = [[540, 628, 1.04], [1178, 592, 1.12], [702, 532, 0.8], [1046, 500, 0.76], [534, 468, 0.66], [1222, 452, 0.68], [662, 424, 0.54], [968, 420, 0.5], [566, 382, 0.42], [1134, 386, 0.44], [724, 366, 0.32], [1052, 350, 0.3], [812, 342, 0.24], [920, 336, 0.22]];
-const site = (i) => SITES[i];
-const lightsAt = (i) => 13.3 + i * 0.125;
-// firelight washing over water and hills
-function warmth(P, vx, k) {
-  if (k <= 0.01) return;
-  for (const [x, y, rx, ry, a] of [[vx - 170, 450, 250, 120, 0.2], [vx + 270, 450, 300, 130, 0.2], [vx, 340, 620, 90, 0.16], [vx, 590, 520, 150, 0.1]]) P.fill(ellipse(x, y, rx, ry, 24), { col: [1, 0.46, 0.12], add: 1, a1: a * k, soft: 130, wob: 0 });
 }
 
 // his back against the dawn: a round seal skull with brow, eye, whisker pad past it, one mane blown right, one plait
@@ -645,34 +634,8 @@ const SHOTS = [
     }, cam);
     return { bloom: 0.55, vig: 0.42, grain: 0.045, fringe: 0.008 + 0.012 * clamp(1 - a * 6), neg: a < 0.042 ? 1 : 0, zoomBlur: a >= 0.042 && a < 0.125 ? 0.016 : 0, zoomAt: [0.5, 0.6] };
   }],
-  // fourteen beacons, one after another, down the fjord: the lens closes on him and the road of fire
-  [13.15, (F, t) => {
-    const u = smooth(13.15, 15.2, t), near = t >= 14.3, n = ramp(14.3, 15.2, t), cam = near ? { x: 500 + 40 * n, y: 440 - 14 * n, zoom: 1.5 + 0.12 * n, roll: 0.03 } : { x: mix(640, 668, u), y: mix(372, 394, u), zoom: mix(1.0, 1.12, u) };
-    const surge = t >= 15 ? Math.exp(-(t - 15) * 2.6) : 0, lit = ramp(13.3, 15, t);
-    fjord(F, t, { h: 326, sun: 850, calm: 0.93, night: 0.3, ...cam });
-    F.cels((P) => {
-      warmth(P, 850, 0.45 * lit + surge);
-      longship(P, 862 - 8 * (t - 13), 462, 0.2, { t, col: "#2a1838", dir: -1, afloat: true });
-      for (let i = BEACONS - 1; i >= 0; i--) { const [x, y, s] = site(i); beacon(P, x, y, s, t - lightsAt(i), t, i, surge); }
-      standing(P, 252, 686, 560, 90);
-      P.with(act(t, { x: 252, foot: 800, top: 300, snap: 3, breath: 2.5, keys: [[13.15, -0.015, 0, 0], [13.55, 0.035, 0.02, 0], [14.05, -0.02, 0.05, -0.01], [14.95, 0.02, -0.012, 0.01]] }), () => fromBehind(P, t, 252, 800, 500, "#ffb254", 0.4 + 0.6 * lit));
-      motes(P, t, 40, 0.8);
-    }, cam);
-    return { bloom: 0.7 + 0.4 * surge, vig: 0.36, grain: 0.04, fringe: 0.006, flash: 0.12 * surge * surge * surge, flashC: [1, 0.8, 0.45] };
-  }],
-  // and the light of them in his face
-  [15.2, (F, t) => {
-    const a = t - 15.2, g = outCubic(a / 0.5), cam = { x: 640 + 26 * a, y: 360 - 10 * g, zoom: 1.0 + 0.07 * g + 0.075 * a, roll: -0.035 };
-    const surge = Math.exp(-(t - 15) * 2.2);
-    fjord(F, t, { h: 396, sun: 280, calm: 0.85, night: 0.3, ...cam });
-    F.cels((P) => {
-      warmth(P, 430, 1 + surge);
-      for (let i = BEACONS - 1; i >= 0; i--) { const [x, y, s] = site(i); beacon(P, x - 450, y + 66, s * 1.25, 2 + i * 0.07, t, i, surge); }
-      P.with(act(t, { x: 855, foot: 1150, top: 150, snap: 3.5, breath: 2, keys: [[15.2, 0.03, 0.035, 0], [15.34, -0.028, -0.004, 0]] }), () => H.figure(P, 855, 1150, 1000, { t: twos(t, 24), rim: "#ffb254", expr: a < 0.12 ? "calm" : "power", glow: 0.9, brow: -6, wind: 1.3, yaw: a < 0.17 ? -0.34 : -0.2, pitch: -0.03 }));
-      motes(P, t * 3, 50);
-    }, cam);
-    return { bloom: 0.75 + 0.3 * surge, vig: 0.4, grain: 0.045, fringe: 0.007 };
-  }],
+  // fourteen beacons: one move through the fjord, from behind his shoulder to the light in his face
+  [13.15, (F, t) => stage.shot(F, t)],
   // day. He stands in it, at peace; the paint draws back into the snow, and the light into the pup
   [15.7, (F, t) => {
     const a = t - 15.7, u = smooth(0.35, 1.4, a), cam = { x: mix(650, 640, u), y: mix(484, 360, u), zoom: mix(1.42, 1, u) };
@@ -710,6 +673,7 @@ export async function load(F) {
   F.shader("FJORD", FJORD);
   F.shader("DEEP", DEEP);
   F.shader("PAPER", PAPER);
+  stage.load(F);
   await F.loadPlates("home");
 }
 export function draw(F, t) {

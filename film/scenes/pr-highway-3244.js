@@ -7,6 +7,7 @@ import { BIG, BRONZE, CRIMSON, CX, HORNS, INK, MANE, RIM, maneBack, big, bigCam,
 import { act, burst, hash, inCubic, outBack, outCubic, ramp, shake, smooth, twos } from "../fx.js";
 import { curve, mix, mixc, rgb } from "../painter.js";
 import { DZ, GY, HOST, SHIELD_Y, Z0, crane, fileX } from "../cast/orsk-space.js";
+import { AISLE, grand } from "../cast/orsk-stage.js";
 import { at, march, space, stand } from "../space.js";
 
 export const dur = 17.5;
@@ -663,73 +664,8 @@ const SHOTS = [
     if (a >= 0) F.sky("SPEED", { t, a: "#fff1c8", aa: 0.8 * (1 - ramp(0.1, 0.5, a)), b: [250, 500, 0.35, 0], blend: "over" });
     return { ...LOOK, bars: 0.08, flash: a >= 2 / 24 - 1e-6 && a < 3 / 24 - 1e-6 ? 0.6 : 0, flashC: [1, 0.92, 0.7], zoomBlur: a >= 0 ? 0.07 * Math.exp(-a * 8) : 0, zoomAt: [0.2, 0.3] };
   }],
-  // the answer, already standing
-  [11.2, (F, t) => {
-    const u = outCubic(ramp(11.2, 12.3, t)), cam = { x: mix(694, 682, u), y: mix(364, 374, u), zoom: mix(1.45, 1.6, u), roll: 0.02 };
-    const K = [762, 534]; // where he stands
-    sky(F, t, VP[1], cam, { sun: 900, r: 60, lift: 46 });
-    F.cels((P) => { // the host, only as spear points along the horizon
-      for (let i = 0; i < 200; i++) { const X = 120 + i * 6.4 + 6 * hash(i + 2), h = 3 + 9 * hash(i) * (0.4 + hash(Math.floor(i / 12) + 40)); P.line([[X, VP[1] + 3], [X + 1, VP[1] - h]], [5, 2], "#b8482c", { wob: 0 }); }
-      P.fill(rect(100, VP[1] - 3, 1400, VP[1] + 4), { col: "#c8583a", wob: 0 });
-      column(P, t, N);
-    }, cam);
-    F.cels((P) => {
-      // fallen halves flat on the sand beside him
-      for (const [j, X, Y, turnBy, size] of [[1, 636, 570, -0.22, 0.42], [2, 900, 544, 0.3, 0.38]]) {
-        const [sx, sy, sr] = spot(j), cs = Math.cos(turnBy), sn = Math.sin(turnBy);
-        P.fill(oval(X, Y + 6, sr * size, sr * size * 0.2, 14), { col: "#5a1220", a1: 0.7, soft: 3, wob: 0 });
-        shield(P, j, { part: 1, m: (px, py) => { const U = (px - sx) * size, V = (py - (sy - sr * 0.55)) * size * 0.5; return [X + U * cs - V * sn, Y + U * sn + V * cs, size]; } });
-      }
-      // his shadow thrown long from his soles, the warm light the sand gives back, and the hard contact under each foot
-      P.fill([[K[0] - 66, K[1], 1], [K[0] + 58, K[1] - 4, 1], [K[0] - 70, K[1] + 40], [K[0] - 270, K[1] + 58, 1], [K[0] - 190, K[1] + 26]], { col: "#6a1824", a1: 0.62, soft: 2, wob: 0 });
-      P.fill(oval(K[0], K[1] - 6, 150, 40, 20), { col: [1.3, 0.85, 0.35], add: 1, soft: 34, a1: 0.4, wob: 0 });
-      P.fill(oval(K[0], K[1] + 1, 82, 9, 18), { col: "#2a0410", a1: 0.92, soft: 2, wob: 0 });
-      const d = twos(t), up = smooth(11.36, 11.6, d), look = smooth(11.62, 11.85, d);
-      P.with(act(t, { x: K[0], foot: K[1], top: K[1] - 225, snap: 3.5, keys: [[0, -0.09, 0.09, 0], [11.45, 0.05, -0.03, 0.02], [11.75, -0.07, 0.02, -0.02], [12.05, -0.04, 0, 0]] }), () => figure(P, { t: d, pose: pose("slice", "rest", up), expression: d < 11.62 ? "calm" : "power", yaw: -0.22 * look, pitch: mix(0.12, -0.03, up), x: K[0], y: K[1], k: 0.25, wind: 2.4, glow: 1.4, rim: "#ffdc92" }));
-    }, cam);
-    F.cels((P) => { // light stands on it
-      const [X, Y, r] = spot(ANSWER);
-      P.fill([[X - r * 0.5, Y - r * 4, 1], [X + r * 0.5, Y - r * 4, 1], [X + r * 0.95, Y + r * 0.2, 1], [X - r * 0.95, Y + r * 0.2, 1]], { col: [1.5, 1.05, 0.4], add: 1, soft: 46, a1: 0.22 + 0.04 * Math.sin(t * 5), wob: 0 });
-      for (let i = 0; i < 22; i++) { const h = hash(i + 90), Y1 = Y + r - ((h * 400 + t * (60 + 90 * hash(i))) % 340), X1 = X + (hash(i + 4) - 0.5) * r * 2.4; P.fill(oval(X1, Y1, 2.2 + 2 * h, 3 + 3 * h, 6), { col: [2.4, 1.9, 0.9], wob: 0 }); }
-    }, cam);
-    F.cels((P) => motes(P, t, 18, 53, 380, 1.4));
-    return { ...LOOK, bars: 0.1, bloom: 0.7 };
-  }],
-  // the sword goes up
-  [12.3, (F, t) => {
-    const d = twos(t), k = outBack(ramp(12.38, 12.8, d)), cam = { x: 640, y: mix(392, 356, ramp(12.3, 12.95, t)), zoom: mix(1.1, 1.0, ramp(12.3, 12.95, t)), roll: -0.09 };
-    sky(F, t, 600, cam, { sun: 660, r: 190, lift: 200 });
-    F.cels((P) => host(P, t, { hz: 596, floor: 100, unit: 0.22, near: 1.3, mist: 0.3 }), cam);
-    dust(F, t, 640, 640, 1200, 60, 0.8, cam);
-    const gather = smooth(12.32, 12.42, d), swung = d >= 12.5 - 1e-6, held = swung ? pose("rest", "raise", k) : pose("rest", "slice", 0.85 * gather);
-    const spring = act(t, { x: 560, foot: 668, top: 200, snap: 4, keys: [[0, 0, 0, 0], [12.36, 0.07, 0.11, 0.02], [12.54, -0.09, -0.05, -0.04], [12.82, -0.03, 0.01, -0.01]] });
-    F.cels((P) => { cloud(P, 520, 0.9, t, 0.95); P.with(spring, () => {
-      if (t >= 12.5 - 1e-6 && t < 12.667 - 1e-6) crescent(P, [695, 450], 400, 0.55, -0.85, 170); // the blade's way up
-      figure(P, { t: d, pose: held, expression: d < 12.62 ? "power" : "shout", jaw: 0.35, pitch: d < 12.5 ? 0.14 : -0.09, roll: d < 12.5 ? 0.05 : -0.04, glow: 1 + k, x: 560, y: 668, k: 0.52, wind: 2 + k, rim: "#ffdc92" });
-    }); }, cam);
-    dust(F, t + 2, 640, 668, 900, 60, 0.95, cam);
-    F.cels((P) => { // the sun catches the tip
-      const R = 58 * Math.sin(Math.PI * ramp(12.72, 12.95, t)), x = 942, y = 76;
-      if (R > 2) P.fill([[x - R, y, 1], [x - R * 0.12, y - R * 0.12, 1], [x, y - R, 1], [x + R * 0.12, y - R * 0.12, 1], [x + R, y, 1], [x + R * 0.12, y + R * 0.12, 1], [x, y + R, 1], [x - R * 0.12, y + R * 0.12, 1]], { col: [3, 2.8, 2.2], wob: 0 });
-    }, cam);
-    F.cels((P) => motes(P, t, 44, 61, 1200));
-    return { ...LOOK, bars: 0.07 };
-  }],
-  // and he roars: the breath in, the jaw thrown open past its mark, then it works on twos
-  [12.92, (F, t) => {
-    const a = t - 12.92, d = twos(t), beat = a < 4 / 24 ? 0 : a < 8 / 24 ? 1 : 2 + (Math.floor((a - 8 / 24) * 12 + 1e-6) % 4);
-    // [jaw, pitch, roll, yaw, dy, wind]
-    const R = [[0, 0.2, 0.03, 0.02, 30, 0.8], [1.28, -0.2, -0.13, 0.24, -24, 6], [1.02, -0.05, -0.01, 0.34, -2, 3.2], [1.2, -0.14, -0.12, 0.12, -16, 4.8], [0.96, -0.02, -0.03, 0.02, 4, 3], [1.16, -0.12, -0.1, 0.26, -10, 4.4]][beat];
-    const [jaw, pitch, roll_, yaw, dy, wind] = R;
-    const heave = act(t, { x: 640, foot: 900, top: 60, snap: 5, keys: [[0, 0, 0, 0], [12.96, 0.04, 0.05, 0], [13.09, -0.07, -0.035, 0], [13.34, -0.025, 0.005, 0], [13.58, -0.06, -0.015, 0]] });
-    const cam = { x: 668, y: 292, zoom: mix(1.2, 1.08, outCubic(a * 3)) + 0.05 * a, roll: 0.06 };
-    sky(F, t, 600, { zoom: 1.2 }, { sun: 300, r: 170, lift: 210 });
-    F.sky("SPEED", { t, a: "#fff1c8", aa: beat ? 0.9 : 0.2, b: [640, 320, 0.4, 0], blend: "over" });
-    F.cels((P) => { for (let i = 0; i < 3; i++) { const b = a - i * 0.16; if (b > 0 && b < 0.45) ring(P, 645, 330, 120 + 900 * outCubic(b / 0.45), 16 * (1 - b / 0.45), [2.2, 1.8, 1.1], 0.8 * (1 - b / 0.45)); } }, cam);
-    F.cels((P) => P.with(heave, () => bust(P, { t: d, expression: beat ? "shout" : "power", jaw, open: beat ? 0.74 : 0.55, yaw, pitch, roll: roll_, dy, pose: beat ? pose("rally", "raise", [0.75, 0.35, 0.6, 0.3, 0.55][beat - 1]) : pose("rally", "rest", 0.5), wind, glow: beat ? 1.8 : 1.2, rim: "#ffdc92" })), bigCam(cam));
-    F.cels((P) => motes(P, t, 40, 67, 1700, 1.3), cam);
-    return { ...LOOK, bars: 0.1, zoomBlur: a >= 4 / 24 && a < 7 / 24 ? 0.03 : 0, zoomAt: [0.5, 0.4] };
-  }],
+  // the one grand move: down the aisle to the standing shield; he turns, it takes the sun, his blade rings it and its sun blazes
+  [11.2, grand],
   // the whole host charges the lens; one man in front of it never stops growing until he is all there is
   [13.85, (F, t) => {
     const a = t - 13.85, k = ramp(13.85, 15.2, t), d = twos(t, 24), step = Math.floor(t * 12 + 1e-6);
@@ -835,6 +771,7 @@ export const load = async (F) => {
   F.shader("BLOW", BLOW);
   F.shader("PUPCUT", PUPCUT);
   space(F, "ORSK_HOST", HOST);
+  space(F, "ORSK_AISLE", AISLE);
 };
 export function draw(F, t) {
   let i = SHOTS.length - 1;

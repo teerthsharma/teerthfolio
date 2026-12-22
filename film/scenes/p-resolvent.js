@@ -5,10 +5,12 @@ import { claimant } from "../cast/marel-claimant.js";
 import { courtyard, greatBalance, cracks, chip, dustRing, fissures, DUSK } from "../cast/marel-court.js";
 import { lifted, palm } from "../cast/marel-hand.js";
 import { light } from "../cast/marel-light.js";
+import * as S from "../cast/marel-stage.js";
 import * as M from "../cast/marel.js";
 import { glsl } from "../gl.js";
+import { at, stand } from "../space.js";
 import { weight } from "../cast/marel-balance.js";
-import { act, burst, clamp, hash, inCubic, outBack, outCubic, ramp, shake, smooth, twos } from "../fx.js";
+import { act, burst, clamp, hash, outBack, outCubic, ramp, shake, smooth, twos } from "../fx.js";
 import { mix } from "../painter.js";
 
 export const dur = 17.5;
@@ -37,6 +39,7 @@ void main() {
 
 export async function load(F) {
   M.loadSunrise(F);
+  S.load(F);
   F.shader("HIDE", HIDE);
   F.shader("DUSK", DUSK);
   await F.loadPlates("p-resolvent");
@@ -50,6 +53,8 @@ const within = (P, x, y, r) => {
   return { fill: (q, o) => P.fill(q, { clip, ...o }), line: (q, w, c, o) => P.line(q, w, c, { clip, ...o }) };
 };
 const petals = (F, t, o, cam) => F.cels((P) => M.petals(P, { t, ...o }), cam);
+// the same, held off her face
+const clearPetals = (F, head) => ({ cels: (draw, cam) => F.cels((P) => draw(clearOf(P, head.x, head.y, 170, 160)), cam) });
 
 // a painter that drops whatever would land in an ellipse: petals off her face
 const clearOf = (P, x, y, rx, ry) => ({ fill: (q, o) => { const [a, b] = q.reduce(([a, b], p) => [a + p[0] / q.length, b + p[1] / q.length], [0, 0]); if (((a - x) / rx) ** 2 + ((b - y) / ry) ** 2 > 1) P.fill(q, o); } });
@@ -74,6 +79,10 @@ const POSE = {
   high: { L: [[344, 448], [318, 346]], R: [[934, 432], [1002, 316]], st: [306, 330, 0.55, 410, 300], ha: -1.1 },
   // the anticipation before she lets go: both flippers low and wide, the staff upright and clear of her face
   coil: { L: [[380, 660], [300, 640]], R: [[916, 668], [968, 604]], st: [274, 636, -0.2, 420, 440], ha: -0.5 },
+  // the balance raised over her head, both flippers up: one great shape against the disc
+  aloft: { L: [[344, 462], [306, 338]], R: [[942, 420], [1018, 282]], st: [292, 330, -0.16, 500, 490], ha: -1.25 },
+  // at rest: the staff upright and the light held out, low and level
+  calm: { L: [[392, 598], [356, 566]], R: [[902, 628], [1014, 622]], st: [310, 550, 0, 390, 542], ha: -0.12 },
   // the butt of the staff driven into the floor, the balance upright over it; drop is the one drawing on the way down
   hit: { L: [[366, 600], [272, 640]], R: [[944, 560], [1060, 500]], st: [250, 640, -0.12, 420, 400], ha: -0.7 },
   drop: { L: [[350, 520], [286, 494]], R: [[950, 470], [1052, 370]], st: [264, 480, -0.04, 400, 390], ha: -0.9 },
@@ -220,101 +229,129 @@ const SHOTS = [
     const a = t - OPEN;
     return { bars: 0.11, bloom: 0.4 + 0.3 * o, knee: 1, flash: a >= 0 && a < 0.08 ? 0.75 - 5 * a : 0, flashC: [1, 0.93, 0.66], sat: o > 0 ? 1.1 : 0.85, zoomBlur: a > 0.12 ? 0.08 * Math.exp(-(a - 0.12) * 8) : 0 };
   }],
-  // she lets go, seen from low and close: the sunrise climbs behind the wall and outgrows the picture
+  // the sun she kept hidden, in one take: low in the grass, the Claimant looming near the lens; she lets go and the frame is thrown to the
+  // floor, a disc wider than the court climbs behind it and flings it off into the distance, and the camera rises to her until she fills it
   [9.35, (F, t) => {
-    const a = t - 9.35, d = twos(t), loose = to(d, 0, [9.62, 1, 0.22]), go = smooth(0.25, 1.15, a), rise = smooth(9.37, 10.62, t), out = outCubic(ramp(0, 1.25, a));
-    const cam = { x: 640, y: mix(440, 372, out) + to(d, 0, [9.36, 26, 0.18], [9.62, 0, 0.16]), zoom: mix(1.2, 1.0, out) + to(d, 0, [9.36, -0.14, 0.18], [9.62, 0, 0.14]), roll: -0.07 };
-    const sun = [mix(640, 540, rise), mix(650, 230, rise)];
-    dusk(F, t, 0.3 + 0.7 * rise, cam, 610, [...sun, rise]);
-    M.sunrise(F, { t, x: sun[0], y: sun[1], radius: mix(140, 420, rise), rays: mix(0.15, 1, rise), corona: smooth(0.25, 1.1, a), horizon: 618, alpha: smooth(0, 0.12, a), cam });
-    F.cels((P) => courtyard(P, { t, horizon: 610, lit: rise, open: 1 }), cam);
+    const a = t - 9.35, f = Math.round(t * 24), d = twos(t, t >= 11.66 || (t >= 9.56 && t < 9.95) ? 24 : 12);
+    const mode = f === 231 || f === 282 ? 1 : f === 232 ? 2 : 0; // the impact frames: the release, and the butt of the staff
+    const v = S.view(t), { disc, light, rise } = S.sun(t, v), crack = t - 11.75;
+    const ring = t >= 9.62 ? 1.2 + 16 * outCubic((t - 9.62) / 1.3) : 0;
+    // it is flung back and away past the disc, turning over: where its middle is on the sheet, and how far off, at each moment
+    const loom = outCubic(ramp(9.35, 9.62, t)), blown = ramp(9.66, 9.95, t); // before that it presses in while she holds her breath
+    const stoodAt = [mix(1.95, 1.65, loom), 1.0, mix(1.0, 1.85, loom)], seen = (at_, z, x, y) => [at_, S.unview(S.view(at_), z, x, y)];
+    const flight = [[9.66, stoodAt], seen(9.86, 7.5, 1040, 250), seen(10.2, 11, 1075, 170), seen(10.6, 19, 1140, 110), seen(11.0, 30, 1420, -40)];
+    const leg = Math.max(0, flight.findLastIndex(([t0], n) => n < flight.length - 1 && t >= t0)), [[t0, p0], [t1, p1]] = [flight[leg], flight[leg + 1]];
+    const mid = p0.map((c, n) => mix(c, p1[n], ramp(t0, t1, t))), cl = [mid[0], mid[1] - 1.26, mid[2]];
+    const lift = to(d, 0, [9.62, 0.22, 0.25], [10.02, 0, 0.3]);
+    const set = { t, a: disc, b: [...light, rise], c: [0, 0, ring, ring ? 1 - ramp(10.4, 11.0, t) : 0], d: [cl[0], cl[2], crack >= 0 ? crack : -1, 0], dim: 0.16 * smooth(10.6, 11.4, t) };
+    const head = at(v, [0, S.DAIS + lift + 2, 0]);
+
+    // what is drawn and stood in the court: [where, sheet px and metres of it, the drawing]
+    const things = [];
+    const stands = (p, px, m, draw) => { const s = stand(F, v, p, { ax: 640, foot: 700, px, m }); if (s.z > 0.6) things.push({ z: s.z, cam: s, draw }); };
+    // the empty suits, kneeling: near black against the floor, one hot edge each. The light rocks them on their knees
+    const suit = (P) => S.dim(P, 1, [0.68, 0.48, 0.72]);
+    S.MEN.forEach(([x, z, face, seed]) => { // face: which way the suit is turned
+      const s = t - 9.62 - Math.hypot(x, z) / 14, jar = s > 0 ? Math.sign(x) * 0.13 * Math.exp(-s * 3) * Math.sin(s * 21) : 0;
+      stands([x, 0, z], 400, 1.9, (P) => {
+        contact(P, 640, 700, 420, 0.8);
+        topple(640, 690, jar, () => armour(suit(P), { at: [640, 700, 400], kneel: 1, face, seed, rim: "#ffb22e" }), P);
+      });
+    });
+    // the Claimant: it leans in over the lens, then is taken off its feet and away, its cloak going to rags
+    const shade = { t: d * (1 + blown), at: [640, 700, 600], rim: "#ffc24a", bow: 0.45 * blown, blow: 0.1 + 0.9 * ramp(9.64, 10.0, t), glow: 1.3 - 0.5 * blown, arm: to(d, 0.3, [9.36, 0.55, 0.2], [9.66, 1.0, 0.18], [10.8, 0.5, 0.5]), armR: to(d, 0.05, [9.7, 0.85, 0.2], [10.9, 0.35, 0.5]), nod: to(d, -0.14, [9.66, 0.42, 0.2], [10.6, 0.18, 0.4]), strip: 0.6 * ramp(9.66, 11.3, t) };
+    const tumble = -0.13 * (1 - ramp(9.64, 9.8, t)) + 1.1 * outCubic(ramp(9.66, 10.1, t)) + 1.4 * ramp(10.1, 11.0, t); // it leans in on her, then goes over backwards
+    stands(cl, 600, 2.7, (P) => topple(640, 420, tumble, () => claimant(S.dim(P, 0.45 + 0.35 * smooth(9.66, 9.9, t), [0.45, 0.22, 0.5]), shade), P));
+
+    // her
+    const her = stand(F, v, [0, S.DAIS + lift, 0], { ax: 640, foot: 700, px: 600, m: S.TALL });
+    const smear = d >= 11.66 && d < 11.74, down = d >= 11.74, calm = smooth(10.6, 11.2, t);
+    const held = to(d, POSE.rest, [9.36, POSE.coil, 0.2], [9.52, blend(POSE.coil, POSE.free, 0.45), 0.1], [9.62, POSE.free, 0.2], [10.04, POSE.aloft, 0.25], [10.82, POSE.calm, 0.4], [11.52, POSE.aloft, 0.14]);
+    const loose = to(d, 0, [9.62, 1, 0.22], [10.82, 0.3, 0.5], [11.5, 0.45, 0.16]), az = Math.atan2(v.eye[0], v.eye[2]);
+    things.push({ z: her.z, cam: her, her: true, draw: (P) => {
+      const tremble = d >= 11.5 && d < 11.66 ? 2.5 * Math.sin(t * 75) : 0;
+      const pose = {
+        t: d * 2.2, expr: "power", ...(down ? POSE.hit : smear ? POSE.drop : held), smear: 0, orb: !smear && !down && !mode, at: [640, 700, 600], rim: "#ffe9a8", back: mode ? 0 : 0.25,
+        wind: down ? 3.6 : 1.2 + 2.6 * smooth(9.6, 9.9, t) - 1.4 * calm + 0.8 * Math.sin(a * 6), tilt: 0.06 * Math.sin(a * 4), release: down ? 0.85 : smear ? 0.65 : 0.05 + 0.9 * clamp(loose, 0, 1.1),
+        pitch: down ? 0.1 : to(d, 0, [9.36, 0.14, 0.14], [9.62, -0.16, 0.2], [10.0, -0.06, 0.3], [10.8, 0.04, 0.3]), dy: to(d, 0, [9.36, 16, 0.14], [9.56, 8, 0.08], [9.62, -12, 0.18], [10.0, 0, 0.3]),
+        mouth: d >= 9.62 && d < 10.1 ? 0.75 : d >= 9.56 && d < 9.62 ? 0.3 : 0, open: d >= 9.42 && d < 9.56 ? 0.05 : d >= 9.56 && d < 9.62 ? 0.55 : 1.1 - 0.26 * calm, brow: -0.8 + 0.45 * calm,
+        tq: clamp(-1.25 * az, -0.5, 0.5), roll: -0.04 + 0.02 * Math.sin(a * 3),
+      };
+      const keys = [[0, 0, 0.02, 0], [9.42, 0.012, 0.05, 0], [9.62, -0.02, -0.045, 0], [10.0, 0.004, 0, 0], [10.12, 0.016, -0.02, 0], [10.82, 0, 0, 0], [11.5, -0.045, -0.03, -0.02], [11.74, 0.05, 0.085, 0.015], [11.84, 0.025, 0.055, 0.008]];
+      const posed = (Q) => Q.with((x, y) => [640 + (x - 640) * (1 + (y - 420) * 0.00035) + tremble, y], () => Q.with(act(t, { x: 640, foot: 700, top: 100, keys, wind: 0.4, snap: 4, coil: 0.08 }), () => M.marel(Q, pose)));
+      if (mode) return posed(S.solid(P, "#0b0308", mode === 1 ? "#fff2c4" : "#ffb418"));
+      contact(P, 640, 700, 560, 0.85 * (1 - clamp(lift * 2.5)));
+      // a heavy dark line all round her, then her: she stays one shape against the brightest of it
+      posed(S.solid(P, "#1c0712", "#1c0712", "#1c0712"));
+      // lit from behind: cool in front, her edges on fire; deepest as the disc crests, so that she is a shape against it
+      const crest = smooth(9.75, 10.1, t) * (1 - smooth(10.7, 11.35, t));
+      posed(S.dim(P, rise, [0.77 - 0.17 * crest, 0.66 - 0.2 * crest, 0.74 - 0.12 * crest]));
+    } });
+    things.sort((p, q) => q.z - p.z);
+
+    // flags and stones torn off the floor, thrown out and then hanging
+    const stones = [];
+    for (let i = 0; i < 60; i++) {
+      const th = hash(i + 3) * 6.283, r0 = 1.6 + 5 * hash(i + 5), s = t - 9.62 - r0 / 16;
+      if (s < 0) continue;
+      const r = r0 + (0.5 + 2.4 * hash(i + 7)) * (1 - Math.exp(-1.6 * s)) / 1.6, y = 0.05 + (1.2 + 4.4 * hash(i + 9) ** 2) * (1 - Math.exp(-1.8 * s)) / 1.8 + 0.12 * s * hash(i + 13);
+      const p = at(v, [Math.cos(th) * r, y, Math.sin(th) * r]), q = p.k * (0.02 + 0.09 * hash(i + 11) ** 3);
+      if (p.z < 1.8 || q < 2 || q > 34 || ((p.x - head.x) / 300) ** 2 + ((p.y - head.y - 60) / 300) ** 2 < 1) continue;
+      stones.push({ z: p.z, p, q, i, rot: i + s * 4 * (hash(i + 15) - 0.5) });
+    }
+    const stone = (P, lo, hi) => { for (const { z, p, q, i, rot } of stones) if (z >= lo && z < hi) chip(P, p.x, p.y, q, i + 3, rot, { side: "#1c0712", top: "#e8982a" }); };
+
+    // the impact frames: no court at all. The disc as one flat round, and two solid shapes against it
+    if (mode) {
+      const R = mode === 1 ? 300 : 330, mid = { x: head.x, y: head.y + 70 };
+      const field = mode === 1 ? "#0b0308" : "#fff0c0", round = mode === 1 ? "#fff2c4" : "#ffb418";
+      F.cels((P) => {
+        P.fill([[-200, -200, 1], [1480, -200, 1], [1480, 920, 1], [-200, 920, 1]], { col: field, wob: 0 });
+        P.fill(Array.from({ length: 48 }, (_, i) => [mid.x + R * Math.cos(i * 0.1309), mid.y + R * Math.sin(i * 0.1309)]), { col: round, wob: 0 });
+      });
+      F.sky("SPEED", { t, a: round, aa: 1, b: [mid.x, mid.y, 0.5, 0], blend: "over" });
+      for (const th of things) if (th.her) F.cels(th.draw, th.cam);
+      const c = stand(F, v, cl, { ax: 640, foot: 700, px: 600, m: 2.7 });
+      // on the dark field it wears a band of the disc's light: the band first, then the shape over it
+      const layer = (col, edge) => F.cels((P) => topple(640, 420, tumble, () => claimant(S.solid(P, col, round, edge), shade), P), c);
+      // at the strike it is already far off and small: she has the frame to herself
+      if (f < 260) { if (mode === 1) layer(round, round); layer("#0b0308", null); }
+      F.cels((P) => {
+        P.fill([[-200, 640, 1], [200, 668], [520, 690], [640, 700], [900, 684], [1480, 650, 1], [1480, 920, 1], [-200, 920, 1]], { col: "#0b0308", wob: 2 });
+        S.grass(S.solid(P, "#0b0308"), v, t, 0, 6, 1);
+      });
+      return { bars: 0.11 * (1 - smooth(9.4, 9.95, t)), bloom: 0.06, grain: 0.03, vig: 0.15, sat: 1.05, fringe: 0.004 };
+    }
+
+    const rock = (P, x, y, r, i) => chip(P, x, y, r, i, i * 1.7, { side: "#16060f", top: "#7a3a12" });
+    const wind = smooth(9.6, 9.75, t) * (1 - 0.65 * ramp(10.5, 11.6, t));
+    S.court(F, v, set);
+    let drawnFar = false;
+    for (const th of things) {
+      if (!drawnFar && th.z <= her.z) { drawnFar = true; S.court(F, v, { ...set, far: her.z }); F.cels((P) => { S.beams(P, v, disc, t, rise * (0.6 - 0.25 * ramp(10.6, 11.4, t))); S.rubble(P, v, her.z, 99, rock); S.grass(P, v, t, her.z, 99, wind); stone(P, her.z, 99); }); }
+      F.cels(th.draw, th.cam);
+    }
+    const nearest = things[things.length - 1];
+    if (nearest.z < her.z - 1) S.court(F, v, { ...set, far: nearest.z });
     F.cels((P) => {
-      for (let i = 0; i < 22; i++) {
-        const u = (hash(i + 5) + a * (0.35 + 0.45 * hash(i + 9))) % 1, X = 60 + 1180 * hash(i), Y = 780 - 640 * u, q = (6 + 28 * hash(i + 3) ** 2) * smooth(0.1, 0.6, a) * (1 - u * 0.5);
-        if (q < 2) continue;
-        P.line([[X, Y + q * 6], [X, Y]], [0, q * 0.45], [2, 1.5, 0.6], { a1: 0.6, step: 999 });
-        chip(P, X, Y, q, i + 3, i + a * 6 * (hash(i + 7) - 0.5));
+      S.rubble(P, v, 0, her.z, rock);
+      S.grass(P, v, t, 0, her.z, wind);
+      stone(P, 0, her.z);
+      S.motes(P, v, t, 46);
+      // the staff's fall, and the light standing up where it lands
+      const b = at(v, [-0.86, S.DAIS, 0.12]);
+      if (crack >= 0) {
+        P.fill([[b.x - 46, b.y, 1], [b.x - 10, b.y - 110], [b.x, b.y - 520 * outCubic(crack / 0.07), 1], [b.x + 10, b.y - 110], [b.x + 46, b.y, 1], [b.x, b.y + 14]], { col: [2.2, 1.7, 0.7], add: 0.8, a1: 1 - ramp(0.04, 0.12, crack), soft: 5, wob: 0 });
+        burst(P, crack, b.x, b.y - 16, 30, 620, "#fff0b8", 61);
       }
-      const fy = 1052 - 46 * go + 7 * Math.sin(a * 5) + to(d, 0, [9.36, 8, 0.16], [9.62, 0, 0.18]);
-      ringOut(P, 450, 560, d - 9.62, 0.5, 90, 1100, 46);
-      P.with((x, y) => [430 + (x - 430) * (1 + (y - 520) * 0.00042), y], () => P.with(act(t, { x: 430, foot: fy, top: fy - 920, keys: [[0, 0, 0.02, 0], [9.42, 0.012, 0.04, 0], [9.62, -0.015, -0.035, 0], [10.0, 0, 0, 0]], wind: 0.4, snap: 4 }), () => M.marel(P, { t: d * 2.2, expr: "power", ...to(d, POSE.rest, [9.36, POSE.coil, 0.2], [9.52, blend(POSE.coil, POSE.free, 0.45), 0.1], [9.66, POSE.free, 0.2]), smear: 0, at: [430, fy, 920], rim: "#ffe08a", back: 0.45, wind: 1.6 + 2.6 * go + 0.8 * Math.sin(a * 6), tilt: 0.06 * Math.sin(a * 4), release: 0.05 + 0.9 * clamp(loose, 0, 1.1), pitch: to(d, 0, [9.36, 0.14, 0.14], [9.62, -0.16, 0.2], [10.0, -0.06, 0.3]), dy: to(d, 0, [9.36, 16, 0.14], [9.56, 8, 0.08], [9.66, -12, 0.18], [10.0, 0, 0.3]), mouth: d >= 9.66 && d < 10.05 ? 0.75 : d >= 9.56 && d < 9.66 ? 0.3 : 0, open: d >= 9.42 && d < 9.56 ? 0.05 : d >= 9.56 && d < 9.66 ? 0.55 : 1.1, roll: -0.04 + 0.03 * Math.sin(a * 3) })));
-    }, cam);
-    petals(F, t, { n: 34, seed: 40, fall: -190, drift: 110, size: 1.5 });
-    return { bars: 0.11 * (1 - smooth(0.25, 0.9, a)), bloom: 0.55, knee: 0.93, flash: a < 0.04 ? 0.5 : t >= 9.62 && t < 9.7 ? (t < 9.66 ? 0.8 : 0.4) : 0, flashC: [1, 0.9, 0.6] };
-  }],
-  // and from across the court: its light runs down the floor at them
-  [10.6, (F, t) => {
-    const a = t - 9.35, b = t - 10.6, d = twos(t), push = smooth(10.75, 11.4, t);
-    const cam = { x: 640 - 14 * push, y: 360 + 14 * push, zoom: mix(1.14, 1, outCubic(b / 0.45)) + 0.11 * push };
-    const sun = [500, 195], blown = smooth(10.66, 11.2, t), breath = Math.sin(a * 5);
-    dusk(F, t, 1, cam, 545, [...sun, 1]);
-    M.sunrise(F, { t, x: sun[0], y: sun[1], radius: 370 + 40 * push, corona: 1, horizon: 552, cam });
-    F.cels((P) => courtyard(P, { t, horizon: 545, lit: 1, open: 1 }), cam);
-    F.cels((P) => {
-      // the light coming down the floor, and every shadow laid away from it
-      const edge = 556 + 300 * outCubic(ramp(0, 0.6, b));
-      P.fill([[-500, 556, 1], [1800, 556, 1], [1800, edge, 1], [-500, edge, 1]], { col: [1.0, 0.62, 0.12], add: 0.75, a1: 0.55, soft: 26, wob: 0, step: 999 });
-      if (b < 0.7) P.line([[-200, edge + 12], [640, edge - 8], [1500, edge + 10]], [0, 16, 0], [2.2, 1.7, 0.7], { a1: 1 - ramp(0.45, 0.7, b), soft: 4 });
-      for (const [x, y, w] of [[355, 712, 130], [790, 590, 62], [1085 - 62 * blown, 610, 66 - 22 * blown], [905, 668, 46], [1045, 706, 54]]) {
-        const dx = x - 420, dy = Math.max(46, y - 320), L = Math.hypot(dx, dy), ux = dx / L, uy = dy / L;
-        P.fill([[x - w, y, 1], [x + w, y, 1], [x + ux * 210 + w * 1.9, y + uy * 210, 1], [x + ux * 210 - w * 1.9, y + uy * 210, 1]], { col: "#1c1002", a1: 0.66, soft: 7, wob: 0 });
-      }
-    }, cam);
-    F.cels((P) => {
-      // stones torn off the floor and thrown out from her
-      for (let i = 0; i < 30; i++) {
-        const th = -3.3 + 3.45 * hash(i), u = (hash(i + 5) + a * (0.4 + 0.5 * hash(i + 9))) % 1, r = 210 + 800 * u, X = 380 + Math.cos(th) * r * 1.2, Y = 520 + Math.sin(th) * r * 0.75, q = (4 + 30 * hash(i + 3) ** 2.4) * (1 - u * 0.45);
-        if (q < 2) continue;
-        P.line([[X - Math.cos(th) * q * 5, Y - Math.sin(th) * q * 3.6], [X, Y]], [0, q * 0.45], [2, 1.5, 0.6], { a1: 0.6, step: 999 });
-        chip(P, X, Y, q, i + 3, i + a * 6 * (hash(i + 7) - 0.5));
-      }
-      shafts(P, t, smooth(10.6, 11.2, t), fissures(372, 716, 0.75 * smooth(10.55, 11.3, t)));
-      greatBalance(P, { x: 790, y: 404, s: 0.56, tilt: 0.3 - 0.1 * smooth(10.6, 11.35, t) + 0.02 * Math.sin(t * 30) * ramp(10.6, 11.35, t), ground: 590, t: d, rim: "#ffd86a", shelled: true });
-      // the Claimant gives ground: its cloak streams away and it is less tall than it was
-      P.with(act(t, { x: 1040, foot: 610, top: 330, keys: [[0, -0.05, 0, 0], [10.72, 0.13, 0.05, 0.03], [11.15, 0.07, 0.03, 0.02]], snap: 4 }), () => claimant(P, { t: d, at: [1085 - 62 * blown, 612 - 6 * blown, mix(350, 212, blown)], rim: "#ffd86a", bow: 0.55 * blown, blow: blown, glow: 1.2 - 0.7 * blown, arm: to(d, -0.1, [10.7, 0.8, 0.25]), armR: to(d, 0, [10.85, 0.6, 0.25]), nod: to(d, -0.1, [10.75, 0.35, 0.2]), strip: 0.45 * ramp(10.8, 11.4, t) }));
-      for (const [x, y, h, i, t0] of [[905, 668, 165, 1, 10.7], [1045, 708, 196, 7, 10.88]]) {
-        const fall = inCubic(ramp(t0, t0 + 0.34, d)), land = d - t0 - 0.34, hop = land > 0 ? 0.12 * Math.exp(-land * 9) * Math.abs(Math.sin(land * 20)) : 0;
-        P.fill([[x - h * 0.4, y], [x + h * 0.25, y - h * 0.06], [x + h * (0.5 + 0.5 * fall), y], [x + h * 0.2, y + h * 0.07]], { col: "#120a02", a1: 0.6, soft: 8 });
-        topple(x + h * 0.22, y, 1.45 * fall - hop, () => armour(P, { at: [x + 30, y, h], kneel: 0.55 * (1 - fall), face: -1, seed: i, rim: "#ffd86a", apart: 0.25 * fall }), P);
-        if (land > 0 && land < 0.5) for (const s of [-1, 1]) P.fill([[x + h * 0.5, y], [x + h * (0.5 + s * 0.4), y - h * 0.16 * (1 - land)], [x + h * (0.5 + s * 0.75), y - 4], [x + h * (0.5 + s * 0.4), y + 9]], { col: "#f0d490", a1: 0.8 * (1 - land * 2), soft: 6 });
-      }
-      // she floats a hand's breadth off the floor, arms still opening
-      const up = to(d, 8, [10.68, 0, 0.16], [10.98, 10, 0.3]) + 2 * Math.sin(a * 5);
-      contact(P, 355, 720, 530, 1 - up / 90);
-      P.with((x, y) => [355 + (x - 355) * (1 + (y - 480) * 0.0005 - 0.008 * breath), 718 - up + (y - 718) * (1 + 0.016 * breath)], () => P.with(act(t, { x: 355, foot: 718 - up, top: 190 - up, keys: [[0, 0, 0, 0], [10.72, 0.05, 0.09, 0], [11.04, -0.075, -0.03, -0.025]], wind: 0.4, snap: 4 }), () => M.marel(P, { t: d * 2.2, expr: "power", ...to(d, POSE.free, [10.66, POSE.rest, 0.22], [10.98, POSE.high, 0.3]), at: [355, 718, 530], rim: "#ffe08a", back: 0.5, wind: 2.6 + 1.2 * Math.sin(a * 6.5), tilt: 0.06 * Math.sin(a * 4), release: 0.78 + 0.22 * smooth(10.6, 11.3, t) + 0.06 * Math.sin(a * 7), pitch: 0.13 * smooth(10.8, 11.3, d), tq: 0.5 * smooth(10.8, 11.3, d), roll: 0.03 * Math.sin(a * 3) })));
-    }, cam);
-    petals(F, t, { n: 60, seed: 2, burst: [380, 500, a * 0.8], size: 1.1, fall: 20 });
-    petals(F, t, { n: 24, seed: 40, fall: -130, drift: 90 });
-    return { bloom: 0.62, knee: 0.93 };
-  }],
-  // the strike: the staff at the top of its swing, one drawing of it falling, and the floor taking it
-  [11.4, (F, t) => {
-    const d = twos(t, 24), c = t - 11.75, smear = d >= 11.66 && d < 11.74, down = d >= 11.74;
-    const cam = { x: down ? 480 : 565, y: down ? 430 : 300, zoom: down ? 1.04 - 0.04 * outCubic(c / 0.12) : mix(0.9, 0.93, ramp(11.4, 11.66, t)), roll: -0.05 };
-    const feet = 704 - (down ? 0 : smear ? 12 : 16 + 10 * outCubic(ramp(11.4, 11.66, t))), tremble = d < 11.66 ? 3 * Math.sin(t * 75) : 0;
-    const pose = down ? POSE.hit : smear ? POSE.drop : POSE.high, BX = 341, BY = 673; // where the butt lands
-    dusk(F, t, 1, cam, 560);
-    M.sunrise(F, { t, x: 560, y: 360, radius: down ? 400 : 330, corona: down ? 1 : 0.6, horizon: 570, cam });
-    F.cels((P) => courtyard(P, { t, horizon: 560, lit: 1, open: 1 }), cam);
-    F.cels((P) => {
-      claimant(P, { t: d, at: [1045, 610, 240], rim: "#ffd86a", blow: down ? 1 : 0.6, bow: 0.3, arm: down ? 1 : 0.5, armR: down ? 0.9 : 0.3, nod: 0.25, strip: 0.5 });
-      greatBalance(P, { x: 935, y: 456, s: 0.55, tilt: down ? 0.34 - 0.2 * ramp(0, 0.12, c) : 0.36 + 0.02 * Math.sin(t * 46), ground: 610, t: d, rim: "#ffe08a", shelled: true });
-      if (down) { shafts(P, t, 0.5 + 0.6 * ramp(0, 0.12, c), fissures(BX, BY, 0.5 + 1.6 * c * 4)); ringOut(P, BX, BY, c, 0.3, 40, 430, 34, 0.24); dustRing(P, BX, BY, c * 1.4, false); }
-      if (down) {
-        ringOut(P, BX, BY, c, 0.14, 20, 220, 30, 0.3);
-        P.fill([[BX - 54, BY, 1], [BX - 12, BY - 90], [BX, BY - 340 * outCubic(c / 0.07), 1], [BX + 12, BY - 90], [BX + 54, BY, 1], [BX, BY + 16]], { col: [2.2, 1.7, 0.7], add: 0.8, a1: 1 - ramp(0.05, 0.14, c), soft: 5, wob: 0 });
-        burst(P, c, BX, BY - 20, 26, 520, "#fff0b8", 61);
-        for (let i = 0; i < 16; i++) chip(P, BX + (hash(i + 2) - 0.5) * (260 + 900 * c * 4), BY - (20 + 190 * hash(i + 4)) * outCubic(c / 0.16), 4 + 15 * hash(i) ** 2, i + 7, i + t * 9);
-        P.fill(Array.from({ length: 18 }, (_, i) => [BX + 60 * Math.cos(i * 0.349), BY + 6 + 16 * Math.sin(i * 0.349)]), { col: "#3a1c04", a1: 0.72, soft: 9, wob: 0 });
-      }
-      contact(P, 540, 706, 640, 1 - (704 - feet) / 90);
-      P.with((x, y) => [x + tremble, y], () => P.with(act(t, { x: 540, foot: feet, top: feet - 640, keys: [[0, -0.05, -0.02, -0.02], [11.45, -0.075, -0.035, -0.03], [11.74, 0.07, 0.1, 0.02], [11.83, 0.04, 0.07, 0.01]], wind: 0.3, snap: 6, coil: 0 }), () => M.marel(P, { t: d * 2.2, expr: "power", ...pose, smear: 0, orb: !smear && !down, at: [540, feet, 640], rim: "#ffe08a", back: 0.45, wind: down ? 3.6 : 2.4, release: down ? 0.9 : smear ? 0.7 : 0.45, pitch: down ? 0.14 : smear ? 0.04 : -0.14, mouth: down || smear ? 0.9 : 0, open: 1.12, brow: -1.3 })));
-      // the fall of the staff, drawn as streaks above the fist and beside the butt
-      if (smear) for (const [x, y0, y1, w] of [[288, 40, 330, 9], [330, 10, 250, 13], [372, 70, 300, 7], [318, 420, 560, 8], [356, 440, 580, 6]]) P.line([[x, y0], [x + 3, y1]], [0, w], [2.2, 1.7, 0.7], { a1: 0.9, wob: 0 });
-    }, cam);
-    if (smear || (down && c < 0.08)) F.sky("SPEED", { t, a: "#fff2c0", aa: 0.55, b: [350, 560, 0.5, 0], blend: "over" });
-    petals(F, t, { n: 26, seed: 6, fall: down ? -420 : 40, drift: 40 });
-    return { bloom: 0.55, knee: 0.96 };
+      if (smear) for (const [x, y0, y1, w] of [[-70, -380, -90, 9], [-20, -420, -140, 13], [30, -370, -120, 7]]) P.line([[b.x + x, b.y + y0], [b.x + x + 3, b.y + y1]], [0, w, 0], [2.2, 1.7, 0.7], { a1: 0.9, wob: 0 });
+      if (t >= 9.62) burst(P, t - 9.66, head.x, head.y + 90, 26, 900, "#fff0b8", 7);
+    });
+    petals(clearPetals(F, head), t, { n: 18, seed: 40, fall: -150, drift: 110, size: 1.2 });
+    const blast = t - 9.625;
+    if ((blast > 0 && blast < 0.3) || (crack >= 0 && crack < 0.08)) F.sky("SPEED", { t, a: "#fff2c4", aa: 0.22 * (1 - ramp(0.1, 0.3, blast)), b: [head.x, head.y + 60, 0.55, 0], blend: "over" });
+    return { bars: 0.11 * (1 - smooth(9.4, 9.95, t)), bloom: 0.36 + 0.14 * rise, knee: 1, vig: 0.42, fringe: 0.006, flash: f === 283 ? 0.1 : 0, flashC: [1, 0.9, 0.58], sat: 1.12,
+      zoomBlur: blast > 0 ? 0.045 * Math.exp(-blast * 8) * ramp(0, 0.05, blast) : 0, zoomAt: [head.x / 1280, 1 - head.y / 720] };
   }],
   // the balance, close: it swings through, rocks back and lies level; the floor splits from its plinth
   [11.875, (F, t) => {

@@ -4,6 +4,7 @@
 import * as M from "../cast/mirage.js";
 import * as Foe from "../cast/mirage-foe.js";
 import * as Sky from "../cast/mirage-space.js";
+import * as Stage from "../cast/mirage-stage.js";
 import { flakes, room, stack } from "../cast/mirage-room.js";
 import { change, inverted, paperDoll, parcel, petals, platePup, pupWakes, snap, STAGES } from "../cast/mirage-sets.js";
 import { act, burst, hash, inCubic, outBack, outCubic, ramp, shake, slash, smooth, twos } from "../fx.js";
@@ -188,6 +189,7 @@ void main() { // black lacquer behind everything, a pale bloom where the light s
 export async function load(F) {
   await F.loadPlates("pr-xnnpack-10801");
   Sky.load(F);
+  Stage.load(F);
   F.shader("HALL", HALL); F.shader("CARD", CARD); F.shader("CUT", CUT); F.shader("LEAVES", LEAVES); F.shader("INSIDE", INSIDE); F.shader("DARK", DARK); F.shader("PANEL", PANEL);
   F.air.COPY = F.g.pass(COPY);
   F.hold = F.g.target(F.paint.w, F.paint.h);
@@ -320,11 +322,11 @@ function walls(P, w, tilt = 90) {
 }
 
 // him from behind, filling the near corner; lift raises the blade arm
-function back(P, t, lift) {
+function back(P, t, lift, ang = mix(-0.25, -1.0, lift)) {
   const w = (i) => 7 * Math.sin(t * 5 + i), ink = "#050408", edge = "#f4f2f8";
   const o = { col: "#100d17", ink, inkW: 6, rim: edge, rimW: 11, rimDir: [0.9, -0.45], tex: 0.25, wob: 0.6 };
   const hy = 432 - 12 * lift, grip = [520, 600 - 190 * lift], elbow = [500, 690 - 60 * lift];
-  Foe.blade(P, { x: grip[0], y: grip[1], a: mix(-0.25, -1.0, lift), len: 540, k: 1.7 });
+  Foe.blade(P, { x: grip[0], y: grip[1], a: ang, len: 540, k: 1.7 });
   // the trunk: huge sloped shoulders, a torn hem
   P.fill([[222, hy + 70], [150, hy + 112], [62, hy + 160], [20, hy + 260], [44, 800, 1], [470, 800, 1], [468, hy + 290], [456, hy + 176], [388, hy + 118], [318, hy + 72]], o);
   for (const q of [[[262, hy + 130], [250, 640], [262, 800]], [[140, hy + 190], [176, 640], [160, 800]], [[392, hy + 200], [356, 660], [380, 800]]]) P.line(q, [0, 7, 0], "#4a4656");
@@ -445,34 +447,8 @@ const SHOTS = [
     F.cels((P) => flakes(P, a + 0.35, PUP[0], 420, 46, 900, 5, 190), cam);
     return { bloom: 0.4, vig: 0.35 };
   }],
-  // the eyes, very close: heavy, then open
-  [3.35, (F, t) => {
-    const d = twos(t), a = t - 3.35, cam = { x: 652, y: 212, zoom: mix(3.5, 3.9, outCubic(a / 1.2)), roll: 0.09 };
-    dark(F, t, [860, 180], 0.55);
-    const chin = smooth(4.08, 4.33, d), blink = d >= 4.375 && d < 4.45 ? 1 : 0;
-    F.cels((P) => P.with(act(t, { x: 640, foot: 640, top: 60, keys: [[3.35, 0, 0, 0], [3.7, -0.03, 0.02, 0], [4.12, 0.05, -0.015, 0]], snap: 3, breath: 0.5 }), () => M.head(P, { t: d * 1.8, yaw: mix(0.36, 0.2, smooth(3.4, 4.5, d)), pitch: mix(-0.07, 0.11, chin), roll: mix(-0.04, 0.05, chin), shut: Math.max(blink, 1 - smooth(3.7, 3.95, d)), look: [mix(-0.6, 0.1, smooth(4.0, 4.2, d)), 0], rim: "#ffffff", wind: mix(1.6, 4, chin), glow: 0.3 * smooth(4.15, 4.4, t) })), cam);
-    // loose strands cross the lens as the air gets up
-    F.cels((P) => { for (let i = 0; i < 4; i++) { const u = a * (0.5 + 0.16 * i), x = 960 - 620 * u + 190 * i, y = 90 + 74 * i + 26 * Math.sin(a * 4 + i); P.line([[x + 260, y - 46], [x + 90, y + 12 * Math.sin(a * 6 + i)], [x - 120, y + 34]], [0, 7 - i, 0], "#0d0b12", { wob: 0.3 }); } });
-    return { bars: 0.12, bloom: 0.5, vig: 0.5 };
-  }],
-  // behind his shoulder: the hall, enormous, and her small in it. He raises the blade
-  [4.55, (F, t) => {
-    const d = twos(t), a = t - 4.55, lift = smooth(4.9, 5.6, d), cam = { x: mix(640, 668, a / 1.5), y: 350, zoom: mix(1.0, 1.09, a / 1.5), roll: -0.07 };
-    hall(F, t, 330, cam);
-    F.cels((P) => {
-      farScreens(P, 330, t);
-      byobu(P, 1180, 520, 0.6);
-      byobu(P, 640, 392, 0.2);
-      shadow(P, 880, 486, 52);
-      mirrored(P, { t: d, x: 880, y: 484, h: 190, wind: 0.8 }, 0.22);
-      P.with(act(t, { x: 880, foot: 484, top: 294, keys: [[4.55, 0, 0, 0], [5.3, -0.07, 0.03, 0.02], [5.65, 0.05, 0, -0.02]], snap: 3 }), () => M.figure(P, { t: d, x: 880, y: 484, h: 190, wind: 0.8, shut: blink(d, 5.0), yaw: d < 5.33 ? 0.2 : -0.2 }));
-      // his shadow reaches for her
-      P.fill([[230, 760, 1], [520, 760, 1], [830, 500, 1], [800, 494, 1]], { col: "#14111b", a1: 0.5, soft: 8 });
-      // he sinks as the blade goes up, then settles his weight behind it
-      P.with(act(t, { x: 270, foot: 800, top: 300, keys: [[4.55, 0, 0, 0], [4.85, -0.05, 0.08, 0], [5.3, -0.1, -0.02, 0], [5.7, 0.06, 0.06, 0]], snap: 3 }), () => back(P, t, lift));
-    }, cam);
-    return { bars: 0.08, vig: 0.4 };
-  }],
+  // the hall of leaves: one move, from her shut eyes out through the clapping screens to behind his shoulder
+  [3.35, (F, t) => Stage.hall(F, t, { back, sweep: fanSmear })],
   // the charge
   [6.0, (F, t) => {
     const d = twos(t, 12), a = t - 6.0, run = inCubic(a / 0.72), cam = { x: 640, y: 360, zoom: 1.08 + 0.2 * run, roll: 0.16 };

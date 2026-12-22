@@ -5,6 +5,7 @@ import { anchors, figure, fins, foam, morph, surfacing } from "../cast/tide-colo
 import { ghost } from "../cast/tide-colossus-ghost.js";
 import { barge, crate, heli, rig, splash } from "../cast/tide-colossus-set.js";
 import { gulfShot, loadGulf } from "../cast/tide-colossus-space.js";
+import { loadStage, stageShot } from "../cast/tide-colossus-stage.js";
 import { flip, SKULL, turn } from "../cast/seal-head.js";
 import { act, burst, clamp, hash, inCubic, outBack, outCubic, ramp, shake, smooth, twos } from "../fx.js";
 import { mix, mixc } from "../painter.js";
@@ -419,43 +420,8 @@ const SHOTS = [
     rain(F, t, 0.9);
     return { ...NIGHT, bars: 0.07, fringe: t >= 9.45 && t < 9.62 ? 0.07 : 0.014, sat: 1.05 };
   }],
-  // it charges: the whole crest in frame, near-black, waking blade after blade from the tail to the neck
-  [10.6, (F, t) => {
-    const d = twos(t, 24), charge = clamp((d - 10.78) / 1.22), power = smooth(11.55, 12.15, d);
-    // side on, the whole row from fluke to nape against the sky; the head comes down as the last blade wakes
-    const body = { pose: "profile", x: 660, y: 738, s: 0.94, expression: "power", grin: mix(0.05, 0.95, smooth(11.95, 12.12, d)), charge, power, dim: true, roll: mix(mix(-0.08, 0.2, smooth(10.95, 11.55, d)), -0.16, smooth(11.9, 12.1, d)), breath: 9, swing: 30, roar: 0.34 * smooth(10.9, 12.2, d) };
-    const pose = act(t, { x: body.x, foot: body.y, top: body.y - 560, keys: [[0, 0, 0, 0], [10.85, -0.03, 0.03, 0], [11.4, -0.07, 0.09, -0.03], [11.98, 0.08, -0.05, 0.03]], snap: 3 });
-    const path = anchors(body).crest.map(([x, y]) => pose(x, y)), pan = smooth(10.7, 12.1, t);
-    const cam = view({ x: mix(600, 660, pan), y: mix(366, 354, pan), zoom: mix(1.06, 1.02, pan), roll: mix(-0.035, -0.005, pan) }), hz = 520;
-    sky(F, t, far(cam, 0.25), { hz, moon: [1190, 110], roll: cam.roll, m: 0.45, search: 0.2 });
-    sea(F, t, far(cam, 0.25), { hz, glow: 420, k: 0.5 + charge, roll: cam.roll });
-    F.cels((P) => {
-      // back light, so that a black blade still has a shape
-      P.fill(Z.circle(450, 350, 370, 290, 20), { col: [0.05, 0.13, 0.46], add: 1, soft: 200, a1: 0.9, wob: 0 });
-      P.with(pose, () => giant(P, t, body));
-    }, cam);
-    sea(F, t, cam, { hz: 545, front: 596, glow: 420, k: 0.6 + charge, roll: cam.roll });
-    F.cels((P) => {
-      foam(P, { x: 640, y: 602, w: 500, t, n: 18, seed: 7 });
-      heli(P, { x: 170 + 60 * pan, y: 140 + 8 * Math.sin(t * 3), s: 0.5, t, aim: [380, 440], beam: 0.6 });
-      // each blade that wakes throws a small flare
-      path.forEach(([x, y], j) => { const age = t - (10.78 + (1.22 * j) / 10); if (age < 0 || age > 0.25) return; const k = 1 - age / 0.25, R = 16 + 46 * outCubic(age * 4); P.fill(Z.circle(x, y, R), { col: [0.5, 1.2, 1.5], add: 1, soft: R, a1: 0.24 * k, wob: 0 }); P.line([[x - R * 1.5, y], [x, y], [x + R * 1.5, y]], [0, 4 * k, 0], [1.4, 2.2, 2.4], { wob: 0 }); P.line([[x, y - R], [x, y], [x, y + R]], [0, 3 * k, 0], [1.4, 2.2, 2.4], { wob: 0 }); });
-      for (let j = 0; j < 70; j++) { const f = (hash(j) + t * (0.3 + 0.5 * hash(j + 1))) % 1, X = 80 + 900 * hash(j + 2), Y = 660 - 520 * f * charge; if (hash(j + 3) < charge) P.fill(Z.circle(X, Y, 2 + 2 * hash(j + 4), 4 + 6 * hash(j + 4), 6), { col: [0.6, 1.6, 2], a1: 1 - f, wob: 0 }); }
-    }, cam);
-    return { bloom: 0.8 + 0.2 * charge, tint: [0.92, 0.97, 1.08], vig: 0.55, bars: 0.08 };
-  }],
-  // the held beat: the stare, the chin tucked for the breath, the jaws opening on what is in its throat
-  [12.3, (F, t) => {
-    const u = ramp(12.3, 13.2, t), d = twos(t, 24), tuck = smooth(12.68, 12.9, d), gape = smooth(13.0, 13.15, d), flare = smooth(12.95, 13.12, t);
-    const cam = view({ x: 662, y: mix(208, 270, gape), zoom: mix(mix(3.35, 3.6, u), 2.35, gape), roll: 0.05 - 0.09 * gape });
-    sky(F, t, { x: cam.x, y: cam.y, zoom: 1.4 }, { hz: 560, m: 0.2, search: 0 });
-    F.cels((P) => {
-      P.with(act(t, { x: 640, foot: 620, top: 100, keys: [[0, 0, 0, 0], [12.35, 0.025, 0.0, 0], [12.72, -0.03, 0.055, 0], [13.05, 0.01, -0.05, 0]], snap: 4, wind: 0 }), () => Z.bust(P, { t: twos(t), expression: "power", grin: 0.02 + 1.9 * gape, charge: 1, power: 1, yaw: 0.26 - 0.12 * tuck + 0.1 * gape, pitch: 0.12 * tuck - 0.26 * gape, roll: -0.05 * tuck, dy: 14 * tuck - 26 * gape, crestLit: 0.005, open: 0.55 - 0.2 * tuck + 0.7 * flare, eyes: 0.9 + 1.6 * flare, brow: -5 - 3 * tuck }));
-      // light drawn in to the mouth
-      if (tuck > 0.3) for (let i = 0; i < 26; i++) { const g = i * 0.67, f = (t * 4 + hash(i)) % 1, R = 190 * (1 - f) + 24; P.line([1.4, 1.15, 1].map((m) => [660 + Math.cos(g) * R * m, 318 - 20 * gape + Math.sin(g) * R * 0.7 * m]), [0, 3 * f + 0.5, 0], [0.9, 1.9, 2.6], { a1: tuck * (0.25 + 0.7 * f), wob: 0 }); }
-    }, cam);
-    return { bloom: 0.9 + flare * 0.9, sat: 0.8 + 0.3 * flare, tint: [0.9, 0.95, 1.08], vig: 0.66, bars: 0.14, grain: 0.04 };
-  }],
+  // the charge and the breath, one move: up from the seabed along the drowned colossus, through the surface, onto its head
+  [10.6, stageShot],
   // the beam, one move through real space: down the split sea to the copy, then back out to what did it
   [13.2, gulfShot],
   // the proof: the padding is gone; the colossus slaps the deck, and the real cargo leaps and comes down in order of score
@@ -567,7 +533,7 @@ const SHOTS = [
 ];
 
 export function load(F) {
-  F.shader("TC_SKY", SKY); F.shader("TC_SEA", SEA); loadGulf(F); F.shader("TC_RAIN", RAIN);
+  F.shader("TC_SKY", SKY); F.shader("TC_SEA", SEA); loadGulf(F); loadStage(F); F.shader("TC_RAIN", RAIN);
   return F.loadPlates("pr-tensorflow-128930");
 }
 export function draw(F, t) {

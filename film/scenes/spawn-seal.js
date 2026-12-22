@@ -2,12 +2,13 @@
 // hangs a thousand lenses over a dark plain, brings every ray down at once, gathers memory, files and scheduler into one sphere
 // that swallows the frame, and lets go: the pup is back on its spot.
 import * as D from "../cast/droplet.js";
-import { shoulder } from "../cast/droplet-back.js";
 import { bentArm } from "../cast/droplet-body.js";
-import { CAVE, DROPS, LENSES, PLAIN, RAYS, SPHERE, TURN, WALL } from "../cast/droplet-air.js";
+import { CAVE, DROPS, LENSES, PLAIN, SPHERE, TURN, WALL } from "../cast/droplet-air.js";
 import { caveBack, caveFront, dais, plain, splash } from "../cast/droplet-places.js";
-import { act, burst, hash, outBack, outCubic, ramp, shake, smooth, twos } from "../fx.js";
+import { act, burst, hash, outBack, outCubic, ramp, shake, slash, smooth, twos } from "../fx.js";
 import { mix, mixc } from "../painter.js";
+import { at, march, space, stand } from "../space.js";
+import { against, camAt, crossing, finger, FOCUS, HERO, STAGE, STORM_R } from "../cast/droplet-stage.js";
 
 export const dur = 18;
 export const fps = 24;
@@ -15,26 +16,22 @@ const HOME = 17.2;
 const PUP = [636, 432]; // the pup's middle in the plates
 const FR = 1 / 24;
 const HY = 520; // the plain's horizon
-// the lenses close enough to see working, along a dome that leaves the hero's head clear: x, y, radius
-const DOME = [[70, 300, 44], [112, 168, 50], [300, 74, 38], [462, 92, 46], [620, 108, 60], [792, 118, 70], [956, 176, 64], [1088, 282, 54], [1196, 396, 42], [700, 272, 34]];
 const HITS = [[1.95, 16], [2.95, 9, 0.5], [4.55, 30, 0.22], [8.45, 9], [12.6, 34, 0.3], [13.05, 20, 0.2], [13.45, 18, 0.2], [13.75, 10]];
 const LOOK = { bloom: 0.75, fringe: 0.008, grain: 0.028, vig: 0.32 };
 
 export async function load(F) {
   await F.loadPlates("spawn-seal");
-  for (const [n, s] of Object.entries({ CAVE, DROPS, PLAIN, LENSES, RAYS, SPHERE, TURN, WALL })) F.shader(`D_${n}`, s);
+  for (const [n, s] of Object.entries({ CAVE, DROPS, PLAIN, LENSES, SPHERE, TURN, WALL })) F.shader(`D_${n}`, s);
+  space(F, "DR_STAGE", STAGE);
 }
 
 const cave = (F, t, cam, { shaft = 560, floor = 560, glow = [950, 330], rip = [0, 0, -1], k = 1 } = {}) => F.sky("D_CAVE", { t, a: rip, b: [shaft, floor, ...glow], k, ...cam });
 const sky = (F, t, cam, sun = [820, 300], dim = 0, k = 1) => F.sky("D_PLAIN", { t, b: [sun[0], sun[1], HY, dim], k, ...cam });
 const lenses = (F, t, cam, unfold, from = [640, 430], sun = [820, 300], k = 1) => F.sky("D_LENSES", { t, k, a: [...from, 0], b: [sun[0], sun[1], HY - 6, unfold], blend: "over", ...cam });
-// keep: the share of the background rays drawn; rings: where they land
-const rays = (F, t, cam, prog, k = 1, keep = 1, rings = 1) => F.sky("D_RAYS", { t, a: [keep, rings, 0], b: [HY, prog, 700, -260], k, blend: "add", ...cam });
 const sphere = (F, t, x, y, R, k = 1) => R > 20 && k > 0 && F.sky("D_SPHERE", { t, b: [x, y, R, k], blend: "over" });
 const boilOf = (P, t) => { P.boil = Math.floor(t * 8) % 3; };
 const paper = (P, col, a1 = 1) => P.fill([[-200, -200, 1], [1480, -200, 1], [1480, 920, 1], [-200, 920, 1]], { col, a1, step: 2000, wob: 0 });
 // a soft dark behind a figure, so it stands off a busy sky
-const dark = (P, x, y, rx, ry, a1 = 0.75) => P.fill(D.ring(x, y, rx, ry, 24), { col: "#07020f", a1, soft: rx * 0.5, step: 40, wob: 0 });
 const shadow = (P, x, y, rx) => P.fill(D.ring(x, y, rx, rx * 0.11, 18), { col: "#0e0320", a1: 0.75, soft: 9 });
 
 // a many-pointed glint
@@ -111,11 +108,6 @@ function outside(P, cut) {
   q.fill = (pts, o = {}) => P.fill(pts, { ...o, cut });
   q.line = (pts, w, col, o = {}) => P.line(pts, w, col, { ...o, cut });
   return q;
-}
-// a small lens, cheap enough to hang hundreds
-function bead(P, x, y, r, i) {
-  P.fill(D.ring(x, y, r, r, 10), { col: ["#3fd6a4", "#f4588c", "#f4a834"][i % 3], col2: "#fff6dc", grad: [x, y - r, x, y + r], ink: D.INK, inkW: 1.3, wob: 0 });
-  P.fill(D.ring(x - r * 0.34, y - r * 0.36, r * 0.27, r * 0.27, 6), { col: "#ffffff", wob: 0 });
 }
 
 // ---- the shots, in order: [start, draw]
@@ -324,154 +316,156 @@ const SHOTS = [
     }, cam);
     return { bloom: 0.95, bars: 0.09 };
   }],
-  // a thousand lenses hung in the sun, each bending it: seen from its boots, the dome of them overhead
+  // a thousand lenses, in one move: low before her as the finger goes up, up through the drops, one of them crossing with her turned
+  // over inside it, then the fall: behind her shoulder, looking up into the whole bowl as every row fires into one point. The hit is
+  // the only cut, and from further back, she whole against the night, the glass comes apart
   [10.3, (F, t) => {
-    const d = twos(t), u = ramp(10.3, 11.75, t), cam = { x: 640, y: 360 - 8 * u, zoom: mix(1.07, 1.0, outCubic(u)), roll: 0.03 * (1 - u) };
-    const bg = { x: 640 - 20 * u, y: mix(226, 214, u), zoom: cam.zoom }; // the horizon sits at the foot of the frame
-    const sun = [1180, -50], on = [1180, 100], glass = [1030, 548]; // the sun in the air's coords and on the sheet
-    sky(F, t, bg, sun, 0.6, 0.72);
-    F.cels((P) => { boilOf(P, t); plain(P, { hy: HY, sun: sun[0], t }); }, bg);
-    lenses(F, t, bg, ramp(10.3, 11.35, t), [640, 430], sun);
-    F.cels((P) => {
-      boilOf(P, t);
-      const near = DOME.map(([x, y, r], i) => ({ x, y: y + 4 * Math.sin(d * 2.4 + i), r: r * outBack(ramp(0, 0.24, t - 10.4 - 0.03 * i)), i })).filter((n) => n.r > 2);
-      for (let row = 0, i = 0; row < 4; row++) for (let j = 0; j < 46; j++, i++) { // the middle tier, on a curved dome
-        const u = (j + 0.5 * (row % 2) + 0.8 * (hash(i) - 0.5)) / 23 - 1, x = 640 + u * 700, y = 16 + row * 46 + (230 + row * 22) * u * u + 40 * (hash(i + 3) - 0.5), born = ramp(10.34, 11.1, t - 0.5 * Math.hypot(u, (y - 430) / 700));
-        if (born > 0 && Math.hypot(x - 320, y - 300) > 215) bead(P, x, y + 2 * Math.sin(d * 3 + i), (5 + 11 * hash(i + 8) ** 2) * (1 + 0.1 * row) * outBack(born), i);
-      }
-      const gone = 1 - 0.75 * smooth(11.05, 11.3, t);
-      for (const { x, y, r, i } of near) { // in: straight from the sun
-        const g = ramp(10.52 + 0.025 * i, 10.8 + 0.02 * i, t); if (g <= 0) continue;
-        const e = [mix(on[0], x, g), mix(on[1], y, g)];
-        P.line([on, e], [2, r * 0.16], "#ffd870", { a1: 0.6 * gone });
-        P.line([on, e], [1, r * 0.06], "#fffdf0", { a1: gone });
-      }
-      const swing = smooth(10.95, 11.2, d);
-      for (const { x, y, r, i } of near) { // out: from each rim, tapering, every end on the glass by 11.2
-        const g = outCubic(ramp(10.82 + 0.012 * i, 11.06 + 0.012 * i, t)); if (g <= 0) continue;
-        const T = [glass[0] + mix(260 * hash(i + 3) - 200, 16 * Math.cos(i * 2.4), swing), glass[1] + mix(150 * hash(i + 9) - 60, 16 * Math.sin(i * 2.4), swing)];
-        const l = Math.hypot(T[0] - x, T[1] - y) || 1, n = [(T[0] - x) / l, (T[1] - y) / l];
-        const s = [x + n[0] * r * 0.7, y + n[1] * r * 0.7], e = [mix(s[0], T[0], g), mix(s[1], T[1], g)], w = 5 + r * 0.13, col = ["#5ff2c0", "#ff70a8", "#ffd23e"][i % 3];
-        P.fill([[s[0] - n[1] * w, s[1] + n[0] * w, 1], [e[0], e[1], 1], [s[0] + n[1] * w, s[1] - n[0] * w, 1]], { col, a1: 0.85, add: 0.3, step: 60, wob: 0 });
-        P.line([s, e], [w * 0.7, 0.8], "#fffbe8", { wob: 0 });
-        if (g >= 1) glint(P, T[0], T[1], 4 + r * 0.05 + 5 * swing, "#fffbe8");
-      }
-      for (const { x, y, r, i } of near) { // each one leans with the dome and is flattened by the angle from under it
-        const a = Math.atan2(x - 640, 700 - y), c = Math.cos(a), sn = Math.sin(a), q = 0.62 + 0.2 * hash(i + 2);
-        P.with((px, py) => { const X = px - x, Y = py - y, U = X * c + Y * sn, V = (Y * c - X * sn) * q; return [x + U * c - V * sn, y + U * sn + V * c]; }, () =>
-          D.lens(P, x, y, r * 1.1, { tint: ["water", "mint", "rose", "gold"][i % 4], glow: 0.4, a: 0.74 }));
-      }
-    }, cam);
-    F.cels((P) => {
-      boilOf(P, t);
-      P.with(act(t, { x: glass[0], foot: glass[1] + 46, top: glass[1] - 46, snap: 4, keys: [[0, 0, 0, 0], [10.95, 0.1, 0.08, 0], [11.35, 0.18, 0.02, 0]] }), () => D.stormSphere(P, { x: glass[0], y: glass[1], r: 46, t: d, mood: "glare" }));
-      const [arm, smear] = swing(d, [[10.3, 1], [10.5, 1], [10.67, 0.45], [10.75, 0.45], [10.833, 1.25], [11.0, 1.02], [11.17, 1.05], [11.25, 1.25], [11.33, 2], [11.5, 1.93]]);
-      // wider at the boots than at the crown: looked up at
-      P.with((x, y) => [300 + (x - 300) * (1 + 0.42 * (y - 370) / 420), y], () =>
-        P.with(act(t, { x: 292, foot: 892, top: 250, snap: 4, lag: 0, wind: 0, keys: [[0, 0, 0.01, 0], [10.67, -0.09, 0.08, -0.03], [10.85, 0.07, -0.03, 0.03], [11.3, 0.13, 0.04, 0.04]] }), () =>
-          D.full(P, { t: d, x: 292, y: 892, k: 0.54, yaw: 0.34, pitch: -0.1, look: [8, -3], pose: "raise", arm, smear, expr: "power", open: 0.6, glow: 1.3, talk: 0.15, wind: 2.8, lift: 0.6, flare: 1.1, rim: "#ffd27a" })));
-    }, cam);
-    return { bloom: 0.8, bars: 0.09 };
-  }],
-  // and then it stops being cheerful
-  [11.75, (F, t) => {
-    const th = Math.min(t, 12.5), d = twos(th), u = ramp(11.75, 12.55, t), cam = { x: 640, y: mix(232, 248, u), zoom: mix(1.94, 2.2, u) + 0.16 * ramp(12.42, 12.6, t) ** 2 };
-    const bg = { x: 640, y: 250, zoom: 2.3 };
-    sky(F, th, bg, [640, 250], 0.9);
-    lenses(F, th, bg, 1, [640, 250], [640, 250]);
-    F.cels((P) => {
-      boilOf(P, th);
-      P.with(act(t, { x: 640, foot: 760, top: 40, snap: 4, keys: [[0, 0, 0.02, 0], [11.92, -0.03, 0.09, 0], [12.08, 0.01, -0.03, 0], [12.35, 0.07, 0.02, 0]] }), () =>
-        D.droplet(P, { t: d, legs: false, expr: "power", open: 0.92, grin: key(d, [[11.75, 0.2], [11.917, 0.3], [12.0, 0.75], [12.083, 1.08], [12.167, 0.95], [12.25, 0.95], [12.333, 1.3], [12.417, 1.2]]), look: [key(d, [[11.75, -7], [12.0, 0]]), 0], glow: mix(1.0, 1.45, smooth(12.0, 12.25, d)), wind: 1.6, lift: 0.4 * u, yaw: key(d, [[11.75, -0.14], [12.08, 0]]), rim: "#fff0a0", crown: { drop: 150, size: 0.6 } }));
-      for (const x of [548, 732]) glint(P, x, 186, 8 * Math.sin(ramp(12.08, 12.42, t) * 3.14));
-    }, cam);
-    return { bloom: 0.6, bars: 0.1, vig: 0.55, zoomBlur: 0.09 * ramp(12.45, 12.6, t) };
-  }],
-  // every ray, at once
-  [12.6, (F, t) => {
-    const hit = 12.6, out = hit + 2 * FR, cam = { x: 640, y: 352, zoom: mix(1.1, 1.02, outCubic(ramp(out, 13.4, t))) + 0.04 * ramp(13.45, 13.75, t), roll: 0 };
-    const sx = 860, sy = 336, sr = 124, struck = 13.05, shift = struck + 3 * FR, cracked = t >= struck;
-    const cutLine = (x) => sy - 42 + (x - sx) * 0.3;
-    // the lens row the rays come from, and where each one enters the glass
-    const from = (i) => { const u = i / 10 - 1; return [sx + u * 360, 112 + 56 * u * u]; };
-    const into = (i) => { const a = 3.14159 + 0.36 + (i / 20) * (3.14159 - 0.72); return [sx + Math.cos(a) * sr, sy + Math.sin(a) * sr]; };
-    // the arm chops in three frames on the strike, with an overshoot
-    // on twos it winds back, chops, and is thrown by the burst
-    const d = twos(t), wind = smooth(12.7, 13.0, d) * (1 - ramp(struck - FR, struck, t)), burstAt = 13.45;
-    const sweep = -0.35 * wind + outBack(ramp(struck - FR, struck + 2 * FR, t)), blow = 0.5 * kick(t, hit + 2 * FR) + kick(t, struck) + kick(t, burstAt);
-    const tilt = -0.13 * wind + 0.13 * kick(t, struck) - 0.12 * kick(t, burstAt);
-    const hero = { x: 280, y: 372 + 18 * wind, k: 0.66, sweep, tilt, blow: 0.25 + 0.2 * wind + 0.8 * blow, gape: cracked ? 0.6 + 0.4 * Math.abs(Math.sin(d * 9)) : 0.5 * wind, t: d };
-    if (t < out) { // two drawings of nothing but the cuts
+    const d = twos(t), view = camAt(t), hit = 12.6, out = hit + 2 * FR, struck = 13.05, shift = struck + 3 * FR, burstAt = 13.45, cracked = t >= struck, before = t < hit;
+    const air = {
+      t,
+      a: [ramp(11.5, 12.42, t), before ? 0.55 * smooth(11.72, 12.0, t) + 0.55 * smooth(12.12, 12.55, t) : 0.34 * (1 - smooth(12.75, 13.15, t)), ramp(10.8, 11.35, t),
+        before ? mix(0.5, 0.25, smooth(11.0, 11.4, t)) + 0.55 * smooth(11.72, 12.02, t) + 0.4 * smooth(12.25, 12.55, t) : mix(1.55, 0.3, smooth(13.45, 13.75, t))], // the storm bursts and the evening comes back
+      c: crossing(view, t),
+      d: [t < out ? 1 : 1 - smooth(12.68, 12.86, t), t < out ? 0 : 2 + 34 * outCubic(ramp(out, 13.3, t)), 1 - smooth(10.33, 10.95, t) + smooth(13.45, 13.75, t), before ? 1.3 * smooth(12.08, 12.58, t) ** 2 : 0],
+    };
+    const sx = 860, sy = 336, sr = 124; // the glass in its own drawing, stood on the point the light goes to
+    const orb = stand(F, view, FOCUS, { ax: sx, foot: sy, px: 2 * sr, m: 2 * STORM_R });
+    const feet = stand(F, view, HERO, { ax: 640, foot: 700, px: 620, m: 2 });
+    const spot = at(view, FOCUS), zoomAt = [spot.x / 1280, 1 - spot.y / 720];
+    // she winds back before the hit; after it, on twos, winds again, chops down at the glass, and is thrown by the burst
+    const cock = before ? smooth(12.28, 12.52, t) : 0, wind = smooth(12.7, 13.0, d) * (1 - ramp(struck - FR, struck, t));
+    // as the camera comes down behind her the hand is thrown higher, and the rows answer it
+    const sweep = before ? key(d, [[11.75, 0.34], [11.833, 0.42], [11.958, -0.24], [12.083, 0.04], [12.2, 0]]) - 0.35 * cock : -0.35 * wind + outBack(ramp(struck - FR, struck + 2 * FR, t));
+    const throwBack = 0.5 * kick(t, out) + kick(t, struck) + kick(t, burstAt);
+    const her = { x: 640, y: 700, k: 0.5, t: d, sweep, blow: before ? 0.3 + 0.7 * smooth(12.1, 12.55, t) : 0.4 + 0.25 * wind + 0.7 * Math.abs(throwBack) };
+    const acts = act(t, { x: 640, foot: 700, top: 100, snap: 4.5, lag: 0, wind: 0, keys: [[0, 0, 0, 0], [11.75, -0.04, 0.07, -0.02], [11.92, 0.05, -0.03, 0.02], [12.3, -0.07, 0.06, 0], [12.75, -0.08, 0.05, 0], [13.05, 0.11, 0.04, 0.02], [13.45, -0.1, -0.01, 0], [13.65, -0.02, 0, 0]] });
+    // her shadow, thrown long away from the light
+    const casts = (P, k) => {
+      P.fill([[590, 690], [700, 694], [430 - 260 * k, 790 + 90 * k], [200 - 260 * k, 770 + 90 * k]], { col: "#07020f", a1: 0.62 * k, soft: 8, wob: 0, step: 30 });
+      P.fill(D.ring(650, 700, 170, 20, 18), { col: "#07020f", a1: 0.8, soft: 8, wob: 0 });
+    };
+    // her front drawing, the same before the lens and inside it
+    const [arm, smear] = swing(d, [[10.3, 1], [10.5, 1], [10.67, 0.45], [10.75, 0.45], [10.833, 1.25], [11.0, 1.02], [11.17, 1.05]]);
+    const front = { t: d, x: 640, y: 700, k: 0.5, yaw: key(d, [[10.3, 0.12], [10.833, 0.3]]), pitch: -0.08, look: [key(d, [[10.3, -2], [10.833, 6]]), -4], pose: "raise", arm, smear,
+      expr: d < 10.8 ? "calm" : "power", open: d > 10.55 && d < 10.7 ? 0.05 : 0.9, grin: 0.15, glow: 1.4, talk: 0.3 + 0.35 * Math.abs(Math.sin(d * 14)), wind: 2.8, lift: 0.35 + 0.5 * smooth(10.8, 11.1, d), flare: 0.6 + 0.6 * smooth(10.8, 11.2, d), rim: "#ffd27a" };
+
+    if (t >= hit && t < out) { // two drawings of nothing but the cuts, the second turned inside out
       const first = t < hit + FR, bg = first ? "#fff6e0" : "#1a0428", fg = first ? "#1a0428" : "#ffe27a";
       F.cels((P) => {
         paper(P, bg);
-        for (let i = 0; i < 90; i++) { const x = -60 + 15.6 * i + 9 * hash(i), y = 560 + 6 + 150 * hash(i + 4) ** 2; P.line([[x + (700 - x) * 0.45, -60], [x, y]], [1, 2 + 5 * hash(i + 2) ** 3], fg, { step: 400, wob: 0 }); }
-        P.fill(D.ring(sx, sy, sr, sr, 30), { col: fg });
-        shoulder(P, { ...hero, only: fg });
+        for (let i = 0; i < 120; i++) {
+          const a = hash(i + (first ? 0 : 7)) * 6.283, r = (first ? 190 : 150) + 220 * hash(i + 4), w = 1 + 9 * hash(i + 2) ** 3;
+          P.line([[spot.x + Math.cos(a) * 1500, spot.y + Math.sin(a) * 1500], [spot.x + Math.cos(a) * r, spot.y + Math.sin(a) * r]], [w * 3, 0.5], !first && i % 3 === 0 ? ["#5ff2c0", "#ff70a8"][i % 2] : fg, { step: 400, wob: 0 });
+        }
+        if (!first) for (const [r, w] of [[250, 14], [430, 7]]) { const q = D.ring(spot.x, spot.y + 170, r, r * 0.2, 40); P.line([...q, q[0]], [w, w], fg, { wob: 0 }); }
       });
+      F.cels((P) => { P.fill(D.ring(sx, sy, sr * 1.06, sr * 1.06, 30), { col: fg }); if (!first) P.fill(D.ring(sx, sy, sr * 0.5, sr * 0.5, 24), { col: bg }); }, orb);
+      F.cels((P) => P.with(acts, () => against(P, { ...her, only: fg })), feet);
       return { grain: 0.05, bloom: 0, vig: 0 };
     }
-    const prog = ramp(out, out + 4 * FR, t), slip = outBack(ramp(shift, shift + 0.14, t));
-    sky(F, t, cam, [sx, 250], 1, 0.2);
-    F.cels((P) => { boilOf(P, t); plain(P, { hy: HY, sun: sx, t }); paper(P, "#07020f", 0.45); }, cam);
-    rays(F, t, cam, prog, 0.3 - 0.14 * smooth(13.0, 13.1, t), 0.16, t < 12.8 ? 1 : 0);
-    F.cels((P) => { dark(P, sx, sy, 220, 220, 0.8); P.fill(D.ring(250, 420, 300, 300, 24), { col: "#c84890", a1: 0.4, soft: 160, step: 40, wob: 0 }); }, cam);
+
+    march(F, "DR_STAGE", view, air);
+    if (before) {
+      F.cels((P) => {
+        boilOf(P, t);
+        D.stormSphere(P, { x: sx, y: sy, r: sr, t: d, mood: "glare" });
+      }, orb);
+      // the fall: lines rushing into the point
+      const dive = smooth(11.68, 11.8, t) * (1 - smooth(11.92, 12.05, t));
+      if (dive > 0) F.sky("SPEED", { t, a: "#fff0c8", aa: 0.6 * dive, b: [spot.x, spot.y, 0.55, 0], blend: "over" });
+      if (feet.z > 0.6) {
+        if (t < 11.4) F.cels((P) => {
+          boilOf(P, t);
+          P.fill(D.ring(650, 702, 190, 22, 18), { col: "#07020f", a1: 0.75, soft: 9 });
+          P.with(act(t, { x: 640, foot: 700, top: 100, snap: 4, coil: 0.25, lag: 0, wind: 0, keys: [[0, 0, 0.01, 0], [10.67, -0.09, 0.09, -0.03], [10.85, 0.08, -0.04, 0.03], [11.3, 0.02, 0.01, 0]] }), () => D.full(P, front));
+          const g = t - 10.833;
+          if (g >= 0 && g < 0.34) for (let i = 0; i < 14; i++) { const a = (i / 14) * 6.283 + 0.3 * hash(i), r0 = 40 + 200 * outCubic(g / 0.34), r1 = r0 + (50 + 130 * hash(i + 2)) * (1 - g / 0.34); P.line([[776 + Math.cos(a) * r0, 176 + Math.sin(a) * r0], [776 + Math.cos(a) * r1, 176 + Math.sin(a) * r1]], [0, 11 * (1 - g / 0.34) + 2, 0], ["#fff4d0", "#b8ffe2", "#ffc0d8"][i % 3]); }
+          if (g >= 0 && g < 0.5) glint(P, 776, 176, 30 * Math.exp(-g * 5) + 6);
+        }, feet);
+        else F.cels((P) => {
+          boilOf(P, t);
+          // seen from above she is shorter, as a standing thing is
+          const tall = 0.45 + 0.55 * Math.cos(Math.atan2(view.eye[1] - 1.2, Math.hypot(view.eye[0] - HERO[0], view.eye[2] - HERO[2])));
+          const high = 1 - smooth(11.72, 11.95, t);
+          if (high > 0) for (const [rx, a1] of [[430, 0.3], [250, 0.45]]) P.fill(D.ring(650, 700, rx, rx * 0.3, 36), { col: "#ff9ac0", a1: a1 * high, add: 0.35, wob: 0, step: 30 });
+          casts(P, smooth(11.75, 12.05, t));
+          P.with((x, y) => [x, 700 + (y - 700) * tall], () => P.with(acts, () => against(P, her)));
+          glint(P, 815, 92, 18 * Math.sin(ramp(12.1, 12.6, t) * 3.14));
+        }, feet);
+        march(F, "DR_STAGE", view, { ...air, far: feet.z - 0.15 }); // what is nearer than she is passes in front of her
+        const drop = air.c; // the drop that crosses the lens holds her as a lens would, once she is behind it: head down, bellied
+        if (drop[3] > 0) F.cels((P) => {
+          boilOf(P, t);
+          if (Math.abs(at(view, drop.slice(0, 3)).x - at(view, [HERO[0], 1.15, HERO[2]]).x) < 190) P.with((x, y) => { const dx = x - 640, dy = y - 365, q = 1 + 0.16 * ((dx * dx + dy * dy) / 90000); return [660 - (dx * 1.12) / q, 400 - (dy * 1.12) / q]; }, () => D.full(P, front));
+          P.fill(D.ring(660, 400, 478, 478, 48), { col: "#8fffd8", a1: 0.1, wob: 0, step: 20 });
+          const arc = D.ring(660, 400, 430, 430, 48).slice(26, 40);
+          P.line(arc, arc.map((_, i) => 1 + 24 * Math.sin((i / 13) * 3.14)), "#f4fff8", { a1: 0.9, wob: 0 });
+        }, stand(F, view, drop.slice(0, 3), { ax: 660, foot: 400, px: 600, m: 1.22 * drop[3] }));
+      }
+      return { bloom: 0.66, knee: 0.86, fringe: 0.006, bars: 0.09, vig: 0.38, zoomBlur: 0.012 * smooth(12.42, 12.58, t), zoomAt };
+    }
+
     // the glass in two whole copies, one each side of the cut; only the top one goes
-    const glass = { x: sx, y: sy, r: sr, t: cracked && t < shift ? struck : twos(t), mood: cracked ? "shock" : "glare", crack: cracked ? 1 : 0, halo: false };
-    const fall = ramp(13.2, burstAt, t) ** 2, away = [54 * slip + 60 * fall, -40 * slip - 34 * fall], down = [-14 * fall, 76 * fall];
+    const glass = { x: sx, y: sy, r: sr, t: cracked && t < shift ? struck : d, mood: cracked ? "shock" : "glare", crack: cracked ? 1 : 0, halo: false };
+    const slip = outBack(ramp(shift, shift + 0.14, t)), fall = ramp(13.2, burstAt, t) ** 2, away = [54 * slip + 60 * fall, -40 * slip - 34 * fall], down = [-14 * fall, 76 * fall];
+    const cutLine = (x) => sy - 42 + (x - sx) * 0.3, into = (i) => { const a = 3.14159 + 0.5 + (i / 6) * (3.14159 - 1); return [sx + Math.cos(a) * sr, sy + Math.sin(a) * sr]; };
     F.cels((P) => {
       const age = t - burstAt;
+      boilOf(P, t);
       if (age < 0) {
-        P.fill(D.ring(sx, sy, sr * 1.4, sr * 1.4, 24), { col: "#ffb040", a1: 0.4, add: 0.7, soft: sr * 0.4, wob: 0, step: 14 });
-        if (t < shift) return D.stormSphere(P, glass);
-        const far = [[sx - 500, cutLine(sx - 500), 1], [sx + 500, cutLine(sx + 500), 1]];
-        P.with((x, y) => [x + down[0], y + down[1]], () => D.stormSphere(outside(P, [...far, [sx + 500, sy - 600, 1], [sx - 500, sy - 600, 1]]), glass));
-        P.with((x, y) => [x + away[0], y + away[1]], () => D.stormSphere(outside(P, [...far, [sx + 500, sy + 600, 1], [sx - 500, sy + 600, 1]]), glass));
+        P.fill(D.ring(sx, sy, sr * 1.3, sr * 1.3, 24), { col: "#ffb040", a1: 0.3, add: 0.7, soft: sr * 0.4, wob: 0, step: 14 });
+        if (t < shift) D.stormSphere(P, glass);
+        else {
+          const far = [[sx - 500, cutLine(sx - 500), 1], [sx + 500, cutLine(sx + 500), 1]];
+          P.with((x, y) => [x + down[0], y + down[1]], () => D.stormSphere(outside(P, [...far, [sx + 500, sy - 600, 1], [sx - 500, sy - 600, 1]]), glass));
+          P.with((x, y) => [x + away[0], y + away[1]], () => D.stormSphere(outside(P, [...far, [sx + 500, sy + 600, 1], [sx - 500, sy + 600, 1]]), glass));
+        }
+        // the last of the light, going out: from over the frame into its upper half, a star where each goes in
+        const fade = 1 - smooth(12.78, 12.98, t);
+        if (fade > 0) for (let i = 0; i < 7; i++) {
+          const a = 3.14159 + 0.3 + (i / 6) * (3.14159 - 0.6), p = into(i), col = ["#5ff2c0", "#ff70a8", "#ffd23e"][i % 3];
+          P.line([[sx + Math.cos(a) * 900, sy + Math.sin(a) * 620], p], [3 * fade, 13 * fade], col, { a1: 0.75, soft: 3, step: 60 });
+          P.line([[sx + Math.cos(a) * 900, sy + Math.sin(a) * 620], p], [1, 4.5 * fade], "#fffbe8", { wob: 0, step: 60 });
+          glint(P, p[0], p[1], (7 + 3 * Math.sin(t * 24 + i * 2)) * fade, i % 2 ? "#b8ffe2" : "#ffb0cc");
+        }
+        if (t >= shift) {
+          const a = t - shift, A = 1.09, B = 2 * 0.3 * -42, C = 42 * 42 - sr * sr, root = Math.sqrt(B * B - 4 * A * C);
+          const chord = [(-B - root) / (2 * A), (-B + root) / (2 * A)].map((u) => [sx + u * 0.98, cutLine(sx + u * 0.98)]);
+          for (const [dx, dy] of [down, away]) P.line(chord.map(([x, y]) => [x + dx, y + dy]), [2, 7, 2], "#fff6d8", { wob: 0 });
+          burst(P, a, sx, sy - 50, 26, 320, "#d8fff0", 7);
+        }
         return;
       }
       // the glass is gone: shards and drops fly, and the storm has nothing to be big in
       const g = ramp(0, 0.3, age);
-      P.fill(D.ring(sx, sy, 150 + 200 * g, 150 + 200 * g, 24), { col: "#ffc860", a1: 0.6 * (1 - g), add: 0.8, soft: 90, wob: 0, step: 30 });
+      P.fill(D.ring(sx, sy, 150 + 240 * g, 150 + 240 * g, 24), { col: "#ffc860", a1: 0.6 * (1 - g), add: 0.8, soft: 90, wob: 0, step: 30 });
       D.stormSphere(P, { x: sx + 8 * Math.sin(d * 40), y: sy + 40 * g, r: sr * (1 - 0.55 * outCubic(g)), t: d, mood: "shock", bare: true });
-      for (let i = 0; i < 44; i++) {
-        const th = hash(i + 2) * 6.283, far = sr * 0.7 + (110 + 330 * hash(i + 7)) * outCubic(age * 2.6), X = sx + Math.cos(th) * far, Y = sy + Math.sin(th) * far * 0.8 + 260 * age * age;
-        if (i % 2) D.lens(P, X, Y, 5 + 17 * hash(i + 11) ** 2, { tint: ["mint", "rose", "gold", "water"][i % 4], tail: 0.4 });
-        else { const s = 14 + 26 * hash(i + 4), a = th + age * 9 * (hash(i) - 0.5); P.fill([0, 2.3, 4.1].map((q, j) => [X + Math.cos(a + q) * s * (j ? 0.55 : 1), Y + Math.sin(a + q) * s * (j ? 0.55 : 1), 1]), { col: "#e9fff8", col2: "#9c86e4", grad: [X - s, Y - s, X + s, Y + s], ink: D.INK, inkW: 2, wob: 0 }); }
+      for (let i = 0; i < 52; i++) {
+        const th = hash(i + 2) * 6.283, far = sr * 0.7 + (110 + 420 * hash(i + 7)) * outCubic(age * 2.6), X = sx + Math.cos(th) * far, Y = sy + Math.sin(th) * far * 0.8 + 260 * age * age;
+        if (i % 2) D.lens(P, X, Y, 5 + 19 * hash(i + 11) ** 2, { tint: ["mint", "rose", "gold", "water"][i % 4], tail: 0.4 });
+        else { const s = 14 + 30 * hash(i + 4), a = th + age * 9 * (hash(i) - 0.5); P.fill([0, 2.3, 4.1].map((q, j) => [X + Math.cos(a + q) * s * (j ? 0.55 : 1), Y + Math.sin(a + q) * s * (j ? 0.55 : 1), 1]), { col: "#e9fff8", col2: "#9c86e4", grad: [X - s, Y - s, X + s, Y + s], ink: D.INK, inkW: 2, wob: 0 }); }
       }
-    }, cam);
+    }, orb);
     F.cels((P) => {
       boilOf(P, t);
-      for (let i = 0; i < 21; i++) { // down from the row, heads falling, a star where each goes in
-        const s = from(i), p = into(i), e = [mix(s[0], p[0], prog), mix(s[1], p[1], prog)];
-        if (!cracked || t < struck + 0.12) {
-          P.line([s, e], [1, 12], "#ffd45a", { a1: 0.45, add: 1, soft: 7, step: 40 });
-          P.line([s, e], [0.8, 4], [2, 1.9, 1.4], { wob: 0, step: 40 });
-          if (prog < 1) glint(P, e[0], e[1], 9);
-          else glint(P, p[0], p[1], 7 + 3 * Math.sin(t * 24 + i * 2), i % 2 ? "#b8ffe2" : "#ffb0cc");
-        }
-        bead(P, s[0], s[1] + 2 * Math.sin(t * 6 + i), 13, i);
+      casts(P, 0.8);
+      P.with(acts, () => against(P, her));
+      if (t >= struck && t < struck + 3 * FR) P.with(acts, () => { // the chop: one arc along the fingertip, ending at it
+        const arc = Array.from({ length: 12 }, (_, i) => finger(mix(-0.35, sweep, i / 11)));
+        P.line(arc, [0, 10, 24, 30, 4], "#74f0c2"); P.line(arc, [0, 4, 11, 15, 2], "#fffbe6");
+      });
+      for (let i = 0; i < 16; i++) { // drops of the broken light drifting by
+        const a = t - out, u = hash(i + 41), x = -200 + 1700 * hash(i + 5) + 40 * a * (hash(i) - 0.5), y = 760 * hash(i + 17) - 40 - a * (30 + 90 * u);
+        if (a > 0 && Math.abs(x - 640) > 260) D.lens(P, x, y, 3 + 9 * u * u, { tint: ["mint", "rose", "gold"][i % 3], glow: 0.5, tail: 0.3 });
       }
-      if (t >= shift) {
-        const a = t - shift;
-        // a lit edge on each cut face, no longer than the ball is wide
-        const A = 1.09, B = 2 * 0.3 * -42, C = 42 * 42 - sr * sr, root = Math.sqrt(B * B - 4 * A * C);
-        const chord = [(-B - root) / (2 * A), (-B + root) / (2 * A)].map((u) => [sx + u * 0.98, cutLine(sx + u * 0.98)]);
-        if (t < burstAt) for (const [dx, dy] of [down, away]) P.line(chord.map(([x, y]) => [x + dx, y + dy]), [2, 7, 2], "#fff6d8", { wob: 0 });
-        const edge = [[sx - 190, cutLine(sx - 190) - 4], [sx + 200, cutLine(sx + 200) - 6]];
-        if (a < 0.14) P.line(edge, [0, 22 * (1 - a / 0.14), 0], [2, 1.9, 1.6], { wob: 0 });
-        burst(P, a, sx, sy - 50, 26, 280, "#d8fff0", 7);
-        if (t < burstAt) for (let i = 0; i < 4; i++) { // steam from the wounds
-          const g = ramp(0.03 * i, 0.42 + 0.03 * i, a), x = sx - 70 + 50 * i, y = sy - sr * 0.86, h = (50 + 60 * hash(i + 3)) * outCubic(g);
-          if (g <= 0 || g >= 1) continue;
-          const q = Array.from({ length: 6 }, (_, j) => { const v = j / 5; return [x + 16 * v * Math.sin(v * 7 + i * 2 + t * 9), y - h * v]; });
-          P.line(q, [2, 20, 26, 0], "#ffe4f2", { a1: 0.6 * (1 - g), soft: 9 });
-        }
-      }
-      const smear = t >= struck - 1e-6 && t < struck + FR ? -0.35 : undefined;
-      P.with(act(t, { x: 280, foot: 720, top: 250, snap: 5, keys: [[0, 0, 0, 0], [12.75, -0.09, 0.05, 0], [13.05, 0.13, 0.03, 0.02], [13.45, -0.11, -0.02, 0], [13.65, -0.03, 0, 0]] }), () => shoulder(P, { ...hero, smear }));
-    }, cam);
-    const flash = t < out + FR ? 0.8 : cracked && t < struck + FR ? 0.35 : 0;
-    return { bloom: 0.5, knee: 0.92, fringe: 0.003, flash, flashC: [1, 0.96, 0.82], bars: 0.09, zoomBlur: 0.1 * Math.exp(-(t - out) * 9), zoomAt: [0.68, 0.45] };
+    }, feet);
+    F.cels((P) => { // and they cross: one cut of light on each of the sound's slashes, the third the one that parts the glass
+      slash(P, (t - 12.68) * 1.5, spot.x, spot.y, 0.62, 1500, 6, [2.3, 1.6, 0.5]);
+      slash(P, (t - 12.8) * 1.5, spot.x, spot.y, -0.64, 1500, 5, [0.4, 2.0, 1.4]);
+    });
+    F.cels((P) => slash(P, (t - struck) * 1.7, sx, sy - 42, 0.2915, 2600, 8, [2.4, 0.9, 1.3]), orb);
+    const flash = cracked && t < struck + FR ? 0.12 : t >= burstAt && t < burstAt + FR ? 0.45 : 0;
+    return { bloom: 0.45, knee: 0.93, fringe: 0.004, flash, flashC: [1, 0.96, 0.82], bars: 0.09, vig: 0.36, zoomBlur: 0.018 * Math.exp(-(t - out) * 30), zoomAt };
   }],
   // from under it, the glass still coming apart up there
   [13.75, (F, t) => {

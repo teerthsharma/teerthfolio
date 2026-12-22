@@ -4,8 +4,10 @@ import * as B from "../cast/beacon.js";
 import { back } from "../cast/beacon-back.js";
 import { city, roof, shallows } from "../cast/beacon-city.js";
 import { ring } from "../cast/beacon-head.js";
+import { AIR, BEAM, BREAK, CORE, CRACK, HARBOUR, LAND, LAUNCH, TEAR, WRECK, debris, harbour as sea, hulk, lance, pier, rig, shock, spikes, star } from "../cast/beacon-stage.js";
 import { act, burst, hash, inCubic, outBack, outCubic, ramp, shake, smooth, twos } from "../fx.js";
 import { mix } from "../painter.js";
+import { at, stand } from "../space.js";
 
 export const dur = 18;
 export const fps = 24;
@@ -78,6 +80,7 @@ void main() { // the pressure of one punch: inked arms wound out from uB.xy, a s
 }`;
 export async function load(F) {
   F.shader("BEACON_SKY", SKY); F.shader("BEACON_RAIN", RAIN); F.shader("BEACON_SPIRAL", SPIRAL);
+  F.air.BEACON_HARBOUR = F.g.pass(HARBOUR);
   await F.loadPlates("pr-openxla-46539");
 }
 
@@ -304,8 +307,10 @@ function windup(F, t) {
   return { bars: 0.08 + 0.06 * smooth(11.15, 11.27, t), bloom: 1 + 0.4 * u, sat: still ? 0.82 : 1.05, vig: still ? 0.7 : 0.45 };
 }
 
-// one punch, left to right: the smear, the hit, the two answers driven into each other, then one sun
+// ---- the punch ---------------------------------------------------------------------------------------------------------------------
+// one punch, left to right: the smear, the hit, the two answers driven into each other, then one sun he drives on to the wreck
 const HIT = [1055, 420], MERGED = 11.79, TALL = 1010; // TALL: the hero's height in this close shot
+const SHAKES = [[LAUNCH, 30, 0.13], [MERGED, 30, 0.2], [12.167, 22, 0.14], [BEAM, 22, 0.2], [CRACK, 40, 0.19], [BREAK, 20], [12.792, 24], [LAND, 16, 0.1], [13.5, 9, 0.1]];
 // one of the two answers flattened against the knuckles
 function squashed(P, x, y, r, kind, t, sx) { P.with((px, py) => [x + (px - x) * sx, y + (py - y) / sx ** 0.5], () => B.answer(P, { x, y, r, kind, t })); }
 // half pink, half green, wound round each other into gold
@@ -320,151 +325,251 @@ function merging(P, x, y, r, turnBy, gold) {
   }
   P.fill(ring(x, y, r * (0.16 + 0.55 * gold), r * (0.16 + 0.55 * gold), 24), { col: [2.6, 2.1, 0.8], ink: B.INK, inkW: 4 });
 }
-function punch(F, t) {
-  const a = t - 11.58, after = Math.max(0, a), f = Math.floor(t * 24 + 1e-6), d = f / 24 - 11.58, burstA = t - MERGED;
-  // after the two become one he keeps driving: the fist goes on through, the sun swells, the hat is blown back
-  const drive = smooth(0.24, 0.9, after);
-  const cam = { x: 640 + 24 * outCubic(after), y: 360, zoom: a < 0 ? 1.0 : 1.1 - 0.06 * outCubic(after * 1.5), roll: 0.05 };
-  sky(F, t, { ...cam, zoom: 1.2 }, { eye: HIT, a: a < 0 ? "#8a30a0" : "#ffb020", aa: a < 0 ? 0.45 : 0.9 });
-  if (burstA >= 0) spiral(F, t, HIT, burstA * 0.95 + 0.08, cam);
-  speed(F, t, HIT, a < 0 ? 0.9 : 0.6 * (1 - ramp(0.3, 0.8, a)) + 0.4 * drive, "#fff6d0", 0.4);
+// the row of keys [t, ...values] at t, eased from each to the next
+function keyed(t, keys) {
+  let i = keys.length - 1;
+  while (i > 0 && t < keys[i][0]) i--;
+  const a = keys[i], b = keys[i + 1];
+  return b ? a.map((v, j) => mix(v, b[j], smooth(a[0], b[0], t))) : a;
+}
+// him from the birth of the sun to the full reach: it pushes him back, then the arm drives. t, x, mitt x, y, its size, lean, blow, sun
+const DRIVE = [
+  [LAUNCH, 290, 805, 440, 1.22, 0, 0.2, 130],
+  [11.792, 300, 884, 436, 1.26, 0.035, 0.2, 140],
+  [11.875, 312, 846, 446, 1.16, -0.01, 0.4, 178],
+  [12.0, 318, 728, 478, 1.02, -0.09, 0.6, 208],
+  [12.083, 316, 668, 494, 0.96, -0.12, 0.7, 222],
+  [12.125, 320, 676, 492, 0.98, -0.115, 0.7, 232],
+  [12.167, 420, 920, 420, 1.45, 0.06, 0.7, 262],
+  [12.208, 458, 1040, 398, 1.7, 0.12, 0.7, 292],
+  [12.292, 448, 978, 420, 1.52, 0.085, 0.8, 318],
+  [12.375, 436, 948, 446, 1.46, 0.11, 0.9, 308],
+  [12.458, 420, 922, 452, 1.34, 0.13, 1, 334],
+];
+// and the lens on it: t, x, y, zoom, roll
+const LENS = [
+  [LAUNCH, 652, 360, 1.1, 0.05],
+  [11.792, 674, 362, 1.12, 0.055],
+  [11.917, 668, 358, 0.97, 0.085],
+  [12.083, 556, 350, 1.44, -0.005],
+  [12.125, 558, 350, 1.46, -0.015],
+  [12.208, 668, 362, 0.98, -0.11],
+  [12.292, 704, 374, 1.12, -0.07],
+  [12.375, 724, 384, 1.1, 0.02],
+  [12.458, 706, 364, 0.92, 0.09],
+];
+const DRIVEN = [[11.625, -0.04, 0.02, 0], [11.875, 0.02, 0.035, 0], [12.0, -0.07, 0.05, -0.02], [12.167, 0.1, -0.02, 0.03], [12.375, 0.04, 0.02, 0], [12.458, 0.09, 0, 0.02]];
+function driver(P, t, o) {
+  const body = act(t, { x: 330, foot: 1055, top: 45, lag: 0.15, snap: 4, keys: DRIVEN });
+  // the act moves the hand with the rest of him, so it is asked for where it has to land
+  const before = (x, y) => { const [X, Y] = body(x, y); return [2 * x - X, 2 * y - Y]; };
+  P.with(body, () => B.lunge(P, { x: o.x, y: 1055, h: TALL, t: twos(t), lean: o.lean, rim: "#ffe08a", expr: o.expr, blow: o.blow, fistAt: before(o.fx, o.fy), elbowAt: o.elbow, s: o.s / (TALL / 1776), stretch: o.stretch ?? 1 }));
+}
+const SHEET = [[-200, -200, 1], [1480, -200, 1], [1480, 920, 1], [-200, 920, 1]];
+// the two frames of first contact: the drawing alone on flat ground, in negative and then on gold
+function contact(F, t, n) {
+  const at = [1052, 436];
+  F.cels((P) => P.fill(SHEET, { col: n ? "#ffbe1e" : "#0b0e26", wob: 0 }));
+  speed(F, t, at, 1, n ? "#141d4c" : "#ffffff", 0.3);
   F.cels((P) => {
-    const smearing = a >= -0.084 && a < -0.001, rising = !smearing && a < 0 && t >= 11.41, cocked = a < 0 && t < 11.41;
-    if (a < 0) {
+    spikes(P, at[0], at[1], 170, n ? 340 : 400, 14, n ? "#fffbe0" : "#ffffff", 0.2 + n * 0.2, 5 + n, { ink: B.INK, inkW: 10 });
+    squashed(P, at[0] + 14, at[1] - 100, 108, "b", t, n ? 0.62 : 0.78); squashed(P, at[0] + 20, at[1] + 106, 108, "a", t, n ? 0.62 : 0.78);
+    driver(P, t, { x: 290, fx: 805 + 14 * n, fy: 440, s: 1.22 + 0.06 * n, lean: 0, blow: 0.2, expr: "shout" });
+  }, { x: 652, y: 360, zoom: 1.08 + 0.03 * n, roll: 0.05 });
+  return { neg: n ? 0 : 1, bloom: n ? 0.5 : 0, vig: 0.15, knee: 1.1, grain: 0.02, bars: 0.09, zoomBlur: n ? 0.025 : 0, zoomAt: [0.8, 0.4] };
+}
+function punch(F, t) {
+  const a = t - 11.58, f = Math.floor(t * 24 + 1e-6), burstA = t - MERGED;
+  if (a < 0) { // cocked, up and the smear, the two answers flying in
+    const smearing = a >= -0.084 && a < -0.001, rising = !smearing && t >= 11.41, cocked = t < 11.41;
+    const cam = { x: 640, y: 360, zoom: 1.0, roll: 0.05 };
+    sky(F, t, { ...cam, zoom: 1.2 }, { eye: HIT, a: "#8a30a0", aa: 0.45 });
+    speed(F, t, HIT, 0.9, "#fff6d0", 0.4);
+    F.cels((P) => {
       const close = inCubic(ramp(11.3, 11.58, t));
       B.answer(P, { x: mix(1180, HIT[0] - 20, close), y: mix(530, HIT[1] + 56, close), r: 96, kind: "a", t: twos(t, 24) });
       B.answer(P, { x: mix(940, HIT[0] + 10, close), y: mix(190, HIT[1] - 56, close), r: 96, kind: "b", t: twos(t, 24) });
-    }
+      // where the mitt and its elbow are in each drawing before the blow
+      const fx = smearing ? (a < -0.05 ? 720 : 790) : rising ? 660 : mix(600, 578, ramp(11.3, 11.4, t));
+      const fy = smearing ? 455 : rising ? 205 : mix(380, 362, ramp(11.3, 11.4, t));
+      const body = act(t, { x: 330, foot: 1055, top: 45, lag: 0.15, snap: 4, keys: [[11.3, -0.04, 0.02, 0], [11.4, -0.08, 0.04, -0.02], [11.53, 0.08, -0.01, 0.03], [11.72, 0.02, 0.035, 0], [12.0, 0.07, 0, 0.02]] });
+      const before = (x, y) => { const [X, Y] = body(x, y); return [2 * x - X, 2 * y - Y]; };
+      if (smearing) { const q = [[590, 190], [700, 118], [800, 210], [fx - 20, fy - 40]]; P.line(q, [0, 40, 100, 130], B.INK); P.line(q, [0, 24, 76, 104], "#ffcf12"); P.line(q.map(([x, y]) => [x + 16, y - 44]), [0, 10, 22, 8], "#fff6d0"); }
+      P.with(body, () => B.lunge(P, { x: cocked ? 262 : rising ? 278 : 290, y: 1055, h: TALL, t: twos(t), lean: cocked ? -0.1 : rising ? -0.04 : 0, rim: "#ffe08a", expr: cocked || rising ? "fierce" : "shout", blow: 0, fistAt: before(fx, fy), elbowAt: cocked ? [540, 590] : rising ? [540, 420] : undefined, s: (cocked || rising ? 0.92 : 1.1) / (TALL / 1776), stretch: smearing ? 1.8 : 1 }));
+    }, cam);
+    return { bars: 0.09, bloom: 1.15, zoomBlur: 0.03, zoomAt: [HIT[0] / 1280, 1 - HIT[1] / 720] };
+  }
+  F.jolt = shake(t, SHAKES);
+  const n = f - Math.round(LAUNCH * 24);
+  if (n < 2) return contact(F, t, n);
+
+  const v = twos(t, 24), strain = v >= 11.958 && v < 12.15, jit = (k) => (strain ? (hash(f + k) - 0.5) * 16 : 0);
+  const [, x, mx, my, s, lean, blow, r] = keyed(v, DRIVE), [, cx, cy, zoom, roll] = keyed(v, LENS);
+  const fx = mx + jit(1), fy = my + jit(2);
+  // the sun rides on the knuckles
+  const sun = burstA < 0 ? [HIT[0] + 10, HIT[1] + 8] : [Math.min(1160, fx + 108 * s + 24), fy - 22];
+  const cam = { x: cx, y: cy, zoom, roll };
+  sky(F, t, { ...cam, zoom: 1.2 }, { eye: sun, a: "#ffb020", aa: 0.9 });
+  if (burstA >= 0) spiral(F, t, sun, burstA * 0.95 + 0.14, cam, 0.8);
+  speed(F, t, sun, strain ? 1 : burstA < 0.08 ? 0.5 : 0.75, "#fff6d0", strain ? 0.5 : 0.4);
+  F.cels((P) => {
     // the orbs are behind the knuckles that drive them
-    if (a >= 0 && burstA < 0) {
-      const step = f - Math.floor(11.58 * 24 + 1e-6), [x, y] = HIT;
-      if (step <= 0) { squashed(P, x + 8, y - 72, 106, "b", t, 0.78); squashed(P, x + 14, y + 88, 106, "a", t, 0.78); }
-      else if (step === 1) { squashed(P, x + 12, y - 28, 112, "b", t, 0.66); squashed(P, x + 8, y + 44, 112, "a", t, 0.66); }
-      else merging(P, x + 14, y + 8, step === 2 ? 138 : 150, -0.6 + (step - 2) * 1.5, step === 2 ? 0 : 0.6);
-    }
-    if (burstA >= 0) {
+    if (burstA < 0) {
+      if (n === 2) { squashed(P, sun[0] + 16, sun[1] - 74, 112, "b", t, 0.66); squashed(P, sun[0] - 6, sun[1] + 70, 108, "a", t, 0.66); }
+      else merging(P, sun[0], sun[1], n === 3 ? 138 : 152, -0.6 + (n - 3) * 1.5, n === 3 ? 0 : 0.6);
+    } else {
       const m = outCubic(ramp(0, 0.3, burstA));
-      for (let i = 0; i < 2; i++) for (let j = 0; j < 8; j++) { const an = i * 3.14159 + j * 0.34 + burstA * 9, rr = 130 + 170 * m + j * 9; if (m < 0.9) P.fill(ring(HIT[0] + Math.cos(an) * rr, HIT[1] + Math.sin(an) * rr * 0.8, 40 * (1 - j / 9) * (1 - m)), { col: B.ANSWERS[i ? "b" : "a"].col, ink: B.INK, inkW: 3 }); }
-      burst(P, burstA, HIT[0], HIT[1], 34, 640, PINK, 21); burst(P, burstA, HIT[0], HIT[1], 34, 640, LIME, 77);
-      B.answer(P, { x: HIT[0] + 20, y: HIT[1], r: 130 + 46 * outBack(ramp(0, 0.3, twos(t, 24) - MERGED)) + 300 * inCubic(ramp(0.25, 0.92, d)), kind: "sun", t: t * 0.7 });
+      for (let i = 0; i < 2; i++) for (let j = 0; j < 8; j++) { const an = i * 3.14159 + j * 0.34 + burstA * 9, rr = 130 + 170 * m + j * 9; if (m < 0.9) P.fill(ring(sun[0] + Math.cos(an) * rr, sun[1] + Math.sin(an) * rr * 0.8, 40 * (1 - j / 9) * (1 - m)), { col: B.ANSWERS[i ? "b" : "a"].col, ink: B.INK, inkW: 3 }); }
+      burst(P, burstA, sun[0], sun[1], 34, 640, PINK, 21); burst(P, burstA, sun[0], sun[1], 34, 640, LIME, 77);
+      B.answer(P, { x: sun[0], y: sun[1], r: r * (1 + 0.16 * (1 - ramp(0.02, 0.2, burstA))), kind: "sun", t: t * 0.7 });
     }
-    // where the mitt and its elbow are in each drawing before the blow
-    const fx = a < 0 ? (smearing ? (a < -0.05 ? 720 : 790) : rising ? 660 : mix(600, 578, ramp(11.3, 11.4, t))) : 850 - 45 * Math.exp(-a * 14) + 300 * drive;
-    const fy = a < 0 ? (smearing ? 455 : rising ? 205 : mix(380, 362, ramp(11.3, 11.4, t))) : 440 - 10 * drive;
-    const body = act(t, { x: 330, foot: 1055, top: 45, lag: 0.15, snap: 4, keys: [[11.3, -0.04, 0.02, 0], [11.4, -0.08, 0.04, -0.02], [11.53, 0.08, -0.01, 0.03], [11.72, 0.02, 0.035, 0], [12.0, 0.07, 0, 0.02]] });
-    // the act moves the hand with the rest of him, so it is asked for where it has to land
-    const before = (x, y) => { const [X, Y] = body(x, y); return [2 * x - X, 2 * y - Y]; };
-    if (smearing) { const q = [[590, 190], [700, 118], [800, 210], [fx - 20, fy - 40]]; P.line(q, [0, 40, 100, 130], B.INK); P.line(q, [0, 24, 76, 104], "#ffcf12"); P.line(q.map(([x, y]) => [x + 16, y - 44]), [0, 10, 22, 8], "#fff6d0"); }
-    P.with(body, () => B.lunge(P, { x: (cocked ? 262 : rising ? 278 : 290) + 90 * drive, y: 1055, h: TALL, t: twos(t), lean: (cocked ? -0.1 : rising ? -0.04 : 0) + 0.05 * drive, rim: "#ffe08a", expr: cocked || rising ? "fierce" : "shout", blow: smooth(0.2, 0.55, twos(t) - 11.58), fistAt: before(fx, fy), elbowAt: cocked ? [540, 590] : rising ? [540, 420] : undefined, s: (cocked || rising ? 0.92 : smearing || a < 0 ? 1.1 : 1.22) / (TALL / 1776), stretch: smearing ? 1.8 : 1 }));
-    if (burstA >= 0) sparks(P, HIT[0], HIT[1], burstA, 26, 330, [2.6, 2.3, 1.2], 40);
-    // the shock of the blow, a ring out to the edges
-    const w = ramp(0, 0.42, d);
-    if (d >= 0 && w < 1) { const R = 130 + 1300 * outCubic(w), q = ring(HIT[0], HIT[1], R, R * 0.86, 40); P.line([...q, q[0]], [1, 1].map(() => 46 * (1 - w) + 6), B.INK); P.line([...q, q[0]], [1, 1].map(() => 28 * (1 - w) + 2), "#fff6d0"); }
+    // the shock of the blow, and of the drive, out to the edges: behind him, never across his face
+    const w = ramp(0, 0.34, t - MERGED), w2 = ramp(12.167, 12.45, t);
+    if (burstA >= 0 && w < 1) shock(P, sun[0], sun[1], 260 + 1000 * outCubic(w), 17 * (1 - w) + 3, "#fff6d0", 9);
+    if (w2 > 0 && w2 < 1) shock(P, fx, fy, 300 + 950 * outCubic(w2), 20 * (1 - w2) + 3, "#ffffff", 13);
+    // the drive: what the mitt leaves behind it
+    if (v >= 12.167 - 1e-6 && v < 12.25) for (let i = 0; i < 9; i++) { const o = (i - 4) * 30 * s, L = 300 + 260 * hash(i + f); P.line([[fx - 120 - L, fy + o * 1.1 + 70], [fx - 60, fy + o * 0.7]], [0, 10 + 14 * hash(i)], i % 3 ? "#fff6d0" : B.INK); }
+    driver(P, t, { x, fx, fy, s, lean, blow, expr: strain ? "fierce" : "shout", stretch: v >= 12.167 - 1e-6 && v < 12.2 ? 1.45 : 1 });
+    // the sun pushes back: light splits against the knuckles
+    if (strain) { const kx = fx + 118 * s, ky = fy - 10; spikes(P, kx, ky, 18, 150, 9, [2.8, 2.7, 2.1], f * 1.7, f, { ink: B.INK, inkW: 6 }); sparks(P, kx, ky, t * 2, 16, 260, [2.6, 2.3, 1.2], 7); }
+    if (burstA >= 0) sparks(P, sun[0], sun[1], burstA, 24, 330, [2.6, 2.3, 1.2], 40);
   }, cam);
-  // two frames of negative on contact, one of white as the sun comes out of the two
-  const neg = f === 278 || f === 279 ? 1 : 0;
-  return { neg, flash: t >= MERGED + 0.035 && t < MERGED + 0.077 ? 0.75 : 0, flashC: [1, 0.96, 0.8], bars: 0.09, bloom: a >= 0 && burstA < 0 ? 0.75 : 1.15, zoomBlur: a < 0 ? 0.03 : burstA > 0 ? 0.14 * Math.exp(-burstA * 8) : 0.012, zoomAt: [HIT[0] / 1280, 1 - HIT[1] / 720] };
+  const kick = t >= 12.167 ? Math.exp(-(t - 12.167) * 11) : 0;
+  return { bars: 0.09, bloom: 0.8, knee: 0.9, zoomBlur: 0.006 + 0.028 * (burstA > 0 ? Math.exp(-burstA * 11) : 0) + 0.012 * kick, zoomAt: [sun[0] / 1280, 1 - sun[1] / 720] };
 }
 
-// wide: the blow goes out over the whole harbour, the wreck comes apart and the sky opens
-const EYE = [920, 250];
-const STRUCK = { ...WIDE, x: WIDE.x + 195 }; // stood clear of the hero's face and fist
-function opened(F, t) {
-  const a = t - 12.5;
-  return a < 0.667 ? torn(F, t, a) : cleared(F, t, a);
+// ---- behind him now: the blow into the wreck, the sky torn open, and morning -------------------------------------------------------
+// paint only inside a box of the sheet
+function within(F, [x0, y0, x1, y1], draw) {
+  const { gl } = F.g, k = F.paint.w / 1280, X = Math.max(0, Math.floor(x0 * k)), Y = Math.max(0, Math.floor((720 - y1) * k));
+  gl.enable(gl.SCISSOR_TEST); gl.scissor(X, Y, Math.max(0, Math.ceil(x1 * k) - X), Math.max(0, Math.ceil((720 - y0) * k) - Y));
+  draw();
+  gl.disable(gl.SCISSOR_TEST);
 }
-
-// close on the wreck: the one light comes in from his side and goes through both heads, one after the other
-function torn(F, t, a) {
-  const v = twos(t, 24) - 12.5, W = { x: 850, y: 352, k: 0.76 }, u = ramp(0.08, 0.667, a);
-  const cam = { x: mix(515, 550, u), y: 352, zoom: mix(0.99, 0.93, outCubic(u)), roll: 0.05 };
-  sky(F, t, { ...cam, zoom: 1 }, { open: 0.55 * smooth(0.33, 0.8, a), eye: [700, 300], a: "#ffb020", aa: 0.6 });
-  const nose = mix(250, 1500, ramp(0.083, 0.42, a)), Y = 334;
-  const head = (side, hit) => {
-    const k = v - hit; // time since the light reached this one
-    return {
-      dx: held(k, [[-9, -side * 10], [0, 62], [0.08, 90], [0.17, 66], [0.25, 78]]) + side * 46 * smooth(0.1, 0.35, k) + side * 60 * ramp(0.25, 0.6, k) + (k > 0 ? (hash(Math.floor(t * 24) + side) - 0.5) * 14 : 0),
-      dy: held(k, [[-9, 0], [0, -34], [0.08, -54], [0.17, -30], [0.25, -20]]) + 60 * smooth(0.18, 0.45, k) + 80 * inCubic(ramp(0.2, 0.55, k)),
-      rot: held(k, [[-9, -side * 0.08], [0, 0.2], [0.08, 0.34], [0.17, 0.22], [0.25, 0.27]]) * (side < 0 ? 1 : 0.9) + side * 0.12 * smooth(0.1, 0.35, k),
-      jaw: held(k, [[-9, 0.55], [0, 1.25], [0.17, 0.9], [0.29, 0.6]]),
-      s: held(k, [[-9, 1], [0, 1.08], [0.08, 0.97], [0.17, 1]]),
-      glow: k < 0 ? 1.6 : 2.6, dead: k >= 0.14,
-      hole: 92 * outBack(ramp(0, 0.14, k)), hot: k < 0 ? 0 : 1 - ramp(0.04, 0.22, k),
-      act: act(t, { x: side < 0 ? 410 : 868, foot: 800, top: 60, snap: 4, keys: [[12.5, -0.03, 0, 0], [12.5 + hit, 0.11, -0.03, 0.03], [12.62 + hit, 0.04, 0.05, 0]] }),
-    };
+// a point of the wreck's own sheet, on this sheet
+const onWreck = (W, [px, py]) => { const c = Math.cos(W.roll) * W.zoom, s = Math.sin(W.roll) * W.zoom; return [640 + W.sx + c * (px - W.x) - s * (py - W.y), 360 + W.sy + s * (px - W.x) + c * (py - W.y)]; };
+// the two heads before the light reaches them
+const braced = (t, side) => { const v = twos(t, 24); return { jaw: held(v, [[BEAM, 0.9], [12.542, 1.15], [12.583, 1.25]]), rot: side * held(v, [[BEAM, 0.08], [12.542, 0.18]]), dy: held(v, [[BEAM, -24], [12.542, -52]]), dx: side * 22, glow: 2.2 }; };
+// struck one after the other, then sagging apart
+function beaten(t, side) {
+  const k = twos(t, 24) - (side < 0 ? BREAK : 12.792); // time since the light reached this one
+  return {
+    dx: side * (held(k, [[-9, -8], [0, 66], [0.042, 96], [0.125, 70], [0.208, 80]]) + 60 * ramp(0.2, 0.9, k)),
+    dy: held(k, [[-9, -30], [0, -44], [0.042, -70], [0.125, -36], [0.208, -24]]) + 110 * smooth(0.18, 0.9, k),
+    rot: side * (held(k, [[-9, -0.06], [0, 0.24], [0.042, 0.38], [0.125, 0.26]]) + 0.14 * smooth(0.1, 0.6, k)),
+    jaw: held(k, [[-9, 1.1], [0, 1.3], [0.125, 0.95], [0.25, 0.7]]), glow: k < 0 ? 2.2 : 0, dead: k >= 0.083,
+    hole: 92 * outBack(ramp(0, 0.12, k)), hot: k < 0 ? 0 : 1 - ramp(0.05, 0.6, k),
   };
-  const heads = { a: head(-1, 0.167), b: head(1, 0.292) };
-  F.cels((P) => {
-    city(P, { t: twos(t), day: 0.6 * smooth(0.3, 0.8, a), y: 560 });
-    B.wreck(P, { t: twos(t), ...W, ...heads });
-    shallows(P, { t: twos(t), day: 0.6 * smooth(0.3, 0.8, a), y: 628 });
-  }, cam);
-  // the beam leaves his fist: a thick core inside a ragged, flickering edge, tapered at the hand
-  const from = [508 + 26 * outCubic(ramp(0.083, 0.3, a)), 452 - 8 * ramp(0.083, 0.667, a)], end = [Math.min(nose, 1600), Y], f = Math.floor(t * 24 + 1e-6);
-  const ray = (w, jag, seed) => {
-    const up = [], down = [];
-    for (let i = 0; i <= 14; i++) {
-      const s = i / 14, x = mix(from[0], end[0], s), y = mix(from[1], end[1], Math.min(1, s * 2.6)), h = w * (0.28 + 0.72 * Math.min(1, s * 3)) * 0.5;
-      up.push([x, y - h - jag * hash(i * 3 + f + seed), 1]); down.push([x, y + h + jag * hash(i * 5 + f + seed), 1]);
-    }
-    return [...up, ...down.reverse()];
-  };
-  F.cels((P) => {
-    const thin = 1 - 0.3 * smooth(0.45, 0.66, a);
-    if (nose > from[0] + 40) {
-      P.fill(ray(174 * thin, 40, 1), { col: "#ff8a10", a1: 0.45, soft: 34, wob: 0 });
-      P.fill(ray(100 * thin, 26, 9), { col: "#ffd21f", ink: B.INK, inkW: 6 });
-      P.fill(ray(54 * thin, 12, 17), { col: [2.6, 2.3, 1.4] });
-      for (let i = 0; i < 9; i++) { const s = (hash(i) + a * 3.2) % 1, x = mix(from[0], end[0], s), y = mix(from[1], end[1], Math.min(1, s * 2.6)) + (i % 2 ? 1 : -1) * (70 + 30 * hash(i + 2)); P.line([[x - 90, y], [x + 40 * hash(i + 4), y]], [0, 7], "#fff3b0"); }
-    }
-    if (nose < 1500) B.answer(P, { x: Math.max(nose, from[0] + 150), y: Y, r: 96, kind: "sun", t: t * 3 });
-    for (const [hit, x, side, seed] of [[0.167, 675, -1, 3], [0.292, 1025, 1, 60]]) {
-      const age = v - hit;
-      if (age < 0) continue;
-      plates(P, age, x, Y - 20, side < 0 ? "#3a3e6e" : "#4a3050", seed);
-      burst(P, age, x, Y, 30, 520, side < 0 ? PINK : LIME, seed + 9);
-      if (age < 0.09) B.glint(P, x, Y, 210, [3, 2.8, 2.2]);
-    }
-    sparks(P, 850, Y, a * 1.4, 26, 460, [2.6, 2.3, 1.2], 33);
-    // the follow-through, close to us: the recoil throws him back, he drives into it again
-    const push = held(twos(t, 24), [[12.5, 0], [12.66, -34], [12.75, -18], [12.83, 14], [12.91, 4], [13.0, 22], [13.08, 16]]);
-    P.with(act(t, { x: 176, foot: 850, top: 260, snap: 4, keys: [[12.5, 0.08, 0.02, 0], [12.66, -0.08, 0.05, -0.02], [12.83, 0.07, 0.02, 0.03], [13.0, 0.11, 0.05, 0.02]] }), () =>
-      B.lunge(P, { x: 150 + push, y: 850, h: 640, t: twos(t), lean: 0.04, rim: "#ffe08a", expr: "shout", blow: 1, fistAt: [from[0] - 26, from[1]], s: 1.9 }));
-  }, cam);
-  return { bars: 0.09, bloom: 1.05, zoomBlur: 0.04 * Math.exp(-Math.max(0, a - 0.167) * 9), zoomAt: [0.35, 0.56] };
 }
-// plate and timber torn off a head and thrown on down the beam's way, turning over as it goes
-function plates(P, age, x, y, col, seed) {
-  for (let i = 0; i < 11; i++) {
-    const h = (n) => hash(i * 7 + seed + n), an = -2.3 + 2.6 * h(1), v = 320 + 520 * h(2), go = outCubic(age * 1.3), th = h(3) * 6 + age * (h(4) - 0.5) * 16, r = 24 + 38 * h(5);
-    const X = x + Math.cos(an) * v * go + 230 * age, Yy = y + Math.sin(an) * v * go + 620 * age * age;
-    const q = [[-1, -0.6], [0.5, -0.8], [1.1, 0.1], [0.3, 0.75], [-0.7, 0.5]].map(([a, b]) => [X + r * (a * Math.cos(th) - b * Math.sin(th)), Yy + r * (a * Math.sin(th) + b * Math.cos(th)), 1]);
-    P.fill(q, { col, ink: B.INK, inkW: 5, rim: "#ffd45a", rimW: 12, rimDir: [-0.9, 0.2] });
+// plate and timber torn off a head and flung at the lens, growing as it comes
+function plates(P, age, x, y, col, seed, dir) {
+  if (age < 0 || age > 0.55) return;
+  for (let i = 0; i < 8; i++) {
+    const h = (n) => hash(i * 7 + seed + n), an = -2.9 + 2.7 * h(1), v = 420 + 700 * h(2), th = h(3) * 6 + age * (h(4) - 0.5) * 14, r = (10 + 24 * h(5) ** 2) * (1 + age * 4.5);
+    const X = x + Math.cos(an) * v * age * 1.5 + 260 * dir * age, Y = y + Math.sin(an) * v * age * 1.1 + 700 * age * age;
+    const q = [[-1, -0.6], [0.5, -0.8], [1.1, 0.1], [0.3, 0.75], [-0.7, 0.5]].map(([a, b]) => [X + r * (a * Math.cos(th) - b * Math.sin(th)), Y + r * (a * Math.sin(th) + b * Math.cos(th)), 1]);
+    P.fill(q, { col, ink: B.INK, inkW: 5, rim: "#ffd45a", rimW: 11, rimDir: [-0.7, -0.6] });
   }
 }
-
-// wide: the two heads hang holed and go under, the sky opens, and he comes up out of his own blow
-function cleared(F, t, a) {
-  const open = outCubic(ramp(0.2, 1.3, a)), day = smooth(0.5, 1.35, a), u = ramp(13.17, 14.0, t), cam = { x: 640 + 20 * u, y: mix(346, 330, u), zoom: mix(1.1, 1.0, outCubic(u)) };
-  sky(F, t, { ...cam, zoom: 1 }, { open, eye: EYE, a: "#ffb020", aa: 0.5 * (1 - open) });
-  const split = outCubic(ramp(0.5, 1.4, a)), gone = smooth(0.8, 1.6, a), d = twos(t);
-  const beat = Math.floor(t * 8 + 1e-6);
+// the harbour as it stands at t, the wreck in it and the water in front of the wreck. The sky tears from over the wreck, faster and
+// faster, and the morning runs out under it. Returns where the wreck is on the sheet
+function world(F, t, view, sun) {
+  const after = Math.max(0, t - BREAK), hit = t >= CRACK;
+  const hole = t < TEAR ? 0 : Math.min(700, 2.6 * Math.expm1(7.2 * (t - TEAR)));
+  const air = { t, a: [hit ? 4 + 62 * (1 - Math.exp(-after * 2.6)) + 9 * after : 0, hole, smooth(TEAR + 0.08, 13.3, t), 5 + 1.15 * hole], c: [0, 8, -72, hit ? 0 : 1], beam: -0.6 + 2.6 * (t - 11.3), sun };
+  sea(F, view, air);
+  const sink = smooth(12.875, 13.3, t), W = stand(F, view, WRECK, { ax: 640, foot: 640, px: 900, m: 39 });
+  if (W.z > 6 && sink < 1) {
+    F.cels((P) => B.wreck(P, { t: twos(t), y: 360 + 520 * sink, glow: hit ? 0 : 1.7, dead: t >= 12.792, split: hit ? 1.4 * outCubic(ramp(12.75, 13.2, t)) : 0, a: hit ? beaten(t, -1) : braced(t, -1), b: hit ? beaten(t, 1) : braced(t, 1) }), W);
+    // only the water and stone in front of it: traced again inside its own box
+    within(F, [W.sx + 640 - 760 * W.zoom, W.sy + 360 - 760 * W.zoom, W.sx + 640 + 760 * W.zoom, 720], () => sea(F, view, air, W.z));
+  }
+  return W;
+}
+// the two frames of the blow into the wreck: its two faces and the crack of light in them, black and white and then gold on navy
+function struck(F, t, m) {
+  const at = [862, 318];
+  F.cels((P) => P.fill(SHEET, { col: m ? "#101640" : "#10122c", wob: 0 }));
+  speed(F, t, at, 1, m ? "#ffd21f" : "#ffffff", 0.36);
   F.cels((P) => {
-    city(P, { t: d, day, y: 440 });
-    const sag = smooth(0.667, 1.0, a), head = (side) => ({ dead: true, glow: 0, hole: 92, jaw: 0.6 + 0.4 * sag, rot: side * (0.22 + 0.2 * sag), dx: side * 30, dy: 30 * sag, act: act(t, { x: side < 0 ? 410 : 868, foot: 800, top: 60, keys: [[13.17, side * 0.02, 0, 0], [13.4, side * 0.09, 0.08, 0]] }) });
-    if (gone < 1) B.wreck(P, { t: d, x: STRUCK.x, y: STRUCK.y + 330 * inCubic(gone), k: STRUCK.k * (1 - 0.15 * gone), split: split * 0.65, glow: 0, dead: true, a: head(-1), b: head(1) });
-    shallows(P, { t: d, day, y: 520 });
-  }, cam);
+    if (m) { spikes(P, at[0], at[1], 250, 500, 18, "#ff8a10", 0.1, 7); spikes(P, at[0], at[1], 190, 380, 16, "#ffd21f", 0.4, 11, { ink: B.INK, inkW: 8 }); }
+    hulk(P, at[0], at[1] + 70, 1.12 + 0.04 * m, m ? "#0b0e26" : "#ffffff", { maw: m ? "#fff3b0" : "#10122c" });
+    spikes(P, at[0], at[1], 62, 270, 8, m ? [2.6, 2.4, 1.8] : "#10122c", 0.39, 2, m ? { ink: B.INK, inkW: 5 } : {});
+    B.lunge(P, { x: 214, y: 900, h: 720, t: twos(t), lean: 0.1, rim: "#ffe08a", expr: "shout", blow: 1, fistAt: [574, 424], s: 2.3, glow: 1.6 });
+  }, { x: 640, y: 360, zoom: 1 + 0.035 * m, roll: -0.04 });
+  return { neg: m ? 0 : 1, bloom: m ? 0.6 : 0, vig: 0.2, knee: 1.05, grain: 0.02, bars: 0.085, zoomBlur: m ? 0.012 : 0, zoomAt: [at[0] / 1280, 1 - at[1] / 720] };
+}
+// the beam down the harbour into the wreck; the sky torn over it; he is flung back through the morning onto the pier, and the mitt
+// goes up to the sun
+function morning(F, t) {
+  F.jolt = shake(t, SHAKES);
+  const f = Math.floor(t * 24 + 1e-6), m = f - Math.round(CRACK * 24);
+  if (m === 0 || m === 1) return struck(F, t, m);
+  const view = rig(t), v = twos(t, 24), d = twos(t), core = at(view, CORE), c = [core.x, core.y];
+  const rise = smooth(12.875, 13.5, t), sun = [mix(c[0], 912, rise), mix(c[1] - 30, 112, rise)];
+  const W = world(F, t, view, sun);
   F.cels((P) => {
-    burst(P, a - 0.7, STRUCK.x, 340, 46, 720, "#1b1d3c", 11); burst(P, a - 0.75, STRUCK.x, 340, 30, 560, "#38243c", 61);
-    B.answer(P, { x: EYE[0], y: 128 - 34 * outCubic(ramp(0.6, 1.5, a)), r: mix(70, 40, smooth(0.6, 1.3, a)), kind: "sun", t });
-    roof(P, { day, y: 624, x1: 650 });
-    // knocked back on his heels, up again, and a laugh
-    P.with(act(t, { x: 430, foot: 632, top: 64, snap: 3.5, keys: [[13.17, -0.14, 0.1, -0.03], [13.3, 0.06, -0.04, 0.03], [13.62, -0.02, 0.05, 0], [13.82, 0.02, -0.02, 0]] }), () =>
-      B.figure(P, { t: d, x: 430, y: 632, h: 565, halo: day > 0.3 ? "#fff3b0" : "#cfe6ff", pose: "hips", expr: held(d, [[13.17, "shout"], [13.33, "cheer"], [13.75, "warm"]]), yaw: held(d, [[13.17, 0.3], [13.5, -0.1]]), pitch: held(d, [[13.17, 0.1], [13.33, -0.12], [13.75, 0]]), wind: 2.8, flare: [0.8, 1.2, 1.55][beat % 3], blow: beat % 2 ? 0.3 : 0.05, glow: 1.5, rim: day > 0.3 ? "#fff3b0" : RIM }));
-    sparks(P, EYE[0], 300, a * 0.5, 30, 420, [2.4, 2.1, 1.0], 80);
-  }, cam);
-  return { bars: 0.07 * (1 - day), bloom: 1.1, vig: 0.45 - 0.25 * day };
+    for (const [k, side, seed] of [["a", -1, 3], ["b", 1, 60]]) {
+      const age = v - (side < 0 ? BREAK : 12.792);
+      if (age < 0 || age > 0.55) continue;
+      const mouth = onWreck(W, B.mouthOf(k, beaten(t, side)));
+      burst(P, age, mouth[0], mouth[1], 30, 520, side < 0 ? PINK : LIME, seed + 9);
+      spikes(P, mouth[0], mouth[1], 24 * (1 - ramp(0, 0.2, age)), 130 * (1 - ramp(0, 0.2, age)), 8, [3, 2.8, 2.2], age * 4, seed);
+      plates(P, age, mouth[0], mouth[1], side < 0 ? "#3a3e6e" : "#4a3050", seed, side);
+    }
+    debris(P, view, t);
+    if (rise > 0) { B.answer(P, { x: sun[0], y: sun[1], r: mix(54, 40, rise), kind: "sun", t: t * 0.8 }); sparks(P, sun[0], sun[1], t * 0.5, 22, 330, [2.4, 2.1, 1.0], 80); }
+  });
+  // him
+  const push = held(v, [[BEAM, 0], [12.708, -40], [12.792, -22], [12.833, 6], [12.875, -10]]);
+  const from = [488 + push * 0.6, 474 - push * 0.3];
+  const down = v >= LAND - 1e-6, air = v >= AIR - 1e-6 && !down, k = ramp(AIR, LAND, v), settle = outCubic(ramp(LAND, 14.0, t));
+  const cam = { x: 640 - 14 * settle, y: 360 + 4 * settle, zoom: 1 + 0.05 * settle };
+  if (v < AIR - 1e-6) {
+    const fade = 1 - smooth(12.83, 12.93, t), thin = fade < 0.45 ? 0 : fade;
+    F.cels((P) => {
+      if (thin > 0) {
+        const k0 = ramp(BEAM - 0.04, 12.6, t);
+        lance(P, from, c, 180 * thin, 62 * thin, t, k0);
+        if (v < CRACK) B.answer(P, { x: mix(from[0], c[0], k0), y: mix(from[1], c[1], k0), r: mix(110, 66, k0), kind: "sun", t: t * 3 });
+        else { spikes(P, c[0], c[1], 34 * thin, 130 * thin, 11, "#ffd21f", t * 3, f, { ink: B.INK, inkW: 5 }); spikes(P, c[0], c[1], 18 * thin, 66 * thin, 9, [2.6, 2.4, 1.7], -t * 4, f + 3); }
+      }
+      // the shock of it, a ring out to the edges
+      const w = ramp(BREAK, 12.96, t);
+      if (w > 0 && w < 1) shock(P, c[0], c[1], 300 + 950 * outCubic(w), 14 * (1 - w) + 3, "#fff6d0", 11);
+    });
+    // close to us: the recoil throws him back, he drives into it again
+    F.cels((P) => P.with(act(t, { x: 270, foot: 690, top: 200, snap: 4, keys: [[BEAM, 0.08, 0.02, 0], [12.708, -0.08, 0.05, -0.02], [12.833, 0.06, 0.02, 0.03]] }), () =>
+      B.lunge(P, { x: 270 + push, y: 690, h: 500, t: twos(t), lean: push * 0.0022 + 0.02, rim: "#fff3b0", expr: "shout", blow: 0.8, fistAt: [from[0] - 16, from[1]], s: 2.7, glow: 1.6 })));
+    if (thin > 0) F.cels((P) => spikes(P, from[0] + 52, from[1], 12, 70 * thin, 9, [2.6, 2.4, 1.6], t * 7, f));
+  } else {
+    F.cels((P) => {
+      pier(P, { x: 508, y: 652 + 360 * (1 - outCubic(ramp(12.96, LAND, t))) });
+      if (down) { P.fill(ring(508, 654, 206 + 70 * (1 - ramp(LAND, 13.5, t)), 18, 24), { col: "#3a1030", a1: 0.6, soft: 8, wob: 0 }); burst(P, t - LAND, 508, 648, 26, 460, "#fff3b0", 8); }
+      // one throw: he lands with the near mitt cocked out low, gathers, then it goes up past the mark and settles
+      const up = held(v, [[AIR, 0.62], [LAND, 0.36], [13.333, 0], [13.458, 0.38], [13.5, 1.48], [13.583, 1.2], [13.667, 1.3], [13.75, 1.24]]);
+      // from where he stood to fire, up and over, back and down
+      const x = down ? 508 : mix(268, 508, k), y = down ? 652 : mix(700, 652, k) - 60 * Math.sin(Math.PI * k), h = down ? 548 : mix(505, 548, k);
+      const draw = () => B.figure(P, { t: d, x, y, h, pose: "up", up, expr: held(d, [[AIR, "shout"], [LAND, "fierce"], [13.5, "cheer"], [13.917, "warm"]]), yaw: held(d, [[AIR, 0.28], [LAND, 0.02], [13.5, -0.12], [13.833, -0.02]]), pitch: held(d, [[AIR, 0.1], [LAND, 0.24], [13.5, -0.18], [13.833, -0.08]]), wind: air ? 1.6 : 2.2, flare: air ? 0.2 : 1.1, blow: air ? 1 : 0.15, glow: 1.6, rim: "#fff3b0", halo: "#fff3b0", legs: true });
+      if (air) { // a leap, not a tumble: long on the way up, tucked at the top, long again into the landing; its path drawn behind him
+        const tip = -0.24 * Math.cos(k * 2.2), cs = Math.cos(tip), sn = Math.sin(tip), mid = y - h * 0.5;
+        const was = (u, off) => [mix(268, 508, u) + off, mix(700, 652, u) - 60 * Math.sin(Math.PI * u) - h * 0.42 + off * 0.5];
+        if (k > 0.1) for (const [off, w] of [[-120, 16], [-40, 26], [50, 12]]) P.line([was(Math.max(0, k - 0.45), off), was(k - 0.2, off), was(k, off)], [0, w * (1 - k), 0], "#fff6d0", { wob: 1 });
+        P.with(act(t, { x, foot: y, top: y - h, snap: 4, body: 0.5, keys: [[AIR, 0.08, -0.13, 0.03], [13.083, -0.02, 0.1, 0], [13.208, -0.05, -0.12, -0.02]] }), () =>
+          P.with((px, py) => [x + (px - x) * cs - (py - mid) * sn, mid + (px - x) * sn + (py - mid) * cs], draw));
+      // body: the raised mitt stays one drawing, not a far part that lags behind the arm
+      } else P.with(act(t, { x, foot: y + 6, top: y - h, snap: 3.5, body: 0.5, keys: [[LAND, 0.05, 0.19, 0.03], [13.25, -0.02, 0.06, 0], [13.375, 0.1, 0.24, 0.05], [13.5, -0.1, -0.13, -0.04], [13.667, -0.01, 0.05, 0], [13.833, -0.025, -0.01, -0.01]] }), draw);
+      // the top of the throw
+      const g = outBack(ramp(13.5, 13.625, t)) * (1 - 0.6 * ramp(13.75, 13.958, t));
+      if (t >= 13.5) {
+        star(P, 734, 92, 96 * g);
+        // the path the mitt took, beside the arm
+        if (t < 13.6) for (const [dx, w] of [[0, 11], [34, 7]]) P.line([[742 + dx, 380], [778 + dx, 290], [766 + dx, 196]], [0, w, 0], "#ffffff");
+      }
+    }, cam);
+  }
+  const day = smooth(TEAR + 0.08, 13.3, t);
+  return { bars: mix(0.085, 0.045, day), bloom: 0.9, vig: 0.4 - 0.14 * day, knee: mix(0.8, 0.95, day), zoomBlur: (t < BREAK ? 0.006 : 0.028 * Math.exp(-(t - BREAK) * 9)) + (air ? 0.012 * (1 - k) : 0), zoomAt: [c[0] / 1280, 1 - c[1] / 720] };
 }
 
 // the raised fist against the column of sun
@@ -515,7 +620,7 @@ function home(F, t) {
   return { bloom: 0.9 * fx, vig: 0.2 * fx, grain: 0.03 * fx, fringe: 0.01 * fx, sat: 1, knee: mix(1.05, 0.8, fx) };
 }
 
-const SHOTS = [[0, turning], [3.0, harbour], [4.6, faces], [5.8, lantern], [6.65, found], [7.6, eyes], [8.35, declare], [9.8, windup], [11.3, punch], [12.5, opened], [14.0, fistUp], [15.45, home]];
+const SHOTS = [[0, turning], [3.0, harbour], [4.6, faces], [5.8, lantern], [6.65, found], [7.6, eyes], [8.35, declare], [9.8, windup], [11.3, punch], [BEAM, morning], [14.0, fistUp], [15.45, home]];
 
 export function draw(F, t) {
   let i = SHOTS.length - 1;

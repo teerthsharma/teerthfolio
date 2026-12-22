@@ -3,9 +3,10 @@
 import * as A from "../cast/antipode.js";
 import { change } from "../cast/antipode-change.js";
 import { container, crane } from "../cast/antipode-port.js";
-import { back, flying, hull, jib, lit, quay, stacks, swarm, under } from "../cast/antipode-shot.js";
+import { back, flying, hull, jib, lit, quay, stacks, swarm } from "../cast/antipode-shot.js";
 import { BONE, ORANGE, ellipse } from "../cast/antipode-wind.js";
 import { T0, loadStorm, storm } from "../cast/antipode-space.js";
+import { canyon, loadCanyon } from "../cast/antipode-stage.js";
 import { act, burst, hash, inCubic, outBack, outCubic, ramp, shake, smooth, twos } from "../fx.js";
 import { mix } from "../painter.js";
 
@@ -288,64 +289,8 @@ const SHOTS = [
     rain(F, t, 1, t < go ? IN : OUT, t < go ? [606, 408, 270, 6.79] : undefined);
     return { bars: 0.06, bloom: 1.05, zoomBlur: t >= go ? 0.13 * Math.exp(-(t - go) * 9) : 0, zoomAt: [0.5, 0.45] };
   }],
-  // the proof: one box, drawn twice. Where it was, coming in; where it is, going back. The same steel.
-  [8.5, (F, t) => {
-    const a = t - 8.5, d = twos(t), snap = t >= 9.25, push = outBack(ramp(9.25, 9.5, t));
-    const cam = { x: 640 + 20 * a + 12 * push, y: 352, zoom: mix(1.1, 1.03, outCubic(a / 0.75)) + 0.1 * push, roll: -0.025 + 0.02 * push };
-    sky(F, t, { cam: { ...cam, zoom: 1.08 }, hz: 600, c: [1020, 180], swirl: 1.4, glow: "#8b8684" });
-    F.cels((P) => under(P, t), { ...cam, zoom: 1.04 });
-    const fly = ramp(8.5, 10.0, t), X = mix(990, 1150, fly), Y = mix(322, 262, fly), W = mix(350, 218, fly);
-    rain(F, t, 0.9, OUT);
-    F.cels((P) => {
-      shade(P, 372, 420, 170, 290);
-      // where it was: one dashed outline, its arrow still pointing in; where it is: going out
-      const c = Math.cos(-0.1), s0 = Math.sin(-0.1), at = (u, v) => [690 + (u * c - v * s0) * 0.825, 340 + (u * s0 + v * c) * 0.825];
-      for (const q of [[[-200, -80], [-156, -120], [244, -120], [244, 46], [200, 90], [-200, 90]], [[120, -20], [-40, -20], [-40, -52], [-130, 6], [-40, 64], [-40, 32], [120, 32]]]) q.forEach(([u, v], i) => {
-        const [U, V] = q[(i + 1) % q.length], n = Math.max(1, Math.round(Math.hypot(U - u, V - v) / 46));
-        for (let j = 0; j < n; j++) P.line([at(mix(u, U, j / n), mix(v, V, j / n)), at(mix(u, U, (j + 0.6) / n), mix(v, V, (j + 0.6) / n))], [6, 6], BONE, { a1: 1 - 0.55 * fly, wob: 0 });
-      });
-      // the rest of the cargo pouring back out past the crane
-      for (const [x0, y0, w, v, an] of [[560, 150, 90, 1, -0.4], [820, 500, 130, 1.4, 0.25], [760, 130, 60, 0.7, 0.5], [1080, 560, 74, 0.9, -0.2], [460, 560, 110, 1.6, 0.4], [1000, 110, 96, 1.1, 0.15]]) {
-        const x = x0 + 300 * v * a, y = y0 - 46 * v * a * (y0 < 340 ? 1 : -0.3);
-        for (let j = 0; j < 3; j++) P.line([[x - w * 0.5, y + (j - 1) * w * 0.16], [x - w * (2.4 + j * 0.3), y + (j - 1) * w * 0.3]], [w * 0.05, 0], j % 2 ? BONE : ORANGE, { a1: 0.7, wob: 0 });
-        container(P, { x, y, w, ang: an + v * a * 0.5 });
-      }
-      for (let i = 0; i < 3; i++) { const y = -55 + i * 62; P.line([at(225, y), [X - W * 0.55, Y + 22 + y * 0.8 * (W / 330)]], [0, 8], i % 2 ? BONE : ORANGE, { a1: 0.85, wob: 0 }); }
-      container(P, { x: X, y: Y, w: W, ang: -0.1 });
-      // shards of what broke, flying home into it
-      burst(P, 0.85 * (1 - ramp(8.5, 9.15, t)), X, Y, 26, 420, BONE, 61);
-      // drawn back across his chest, swung, carried through
-      const pose = beat(t, [[0, "follow"], [8.83, "windup"], [9.2, "cut"], [9.62, "follow"]]), who = { x: 372, y: 620, h: 520 };
-      acted(P, t, { x: 372, foot: 620, top: 130, snap: 4, keys: [[0, 0.04, 0.03, 0], [8.83, -0.09, 0.07, -0.03], [9.25, 0.13, 0, 0.04], [9.66, 0.05, 0.03, 0.01]] }, () => {
-        A.figure(P, { ...who, pose, t: d, expr: pose === "windup" ? "grit" : snap ? "shout" : "power", wind: snap ? 2.6 : 1.5 });
-        if (frames(t, 9.2, 2)) A.sweep(P, "windup", "cut", { ...who, bulge: -0.4 });
-      });
-      const [hx, hy] = A.handAt("cut", who);
-      ring(P, hx, hy, t - 9.25, 72, [2.4, 1.7, 0.9], 1, 10, 16);
-      burst(P, t - 9.25, hx, hy, 14, 120, ORANGE, 41);
-    }, cam);
-    rain(F, t, 0.18, OUT);
-    return { bars: 0.08, bloom: 1.05, zoomBlur: snap ? 0.07 * Math.exp(-(t - 9.25) * 12) : 0, zoomAt: [0.36, 0.45] };
-  }],
-  // now all of it. Every wind turns toward him: seen from low down, three quarters on
-  [10.0, (F, t) => {
-    const a = t - 10.0, cam = { x: 668 - 30 * a, y: 356, zoom: mix(1.06, 1.18, outCubic(a / 1.1)), roll: 0.11 };
-    sky(F, t, { cam: { ...cam, zoom: 1.25 }, c: [900, 60], swirl: 1.8 + a, hz: 660 });
-    F.cels((P) => { quay(P, { t, lean: 0.1, near: false }); }, { ...cam, zoom: 1.1 });
-    F.sky("SPEED", { t, a: "#ff9a30", aa: 0.55, b: [820, 200, 0.5, 0], blend: "over" });
-    F.cels((P) => {
-      A.gale(P, { x: 930, y: 118, r: mix(110, 190, a / 1.1), t, charge: 0.4 + 0.5 * smooth(0, 0.8, a), roll: -0.2 });
-      swarm(P, { x: 900, y: 150, t: t * 1.5, n: 18, r0: 760, r1: 150, pull: 0.6, size: 1.3 });
-      shade(P, 470, 470, 330, 380);
-      const pose = beat(t, [[0, "windup"], [10.29, "gather"], [10.79, "heave"]]), who = { x: 430, y: 930, h: 860 };
-      acted(P, t, { x: 430, foot: 930, top: 70, snap: 3.5, keys: [[10, 0, 0.05, 0], [10.08, -0.04, 0.09, -0.02], [10.29, 0.07, -0.02, 0.03], [10.6, 0.04, 0.05, 0.01], [10.79, -0.05, -0.04, -0.02]] }, () => {
-        A.figure(P, { ...who, pose, t: twos(t), expr: pose === "windup" ? "grit" : "shout", yaw: pose === "windup" ? -0.3 : 0.4, pitch: -0.12, wind: 2.8 });
-        if (frames(t, 10.25, 2)) A.sweep(P, "windup", "gather", { ...who, bulge: -0.42, k: 0.8 });
-      });
-    }, cam);
-    F.cels((P) => swarm(P, { x: 640, y: 330, t: t * 1.7, n: 6, r0: 760, r1: 420, pull: 0.8, size: 1.7, seed: 70 }), cam);
-    return { bloom: 1.15, bars: 0.08, zoomBlur: 0.025, zoomAt: [0.6, 0.4] };
-  }],
+  // one move down the canyon: after the box, his stride past the lens, every arrow turned about, and round him to the storm (cast/antipode-stage.js)
+  [8.5, canyon],
   // the reversed storm, one move on his face: thrown back as it swells behind him, in again for the breath, the blow (cast/antipode-space.js)
   [T0, storm],
   // let go
@@ -430,6 +375,7 @@ const SHOTS = [
 export const load = async (F) => {
   F.shader("BACK", BACK); F.shader("RAIN", RAIN); F.shader("TURN", TURN); F.shader("BARE", BARE);
   loadStorm(F);
+  loadCanyon(F);
   await F.loadPlates("p-topological-ml-toolkit");
 };
 export function draw(F, t) {

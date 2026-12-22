@@ -3,6 +3,8 @@
 import * as M from "../cast/meridian.js";
 import * as D from "../cast/meridian-set.js";
 import * as W from "../cast/meridian-flank.js";
+import * as S from "../cast/meridian-stage.js";
+import { at } from "../space.js";
 import { act, burst, clamp, inCubic, outBack, outCubic, ramp, shake, smooth, twos } from "../fx.js";
 import { mix, mixc } from "../painter.js";
 
@@ -59,14 +61,6 @@ const ring = (x, y, r, ry = r, n = 48) => Array.from({ length: n + 1 }, (_, i) =
 const sparing = (P, region) => {
   const r = P.put(region).r, mark = () => { P.queue.at(-1).cut = r; };
   return { fill: (pts, o) => { P.fill(pts, o); mark(); }, line: (pts, w, col, o) => { const n = P.queue.length; P.line(pts, w, col, o); if (P.queue.length > n) mark(); }, with: (fn, draw) => P.with(fn, draw) };
-};
-const outside = (x, y, r) => [[-3000, -3000], [4300, -3000], [4300, 3700], [-3000, 3700], [-3000, -3000], ...ring(x, y, r, r, 72), [-3000, -3000]];
-// the set as it is, and again as its own negative inside the ring
-const turning = (P, t, x, y, draw) => {
-  const r = reach(t);
-  if (r < 1400) draw(P, false);
-  if (r > 0) draw(sparing(P, outside(x, y, r)), true);
-  if (r > 0 && r < 1400) for (const [dr, w, col] of [[0, 50, "#031a12"], [0, 36, "#f6fffa"], [-58, 12, "#f6fffa"], [-58, 3, "#031a12"]]) P.line(ring(x, y, Math.max(1, r + dr)), [w, w], col, { wob: 0 });
 };
 // an authored impact frame: a flat ground, lines from the watch, him as one shape with the watch and the red glove kept
 const impact = (F, fig, hot, flip) => {
@@ -211,42 +205,11 @@ const SHOTS = [
     F.sky("SPEED", { t, a: "#e8fff4", aa: t >= 6.3 ? 0.9 : 0, b: [648, 420, 0.5, 0], blend: "over" });
     return { bloom: 0.7, bars: 0.1, flash: t >= 6.3 && t < 6.36 ? 0.85 : 0, flashC: [0.9, 1, 0.95] };
   }],
-  // everything stops: two drawn frames, the ring out from the watch, and he keeps walking through what it has turned
+  // everything stops: two drawn frames, then one move through the stopped world, from high over the frozen fall down to him
   [STOP, (F, t) => {
-    const d = twos(t), u = ramp(STOP, 7.95, t), x = mix(230, 370, ramp(STOP, 7.95, d)), fig = { x, y: 654, h: 540, arms: "walk", walk: 0.25 + (d - STOP) * 0.85, lid: 0 };
-    const s = fig.h / 668, hot = [x - 62 * s, fig.y - 402 * s];
-    if (t < STOP + 1 / 12) return impact(F, { ...fig, walk: 0.25, x: 230, arms: t < STOP + 1 / 24 ? "gather" : "burst", stance: 1 }, [230 - 62 * s, hot[1]], t >= STOP + 1 / 24);
-    night(F, t, { moon: [300, 170, 140], cr: 600, at: hot });
-    F.cels((P) => turning(P, t, hot[0], hot[1], (Q, neg) => {
-      Q.with((a, b) => [1280 - a + 14 * u, b], () => { W.flank(Q, { neg, glass: true, front: () => 0.86, t: water(t), cable: { mark: smooth(7.2, 7.4, t) * warn(t) } }); W.quay(Q, neg); });
-      D.drops(Q, { n: 44, seed: 3, box: [0, 80, 800, 560], r: 7, neg, grow: outBack(ramp(STOP, STOP + 0.5, t)) });
-    }));
-    const blink = t > 7.46 && t < 7.6;
-    const reachUp = outBack(ramp(7.04, 7.24, d)) - smooth(7.62, 7.86, d), arms = d < 6.95 ? M.between("burst", "walk", smooth(6.55, 6.92, d)) : M.between("walk", "tap", reachUp);
-    F.cels((P) => {
-      actor(P, t, fig, [[6.42, -0.1, -0.02, 0], [6.7, 0.02, 0.03, 0], [6.96, -0.06, 0.05, -0.03], [7.14, 0.12, -0.02, 0.03], [7.62, 0, 0.02, 0]], () => M.figure(P, { t: d, ...fig, arms, stance: 0, expression: t > 7.1 ? "power" : "calm", yaw: 0.3 * smooth(6.95, 7.25, d) - 0.12, pitch: -0.12 * reachUp, aura: 0, ...(blink && { open: 0 }) }));
-      // the drop rings like a glass where he touches it
-      rings(P, ...onFig(fig, 884, 70), t - 7.24, 90);
-    });
-    // the near drops hang in front of him, and slide past faster than he does
-    F.cels((P) => { D.drops(P, { n: 5, seed: 71, box: [20, 120, 300, 640], r: 24, neg: still(t) }); D.drops(P, { n: 6, seed: 17, box: [700, 160, 1000, 680], r: 26, neg: still(t) }); }, { x: mix(600, 700, u), y: 360, zoom: 1.04 });
-    return { bloom: 0.35, knee: 1.15, bars: 0.08, zoomBlur: 0.08 * Math.exp(-(t - STOP - 1 / 12) * 8) };
-  }],
-  // from behind and a little to one side: he walks past the hanging drops, round the moment
-  [7.95, (F, t) => {
-    const u = smooth(7.95, 9.2, t), cam = { x: mix(590, 700, u), y: 360, zoom: 1.04 }, far = { x: mix(720, 560, u), y: 340, zoom: 1.14 };
-    night(F, t, { moon: [860, 200, 190], cr: 430, cam: far });
-    F.cels((P) => { works(P, t, { cr: 430 }); hanging(P, t, { n: 40, seed: 5, box: [100, 120, 1400, 660], r: 8 }); }, far);
-    const step = twos(t), go = ramp(7.95, 9.2, step), x = mix(300, 860, go), bob = -13 * Math.abs(Math.cos(step * 5.2)), sc = 0.47 - 0.025 * go;
-    F.cels((P) => {
-      P.fill([[-300, 606, 1], [1600, 606, 1], [1600, 900, 1], [-300, 900, 1]], { col: "#bfdccd", col2: "#e8f6ee", grad: [640, 606, 640, 690], hard: 0.4, ink: M.INK, inkW: 6, tex: 0.4 });
-      for (const [y, w] of [[622, 3], [650, 4], [694, 6]]) P.line([[-300, y], [1600, y]], [w, w], "#2a6a52");
-      for (let i = -3; i < 18; i++) P.line([[i * 96 + 30, 650], [(i * 96 + 30 - 640) * 1.5 + 640, 790]], [2, 5], "#2a6a52");
-    }, cam);
-    const turn = outBack(ramp(8.4, 8.66, step)) - smooth(8.96, 9.16, step);
-    F.cels((P) => { hanging(P, t, { n: 8, seed: 91, box: [300, 60, 1900, 560], r: 22 }); }, { x: mix(400, 1100, u), y: 360, zoom: 1.12 });
-    F.cels((P) => P.with(M.place(x, 239 + bob + 20 * go, sc, 0), () => P.with((a, b) => [a - 640, b - 360], () => acted(P, t, { x: 640, foot: 1300, top: 100, snap: 3.5, keys: [[7.95, 0, 0, 0], [8.1, 0.04, 0.01, 0.02], [8.32, -0.05, 0.035, -0.02], [8.55, 0.06, -0.01, 0.03], [9.0, -0.02, 0.02, -0.02]] }, () => { const Q = M.inked(P, sc); D.back(Q, { t: step, turn }); D.rearArms(Q, step); }))), cam);
-    return { bloom: 0.3, knee: 1.15, bars: 0.08 };
+    if (t >= STOP + 1 / 12) return S.grand(F, t);
+    const v = S.view(6.5), feet = at(v, [S.HX, 0, S.heroZ(6.5)]), s = (feet.k * 1.9) / 668;
+    return impact(F, { x: feet.x, y: feet.y, h: feet.k * 1.9, walk: 0.25, lid: 0, arms: t < STOP + 1 / 24 ? "gather" : "burst", stance: 1 }, [feet.x - 62 * s, feet.y - 402 * s], t >= STOP + 1 / 24);
   }],
   // one tower of the moment hangs crooked. He steps to it, and as his hand turns it comes round to true
   [9.2, (F, t) => {
@@ -441,7 +404,7 @@ const SHOTS = [
   }],
 ];
 
-export const load = async (F) => { F.shader("DAM", D.DAM); F.shader("HOUR", D.HOUR); await F.loadPlates("pr-tensorflow-124410"); };
+export const load = async (F) => { F.shader("DAM", D.DAM); F.shader("HOUR", D.HOUR); S.loadStage(F); await F.loadPlates("pr-tensorflow-124410"); };
 export function draw(F, t) {
   let i = SHOTS.length - 1;
   while (i > 0 && SHOTS[i][0] > t + 1e-6) i--;

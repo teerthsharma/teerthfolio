@@ -1,10 +1,12 @@
 // HOARD, the keeper of every key: the pup on its fountain becomes a bored keeper in a desert observatory, snaps once, and the whole
 // sky is a cabinet of golden drawers. Eleven keys find eleven locks, the last key turns, the sky opens onto dawn, and the pup is back.
 import * as H from "../cast/hoard.js";
+import * as S from "../cast/hoard-stage.js";
+import { at } from "../space.js";
 import { drawer, ell, GEM, glint, GOLD, greatKey, key, limb, lock, sharp } from "../cast/hoard-keys.js";
 import { CONTACT, hand } from "../cast/hoard-hands.js";
 import { burst, hash, inCubic, outBack, outCubic, ramp, shake, smooth, twos } from "../fx.js";
-import { mix, mixc } from "../painter.js";
+import { mix, mixc, rgb } from "../painter.js";
 
 export const dur = 18.5;
 export const fps = 24;
@@ -99,6 +101,7 @@ void main() {
 export async function load(F) {
   F.shader("HSKY", SKY_BODY);
   F.shader("HRAIN", RAIN_BODY);
+  S.load(F);
   await F.loadPlates("pr-polychrom-79");
 }
 
@@ -300,7 +303,7 @@ function cabinet(P, x0, x1) {
 // ---- the door the sky is: the whole cabinet in two leaves, hinged off both edges of the frame, meeting at cx. g 0 shut .. 1
 // swung away into the dawn. Everything on a leaf is drawn flat and shut, then carried round with it
 const HINGE = [-200, 1500], Y0 = -290, Y1 = 615, SWING = 1.05; // wider and taller than the widest lens on them
-function leaves(P, g, cx = 640, boss = null) {
+function leaves(P, g, cx = 640) {
   const th = g * SWING, far = Math.sin(th) / Math.sin(SWING);
   for (const [i, hx] of HINGE.entries()) {
     const m = i ? 1 : -1, W = Math.abs(cx - hx), fx = hx - m * W * Math.cos(th), top = mix(Y0, 30, far), low = mix(Y1, 505, far);
@@ -315,8 +318,6 @@ function leaves(P, g, cx = 640, boss = null) {
       // the leaf turns from the dawn as it swings
       if (g > 0) P.fill(box(0, W, Y0, Y1), { col: "#010a06", a1: 0.4 * Math.sin(th), wob: 0 });
     });
-    // half of the great keyhole plate rides each leaf
-    if (boss !== null) P.with((x, y) => onLeaf(m < 0 ? Math.min(x, cx) : Math.max(x, cx), y), () => plate(P, boss, 1));
     // the thickness of the free edge
     const t = 6 + 52 * Math.sin(th), [ax, ay] = at(1, 0), [bx, by] = at(1, 1), ex = fx - m * t;
     if (g > 0.01) {
@@ -326,14 +327,6 @@ function leaves(P, g, cx = 640, boss = null) {
     }
   }
 }
-// dawn thrown across the sand from between the two free edges: a broad soft wedge and a hard one inside it
-function spill(P, g, cx) {
-  const c = Math.cos(g * SWING), l = HINGE[0] + (cx - HINGE[0]) * c - 8, r = HINGE[1] - (HINGE[1] - cx) * c + 8, k = Math.min(1, g * 2.5);
-  const wedge = (grow, o) => P.fill(sharp([[l, 592], [r, 592], [r + grow, 860], [l - grow, 860]]), { col: [0.95, 0.55, 0.16], add: 1, wob: 0, ...o });
-  wedge(520, { soft: 30, a1: 0.45 * k });
-  wedge(230, { soft: 3, a1: 0.4 * k });
-}
-
 // the gold that finds the pup when the light goes out of the world
 function pool(P, a1) {
   if (a1 <= 0) return;
@@ -341,28 +334,6 @@ function pool(P, a1) {
   P.fill(ell(PUP[0], PUP[1], 70, 66), { col: [0.42, 0.33, 0.1], add: 1, soft: 56, a1, wob: 0 });
 }
 
-// ---- the sky's keyhole: a great gilt plate the bit goes into. spin turns its toothed ring a notch with every click
-const KEYWAY = [[770, 434], [838, 446], [884, 492], [896, 560], [900, 628, 1], [722, 628, 1], [730, 560], [702, 506], [712, 462]];
-const wheelOf = (y, r0, r1, n, a) => Array.from({ length: n * 4 }, (_, i) => { const b = (i / (n * 4)) * 6.283 + a, r = i % 4 < 2 ? r1 : r0; return [770 + r * Math.cos(b), y + r * Math.sin(b), 1]; });
-function keyhole(P, y, spin, seam) {
-  P.fill(ell(770, y, 230, 230), { col: [0.9, 0.62, 0.16], add: 1, soft: 90, a1: 0.35 + 0.4 * seam, wob: 0 });
-  P.fill(wheelOf(y, 172, 196, 20, spin * 0.5), { col: GOLD.dark, col2: GOLD.deep, grad: [640, y - 150, 900, y + 150], ink: INK, inkW: 4, rim: GOLD.lit, rimW: 6, rimDir: [-0.7, -0.7] });
-  P.fill(ell(770, y, 165, 165, 0, 48), { col: GOLD.base, col2: GOLD.dark, grad: [700, y - 90, 860, y + 120], hard: 0.85, ink: INK, inkW: 4, rim: GOLD.hi, rimW: 8, rimDir: [-0.6, -0.8] });
-  P.fill(ell(770, y, 138, 138, 0, 48), { col: "#0e5c3d", col2: "#04291a", grad: [720, y - 90, 840, y + 100], hard: 0.8, ink: INK, inkW: 4 });
-  for (let i = 0; i < 12; i++) { const b = (i / 12) * 6.283 + spin * 0.5; P.fill(ell(770 + 151 * Math.cos(b), y + 151 * Math.sin(b), 7, 7, 0, 8), { col: GEM.base, ink: INK, inkW: 2, wob: 0 }); }
-  P.fill(KEYWAY, { col: "#010503", ink: GOLD.lit, inkW: 6 });
-  P.line([[718, 468], [774, 442], [836, 454]], [0, 6, 0], [2.2, 1.8, 0.8], { wob: 0 });
-}
-// the plate as big as the key that goes into it, standing in the sand
-const PLATE_K = 1.5, BOSS = [770, 503];
-const big = (P, draw) => P.with((x, y) => [770 + (x - 770) * PLATE_K, 628 + (y - 628) * PLATE_K, PLATE_K], draw);
-const plate = (P, spin, seam) => big(P, () => keyhole(P, 545, spin, seam));
-// the plate's foot, drawn over the key so its tip is inside: the ring and face again below the keyway, and the slot's shadow
-function lip(P, y) {
-  const cap = (r) => { const a0 = Math.asin((628 - y) / r); return Array.from({ length: 17 }, (_, i) => { const a = a0 + ((Math.PI - 2 * a0) * i) / 16; return [770 + r * Math.cos(a), y + r * Math.sin(a), i % 16 ? 0 : 1]; }); };
-  P.fill(cap(165), { col: GOLD.base, col2: GOLD.dark, grad: [700, y - 90, 860, y + 120], hard: 0.85, ink: INK, inkW: 4, rim: GOLD.hi, rimW: 8, rimDir: [-0.6, -0.8] });
-  P.fill(cap(138), { col: "#0e5c3d", col2: "#04291a", grad: [720, y - 90, 840, y + 100], hard: 0.8, ink: INK, inkW: 4 });
-}
 // ---- the eleven locks on one arc of the sand, filled from the far ends inward; the eleventh is the near one in the middle
 const BED = [0, 10, 1, 9, 2, 8, 3, 7, 4, 6, 5].map((j) => { const u = (j - 5) / 5; return [640 + (j - 5) * 114, 618 - 268 * u * u, 124 - 40 * u * u, j < 5 ? -1 : 1]; });
 const AIM = 0.6; // the lean of a seated key: its bow stands clear of the shackle
@@ -454,13 +425,6 @@ function closeHand(P, t, neg) {
   for (const [u, v] of [[-52, 51], [4, 44], [62, 33]]) P.fill(ell(x + u, y + v, 11, 12), { col: GEM.base, col2: GEM.dark, grad: [x + u, y + v - 8, x + u, y + v + 10], ink: INK, inkW: 2.6 });
 }
 
-// the lens on the tower key: on the plate as it lands, up to the bow once, then back to hold the whole of it
-function keyCam(t) {
-  const up = smooth(12.86, 13.12, t), wide = smooth(13.2, 13.44, t), push = smooth(13.5, 13.95, t);
-  const at = (p, q, w) => mix(mix(p, q, up), w, wide);
-  return { x: at(650, 720, 660), y: at(250, -250, 215), zoom: at(1.05, 0.95, 0.72) + 0.05 * push };
-}
-
 const DRAWERS = [[1170, 96, 132], [1010, 250, 74], [1196, 388, 92], [740, 66, 82], [520, 150, 118], [270, 74, 150], [84, 236, 104], [170, 380, 66], [580, 330, 46], [700, 236, 40], [390, 270, 54], [906, 110, 62]];
 // the drawers answer the flipper: the low ones first, then on up the sky as it rises
 const drawers = (P, t) => DRAWERS.forEach(([x, y, w], i) => { const t0 = 6.2 + 0.75 * (1 - (y - 40) / 350) + 0.12 * Math.abs(x - 900) / 900; drawer(P, { x, y: y + 3 * Math.sin(t * 2 + i), w, open: outBack(ramp(t0, t0 + 0.28, t)) * (0.6 + 0.4 * hash(i + 2)), kind: i }); });
@@ -469,13 +433,86 @@ const SWEEP = [[6.0, 372, 420, -0.1], [6.14, 610, 600, 1.2], [6.24, 600, 640, 1.
 const FLING = [[7.2, 290, 200, -0.1], [7.36, 580, 590, 1.3], [7.5, 650, 600, 1.55], [7.58, 330, 360, -0.3], [7.65, 190, 430, -1.4], [7.74, 180, 600, -2.3], [7.95, 250, 570, -1.8], [8.2, 240, 550, -1.6]];
 const THROW = [[8.65, 520, 560, 1.0], [8.76, 650, 590, 1.55], [8.82, 360, 350, -0.3], [8.88, 190, 420, -1.45], [8.96, 180, 500, -1.75], [9.3, 230, 480, -1.4]];
 
-// the master key: hung over the keyhole, then driven home. Whatever is below the mouth of the keyway is inside it
-const CUT = 522, keyY = (t) => (t < 13.24 ? mix(-1500, -430, outCubic(ramp(12.5, 12.86, t))) : mix(-430, -30, inCubic(ramp(13.24, 13.38, t))));
-const sunk = (P, o, draw = greatKey) => P.with((x, y) => [x, Math.min(y, CUT)], () => draw(P, { x: 770, h: 720, ...o }));
-const mouth = (P) => { const arc = ell(770, CUT, 74, 17, 0, 40).slice(0, 21); P.line(arc, [13, 13], "#04100a"); P.line(arc, [7, 7], GOLD.lit, { wob: 0 }); };
-const TURN = [[12.5, 520, 520, -0.6], [12.9, 290, 370, -0.7], [13.1, 320, 350, -0.6], [13.23, 620, 560, 1.2], [13.3, 420, 330, -0.2], [13.37, 200, 450, -1.55], [13.45, 420, 400, -0.4], [13.53, 240, 610, -2.3], [13.68, 430, 340, -0.1], [13.77, 220, 640, -2.5], [14.0, 250, 620, -2.4]];
+// ---- the sky unlocks (12.5 .. 15.2): her two flippers in the head's coordinates, [time, x, y, ang] -------------------------------
+// drawn back, thrown up after the key, then a wrist turned on the dial for each click
+const TURN = [[12.5, 520, 600, -0.2], [12.63, 220, 330, -0.9], [12.78, 540, 560, 0.2], [12.9, 240, 210, -1.1], [13.06, 280, 250, -0.7], [13.23, 430, 500, 0.3], [13.31, 240, 260, -1.3], [13.44, 340, 340, -0.2], [13.53, 270, 270, -1.6], [13.68, 350, 340, -0.2], [13.78, 270, 250, -1.8], [13.9, 360, 340, 0], [13.97, 250, 230, -2.0], [14.0, 250, 230, -2.0]];
+// flung up as the wave goes over, gathered at the seam, and torn apart with the sky
+const RAISE = [[14.08, 420, 380, -0.4], [14.16, 190, 160, -0.7], [14.27, 120, 340, -1.4], [14.4, 250, 120, -0.2], [14.52, 480, 650, 1.5], [14.58, 540, 660, 1.7], [14.66, 130, 330, -1.4], [14.82, 170, 370, -1.2]];
+const RAISE2 = [[14.08, 420, 400, -0.4], [14.18, 130, 380, -1.45], [14.3, 240, 130, -0.3], [14.4, 130, 300, -1.2], [14.52, 480, 650, 1.5], [14.58, 540, 660, 1.7], [14.68, 130, 350, -1.45], [14.82, 180, 390, -1.2]];
+// [time, x, y, height] on the sheet: the whole of her in frame until the last push
+const STAND = [[12.5, 345, 385, 590], [12.86, 310, 382, 560], [13.33, 310, 382, 560], [14.0, 335, 380, 570]];
+const AWE = [[14.083, 355, 488, 400], [14.22, 345, 428, 455], [14.45, 355, 466, 440], [14.62, 640, 452, 480], [14.76, 645, 442, 500], [14.92, 560, 410, 560], [15.2, 525, 398, 610]];
+const TURNED = 14.875; // she turns to the dawn: three quarters, the drawing the next shot holds
 
-const BLOWN = [[14.08, 250, 620, -2.4], [14.18, 470, 300, 0.1], [14.4, 450, 320, 0.2], [14.72, 250, 420, -1.0], [15.2, 280, 520, -1.7]];
+// the keys the wave shakes loose: from the drawer it has just reached to a place round the lens, all gone before the sky parts
+function flight(t, v) {
+  const out = [];
+  for (let i = 0; i < 30; i++) {
+    const born = UNLOCK + 0.08 + 0.2 * hash(i + 200), u = (t - born) / (0.2 + 0.14 * hash(i + 201));
+    if (u <= 0 || u >= 1) continue;
+    const al = S.wave(born), be = (hash(i + 202) - 0.5) * 4.6, d = [Math.sin(al) * Math.sin(be), Math.cos(al) * S.KD[1] + Math.sin(al) * Math.cos(be) * -S.KD[2], Math.cos(al) * S.KD[2] + Math.sin(al) * Math.cos(be) * S.KD[1]];
+    const from = d.map((c) => c * (S.R - 6)), to = [v.eye[0] + 14 * (hash(i + 203) - 0.5), v.eye[1] + 10 * (hash(i + 204) - 0.3), v.eye[2] - 3];
+    const pos = (w) => from.map((c, j) => mix(c, to[j], w ** 1.6)), a = at(v, pos(u)), b = at(v, pos(Math.max(0, u - 0.12)));
+    if (a.z < 4) continue;
+    const len = Math.min(190, a.k * (1.1 + 0.8 * hash(i + 205)));
+    out.push({ i, x: a.x, y: a.y, x0: b.x, y0: b.y, len, ang: Math.atan2(a.y - b.y, a.x - b.x) - Math.PI / 2 });
+  }
+  return out;
+}
+
+// one flat colour, no inner lines, no light effects: a silhouette of whatever is drawn through it. edge > 0 also rings it
+const solid = (P, col, edge = 0) => {
+  const keep = (o) => !o.add && (o.a1 ?? 1) > 0.6 && !o.soft;
+  return {
+    fill: (p, o = {}) => { if (keep(o)) P.fill(p, { col, ink: col, inkW: edge, wob: 0, step: o.step, z: o.z, clip: o.clip, cut: edge ? undefined : o.cut }); },
+    line: (p, w, c, o = {}) => { if (keep(o)) P.line(p, (Array.isArray(w) ? w : [0, w, 0]).map((v) => v + (v ? edge : 0)), col, { wob: 0, step: o.step, z: o.z, clip: o.clip }); },
+    with: (fn, draw) => P.with(fn, draw),
+  };
+};
+
+// the impact card: two inks and nothing else. Rays out of the lock, the key, her outline and her eyes
+function sigil(F, t, card, her) {
+  const gold = "#ffd96a", dark = "#04100a", bg = card === 1 ? gold : dark, fg = card === 1 ? dark : gold;
+  const v = S.view(14.0), hole = at(v, S.HOLE), bow = at(v, S.BOW), r = hole.k * 5.1, hx = hole.x, hy = hole.y;
+  F.cels((P) => {
+    P.fill([[-200, -200, 1], [1480, -200, 1], [1480, 920, 1], [-200, 920, 1]], { col: bg, wob: 0 });
+    for (let i = 0; i < 22; i++) {
+      const a = (i / 22) * 6.283 + 0.1 * hash(i + 3), w = 0.02 + 0.05 * hash(i + 7), far = (q) => [hx + 1600 * Math.cos(q), hy + 1600 * Math.sin(q), 1];
+      P.fill([[hx + r * 1.3 * Math.cos(a), hy + r * 1.3 * Math.sin(a), 1], far(a - w), far(a + w)], { col: fg, wob: 0, step: 60 });
+    }
+    for (let i = 0; i < 20; i++) { const a = (i / 20) * 6.283; P.line([[hx + r * Math.cos(a), hy + r * Math.sin(a)], [hx + r * 1.17 * Math.cos(a), hy + r * 1.17 * Math.sin(a)]], [r * 0.16, r * 0.16], fg, { wob: 0 }); }
+    P.fill(ell(hx, hy, r * 1.04, r * 1.04, 0, 48), { col: fg, wob: 0 });
+    P.fill(ell(hx, hy, r * 0.78, r * 0.78, 0, 40), { col: bg, wob: 0 });
+    P.fill(ell(hx, hy, r * 0.68, r * 0.68, 0, 40), { col: fg, wob: 0 });
+    const dx = hx - bow.x, dy = hy - bow.y, key_ = { x: bow.x, y: bow.y, h: Math.hypot(dx, dy) * 1.05, ang: Math.atan2(-dx, dy), spin: 0, glow: 0 };
+    greatKey(solid(P, bg, 16), key_);
+    greatKey(solid(P, fg), key_);
+  });
+  F.cels((P) => H.figure(solid(P, bg, 30), her));
+  F.cels((P) => {
+    H.figure(solid(P, fg), her);
+    const k = her.h / H.FIGURE.h, f = H.place({ ...her, y: her.y + Math.sin(her.t * 1.3) * 16 * k }), c = Math.cos(her.roll), s = Math.sin(her.roll);
+    const on = (x, y) => f(640 + (x - 640) * c - (y - 380) * s, 380 + (x - 640) * s + (y - 380) * c + her.dy);
+    // what names her in silhouette: the brooch on the turban and the two hoops
+    const gem = on(652, 84);
+    P.fill([[gem[0], gem[1] - 34 * k, 1], [gem[0] + 22 * k, gem[1], 1], [gem[0], gem[1] + 34 * k, 1], [gem[0] - 22 * k, gem[1], 1]], { col: bg, wob: 0 });
+    for (const x of [462, 818]) { const p = on(x, 300), r = ell(p[0], p[1], 22 * k, 26 * k, 0, 18); P.line([...r, r[0], r[1]], [8 * k, 8 * k], bg, { wob: 0 }); }
+    for (const m of [-1, 1]) {
+      const p = on(640 + m * 78, 244);
+      P.fill(ell(p[0], p[1], 44 * k, 21 * k, m * 0.22 - her.roll, 20), { col: bg, wob: 0 });
+      P.fill(ell(p[0], p[1], 7 * k, 19 * k, 0, 12), { col: fg, wob: 0 });
+    }
+  });
+}
+
+// the dial she sits over: it turns with every click of the key. near says which half to draw
+function dial(P, x, y, r, turn, near, col, a1) {
+  if (a1 <= 0) return;
+  const pt = (a, k) => [x + r * k * Math.cos(a), y + r * k * 0.17 * Math.sin(a)];
+  const arc = (k, w) => P.line(Array.from({ length: 25 }, (_, i) => pt((near ? 0 : Math.PI) + (Math.PI * i) / 24, k)), [w, w], col, { a1, wob: 0 });
+  arc(1, 4.5); arc(0.78, 2.2);
+  for (let i = 0; i < 24; i++) { const a = (i / 24) * 6.283 + turn; if (Math.sin(a) > 0 === near) P.line([pt(a, 0.8), pt(a, i % 4 ? 0.9 : 0.99)], [i % 4 ? 2.4 : 5, 1], col, { a1, wob: 0 }); }
+}
 
 // a key that comes past the lens, g seconds after the flick
 function lensKey(P, g, i) {
@@ -678,79 +715,85 @@ const SHOTS = [
     F.cels((P) => { ring(P, t); quake(P, a, 640, 640, 760); }, cam);
     return { bloom: 1.0, flash: a >= 0 && a < 0.035 ? 0.75 : 0, flashC: [1, 0.94, 0.72] };
   }],
-  // the last key, four towers tall, comes down into the keyhole; the lens climbs it once, falls back wide, and it turns
+  // the sky unlocks, in one move through real space: the tower key is shot up into the sky's keyhole, a ring of drawers for each
+  // click, then it goes home and the wave takes the whole vault overhead; the sky parts along its seam in her hands, the dawn comes
+  // in, and she turns to it
   [12.5, (F, t) => {
-    const d = twos(t, 24), jolt = [13.38, 13.5, 13.75].reduce((v, t0) => v + (t >= t0 ? 22 * Math.exp(-(t - t0) / 0.06) * Math.cos((t - t0) * 60) : 0), 0);
-    const cam = keyCam(t);
-    const c1 = outBack(ramp(13.5, 13.6, d)), c2 = outBack(ramp(13.75, 13.85, d)), spin = 0.35 * (c1 + c2), seam = smooth(13.55, UNLOCK, t);
-    sky(F, t, { age: 8, cab: 0.42 }, cam);
-    F.cels((P) => { observatory(P, { x: 1400, y: 640, s: 1.35, t }); dunes(P, 0); }, cam);
-    F.cels((P) => {
-      // a crack of dawn opens upward out of the plate's rim
-      if (seam > 0) {
-        P.fill([[760, 215], [770 - 95 * seam, -520], [770 + 95 * seam, -520], [780, 215]], { col: [1.2, 0.85, 0.3], add: 1, soft: 36, a1: 0.8 * seam, wob: 0 });
-        P.line([[770, 225], [770, -150], [770, -520]], [2, 20 * seam, 46 * seam], [1.8, 1.45, 0.7], { soft: 14, wob: 0 });
-      }
-      P.with((x, y) => [x, y + jolt], () => {
-        plate(P, spin, seam);
-        sunk(P, { y: keyY(t), spin, glow: 0.7 + 0.6 * seam });
-        big(P, () => lip(P, 545));
-        if (t >= 13.36) mouth(P);
-      });
-      shock(P, t - 13.38, 770, CUT, 250, { ry: 70, w: 18, seed: 4 });
-      burst(P, t - 13.38, 770, CUT, 22, 420, [2.4, 1.9, 0.7], 77);
-      for (const t0 of [13.38, 13.5, 13.75]) quake(P, t - t0, 770, 636, 520);
-      for (const t0 of [13.5, 13.75]) { shock(P, t - t0, ...BOSS, 420, { w: 20, seed: t0 * 7 }); burst(P, t - t0, ...BOSS, 18, 560, [2.4, 1.9, 0.7], t0 * 7); }
-    }, cam);
-    // HOARD, small, under its own key, and the wrist that drives it
-    F.cels((P) => {
-      shadow(P, 255, 632, 140);
-      const ride = (cam.y - 250) * 0.88 * (1 - smooth(13.2, 13.44, t));
-      H.figure(P, { t: twos(t), x: 250, y: 325 + ride, h: 470, mirror: true, seat: true, expression: d < 13.5 ? "calm" : "power", ...swing(TURN, t), roll: 0.12 * smooth(13.15, 13.25, d) - 0.2 * smooth(13.3, 13.38, d) + 0.1 * (c1 - c2), kick: 0.7 * (c1 + c2) - smooth(13.15, 13.3, d), rim: "#ffe08a", wind: 2.2, act: { snap: 5, keys: [[12.5, 0, 0, 0], [12.85, -0.05, 0, 0], [13.2, 0.13, 0.05, 0.04], [13.34, -0.15, 0, -0.04], [13.45, 0.06, -0.02, 0], [13.52, -0.09, 0.08, 0], [13.68, 0.07, -0.02, 0], [13.76, -0.12, 0.1, 0]] } });
-      motes(P, t, 34);
-    }, cam);
-    return { bloom: 1.05, bars: 0.06 };
-  }],
-  // two frames of nothing but the turn finishing, then the key draws out and the sky swings open
-  [14.0, (F, t) => {
-    const a = t - UNLOCK;
-    if (a < 2 / 24 - 1e-4) {
-      const f = a < 1 / 24 - 1e-4 ? 0 : 1, light = f ? "#04100a" : "#fff1c4", dark = f ? "#ffcf55" : "#04100a", spin = 0.7 + 0.435 * (f + 1), cam = keyCam(UNLOCK);
-      F.cels((P) => {
-        P.fill(rect(-700, -700, 2700, 1900), { col: light });
-        for (let i = 0; i < 26; i++) { const an = (i / 26) * 6.283 + hash(i) * 0.2 + f * 0.12, k = 0.02 + 0.05 * hash(i + 3), o = (r, b) => [BOSS[0] + r * Math.cos(b), BOSS[1] + r * Math.sin(b)]; P.fill(sharp([o(330 + 60 * hash(i), an), o(1900, an - k), o(1900, an + k)]), { col: dark, wob: 0 }); }
-        const Q = H.tinted(P, () => dark);
-        observatory(Q, { x: 1400, y: 640, s: 1.35, t }); dunes(Q, 0);
-        big(P, () => {
-          P.fill(wheelOf(545, 172, 196, 20, spin * 1.1), { col: dark, ink: light, inkW: 6, wob: 0 });
-          P.fill(ell(770, 545, 140, 140, 0, 48), { col: light, wob: 0 });
-          P.fill(ell(770, 545, 124, 124, 0, 48), { col: dark, wob: 0 });
-          P.with((x, y) => [770 + (x - 770) * Math.cos(spin * 0.4) - (y - 545) * Math.sin(spin * 0.4), 545 + (x - 770) * Math.sin(spin * 0.4) + (y - 545) * Math.cos(spin * 0.4)], () => P.fill(KEYWAY, { col: light, wob: 0 }));
-        });
-        sunk(P, { y: -30, spin, glow: 0 });
-      }, cam);
-      F.cels((P) => H.figure(H.tinted(P, () => dark), { t: twos(t), x: 250, y: 325, h: 470, mirror: true, seat: true, expression: "power", ...swing(TURN, UNLOCK), wind: 1.8, act: { snap: 5, keys: [[0, -0.12, 0.1, 0]] } }), cam);
-      return { bloom: 0.2, grain: 0.06 };
+    const card = t >= UNLOCK - 1e-6 && t < UNLOCK + 2 / 24 - 1e-4 ? (t < UNLOCK + 1 / 24 - 1e-4 ? 1 : 2) : 0;
+    const d = twos(t, 24), after = t >= UNLOCK + 2 / 24 - 1e-4, side = t >= TURNED - 1e-4;
+    const [x, y, h] = [1, 2, 3].map((j) => S.spline(after ? AWE : STAND, t, j));
+    F.jolt = shake(t, [...HITS, [S.SEAT, 16, 0.12], [14.625, 16, 0.14]]);
+    if (card) {
+      sigil(F, t, card, { t: twos(t), x, y, h, mirror: true, seat: true, expression: "power", ...swing(TURN, 14.0), roll: -0.1, dy: -20, wind: 3 });
+      return { bloom: 0.15, grain: 0.06, vig: 0, fringe: 0, bars: 0.05 };
     }
-    const out = smooth(14.1, 14.38, t), g = 0.035 * smooth(14.08, 14.4, t) + 0.965 * smooth(14.4, 15.12, t);
-    const w = smooth(14.08, 14.55, t), from = keyCam(UNLOCK), cam = { x: mix(from.x, 640, w), y: mix(from.y, 344, w), zoom: mix(from.zoom, 1, w) };
-    sky(F, t, { age: 9, door: 1 }, cam);
-    F.cels((P) => { leaves(P, g, 770, 1.57); }, cam);
-    F.cels((P) => { observatory(P, { x: 250, y: 610, s: 0.6, k: g, t }); dunes(P, g); spill(P, g, 770); shadow(P, 1060, 628, 100); }, cam);
+    const v = S.view(t), day = S.dawn(t), hole = at(v, S.HOLE), [c1, c2, c3] = S.turns(t);
+    S.paint(F, t, v);
+    const act = side
+      ? { side: true, mirror: false, expression: "calm", arm: t < 15.0 ? "free" : "twirl", hand: [250, 400, -0.9, 1], hand2: t < 15.04 ? swing([[14.875, 180, 380, -1.2], [14.99, 250, 190, -0.6], [15.1, 270, 180, -0.5]], t).hand : undefined, open: 1, look: [0, 0], roll: 0.09 * smooth(14.95, 15.17, d) - 0.06, dy: -8, wind: 2, act: { snap: 4, keys: [[14.875, 0.1, 0.06, 0], [14.96, -0.05, -0.02, 0], [15.1, 0.02, 0.01, 0]] } }
+      : after
+        ? { mirror: true, ...swing(RAISE, t), hand2: swing(RAISE2, t).hand, expression: "power", open: 1, look: [0, -9 * (1 - smooth(14.45, 14.6, d))], roll: -0.22 * smooth(14.08, 14.15, d) + 0.42 * smooth(14.19, 14.33, d) - 0.3 * smooth(14.36, 14.46, d) + 0.1 * smooth(14.5, 14.58, d), kick: 1.3 * smooth(14.08, 14.2, d) - smooth(14.5, 14.75, d), wind: 3.8, dy: -32 * smooth(14.08, 14.2, d) + 46 * smooth(14.48, 14.56, d) - 40 * smooth(14.6, 14.68, d), act: { snap: 5, keys: [[14.08, 0, 0.1, 0], [14.13, -0.13, -0.07, -0.03], [14.25, 0.14, 0.01, 0.04], [14.37, -0.08, -0.06, -0.02], [14.5, 0, 0.1, 0], [14.6, 0, -0.1, 0], [14.8, 0, 0.01, 0]] } }
+        : { mirror: true, ...swing(TURN, t), expression: d < 13.5 ? "calm" : "power", roll: -0.12 * smooth(12.74, 12.9, d) + 0.1 * smooth(13.1, 13.3, d) + 0.1 * (c1 - c2) - 0.14 * c3, kick: 0.9 * smooth(12.76, 12.95, d) - 0.9 * smooth(13.1, 13.3, d) + 0.7 * (c1 + c2), wind: 2.2 + 1.4 * smooth(13.3, 13.4, d), look: [-10 * smooth(12.8, 13.0, d) * (1 - c1), -8 * smooth(12.8, 13.0, d) * (1 - c1)], act: { snap: 5, keys: [[12.5, 0, 0, 0], [12.72, 0.1, 0.09, 0.03], [12.86, -0.17, -0.05, -0.04], [13.12, -0.08, 0, 0], [13.33, 0.08, 0.07, 0], [13.45, -0.02, 0, 0], [13.52, -0.11, 0.08, 0], [13.68, 0.07, -0.02, 0], [13.76, -0.13, 0.1, 0], [13.88, 0.14, 0.07, 0.03], [13.96, -0.17, -0.02, -0.04]] } };
+    // two drawings of the turn itself, drawn narrow
+    const her = { t: twos(t), x, y, h, seat: false, rim: day > 0.5 ? "#ff9a4a" : "#ffe08a", ...act };
+    const narrow = side ? mix(0.84, 1, smooth(TURNED - 0.01, TURNED + 0.09, d)) : 1 - 0.16 * smooth(TURNED - 0.09, TURNED - 0.01, t);
+    const turned = (P, draw) => P.with((u, w) => [x + (u - x) * narrow, w], draw);
+    const roll = { x: 640, y: 360, roll: v.roll * 0.35 };
+    const flock = after ? flight(t, v) : [];
+    // behind her: the key's trail, the blade of light on the seam, the far keys
     F.cels((P) => {
-      if (out < 1) sunk(P, { y: -30 - 1460 * inCubic(out), spin: 1.571, glow: 0.9 });
-      quake(P, a - 0.08, 770, 640, 900);
-      quake(P, a - 0.3, 770, 650, 760);
-      burst(P, a - 0.08, ...BOSS, 40, 900, [2.4, 1.9, 0.7], 3);
-      shock(P, a - 0.08, ...BOSS, 640, { w: 30, seed: 2 });
-      for (let i = 0; i < 16; i++) { const k = a * (0.6 + hash(i)); key(P, { x: BOSS[0] + (hash(i + 2) - 0.5) * 2200 * k, y: 300 + (hash(i + 5) - 0.6) * 900 * k + 300 * k * k, len: 40 + 60 * hash(i + 7), ang: k * 5 + i, kind: i, glow: 0.7 }); }
-    }, cam);
+      if (t > 12.8 && t < S.SEAT + 0.05) {
+        const q = [0, 0.04, 0.08, 0.13].map((back) => at(v, S.keyPose(t - back).bow)), w = Math.min(120, q[0].k * 1.6);
+        // one glow down the path and two brush lines beside it, across the way it flies
+        const ex = q[0].x - q[2].x, ey = q[0].y - q[2].y, el = Math.hypot(ex, ey) || 1, fast = Math.min(1, el / 120);
+        for (const [off, k, a1] of [[0, 1, 0.45], [-2.6, 0.16, 0.9], [2.6, 0.16, 0.9]]) P.line(q.map((p) => [p.x - (ey / el) * off * p.k, p.y + (ex / el) * off * p.k]), [w * k, w * k * 0.6, w * k * 0.25, 0], [1.6, 1.15, 0.35], { add: 0.8, soft: off ? 3 : 18, a1: a1 * fast, wob: 0 });
+      }
+      const zip = outCubic(ramp(14.45, 14.6, t)), fade = 1 - smooth(14.66, 14.82, t);
+      if (zip > 0 && fade > 0) {
+        const pts = Array.from({ length: 21 }, (_, i) => { const a = S.E + (i / 20 - 0.5) * 4.2 * zip; return at(v, [0, (S.R - 1.2) * Math.sin(a), -(S.R - 1.2) * Math.cos(a)]); }).filter((p) => p.z > 2).map((p) => [p.x, p.y]);
+        if (pts.length > 2) {
+          P.line(pts, [20, 90 * fade, 20], [1.6, 0.8, 0.2], { add: 1, soft: 44, a1: 0.7 * fade, wob: 0 });
+          P.line(pts, [3, 18 * fade, 3], [3, 2.5, 1.5], { wob: 0 });
+        }
+      }
+      flock.filter((q) => q.i % 3).forEach((q) => key(P, { x: q.x, y: q.y, len: q.len * 0.8, ang: q.ang, kind: q.i, glow: 0.4 }));
+    });
+    // held out of the gold behind: a heavy dark contour, then a lit edge on the side the light is on
+    const sun = day > 0.5, light = sun ? "#ffb04a" : "#ffe08a", to = sun ? at(v, [0, 4.9, -35]) : hole;
+    const lx = to.x - x, ly = to.y - y, ll = Math.hypot(lx, ly) || 1, lit = t > S.SEAT - 0.02 ? 1 : 0.4;
+    const metal = sun ? "#ffd070" : "#d29c2e", sit = y + h * 0.43;
     F.cels((P) => {
-      const d = twos(t, 24);
-      H.figure(P, { t: twos(t), x: 1060, y: 355, h: 430, seat: true, expression: "calm", ...swing(BLOWN, t), open: 1 - smooth(14.1, 14.16, d) + smooth(14.5, 14.66, d), roll: 0.16 * smooth(14.1, 14.2, d) - 0.22 * smooth(14.6, 14.9, d), look: [-13 * smooth(14.6, 14.8, d), -4], kick: 1.3 * smooth(14.08, 14.2, d) - smooth(14.5, 14.9, d), rim: "#ffe08a", wind: 3.4 - 1.6 * smooth(14.7, 15.1, d), act: { snap: 4, keys: [[14.05, -0.1, 0.08, 0], [14.12, 0.17, -0.02, 0.03], [14.55, 0.06, 0.06, 0], [14.9, -0.08, -0.01, -0.02]] } });
-      motes(P, t, 50);
-    }, cam);
-    return { bloom: 1.1, zoomBlur: a < 0.25 ? 0.03 : 0, zoomAt: [0.56, 0.5] };
+      dial(P, x, sit, h * 0.4, S.turns(t)[0] + S.turns(t)[1] + S.turns(t)[2] + t * 0.5, false, metal, 0.9);
+      turned(P, () => {
+        const n = P.queue.length;
+        H.figure(H.tinted(P, () => "#020a07"), her);
+        for (const q of P.queue.slice(n)) q.inkW = 12;
+        P.with((u, w) => [u + (9 * lit * lx) / ll, w + (9 * lit * ly) / ll], () => H.figure(solid(P, light), her));
+      });
+    }, roll);
+    const warm = (c) => rgb(c).map((k, i) => k * mix(1, [1.08, 0.9, 0.76][i], day));
+    F.cels((P) => { turned(P, () => H.figure(day > 0 ? H.tinted(P, warm) : P, her)); dial(P, x, sit, h * 0.4, S.turns(t)[0] + S.turns(t)[1] + S.turns(t)[2] + t * 0.5, true, metal, 0.9); }, roll);
+    F.cels((P) => {
+      const root = at(v, [10.6, 0, -8.6]);
+      quake(P, t - 12.46, root.x, root.y, 330);
+      for (let i = 0; i < 60; i++) {
+        const g = (t - 12.46 - 0.08 * hash(i + 61)) / (0.3 + 0.25 * hash(i + 5));
+        if (g <= 0 || g >= 1) continue;
+        const vx = 520 * (hash(i) - 0.5), up = 90 + 260 * hash(i + 17), r = 2.5 + 7 * hash(i + 23) * (1 - g);
+        P.fill(ell(root.x + vx * g, root.y - up * 4 * g * (1 - g), r, r * 0.8, 0, 8), { col: i % 3 ? "#d0ab55" : "#7d6428", ink: "#04100a", inkW: 1.4, wob: 0.4 });
+      }
+      burst(P, t - S.SEAT, hole.x, hole.y, 40, 620, [2.4, 1.9, 0.7], 5); shock(P, t - S.SEAT, hole.x, hole.y, 260, { w: 24, seed: 3 });
+      for (const [t0, r] of [[13.5, 190], [13.75, 250]]) { shock(P, t - t0, hole.x, hole.y, r, { w: 18, seed: t0 * 7 }); burst(P, t - t0, hole.x, hole.y, 24, r * 2.2, [2.4, 1.9, 0.7], t0 * 7); }
+      if (t >= S.SEAT) glint(P, hole.x, hole.y, 90 * Math.max(0, 1 - (t - S.SEAT) / 0.2) + 1, 1);
+      burst(P, t - UNLOCK - 2 / 24, hole.x, hole.y, 46, 900, [2.4, 1.9, 0.7], 3);
+      flock.filter((q) => !(q.i % 3) && Math.hypot(q.x - x, q.y - (y - h * 0.12)) > h * 0.45).forEach((q) => { // none across her face
+        P.line([[q.x0, q.y0], [q.x, q.y]], [0, q.len * 0.13], [1.5, 1.05, 0.3], { add: 0.7, soft: 12, a1: 0.45, wob: 0 });
+        key(P, { x: q.x, y: q.y, len: q.len, ang: q.ang, kind: q.i, glow: 0.5 });
+      });
+      motes(P, t, after ? 40 : 24, after ? 1.3 : 1);
+    });
+    const a = t - UNLOCK - 2 / 24, s = t - S.SEAT, torn = t - 14.625;
+    return { bloom: 0.8, knee: 0.8, bars: 0.05, flash: s >= 0 && s < 1 / 24 ? 0.14 : torn >= 0 && torn < 0.08 ? 0.16 * (1 - torn / 0.08) : 0, flashC: [1, 0.9, 0.62], zoomBlur: torn >= 0 ? 0.022 * Math.exp(-torn * 14) : a >= 0 ? 0.045 * Math.exp(-a * 11) : s >= 0 ? 0.035 * Math.exp(-s * 14) : 0, zoomAt: [hole.x / 1280, 1 - hole.y / 720], tint: [1 + 0.05 * day, 1, 1 - 0.05 * day] };
   }],
   // dawn, from below: the keeper in profile against the open door, twirling every key, and yawning
   [15.2, (F, t) => {

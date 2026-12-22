@@ -1,8 +1,9 @@
 // Breakwater. The pup becomes a stonebreaker, beats its own chest, and a basalt giant climbs out of the ground to take down the
 // wall that keeps a harbour from its sea. The square of 4,096 by 4,096 stones falls to one thin line of trees; then the pup again.
 import * as C from "../cast/breakwater.js";
-import { colossus, colossusHands, wreck } from "../cast/breakwater-colossus.js";
+import { colossus, colossusHands } from "../cast/breakwater-colossus.js";
 import * as S from "../cast/breakwater-space.js";
+import { load as loadSea, surge } from "../cast/breakwater-stage.js";
 import { at } from "../space.js";
 import { act, burst, clamp, hash, inCubic, outBack, outCubic, ramp, shake, smooth, twos } from "../fx.js";
 import { mix, rgb } from "../painter.js";
@@ -11,7 +12,7 @@ export const dur = 19.5;
 export const fps = 24;
 const PUP = [646, 606], FEET = 652; // the pup in the plates
 // the short decays are spent long before 11.9, so nothing after the peak shakes differently
-const HITS = [[1.5, 12], [5.66, 34, 0.22], [6.3, 14, 0.5], [8.8, 30, 0.25], [9.44, 15, 0.1], [9.73, 18, 0.08], [10.05, 9, 0.08], [10.42, 11, 0.08], [10.82, 13, 0.08], [11.15, 26, 0.22], [11.15, 20, 0.07], [11.9, 40, 0.35]];
+const HITS = [[1.5, 12], [5.66, 34, 0.22], [6.3, 14, 0.5], [8.8, 30, 0.25], [9.44, 15, 0.1], [9.73, 18, 0.08], [10.05, 9, 0.08], [10.42, 11, 0.08], [10.82, 13, 0.08], [11.15, 26, 0.22], [11.15, 20, 0.07], [11.9, 40, 0.35], [14.0, 34, 0.13]];
 
 const DUSK = `
 // evening behind a wall: banded cloud lit from below, one low sun. uB: sun xy, horizon y, sun radius
@@ -202,49 +203,6 @@ function spill(P, t, top, seed) {
     if (i % 3 === 0) P.fill(C.ring(x, top - 4, 10 + 12 * u, 0.55), { col: [1.7, 1.2, 0.6], a1: 0.8 * (1 - u), soft: 4 });
   }
 }
-// torn foam: a long ragged sheet, its claws swept the way the water runs, flecks ripped off it
-function foam(P, t, x, y, r, seed) {
-  const f = Math.floor(t * 12), sheet = (k, dy) => [[x - 1.7 * r * k, y + dy + 0.12 * r], ...Array.from({ length: 5 }, (_, i) => { const x0 = x + r * k * (-1.4 + 0.58 * i), h = hash(seed + i * 3 + f * 0.1), g = hash(seed + i * 7 + 2), top = Math.sin((i + 0.7) / 5.4 * 3.14); return [[x0, y + dy - r * k * (0.2 + 0.3 * h) * top], [x0 + r * k * 0.3, y + dy - r * k * (0.45 + 0.45 * g) * top], [x0 + r * k * (0.6 + 0.35 * g), y + dy - r * k * (0.2 + 0.55 * g) * top, 1], [x0 + r * k * 0.4, y + dy - r * k * 0.12 * h, 1]]; }).flat(), [x + 1.9 * r * k, y + dy + 0.08 * r, 1], ...[1.3, 0.75, 0.2, -0.35, -0.9, -1.4].map((u, i) => [x + u * r * k, y + dy + r * k * (i % 2 ? 0.2 : 0.3 + 0.35 * hash(seed + i + 70)), i % 2 ? 0 : 1])];
-  P.fill(sheet(1, 0), { col: [1.12, 0.78, 0.4], ink: "#7a2c12", inkW: 3, step: 8 });
-  P.fill(sheet(0.66, -r * 0.1), { col: [1.3, 1.12, 0.76], step: 8 });
-  for (let i = 0; i < 12; i++) { const u = (t * 1.4 + hash(seed + i + 50)) % 1, X = x + r * 3 * (hash(seed + i + 3) - 0.4) * (0.4 + u), Y = y - r * 0.3 - r * 4 * u * (1 - u) * (0.4 + hash(seed + i + 5)), k = (5 * hash(seed + i + 7) + 2) * (1 - u); P.fill([[X - 2.4 * k, Y + k * 0.6, 1], [X + k, Y - k, 1], [X + k * 0.6, Y + k * 0.7, 1]], { col: [2.2, 1.8, 1], a1: 1 - u }); }
-}
-// the sea through the gap: one sheet, fanning from the gap toward the lens. yF: how far down it has run, spread: how wide
-const depthOf = (y) => ramp(352, 720, y);
-const half = (y, spread) => mix(175, 640, depthOf(y) ** 1.15) * spread;
-function sheetOfWater(P, t, yF, spread, k, lag, o) {
-  const end = yF - lag, ys = Array.from({ length: 9 }, (_, i) => mix(352, end, i / 8));
-  const side = (s) => ys.map((y, i) => [645 + s * (half(y, spread) * k + 14 * Math.sin(i * 2.3 - t * 7 + s)), y]);
-  const w = half(end, spread) * k;
-  const front = Array.from({ length: 13 }, (_, i) => { const u = i / 12; return [645 - w + 2 * w * u, end + 54 * Math.sin(u * 3.1416) + (i % 2 ? 34 : -8) * (0.5 + hash(i + lag)) * depthOf(end) + 10 * Math.sin(t * 9 + i), i % 2]; });
-  P.fill([...side(-1), ...front, ...side(1).reverse()], o);
-}
-function torrent(P, t, yF, spread) {
-  sheetOfWater(P, t, yF, spread, 1, 0, { col: "#b4501c", col2: "#e8862a", grad: [645, 352, 645, 720], ink: "#4a150a", inkW: 5, rim: [2.2, 1.8, 0.9], rimW: 12, rimDir: [0, 1], step: 16 });
-  sheetOfWater(P, t, yF, spread, 0.68, 34, { col: "#e08024", col2: "#ffb640", grad: [645, 352, 645, 720], step: 16 });
-  sheetOfWater(P, t, yF, spread, 0.3, 74, { col: "#ffb848", col2: [1.45, 1.1, 0.55], grad: [645, 352, 645, 720], step: 16 });
-  for (let i = 0; i < 46; i++) { // the current: streaks running out of the gap, longer and faster as they near
-    const u = (t * (0.9 + 0.6 * hash(i + 2)) + hash(i)) % 1, q = hash(i + 7) * 2 - 1, y0 = mix(356, yF, u * u), y1 = Math.min(yF, y0 + 14 + 90 * u * u);
-    if (y1 - y0 > 8) P.line([[645 + q * half(y0, spread) * 0.94, y0], [645 + q * half(y1, spread) * 0.94, y1]], [0, 2 + 9 * u, 0], i % 3 ? [2.2, 1.8, 0.95] : "#8a2e14");
-  }
-  for (let j = 0; j < 5; j++) { // swells riding down the sheet: a shadowed face under a bright lip, wider and taller as they near
-    const u = (t * 0.55 + j / 5) % 1, y = mix(372, yF - 30, u * u), w = half(y, spread) * 0.92, h = 4 + 30 * u;
-    if (y > yF - 40) continue;
-    const q = Array.from({ length: 11 }, (_, i) => [645 - w + (w * i) / 5, y + h * 1.4 * Math.sin((i / 10) * 3.1416) - (i % 2) * h * 0.7, 0]);
-    P.fill([...q, ...[...q].reverse().map(([x, yy], i) => [x, yy + h * (i % 2 ? 1.7 : 0.8) * Math.sin(((i + 0.5) / 11) * 3.1416)])], { col: "#a8461a", a1: 0.85, step: 16 });
-    P.line(q, [0, ...Array(9).fill(2 + 7 * u), 0], [2.2, 1.75, 0.85]);
-  }
-  P.line(Array.from({ length: 9 }, (_, i) => [470 + 44 * i, 357 + 7 * hash(i + Math.floor(t * 12))]), [0, 9, 14, 11, 16, 12, 14, 9, 0], [2.3, 1.9, 1.1]);
-}
-// water standing against the foot of a house it has taken
-function skirt(P, t, x0, x1, y, k, seed) {
-  const n = 12, q = Array.from({ length: n + 1 }, (_, i) => { const u = i / n, claw = i % 3 === 1; return [x0 - 30 * k + (x1 - x0 + 60 * k) * u + (claw ? 10 * k : 0), y - (claw ? 30 : 4) * k * (0.5 + hash(i + seed)) - 5 * k * Math.sin(u * 17 - t * 8 + seed), claw ? 1 : 0]; });
-  const low = Array.from({ length: n + 1 }, (_, i) => [x1 + 70 * k - ((x1 - x0 + 140 * k) * i) / n, y + (i % 2 ? 62 : 30) * k * Math.sin(((i + 1) / (n + 2)) * 3.1416), i % 2]);
-  P.fill([...q, ...low], { col: "#b85218", col2: "#6a2210", grad: [x0, y - 10 * k, x0, y + 50 * k], ink: "#3a0e08", inkW: 3, step: 16 });
-  P.fill([...q, ...[...q].reverse().map(([x, yy], i) => [x, yy + (i % 2 ? 18 : 9) * k])], { col: "#ffb446", step: 16 });
-  P.line(q.map(([x, yy]) => [x, yy + 2]), [0, ...Array.from({ length: n - 1 }, (_, i) => (i % 3 ? 3 : 7) * k), 0], [2.3, 1.85, 1.0]);
-}
-
 // ---- the line of trees ----------------------------------------------------------------------------------------------------------
 function trees(P, x0, x1, y, n, k, grow, t, rim = "#ffd070") {
   for (let i = 0; i < n; i++) {
@@ -980,78 +938,8 @@ const SHOTS = [
     embers(F, t, 1);
     return { flash: a >= 0 && a < 0.035 ? 0.9 : 0, zoomBlur: a > 0 ? 0.12 * Math.exp(-a * 7) : 0, zoomAt: [0.5, 0.75], bloom: 0.75 };
   }],
-  // the sea comes in gold, through the gap in the line, straight at the lens
-  [13.15, (F, t) => {
-    const a = t - 13.15, cam = { x: mix(600, 670, a / 1.6), y: mix(398, 356, a / 1.6), zoom: mix(1.18, 1.0, outCubic(a / 1.6)), roll: mix(0.025, -0.012, a / 1.6) };
-    F.sky("GOLD", { t, b: [660, 250, 70, 1.02], ...cam });
-    const yF = mix(640, 860, ramp(0, 1.05, a) ** 1.3), spread = 1 + 1.7 * smooth(0.35, 1.3, a), rise = smooth(0.55, 1.45, a);
-    F.cels((P) => {
-      gulls(P, t * 1.6, 380, 130, 7);
-      // the broken end of the wall
-      courses(P, -160, 96, 3, 8, 124, 58, (r, c) => (c < 2.4 - r * 0.1 - (r < 3 ? 2 - r * 0.6 : 0) ? {} : null));
-      // the dry harbour bed, then the bank and its line of trees, torn open in the middle
-      P.fill([[-200, 404, 1], [1440, 398, 1], [1440, 900, 1], [-200, 900, 1]], { col: "#5a2618", col2: "#22090c", grad: [640, 420, 640, 700], ink: C.INK, inkW: 3, tex: 0.8, step: 24 });
-      for (let i = 0; i < 30; i++) { const x = 1360 * hash(i + 71) - 40, y = 440 + 260 * hash(i + 5), k = 0.5 + (y - 400) / 220; P.line([[x - 34 * k, y], [x, y + 8 * (hash(i) - 0.5) * k], [x + 30 * k, y - 3 * k]], [0, 3.5 * k, 0], i % 3 ? "#160608" : "#b0582a"); }
-      const bank = { col: "#54222c", col2: "#24090f", grad: [640, 350, 640, 424], ink: C.INK, inkW: 4, rim: [2.0, 1.3, 0.45], rimW: 8, rimDir: [0, -1], tex: 0.8, step: 24 };
-      P.fill(poly([[-200, 356], [200, 348], [392, 354], [416, 322], [444, 330], [452, 364], [484, 368], [462, 392], [492, 426], [-200, 432]]), bank);
-      P.fill(poly([[1440, 350], [1040, 346], [896, 354], [872, 316], [846, 326], [836, 362], [802, 370], [828, 394], [796, 424], [1440, 430]]), bank);
-      for (let i = 0; i < 22; i++) { const x = -170 + 25 * i, k = 0.75 + 0.6 * hash(i + 13); if (x < 380) trees(P, x, x + 25, 358, 1, k, 9, t + i); trees(P, 1415 - 25 * i, 1440 - 25 * i, 354, 1, 1.75 - k * 0.6, x < 380 ? 9 : 0, t + i); }
-      torrent(P, t, yF, spread);
-      // far houses, then nearer: each one the front reaches lifts, leans and stands in the water
-      [[210, 420, 452, 4, 0.55, 23, -1], [880, 1090, 448, 4, 0.55, 37, 1], [250, 480, 540, 3, 0.9, 5, -1], [830, 1050, 552, 3, 0.9, 61, 1], [60, 330, 668, 3, 1.3, 44, -1], [960, 1250, 676, 3, 1.3, 9, 1]].forEach(([x0, x1, y, n, k, seed, sd]) => {
-        const g = smooth(0, 110, yF - y) * smooth(-60, 60, half(y, spread) - Math.abs((x0 + x1) / 2 - 645)), x = (x0 + x1) / 2, an = sd * g * (0.1 + 0.16 * rise + 0.03 * Math.sin(t * 5 + seed)), c = Math.cos(an), sn = Math.sin(an), dy = g * (10 + 44 * rise) * k;
-        P.with((px, py) => [x + (px - x) * c - (py - y) * sn, y + (px - x) * sn + (py - y) * c + dy], () => houses(P, y, n, k, seed, k > 1 ? "#1a070b" : "#2a0c10", "#ffc050", [2, 1.0, 0.25], x0, x1));
-        if (g > 0.05) { skirt(P, t, x0 - 30 * k, x1 + 80 * k, y + 6 - 26 * g * rise * k, k, seed); if (g < 0.8) foam(P, t, x - sd * 60 * k, y - 4, 40 * k, seed); }
-      });
-      const by = Math.min(yF - 46, 610 + 30 * rise);
-      boat(P, 700 + 130 * a, by + 6 * Math.sin(t * 5), mix(0.5, 1.15, depthOf(by)), 0.24 * Math.sin(t * 4) + 0.2 * rise);
-      if (yF < 800) for (let i = 0; i < 7; i++) { const x = 645 + half(yF, spread) * (i / 3 - 1) * 0.92; foam(P, t, x, yF + 44 * Math.sin((i / 6) * 3.1416) - 8, mix(16, 62, depthOf(yF)) * (0.7 + 0.5 * hash(i)), 300 + i * 17); }
-      // the last and nearest wave stands up in front of the lens
-      if (a > 0.9) {
-        const top = mix(830, 596, outCubic(ramp(0.9, 1.45, a))), q = Array.from({ length: 22 }, (_, i) => { const u = i / 21, k = i % 3; return [-160 + 1600 * u + (k === 1 ? 30 : 0), top + 60 * u + [30, -42 - 34 * hash(i), 6][k] + 8 * Math.sin(t * 8 + i), k === 2 ? 1 : 0]; });
-        P.fill([...q, [1440, 900, 1], [-160, 900, 1]], { col: "#a8421a", col2: "#2a0a0e", grad: [640, top, 640, top + 200], ink: "#4a150a", inkW: 6, rim: [2.3, 1.9, 1.0], rimW: 20, rimDir: [0.2, -1], tex: 0.5, step: 16 });
-        P.fill([...q.map(([x, y, c]) => [x, y + 52, c]), [1440, 900, 1], [-160, 900, 1]], { col: "#66221a", col2: "#1c060a", grad: [640, top, 640, top + 220], rim: "#ffc050", rimW: 9, rimDir: [0, -1], step: 16 });
-        for (let i = 1; i < 21; i += 3) foam(P, t, q[i][0], q[i][1] + 14, 36 + 26 * hash(i), 700 + i * 13);
-      }
-    }, cam);
-    embers(F, t, 0.4);
-    return { bloom: 0.5, knee: 0.85, bars: 0.06 };
-  }],
-  // small again, on the last stone of the quay, looking at it
-  [14.75, (F, t) => {
-    const u = ramp(14.75, 16.0, t), cam = { x: 640, y: mix(372, 356, u), zoom: mix(1.2, 1.04, outCubic(u)) };
-    F.sky("GOLD", { t, b: [655, 340, 70, 1], ...cam });
-    F.cels((P) => {
-      gulls(P, t, 880, 150, 6);
-      P.line([[-90, 366], [1370, 366]], [9, 9], "#2a1018");
-      trees(P, -60, 560, 364, 24, 0.75, 9, t); trees(P, 750, 1340, 364, 24, 0.75, 9, t);
-      // what is left of the giant: its stones heaped in the shallows, the chest iron cooling
-      wreck(P, 1010, 540, 1.24, 0.9 - 0.55 * u);
-      smoke(P, t, 1000, 410, 0.9, 9, "#f0b070"); smoke(P, t + 3, 1080, 480, 0.7, 19, "#f0b070");
-      for (const [x, y, w] of [[1010, 540, 130], [190, 520, 90], [350, 456, 60]]) for (let i = 0; i < 4; i++) P.line([[x - w - 20 * i, y - 6 + 9 * i + 2 * Math.sin(t * 3 + i)], [x, y + 9 * i], [x + w + 14 * i, y - 6 + 9 * i]], [0, 5 - i, 0], [2.1, 1.6, 0.8]);
-      // roofs of the lower town: a strip of wall still clear under each eave, mirrored in the water
-      [[58, 514, 158, -0.09], [236, 548, 96, 0.12], [330, 458, 66, -0.05], [1196, 566, 178, 0.07], [806, 438, 50, -0.14], [1090, 636, 78, -0.12]].forEach(([x, y, w, a], i) => {
-        const c = Math.cos(a), sn = Math.sin(a), q = (l) => l.map(([u, v]) => [x + u * c - v * sn, y + u * sn + v * c, 1]), h = w * (0.2 + 0.08 * hash(i)), r = w * (0.34 + 0.2 * hash(i + 4));
-        const o = { ink: C.INK, inkW: 3.5, rim: "#ffc050", rimDir: [0.5, -0.9], tex: 0.6, step: 30 };
-        for (let k = 0; k < 4; k++) { const yy = y + 6 + 8 * k, half = w * (0.44 - 0.05 * k), sw = 4 * Math.sin(t * 3 + i + k * 2); P.line([[x - half + sw, yy], [x + sw, yy + 2], [x + half + sw, yy]], [0, 6 - k, 0], "#4a1a16", { a1: 0.85 }); }
-        P.fill(q([[-w * 0.4, -h], [w * 0.4, -h], [w * 0.4, 2], [-w * 0.4, 2]]), { ...o, col: "#52221c", rimW: 4 });
-        for (const u of [-0.2, 0.14]) P.fill(q([[w * u, -h * 0.8], [w * u + w * 0.08, -h * 0.8], [w * u + w * 0.08, -h * 0.25], [w * u, -h * 0.25]]), { col: i % 2 ? "#160608" : [1.7, 0.85, 0.2], step: 30 });
-        if (i % 3 !== 2) P.fill(q([[w * 0.14, -h - r * 0.95], [w * 0.25, -h - r * 0.95], [w * 0.25, -h - r * 0.4], [w * 0.14, -h - r * 0.4]]), { ...o, col: "#2a0c10", inkW: 2.5, rimW: 4 });
-        P.fill(q([[-w * 0.56, -h + 3], [0, -h - r], [w * 0.56, -h + 3]]), { ...o, col: "#3a1418", rimW: 7 });
-        P.line([[x - w * 0.62, y + 3], [x, y + 6], [x + w * 0.62, y + 1]], [0, 6, 0], [2.1, 1.6, 0.8]);
-      });
-      P.fill([[380, 720, 1], [470, 620, 1], [560, 604, 1], [760, 610, 1], [850, 640, 1], [920, 720, 1], [920, 820, 1], [380, 820, 1]], { col: "#3a1c20", col2: "#170a10", grad: [640, 610, 640, 720], ink: C.INK, inkW: 5, rim: [2, 1.3, 0.45], rimW: 9, rimDir: [0, -1], tex: 0.8 });
-      for (const [x0, y0, x1, y1] of [[470, 622, 500, 720], [640, 610, 634, 720], [760, 612, 790, 720], [430, 668, 850, 660]]) P.line([[x0, y0], [x1, y1]], [4, 3], "#12060a");
-      P.fill(C.ring(650, 624, 60, 0.15, 18), { col: "#0a0204", a1: 0.8, soft: 8 });
-      // he breathes out, his weight drops, and he looks round at what he has let in
-      P.with(act(t, { x: 650, foot: 624, top: 425, breath: 2.4, keys: [[14.75, 0, -0.02, 0], [15.05, 0.02, 0.07, 0.025], [15.6, -0.035, -0.02, -0.015]] }), () => {
-        P.line(closed(outline(650, 624, 214)), Array(C.OUTLINE.length + 1).fill(13), [1.6, 0.9, 0.25], { add: 0.7, soft: 12, a1: 0.7 });
-        C.figure(P, twos(t), { x: 650, y: 624, h: 214, back: true, wind: 1.6, turn: 0.35 + 0.65 * smooth(14.95, 15.5, t) });
-      });
-    }, cam);
-    embers(F, t, 0.35);
-    return { bloom: 0.8, bars: 0.08 };
-  }],
+  // one take: the sea rears up, his fist meets it, up through the spray to his face, and out over what he has let in
+  [13.15, surge],
   // his face in that light; the eyes go quiet
   [16.0, (F, t) => {
     const u = ramp(16.0, 17.3, t), d = twos(t), cam = { x: mix(470, 512, u), y: 262, zoom: mix(1.48, 1.62, u), roll: 0.04 };
@@ -1096,6 +984,7 @@ const SHOTS = [
 export const load = async (F) => {
   F.shader("DUSK", DUSK); F.shader("GOLD", GOLD); F.shader("FIRE", FIRE);
   S.load(F);
+  loadSea(F);
   await F.loadPlates("pr-mujoco-3396");
 };
 export function draw(F, t) {

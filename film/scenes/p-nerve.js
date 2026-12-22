@@ -4,6 +4,8 @@ import * as V from "../cast/vell.js";
 import { BLUSH, COBALT, COAT, FUR, HAIR, INK, MAGENTA, RED, SILVER, inked, place, ring, scaled, sway } from "../cast/vell-kit.js";
 import { act, burst, clamp, hash, inCubic, outBack, outCubic, ramp, shake, smooth, twos } from "../fx.js";
 import { mix } from "../painter.js";
+import { at, march, space, stand } from "../space.js";
+import { BELL, HIT, STAGE, WRITS, view as stageView } from "../cast/vell-stage.js";
 
 export const dur = 19;
 export const fps = 24;
@@ -81,6 +83,7 @@ void main() {
 };
 export async function load(F) {
   for (const [n, s] of Object.entries(SHADERS)) F.shader(n, s);
+  space(F, "VELL_STAGE", STAGE);
   await F.loadPlates("p-nerve");
 }
 
@@ -139,23 +142,6 @@ function court(P, t, { cx = 640, cy = 250, r = 320, ring2 = "#3450b8" } = {}) {
   }
   P.fill([[-200, 620, 1], [640, 596], [1480, 620, 1], [1480, 900, 1], [-200, 900, 1]], { col: "#0d0828", col2: "#04020c", grad: [640, 600, 640, 720], rim: "#5a3cb0", rimW: 6, rimDir: [0, -1], ink: "#02010a", inkW: 4, tex: 0.5 });
   for (let i = -8; i <= 8; i++) P.line([[640 + i * 60, 604], [640 + i * 190, 800]], [1.6, 5], "#2a1a60");
-}
-// the town below the tower, and the parapet he stands on
-function town(P) {
-  for (const [base, h0, col, rim, n, seed] of [[540, 70, "#0d0c30", "#33308a", 22, 3], [610, 90, "#080822", "#4c2470", 16, 40], [720, 130, "#04040f", "#22307c", 11, 77]]) {
-    for (let i = 0; i < n; i++) {
-      const w = 1500 / n, x = -110 + i * w, h = h0 * (0.45 + hash(i + seed)), y = base - h;
-      const spire = hash(i + seed + 5) > 0.8 ? 120 : w * 0.45;
-      P.fill([[x, base + 60, 1], [x, y, 1], [x + w * 0.5, y - spire, 1], [x + w, y, 1], [x + w, base + 60, 1]], { col, ink: "#03020c", inkW: 2.4, rim, rimW: 4, rimDir: [-0.7, -0.7] });
-      for (let k = 0; k < 4; k++) if (hash(i * 9 + k + seed) > 0.45) { const u = x + w * (0.22 + 0.34 * (k % 2)), v = y + 10 + 22 * Math.floor(k / 2); P.fill([[u, v, 1], [u + 7, v, 1], [u + 7, v + 12, 1], [u, v + 12, 1]], { col: hash(k + i) > 0.5 ? [1.7, 0.5, 1.2] : [0.7, 1.0, 2.0], wob: 0 }); }
-    }
-  }
-}
-function parapet(P) {
-  const stone = { col: "#171040", col2: "#08051c", grad: [640, 650, 640, 730], ink: "#02010a", inkW: 3.4, rim: "#8a6cff", rimW: 6, rimDir: [-0.3, -1], tex: 0.5 };
-  P.fill([[380, 652, 1], [900, 652, 1], [930, 680, 1], [920, 900, 1], [360, 900, 1], [350, 680, 1]], stone);
-  for (let i = 0; i < 7; i++) P.fill([[370 + i * 82, 682, 1], [404 + i * 82, 682, 1], [404 + i * 82, 720, 1], [370 + i * 82, 720, 1]], { col: "#05030f" });
-  P.line([[352, 678], [640, 684], [928, 678]], [6, 6, 6], "#02010a");
 }
 // the magistrate's bench, carved, that he sits behind
 function bench(P) {
@@ -291,6 +277,168 @@ function hung(P, t, x, y, k, n, o = {}) {
 }
 // low lens: what is high draws in toward the middle
 const low = (k) => (x, y) => [640 + (x - 640) * (1 + (y - 360) * k), y, 1];
+
+// ---- the third toll --------------------------------------------------------------------------------------------------------------
+const S = [838, 450];
+const REST = [S, [1006, 630], [930, 492], -1.3], COCK = [S, [1085, 385], [1110, 180], -1.15], THROUGH = [S, [1010, 640], [1180, 700], 0.75]; // the plume carried on down, clear of the coat
+const ALOFT = [S, [1072, 372], [1140, 190], -1.02], SALUTE = [S, [1062, 596], [1048, 452], -0.2], PROUD = [S, [1030, 560], [1120, 420], -1.0];
+const HIS = { ax: 640, foot: 700, px: 600, m: 2.35 }; // drawn larger than life: he is the shot's subject
+const SHEETS = [1.5, 1.5, 1.15, 1.25]; // the four writs' heights, metres
+// the two drawings of the blow are laid out as a poster, the whole bell behind him
+const POSTER = { eye: [-0.7, 0.55, -6.4], to: [-0.25, 4.3, 4], fov: 68, roll: -0.12 };
+// a flat sheet hung at c as a true plane in the world: turned yaw about its chain, tipped toward the lens. Takes the drawing made
+// about (640, 360), m metres a drawn px
+function plane(v, c, yaw, tip, m) {
+  const cy = Math.cos(yaw), sy = Math.sin(yaw), ct = Math.cos(tip), st = Math.sin(tip);
+  return (x, y) => { const X = (x - 640) * m, Y = (360 - y) * m, p = at(v, [c[0] - X * cy, c[1] + Y * ct, c[2] + X * sy + Y * st]); return [p.x, p.y, p.k * m]; };
+}
+// a plate of the bell, r sheet px across: torn rim, three flat tones, the gilt bands, rivets and a hot broken edge
+function lump(P, x, y, r, rot) {
+  const c = Math.cos(rot), n = Math.sin(rot), pt = (u, w) => [x + r * (u * c - w * n), y + r * (u * n + w * c), 1];
+  const q = [[-1, -0.25], [-0.68, -0.52], [-0.55, -0.4], [-0.15, -0.85], [0.22, -0.6], [0.42, -0.74], [0.95, -0.4], [0.68, -0.08], [0.88, 0.08], [0.6, 0.45], [0.18, 0.34], [-0.45, 0.6], [-0.62, 0.22], [-0.86, 0.16]].map(([u, w]) => pt(u, w));
+  P.fill(q, { col: "#3c1230", ink: "#05030e", inkW: 3.5, tex: 0.6 });
+  P.fill([pt(-1.1, -0.2), pt(-0.15, -1), pt(1.1, -0.45), pt(0.2, -0.12), pt(-0.2, -0.2)], { col: "#7c2a4a", clip: q, tex: 0.5 });
+  for (let j = 0; j < 9; j++) P.line([pt(-0.62 + j * 0.15, -0.02), pt(-0.82 + j * 0.15, 0.55)], [Math.min(3, r * 0.04), 0], "#05030e", { clip: q });
+  for (const [w, k] of [[0.02, 0.07], [0.17, 0.028]]) P.line([pt(-1.1, w - 0.04), pt(0, w), pt(1.1, w + 0.1)], [k * r, k * r, k * r], "#d9785a", { clip: q, wob: 0.5 });
+  for (const u of [-0.6, -0.18, 0.26]) P.fill([0, 1, 2, 3, 4, 5].map((i) => pt(u + 0.06 * Math.cos(i), -0.16 + 0.06 * Math.sin(i))), { col: "#e8956a", ink: "#05030e", inkW: 1.6, clip: q });
+  P.line([pt(-1, -0.25), pt(-0.55, -0.4), pt(-0.15, -0.85), pt(0.22, -0.6), pt(0.95, -0.4)], [0, Math.min(8, r * 0.09), 0], [2.4, 0.9, 1.7], { wob: 0.6 });
+}
+// pieces torn out of the break: many small ones in the world, tumbling at the lens, and three great ones that cross the whole frame
+function shards(P, v, age, keep) {
+  if (age < 0) return;
+  for (let i = 0; i < 18; i++) {
+    const h = hash(i * 3.1 + 0.4), side = i % 2 ? 1 : -1;
+    const q = at(v, [side * (0.6 + age * (5 + 9 * hash(i + 1))), BELL[1] + 0.5 + 9 * hash(i + 5) + age * (1 + 6 * hash(i + 2)) - 8 * age * age, BELL[2] - 5 - age * (3 + 11 * hash(i + 7))]);
+    const r = q.k * (0.18 + 0.75 * h * h);
+    if (q.z < 2.5 || Math.hypot(q.x - keep[0], q.y - keep[1]) < keep[2] + r) continue;
+    lump(P, q.x, q.y, r, i + age * (4 + 5 * h) * side);
+  }
+  const from = at(v, [0, BELL[1] + 4, BELL[2] - 5]);
+  [[-170, 40, 0.02, 120], [1440, 250, 0.08, 150], [1330, -130, 0.0, 90]].forEach(([x, y, late, size], i) => {
+    const u = ramp(late, late + 0.5, age);
+    if (u > 0 && u < 1) { const k = 0.35 * u + 0.65 * u * u; lump(P, mix(from.x, x, k), mix(from.y, y, k) - 90 * Math.sin(3.14 * u), 14 + size * k, i * 2.1 + u * (i % 2 ? 4 : -5)); }
+  });
+}
+function thirdToll(F, t) {
+  const age = Math.abs(t - HIT) < 1e-3 ? 0 : t - HIT, d = twos(t), d2 = twos(t, 24);
+  const two = age >= 0 && age < 2 / 24 - 1e-3 ? (age < 1 / 24 - 1e-3 ? 1 : 2) : 0;
+  const v = two ? POSTER : stageView(t);
+  const ringR = 6 + 115 * (1 - Math.exp(-Math.max(0, age - 0.08) * 2.2));
+  const split = age < 0 ? 0 : 0.14 * ramp(0.05, 0.09, age) + 0.86 * outCubic(ramp(0.12, 0.62, age));
+  const storm = age < 0 ? 0.55 * (hash(Math.floor(t * 8)) > 0.45 ? 1 : 0.25) : 1;
+  const paper = two === 2 ? [0.97, 0.94, 0.99] : [0.035, 0.012, 0.075], ink = two === 2 ? [0.035, 0.012, 0.075] : [0.97, 0.94, 0.99];
+  const set = {
+    t, a: [ringR, age, split, storm], c: [...paper, 1], d: [...ink, 1],
+    b: [two ? 1 : 0, 0, age < 0 ? 1.1 + 0.5 * smooth(10.7, HIT, t) : 1.8, age < 0 ? -0.035 * smooth(10.5, 10.9, t) : 0.05 * Math.sin(age * 9) * Math.exp(-age * 2.2)],
+  };
+  march(F, "VELL_STAGE", v, set);
+
+  // him: coiled with the quill high, the stroke carried through, the quill to the sky, brought to his cheek, flourished
+  const thru = outBack(ramp(HIT + 0.14, HIT + 0.3, d2)), aloft = outBack(ramp(HIT + 0.33, HIT + 0.5, d2)), salute = outBack(ramp(HIT + 0.66, HIT + 0.8, d2));
+  const proud = outBack(ramp(HIT + 0.9, HIT + 1.0, d2)), up = outBack(ramp(10.36, 10.68, d2)), creep = ramp(10.68, HIT, d2);
+  const pose = age < 0 ? between(REST, [S, COCK[1], [COCK[2][0] - 34 * creep, COCK[2][1] - 24 * creep], COCK[3]], up)
+    : between(between(between(between(STRIKE, THROUGH, thru), ALOFT, aloft), SALUTE, salute), PROUD, proud);
+  const lunge = act(t, { x: 640, foot: 700, top: 100, snap: 4, coil: 0.04, keys: [[10.35, -0.02, 0.01, 0], [10.48, -0.1, 0.085, -0.03], [HIT, 0.14, 0.02, 0.04], [HIT + 0.14, 0.1, 0.095, 0.03], [HIT + 0.33, -0.08, -0.04, -0.03], [HIT + 0.66, 0.07, 0.045, 0.02], [HIT + 0.9, -0.03, -0.015, -0.01]] });
+  const s = stand(F, v, [0, 0, 0], { ...HIS, m: mix(3.3, HIS.m, smooth(10.45, 10.8, t)) }), pitch = Math.atan2(v.eye[1] - 1.1, Math.hypot(v.eye[0], v.eye[2]));
+  const tilt = (x, y) => [640 + (x - 640) * (1 + 0.00042 * pitch * (420 - y)), 700 + (y - 700) * (1 - 0.3 * (1 - Math.cos(pitch)))];
+  const him = {
+    x: 640, y: 700, h: 600, t: d, rim: RIM, rim2: MAGENTA, aura: 0.6, swing: -1, fling: 1, struck: age > 0 ? 3 : 2, expr: "power", pose, wind: 2.4,
+    quillEdge: true, grin: age < 0 ? 0.2 : mix(mix(0.3, 0.7, aloft), 1, salute), brow: age < 0 ? -5 : mix(-7, -3, aloft), open: age < 0 ? undefined : salute > 0.5 && proud < 0.5 ? 0.5 : aloft > 0.5 ? 0.9 : undefined,
+    yaw: age < 0 ? mix(0.05, -0.2, up) : mix(mix(mix(0.22, -0.24, aloft), 0.2, salute), -0.05, proud),
+    pitch: age < 0 ? 0.1 : mix(mix(0.04, -0.12, aloft), 0.09, salute), look: age > 0.33 ? [aloft > 0.5 && salute < 0.5 ? -3 : 3, 2] : [0, 0], glint: Math.max(0, 1 - Math.abs(t - 11.83) * 7),
+  };
+  // where on the sheet a point of his own drawing lands: k the zoom it is drawn at
+  const onSheet = (p, k) => { const [x, y] = lunge(...tilt(...p)), c = Math.cos(v.roll), sn = Math.sin(v.roll); return [640 + s.sx + k * (c * (x - 640) - sn * (y - 700)), 360 + s.sy + k * (sn * (x - 640) + c * (y - 700))]; };
+  const K = two ? { ...s, zoom: s.zoom * 2.7, sx: s.sx - 120, sy: s.sy + 190 } : s;
+  const nib = (() => { const p = onSheet(V.onFull(1240, 338, him), K.zoom); return [p[0] + K.sx - s.sx, p[1] + K.sy - s.sy]; })();
+  const face = onSheet(V.onFull(660, 300, him), s.zoom), head = s.zoom * 105;
+
+  // the writs, each hung where it hangs
+  const blown = outCubic(ramp(HIT + 0.04, HIT + 0.6, d)), falls = ramp(HIT + 0.12, HIT + 0.6, d);
+  const where = [
+    [WRITS[0][0] - 13 * blown, WRITS[0][1] + 7 * blown, WRITS[0][2]], [WRITS[1][0] + 13 * blown, WRITS[1][1] + 8 * blown, WRITS[1][2]],
+    [WRITS[2][0] - 3.6 * falls, WRITS[2][1] + 0.6 * falls - 5.5 * falls * falls, WRITS[2][2] - 0.4 * falls], WRITS[3],
+  ];
+  const writs = [
+    { struck: 1, torn: 0.3 + 0.4 * blown, lean: 0.14 - 1.6 * blown, yaw: -0.55, tip: 0.1 },
+    { struck: 1, torn: 0.25 + 0.4 * blown, lean: -0.12 - 1.3 * blown, yaw: 0.6, tip: 0.05 },
+    { struck: ramp(HIT, HIT + 0.08, t), torn: age >= 2 / 24 ? age - 2 / 24 : undefined, lean: 0.05 * Math.sin(t * 3) - 0.9 * falls, yaw: 0.42 + 0.12 * Math.sin(t * 2.3) - 0.5 * falls, tip: 0.12 },
+    { stands: ramp(HIT + 0.3, HIT + 0.75, t), lean: 0.04 * Math.sin(t * 2), yaw: -0.38 + 0.14 * Math.sin(t * 1.7 + 1), tip: 0.1 },
+  ];
+  const writ = (P, i) => {
+    const w = writs[i], m = SHEETS[i] / 430, k = at(v, where[i]).k * m;
+    if (w.torn === undefined && !two) { // its own shadow on the night behind, so the sheet has a thickness and a place
+      P.with(plane(v, [where[i][0] + 0.12, where[i][1] - 0.14, where[i][2] + 0.25], w.yaw, w.tip, m), () => P.fill([[490, 150, 1], [790, 150, 1], [782, 580, 1], [498, 580, 1]], { col: "#04020c", a1: 0.55, soft: 9 * k }));
+    }
+    P.with(plane(v, where[i], w.yaw, w.tip, m), () => scaled(P, k, () => V.decree(P, { x: 640, y: 360, k: 1, n: i + 1, t: d, ...w })));
+  };
+  const III = at(v, WRITS[2]);
+  // the stroke: one crescent of light off the quill, down through III, thick at its belly and gone in three frames
+  const crescent = (P) => {
+    const n = (age - 2 / 24) * 24;
+    if (n < -0.05 || n > 3) return;
+    const R = III.k * 1.45, cx = III.x - R * 0.92, cy = III.y - R * 0.12, fade = 1 - n / 3.5, hi = Math.min(1.05, 0.55 + 0.3 * n), lo = Math.max(-1.75, -1.75 + 0.6 * (n - 1));
+    const arc = (r, a0, a1) => Array.from({ length: 13 }, (_, i) => { const a = mix(a0, a1, i / 12); return [cx + r * Math.cos(a), cy + r * Math.sin(a)]; });
+    const w = R * 0.3 * fade, W = [0, w * 0.35, w * 0.75, w, w * 0.7, 0];
+    P.line(arc(R, lo, hi), W.map((q) => q * 1.9), [1.9, 0.2, 1.2], { add: 1, soft: w * 0.8, a1: 0.45, wob: 0 });
+    P.line(arc(R, lo, hi), W, MAGENTA, { wob: 2 });
+    P.line(arc(R * 1.035, lo + 0.1, hi), W.map((q) => q * 0.55), [2.6, 2.3, 2.8], { wob: 1 });
+  };
+
+  if (two) { // two drawings: the bell one flat spot colour, him black on white and then white on black, the cut through both
+    const col = two === 2 ? "#090316" : "#f8f0fd", bg = two === 2 ? "#f8f0fd" : "#090316";
+    const cut = [nib, [III.x - 30, III.y + 34], [III.x + 30, III.y - 30]];
+    const rise = [[0.3, 4.8, 4.4], [-0.5, 7.4, 6.2], [0.5, 9.8, 7.6], [-0.3, 12.6, 8.6], [0.2, 16.6, 11]].map((p) => { const q = at(v, p); return [q.x, q.y, 1]; });
+    F.cels((P) => {
+      for (let i = 0; i < 30; i++) { const a = hash(i) * 6.283, r = 420 + 300 * hash(i + 3); P.line([[640 + 1300 * Math.cos(a), 420 + 1300 * Math.sin(a)], [640 + r * Math.cos(a), 420 + r * Math.sin(a)]], [6 + 30 * hash(i + 9), 0], col, { wob: 0 }); }
+      for (const [w, c] of [[46, "#ff2a9c"], [20, "#ffffff"]]) P.line([[III.x, III.y], ...rise], [w * 0.2, w, w * 0.7, w, w * 0.8, 0], c, { wob: 2 });
+    });
+    F.cels((P) => inked(P, { col, ink: col, inkW: 3 }, (c) => (c === INK || c === RED.base ? bg : col), () => writ(P, 2)));
+    F.cels((P) => P.with(lunge, () => P.with(tilt, () => inked(P, { col, ink: bg, inkW: 1.8 }, (c) => (c === HAIR.dark || c === "#f2e9e6" ? bg : col), () => V.full(P, { ...him, aura: 0 }),
+      (c) => c === RED.base && { col: V.MAGENTA, col2: V.MAGENTA }))), K);
+    F.cels((P) => { for (const [w, c] of [[78, MAGENTA], [30, "#ffffff"]]) P.line([...cut, [III.x + 300, III.y - 250]], [w * 0.1, w, w * 0.8, 0], c, { wob: 1 }); });
+    return { bloom: 0, grain: 0.06, vig: 0.1, fringe: 0.012 };
+  }
+
+  // far to near: each drawing, then whatever of the world is nearer than it
+  const items = where.map((p, i) => ({ z: at(v, p).z, draw: () => F.cels((P) => writ(P, i)) }));
+  items.push({ z: s.z, draw: () => {
+    const lamp = 1 - smooth(10.55, 10.82, t);
+    if (lamp > 0) F.cels((P) => { // while he is far below: the ring of light he stands in
+      const c = at(v, [0, 0.02, 0.1]), rx = c.k * 1.5, ry = rx * Math.max(0.25, Math.sin(pitch));
+      P.fill(ring(c.x, c.y, rx, ry, 40), { col: [0.7, 0.45, 1.6], add: 1, soft: 30, a1: 0.5 * lamp, wob: 0 });
+      P.line([...ring(c.x, c.y, rx * 1.12, ry * 1.12, 40), [c.x + rx * 1.12, c.y]], Array(8).fill(5), [2.6, 1.3, 2.2], { a1: lamp, wob: 1 });
+    });
+    F.cels((P) => { // a pale pool behind him and his shadow at his feet, so the navy coat reads off the night
+      for (const [r, a1] of [[330, 0.07], [240, 0.1], [160, 0.12]]) P.fill(ring(640, 430, r, r * 1.05, 32), { col: [0.7, 0.7, 1.9], add: 1, soft: 60, a1, wob: 0 });
+      P.fill(ring(644, 704, 190, 30, 24), { col: "#05020f", a1: 0.7, soft: 16, wob: 0 });
+    }, s);
+    // a heavier ink round the outside of him, then the drawing
+    F.cels((P) => P.with(lunge, () => P.with(tilt, () => inked(P, { col: "#07030f", ink: "#07030f", inkW: 9 }, () => "#07030f", () => V.full(P, { ...him, aura: 0 })))), s);
+    F.cels((P) => P.with(lunge, () => P.with(tilt, () => V.full(P, him))), s);
+  } });
+  for (const it of items.sort((p, q) => q.z - p.z)) {
+    if (it.z < 0.4) continue;
+    it.draw();
+    march(F, "VELL_STAGE", v, { ...set, b: [0, 1, set.b[2], set.b[3]], far: it.z });
+  }
+
+  F.cels((P) => {
+    crescent(P);
+    if (age > 0) {
+      shards(P, v, age - 0.12, [face[0], face[1], head * 1.6]);
+      burst(P, age - 0.08, III.x, III.y, 16, 520, "#f3e7cf", 23);
+      pages(P, t, III.x, III.y - 20, 4, 420, (age - 0.12) * 1.6, 60, 190, 1 - ramp(0.3, 0.6, age), [[nib[0], nib[1], 160], [face[0], face[1], head * 1.8], [face[0], face[1] + head * 2.3, head * 2]]); // no scrap across him
+    }
+  });
+  rain(F, t, {}, age < 0 ? 0.8 : 0.55);
+  motes(F, t, age < 0 ? 0.5 : 0.35);
+  const falling = Math.sin(Math.PI * ramp(10.4, 10.86, t)), heart = at(v, [0, 1.4, 0]);
+  return {
+    bloom: age < 0 ? 0.85 : 0.42, vig: 0.6, bars: 0.1 * smooth(11.78, 12.0, t), flash: age >= 2 / 24 - 1e-3 && age < 3 / 24 - 1e-3 ? 0.08 : 0, flashC: [1, 0.85, 0.97],
+    zoomBlur: age < 0 ? 0.022 * falling : 0.035 * Math.exp(-(age - 2 / 24) * 16), zoomAt: [heart.x / 1280, 1 - heart.y / 720],
+  };
+}
 
 // ---- the shots ------------------------------------------------------------------------------------------------------------------
 const SHOTS = [
@@ -454,72 +602,10 @@ const SHOTS = [
     motes(F, t, 1);
     return { bloom: 1.05, bars: 0.1 };
   }],
-  // the third toll: the town, the tower, the seal very small under the judge it raised
-  [10.35, (F, t) => {
-    const hit = 10.96, age = t - hit, d = twos(t), cam = { x: 640, y: mix(380, 352, smooth(10.35, 11, t)) + 14 * smooth(11.1, 11.4, t), zoom: mix(1.14, 1.0, outCubic((t - 10.35) / 1.4)) * (1 + 0.11 * smooth(11.1, 11.4, t)) };
-    if (age >= 0 && age < 0.125) { // two-tone: the stroke and nothing else
-      const paper = age < 0.083 ? "#f7eefc" : "#0a0418", ink = age < 0.083 ? "#0a0418" : "#f7eefc";
-      F.cels((P) => {
-        P.fill([[-80, -80, 1], [1360, -80, 1], [1360, 800, 1], [-80, 800, 1]], { col: paper });
-        for (let i = 0; i < 26; i++) { const a = hash(i) * 6.283; P.line([[840 + 1100 * Math.cos(a), 240 + 1100 * Math.sin(a)], [840 + (150 + 200 * hash(i + 3)) * Math.cos(a), 240 + (150 + 200 * hash(i + 3)) * Math.sin(a)]], [9 + 26 * hash(i + 9), 0], ink); }
-        // writ III and the man who struck it, the same drawings in one ink
-        inked(P, { col: ink, ink, inkW: 3 }, (c) => (c === INK || c === RED.base ? paper : ink), () => V.decree(P, { x: 950, y: 232, k: 0.86, n: 3, t: d, lean: 0.08 }));
-        const at = { x: 465, y: 800, h: 780 }, nib = V.onFull(1240, 338, at);
-        inked(P, { col: ink, ink, inkW: 3 }, (c) => (c === HAIR.dark || c === "#f2e9e6" ? paper : ink), () => V.full(P, { ...at, t: d, wind: 2, struck: 2, pose: STRIKE }),
-          (c) => c === RED.base && { col: V.MAGENTA, col2: V.MAGENTA }); // the crimson collar, lapels and bow stay as the one accent
-        // eyes and monocle, cut back out of the black
-        P.with(place(at.x, at.y, at.h / 1500, 640, 1278), () => P.with((a, b) => V.big(a, b), () => {
-          for (const m of [1, -1]) P.fill([[640 - 100 * m, 178, 1], [640 - 52 * m, 188], [640 - 30 * m, 212, 1], [640 - 72 * m, 208]], { col: paper, wob: 0 });
-          P.line([...ring(703, 199, 47, 45, 22), [750, 199]], [9, 9], paper, { wob: 0 });
-          P.fill([[614, 240], [666, 240], [640, 270]], { col: paper, wob: 0 });
-          P.line([[570, 286], [610, 302], [640, 292], [670, 302], [710, 286]], [0, 7, 6, 7, 0], paper, { wob: 0 });
-        }));
-        for (const [wd, col] of [[62, MAGENTA], [18, "#ffffff"]]) P.line([nib, [800, 250], [930, 205], [1250, 70]], [wd * 0.12, wd * 0.6, wd, 0], col, { wob: 1 });
-      });
-      return { bloom: 0, grain: 0.06 };
-    }
-    // the stroke goes on past the writ and through the bell: it splits, the chains part, the struck claims are blown off
-    const split = outCubic(ramp(hit + 0.2, hit + 0.85, d)) * 0.62 + 0.08 * ramp(hit + 0.15, hit + 0.2, d), blown = inCubic(ramp(hit + 0.18, hit + 1.1, d));
-    const swing = age > 0 ? 0.5 * Math.sin(age * 6.5) * Math.exp(-age * 1.6) : -0.7 * smooth(10.4, 10.9, t);
-    sky(F, t, { ...cam, zoom: cam.zoom * 0.95 }, 1.2);
-    // the one stroke: from the nib up through III and over his head, broken where it passes behind the bell. Thin at the tail,
-    // thick at the leading edge; three drawings, the tail eaten as it goes
-    const at = { x: 610, y: 668, h: 396 }, S = [838, 450], d2 = twos(t, 24);
-    const COCK = [S, [1085, 385], [1110, 180], -1.15], THROUGH = [S, [1010, 640], [1180, 700], -2.65], PROUD = [S, [1030, 560], [1120, 420], -1.0];
-    const thru = outBack(ramp(hit + 0.36, hit + 0.56, d2)), rise = outBack(ramp(hit + 0.7, hit + 0.92, d2)), up = outBack(ramp(10.35, 10.62, d2)), creep = ramp(10.62, hit, d2);
-    const pose = age < 0 ? between([S, [1006, 630], [930, 492], -1.3], [COCK[0], COCK[1], [COCK[2][0] - 34 * creep, COCK[2][1] - 24 * creep], COCK[3]], up) : between(between(STRIKE, THROUGH, thru), PROUD, rise);
-    const lunge = act(t, { x: at.x, foot: at.y, top: at.y - at.h, snap: 4, coil: 0.04, keys: [[10.35, 0, 0, 0], [10.46, -0.11, 0.07, -0.03], [hit, 0.15, 0.025, 0.04], [hit + 0.25, 0.1, 0.095, 0.02], [hit + 0.75, -0.055, -0.012, -0.01]] });
-    F.cels((P) => V.tocsin(P, { x: 640, y: 222, k: 0.78, t, glow: age > 0 ? 2 : 1, swing, split: age > 0.15 ? split : 0 }), cam);
-    shock(F, 640, 240, age, cam);
-    F.cels((P) => town(P), cam);
-    F.sky("MIST", { t, a: "#3a1a8c", aa: 0.4, b: [0, 0, 520, 1.3], ...cam, blend: "over" });
-    F.cels((P) => {
-      // a pale light behind him, so the small navy figure reads against the dark town
-      for (const [r, a1] of [[215, 0.16], [165, 0.2], [115, 0.24]]) P.fill(ring(614, 496, r, r, 32), { col: [0.75, 0.82, 1.7], add: 1, soft: 34, a1, wob: 0 });
-      hung(P, t, 150 - 240 * blown, 250 - 120 * blown, 0.4, 1, { struck: 1, torn: 0.3 + 0.4 * blown, lean: 0.28 - 2.2 * blown, chain: blown <= 0 });
-      hung(P, t, 368 - 230 * blown, 200 - 250 * blown, 0.44, 2, { struck: 1, torn: 0.25 + 0.4 * blown, lean: -0.2 - 1.8 * blown, chain: blown <= 0 });
-      hung(P, t, 912 + 150 * blown, 200 - 40 * blown, 0.44, 3, { struck: ramp(hit, hit + 0.1, t), torn: age >= 0.125 ? age - 0.125 : undefined, lean: age > 0 ? 0.24 * outBack(ramp(hit + 0.05, hit + 0.45, d)) + 1.3 * blown : 0, chain: blown <= 0 });
-      parapet(P);
-      if (age >= 0.125 && age < 0.375) {
-        const n = Math.floor((age - 0.125) * 12 + 1e-6), way = [lunge(...V.onFull(1240, 338, at)), [905, 330], [945, 195], [875, 65], [660, 70], [450, 110], [320, 215], [250, 350]].slice(n);
-        const wide = way.map((_, i) => (i === way.length - 1 ? 0 : 96 * (i / (way.length - 2)) ** 1.6 * (1 - 0.2 * n)));
-        const behind = [[505, -140, 1], [775, -140, 1], [812, 40, 1], [868, 240, 1], [640, 290, 1], [412, 240, 1], [468, 40, 1]]; // the bell
-        P.line(way, wide, MAGENTA, { wob: 1.5, cut: behind });
-        P.line(way, wide.map((w) => w * 0.5), "#ffffff", { wob: 1, cut: behind });
-      }
-      P.with(lunge, () =>
-        V.full(P, { ...at, t: d, rim: RIM, aura: 1, swing: -1, struck: age > 0 ? 3 : 2, expr: "power", grin: age > 0.12 && age < 0.55 ? 0.5 : 0.25, yaw: age < 0 ? -0.16 : mix(0.2, -0.05, rise), wind: 2.4, pose }));
-      if (age > 0) {
-        burst(P, age - 0.2, 640, 130, 46, 760, "#b0785a", 31); burst(P, age - 0.22, 640, 200, 26, 520, [2.4, 0.8, 1.6], 47);
-        pages(P, t, 912, 220, 9, 420, (age - 0.1) * 1.4, 60, 150, 1, [[912, 200, 150], [1130, 250, 160]]);
-      }
-      // the one that stands is drawn over everything the third strike throws
-      hung(P, t, 1130, 250, 0.4, 4, { stands: ramp(hit + 0.3, hit + 0.8, t) });
-    }, cam);
-    rain(F, t, cam, 1);
-    motes(F, t, 1.2);
-    return { bloom: 1.1, flash: age >= 0.125 && age < 0.2 ? 0.25 : 0, flashC: [1, 0.85, 0.97] };
-  }],
+  // the third toll, one move in real space (cast/vell-stage.js): the camera falls past the lip of the cracked Tocsin to the ledge
+  // over the rain-wet city, the quill cuts writ III and the bell together, the light runs out over the roofs, and the lens comes
+  // round under the bell's mouth to his grin
+  [10.35, thirdToll],
   // stillness. The fourth claim, lit, and him looking at it from the side
   [12.05, (F, t) => {
     const a = t - 12.05, slow = 12.05 + a * 0.18, cam = { x: 640, y: 360, zoom: 1.0 + 0.03 * a };

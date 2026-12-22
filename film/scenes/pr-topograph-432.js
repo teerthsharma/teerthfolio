@@ -6,6 +6,7 @@ import { beast, thing, claw } from "../cast/sexton-dark.js";
 import { city, elevation } from "../cast/sexton-city.js";
 import { BRASS, INK, key, staff } from "../cast/sexton-keys.js";
 import * as N from "../cast/sexton-set.js";
+import * as G from "../cast/sexton-stage.js";
 import { HIT, PALACE, SLAM, state, view } from "../cast/sexton-space.js";
 import { act, burst, clamp, hash, inCubic, outBack, outCubic, ramp, shake, smooth, twos } from "../fx.js";
 import { mix, rgb } from "../painter.js";
@@ -348,53 +349,8 @@ const SHOTS = [
     dust(F, t);
     return { bloom: 1, zoomBlur: 0.05 * outCubic(ramp(0.8, 1.2, a)), zoomAt: [0.6, 0.5], bars: 0.07 };
   }],
-  // the eyes: low flames, then they stand up
-  [5.55, (F, t) => {
-    const a = t - 5.55, d = twos(t), up = outBack(ramp(0.45, 0.65, a)), cam = { x: 640 + 6 * a, y: 228 - 6 * a, zoom: mix(3.9, 4.6, outCubic(a / 1.15)), roll: -0.07 };
-    air(F, t, { x: 640, y: 330, zoom: 2 }, [640, 360], 0.35);
-    F.cels((P) => {
-      const rise = smooth(0.42, 0.62, d - 5.55);
-      S.head(P, { t: d, flame: mix(1, 1.3, up) * (1 + 0.05 * Math.sin(d * 23)), yaw: mix(-0.13, 0.04, rise), pitch: mix(0.13, -0.03, rise), roll: mix(-0.04, 0.02, rise), glow: 0.9 + 1.1 * up, grin: 0.25 * up, wind: 0.6 + 1.6 * up, rim: "#ffd27a" });
-      for (const x of [576, 704]) if (a > 0.45) { glint(P, x, 204, 20 * (1 - ramp(0.45, 1.0, a)), 1.571, 1.8); }
-    }, cam);
-    dust(F, t, 0.6);
-    return { bloom: 1.05, bars: 0.13, zoomBlur: 0.06 * Math.exp(-Math.max(0, a - 0.47) * 12) * (a > 0.47) };
-  }],
-  // the hand on the staff; the ring comes up and every key on it swings
-  [6.7, (F, t) => {
-    const a = t - 6.7, d = twos(t), lift = smooth(0.1, 1.15, d - 6.7), cam = { x: mix(815, 835, lift), y: mix(300, 262, lift), zoom: mix(1.04, 0.93, outCubic(a)), roll: mix(-0.14, -0.07, smooth(0, 1.1, a)) };
-    const blink = Math.max(0, 1 - Math.abs(t - 7.42) / 0.09);
-    air(F, t, { x: 640, y: 360, zoom: 1.4 }, [760, 250]);
-    F.cels((P) => P.with(act(t, { x: 640, foot: 1000, top: -40, snap: 3, wind: 0.6, keys: [[6.7, 0, 0, 0], [6.86, -0.04, 0.035, 0], [7.2, 0.05, -0.012, 0], [7.6, 0.025, 0.008, 0]] }), () => S.bust(P, { t: d, expression: "power", yaw: mix(0.16, -0.1, lift), pitch: mix(0.1, -0.06, lift), grin: 0, fangs: true, flame: (0.9 + 0.1 * Math.sin(d * 23)) * (1 - 0.97 * blink), staff: true, lift, wind: 1 + 1.2 * lift, burst: 0.3 * Math.sin(Math.PI * ramp(0.2, 1.1, a)), rim: "#ffd27a" })), cam);
-    F.cels((P) => { const g = ramp(0.55, 1.2, a); if (g > 0) N.seal(P, 1032, 120, 90 + 130 * outCubic(g), { rot: a * 2, a: 0.5 * Math.sin(Math.PI * g), w: 0.6 }); }, cam);
-    dust(F, t);
-    return { bloom: 1.05 };
-  }],
-  // low and close to the floor: the whole of him, the ring at its height. Everything stops
-  [7.85, (F, t) => {
-    const a = t - 7.85, hold = Math.min(t, 8.45), d = twos(hold), cam = { x: 640, y: 350 - 14 * a, zoom: mix(1.02, 1.1, smooth(0, 1.15, a)), roll: -0.13 };
-    const p = N.view({ cx: 80, cy: 70, cz: 0, f: 560, vx: 560, vy: 560 });
-    const still = smooth(8.4, 8.75, t);
-    air(F, hold, cam, [440, 300], 0.45 * still, 1.25);
-    F.cels((P) => N.nave(P, p, hold, () => ({ theta: N.OPEN }), come(P, p, hold, 6.2, 1, () => 0, 0, { crawl: false, near: 700 })), cam);
-    haze(F, hold, 700, 0.7, "#35165e", cam);
-    F.sky("GLOOM", { t: hold, k: 0.5 + 0.4 * still, b: [500, 300, 420, 0], blend: "over" });
-    F.cels((P) => {
-      P.fill(Array.from({ length: 16 }, (_, i) => [520 + 300 * Math.cos(i / 2.55), 700 + 34 * Math.sin(i / 2.55)]), { col: "#08030f", a1: 0.8, soft: 14 });
-      // wider at the hem than at the crown: the lens is at his feet. The ring lifts, dips as he gathers, then goes up
-      const kt = twos(t), lift = mix(0.55, 1, outBack(ramp(7.85, 8.2, kt))), dip = smooth(8.22, 8.4, t) * (1 - smooth(8.42, 8.56, t)), up = outCubic(ramp(8.42, 8.62, t));
-      const b = S.pose(1), pose = up + dip > 0.01 ? arm(mix(b.grip[0], 815, up) + 20 * dip, mix(b.grip[1], 232, up) + 70 * dip, mix(772, 790, up) + 30 * dip, mix(354, 225, up) + 80 * dip, mix(b.ang, 0.1, up) + 0.16 * dip, { above: mix(b.above, 140, up), R: mix(b.R, 120, up), hand: [mix(398, 430, up) + 90 * dip, mix(292, 250, up) + 90 * dip] }) : S.pose(lift);
-      const sy = 1 - 0.09 * dip + 0.05 * up, sx = 1 + 0.07 * dip - 0.03 * up;
-      const under = (x, y) => { const k = 0.84 * (0.8 + 0.3 * clamp(y / 700)); return [500 + (x - 640) * k * sx, 706 + (y - 700) * 0.87 * sy, k]; };
-      const gather = [[7.85, 0.03, 0.03, 0], [8.2, -0.09, 0.11, -0.02], [8.45, 0.03, -0.06, 0.01]];
-      P.with(under, () => P.with(acting(t, gather), () => S.full(P, { t: kt, expression: "power", pose, lift: Math.min(1, lift), free: 1, pitch: 0.16 * dip - 0.1 * up, burst: 0.18 * (1 - ramp(8.1, 8.6, d)) + 0.14 * up, wind: 1 + 1.4 * up, rim: "#ffd27a" })));
-      if (kt >= 8.42 && kt < 8.58) smear(P, under(...S.pose(0.8).ring), [690, 190], under(...pose.ring), 66, kt < 8.5 ? 1 : 0.55);
-      const g = ramp(8.3, 8.6, t);
-      if (g > 0) P.with(under, () => P.with(acting(t, gather), () => S.rigid(P, pose.grip, () => { glint(P, ...pose.ring, 310 * g, 0.12, 6, g); glint(P, ...pose.ring, 180 * g, 1.69, 5, g); })));
-    }, cam);
-    dust(F, hold, 1 - 0.5 * still);
-    return { bloom: 1 + 0.4 * still, bars: 0.06 + 0.07 * still };
-  }],
+  // one unbroken shot on the causeway, from the keys at his ring to the lock that answers it
+  [5.55, (F, t) => causeway(F, t)],
   // the ring goes up and hangs there, comes down in two smears, and the butt meets the floor once
   [STRIKE - 0.36, (F, t) => {
     const a = t - STRIKE, after = Math.max(0, a), hit = a >= -0.001, f = Math.round((t - STRIKE) * 24);
@@ -666,6 +622,90 @@ function palace(F, t) {
   };
 }
 
+// ---- the causeway (cast/sexton-stage.js): the keys at his ring, then back and down as he strides at us, something coming up out of
+// the drop for him; he turns his key and the wheels grind round, until at G.HIT0 his ring stands over the great lock and it answers
+// his ring arm: each wheel is a turn of his own wrist and a punch of the other fist
+function turning(t, lift) {
+  const p = S.pose(lift), turn = G.GRIND.reduce((v, g) => { const u = ramp(g.from - 0.08, g.to, t); return v + (u > 0 && u < 1 ? Math.sign(g.off) * Math.sin(u * Math.PI) : 0); }, 0);
+  const punch = G.GRIND.reduce((v, g) => Math.max(v, smooth(g.from - 0.1, g.from + 0.06, t) * (1 - smooth(g.to, g.to + 0.1, t))), 0);
+  // it starts low, inside the close frame, and rises as the lens goes back
+  const ang = p.ang + 0.3 * turn, L = p.above + p.R * 0.92, grip = [p.grip[0], p.grip[1] + 92 * (1 - smooth(6.0, 6.55, t))];
+  return { ...p, grip, ang, ring: [grip[0] + Math.sin(ang) * L, grip[1] - Math.cos(ang) * L], hand: [p.hand[0] - 120 * punch, p.hand[1] + 46 * punch - 40 * turn] };
+}
+function causeway(F, t) {
+  const v = G.shot(t), set = G.state(t), q = twos(t), a = t - G.HIT0;
+  const jolt = shake(t, G.JOLTS);
+  F.jolt = [F.jolt[0] + jolt[0], F.jolt[1] + jolt[1]];
+  march(F, "CAUSEWAY", v, set);
+  const beast = G.creature(F, v, t);
+  if (beast && a < -0.001) {
+    F.cels((P) => G.aura(P, () => beast.draw(P), "#8c4fe0", 1.5, [6, -4]), beast.cam);
+    F.cels(beast.draw, beast.cam);
+    march(F, "CAUSEWAY", v, { ...set, c: [set.c[0], set.c[1], 2, 0], far: Math.max(1, beast.cam.z - 1) });
+  }
+  const down = smooth(8.4, 8.62, t);
+  if (down > 0) F.sky("GLOOM", { t, k: 0.6 * down, b: [500, 300, 400, 0], blend: "over" });
+  const s = inSpace(F, v, G.feet(t), { ax: 640, foot: 700, px: 630, m: G.TALL });
+  // the ring: drawn up beside his head, carried low as he strides, raised into the match, then gathered and thrust high
+  const lift = 0.55 - 0.25 * smooth(5.95, 6.5, t) + 0.7 * smooth(6.95, 7.8, t);
+  const dip = smooth(8.14, 8.3, t) * (1 - smooth(8.3, 8.44, t)), up = outCubic(ramp(8.3, 8.5, t)), b = S.pose(1);
+  const pose = up + dip > 0.01 ? arm(mix(b.grip[0], 812, up) + 20 * dip, mix(b.grip[1], 208, up) + 70 * dip, mix(772, 796, up) + 30 * dip, mix(354, 236, up) + 80 * dip, mix(b.ang, -0.05, up) + 0.16 * dip, { above: mix(b.above, 156, up), R: mix(b.R, 120, up), hand: [mix(398, 440, up) + 90 * dip, mix(292, 330, up) + 90 * dip] }) : turning(t, lift);
+  const gait = [[5.55, 0, 0, 0], [6.12, 0.06, 0.07, 0.03], [6.56, -0.06, 0.07, -0.03], [7.0, 0.055, 0.075, 0.025], [7.44, -0.045, 0.06, -0.015], [7.7, 0, 0.09, 0], [7.84, 0, -0.025, 0], [8.14, 0.012, 0.08, 0], [8.34, -0.02, -0.045, 0]];
+  const flare = smooth(5.6, 5.72, t) * (1 - 0.6 * smooth(5.95, 6.4, t));
+  const land = G.landing(t), squash = (x, y) => [640 + (x - 640) * (1 + 0.05 * land), 700 + (y - 700) * (1 - 0.08 * land), 1];
+  const acted = (P, draw) => P.with(squash, () => P.with(acting(t, gait, { snap: 4.5 }), draw));
+  const body = (P) => S.full(P, { t: q, pose, lift: Math.min(1, lift), free: mix(0.25, 1, clamp(lift)), clench: true, expression: a >= 0 && a < 0.4 ? "shout" : "power", flame: 0.9 + 0.5 * flare + (a >= 0 ? 0.2 : 0), glow: 1.5 + 1.2 * flare, pitch: 0.14 * dip - 0.1 * up - (a >= 0 ? 0.05 : 0), burst: (a >= 0 ? 0.3 * Math.exp(-a * 5) : 0) + 0.14 * up + 0.12 * land, wind: 1.8 + (a >= 0 ? 1.2 : 0), rim: "#ffd27a" });
+  const whole = (P) => { acted(P, () => { G.cloak(P, t, "#ffd27a"); body(P); }); };
+  const lk = G.lockOnSheet(v), lock = [lk[0] + F.jolt[0], lk[1] + F.jolt[1]], R = lk[2];
+  // the hit: a drawing in two inks on white paper, then the same on black
+  if (a >= -0.001 && a < 0.08) {
+    const flip = a >= 0.04, paper = flip ? BLACK : WHITE, mark = flip ? WHITE : BLACK;
+    F.cels((P) => {
+      P.fill(quad(-300, -300, 1580, 1020), { col: paper, wob: 0 });
+      for (let i = 0; i < 72; i++) {
+        const g = (i / 72) * 6.283 + 0.08 * hash(i + (flip ? 9 : 0)), r = R * 2.45 + 190 * hash(i + 4);
+        P.line([[lock[0] + r * Math.cos(g), lock[1] + r * Math.sin(g)], [lock[0] + 1400 * Math.cos(g), lock[1] + 1400 * Math.sin(g)]], [0, 4 + 22 * hash(i + 8)], mark, { wob: 0 });
+      }
+      G.lockDrawing(P, lock, R, mark, paper);
+    });
+    if (beast) F.cels((P) => twoTone(P, () => beast.draw(P), flip), beast.cam);
+    F.cels((P) => { G.aura(P, () => whole(P), paper, 9); twoTone(P, () => whole(P), flip); }, s);
+    return PLAIN;
+  }
+  if (beast && a >= 0) F.cels((P) => G.against(P, () => beast.draw(P), 0.7), beast.cam);
+  F.cels((P) => {
+    G.clunks(P, v, t);
+    G.footrings(P, v, t);
+  });
+  F.cels((P) => {
+    // the line of light about him; broad and white once the door burns behind him
+    const thin = 1 / Math.max(1, s.zoom * s.zoom * 0.6), reach = (a < 0 ? 4 : 7 - 4 * down) * thin;
+    G.aura(P, () => whole(P), a < 0 ? "#f0a95a" : [2.4, 1.75, 0.7], 0.8 * thin, [reach, -0.7 * reach]);
+    if (flare > 0.05) halo(P, 640, 150, 130, 120, [0.9, 0.35, 2.0], 1, 0.7 * flare);
+    if (a < 0) whole(P); else G.against(P, () => whole(P), 0.5 * (1 - 0.8 * down));
+    // they match: his own violet runs round the small ring as it closes on the great one
+    const match = smooth(7.66, 7.84, t);
+    if (a < 0 && match > 0) acted(P, () => S.rigid(P, pose.grip, () => {
+      const [x, y] = pose.ring, r = pose.R * 0.93, round = Array.from({ length: 33 }, (_, i) => { const g = -1.571 + (i / 32) * 6.283 * match; return [x + r * Math.cos(g), y + r * Math.sin(g)]; });
+      P.line(round, [30, 30], [0.75, 0.3, 1.9], { add: 1, soft: 16, a1: 0.8, wob: 0 });
+      P.line(round, [9, 9], [2.6, 2.0, 3.2], { wob: 0 });
+    }));
+    // his eyes catch: a hard streak out of each
+    if (flare > 0.05 && t < 5.95) for (const [x, d] of [[612, -1], [668, 1]]) { // a violet tongue off the outer corner of each eye
+      const z = Math.max(1, s.zoom), at = (u, v) => [x + (d * u) / z, 150 - v / z];
+      P.line([at(20, 0), at(90 * flare, 26 + 7 * Math.sin(q * 30 + d)), at(175 * flare, 34)], [0, (15 * flare) / z, 0], [1.3, 0.45, 2.5], { add: 1, soft: 3 / z, wob: 0 });
+    }
+    if (up > 0.02) acted(P, () => S.rigid(P, pose.grip, () => { glint(P, ...pose.ring, 180 * up * (1 - 0.6 * ramp(8.45, 8.62, t)), 0.12, 5, up); glint(P, ...pose.ring, 100 * up * (1 - 0.5 * down), 1.69, 4, up); }));
+    if (q >= 8.33 && q < 8.5) smear(P, S.pose(0.9).ring, [760, -30], pose.ring, 66, q < 8.41 ? 1 : 0.55);
+  }, s);
+  march(F, "CAUSEWAY", v, { ...set, c: [set.c[0], set.c[1], 1, 0], far: s.z - 0.6 });
+  F.cels((P) => G.dustfall(P, v, t));
+  G.nearKeys(F, v, t);
+  dust(F, t, 0.8);
+  const hush = a < 0 ? smooth(7.72, 7.84, t) : 0;
+  return { tint: [1 - 0.22 * hush, 1 - 0.26 * hush, 1 - 0.12 * hush], bloom: a >= 0 ? 0.6 : 0.8, vig: 0.55, sat: 1.1, bars: 0.07 * (1 - smooth(7.7, 7.875, t)), flash: a >= 0 ? 0.05 * Math.exp(-(a - 0.083) * 30) : 0, flashC: [1, 0.9, 0.62], zoomBlur: a >= 0 ? 0.018 * Math.exp(-(a - 0.08) * 16) : 0, zoomAt: [lock[0] / 1280, 1 - lock[1] / 720] };
+}
+
 // one candle on an iron dish, his ring's smallest key hung under it
 function candle(P, t, x, y) {
   const lean = 7 * Math.sin(t * 2.3) + 3 * Math.sin(t * 7.1), h = 1 + 0.06 * Math.sin(t * 11);
@@ -708,6 +748,7 @@ function shutDoor(P) {
 export async function load(F) {
   F.shader("AIR", AIR); F.shader("DUST", DUST); F.shader("HAZE", HAZE); F.shader("GLOOM", GLOOM); F.shader("NIGHT", NIGHT);
   space(F, "PALACE", PALACE);
+  space(F, "CAUSEWAY", G.CAUSEWAY);
   await F.loadPlates("pr-topograph-432");
 }
 export function draw(F, t) {

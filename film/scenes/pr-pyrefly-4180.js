@@ -2,13 +2,14 @@
 // can already be; the lanterns become one chain of 208 links, wound round the smoke, and the last one is pinned.
 import * as W from "../cast/wick.js";
 import * as B from "../cast/wick-body.js";
-import { BARE, SMOKE, cedars, floor, lamps, link, ofuda, puff, pupShape, rope, swirl, tally, wisps } from "../cast/wick-set.js";
+import { BARE, SMOKE, cedars, floor, lamps, link, ofuda, puff, pupShape, rope, swirl, tally } from "../cast/wick-set.js";
 import { act, burst, hash, inCubic, outBack, outCubic, ramp, shake, smooth, twos } from "../fx.js";
 import { mix } from "../painter.js";
 import { at, basis, march, space, stand } from "../space.js";
 import { ANCH, BIRD, M, MID, RINGS, SPACE, TUN, WRAPS, tunnelPoint, wrapAt, wrapPoint } from "../cast/wick-space.js";
 import { ring, scaled } from "../cast/wick-kit.js";
 import { TAILS } from "../cast/wick.js";
+import { loadShrine, shrine } from "../cast/wick-stage.js";
 
 export const dur = 19;
 // the pinned 208 is held this long; every shot after it is written in the time before the hold
@@ -503,63 +504,8 @@ const SHOTS = [
     }, cam);
     return { bloom: 0.6 + 0.25 * on, knee: 0.95, bars: 0.13 };
   }],
-  // from behind and below: the heron of smoke climbs over the trees and opens
-  [4.3, (F, t) => {
-    const up = outCubic(ramp(4.3, 5.1, t)), spread = outBack(ramp(4.7, 5.05, t)), a = t - 5.05, cam = { x: 640, y: mix(420, 350, up), zoom: mix(1.14, 1.04, up), roll: 0.075 };
-    night(F, t, { ...cam, zoom: 1.02 }, [830, 260], 0.8 + 0.2 * spread);
-    const y = mix(1180, 690, up), beat = smooth(5.05, 5.3, t);
-    smoke(F, t, cam, 860, y - 300, 350 + 90 * spread, 370, 0.55 + 0.35 * up, 0.95);
-    F.cels((P) => {
-      W.grove(P, { t, lit: 0.1, n: 90 });
-      wisps(P, 860, y, 585, { t: twos(t), a: up });
-      P.with(act(t, { x: 930, foot: y, top: y - 585, snap: 4, wind: 0.5, keys: [[0, 0, 0.07, 0], [4.72, 0.1, 0.05, 0.03], [5.05, -0.15, 0.02, -0.05], [5.5, -0.05, 0, 0]] }), () => W.heron(P, { x: 860, y, h: 585, t: twos(t), wing: 0.15 + 0.85 * spread - 0.14 * beat * (0.5 - 0.5 * Math.cos((t - 5.05) * 9)), beak: smooth(4.98, 5.08, t) * (0.75 + 0.25 * Math.sin(t * 17)), eye: 1 + 0.9 * smooth(4.9, 5.05, t), smoke: 1, strain: 1 + beat }));
-      burst(P, a, 640, y - 520, 30, 620, "#2c4a28", 19);
-    }, cam);
-    smoke(F, t * 1.3, cam, 860, y + 40, 520, 190, 0.8, 0.95);
-    // Wick's back, large and near: the lantern to the left, the scarf streaming
-    F.cels((P) => {
-      floor(P, 668, { seed: 9, t });
-      const k = 0.74, sw = twos(t), breathe = Math.sin(sw * 4.5), brace = a > 0 ? Math.exp(-a * 4) : 0;
-      shade(P, 450, 520, 330, 360, 0.6);
-      P.with((px, py) => [450 + (px - 640) * k * (1 + 0.008 * breathe) - 26 * brace, 905 + (py - 1060) * k * (1 - 0.012 * breathe) + 10 * brace, k], () => P.with(act(t, { x: 640, foot: 1060, top: -40, snap: 4, keys: [[0, 0, 0, 0], [4.7, 0.03, 0.03, 0], [5.05, -0.07, 0.06, -0.02], [5.5, 0.03, -0.02, 0.01], [5.8, 0.06, 0.02, 0]] }), () => scaled(P, k, () => B.back(P, { t: sw, scarfGlow: 1 }))));
-      motes(P, t, 20, 0.7, 31);
-    });
-    if (a > 0) F.sky("SPEED", { t, a: "#0a1a08", aa: 0.85 * (1 - ramp(5.35, 5.9, t)), b: [720, 200, 0.4, 0], blend: "over" });
-    return { ...NIGHT_LOOK, bars: 0.09, zoomBlur: a > 0 ? 0.07 * Math.exp(-a * 7) : 0, zoomAt: [0.58, 0.72] };
-  }],
-  // three-quarter on the lighting flipper: it comes up with the flame, and the dark lanterns answer in a spreading ring
-  [5.95, (F, t) => {
-    const d = twos(t), cam = { x: 830 - 30 * ramp(5.95, 7.2, t), y: 255, zoom: mix(1.14, 1.3, ramp(5.95, 7.2, t)), roll: -0.11 }, a = t - 6.5;
-    // tip x, tip y, head dx, dy, roll, yaw, pitch
-    const K = [[5.95, 930, 470, 0, 18, 0.12, 0.5, 0.14], [6.12, 870, 505, -12, 12, 0.16, 0.55, 0.2], [6.33, 1040, 220, 6, -18, -0.12, 0.2, -0.12], [6.5, 1000, 280, -4, -6, -0.06, 0.12, -0.04], [6.62, 1000, 280, -18, -12, -0.14, -0.05, -0.14], [6.82, 1080, 390, 10, 4, -0.1, -0.4, 0], [6.98, 980, 230, 14, -4, 0.08, 0.45, -0.06], [7.08, 990, 240, 16, 0, 0.1, 0.45, 0], [7.2, 840, 500, -24, 34, -0.14, -0.2, 0.12]];
-    const [tipX, tipY, hx, hy, hr, yaw, pitch] = kf(d, K), tip = [tipX, tipY - 6 * Math.sin(d * 3)], fx = tip[0] + 36, fy = tip[1] - 90;
-    const blink = within(t, 6.75, 2) || within(t, 7.0, 1) ? 0.05 : d < 6.2 ? 0.55 : 1;
-    night(F, t, { ...cam, zoom: 1.2, roll: 0 }, [fx, fy], 0.6 + 0.4 * smooth(6.5, 7, t));
-    F.cels((P) => {
-      for (let i = 0; i < 46; i++) {
-        const x = 560 + 800 * hash(i + 3), y = 20 + 420 * hash(i + 41), s = 0.1 + 0.22 * hash(i + 77) ** 2, r = Math.hypot(x - fx, y - fy);
-        hung(P, x, y, s, { lit: smooth(6.5 + r * 0.0011, 6.58 + r * 0.0011, t), t, seed: i });
-      }
-    });
-    const pose = { ...B.POSES.power, sq: d < 6.2 || d > 7.15 ? 0.95 : d < 6.45 ? 1.05 : 1, head: [hx, hy, hr, yaw], free: [B.POSES.power.free[0], tip, tipY > 440 ? -40 : 70] };
-    const expr = d >= 6.33 && d < 6.75 ? "shout" : d < 6.2 ? "calm" : "power";
-    F.cels((P) => {
-      // the swing itself: the arc the flipper tip has just cut
-      if (d > 6.12 && d < 6.5) {
-        const q = Array.from({ length: 9 }, (_, i) => { const u = i / 8, [x, y] = kf(mix(6.12, 6.33, u), K); return [x + 130 * Math.sin(u * 3.14), y, 1]; });
-        const w = 1 - ramp(6.33, 6.5, t);
-        P.line(q, [0, 70 * w, 90 * w, 8], W.GLOW, { add: 1, soft: 14, a1: 0.7, wob: 0 });
-        P.line(q, [0, 16 * w, 24 * w, 0], W.HOT, { wob: 0 });
-      }
-      P.with(act(t, { x: 640, foot: 1060, top: -40, snap: 3.6, keys: [[0, 0, 0, 0], [6.02, -0.03, 0.035, 0], [6.22, 0.07, -0.05, 0.02], [6.52, -0.1, 0.02, -0.03], [6.8, 0.01, 0.02, 0], [6.96, 0.08, -0.01, 0.03], [7.08, 0.02, 0.1, 0]] }), () => B.halo(P, () => B.figure(P, { t: d, expr, pose, pitch, open: blink, look: kf(d, [[5.95, 6, 10], [6.5, 8, -3], [6.82, -12, -3], [7.0, 10, -3], [7.2, 10, 0]]), grin: d < 6.2 ? 0 : 0.35 + 0.45 * smooth(6.5, 6.7, d), flame: smooth(6.45, 6.52, t) * (0.7 + 0.7 * Math.exp(-Math.max(0, a) * 5) + 0.1 * Math.sin(d * 23)), glow: 1.5 + 0.3 * Math.sin(d * 9) }), { w: 5, col: WARM }));
-    }, cam);
-    F.cels((P) => {
-      if (a > 0) { const r = 1100 * outCubic(a * 1.4), q = Array.from({ length: 25 }, (_, i) => [fx + r * Math.cos(i * 0.2618), fy + r * 0.8 * Math.sin(i * 0.2618)]); P.line(q, [14 * (1 - ramp(0, 0.65, a)), 14 * (1 - ramp(0, 0.65, a))], W.HOT, { a1: 1 - ramp(0.1, 0.65, a), add: 1, soft: 8 }); }
-      burst(P, a, fx, fy, 22, 330, "#e8ff90", 23);
-      motes(P, t, 24, 0.8, 55);
-    }, cam);
-    return { ...NIGHT_LOOK, bars: 0.09 };
-  }],
+  // the drowned shrine, one move (cast/wick-stage.js): the heron climbs behind him, he swings, and the lake takes fire to the horizon
+  [4.3, shrine],
   // the chain: one move from inside its own turns out to the bound bird
   [7.2, chain],
   // close on the neck, the lens tipped: three rings whip shut round it, one above the other, and it shrieks
@@ -746,6 +692,7 @@ export async function load(F) {
   F.shader("WICK_SMOKE", SMOKE);
   F.shader("WICK_BARE", BARE);
   space(F, "WICK_CHAIN", SPACE);
+  loadShrine(F);
 }
 export function draw(F, real) {
   const t = real < PINNED + HOLD ? real : real - HOLD, held = real >= PINNED && real < PINNED + HOLD;

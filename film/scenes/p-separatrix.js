@@ -9,6 +9,7 @@ import { act, burst, hash, inCubic, outBack, outCubic, ramp, shake, smooth, twos
 import { mix, mixc } from "../painter.js";
 import { at as project, basis, march, space, stand } from "../space.js";
 import { CC, ground, hidden, onRidge, RIDGE, RR, SADDLE, track } from "../cast/plumb-space.js";
+import { BOWL, eclipse } from "../cast/plumb-stage.js";
 
 export const dur = 18;
 export const fps = 24;
@@ -111,6 +112,7 @@ export async function load(F) {
   F.shader("ZERO", ZERO);
   F.shader("FLOOR", FLOOR);
   space(F, "PL_RIDGE", RIDGE);
+  space(F, "PL_BOWL", BOWL);
   await F.loadPlates("p-separatrix");
 }
 
@@ -761,54 +763,8 @@ const SHOTS = [
     if (t >= 2.875) speed(F, t, 640, 370, "#ffffff", 0.75 * (1 - ramp(2.95, 3.5, t)), 0.55);
     return { flash: on(t, 1.5, 1) * 0.22, flashC: [1, 0.95, 0.75], bloom: 0.65, bars: close ? 0.11 : 0 };
   }],
-  // the wide: the arena, the line, the points on it, and the SMEAR that will not let any of them stand still
-  [3.75, (F, t) => {
-    const u = ramp(3.75, 5.5, t), d = twos(t), rise = outCubic(ramp(3.75, 4.9, t));
-    const cam = { x: mix(610, 650, u), y: mix(372, 356, u), zoom: mix(1.1, 1.02, outCubic(u)) }, vx = 640, hz = 396, K = 390;
-    gold(F, t, { ...cam, zoom: 1 });
-    F.cels((P) => arena(P, { y: hz + 18 }), cam);
-    F.sky("FLOOR", { t, aa: K, b: [vx, hz, 1.5, 0], blend: "over", ...cam });
-    const base = 556;
-    F.cels((P) => wet(P, 935, base, 360, 3), cam);
-    // it wells up out of the paint: nothing of it shows below the floor line
-    const top = 290 + 260 * (1 - rise), deep = 320 + (base - top) / 0.62, pose = t < 4.9 ? "loom" : "rear";
-    const stride = t >= 4.75 ? (t - 4.75) * 2.4 : undefined, bob = stride === undefined ? 0 : 26 * Math.abs(Math.sin(stride * Math.PI)), bx = 936 + 30 * (1 - rise) - 120 * ramp(4.75, 5.5, t);
-    F.cels((P) => P.fill(ngon(bx, base + 4, 250 * rise + 1, 34, 24), { col: "#2a0d33", a1: 0.75, soft: 8 }), cam);
-    F.cels((P) => P.with((x, y) => [x, Math.min(y, deep + 10 * Math.sin(x * 0.07))], () => P.with(act(t, { x: 640, foot: 760, top: 80, snap: 3, keys: [[0, 0, 0, 0], [4.25, -0.04, -0.03, 0], [4.75, 0.09, -0.02, 0.02], [5.25, -0.13, 0.05, -0.03]] }), () => smear(P, { t: d, blur: 1, pose, gait: stride }))), at(640, 320, bx, top - 34 + bob, 0.62, 0.04));
-    // each hand that comes down throws up the floor
-    F.cels((P) => { for (let i = 0; i < 2; i++) { const hit = 4.75 + (i ? 0.208 : 0.625), hx = bx + (i ? 190 : -190); burst(P, t - hit, hx, base, 22, 330, i ? "#ffc42e" : "#9b62f0", 60 + i); for (let j = 0; j < 7; j++) { const a = t - hit; if (a > 0 && a < 0.4) rock(P, hx + (j - 3) * 40 * (1 + a * 4), base - 420 * a * (0.5 + hash(j + i)) + 900 * a * a, 9 + 10 * hash(j), a * 9 + j, STONE.violet); } } }, cam);
-    F.cels((P) => {
-      points(P, t, vx, hz, K);
-      // what it reaches, it drags: paint hauled sideways over the line and the points on it
-      for (let i = 0; i < 22; i++) {
-        const y = 452 + 250 * hash(i + 5), x = 1180 - 120 * hash(i), L = (240 + 520 * hash(i + 9)) * rise * (1 + 0.12 * Math.sin(d * 19 + i * 2)), w = 4 + 15 * hash(i + 13) ** 2;
-        P.line([[x, y], [x - L * 0.5, y + 5 * Math.sin(d * 13 + i)], [x - L, y - 2]], [w, w * 0.8, 0], ["#e8782a", "#a8431c", "#b9a046", "#5c1e14"][i % 4], { a1: 0.82 });
-      }
-    }, cam);
-    F.cels((P) => P.with(hero_(t, [[3.75, 0, 0, 0], [4.2, -0.07, 0.04, -0.02], [4.9, -0.11, 0.075, -0.03], [5.3, 0.06, 0.02, 0.02]]), () => figure(P, { t: d, pose: "drop", small: true, outline: 16, wind: 1.6 + rise, drop: 560 })), framing(190, 716, 500));
-    return { bloom: 0.5, vig: 0.3 };
-  }],
-  // too close: it lunges, out of register, and drags a brush across the lens
-  [5.5, (F, t) => {
-    const d = twos(t), push = inCubic(ramp(5.6, 6.33, t)), cam = at(650, 320, mix(760, 690, push), mix(380, 410, push), mix(0.92, 1.3, push), mix(-0.14, 0.05, push));
-    violet(F, t, { zoom: 1.2 }, 1.6);
-    F.cels((P) => arena(P, { y: 690, tone: "gold" }), { x: 640, y: 360, zoom: 1.12, roll: -0.09 });
-    const lunge = hero_(t, [[5.5, 0, 0, 0], [5.667, 0.09, -0.04, 0], [5.95, -0.11, 0.07, 0]], { x: 640, foot: 760, top: 80, snap: 3.4 });
-    F.cels((P) => P.with(lunge, () => smear(P, { t: d * 1.6, blur: 1, pose: t < 5.9 ? "rear" : "lunge", gait: t < 6.0 ? (d - 5.5) * 3 : undefined })), cam);
-    F.cels((P) => {
-      const g = outCubic(ramp(6.17, 6.4, twos(t, 24))), fade = 1 - smooth(6.55, 6.7, t);
-      if (g <= 0) return;
-      for (let i = 0; i < 6; i++) {
-        const y0 = 10 + i * 84 + 40 * hash(i), q = [[1500, y0 - 120], [mix(1500, 700, g), y0 + 130 * hash(i + 4)], [mix(1500, -220, g), y0 + 300]];
-        P.line(q, [5, 12 + 14 * hash(i + 8), 2], INK, { a1: fade });
-        P.line(q, [2, 6 + 10 * hash(i + 8), 0], ["#e8782a", "#a8431c", "#b9a046", "#f6e9b8"][i % 4], { a1: fade });
-      }
-      burst(P, t - 6.333, 300, 600, 14, 260, "#f6e9b8", 11);
-      star(P, t - 6.333, 300, 600, 90, 2);
-    });
-    speed(F, t, 690, 380, "#1a0630", 0.85 * push, 0.5);
-    return { neg: on(t, 6.333, 3), bloom: 0.55, bars: 0.09, zoomBlur: 0.08 * Math.exp(-Math.max(0, t - 6.4) * 8) * (t > 6.4) };
-  }],
+  // the eclipse: one camera through the sunken amphitheatre (cast/plumb-stage.js)
+  [3.75, (F, t) => eclipse(F, t)],
   // stillness. A flipper tip and a cord. Then it lets go
   [6.7, (F, t) => {
     const d = twos(t), go = inCubic(ramp(7.29, 7.625, t)), [px, py] = handPoint("drop", 26, -128), falling = t >= 7.6249;
