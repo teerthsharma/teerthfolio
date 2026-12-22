@@ -25,7 +25,7 @@
 import { Environment, Lightformer, PerformanceMonitor } from "@react-three/drei";
 import { useFrame, useThree } from "@react-three/fiber";
 import { EffectComposer, N8AO, TiltShift, ToneMapping } from "@react-three/postprocessing";
-import { SelectiveBloomEffect, ToneMappingMode } from "postprocessing";
+import { EffectComposer as PostComposer, SelectiveBloomEffect, ToneMappingMode } from "postprocessing";
 import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { BackSide } from "three";
 import { TIERS, TOP, classify, climbCost, displayTier, dprFor, gpuName, judge, judging, recall, recallDisplay, remember, settled } from "../../lib/world/quality";
@@ -205,7 +205,10 @@ const Post = memo(function Post({ rung }) {
   const dpr = useThree((s) => s.viewport.dpr);
   const linked = useUi((s) => s.linked); // Scene.jsx FirstFrame: false until the boot programs are linked, so no draw waits on a link
   useLayoutEffect(() => {
-    composer.current?.setSize();
+    const c = composer.current;
+    c?.setSize();
+    // a film or an engine cut that covers the screen hides the island: draw nothing under it
+    if (c && !Object.hasOwn(c, "render")) c.render = (dt) => { if (!live.engineCover) PostComposer.prototype.render.call(c, dt); };
     window.__world = { ...(window.__world || {}), composer: composer.current };
   }, [dpr, rung.msaa]);
   return (
