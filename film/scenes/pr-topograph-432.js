@@ -6,16 +6,18 @@ import { beast, thing, claw } from "../cast/sexton-dark.js";
 import { city, elevation } from "../cast/sexton-city.js";
 import { BRASS, INK, key, staff } from "../cast/sexton-keys.js";
 import * as N from "../cast/sexton-set.js";
+import { HIT, PALACE, SLAM, state, view } from "../cast/sexton-space.js";
 import { act, burst, clamp, hash, inCubic, outBack, outCubic, ramp, shake, smooth, twos } from "../fx.js";
 import { mix, rgb } from "../painter.js";
+import { at, march, space, stand as inSpace } from "../space.js";
 
 export const dur = 17.5;
 export const fps = 24;
 const PUP = [643, 606]; // the pup in the plates
 // plates 00-02 were taken before the world's camera had settled
 const plate = (F, t) => F.plates[3 + (Math.floor(t * 8) % (F.plates.length - 3))];
-const STRIKE = 9.0, SLAM = 13.5, BACK = 15.6;
-const HITS = [[2.45, 16], [STRIKE, 38, 0.3], [9.75, 20, 0.2], [11.3, 5], [11.56, 6], [11.82, 7], [12.08, 9], [12.34, 18], [SLAM, 34, 0.25], [BACK, 10]];
+const STRIKE = 9.0, BACK = 15.6;
+const HITS = [[2.45, 16], [STRIKE, 38, 0.3], [9.75, 20, 0.2], [11.3, 5], [11.56, 6], [11.82, 7], [12.08, 9], [HIT, 22], [SLAM, 34, 0.25], [BACK, 10]];
 
 const AIR = `
 // the nave's air: dark vault overhead, brass morning at the vanishing point uB.xy, slow shafts; uB.z dims the lot
@@ -165,6 +167,10 @@ const arm = (gx, gy, ex, ey, ang, { above = 150, R = 126, below = 310, hand = [3
 const OUT = 46;
 const held = (lift) => { const p = S.pose(lift); return { ...p, grip: [p.grip[0] + OUT, p.grip[1]], ring: [p.ring[0] + OUT, p.ring[1]] }; };
 
+// the keeper beats the time: the ring drawn up before each strike and jabbed down on it; c 0..1 closes the free hand
+const jab = (u, d, c = 1) => arm(858 + 16 * d - 6 * u, 402 - 96 * u + 34 * d, 780, 390 - 46 * u + 16 * d, 0.15 - 0.06 * u + 0.44 * d, { above: 178 - 40 * u, R: 104, hand: [mix(392, 548, c), mix(250, 340, c)] });
+const beating = (q, beats) => [beats.reduce((v, b) => Math.max(v, smooth(b - 0.2, b - 0.09, q) * (1 - ramp(b - 0.06, b, q))), 0), beats.reduce((v, b) => (q >= b - 1e-3 ? Math.exp(-(q - b) * 7) : v), 0)];
+
 // ---- the change, one thing at a time: m 0 the pup's face, then the body stretches up, hem, crown, ring, colour
 const PUPFORM = [[606, 632], [576, 650], [556, 668], [522, 678], [500, 700], [548, 704], [586, 712], [694, 712], [732, 704], [780, 704], [774, 664], [730, 678], [706, 650], [674, 632]];
 const ROBEFORM = [[610, 218], [562, 248], [546, 320], [530, 460], [496, 600], [462, 696], [560, 708], [720, 708], [818, 696], [784, 600], [750, 460], [734, 320], [718, 248], [670, 218]];
@@ -234,10 +240,10 @@ function morph(P, t, m, cx, feet, s, glare = 0.55) {
 // ---- the swing lands: a drawing of its own, in two inks
 const BLACK = "#08040f", WHITE = "#f6f1ff";
 // whatever draw() paints comes out black or white by how dark it was; glows and soft shadows are left out
-function twoTone(P, draw) {
+function twoTone(P, draw, flip = false) {
   const from = P.queue.length;
   draw();
-  const ink = (c) => (0.3 * rgb(c)[0] + 0.55 * rgb(c)[1] + 0.15 * rgb(c)[2] < 0.45 ? BLACK : WHITE);
+  const ink = (c) => (0.3 * rgb(c)[0] + 0.55 * rgb(c)[1] + 0.15 * rgb(c)[2] < 0.45 !== flip ? BLACK : WHITE);
   for (const q of P.queue.slice(from)) Object.assign(q, { a1: q.soft > 2 || q.add || q.a1 < 1 ? 0 : 1, col: ink(q.col ?? BLACK), col2: undefined, ink: BLACK, shade: undefined, rim: undefined, add: 0, tex: 0 });
 }
 function ground(P, hx, hy) {
@@ -516,16 +522,15 @@ const SHOTS = [
       P.fill([p(-280, 2, N.END, 1), p(280, 2, N.END, 1), p(180, 2, 0, 1), p(-180, 2, 0, 1)], { col: [1.1, 0.72, 0.3], add: 1, soft: 20, a1: 0.3 * gone });
       // the keeper beats the time: the ring is drawn up before each near pair and jabbed down as it locks
       const shut = N.DOORS.filter((dd) => t > shutAt(dd)).length / N.DOORS.length, c = twos(shut, 8), q = twos(t);
-      const up = BEATS.reduce((v, b) => Math.max(v, smooth(b - 0.2, b - 0.09, q) * (1 - ramp(b - 0.06, b, q))), 0), down = BEATS.reduce((v, b) => (q >= b - 1e-3 ? Math.exp(-(q - b) * 7) : v), 0);
-      const jab = (u, d) => arm(858 + 16 * d - 6 * u, 402 - 96 * u + 34 * d, 780, 390 - 46 * u + 16 * d, 0.15 - 0.06 * u + 0.44 * d, { above: 178 - 40 * u, R: 104, hand: [mix(392, 548, c), mix(250, 340, c)] });
-      const pose = jab(up, down);
+      const [up, down] = beating(q, BEATS);
+      const pose = jab(up, down, c);
       const [x, y] = p(-232, 0, 430), k = (p.k(430, -232) * 530) / 630;
       P.fill(Array.from({ length: 16 }, (_, i) => [x + 190 * Math.cos(i / 2.55), y - 320 * k + 260 * Math.sin(i / 2.55)]), { col: "#0b0418", a1: 0.62, soft: 90 });
       halo(P, x, y - 300 * k, 130, 210, [1.8, 1.1, 0.42], 1, 0.75 + 0.25 * down);
       P.fill(Array.from({ length: 14 }, (_, i) => [x + 250 * k * Math.cos(i / 2.23), y + 6 + 42 * k * Math.sin(i / 2.23)]), { col: "#0a0414", a1: 0.75, soft: 8 });
       const keys = [[10.55, 0, 0, 0], [10.66, -0.07, 0.01, -0.02], [10.95, 0.07, 0.05, 0.02], ...BEATS.flatMap((b) => [[b - 0.14, -0.06, -0.02, -0.01], [b - 0.01, b === 12.34 ? 0.14 : 0.08, b === 12.34 ? 0.12 : 0.07, 0.02]]), [12.75, 0.01, 0.01, 0]];
       P.with(place(x, y, k), () => {
-        for (const b of BEATS) if (q >= b - 1e-3 && q < b + 0.08) P.with(acting(t, keys, { snap: 5 }), () => S.rigid(P, pose.grip, () => smear(P, jab(1, 0).ring, [1070, 110], pose.ring, 66, 0.85))); // under the ring, its trail
+        for (const b of BEATS) if (q >= b - 1e-3 && q < b + 0.08) P.with(acting(t, keys, { snap: 5 }), () => S.rigid(P, pose.grip, () => smear(P, jab(1, 0, c).ring, [1070, 110], pose.ring, 66, 0.85))); // under the ring, its trail
         P.with(acting(t, keys, { snap: 5 }), () => S.full(P, { t: q, pose, expression: down > 0.55 ? "shout" : t > 12.1 ? "power" : "calm", lift: 0, free: 1, clench: shut > 0.62, pitch: 0.12 * down - 0.1 * up, yaw: 0.12, burst: 0.32 * down, wind: 1 + down, rim: "#ffd27a" }));
       });
     }, cam);
@@ -533,16 +538,8 @@ const SHOTS = [
     dust(F, t);
     return { bloom: 0.85, zoomBlur: 0.035 * Math.exp(-Math.max(0, t - 12.34) * 12) * (t > 12.34) };
   }],
-  // the last door, and the last claw in it
-  [13.05, (F, t) => {
-    const a = t - SLAM, d = twos(t, 24), cam = { x: 580, y: 360, zoom: a < 0 ? mix(1.0, 1.08, ramp(13.05, SLAM, t)) : mix(1.14, 1.06, outCubic(a * 2)), roll: -0.1 };
-    if (a < 0 || a >= 0.08) air(F, t, cam, [1150, 200], 0.3);
-    F.cels((P) => lastDoor(P, t, d), cam);
-    if (a >= 0 && a < 0.08) return PLAIN;
-    haze(F, t, 690, 0.6, "#2c1250", cam);
-    dust(F, t);
-    return { bloom: 1.05, zoomBlur: a > 0.08 ? 0.09 * Math.exp(-(a - 0.08) * 10) : 0, zoomAt: [0.4, 0.55], bars: 0.07 };
-  }],
+  // the cathedral folds: one fall through it to the one still platform, where the last doors lock
+  [11.3, (F, t) => palace(F, t)],
   // silence. One candle
   [14.3, (F, t) => {
     const a = t - 14.3, d = twos(t), cam = { x: 640, y: 360, zoom: mix(1.0, 1.06, a / 1.3) };
@@ -588,94 +585,85 @@ const SHOTS = [
   }],
 ];
 
-// the doorway the whole frame is about: jamb on the left, the leaf sweeping in from the right until it meets it
-const JAMB = 232;
-function lastDoor(P, t, d) {
-  const a = t - SLAM, edge = a < 0 ? mix(mix(1060, 900, ramp(13.05, 13.24, t)), JAMB, ramp(13.24, SLAM, t) ** 1.4) : JAMB + 26 * Math.exp(-a * 14) * Math.abs(Math.sin(a * 34));
-  if (a >= 0 && a < 0.08) return slam(P);
-  const arch = [[JAMB - 18, 800], [JAMB - 18, 250], [JAMB + 120, 40], [JAMB + 420, -130]];
-  P.fill([[JAMB - 60, 800, 1], [JAMB - 60, -150, 1], [1400, -150, 1], [1400, 800, 1]], { col: "#08030f", col2: "#2c1250", grad: [400, 100, 400, 720] });
-  if (a < 0) P.with(act(t, { x: 420, foot: 860, top: 380, snap: 4, keys: [[13.05, -0.06, 0.05, 0], [13.22, 0.2, -0.02, 0.04]] }), () => thing(P, { x: 420, y: 860, s: 1.2, t: d, seed: 12, reach: 0.1 + 0.8 * ramp(13.1, 13.3, d), face: 1, detail: 0, glow: 1 - smooth(-0.12, 0, a) }));
-  // the stone round the opening
-  P.fill([[-200, -200, 1], [JAMB + 520, -200, 1], [JAMB + 420, -130, 1], [JAMB + 120, 40], [JAMB - 18, 250], [JAMB - 14, 820, 1], [-200, 820, 1]], { col: "#8d76a2", col2: "#3d2e58", grad: [JAMB, 100, -60, 700], hard: 0.6, jag: 26, ink: INK, inkW: 5, tex: 0.7, rim: "#eab762", rimW: 16, rimDir: [1, -0.2] });
-  P.line(arch, [52, 52], "#6a5488");
-  P.line(arch.map(([x, y]) => [x + 26, y + 8]), [6, 6], "#eab762");
-  for (let i = 0; i < 6; i++) P.line([[-200, 40 + 140 * i], [JAMB - 46, 30 + 140 * i]], [7, 7], INK, { a1: 0.8 });
-  for (let i = 0; i < 6; i++) P.line([[JAMB - 130 - (i % 2) * 80, 40 + 140 * i], [JAMB - 130 - (i % 2) * 80, 170 + 140 * i]], [5, 5], INK, { a1: 0.8 });
-  const reach = outCubic(ramp(13.05, 13.26, t)), pinned = a >= 0, limp = smooth(0.3, 0.75, a);
-  const hand = (x, y, s, clip) => claw(P, { x, y, ang: 1.66 + 0.24 * limp + (pinned ? 0.1 * Math.exp(-a * 7) * Math.sin(a * 55) : 0), s, curl: pinned ? mix(0.05, 0.7, smooth(0.04, 0.3, a)) : 0.12, t: pinned ? 0 : d, seed: 9, arm: 0, rim: "#d6a8ff", clip });
-  const wx = Math.min(mix(330, 690, reach), edge - 70), wy = mix(330, 450, reach), ws = mix(0.6, 1.55, reach);
-  // the arm: thin and far back in the dark, thick as it comes at the lens, ending exactly on the two corners of the claw's wrist
-  const arm = (x, y, clip) => {
-    const c = Math.cos(1.66), n = Math.sin(1.66), at = (u, v) => [x + (u * c - v * n) * ws, y + (u * n + v * c) * ws];
-    const root = [JAMB + 90, 250], mid = [mix(root[0], x, 0.35), y + 90], w = 70 * ws;
-    P.fill([[root[0], root[1] - 14], [mid[0] + 20, mid[1] - w * 0.75], at(-52, -8), [...at(-44, 14), 1], [...at(40, 14), 1], at(48, -22), [mid[0] - 10, mid[1] + w * 0.45], [root[0] - 30, root[1] + 16]], { col: "#0d0616", col2: "#241040", grad: [x, y, root[0], root[1]], ink: "#04020a", inkW: 4, rim: "#8a5bd0", rimW: 8, rimDir: [0.3, -1], tex: 0.5, clip });
-    hand(x, y, ws, clip);
-  };
-  if (!pinned) {
-    arm(wx, wy);
-    P.fill([[JAMB, 120, 1], [JAMB + 180, 120, 1], [JAMB + 180, 380, 1], [JAMB, 380, 1]], { col: "#0b0418", soft: 70, a1: 0.85 });
-  }
-  // the leaf
-  const leaf = [[edge, 820, 1], [edge, 250], [edge + 138, 40], [edge + 438, -130, 1], [1420, -200, 1], [1420, 900, 1]];
-  P.fill(leaf.map(([x, y, c]) => [x - 34, y, c]), { col: "#05020a", a1: 0.6, soft: 26 });
-  P.fill(leaf, { col: "#7a536c", col2: "#2c1a38", grad: [edge, 200, edge + 800, 400], hard: 0.55, jag: 30, ink: INK, inkW: 6, tex: 0.75, rim: "#f2bd66", rimW: 20, rimDir: [-1, -0.1] });
-  for (let i = 1; i < 7; i++) { const x = edge + i * 150; P.line([[x, -200], [x, 900]], [9, 9], "#1b0f25", { clip: leaf }); P.line([[x + 14, -200], [x + 14, 900]], [4, 4], "#a5758c", { clip: leaf, a1: 0.7 }); }
-  // two iron straps in from the hinges, studded
-  for (const y of [143, 569]) {
-    P.fill([[edge + 420, y - 4, 1], [edge + 480, y - 30], [1420, y - 34, 1], [1420, y + 34, 1], [edge + 480, y + 30]], { col: "#55466c", col2: "#1b1029", grad: [0, y - 34, 0, y + 34], hard: 0.7, ink: INK, inkW: 4, rim: "#e6b25c", rimW: 6, rimDir: [0, -1], clip: leaf });
-    for (let x = edge + 500; x < 1400; x += 90) P.fill(quad(x - 8, y - 8, x + 8, y + 8), { col: BRASS.lit, ink: INK, inkW: 3, clip: leaf });
-  }
-  // five bolts, each home into its keeper on the jamb
-  for (let i = 0; i < N.BOLTS; i++) {
-    const y = 72 + 142 * i, g = outCubic(ramp(0.1 + 0.07 * i, 0.19 + 0.07 * i, a)), x0 = mix(edge + 90, JAMB - 100, g), x1 = edge + 330;
-    P.fill(quad(x0, y - 26, x1, y + 26), { col: "#f0c064", col2: BRASS.dark, grad: [x0, y - 26, x0, y + 26], hard: 0.6, jag: 5, ink: INK, inkW: 4.4, tex: 0.3, rim: "#fff0c0", rimW: 7, rimDir: [-0.4, -1] });
-    P.line([[x0 + 16, y - 13], [x1 - 20, y - 13]], [0, 6, 6, 0], "#fff6d8");
-    for (const bx of [edge + 60, edge + 240]) P.fill(quad(bx - 22, y - 40, bx + 22, y + 40), { col: "#4a3a5e", col2: "#1e1430", grad: [bx - 22, y, bx + 22, y], hard: 0.8, ink: INK, inkW: 4, rim: "#e6b25c", rimDir: [-1, -0.3] });
-    for (const bx of [edge + 60, edge + 240]) for (const by of [y - 30, y + 30]) P.fill(quad(bx - 5, by - 5, bx + 5, by + 5), { col: BRASS.lit, ink: INK, inkW: 2 });
-    P.fill(quad(JAMB - 112, y - 46, JAMB - 46, y + 46), { col: "#6a5a80", col2: "#1e1430", grad: [JAMB - 112, y, JAMB - 46, y], hard: 0.8, ink: INK, inkW: 5, rim: "#f2bd66", rimW: 8, rimDir: [1, -0.4] });
-    for (const by of [y - 34, y + 34]) P.fill(quad(JAMB - 85, by - 6, JAMB - 73, by + 6), { col: BRASS.lit, ink: INK, inkW: 2 });
-    const age = a - (0.19 + 0.07 * i);
-    if (age > 0 && age < 0.3) { glint(P, JAMB - 60, y, 190 * (1 - age / 0.3), 0, 9); burst(P, age, JAMB - 60, y, 9, 380, "#ffe2a0", i * 17); }
-  }
-  // the seam, and the ends of the claw that did not get back through it
-  if (pinned) P.line([[edge - 5, 250], [edge - 5, 800]], [12, 12], "#030108");
-  // fingers hooked round the edge of the leaf; once it is home, the knuckles stay in the seam
-  if (edge < 900) (pinned ? hand : arm)(...(pinned ? [Math.min(wx, edge - 70), wy + 26 * limp, ws] : [Math.min(wx, edge - 70), wy]), [[edge - 36, 180, 1], [edge + 430, 180, 1], [edge + 430, 760, 1], [edge - 36, 760, 1]]);
-  if (pinned) for (const [y, r] of [[388, 24], [436, 31], [492, 29], [542, 22]]) {
-    P.fill([[edge - 12, y - r], [edge + r * 0.7, y - r * 0.8], [edge + r * 1.3, y + 4], [edge + r * 0.6, y + r * 0.85], [edge - 12, y + r * 0.9]], { col: "#1c0c30", col2: "#0d0616", grad: [edge, y - r, edge, y + r], ink: "#04020a", inkW: 4, rim: "#d6a8ff", rimW: 7, rimDir: [0.2, -1] });
-  }
-  if (pinned) {
-    // what it was leaves as smoke: tapering wisps, inked, curling up off the fingers
-    for (let i = 0; i < 7; i++) {
-      const g = ramp(0.16 + 0.06 * i, 0.74 + 0.06 * i, a);
-      if (g <= 0 || g >= 1) continue;
-      const x = edge + 40 + 190 * hash(i), y = 380 + 90 * hash(i + 3) - 170 * g, h = 90 + 220 * g, w = (8 + 18 * hash(i + 5)) * (1 - g), m = i % 2 ? 1 : -1;
-      const q = [[x, y + 40], [x + m * 22 + 14 * g, y - h * 0.3], [x - m * (16 + 30 * g), y - h * 0.66], [x + m * 6, y - h], [x + m * 34, y - h * 0.95]];
-      P.line(q, [0, w + 3, w * 0.6 + 2, w * 0.3 + 1, 0], "#0c0416", { a1: 0.85 * (1 - g) });
-      P.line(q.map(([px, py]) => [px - 2, py]), [0, w * 0.55, w * 0.34, w * 0.16, 0], "#8a5bd0", { a1: 0.75 * (1 - g) });
-    }
-    glint(P, edge, 430, 500 * Math.exp(-a * 7), 1.571, 16 * Math.exp(-a * 7));
-    burst(P, a, edge, 430, 30, 600, "#ffd98a", 90);
-  }
+// ---- the fold: a real space (cast/sexton-space.js), with the keeper and the last thing drawn standing in it
+const STRIKES = [11.56, 11.82, 12.08, HIT, SLAM];
+// after the last door he lifts the ring high and out, clear of the morning, and closes his fist
+const RAISED = arm(874, 318, 808, 356, 0.5, { above: 128, R: 110, hand: [548, 340] });
+function keeper(P, t) {
+  const q = twos(t), [up, down] = beating(q, STRIKES), held = smooth(12.1, 12.22, q) * (q < HIT ? 1 : 0), raise = smooth(13.6, 13.82, q);
+  const struck = jab(Math.max(up, held), down);
+  const to = (a, b) => mix(a, b, raise);
+  const pose = raise > 0 ? arm(to(struck.grip[0], RAISED.grip[0]), to(struck.grip[1], RAISED.grip[1]), to(struck.elbow[0], RAISED.elbow[0]), to(struck.elbow[1], RAISED.elbow[1]), to(struck.ang, RAISED.ang), { above: to(struck.above, RAISED.above), R: RAISED.R, hand: RAISED.hand }) : struck;
+  const keys = [[11.3, 0, 0, 0], ...STRIKES.flatMap((b) => [[b - 0.14, -0.05, -0.02, -0.01], [b - 0.01, b === HIT ? 0.13 : 0.07, b === HIT ? 0.11 : 0.05, 0.02]]), [13.66, -0.05, 0.05, 0], [13.84, 0.03, -0.05, 0], [14.3, 0, 0, 0]].sort((x, y) => x[0] - y[0]);
+  P.with(acting(t, keys, { snap: 5 }), () => S.full(P, { t: q, pose, expression: down > 0.55 ? "shout" : q < 13.0 || q > 13.3 ? "power" : "calm", lift: 0, free: 1, clench: true, pitch: 0.12 * down - 0.1 * Math.max(up, held, raise), yaw: 0.08, burst: 0.34 * down + 0.16 * raise * (1 - ramp(13.82, 14.2, q)), wind: q < HIT ? 2.4 : 1.4 + down, rim: "#ffd27a" }));
 }
-
-// the instant it shuts, drawn: the leaf's edge closes on the clawed hand as two bolts drive home past it
-function slam(P) {
-  const edge = 700, cy = 420;
-  ground(P, edge, cy);
-  P.fill([[edge, -200, 1], [1500, -200, 1], [1500, 900, 1], [edge, 900, 1]], { col: BLACK, wob: 0 });
-  twoTone(P, () => {
-    P.fill([[-200, 40, 1], [90, 240], [296, cy - 38, 1], [302, cy + 34, 1], [100, 420], [-200, 330, 1]], { col: BLACK });
-    claw(P, { x: 300, y: cy, ang: 1.66, s: 1.42, curl: 0.06, t: 0, seed: 9, arm: 0, rim: BLACK });
+// the strike as a drawing: the keeper the whole height of the sheet, in two inks, on bare paper
+function strike(F, two) {
+  const flip = two > 1, paper = flip ? BLACK : WHITE, pose = jab(0, 1), at0 = place(590, 706, 0.98), [hx, hy] = at0(...pose.ring);
+  F.cels((P) => {
+    P.fill(quad(-300, -300, 1580, 1020), { col: paper, wob: 0 });
+    for (let i = 0; i < 64; i++) {
+      const g = (i / 64) * 6.283 + 0.09 * hash(i), r = 380 + 260 * hash(i + 4);
+      P.line([[600 + r * Math.cos(g), 390 + r * Math.sin(g)], [600 + 1300 * Math.cos(g), 390 + 1300 * Math.sin(g)]], [0, 5 + 28 * hash(i + 8)], flip ? WHITE : BLACK, { wob: 0 });
+    }
+    twoTone(P, () => P.with(at0, () => S.full(P, { t: HIT, pose, expression: "shout", lift: 0, free: 1, clench: true, pitch: 0.12, yaw: 0.08, burst: 0.3, wind: 2, rim: "#ffd27a" })), flip);
+    star(P, hx, hy, 0.8);
+  }, { x: 640, y: 360, zoom: flip ? 1.07 : 1 });
+  return PLAIN;
+}
+function palace(F, t) {
+  if (t >= HIT && t < HIT + 0.08) return strike(F, t < HIT + 0.04 ? 1 : 2);
+  const v = view(t), s = state(t);
+  march(F, "PALACE", v, s);
+  // what still comes through the last open door, between its dark and its leaf
+  const d = inSpace(F, v, [-5.35, 0.65, 3.95], { ax: 640, foot: 600, px: 400, m: 4.1 });
+  if (t < SLAM - 0.06) F.cels((P) => thing(P, { x: 640, y: 600, s: 1, t: twos(t), seed: 12, reach: (0.2 + 0.6 * ramp(12.6, 13.05, twos(t))) * (1 - ramp(13.26, 13.38, t)), face: 1, detail: 1, glow: 1.4, rim: "#c08cf0" }), d);
+  march(F, "PALACE", v, { ...s, far: d.z - 0.25 });
+  // the keeper; cheated large while the lens is still far off
+  const tall = mix(5.4, 3.4, smooth(11.45, 12.1, t));
+  const k = inSpace(F, v, [0, 0, 0], { ax: 640, foot: 700, px: 630, m: tall });
+  const feet = at(v, [0, 0, 0]), heart = at(v, [0, tall * 0.55, 0]), h = tall * feet.k;
+  const g = t - HIT - 0.08;
+  F.cels((P) => {
+    halo(P, heart.x, heart.y, h * 0.36, h * 0.55, [1.2, 0.72, 0.34], 1, 0.55 - 0.35 * smooth(11.9, 12.3, t));
+    if (g > 0 && g < 0.4) N.seal(P, feet.x, feet.y, 900 * outCubic(g * 2.2), { squash: 0.16, rot: g * 3, a: 0.55 * (1 - ramp(0.04, 0.24, g)), w: 0.7, teeth: 16 });
+    const q = t - SLAM - 0.04;
+    if (q > 0 && q < 0.35) N.seal(P, feet.x, feet.y, 620 * outCubic(q * 2.4), { squash: 0.16, rot: q * 3, a: 0.7 * (1 - ramp(0.1, 0.35, q)), w: 0.8, teeth: 16 });
   });
-  for (const y of [150, 660]) {
-    P.fill(quad(330, y - 44, edge + 30, y + 44), { col: BLACK, wob: 0 });
-    P.line([[350, y - 20], [edge, y - 20]], [0, 12, 8], WHITE, { wob: 0 });
-    for (const [dy, x0] of [[-66, 800], [66, 880]]) P.line([[edge + 20, y + dy], [x0 + 300, y + dy]], [9, 0], WHITE, { wob: 0 });
+  F.cels((P) => keeper(P, t), k);
+  march(F, "PALACE", v, { ...s, far: k.z - 1.5 });
+  // one great hand gets out, for the ring, and is snatched back before the leaf comes round
+  const lunge = outCubic(ramp(12.94, 13.18, t)) * (1 - ramp(13.27, 13.37, t));
+  if (lunge > 0.02) {
+    const hand = inSpace(F, v, [-5.15 + 1.7 * lunge, 2.65 + 0.65 * lunge, 3.6 - 2.5 * lunge], { ax: 640, foot: 360, px: 200, m: 1.3 + 0.8 * lunge });
+    F.cels((P) => {
+      const o = { x: 640, y: 360, ang: -1.5 + 0.06 * Math.sin(t * 31), s: 1, curl: 0.5 - 0.46 * lunge, t: twos(t), seed: 9, arm: 190 + 190 * lunge };
+      halo(P, 560, 360, 170, 120, [0.7, 0.25, 1.5], 1, 0.7 * lunge);
+      claw(P, { ...o, x: 655, y: 378, rim: "#5a2fa0" });
+      claw(P, { ...o, rim: "#e6c4ff" });
+      // the violet of its own door along the top of the arm, so that it is round and not a paper shape
+      const along = (u, v) => [640 + u * Math.cos(o.ang) - v * Math.sin(o.ang), 360 + u * Math.sin(o.ang) + v * Math.cos(o.ang)];
+      for (const [du, w, col] of [[-22, 17, "#4c2290"], [-30, 5, "#c9a0ff"], [16, 6, "#3a1870"]]) P.line([along(du * 0.3, o.arm * 0.94), along(du - 16, o.arm * 0.55), along(du + 5, o.arm * 0.22), along(du * 0.7, -30)], [0, w, w * 0.8, 0], col, { wob: 0 });
+    }, hand);
   }
-  P.line([[edge, -200], [edge, 900]], [9, 9], WHITE, { wob: 0 });
-  for (const y of [150, 660]) star(P, edge, y, 0.45);
+  F.cels((P) => {
+    if (g > 0) burst(P, g, feet.x, feet.y, 30, 860, "#ffd98a", 7);
+    const door = at(v, [-5.35, 2.25, 3.4]);
+    if (t < SLAM + 0.3) burst(P, t - SLAM - 0.04, door.x, door.y, 22, 520, "#ffd98a", 71);
+    const lift = t - 13.82;
+    if (lift > 0 && lift < 0.45) {
+      const e = Math.sin(Math.PI * ramp(0, 0.45, lift)), x = feet.x + (RAISED.ring[0] + 34 - 640) * (h / 630), y = feet.y + (RAISED.ring[1] - 26 - 700) * (h / 630);
+      glint(P, x, y, 120 * e, 0, 6 * e); glint(P, x, y, 100 * e, 1.571, 5 * e);
+    }
+  });
+  dust(F, t, 0.55);
+  const after = t - SLAM;
+  return {
+    bloom: 0.8, vig: 0.55, sat: 1.1, zoomAt: [heart.x / 1280, 1 - heart.y / 720],
+    zoomBlur: g > 0 ? 0.06 * Math.exp(-g * 16) : 0,
+    flash: (g > 0 ? 0.2 * Math.exp(-g * 22) : 0) + (after > 0 ? 0.22 * Math.exp(-after * 20) : 0), flashC: [1, 0.88, 0.62],
+    bars: 0.07 * smooth(13.7, 14.0, t),
+  };
 }
 
 // one candle on an iron dish, his ring's smallest key hung under it
@@ -719,6 +707,7 @@ function shutDoor(P) {
 
 export async function load(F) {
   F.shader("AIR", AIR); F.shader("DUST", DUST); F.shader("HAZE", HAZE); F.shader("GLOOM", GLOOM); F.shader("NIGHT", NIGHT);
+  space(F, "PALACE", PALACE);
   await F.loadPlates("pr-topograph-432");
 }
 export function draw(F, t) {

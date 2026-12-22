@@ -1,10 +1,12 @@
 // The colosseum duel: Skerry against Brontor. Every blow of the storm is one tally line cut in the arena wall, and the one counter,
 // however long it lasts, is one line. The pup becomes the fighter on its own spot, and is given back.
-import { back, champion, fist, head, rope, shoulder, SKIN, throwArm } from "../cast/skerry.js";
+import { back, champion, fist, head, palm, rope, shoulder, SKIN, throwArm } from "../cast/skerry.js";
 import { beard, bolt, mane, mask, titan, titanShoulder } from "../cast/skerry-god.js";
+import { ARENA, CHASE, CLASH, HAND, HIT, LUNGE, RISE, SKY_AT, SNAP, THRU, column, lightning, rent, sand, shellR, shockR, stones, view, warp } from "../cast/skerry-space.js";
 import { local, oval } from "../cast/skerry-parts.js";
 import { act, burst, clamp, hash, inCubic, outCubic, ramp, shake, smooth, twos } from "../fx.js";
 import { mix } from "../painter.js";
+import { at, march, space } from "../space.js";
 
 export const dur = 19;
 export const fps = 24;
@@ -140,6 +142,7 @@ void main() { // uK storm, uA.a lightning; uB: crowd eruption, half width of the
 
 export function load(F) {
   F.shader("BOWL", BOWL);
+  space(F, "CLASH", ARENA);
   return F.loadPlates("pr-anyps5-12609");
 }
 const bowl = (F, t, cam = {}, { storm = 0, erupt = 0, split = 0, hz = 470, roll = 0, flash = 0 } = {}) =>
@@ -400,45 +403,6 @@ function coils(P, t, x, y, h, w, grow, front) {
 
 const clean = { bloom: 0, grain: 0, fringe: 0, vig: 0, sat: 1, knee: 1.2 };
 
-// four drawings of the fist going through Brontor's war mask: touch, crack, split, gone
-function impact(P, t, k) {
-  const [bg, fg, hot] = [["#fff4e0", "#10060c", VERM], ["#10060c", "#fff4e0", VERM], ["#fff4e0", "#10060c", GOLD], [VERM, "#10060c", "#fff4e0"]][k];
-  quad(P, [[-80, -80], [1360, -80], [1360, 800], [-80, 800]], { col: bg });
-  const cx = 800, cy = 310;
-  for (let i = 0; i < 44; i++) { const an = i * 0.1428 + 0.1 * hash(i + k), r = 330 + 160 * hash(i + 3); P.line([[cx + 1200 * Math.cos(an), cy + 1200 * Math.sin(an)], [cx + r * Math.cos(an), cy + r * Math.sin(an)]], [26 * hash(i + 7 + k) + 5, 0], fg, { wob: 0 }); }
-  const part = [0, 34, 80, 180][k], tip = [0, 0.05, 0.16, 0.34][k];
-  // two seams cross at the point of the blow; each shard is everything the other three are not
-  const up = [[640, -90], [618, 60], [660, 130], [628, 200]], down = [[628, 200], [662, 262], [612, 340], [640, 640]];
-  const west = [[80, 226], [430, 180], [530, 228], [628, 200]], east = [[628, 200], [724, 168], [820, 232], [1200, 196]];
-  const sharp = (q) => q.map(([x, y]) => [x, y, 1]), rev = (q) => [...q].reverse();
-  const shards = [
-    [-1, -1, [...up, ...rev(west), [80, 640], [1200, 640], [1200, -90]], [up, west]],
-    [1, -1, [...up, ...east, [1200, 640], [80, 640], [80, -90]], [up, east]],
-    [-1, 1, [...rev(down), ...rev(west), [80, -90], [1200, -90], [1200, 640]], [down, west]],
-    [1, 1, [...rev(down), ...east, [1200, -90], [80, -90], [80, 640]], [down, east]],
-  ];
-  for (const [side, row, hole, seams] of part ? shards : [[0, 0, null, []]]) {
-    const gone = hole && sharp(hole);
-    const Q = side ? { fill: (q, o = {}) => P.fill(q, { ...o, cut: gone }), line: (q, w, col, o = {}) => P.line(q, w, col, { ...o, cut: gone }), with: (f, d) => P.with(f, d) } : P;
-    const c = Math.cos(side * tip), n = Math.sin(side * tip);
-    Q.with((x, y) => [cx + side * part + c * (x - cx) - n * (y - cy - 200), cy + 200 + n * (x - cx) + c * (y - cy - 200) + row * part * 0.55], () => local(Q, { x: cx, y: cy, s: 2.15, ang: 0.06, from: [640, 200] }, (p) => {
-      mane(p, t, GOLD);
-      mask(p, t, { rim: "#fff0c4", roar: 0.8 });
-      beard(p, t, "#c9b6ff");
-      mask(p, t, { rim: "#fff0c4", roar: 0.8 });
-      // cracks run out from the point of the blow
-      for (let i = 0; i < 3 + k * 4; i++) { const an = -2.4 + 0.5 * i + hash(i), L = 34 + 26 * k + 40 * hash(i + 9), q = Array.from({ length: 5 }, (_, j) => [606 + (L * j / 4) * Math.cos(an) + (j ? 16 * (hash(i + j * 7) - 0.5) : 0), 250 + (L * j / 4) * Math.sin(an) + (j ? 16 * (hash(i + j * 11) - 0.5) : 0), 1]); p.line(q, [9, 5, 0], "#12060c", { wob: 0 }); p.line(q, [4, 2, 0], [3, 2.4, 1.2], { wob: 0 }); }
-      for (const q of seams) { p.line(sharp(q), [13, 13], "#12060c", { wob: 0 }); p.line(sharp(q), [4, 4], [3, 2.4, 1.2], { wob: 0 }); }
-    }));
-  }
-  const K = [[668, 448], [745, 392], [832, 344], [930, 284]][k], s = [2.0, 2.2, 2.0, 2.3][k], u = [0.84, -0.54];
-  const c = [K[0] - u[0] * 80 * s, K[1] - u[1] * 80 * s], wr = [K[0] - u[0] * 200 * s, K[1] - u[1] * 200 * s];
-  throwArm(P, [-200, 830], [wr[0] - 260, wr[1] + 240], wr, s, 2.1, hot);
-  fist(P, { x: c[0], y: c[1], s, ang: 1.0, ...SKIN, cord: true, rim: hot });
-  if (k < 2) star(P, 0.04 + 0.05 * k, K[0] + 10, K[1] - 10, 210 - 60 * k);
-  for (let i = 0; i < k * 9; i++) { const an = hash(i + 70) * 6.283, r = (120 + 380 * hash(i + 71)) * (0.6 + 0.25 * k), X = cx + r * Math.cos(an), Y = cy + r * Math.sin(an), z = 14 + 34 * hash(i + 72); P.fill([[X + z, Y, 1], [X - z * 0.4, Y + z * 0.7, 1], [X - z * 0.2, Y - z * 0.8, 1]], { col: i % 3 ? "#c98d2e" : hot, ink: INK, inkW: 2.4, wob: 0 }); }
-}
-
 // where his head is before and after each of the five blows he slips, and where each one is cocked
 const HEAD = [[0, 0], [-180, 20], [70, -40], [-185, -25], [65, 55], [-195, 30]];
 const COCK = [[-50, -130], [-90, 30], [0, -200], [-110, -60], [-30, 70], [-50, -120]];
@@ -492,6 +456,329 @@ const GHOST_THEIRS = { skin: "#a48ce8", shade: "#7a5cc0", deep: "#4a3488", ink: 
 const FLURRY = BLOWS.map((b) => Math.floor((b - 9.55) * 12));
 // how far out an arm is on drawing j: 1 contact, 0.55 on its way, 0.4 coming back, 0 cocked at the shoulder
 const reachOf = (j, side) => FLURRY.reduce((e, c, i) => (i % 2 !== side ? e : Math.max(e, c === j ? 1 : c === j + 1 ? 0.74 : c === j - 1 ? 0.24 : 0)), 0);
+
+// ---- the clash, 10.5 to 13.45: the duel's beats in their order, inside the real arena (cast/skerry-space.js). The camera flies
+// between them, and two things huge enough to fill it cross the lens: a slab of the barrier, and half the war mask
+const screen = (V, Q) => { const a = at(V, Q); return [a.x, a.y]; };
+const outExpo = (x) => 1 - 2 ** (-9 * clamp(x));
+const since = (t) => t - BLOWS[Math.max(0, struck(t) - 1)];
+// the arena behind. light: the glow on the fists. dim: how far the stage falls back behind the drawings
+function arena(F, t, V, { dim = 0, erupt = 1, light = 0, shell = 0, pillar = column(t) } = {}) {
+  march(F, "CLASH", V, { t: warp(t), k: pillar, a: [warp(t), struck(t), since(t), shockR(t)], b: [...CLASH, light], c: [erupt, outCubic((t - HIT) / 0.14), shell, rent(t)], d: [100, 100, 100, dim] });
+}
+const loose = (F, t, V, near = 0) => F.cels((P) => { lightning(P, V, t); stones(P, V, t, near, 1e4); sand(P, V, t, near, 1e4); });
+// tongues of light drawn into a point
+function inflow(P, t, [x, y], r, n, a1) {
+  for (let i = 0; a1 > 0 && i < n; i++) {
+    const a = hash(i + 7) * 6.283, p = (t * (1.8 + 2 * hash(i)) + hash(i + 3)) % 1, d = r * (0.25 + 2.4 * (1 - p) ** 1.5), L = r * 0.7 * p;
+    P.line([[x + (d + L) * Math.cos(a), y + (d + L) * Math.sin(a)], [x + d * Math.cos(a), y + d * Math.sin(a)]], [0, 2 + 6 * p], i % 3 ? "#fff0c4" : "#c9b6ff", { a1, wob: 0 });
+  }
+}
+
+// the exchange: [from, the pup, the god, where the fists meet, the pup's fist, the god's, who is nearer, bank, lens at the start and end]
+const EXCHANGE = [
+  [10.5, { x: 235, y: 935, s: 0.92 }, { x: 1060, y: 1235, s: 1.14 }, [650, 440], 1.15, 1.2, "pup", -0.05, [0.98, 1.22]],
+  [10.78, { x: 390, y: 1215, s: 1.42 }, { x: 1120, y: 950, s: 0.68 }, [900, 510], 1.5, 0.8, "pup", 0.07, [1.02, 1.1]],
+  [11.01, { x: 235, y: 935, s: 0.92 }, { x: 1060, y: 1235, s: 1.14 }, [650, 440], 1.2, 1.25, "pup", -0.2, [2.3, 2.0]],
+  [11.2, { x: 215, y: 1205, s: 1.22 }, { x: 1090, y: 1420, s: 1.34 }, [645, 520], 1.3, 1.4, "pup", -0.03, [1.02, 1.12]],
+];
+function exchange(F, t) {
+  const i = EXCHANGE.findLastIndex((c) => t >= c[0]), [from, hero, god, meet, hs, gs, front, roll, lens] = EXCHANGE[Math.max(0, i)];
+  const end = EXCHANGE[i + 1]?.[0] ?? HIT, n = struck(t), age = since(t), u = outCubic((t - from) / (end - from)), kick = Math.exp(-age * 15);
+  const [mx, my] = [meet[0], meet[1] + [0, -46, 40, -28, 48, -38, 26, -10][(n + 4) % 8]];
+  // the fist is on the other fist the drawing the blow lands, then drawn back to strike again
+  const back_ = 120 * smooth(0.04, 0.1, age);
+  const mine = [mx - 6 - back_, my + back_ * 0.25], his = [mx + 10 + back_, my - back_ * 0.2];
+  const keys = (dir) => [[from - 1, 0, 0, 0], ...BLOWS.filter((b) => b > from - 0.3 && b < HIT).flatMap((b) => [[b - 0.05, dir * 0.055, 0.03, dir * 0.02], [b + 0.05, -dir * 0.02, 0, -dir * 0.01]])];
+  const hf = acting(t, hero.x, hero.y, 1000 * hero.s, keys(1), { snap: 6, breath: 0.4 }), gf = acting(t, god.x, god.y, 1000 * god.s, keys(-1), { snap: 6, breath: 0.4 });
+  const sh = [hero.x + 164 * hero.s, hero.y - 520 * hero.s], gsh = titanShoulder(god);
+  const pup = (P) => {
+    streaks(P, sh, mine, 190 * hs, "#ffd36a", n * 7, 10);
+    P.with(hf, () => champion(P, { ...hero, t: twos(t), pose: "power", expression: "shout", yaw: n % 2 ? 0.34 : 0.22, roll: n % 2 ? 0.04 : -0.03, count: n / 20, glow: 1.2, wind: 4, lean: 0.05, reach: { to: aim(hf, mine), s: hs * (1 + 0.16 * kick), len: 140, back: true, thick: 1.3 } }));
+  };
+  const foe = (P) => {
+    streaks(P, gsh, his, 200 * gs, "#c9b6ff", n * 11, 10);
+    P.with(gf, () => titan(P, { ...god, t: twos(t), roar: 1, heave: 0, rim: "#c9b6ff", reach: { to: aim(gf, his), s: gs * (1 + 0.16 * kick), bend: -1, ...THEIRS, back: true } }));
+  };
+  const macro = lens[0] > 2, cam = { x: macro ? mx : 640 + (mx - 640) * 0.06 * u, y: macro ? my : 360, zoom: mix(...lens, u) + 0.07 * kick, roll: roll * (1 - 0.3 * u) };
+  F.jolt = shake(t, BLOWS.map((b) => [b, 12, 0.07]));
+  arena(F, t, view(t), { dim: 0.62, erupt: smooth(10.4, 11.2, t), light: 0.22 * kick });
+  F.sky("SPEED", { t, a: "#fff4e0", aa: 0.3 + 0.45 * kick, b: [mx, my, 0.66, 0], blend: "over" });
+  F.cels((P) => {
+    if (macro) crown(P, t, [mx, my], 190);
+    (front === "pup" ? [foe, pup] : [pup, foe]).forEach((f) => f(P));
+    star(P, age * 0.8, mx, my - 8, macro ? 120 : 190);
+    burst(P, age, mx, my, 24, 640, "#fff0c4", n * 5);
+  }, cam);
+  return { bloom: 0.62, sat: 1.12, vig: 0.5, fringe: 0.008, zoomBlur: 0.03 * kick, zoomAt: [mx / 1280, 1 - my / 720] };
+}
+
+// the hit, two hard drawings: the sheet torn down the middle, each fighter on a ground of his own so that neither is lost in the other
+const SEAM = [[830, -200, 1], [712, 250, 1], [770, 285, 1], [648, 470, 1], [712, 505, 1], [520, 920, 1]];
+function hitCard(F, t) {
+  const k = Math.floor((t - HIT) * 24 + 1e-3), [la, lb, ra, rb, his, cut] = k ? ["#10060c", "#fff4e0", "#ffd36a", "#10060c", "#10060c", "#ffd36a"] : ["#fff4e0", "#10060c", "#e2421f", "#fff4e0", "#10060c", "#fff4e0"];
+  const hero = { x: 290, y: 1040, s: 1.04 }, god = { x: 1045, y: 1265, s: 1.14 }, C = [660, 470];
+  const rays = (P, col, from, to) => { for (let i = from; i < to; i++) { const a = i * 0.157 + 0.1 * hash(i + k), r = 330 + 220 * hash(i + 3); P.line([[C[0] + 1300 * Math.cos(a), C[1] + 1300 * Math.sin(a)], [C[0] + r * Math.cos(a), C[1] + r * Math.sin(a)]], [8 + 34 * hash(i + 7), 0], col, { wob: 0 }); } };
+  F.jolt = [0, 0];
+  F.cels((P) => {
+    quad(P, [[-200, -200], [1480, -200], [1480, 920], [-200, 920]], { col: la, wob: 0, step: 80 });
+    rays(P, lb, 10, 31);
+    champion(twoTone(P, lb, la), { ...hero, t: twos(t), pose: "power", expression: "shout", yaw: 0.32, count: 1, wind: 5, lean: 0.07, reach: { to: [C[0] - 14, C[1]], s: 1.2, len: 140, back: true, thick: 1.3 } });
+    P.fill([...SEAM, [1480, 920, 1], [1480, -200, 1]], { col: ra, wob: 0, step: 80 });
+    rays(P, rb, -9, 11);
+    titan(twoTone(P, his, cut), { ...god, t: twos(t), roar: 1, reach: { to: [C[0] + 26, C[1]], s: 1.3, bend: -1, ...THEIRS, back: true } });
+    P.line(SEAM, [26, 26], "#10060c", { wob: 0 });
+    P.line(SEAM, [11, 11], "#fff4e0", { wob: 0 });
+    P.fill(Array.from({ length: 24 }, (_, i) => { const a = i * 0.2618 + 0.3 * k, r = i % 2 ? 40 : 110 + 190 * hash(i + k * 30) ** 2; return [C[0] + r * Math.cos(a), C[1] + r * Math.sin(a), 1]; }), { col: "#fff4e0", ink: "#10060c", inkW: 9, wob: 0 });
+  });
+  return { bloom: 0, grain: 0.04, vig: 0, fringe: 0.006 };
+}
+
+// a block of the barrier, torn out with its twenty cuts, turning past the lens: it wipes one shot into the next
+const SLAB = [[-30, -6], [70, 14], [180, -2], [262, 8], [420, -26], [506, -4], [610, -12], [668, 14], [790, -12], [766, 62], [792, 104], [758, 150], [802, 262], [676, 246], [560, 270], [430, 252], [330, 286], [214, 262], [120, 272], [40, 248], [-14, 278], [2, 196], [-28, 140], [8, 72]].map((p) => [...p, 1]);
+function slab(P, t) {
+  const u = ramp(11.79, 12.07, t);
+  if (u <= 0 || u >= 1) return;
+  const k = mix(0.75, 3.6, u ** 1.3), x = mix(1560, -1100, u), y = mix(60, 500, u), an = mix(-0.66, 0.34, u), c = Math.cos(an) * k, s = Math.sin(an) * k;
+  const T = (px, py) => [x + c * (px - 380) - s * (py - 130), y + s * (px - 380) + c * (py - 130), k];
+  const rock = (cx, cy, r, i) => P.fill([0, 1.3, 2.4, 3.7, 5].map((a, j) => [cx + r * (0.6 + 0.7 * hash(i * 5 + j)) * Math.cos(a + i + t * 9), cy + r * (0.6 + 0.7 * hash(i * 7 + j)) * Math.sin(a + i + t * 9), 1]), { col: i % 3 ? "#8d6a70" : "#c4a294", shade: "#3a1e34", shadeW: r * 0.7, ink: INK, inkW: 3 + r * 0.03, rim: GOLD, rimW: r * 0.16, wob: 0 });
+  // what it drags behind it: air, grit and broken corners
+  for (let i = 0; i < 16; i++) { const [ax, ay] = T(700 + 80 * hash(i), -20 + 300 * hash(i + 3)), L = k * (90 + 280 * hash(i + 5)); P.line([[ax, ay], [ax + L, ay - L * 0.34]], [7 * k * hash(i + 9) + 2, 0], i % 3 ? "#ffd9a0" : "#c9b6ff", { a1: 0.65, wob: 0 }); }
+  for (let i = 0; i < 22; i++) { const [ax, ay] = T(690 + 420 * hash(i + 20), -90 + 440 * hash(i + 41)); rock(ax, ay, k * (5 + 26 * hash(i + 60) ** 2), i + 1); }
+  // its thickness, step by step, then the broken face
+  for (let d = 12; d > 0; d--) P.with((px, py) => T(px + 7 * d, py + 10 * d), () => P.fill(SLAB, { col: d > 9 ? "#32162c" : d > 4 ? "#4e2a3c" : "#653a44", ink: INK, inkW: d === 12 ? 8 : 0, tex: 0.9, jag: 16, wob: 1, step: 40 }));
+  P.with(T, () => {
+    P.fill(SLAB, { col: "#b89a90", col2: "#6a4a62", grad: [60, -40, 700, 330], hard: 0.55, jag: 16, shade: "#4a2c46", shadeW: 34, ink: INK, inkW: 5, rim: GOLD, rimW: 12, tex: 1, wob: 1, step: 40 });
+    const face = { clip: SLAB };
+    for (let i = 0; i < 9; i++) { const px = 40 + 700 * hash(i + 90), py = i % 2 ? -14 : 274, d = i % 2 ? 1 : -1, q = Array.from({ length: 5 }, (_, j) => [px + 34 * (hash(i * 9 + j) - 0.5) * (j ? 1 : 0) + j * 9, py + d * j * (13 + 12 * hash(i)), 1]); P.line(q, [13, 0], "#2a1024", face); P.line(q.map(([a, b]) => [a + 6, b + 5, 1]), [5, 0], "#e8cbb8", face); }
+    for (let i = 0; i < 20; i++) {
+      const [a, b] = stroke(i), q = [[a[0], a[1], 1], [b[0], b[1], 1]];
+      P.line(q.map(([px, py]) => [px + 5, py + 4, 1]), [16, 9], "#f1d8c4", { wob: 1.2 });
+      P.line(q, [19, 11], "#1e0a1c", { wob: 1.2 });
+      P.line(q, [6, 2], [2.0, 0.6, 0.2], { wob: 1.2 });
+    }
+    for (let i = 0; i < 130; i++) { const px = 750 * hash(i + 500), py = 6 + 250 * hash(i + 700); P.line([[px, py], [px + 6, py + 2]], [0, 2 + 4 * hash(i), 0], i % 3 ? "#4a2c46" : "#e6d2c2", face); }
+  });
+}
+
+// time all but stops: the camera is thrown back from the two fists and swings round them, and the storm is open overhead.
+// The pup does not hold the pose: he steps in under it and drives the storm's fist back
+function vista(F, t) {
+  const V = view(t), u = outExpo((t - SKY_AT) / 0.3), [cx, cy] = screen(V, CLASH), a = t - SKY_AT;
+  const side = Math.sin((V.az * Math.PI) / 180), shove = smooth(11.64, 11.74, t); // side: whom the camera has come round to
+  const s = mix(1.02, 0.72, u), hs = s * (1.06 - 0.36 * side), gs = s * (1.02 + 0.34 * side);
+  const lift = 150 * shove * s, mx = cx + 190 * shove * s, tremble = 5 * s * (Math.floor(t * 24) % 2 ? 1 : -1) * (1 - shove);
+  const hero = { x: cx - 700 * hs + 100 * shove * s, y: cy + 505 * hs, s: hs }, god = { x: cx + 735 * gs + 80 * shove * s, y: cy + 665 * gs, s: gs };
+  F.jolt = shake(t, [[SKY_AT, 30, 0.14], [11.69, 18, 0.1]]);
+  arena(F, t, V, { dim: 0.12, erupt: 1, light: 0.55, shell: shellR(t) });
+  loose(F, t, V, 4);
+  F.cels((P) => {
+    for (const [f, w] of [[hero, 300], [god, 380]]) P.fill(oval(f.x, Math.min(712, f.y), w * f.s, 34 * f.s), { col: "#2a0c14", a1: 0.55, soft: 14 });
+    const sway = acting(t, god.x, god.y, 1000 * gs, [[SKY_AT - 1, 0, 0, 0], [SKY_AT + 0.05, 0.08, 0.04, 0.04], [11.6, 0.03, 0.02, 0], [11.72, 0.24, -0.04, 0.1]], { snap: 5 });
+    P.with(sway, () => titan(P, { ...god, t: twos(t), roar: 1, heave: 0, rim: "#ffd36a", reach: { to: aim(sway, [mx + 14 + tremble, cy - lift]), s: 1.6 * gs, bend: -1, ...THEIRS, back: true } }));
+    const drive_ = acting(t, hero.x, hero.y, 1000 * hs, [[SKY_AT - 1, 0, 0, 0], [SKY_AT + 0.05, 0.07, 0.05, 0.03], [11.56, -0.04, 0.11, -0.03], [11.68, 0.19, -0.02, 0.08]], { snap: 5 });
+    // the light stands behind the arms
+    if (t < 11.93) crown(P, t, [mx, cy - lift], 105 * s / 0.5);
+    // sand thrown out behind the foot that drives him
+    if (shove > 0) streaks(P, [hero.x + 40, hero.y - 40 * s], [hero.x - 420 * s * shove, hero.y - 150 * s], 180 * s, "#ffd88a", 17, 16);
+    P.with(drive_, () => champion(P, { ...hero, t: twos(t), pose: "power", expression: "shout", yaw: 0.34, count: 1, glow: 1.3, wind: 6.5, lean: 0.07 + 0.08 * shove, reach: { to: aim(drive_, [mx - 8 + tremble, cy - lift]), s: 1.5 * hs, len: 140, back: true, thick: 1.3 } }));
+    star(P, 0.04, mx, cy - lift, 120 * s);
+    burst(P, a * 0.5, cx, cy, 40, 900, "#fff0c4", 71);
+    burst(P, t - 11.69, mx, cy - lift, 30, 900, "#fff0c4", 72);
+    slab(P, t);
+  });
+  F.sky("EMBERS", { t: warp(t) * 3, a: "#ffd36a", k: 0.5, blend: "add" });
+  return { bloom: 0.34, sat: 1.14, vig: 0.38, fringe: 0.01, flash: 0.22 * Math.exp(-a * 40), flashC: [1, 0.93, 0.72], zoomBlur: 0.045 * Math.exp(-a * 14), zoomAt: [cx / 1280, 1 - cy / 720] };
+}
+
+// the tyrant lifts the last one: seen from the sand, he climbs into the hole in the storm and the sky's lightning runs into his fist
+function riseShot(F, t) {
+  const a = t - RISE, u = outCubic(a / 0.29), V = view(t), lift = smooth(RISE, RISE + 0.18, t);
+  F.jolt = shake(t, [[RISE + 0.17, 14, 0.12]]);
+  arena(F, t, V, { dim: 0.2, erupt: 1, light: 0.3, pillar: 0.35 });
+  loose(F, t, V, 5);
+  F.cels((P) => {
+    const god = { x: mix(830, 785, u), y: mix(960, 1085, u), s: mix(0.76, 0.9, u) };
+    const fistAt = [god.x - mix(330, 405, lift) * god.s, god.y - mix(700, 960, lift) * god.s];
+    const f = acting(t, god.x, god.y, 1000 * god.s, [[RISE - 1, 0, 0.03, 0], [RISE + 0.04, 0.06, 0.06, 0.03], [RISE + 0.18, -0.05, -0.05, -0.02]], { snap: 4 });
+    for (let i = 0; i < 4; i++) bolt(P, [fistAt[0] - 420 + 270 * i + 60 * hash(i + Math.floor(t * 12)), -80], fistAt, 40 + i + Math.floor(t * 12) * 7, 4 + 5 * lift, 8);
+    P.with(f, () => titan(P, { ...god, t: twos(t), roar: 1, heave: 2.4, rim: "#ffd36a", reach: { to: aim(f, fistAt), s: god.s * mix(1.3, 1.75, lift), bend: -1, ...THEIRS, back: true } }));
+    inflow(P, t, fistAt, 190, 34, lift);
+    star(P, t - RISE - 0.17, ...fistAt, 240);
+    slab(P, t);
+  });
+  F.sky("EMBERS", { t: warp(t) * 3, a: "#c9b6ff", k: 0.45, blend: "add" });
+  return { bloom: 0.7, sat: 1.14, vig: 0.5, fringe: 0.009 };
+}
+
+// under him a hand opens, and closes, and the rope creaks tight
+function handShot(F, t) {
+  const a = t - HAND, rise = outCubic(a / 0.1), shut = t >= HAND + 0.13, u = outCubic(a / 0.3), V = view(t);
+  const j = shut ? 6 * Math.sin(t * 90) * Math.exp(-(t - HAND - 0.13) * 7) : 0;
+  F.jolt = shake(t, [[HAND, 14, 0.08], [HAND + 0.13, 26, 0.12]]);
+  arena(F, t, V, { dim: 0.5, erupt: 1, light: 0.2, pillar: 0.5 });
+  loose(F, t, V, 3.2);
+  F.cels((P) => {
+    const hero = { x: mix(330, 392, u), y: mix(1175, 1215, u), s: mix(1.14, 1.26, u), lean: 0.04 }, sh = shoulder(hero);
+    const fs = shut ? mix(1.4, 1.22, outCubic((a - 0.13) / 0.08)) : 1.2, x = mix(830, 945, rise) + j, y = mix(690, 385, rise), ang = shut ? 0.34 : 0.1;
+    const wr = [x - Math.sin(ang) * 120 * fs, y + Math.cos(ang) * 120 * fs];
+    champion(P, { ...hero, t: twos(t), noArm: true, pose: "idle", expression: shut ? "shout" : "power", yaw: mix(0.42, 0.2, u), wind: 2 + 3 * u, count: 1, glow: 1.3, flare: smooth(HAND + 0.12, HAND + 0.18, t), rim: GOLD });
+    throwArm(P, sh, [sh[0] + 120, Math.max(sh[1], wr[1]) + 120], wr, fs, 0.95);
+    if (shut) fist(P, { x, y, s: fs, ang, ...HIS, glow: [1.6, 0.7, 0.12] });
+    else palm(P, { x, y, s: fs * 0.95, ang, ...HIS });
+    if (shut) {
+      for (let i = 0; i < 16; i++) { const an = i * 0.3927 + 0.2, r = mix(520, 210, ramp(HAND + 0.13, HAND + 0.24, t)) + 40 * hash(i); P.line([[x + r * Math.cos(an), y + r * Math.sin(an)], [x + (r + 150) * Math.cos(an), y + (r + 150) * Math.sin(an)]], [0, 9, 0], "#ffe09a", { a1: 0.9, wob: 0 }); }
+      inflow(P, t, [x, y - 30], 230, 30, 1);
+    }
+  });
+  F.sky("EMBERS", { t, a: "#ffb648", k: 0.6, blend: "add" });
+  return { bloom: 0.75, sat: 1.12, vig: 0.52, fringe: 0.008, zoomBlur: 0.035 * Math.exp(-a * 14) + (shut ? 0.03 * Math.exp(-(t - HAND - 0.13) * 14) : 0), zoomAt: [0.72, 0.47] };
+}
+
+// two drawings of wind-up, both fists low and the trunk thrown back, then the fist comes down the lens
+function lungeShot(F, t) {
+  const a = t - LUNGE, lunge = ramp(0.06, 0.205, a) ** 1.5, cam = { x: 640, y: 360, zoom: 1.02 + 0.08 * lunge, roll: -0.09 };
+  F.jolt = shake(t, [[LUNGE + 0.09, 22, 0.14]]);
+  arena(F, t, view(t), { dim: 0.3, erupt: 1, light: 0.3 + 0.5 * lunge, pillar: 0.7 });
+  loose(F, t, view(t), 3);
+  F.sky("SPEED", { t, a: "#fff4d8", aa: 0.35 + 0.45 * lunge, b: [840, 420, 0.5, 0], blend: "over" });
+  F.cels((P) => {
+    if (twos(a, 12) < 0.08) {
+      const back_ = { x: 430, y: 985, s: 0.98, lean: -0.14 }, sh = shoulder(back_);
+      return P.with(acting(t, back_.x, back_.y, 960, [[12.45, 0, 0, 0], [12.56, -0.09, 0.08, -0.04]], { snap: 5, coil: 0 }), () => {
+        champion(P, { ...back_, t: twos(t), pose: "power", expression: "power", wind: 4, noArm: true, count: 1 });
+        throwArm(P, sh, [sh[0] - 70, sh[1] + 180], [sh[0] + 100, sh[1] + 100], 1.4, 1.1);
+        fist(P, { x: sh[0] + 205, y: sh[1] + 40, s: 1.4, ang: 0.98, ...HIS, glow: [1.5, 0.7, 0.12] });
+      });
+    }
+    const x = mix(660, 900, lunge), y = mix(520, 390, lunge), s = mix(1.5, 4.1, lunge);
+    const body = { x: mix(350, 190, lunge), y: mix(950, 1020, lunge), s: 0.98 }, sh = shoulder({ ...body, lean: 0.08 }), wr = [x - Math.sin(1.02) * 120 * s, y + Math.cos(1.02) * 120 * s];
+    streaks(P, [80, 40], [700, 460], 800, GOLD, 77, 16);
+    champion(P, { ...body, t: twos(t), pose: "counter", expression: "shout", yaw: 0.3, wind: 5, lean: 0.08, noArm: true, count: 1 });
+    throwArm(P, sh, [(sh[0] + wr[0]) / 2 - 60 * (1 - lunge), Math.max(sh[1], wr[1]) + 130], wr, s, 1.25);
+    fist(P, { x, y, s, ang: 1.02, ...HIS, back: true, glow: [1.5, 0.7, 0.12] });
+  }, cam);
+  return { bloom: 0.75, sat: 1.12, vig: 0.4, zoomBlur: 0.07 * lunge, zoomAt: [0.7, 0.5] };
+}
+
+// the war mask goes through four drawings: touch, crack, split, gone
+function impact(P, t, k) {
+  const [bg, fg, hot] = [["#fff4e0", "#10060c", VERM], ["#10060c", "#fff4e0", VERM], ["#fff4e0", "#10060c", GOLD], [VERM, "#10060c", "#fff4e0"]][k];
+  quad(P, [[-80, -80], [1360, -80], [1360, 800], [-80, 800]], { col: bg });
+  const cx = 800, cy = 310;
+  for (let i = 0; i < 44; i++) { const an = i * 0.1428 + 0.1 * hash(i + k), r = 330 + 160 * hash(i + 3); P.line([[cx + 1200 * Math.cos(an), cy + 1200 * Math.sin(an)], [cx + r * Math.cos(an), cy + r * Math.sin(an)]], [26 * hash(i + 7 + k) + 5, 0], fg, { wob: 0 }); }
+  const part = [0, 34, 80, 180][k], tip = [0, 0.05, 0.16, 0.34][k];
+  // two seams cross at the point of the blow; each shard is everything the other three are not
+  const up = [[640, -90], [618, 60], [660, 130], [628, 200]], down = [[628, 200], [662, 262], [612, 340], [640, 640]];
+  const west = [[80, 226], [430, 180], [530, 228], [628, 200]], east = [[628, 200], [724, 168], [820, 232], [1200, 196]];
+  const sharp = (q) => q.map(([x, y]) => [x, y, 1]), rev = (q) => [...q].reverse();
+  const shards = [
+    [-1, -1, [...up, ...rev(west), [80, 640], [1200, 640], [1200, -90]], [up, west]],
+    [1, -1, [...up, ...east, [1200, 640], [80, 640], [80, -90]], [up, east]],
+    [-1, 1, [...rev(down), ...rev(west), [80, -90], [1200, -90], [1200, 640]], [down, west]],
+    [1, 1, [...rev(down), ...east, [1200, -90], [80, -90], [80, 640]], [down, east]],
+  ];
+  for (const [side, row, hole, seams] of part ? shards : [[0, 0, null, []]]) {
+    const gone = hole && sharp(hole), Q = side ? cutAway(P, gone) : P;
+    const c = Math.cos(side * tip), n = Math.sin(side * tip);
+    Q.with((x, y) => [cx + side * part + c * (x - cx) - n * (y - cy - 200), cy + 200 + n * (x - cx) + c * (y - cy - 200) + row * part * 0.55], () => local(Q, { x: cx, y: cy, s: 2.15, ang: 0.06, from: [640, 200] }, (p) => {
+      godHead(p, t, "#fff0c4");
+      // cracks run out from the point of the blow
+      for (let i = 0; i < 3 + k * 4; i++) { const an = -2.4 + 0.5 * i + hash(i), L = 34 + 26 * k + 40 * hash(i + 9), q = Array.from({ length: 5 }, (_, j) => [606 + (L * j / 4) * Math.cos(an) + (j ? 16 * (hash(i + j * 7) - 0.5) : 0), 250 + (L * j / 4) * Math.sin(an) + (j ? 16 * (hash(i + j * 11) - 0.5) : 0), 1]); p.line(q, [9, 5, 0], "#12060c", { wob: 0 }); p.line(q, [4, 2, 0], [3, 2.4, 1.2], { wob: 0 }); }
+      for (const q of seams) { p.line(sharp(q), [13, 13], "#12060c", { wob: 0 }); p.line(sharp(q), [4, 4], [3, 2.4, 1.2], { wob: 0 }); }
+    }));
+  }
+  const K = [[668, 448], [745, 392], [832, 344], [930, 284]][k], s = [2.0, 2.2, 2.0, 2.3][k], u = [0.84, -0.54];
+  const c = [K[0] - u[0] * 80 * s, K[1] - u[1] * 80 * s], wr = [K[0] - u[0] * 200 * s, K[1] - u[1] * 200 * s];
+  throwArm(P, [-200, 830], [wr[0] - 260, wr[1] + 240], wr, s, 2.1, hot);
+  fist(P, { x: c[0], y: c[1], s, ang: 1.0, ...SKIN, cord: true, rim: hot });
+  if (k < 2) star(P, 0.04 + 0.05 * k, K[0] + 10, K[1] - 10, 210 - 60 * k);
+  for (let i = 0; i < k * 9; i++) { const an = hash(i + 70) * 6.283, r = (120 + 380 * hash(i + 71)) * (0.6 + 0.25 * k), X = cx + r * Math.cos(an), Y = cy + r * Math.sin(an), z = 14 + 34 * hash(i + 72); P.fill([[X + z, Y, 1], [X - z * 0.4, Y + z * 0.7, 1], [X - z * 0.2, Y - z * 0.8, 1]], { col: i % 3 ? "#c98d2e" : hot, ink: INK, inkW: 2.4, wob: 0 }); }
+}
+const SPLIT = [[640, -240], [640, 92], [628, 130], [652, 158], [632, 196], [648, 230], [636, 262], [652, 330], [628, 420], [646, 900]].map((p) => [...p, 1]);
+const godHead = (P, t, rim) => { mane(P, t, rim); mask(P, t, { rim, roar: 1 }); beard(P, t, rim); mask(P, t, { rim, roar: 1 }); };
+const cutAway = (pen, region) => ({ fill: (q, o = {}) => pen.fill(q, { ...o, cut: region }), line: (q, w, c, o = {}) => pen.line(q, w, c, { ...o, cut: region }), with: (f, d) => pen.with(f, d) });
+function snapShot(F, t) {
+  F.jolt = [0, 0];
+  F.cels((P) => impact(P, t, Math.min(3, Math.floor((t - SNAP) * 12 + 1e-4))));
+  return { grain: 0.05, bloom: 0, vig: 0.2 };
+}
+
+// half the war mask, thrown off him, comes end over end at the lens and past it
+function halfMask(P, t) {
+  const u = ramp(THRU, THRU + 0.23, t);
+  if (u >= 0.82) return;
+  const s = mix(1.1, 5.4, u ** 1.3), x = mix(940, -520, u ** 1.5), y = mix(230, -60, u ** 0.7);
+  for (let i = 0; u < 0.5 && i < 9; i++) { const o = (i - 4) * 34 * s; P.line([[x + 80 * s, y + o * 0.6], [x + (150 + 90 * hash(i)) * s, y + o * 0.4 - 20 * s]], [4 * s * hash(i + 3) + 2, 0], i % 2 ? "#ffd36a" : "#fff0c4", { a1: 0.7, wob: 0 }); }
+  local(P, { x, y, s, ang: -0.3 - 2.3 * u, from: [590, 190] }, (p) => {
+    const half = [...SPLIT, [1700, 900, 1], [1700, -240, 1]];
+    mask(cutAway(p, half), twos(t), { rim: "#fff6d0", roar: 1 });
+    p.line(SPLIT.slice(1, 7), [11, 11], "#10060c", { wob: 0 });
+    p.line(SPLIT.slice(1, 7), [4, 4], [3, 2.5, 1.1], { wob: 0 });
+  });
+}
+
+// time runs again: the arm goes through to full reach, he is carried off his feet toward the stands, the arena whips round
+function thruShot(F, t) {
+  const a = t - THRU, g = outCubic(a / 0.17), V = view(t), cam = { x: 770 + 20 * g, y: 320, zoom: 1.3 - 0.08 * g, roll: -0.08 };
+  F.jolt = shake(t, [[THRU, 36, 0.14]]);
+  arena(F, t, V, { dim: 0.2, erupt: 1, light: 0.25, pillar: 0.6 });
+  loose(F, t, V);
+  F.sky("SPEED", { t, a: "#fff4d8", aa: 0.55, b: [950, 290, 0.5, 0], blend: "over" });
+  F.cels((P) => {
+    const god = { x: 1000 + 110 * g, y: 800 - 150 * g, s: 0.62 - 0.14 * g }, mid = god.y - 380 * god.s / 0.62, bent = recoil(god.x, mid, 0.34 + 0.5 * g);
+    const hero = { x: 400 + 70 * g, y: 935, s: 0.9 }, f = acting(t, hero.x, hero.y, 880, [[THRU - 0.12, -0.04, 0, 0], [THRU + 0.02, 0.08, 0.05, 0.05], [THRU + 0.2, 0.04, 0.015, 0.02]], { snap: 4 });
+    const sh = on(f, shoulder({ ...hero, lean: 0.16 })), k = [860 + 50 * g, 330 - 30 * g];
+    streaks(P, [sh[0], sh[1]], [god.x, mid], 300 * god.s, "#fff0c4", 41, 14);
+    P.with(bent, () => { titan(P, { ...god, t: twos(t), roar: 1, pose: "flung", rim: "#fff0c4" }); cracks(P, god.x, god.y, god.s); });
+    streaks(P, [120, 640], k, 420, GOLD, 77, 16);
+    P.with(f, () => champion(P, { ...hero, t: twos(t), pose: "strike", noArm: true, expression: "shout", yaw: 0.42, wind: 5.5, lean: 0.16, count: 1 }));
+    drive(P, [sh[0] + 14, sh[1] + 16], k, 0.98);
+    burst(P, a, k[0], k[1], 46, 900, "#fff0c4", 21);
+  }, cam);
+  F.cels((P) => halfMask(P, t));
+  return { bloom: 0.34, sat: 1.14, vig: 0.4, fringe: 0.008, flash: 0.14 * Math.exp(-a * 40), flashC: [1, 0.93, 0.72], zoomBlur: 0.02 * Math.exp(-a * 12), zoomAt: [0.7, 0.55] };
+}
+
+// he does not wait for him to land: he throws himself across the sand after him, the last fist cocked over his shoulder
+function chaseShot(F, t) {
+  const u = ramp(CHASE, 13.45, t), go = u, throw_ = smooth(13.36, 13.45, t), V = view(t);
+  F.jolt = shake(t, [[CHASE, 20, 0.1]]);
+  arena(F, t, V, { dim: 0.3, erupt: 1, light: 0.2, pillar: 0.5 });
+  loose(F, t, V, 4);
+  F.sky("SPEED", { t, a: "#fff4d8", aa: 0.85, b: [960, 330, 0.42, 0], blend: "over" });
+  F.cels((P) => {
+    const god = { x: mix(1100, 1052, go), y: mix(550, 735, go), s: mix(0.27, 0.56, go) }, mid = god.y - 390 * god.s / 0.62;
+    P.with(recoil(god.x, mid, 1.1 - 0.7 * go), () => { titan(P, { ...god, t: twos(t), roar: 1, pose: "flung", rim: "#fff0c4" }); cracks(P, god.x, god.y, god.s); });
+    const hero = { x: mix(330, 420, go), y: mix(1150, 905, go), s: mix(1.3, 0.82, go) }, fistAt = [hero.x + mix(-215, 500, throw_) * hero.s, hero.y - (mix(850, 500, throw_) + 520 * Math.sin(Math.PI * throw_)) * hero.s];
+    // the whole body pitched into the run
+    const pitch = mix(0.2, 0.34, u), c = Math.cos(pitch), n = Math.sin(pitch), lean_ = (x, y) => [hero.x + c * (x - hero.x) - n * (y - hero.y + 300), hero.y - 300 + n * (x - hero.x) + c * (y - hero.y + 300)];
+    streaks(P, [hero.x - 800, hero.y - 760 * hero.s], [hero.x - 60, hero.y - 420 * hero.s], 620, GOLD, 51 + Math.floor(t * 24), 22);
+    for (let i = 0; i < 11; i++) P.fill(oval(hero.x - 90 - 85 * i - 160 * u, 706 - 18 * hash(i) - 5 * i, 56 + 44 * hash(i + 2) - 3 * i, 34 + 22 * hash(i + 4) - 2 * i, 14), { col: i % 2 ? "#f0c890" : "#d89a66", a1: 0.85 - 0.06 * i, soft: 4, jag: 18, wob: 10 });
+    P.with(lean_, () => champion(P, { ...hero, t: twos(t), pose: "power", expression: "shout", yaw: 0.5, count: 1, glow: 1.4, flare: 0.9, wind: 8, lean: 0.1, reachOff: { to: aim(lean_, fistAt), s: (1.45 + 0.35 * throw_) * hero.s, len: 150, back: true, over: throw_ > 0.6 } }));
+    if (throw_ < 0.3) inflow(P, t, [fistAt[0], fistAt[1]], 150 * hero.s, 22, 0.8);
+    halfMask(P, t);
+  });
+  F.sky("EMBERS", { t, a: "#ffb648", k: 0.7, blend: "add" });
+  return { bloom: 0.4, sat: 1.12, vig: 0.5, fringe: 0.009, zoomBlur: 0.008 + 0.022 * go, zoomAt: [0.75, 0.55] };
+}
+
+const clashShot = (F, t) => (t < HIT ? exchange : t < SKY_AT ? hitCard : t < RISE ? vista : t < HAND ? riseShot : t < LUNGE ? handShot : t < SNAP ? lungeShot : t < THRU ? snapShot : t < CHASE ? thruShot : chaseShot)(F, t);
+
+// the heart of it: a crown of hard light on the two fists
+function crown(P, t, [x, y], k) {
+  const tw = warp(t), open = outCubic((t - HIT) / 0.12), R = k * 0.74 * open + k * 0.03 * Math.sin(t * 9);
+  const spikes = (r, n, turn, seed) => Array.from({ length: n * 2 }, (_, i) => { const a = (i / (n * 2)) * 6.283 + turn, q = i % 2 ? r * 0.2 : r * (0.45 + 1.1 * hash(i + seed) ** 2); return [x + q * Math.cos(a), y + q * Math.sin(a), 1]; });
+  P.fill(oval(x, y, R * 1.5, R * 1.5), { col: [1.9, 0.8, 0.15], add: 1, soft: R * 0.9, a1: 0.4, wob: 0 });
+  P.fill(spikes(R * 1.25, 11, tw * 1.6, 3), { col: [1.8, 0.62, 0.12], wob: 0 });
+  P.fill(spikes(R * 0.85, 9, -tw * 2.2 + 0.4, 21), { col: [2.5, 1.9, 0.6], wob: 0 });
+  P.fill(spikes(R * 0.46, 7, tw * 3, 47), { col: [3.2, 3, 2.6], wob: 0 });
+  // arcs between the two ropes, caught
+  for (let i = 0; i < 7; i++) {
+    const a = i * 0.9 + 0.3 + tw * 0.8, r = R * (1.5 + 1.1 * hash(i + 60));
+    bolt(P, [x + R * 0.3 * Math.cos(a), y + R * 0.3 * Math.sin(a)], [x + r * Math.cos(a), y + r * Math.sin(a) * 0.8], 90 + i * 9 + Math.floor(tw * 20), Math.max(1.5, k * 0.03), 6);
+  }
+}
 
 // ---- the shots, in order: [start, draw]
 const SHOTS = [
@@ -689,74 +976,8 @@ const SHOTS = [
     }, cam);
     return { bloom: 0.8, zoomBlur: big ? 0.05 * Math.exp(-last * 8) : 0.012 * u, zoomAt: [0.5, 0.5] };
   }],
-  // stillness: the tyrant lifts the last one and nobody breathes; then, under him, a hand closes and the rope creaks tight
-  [11.55, (F, t) => {
-    const a = t - 11.55, d = twos(t), enter = outCubic(ramp(0.4, 0.62, a)), tight = smooth(0.68, 0.84, a), j = a > 0.86 ? 4 * Math.sin(t * 90) : 0;
-    const cam = { x: 640, y: 330, zoom: mix(1.0, 1.1, outCubic(a)), roll: mix(-0.1, 0.08, enter) };
-    bowl(F, t > 12 ? t : 11.55, { x: 640, y: 300, zoom: 1.1 }, { hz: 560, storm: mix(1, 0.6, enter), roll: cam.roll, flash: twos(a) % 0.25 < 0.04 ? 0.35 : 0 });
-    F.cels((P) => { P.with((x, y) => { const k = 0.84 + 0.0005 * y; return [700 + (x - 640) * k, y, k]; }, () => P.with(acting(t, 640, 770, 760, [[11.55, 0, 0.02, 0], [11.72, 0.05, 0.08, 0.035], [12.05, -0.045, -0.035, -0.02]], { snap: 3 }), () => titan(P, { x: 640, y: 770, s: 0.68, t: 11.55 + 0.9 * twos(a), raise: mix(0.66, 1.08, smooth(0, 0.75, twos(a))), heave: 2.6, rim: "#c9b6ff" }))); }, cam);
-    if (enter > 0) F.cels((P) => {
-      const x = mix(-200, 200, enter), sh = shoulder({ x, y: 1090, s: 1.06 });
-      P.with(acting(t, x, 1090, 1060, [[11.9, 0.06, 0, 0], [12.18, -0.02, 0.05, 0], [12.36, 0.055, 0.035, 0.025]], { snap: 4 }), () => {
-      champion(P, { x, y: 1090, s: 1.06, t: d, noArm: true, pose: "idle", expression: "power", yaw: 0.36, wind: 1.4 + tight });
-      const fx = x + 556 + j, ang = mix(0.3, 0.5, tight), fs = mix(1.14, 1.04, tight), wr = [fx - Math.sin(ang) * 120 * fs, 318 + Math.cos(ang) * 120 * fs];
-      throwArm(P, sh, [sh[0] + 112 - 16 * tight, 602], wr, fs, 0.9);
-      fist(P, { x: fx, y: 318, s: fs, ang, ...HIS, glow: tight > 0.5 ? [1.5, 0.7, 0.15] : undefined });
-      for (let i = 0; i < 14; i++) { const an = i * 0.449 + 0.2, r = mix(440, 240, ramp(0.6 + 0.02 * (i % 4), 0.95, a)); if (a > 0.6) P.line([[fx + r * Math.cos(an), 350 + r * Math.sin(an)], [fx + (r + 120) * Math.cos(an), 350 + (r + 120) * Math.sin(an)]], [0, 6, 0], "#ffe09a", { a1: 0.9 }); }
-      });
-    }, cam);
-    if (a > 0.6) F.sky("EMBERS", { t, a: "#ffb648", k: 0.5, blend: "add" });
-    return { sat: mix(0.45, 1.1, enter), bloom: mix(0.5, 0.9, enter), bars: 0.13, vig: mix(0.7, 0.45, enter) };
-  }],
-  // the one counter: the fist swells at the lens, four drawings of it breaking the mask, and the arm at full reach
-  [12.55, (F, t) => {
-    const a = t - 12.55, hit = 12.78, through = hit + 8 / 24;
-    if (t >= hit && t < through) {
-      const k = Math.floor((t - hit) * 12 + 1e-4);
-      F.cels((P) => impact(P, t, k));
-      return { grain: 0.05, bloom: 0, vig: 0.2 };
-    }
-    if (t >= through) {
-      // follow-through: the whole arm out, the tyrant's head and trunk thrown back off the knuckles
-      const g = outCubic((t - through) / 0.25), cam = { x: 770 + 30 * g, y: 320, zoom: 1.34 - 0.08 * g, roll: -0.08 };
-      bowl(F, t, { x: 760, y: 300, zoom: 1.7 }, { hz: 520, storm: 0.7, erupt: g, split: 120 + 140 * g });
-      F.sky("SPEED", { t, a: "#fff4d8", aa: 0.7, b: [890, 260, 0.45, 0], blend: "over" });
-      F.cels((P) => {
-        const god = { x: 1010 + 60 * g, y: 800 - 50 * g, s: 0.62 }, bent = recoil(god.x, god.y - 380, 0.3 + 0.16 * g);
-        P.with(bent, () => P.with(acting(t, god.x, god.y, 640, [[13.0, -0.03, 0, 0], [13.12, 0.1, 0.05, 0.05], [13.3, 0.15, -0.04, 0.02]], { snap: 4 }), () => { titan(P, { ...god, t: twos(t), roar: 1, pose: "flung", rim: "#fff0c4" }); cracks(P, god.x, god.y, god.s); }));
-        const hero = { x: 430 + 50 * g, y: 935, s: 0.88 }, f = acting(t, hero.x, hero.y, 880, [[13.0, -0.04, 0, 0], [13.12, 0.08, 0.05, 0.05], [13.34, 0.04, 0.015, 0.02]], { snap: 4 });
-        const sh = on(f, shoulder({ ...hero, lean: 0.16 })), face = bent(god.x - 40, god.y - 530);
-        streaks(P, [120, 640], face, 420, GOLD, 77, 16);
-        P.with(f, () => champion(P, { ...hero, t: twos(t), pose: "strike", noArm: true, expression: "shout", yaw: 0.42, wind: 4.5, lean: 0.16, count: 1 }));
-        drive(P, [sh[0] + 14, sh[1] + 16], face, 0.9);
-        star(P, 0.08 + (t - through) * 0.9, face[0] + 6, face[1] - 30, 120);
-        burst(P, t - through, face[0], face[1], 46, 820, "#fff0c4", 21);
-      }, cam);
-      return { bloom: 0.6, zoomBlur: 0.025 * Math.exp(-(t - through) * 8), zoomAt: [0.7, 0.35] };
-    }
-    const lunge = inCubic(ramp(0.08, 0.23, a)), cam = { x: 640, y: 360, zoom: 1.02 + 0.08 * lunge, roll: -0.09 };
-    bowl(F, t, { x: 640, y: 330, zoom: 1.3 }, { hz: 520, storm: 0.7 });
-    F.sky("SPEED", { t, a: "#fff4d8", aa: 0.75, b: [840, 420, 0.5, 0], blend: "over" });
-    F.cels((P) => {
-      // two drawings of wind-up, both fists low and the trunk thrown back, then the fist comes down the lens
-      if (twos(a, 12) < 0.08) {
-        const back = { x: 390, y: 900, s: 0.82, lean: -0.14 }, sh = shoulder(back);
-        return P.with(acting(t, 390, 900, 820, [[12.45, 0, 0, 0], [12.56, -0.09, 0.08, -0.04]], { snap: 5, coil: 0 }), () => {
-          champion(P, { ...back, t: twos(t), pose: "power", expression: "power", wind: 4, noArm: true });
-          throwArm(P, sh, [sh[0] - 70, sh[1] + 170], [sh[0] + 90, sh[1] + 110], 1.2, 1);
-          fist(P, { x: sh[0] + 178, y: sh[1] + 58, s: 1.2, ang: 0.98, ...HIS });
-        });
-      }
-      streaks(P, [80, 40], [700, 460], 800, GOLD, 77, 16);
-      champion(P, { x: mix(330, 190, lunge), y: mix(930, 990, lunge), s: 0.9, t: twos(t), pose: "counter", expression: "shout", yaw: 0.3, wind: 4, lean: 0.08, noArm: true });
-      // one foreshortened arm: out of his right shoulder, the elbow cocked low behind it, the forearm flaring into the lens
-      const x = mix(640, 1030, lunge), y = mix(520, 300, lunge), s = mix(1.5, 2.9, lunge);
-      const sh = shoulder({ x: mix(330, 190, lunge), y: mix(930, 990, lunge), s: 0.9, lean: 0.08 }), wr = [x - Math.sin(1.02) * 120 * s, y + Math.cos(1.02) * 120 * s];
-      throwArm(P, sh, [(sh[0] + wr[0]) / 2 - 60 * (1 - lunge), Math.max(sh[1], wr[1]) + 130], wr, s, 1.2);
-      fist(P, { x, y, s, ang: 1.02, ...HIS, glow: [1.5, 0.7, 0.12] });
-    }, cam);
-    return { bloom: 1.0, zoomBlur: 0.06 * lunge, zoomAt: [0.66, 0.55] };
-  }],
+  // the clash: one move half way round it, in the real arena
+  [10.5, clashShot],
   // the one blow: contact already made. The arm runs unbroken from his shoulder into the god, who is folded round the fist
   [COUNTER, (F, t) => {
     const age = t - COUNTER, cam = { x: 712, y: 360, zoom: mix(1.1, 1.0, outCubic(age / 0.45)), roll: -0.05 };

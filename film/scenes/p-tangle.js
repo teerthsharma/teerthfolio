@@ -1,9 +1,10 @@
 // The Tide Knotter. The tide comes in over the island and two cords take the pup up. Dusk on the sea wall: a star splits, two
 // run at each other, the cords fly, the loops link, the whole sea pulls and they cannot be parted. Then the tide goes out.
 import * as H from "../cast/tide-knotter-harbor.js";
-import { flat, linked, outline } from "../cast/tide-knotter-link.js";
+import { flat, linked } from "../cast/tide-knotter-link.js";
 import { clasp, HAIR, partner, partnerHead } from "../cast/tide-knotter-partner.js";
 import { rear, rearFist } from "../cast/tide-knotter-rear.js";
+import * as LINK from "../cast/tide-knotter-space.js";
 import * as T from "../cast/tide-knotter.js";
 import { act, burst, clamp, hash, inCubic, outBack, outCubic, ramp, shake, smooth, twos } from "../fx.js";
 import { curve, mix, mixc } from "../painter.js";
@@ -81,17 +82,6 @@ const bend = (t, keys, o = {}) => act(t, { ...BODY, keys: [[0, 0, 0, 0], ...keys
 // key poses on twos: [[time, pose]], a pose any nest of numbers; each change snaps across and overshoots a little
 const blend = (a, b, u) => (Array.isArray(a) ? a.map((v, i) => blend(v, b[i], u)) : mix(a, b, u));
 const keyed = (t, keys) => { const d = twos(t); let v = keys[0][1]; for (let i = 1; i < keys.length; i++) { const [at, pose, len = 0.2, ease = outBack] = keys[i]; if (d >= at) v = blend(v, pose, ease(ramp(at - 1 / 12, at + len, d))); } return v; };
-// a lip of foam torn into hooks along the bases, every one thrown toward angle a and curling the same way
-function claws(P, t, bases, a, s, hook = 1) {
-  const off = ([x, y], b, r) => [x + Math.cos(b) * r, y + Math.sin(b) * r], q = [];
-  bases.forEach((p, i) => {
-    const an = a + 0.14 * Math.sin(t * 9 + i * 2), l = s * (50 + 60 * hash(i + 4));
-    q.push(off(p, an - 1.5708 * hook, 12 * s), off(p, an - 0.3 * hook, l * 0.65), [...off(p, an + 0.3 * hook, l), 1], off(p, an + 0.12 * hook, l * 0.62), [...off(p, an + 0.9 * hook, l * 0.2), 1]);
-  });
-  for (let i = bases.length - 1; i >= 0; i--) q.push(off(bases[i], a + 3.1416, 26 * s));
-  if (s > 0.15) P.fill(q, { col: "#ffe4d2", ink: "#1a1020", inkW: 4, shade: "#d98ac0", shadeW: 14 * s });
-  bases.forEach((p, i) => { const [x, y] = off(p, a + 0.45 * hook, s * (92 + 40 * hash(i + 9))); P.fill(disc(x, y, 6 * s), { col: "#ffe4d2", ink: "#1a1020", inkW: 2 }); });
-}
 // a figure on the wall, running or braced
 const runner = (P, t, x, y, h, dir, who = T.figure, o = {}) => {
   P.fill(disc(x, y + 3, h * 0.17, h * 0.024), { col: "#12031f", a1: 0.6, soft: 7, wob: 0 });
@@ -113,18 +103,6 @@ function impact(P, inverse, x, y, shapes) {
 }
 const PLAIN = { vig: 0, grain: 0.02, fringe: 0, bloom: 0, sat: 1, knee: 9 };
 const solid = (fg) => ({ skin: { base: fg, dark: fg }, coat: { base: fg, dark: fg, deep: fg, lit: fg }, lining: { base: fg, dark: fg, lit: fg } });
-// a braced keeper with its own cord run taut from its closed fist to `to` (the loop's point)
-function keep(P, t, x, y, h, lean, to, { mirror = false, w = 9, keys = [], reach = [0, 0], ...o } = {}) {
-  const pal = mirror ? T.PARTNER : T.PAL, place = T.place(mirror ? 1280 - x : x, y, h), X = mirror ? 1280 - x : x, goal = mirror ? [1280 - to[0], to[1]] : to;
-  const A = bend(t, keys), [rx, ry] = reach;
-  const arms = [[[650 + rx / 2, 668 + ry / 2], [916 + rx, 640 + ry]], [[902 + rx / 2, 548 + ry / 2], [994 + rx, 598 + ry]]];
-  const draw = () => {
-    stand(P, X, y, lean, () => P.with(place, () => P.with(A, () => T.figure(P, { t: twos(t), pose: "haul", arms, expr: "grit", link: false, k: T.inkFor(h), wind: 2.2, pal, ...(mirror && { hair: HAIR, side: -1 }), ...o }))));
-    T.braid(P, [tip(place(...A(T.HOLD[0] + rx, T.HOLD[1] + ry)), X, y, lean), goal], w, pal.cord, { glow: 0.8 });
-    stand(P, X, y, lean, () => P.with(place, () => P.with(A, () => P.with((u, v) => [u + rx, v + ry], () => T.grip(T.weigh(P, T.inkFor(h)), pal.cord, pal)))));
-  };
-  if (mirror) P.with(flipX, draw); else draw();
-}
 // the shore beyond the wall
 function shore(P, t, dx = 0) {
   H.lighthouse(P, t, 150 + dx, 436, 0.85);
@@ -132,9 +110,6 @@ function shore(P, t, dx = 0) {
   H.boat(P, t, 330 + dx, 446, 0.55, 1); H.boat(P, t, 1010 + dx, 470, 0.8, 3); H.boat(P, t, 215 + dx, 492, 0.95, 5);
   H.gulls(P, t, 430 + dx, 230, 0.9);
 }
-// the loop's outline with a lead-in from off the frame: the cord that is about to close it
-const loopPath = (side, G) => [[640 + side * 1000, 820], [640 + side * 740, 520], [640 + side * 660, 190], ...outline(side, G)];
-
 // the way home: the keeper's outline (figure coordinates) and the pup's (on the plate), walked at even steps from the crown,
 // so one unbroken shape can draw itself from the one into the other
 const even = (q, n = 72) => {
@@ -381,93 +356,8 @@ const SHOTS = [
     if (t > 8.9) F.sky("SPEED", { t, a: "#ffffff", aa: 0.75 * (1 - ramp(9.05, 9.5, t)), b: [720, 330, 0.34, 0], blend: "over" });
     return { bars: 0.075, zoomBlur: 0.12 * Math.exp(-Math.max(0, t - 8.9) * 8) * (t > 8.9), zoomAt: [0.56, 0.55], bloom: 1 };
   }],
-  // both cords cross the whole frame, close their loops through one another, and lock
-  [9.55, (F, t) => {
-    const hit = 10.33, u = ramp(9.55, hit, t) ** 0.75, after = Math.max(0, t - hit), cam = { x: 640, y: 352, zoom: t < hit ? mix(1.0, 1.06, u) : 1.1 - 0.05 * outCubic(after * 4), roll: mix(0.09, -0.05, outCubic(ramp(9.55, 10.6, t))) };
-    dusk(F, t, { x: 640, y: 340, zoom: 1.3 }, { h: 600, sun: 640, star: 1, dark: 0.2 * smooth(9.55, 10.2, t), roll: cam.roll });
-    const rung = twos(after), kick = Math.exp(-rung * 3.2) * Math.sin(rung * 19);
-    const G = { l: [132 - 34 * kick, 366 + 30 * kick], r: [1150 + 34 * kick, 316 - 26 * kick], H: 172 + 34 * kick, d: 90 - 14 * kick, bite: 0.6, w: 30 };
-    if (frames(t, hit, 3)) {
-      F.cels((P) => impact(P, frames(t, hit + 2 / 24, 1), 640, 341, (fg, bg) => {
-        flat(P, { ...G, w: 34, t, hit: 0 }, fg, bg);
-        P.line([G.l, [20, 450], [-180, 620]], [30, 30], fg); P.line([G.r, [1270, 240], [1450, 60]], [30, 30], fg);
-      }), cam);
-      return { ...PLAIN, bars: 0.075 };
-    }
-    F.cels((P) => {
-      // the cords' slack, wound round the edges of the frame
-      T.braid(P, H.upTo([[-120, 120], [300, 10], [700, 60], [1100, -10], [1400, 160]], u * 1.4), 22, PINK, { glow: 0.5 });
-      T.braid(P, H.upTo([[1400, 610], [1000, 720], [560, 660], [180, 730], [-120, 560]], u * 1.4), 22, AQUA, { glow: 0.5 });
-      if (t < hit) {
-        for (const [side, col] of [[1, PINK], [-1, AQUA]]) { const q = H.upTo(loopPath(side, G), 0.48 + 0.52 * u); T.braid(P, q, mix(52, 30, u), col); spark(P, ...q[q.length - 1], mix(62, 44, u), col); }
-      } else {
-        T.braid(P, [G.l, [20, 450], [-180, 620]], 24, AQUA); T.braid(P, [G.r, [1270, 240], [1450, 60]], 24, PINK);
-        linked(P, { ...G, w: 34, t, hit: after });
-        burst(P, after, 640, 336, 46, 760, "#ffffff", 13);
-      }
-      motes(P, t * 2, 30, 90, 1.3);
-    }, cam);
-    if (t < hit) F.sky("SPEED", { t, a: "#ffd0ea", aa: 0.6 * u, b: [640, 336, 0.6, 0], blend: "over" });
-    return { flash: frames(t, hit + 3 / 24, 1) ? 0.85 : 0, flashC: [1, 0.9, 0.95], zoomBlur: 0.16 * Math.exp(-after * 9) * (t >= hit), zoomAt: [0.5, 0.53], bloom: 1.05, bars: 0.075 };
-  }],
-  // one beat of stillness: the knot hangs over the sea, the sun inside it, a keeper at each end
-  [10.65, (F, t) => {
-    const a = t - 10.65, cam = { x: 640, y: 356 - 6 * a, zoom: 1.02 + 0.025 * a };
-    dusk(F, t * 0.3, cam, { h: 505, sun: 640, star: 1 });
-    F.cels((P) => {
-      shore(P, t * 0.3, 0);
-      H.wall(P, t * 0.3, { top: 612, k: 0.8, tide: 690 });
-      const G = { l: [352, 306], r: [928, 292], H: 108, d: 56, bite: 0.55, w: 18, t: twos(t), glow: 0.7, hit: t - 10.33 };
-      linked(P, G);
-      const rest = [[10.75, -0.05, 0.05, -0.02], [11.3, 0.02, 0.01, 0]];
-      keep(P, t, 176, 616, 286, -0.17, G.l, { w: 12, expr: "calm", t: 0.02 * a, keys: rest });
-      keep(P, t, 1104, 616, 286, -0.17, G.r, { w: 12, expr: "calm", mirror: true, keys: rest, wind: 0.8 });
-      H.flood(P, t, mix(586, 572, ramp(10.65, 11.8, t)), { k: 0.7, feet: [[176, mix(586, 572, ramp(10.65, 11.8, t)), 24], [1104, mix(586, 572, ramp(10.65, 11.8, t)), 24]] });
-      motes(P, t * 0.4, 30, 120);
-    }, cam);
-    return { bloom: 0.9, bars: 0.075 * (1 - ramp(11.6, 11.8, t)) };
-  }],
-  // the sea takes hold. Over the keeper's shoulder: the knot, and past it the other one being dragged away, both cords bar-tight
-  [11.8, (F, t) => {
-    const a = t - 11.8, up = outBack(ramp(11.8, 12.5, t)), crash = 12.55, away = outCubic(a / 1.7);
-    const cam = { x: 640 + 10 * a, y: 356 - 6 * a, zoom: 1.08 - 0.05 * outCubic(a / 1.4), roll: -0.06 + 0.025 * a };
-    dusk(F, t, cam, { h: 440, sun: 700, star: 1, pull: ramp(11.8, 12.2, t), dark: 0.14, roll: cam.roll });
-    F.cels((P) => {
-      H.wave(P, t, 560 - 20 * a, 566, 0.62, 1, up * 0.85, 4); H.wave(P, t, 1400 - 70 * a, 660, 1.5, -1, up, 2);
-      H.wall(P, t, { top: 626, k: 0.85, tide: 690 - 50 * up });
-      const tug = smooth(11.8, 11.95, t), jerk = outCubic(ramp(crash, crash + 0.3, t)), px = 1040 + 84 * away + 52 * jerk, ph = 430 - 80 * away;
-      // the keeper's fist: yanked out, hauled back, yanked again, hauled with all of it
-      const hand = keyed(t, [[0, [1008, 410]], [11.88, [1110, 372]], [12.167, [920, 486], 0.17, clamp], [12.56, [1096, 396]], [12.82, [890, 500]], [13.2, [872, 512]]]);
-      const tow = hand[0] - 1008, G = { l: [550 + tow * 0.45, 372 + (hand[1] - 410) * 0.3 + 6 * Math.sin(t * 57)], r: [920 + 36 * away, 392], H: 136 - 34 * tug, d: 50, bite: 0.7 + 0.25 * tug, pull: 0.35 + 0.45 * away, w: 23, t: twos(t, 24), glow: 1.1, hit: t >= crash ? t - crash : a };
-      // the shadow of the water behind them both, until it breaks on the link and parts; ropes and partner stay lit in front
-      const over = up * (1 - smooth(crash, crash + 0.35, t));
-      if (over > 0) P.fill([[330, -200], [1500, -200], [1500, 760], [930, 760], [760, 380]], { col: "#14052e", a1: 0.34 * over, soft: 90, wob: 0 });
-      if (up > 0.3 && t < crash + 0.1) claws(P, t, [[150, -446], [268, -410], [352, -330], [390, -232]].map(([u, v]) => [1470 - 70 * a - u * 1.5, 626 + v * 1.5 * up]), 2.6, 1.2 * Math.min(1, up), -1);
-      linked(P, G);
-      keep(P, t, px, 648, ph, -0.22, G.r, { w: 14, mirror: true, rim: "#ffd27a", keys: [[11.9, 0.14, 0, 0.04], [12.2, -0.08, 0.09, -0.03], [12.58, 0.18, 0.04, 0.05], [12.95, -0.04, 0.1, -0.02]], reach: keyed(t, [[0, [0, 0]], [11.92, [90, -40]], [12.167, [-60, 40], 0.17, clamp], [12.58, [120, -50]], [12.95, [-20, 30]]]) });
-      H.flood(P, t, 604 - 34 * up, { feet: [[px, 606 - 34 * up, 44]] });
-      // the wake its boots leave as it is dragged
-      for (const d of [-8, 14, 34]) P.line([[px - 46, 630 + d * 0.5], [px - 120 - 60 * jerk, 628 + d], [px - 210 - 120 * jerk, 636 + d * 1.3]], [8, 5, 0], "#ffe4d2", { a1: tug });
-      // the keeper, near: its back to us, the cord going out from its fist
-      const x = 214 - 40 * away - 44 * jerk, h = 1040, place = T.place(x, 1130, h);
-      const A = bend(t, [[11.86, 0.09, 0, 0.03], [12.06, -0.01, 0.045, 0], [12.22, -0.09, 0.08, -0.04], [12.56, 0.08, 0.01, 0.03], [12.82, -0.12, 0.09, -0.05]], { snap: 5, body: 0.5 });
-      stand(P, x, 1130, -0.05, () => P.with(place, () => P.with(A, () => rear(P, { t: twos(t), hand, k: T.inkFor(h), wind: 1.8, nod: keyed(t, [[0, 0], [11.9, 0.12], [12.167, -0.08, 0.17, clamp], [12.58, 0.14], [12.85, -0.06]]), watch: true }))));
-      const from = tip(place(...A(hand[0] + 30, hand[1])), x, 1130, -0.05);
-      T.braid(P, [from, [(from[0] + G.l[0]) / 2, (from[1] + G.l[1]) / 2 + 11 * Math.sin(twos(t, 24) * 76)], G.l], 19, AQUA, { glow: 0.9 });
-      stand(P, x, 1130, -0.05, () => P.with(place, () => P.with(A, () => rearFist(P, { hand, k: T.inkFor(h) }))));
-      const broke = t - crash;
-      if (broke >= 0 && broke < 0.25) for (let i = 0; i < 22; i++) {
-        const an = (i / 22) * 6.2832 + 0.2 * hash(i + 2), r = 215 + 340 * broke + 60 * hash(i + 5), long = (50 + 80 * hash(i + 8)) * (1 - 2 * broke), w = 5 + 5 * hash(i + 3);
-        const at = (d) => [735 + Math.cos(an) * d * 1.25, 400 + Math.sin(an) * d * 0.85];
-        P.line([at(r), at(r + long * 0.6), at(r + long)], [0, w * 0.6, w], i % 3 ? "#ffe4d2" : "#ff9ad0");
-        P.fill(disc(...at(r + long + 24 + 30 * hash(i)), 3 + 4 * hash(i + 11)), { col: "#ffe4d2", wob: 0 });
-      }
-      H.spray(P, t - crash, 640, 660, 1.15, 40, 3); H.spray(P, t - crash, 1240, 650, 1.15, 40, 60);
-      motes(P, t * 6, 50, 150, 1.4);
-    }, cam);
-    if (a < 0.5) F.sky("SPEED", { t, a: "#ffffff", aa: 0.6 * (1 - ramp(0.1, 0.5, a)), b: [710, 380, 0.6, 0], blend: "over" });
-    return { zoomBlur: a < 1 / 12 ? 0.03 : 0, zoomAt: [0.55, 0.55], bloom: 1.05 };
-  }],
+  // both cords cross, lock and are hauled: one take through real space (cast/tide-knotter-space.js)
+  [LINK.FROM, LINK.shot],
   // the keeper, hauling with everything it has
   [13.5, (F, t) => {
     const a = t - 13.5, heave = inCubic(ramp(13.5, 14.45, t)), cam = { x: 600, y: 424 + 6 * a, zoom: 0.82 + 0.1 * a, roll: 0.1 };
@@ -610,6 +500,7 @@ const SHOTS = [
 export async function load(F) {
   F.shader("DUSK", H.DUSK);
   F.shader("TIDE", TIDE);
+  LINK.load(F);
   await F.loadPlates("p-tangle");
 }
 export function draw(F, t) {

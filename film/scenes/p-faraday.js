@@ -5,9 +5,12 @@ import { back } from "../cast/kite-back.js";
 import { side } from "../cast/kite-side.js";
 import { between, cel, flat, homing } from "../cast/kite-morph.js";
 import { CITY, RAIN, ROOFS, STREET } from "../cast/kite-air.js";
-import { antenna, blast, crossarm, facade, lamp, parapet, pole, shard, shock, tank, wetLedge, wire } from "../cast/kite-set.js";
+import { antenna, blast, crossarm, facade, lamp, parapet, pole, tank, wetLedge, wire } from "../cast/kite-set.js";
+import * as S from "../cast/kite-space.js";
+import { at, march, space, stand } from "../space.js";
 import { act, burst, clamp, hash, inCubic, outBack, outCubic, ramp, shake, smooth, twos } from "../fx.js";
 import { mix } from "../painter.js";
+import { camera } from "../film.js";
 
 export const dur = 18;
 export const fps = 24;
@@ -370,131 +373,135 @@ function bang(F, t) {
   }, cam);
   return { bloom: 0, grain: 0.05, vig: 0.2 };
 }
-// the rail swung at the lens
-function fire(F, t) {
-  if (t >= 10.57 && t < 10.66) return bang(F, t);
-  const u = ramp(10.15, 10.58, t), cam = lens(u);
-  // from under the lines: only sky, the moon behind the mane, and the wires running up out of frame
-  roofs(F, t, { x: 640, y: 190, zoom: 1.25, roll: -0.16 }, { moon: [860, 170, 150], lit: 0.14 });
-  F.cels((P) => {
-    wire(P, [-200, 330], [760, -100], 40, t, 5 * u, 9, 2);
-    wire(P, [-200, 190], [520, -100], 26, t, 4 * u, 7, 6);
-    wire(P, [900, -100], [1500, 420], 30, t, 4 * u, 8, 3);
-    crossarm(P, -40, 96, 330, 1.1, t, -0.22);
-  }, cam);
-  F.sky("SPEED", { t, a: "#ffd633", aa: 0.25 + 0.4 * u, b: [230, 520, 0.45 - 0.2 * u, 0], blend: "over" });
+// 10.15 to 13.0, one move in real space: a held breath round him, the release, the camera swung to his side while time stands
+// still, then fired with the slug down the street and into the relay, up over the whole city as it wakes, and home to him
+const RAIL_HITS = [[10.15, 6, 0.4], [10.66, 26, 0.2], [11.14, 20, 0.22], [S.HIT, 40, 0.14], [S.HIT + 0.09, 16, 0.3]];
+const BOIL = (t) => Math.floor(t * 8) % 3;
+const canyon = (F, v, t, o = {}) => {
+  const zs = S.slugZ(t), fired = t >= 10.66;
+  march(F, "CANYON", v, {
+    t,
+    // the light front rides just behind the slug: the street ahead of it is still dark
+    a: [zs, !fired ? -40 : zs - 1.5, 0.8 * smooth(11.14, 11.3, t) * (1 - smooth(11.55, 11.7, t)), -1],
+    b: [...S.slugAt(t), !fired ? 0 : mix(6, 15, smooth(11.1, 11.3, t))],
+    c: [!fired ? 0 : smooth(11.15, 11.5, t), 0, 0, 0],
+    d: [0.92 * smooth(10.66, 10.76, t) * (1 - smooth(11.07, 11.16, t)), 0, 0, 0],
+    ...o,
+  });
+};
+// who stands on the parapet: three quarter, the rail down the street, the kick travelling through him
+function warden(F, v, t) {
+  if (at(v, S.SEAL).z < (t > 11.08 ? 2.4 : 1)) return null; // the whip must not push his sprite through the lens
+  const d = twos(t), s = stand(F, v, S.SEAL, { ax: 640, foot: 700, px: 600, m: 2.2 });
+  const kick = outCubic(ramp(10.66, 10.8, d)), arm = K.blend("shoot", "kick", 0.12);
+  const o = { x: 640, y: 700, h: 600, t: d, expr: "shout", charge: 1, wind: 3, rim: "#ffd23a", mane: 1.12, pose: "aim", arm, yaw: -0.66, snout: 62, lean: -0.02 + 0.1 * kick, crouch: 22 * kick, fling: 60 + 60 * kick };
+  const tp = K.tip(arm);
+  return { s, z: s.z, tip: K.place(o, tp.x, tp.y), draw: () => F.cels((P) => { P.boil = BOIL(t); for (const [dx, dy] of [[-7, -3], [-3, -7], [7, -3]]) P.with((x, y) => [x + dx, y + dy, 1], () => flat(P, [1.7, 1.2, 0.3], 1, () => K.full(P, o))); K.full(P, o); }, s) };
+}
+// where a point of a standing drawing falls on the sheet
+const onSheet = (F, s, [x, y]) => { const c = Math.cos(s.roll) * s.zoom, n = Math.sin(s.roll) * s.zoom, dx = x - s.x, dy = y - s.y; return [640 + s.sx - F.jolt[0] + c * dx - n * dy, 360 + s.sy - F.jolt[1] + n * dx + c * dy]; };
+// the wind-up, stood on the roof: the lens creeps round and in
+function breath(F, t, v) {
+  const u = ramp(10.15, 10.58, t), w = swing(t);
+  canyon(F, v, t);
+  S.wires3(F.P, t, v); F.P.flush(F.paint, camera({ sx: F.jolt[0], sy: F.jolt[1] }));
+  const s = stand(F, v, [1.8, 15.2, 0], { ax: 640, foot: 360, px: 720, m: 2.3 });
   F.cels((P) => {
     P.boil = Math.floor(t * 12) % 3;
-    glowAt(P, 227, 520, 110 + 120 * inCubic(u), 110 + 120 * inCubic(u), 0.3 * u);
-    const w = swing(t);
+    glowAt(P, 227, 520, 110 + 140 * inCubic(u), 110 + 140 * inCubic(u), 0.35 * u);
     P.with(act(t, { x: 812, foot: 860, top: 130, snap: 4, keys: [[10, 0.04, 0.02, 0], [10.17, 0.12, 0.08, 0.03], [10.29, -0.15, -0.03, -0.04]] }), () => thrust(P, t, u, w));
-    // the smear: the fork and the elbow along the arc they have just swept
-    // the one smear drawing: back along the line of the thrust, from the two prongs
     if (t >= 10.291 && t < 10.374) { swipe(P, [760, 440], [430, 330], [104, 367], 40); swipe(P, [860, 570], [470, 600], [71, 700], 40); }
-  }, cam);
-  rain(F, t, 0.6);
-  return { bloom: 0.85 + u * 0.25, zoomBlur: t >= 10.53 ? 0.07 : 0.006 * u, zoomAt: [0.18, 0.27] };
+  }, s);
+  canyon(F, v, t, { far: s.z });
+  F.cels((P) => S.rain3(P, t, v));
+  return { bloom: 0.9 + 0.25 * u, bars: 0.11 * (1 - smooth(10.15, 10.4, t)), zoomBlur: t >= 10.53 ? 0.07 : 0.004, zoomAt: [0.2, 0.3] };
 }
-// the shot: a yellow-white line down the whole street, the ring of its own noise, every window and lamp answering
-const VP = [465, 282], EYE_H = 10;
-const proj = (x, y, z) => [VP[0] + (x * 640) / z, VP[1] + ((EYE_H - y) * 640) / z];
-function street(F, t) {
-  const a = t - 10.7, front = Math.min(240, 5 * Math.exp(2.7 * a)), d = twos(t), pull = outCubic(ramp(10.7, 12.0, t));
-  // the kick throws the rail up and him back, he catches it, blinks, then holds it on the line with a flipper on his hip
-  const rec = outCubic(ramp(10.68, 10.86, d)), settle = smooth(11.08, 11.56, d), turnBack = smooth(11.96, 12.18, d), kick = 46 * rec - 16 * settle;
-  const climb = outBack(ramp(10.68, 10.86, d)) - smooth(11.02, 11.44, d), ease = outBack(ramp(11.6, 12.04, d));
-  const arm = ease > 0 ? K.blend("shoot", "hold", ease) : K.blend("shoot", "kick", climb);
-  const who = {
-    x: 990 + kick, y: 682, h: 550, t: d, pose: "aim", arm, expr: d < 11.75 ? "shout" : "power", charge: 1 - 0.8 * smooth(11.6, 12.4, d), rim: "#ffd23a",
-    yaw: mix(-0.66, -0.34, turnBack), snout: mix(62, 30, turnBack), pitch: 0.05 * turnBack, wind: mix(3, 1.3, smooth(11.6, 12.3, d)),
-    roll: -0.13 * climb + 0.1 * Math.sin(3.1416 * ramp(11.44, 11.9, d)) - 0.05 * turnBack, mane: 1 + 0.16 * climb - 0.06 * Math.sin(3.1416 * ramp(11.3, 11.8, d)) + 0.05 * Math.sin(3.1416 * ramp(12.1, 12.6, d)),
-    lean: -0.07 + 0.19 * rec - 0.13 * settle, crouch: 30 * rec - 24 * settle, fling: 120 * Math.sin(3.1416 * ramp(10.76, 11.34, d)) - 50 * Math.sin(3.1416 * ramp(11.34, 11.84, d)) + 40 * Math.sin(3.1416 * ramp(12.0, 12.55, d)),
-    ...(d >= 11.56 && d < 11.68 && { open: 0.05 }),
-  };
-  const cam = { x: mix(720, 640, pull), y: mix(410, 360, pull), zoom: mix(1.2, 1.01, pull), roll: mix(0.075, 0.025, pull) };
-  // braced into it, thrown back by it, hauled down onto the line again
-  const stand = act(t, { x: who.x, foot: 682, top: 132, snap: 3.5, keys: [[0, -0.09, 0.06, 0], [10.75, 0.15, 0.04, 0.04], [11.17, -0.08, 0.07, -0.02], [11.55, 0.03, 0, 0.02], [12.05, -0.05, 0.04, -0.02], [12.45, 0.02, 0, 0]] });
-  const tp = K.tip(arm), M = stand(...K.place(who, tp.x, tp.y)), dx = VP[0] - M[0], dy = VP[1] - M[1], L = Math.hypot(dx, dy), U = [dx / L, dy / L];
-  // the ring of the bang on the line; it also bends the street behind it
-  const rings = [0.3].map((s, i) => {
-    const age = a - i * 0.07;
-    if (age < 0 || age > 0.95) return null;
-    return { x: mix(M[0], VP[0], s), y: mix(M[1], VP[1], s), R: (60 + 250 * outCubic(age * 1.3)) * (1 - 0.74 * s) * (i ? 0.72 : 1.1), w: (50 - 17 * i) * (1 - 0.45 * age), fade: 1 - smooth(0.35, 0.95, age) };
+// the slug goes into the ring, two drawings: the relay in ink on white, then white on ink
+function couple(F, first) {
+  const paper = first ? "#fffbe0" : "#070a1c", ink = first ? "#070a1c" : "#fffbe0";
+  F.cels((P) => {
+    ground(P, paper, ink, 640, 330, first ? 340 : 400, 54, first ? 2 : 7);
+    const L = (a, b, w) => P.line([a, b], [w, w], ink, { wob: 0 });
+    for (const s of [-1, 1]) L([640 + s * 250, 760], [640 + s * 30, 20], 30);
+    for (let i = 0; i < 6; i++) { const y0 = 760 - i * 124, y1 = y0 - 124, w = (y) => 30 + (220 * (y - 20)) / 740; for (const s of [-1, 1]) L([640 - s * w(y0), y0], [640 + s * w(y1), y1], 11); L([640 - w(y1), y1], [640 + w(y1), y1], 10); }
+    for (const [y, w] of [[92, 270], [176, 340]]) { L([640 - w, y], [640 + w, y], 20); for (const s of [-1, 1]) L([640 + s * (w - 30), y], [640 + s * (w - 30), y + 70], 16); }
+    for (const [r, w] of [[186, 44], [96, 20]]) ring(P, 640, 330, r, r, w, ink);
+    for (const [a, b] of [[[440, 330], [840, 330]], [[640, 130], [640, 530]]]) L(a, b, 14);
+    const star = (k) => Array.from({ length: 24 }, (_, i) => { const a = (i / 24) * 6.283 + 0.1, r = k * (i % 2 ? 36 : 110 + 100 * hash(i + (first ? 0 : 5))); return [640 + r * Math.cos(a), 330 + r * Math.sin(a), 1]; });
+    P.fill(star(1.15), { col: ink, wob: 0 });
+    P.fill(star(0.8), { col: paper, wob: 0 });
   });
-  const r0 = rings[0];
-  F.sky("STREET", { t, k: front, b: [...VP, EYE_H, 0], a: r0 ? [r0.x, r0.y, r0.R] : [0, 0, 0], aa: r0 ? r0.fade : 0, ...cam });
-  // the rush of the release is on the street only: he stays a clean drawing
-  if (a < 0.42) F.sky("SPEED", { t, a: "#fff0a0", aa: 0.6 * (1 - a / 0.42), b: [...VP, 0.4, 0], blend: "over" });
+  return { bloom: 0, grain: 0.05, vig: 0.2 };
+}
+// the whole city waking under the pillar, and the lens coming home to him on his roof
+function skyline(F, t) {
+  const v = S.craneView(t), age = t - S.HIT, base = at(v, [0, 22, 113.5]), d = twos(t);
+  F.jolt = shake(t, RAIL_HITS);
+  F.sky("METRO", { t, a: v.eye, aa: v.fov, b: [...v.to, v.roll], k: S.waveR(t) });
+  F.cels((P) => { if (base.z > 1) { S.relay3(P, v); S.halo3(P, t, v); S.sparks3(P, t, v); } });
+  F.sky("RAIN", { t, k: 0.45, aa: 0, blend: "over" });
   F.cels((P) => {
-    for (let z = 66; z >= 14; z -= 7) for (const s of [-1, 1]) {
-      const [x, y] = proj(s * 6.3, 0, z + (s > 0 ? 3.5 : 0));
-      lamp(P, x, y, (6.4 * 640) / z, -s, smooth(z, z + 5, front - 3));
-    }
-    wire(P, [-200, 40], [1480, 130], 90, t, 5 * Math.exp(-a), 4, 1);
-    wire(P, [-200, 110], [1480, 60], 100, t, 6 * Math.exp(-a), 3, 5);
-  }, cam);
+    // the line comes back through the city behind him, right to left: the cut lands on it
+    const u = ramp(12.875, 12.99, t);
+    if (u <= 0) return;
+    const head = mix(1420, -120, u), line = [[1500, 396], [mix(1500, head, 0.5), 390], [head, 382]];
+    P.line(line, [150, 130, 40], [1.3, 0.9, 0.05], { add: 1, soft: 46, a1: 0.4, wob: 0 });
+    P.line(line, [56, 50, 30], YELLOW, { wob: 3 });
+    P.line(line, [28, 24, 14], HOT, { wob: 0 });
+    flare(P, head, 382, 190, 10);
+  });
+  // he is where he was: side on to the city on his own parapet, the rail smoking, lit by what he did
+  if (at(v, S.SEAL).z > 1) {
+    const s = stand(F, v, S.SEAL, { ax: 896, foot: 656, px: 545, m: 2.2 }), o = { t: d + 4, spin: 0, glance: smooth(12.82, 12.95, d) };
+    F.cels((P) => { P.boil = BOIL(t); for (const [dx, dy] of [[-9, -3], [-5, -8], [3, -9]]) P.with((x, y) => [x + dx, y + dy, 1], () => flat(P, [2.4, 1.7, 0.35], 1, () => side(P, o))); side(P, o); }, s);
+  }
+  F.cels((P) => { if (t > 12.5) S.drift3(P, t, v); });
+  return {
+    flash: 0.3 * (1 - smooth(0.085, 0.14, age)), flashC: [1, 0.82, 0.32], bloom: 0.8, knee: 0.95, vig: 0.4, sat: 1.1,
+    zoomBlur: 0.06 * Math.exp(-(age - 0.09) * 16) + 0.045 * smooth(12.48, 12.55, t) * (1 - smooth(12.6, 12.68, t)), zoomAt: t > 12.5 ? [0.73, 0.4] : [clamp(base.x / 1280), clamp(1 - base.y / 720)],
+  };
+}
+function railgun(F, t) {
+  if (t >= 10.57 && t < 10.66) return bang(F, t);
+  const hit = t - S.HIT;
+  F.jolt = shake(t, RAIL_HITS);
+  if (hit >= 0) return hit < 0.085 ? couple(F, hit < 0.043) : skyline(F, t);
+  const v = S.view(t);
+  if (t < 10.6) return breath(F, t, v);
+  const slugP = S.slugAt(t), sp = at(v, slugP);
+  const inSheet = (p) => [clamp(p.x / 1280), clamp(1 - p.y / 720)];
+  canyon(F, v, t);
+  F.cels((P) => { S.lamps3(P, v, S.slugZ(t) - 4); S.wires3(P, t, v); });
+  const who = t < 11.24 ? warden(F, v, t) : null;
+  const loose = smooth(11.08, 11.14, t), slugO = { size: mix(0.34, 1.15, loose), cone: mix(0.3, 1, loose), glare: mix(0.4, 1.15, loose) };
+  const beyond = who && sp.z > who.z + 0.6;
+  // the bang hanging in the air while time stands: three rings off the rail, and the slug inside them
+  const bangAir = (P) => {
+    if (t >= 11.16) return;
+    const age = t - 10.66;
+    [[0.7, 0.24, 0.045], [1.9, 0.5, 0.06], [3.4, 0.82, 0.055]].forEach(([z, r, w], i) => S.ring3(P, v, S.path(S.MUZZLE[2] + z), r + 0.28 * outCubic(age * 3 - i * 0.2) + 0.2 * age, w, (1 - smooth(11.06, 11.15, t)) * outCubic(age * 14 - i), i * 7));
+  };
+  const flight = (P) => { S.beam3(P, t, v); bangAir(P); S.glass3(P, t, v); S.slug3(P, t, v, slugO); };
+  if (beyond) F.cels(flight);
+  if (who) who.draw();
   F.cels((P) => {
-    const thin = 1 - 0.55 * smooth(11.3, 12.6, t), beat = 1 + 0.14 * hash(Math.floor(t * 24)), w = thin * beat;
-    const line = [M, [mix(M[0], VP[0], 0.45), mix(M[1], VP[1], 0.45)], [mix(M[0], VP[0], 0.78), mix(M[1], VP[1], 0.78)], VP];
-    P.line(line, [230 * w, 130 * w, 52 * w, 10], [1.3, 0.9, 0.05], { add: 1, soft: 60 * w, a1: 0.55, wob: 0 });
-    P.line(line, [88 * w, 50 * w, 21 * w, 4], YELLOW, { wob: 2 });
-    P.line(line, [48 * w, 27 * w, 11 * w, 3], HOT, { wob: 0 });
-    for (let i = 0; i < 3; i++) zap(P, M, [VP[0] + 6 * i, VP[1] + 4], t, i + 90, 3.2 * w, 0.07);
-    flare(P, VP[0], VP[1], 190 * thin, 9);
-    if (r0) shock(P, r0.x, r0.y, U, r0.R, r0.w, 0.42, r0.fade, t);
-    // the slug itself, a black dart riding the head of the line for its first frames
-    const s = ramp(10.66, 10.93, t);
-    if (s > 0 && s < 1) {
-      const q = 0.12 + 0.8 * s, x = mix(M[0], VP[0], q), y = mix(M[1], VP[1], q), k = 1.7 * (1 - 0.72 * q);
-      disc(P, x, y, 52 * k, 46 * k, [2.6, 2.2, 0.9], { add: 0.6, soft: 24 * k });
-      for (const o of [-22, 22]) P.line([[x - U[1] * o * k, y + U[0] * o * k], [x - U[0] * 150 * k - U[1] * o * 1.8 * k, y - U[1] * 150 * k + U[0] * o * 1.8 * k]], [7 * k, 0], INK, { wob: 0 });
-      K.slug(P, x, y, Math.atan2(U[0], -U[1]), k);
+    if (!beyond) flight(P);
+    // the arcs still climbing off the rail he holds, out to the slug
+    if (who && t < 11.12 && sp.z > 0.5) {
+      const m = onSheet(F, who.s, who.tip);
+      glowAt(P, m[0], m[1], 70, 56, 0.45, [1.8, 1.4, 0.3]);
+      for (let i = 0; i < 5; i++) { const a = hash(i + Math.floor(t * 12)) * 6.283, r = 50 + 80 * hash(i + 5); zap(P, m, [m[0] + Math.cos(a) * r, m[1] + Math.sin(a) * r * 0.75], t, i + 160, 2, 0.28); }
+      if (!beyond && t < 11.05) zap(P, m, [sp.x, sp.y], t, 171, 3.4, 0.09);
     }
-    // windows burst out of both walls as the current passes them
-    for (let i = 0; i < 22; i++) {
-      const s = i % 2 ? 1 : -1, z = 13 + i * 2.6, when = Math.log((z + 2) / 5) / 2.7, [x, y] = proj(s * 8.3, 2 + 9 * hash(i + 2), z), k = 27 / z;
-      const age = a - when;
-      if (age < 0 || age > 0.8) continue;
-      glowAt(P, x, y, 90 * k, 70 * k, 1 - age * 5);
-      for (let j = 0; j < 7; j++) { const e = outCubic(age * 1.6), X = x - s * (30 + 190 * hash(i * 9 + j)) * e * k, Y = y + (hash(i * 5 + j) - 0.6) * 170 * e * k + 300 * age * age * k, r = (4 + 26 * hash(i + j) ** 2) * k * (1 - age), th = age * 11 * (hash(j + i) - 0.3) + j; if (r > 1) shard(P, X, Y, r, th, i * 9 + j); }
-    }
-  }, cam);
-  F.cels((P) => {
-    // his own roof, near: a parapet running back toward the far end of the street, its coping stones under the boots
-    const top = [[722, 632, 1], [1540, 606, 1], [1640, 704, 1], [836, 718, 1]];
-    tank(P, 1200, 640, 0.8);
-    P.fill([[722, 632, 1], [836, 718, 1], [836, 940, 1], [690, 940, 1]], { col: "#070b20", ink: INK, inkW: 5, wob: 0 });
-    for (let j = 0; j < 4; j++) for (const x of [722, 766]) P.fill([[x, 690 + j * 46 + (x - 722) * 0.6, 1], [x + 24, 706 + j * 46 + (x - 722) * 0.6, 1], [x + 24, 728 + j * 46 + (x - 722) * 0.6, 1], [x, 712 + j * 46 + (x - 722) * 0.6, 1]], { col: hash(j * 3 + x) > 0.5 ? "#e8a526" : "#1d2b58", wob: 0 });
-    P.fill([[718, 612, 1], [1640, 576, 1], [1640, 612, 1], [722, 640, 1]], { col: "#202c60", ink: INK, inkW: 5, tex: 0.6, wob: 0 });
-    P.line([[718, 612], [1640, 576]], [4, 4], "#6f95cf");
-    P.fill([[836, 718, 1], [1640, 704, 1], [1640, 900, 1], [836, 900, 1]], { col: "#111a40", col2: "#070a1c", grad: [0, 716, 0, 800], ink: INK, inkW: 5, tex: 0.6, wob: 0 });
-    P.fill(top, { col: "#3a5090", col2: "#1a2554", grad: [900, 620, 1100, 716], hard: 0.4, ink: INK, inkW: 5, tex: 0.6, wob: 0 });
-    for (const x of [930, 1100, 1290, 1480]) P.line([[x, 718], [x + (VP[0] - x) * 0.21, 718 + (VP[1] - 718) * 0.21]], [6, 3], INK, { clip: top });
-    // the wet stone gives the coat and the shot back
-    for (const [x, w, len] of [[857, 26, 34], [925, 8, 20], [995, 40, 30], [1070, 10, 24], [1129, 24, 34], [1200, 7, 22]]) P.line([[x + kick, 686], [x + kick - 5, 690 + len * 0.5], [x + kick + 2, 690 + len]], [w, w * 0.6, 0], "#ffd23a", { clip: top, a1: 0.6 });
-    for (const [x, y, w] of [[790, 668, 90], [866, 648, 130], [1330, 640, 110], [1420, 678, 90]]) P.line([[x, y], [x + w * 0.5, y - 3], [x + w, y - 2]], [0, 5, 0], "#fff0a0", { clip: top, a1: 0.8 });
-    // the coping: a stone lip with joints, its face lit from the shot
-    const lip = [[706, 628, 1], [836, 714, 1], [1640, 699, 1], [1640, 734, 1], [830, 752, 1], [700, 660, 1]];
-    P.fill(lip, { col: "#2c3d78", col2: "#141c48", grad: [800, 700, 900, 750], hard: 0.6, ink: INK, inkW: 5, tex: 0.6, wob: 0 });
-    for (const x of [836, 980, 1130, 1290, 1460]) P.line([[x, 714 - (x - 836) * 0.019], [x - 6, 752 - (x - 836) * 0.022]], [5, 5], INK, { wob: 0 });
-    for (const x of [900, 1060, 1220, 1390]) P.line([[x, 738], [x - 3, 764 + 26 * hash(x)]], [6, 0], "#ffd23a", { a1: 0.45 });
-    P.line([[722, 632], [1540, 606]], [6, 6], "#ffe27a");
-    P.line([[706, 628], [836, 714], [1640, 699]], [9, 11, 9], "#ffe27a");
-    for (const x of [857, 1129]) disc(P, x + kick, 684, 84, 14, "#02040e", { a1: 0.85, soft: 7 });
-    P.boil = Math.floor(t * 8) % 3;
-    glowAt(P, M[0], M[1], 70, 56, 0.8 * (1 - 0.6 * smooth(11.6, 12.5, t)));
-    disc(P, 1005 + kick, 482, 170, 250, "#060a1e", { a1: 0.72, soft: 90 });
-    // grit off the coping as the boots skid back
-    for (let i = 0; i < 14; i++) { const q = ramp(10.7 + 0.01 * i, 11.3 + 0.02 * i, t); if (q > 0 && q < 1) disc(P, 840 + (i % 2) * 275 - 60 * q * hash(i), 684 - 70 * hash(i + 3) * Math.sin(3.1416 * q), 4 * (1 - q) + 1, 3 * (1 - q) + 1, "#cfe2ff"); }
-    P.with(stand, () => K.full(P, who));
-    // the rail going up with the kick
-    if (d >= 10.75 && d < 10.84) swipe(P, K.place(who, -40, 420), K.place(who, -60, 140), K.place(who, 150, 50), 16);
-    disc(P, M[0] - 8, M[1], 22, 18, HOT, { soft: 6 });
-    burst(P, a, M[0], M[1], 30, 420, "#ffe27a", 2);
-  }, cam);
-  rain(F, t, 0.55, cam);
-  // one white-yellow frame for the crack of it
-  return { flash: t < 10.69 ? 0.94 : 0, flashC: [1, 0.96, 0.72], bloom: 1.05 };
+    S.rain3(P, t, v, 420);
+  });
+  if (t > 11.1 && t < 11.62) F.sky("SPEED", { t, a: "#fff0a0", aa: t < 11.22 ? 0.4 : 0.18, b: [sp.x, sp.y, 0.68, 0], blend: "over" });
+  const chase = smooth(11.12, 11.24, t) * (1 - smooth(11.55, 11.68, t));
+  return {
+    flash: t < 10.69 ? 0.66 : 0, flashC: [1, 0.96, 0.72], bloom: 1.0, knee: 0.72 + 0.1 * chase,
+    zoomBlur: 0.05 * smooth(11.08, 11.14, t) * (1 - smooth(11.16, 11.26, t)) + 0.014 * chase, zoomAt: inSheet(sp),
+    fringe: 0.012 + 0.012 * chase,
+  };
 }
 // close on a tower face: the line goes by and every pane goes out into the night
 function windows(F, t) {
@@ -628,10 +635,12 @@ function home(F, t) {
   return { flash: a < 0.08 ? 0.85 : 0, flashC: [1, 0.95, 0.7], bloom: 0.45 * q, vig: 0, grain: 0.02 * q, fringe: 0, sat: 1, knee: 1.05 };
 }
 
-const SHOTS = [[0, island], [1.1, turnShot], [2.5, reveal], [4.3, eyes], [5.35, hands], [6.8, fields], [9.2, hold], [10.15, fire], [10.65, street], [12.7, windows], [13.85, city], [15.1, after], [15.95, home]];
+const SHOTS = [[0, island], [1.1, turnShot], [2.5, reveal], [4.3, eyes], [5.35, hands], [6.8, fields], [9.2, hold], [10.15, railgun], [13.0, windows], [13.85, city], [15.1, after], [15.95, home]];
 
 export async function load(F) {
   for (const [name, body] of Object.entries({ ROOFS, STREET, CITY, RAIN })) F.shader(name, body);
+  space(F, "CANYON", S.CANYON);
+  F.shader("METRO", S.METRO);
   await F.loadPlates("p-faraday");
 }
 export function draw(F, t) {

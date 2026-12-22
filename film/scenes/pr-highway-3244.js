@@ -2,10 +2,12 @@
 // plain with an army to the horizon. 65 shields are compared one by one; one cut, and the answer was already standing.
 import { cutArm, shoulder } from "../cast/orsk-arm.js";
 import { banner, bank, burned, host, runner } from "../cast/orsk-host.js";
-import { FUR, POSES, bust, cloak, figure, hand, legs, sword, swordArm, torso } from "../cast/orsk-body.js";
+import { FUR, POSES, bust, cloak, figure, hand, legs, sword, swordArm, swordOutline, torso } from "../cast/orsk-body.js";
 import { BIG, BRONZE, CRIMSON, CX, HORNS, INK, MANE, RIM, maneBack, big, bigCam, wide } from "../cast/orsk.js";
 import { act, burst, hash, inCubic, outBack, outCubic, ramp, shake, smooth, twos } from "../fx.js";
 import { curve, mix, mixc, rgb } from "../painter.js";
+import { DZ, GY, HOST, SHIELD_Y, Z0, crane, fileX } from "../cast/orsk-space.js";
+import { at, march, space, stand } from "../space.js";
 
 export const dur = 17.5;
 export const fps = 24;
@@ -149,6 +151,7 @@ function pose(a, b, k) {
   POSES.film = { l: A.l.map((p, i) => lerpPt(p, B.l[i], k)), r: A.r.map((p, i) => lerpPt(p, B.r[i], k)), blade: mix(A.blade, B.blade, k), k: mix(A.k, B.k, k) };
   return "film";
 }
+POSES.word = { l: [[388, 488], [236, 556], [150, 474]], r: [[900, 488], [1112, 508], [1306, 520]], blade: 1.38, k: 1.15 }; // the word: both arms flung wide
 POSES.drawn = { l: [[388, 488], [280, 590], [350, 660]], r: [[900, 488], [650, 850], [430, 535]], blade: 1.45, k: 1 };
 POSES.salute = { l: [[388, 488], [262, 590], [350, 668]], r: [[898, 480], [1150, 400], [1230, 170]], blade: 0.32, k: 1.1 };
 POSES.lift = { l: [[388, 488], [268, 560], [330, 610]], r: [[900, 488], [1100, 520], [1030, 400]], blade: -0.15, k: 0.95 };
@@ -166,7 +169,6 @@ function armAt(keys, t) {
   const [a, b] = [keys[i], keys[i + 1]], k = smooth(a[0], b[0], t), v = a.map((q, j) => mix(q, b[j], k));
   return { E: [v[1], v[2]], H: [v[3], v[4]], blade: v[5] };
 }
-const WEIGH = [[6.9, 806, 654, 756, 490, -0.6], [7.2, 812, 650, 768, 470, -0.45], [7.55, 790, 640, 640, 510, -1.15], [8.2, 794, 648, 660, 570, -1.42], [8.55, 800, 654, 700, 588, -1.55], [9.0, 860, 650, 850, 520, -0.45]];
 const FOLLOW = [[10.08, 770, 590, 590, 462, -1.5], [10.17, 770, 590, 584, 470, -1.56], [10.25, 798, 634, 616, 526, -1.68], [10.42, 800, 636, 622, 534, -1.74], [10.75, 794, 636, 650, 506, -1.3], [11.2, 800, 636, 668, 478, -0.9]];
 
 // scraps of crimson and gold leaf on the wind
@@ -275,17 +277,58 @@ function column(P, t, now) {
     if (age < 0.2) P.line([[x - r * 0.74, y + CHORD * r], [x + r * 0.74, y + CHORD * r]], [0, 10 * k * (1 - age * 5), 0], [2.6, 2.1, 1.2], { wob: 0 });
   }
 }
-// the comparisons: a spark hops down the column and throws a thread back to every shield it was weighed against
-function threads(P, t, now) {
+// ---- the crane over the host: out of his face, down under him, then up until the whole plain is his emblem; on the hit
+// every rank raises its shields, outward from him
+const HIT = 9 - 1 / 24, TALL = 4.2;
+const star = (P, X, Y, R, col) => P.fill([[X - R, Y, 1], [X - R * 0.12, Y - R * 0.12, 1], [X, Y - R, 1], [X + R * 0.12, Y - R * 0.12, 1], [X + R, Y, 1], [X + R * 0.12, Y + R * 0.12, 1], [X, Y + R, 1], [X - R * 0.12, Y + R * 0.12, 1]], { col, wob: 0 });
+// the comparisons: the shields light one after another into the sun, a pillar of light standing on each as it is weighed
+function weighed(P, v, now) {
   const head = Math.floor(now);
-  if (head < 1) return;
-  const top = (i) => { const [x, y, r] = spot(i); return [x, y - r * 1.02]; };
-  const arc = (a, b, w, al) => { const A = top(a), B = top(b), lift = Math.hypot(A[0] - B[0], A[1] - B[1]) * 0.42; P.line([A, [(A[0] + B[0]) / 2, Math.min(A[1], B[1]) - lift], B], [0.6, w, 0.6], [2.2, 1.5, 0.55], { a1: al, wob: 0 }); };
-  for (let i = Math.max(0, head - 30); i < head; i++) { const r = 1 - (head - i) / 31; arc(i, head, 2 + 17 * r ** 3, 0.5 + 0.45 * r); }
-  for (let h = 3; h < head - 1; h += 4) for (let i = 0; i < h; i += 3) arc(i, h, 2.2, 0.4);
-  const [x, y] = top(head), r = spot(head)[2];
-  const R = 12 + r * 0.55 * (1 - (now - head));
-  P.fill([[x - R * 2.4, y, 1], [x - R * 0.3, y - R * 0.3, 1], [x, y - R * 2.4, 1], [x + R * 0.3, y - R * 0.3, 1], [x + R * 2.4, y, 1], [x + R * 0.3, y + R * 0.3, 1], [x, y + R * 2.4, 1], [x - R * 0.3, y + R * 0.3, 1]], { col: [2.6, 2.2, 1.3], wob: 0 });
+  if (head < 1 || head >= N - 1) return;
+  for (let i = Math.max(0, head - 7); i <= head; i++) {
+    const age = (now - i) / 8, z = Z0 + DZ * i, q = at(v, [fileX(z), SHIELD_Y, z]), up = at(v, [fileX(z), SHIELD_Y + 1.2 + 4.5 * (1 - age) ** 2, z]);
+    if (q.z < 1) continue;
+    const w = Math.max(3, q.k * 0.9) * (1 - age), pts = [[q.x, q.y], [up.x, up.y]];
+    P.line(pts, [w * 0.7, 0], [2.0, 1.4, 0.55], { add: 1, soft: w * 0.4 + 2, a1: 0.55 * (1 - age), wob: 0 });
+    star(P, q.x, q.y, (5 + q.k * 1.25) * (1 - age), [2.4, 1.9, 0.9]);
+  }
+  const z = Z0 + DZ * head, q = at(v, [fileX(z), SHIELD_Y, z]);
+  if (q.z > 1) star(P, q.x, q.y, 18 + q.k * 1.4 * (1 - (now - head)), [2.6, 2.2, 1.3]);
+}
+// the king in it: the sword comes up as the spark runs, goes back while everything waits, and comes down to give the word
+function lord(P, t) {
+  const d = t >= HIT - 1e-6 ? twos(t, 24) : twos(t), after = t - HIT;
+  const draw = outBack(ramp(6.42, 6.8, d)), high = outBack(ramp(7.12, 7.5, d)), coil = smooth(8.5, 8.85, d), down = outBack(ramp(HIT, HIT + 0.17, d)), home = smooth(9.25, 9.46, d);
+  const held = after >= -1e-6 ? (home > 0 ? pose("word", "drawn", home) : pose("salute", "word", down)) : coil > 0 ? pose("raise", "salute", coil) : high > 0 ? pose("rally", "raise", high) : pose("rest", "rally", draw);
+  const body = act(t, { x: 640, foot: 910, top: 90, snap: 3.5, keys: [[0, 0, 0, 0], [6.3, 0, 0.05, 0], [6.46, -0.04, -0.02, -0.02], [7.15, 0.05, 0.05, 0.03], [7.42, -0.03, -0.02, -0.01], [8.5, 0.06, 0.07, -0.04], [HIT, -0.11, 0.05, 0.06], [9.2, -0.02, 0, 0]] });
+  P.with(body, () => {
+    if (after >= -1e-6 && after < 4 / 24) crescent(P, [900, 500], 640, -2.1, 0.12, 210); // the blade's way down and out
+    figure(P, { t: d, pose: held, x: 640, y: 910, k: 1, rim: "#ffdc92", open: t < 6.08 - 1e-6 ? 0.1 : undefined, expression: d < 6.08 - 1e-6 ? "calm" : after >= 0 && d < 9.2 ? "shout" : "power", jaw: 0.6, wind: after >= 0 ? mix(5, 1.6, home) : 1.6 + 1.2 * high, glow: 1 + 1.6 * Math.exp(-Math.max(0, t - 6.1) * 4) + 0.8 * high, pitch: after >= 0 ? -0.08 : mix(0.02, -0.07, high), yaw: -0.08 });
+    const E = 210 * Math.sin(Math.PI * ramp(6.07, 6.36, t)); // the eyes catch light as they open
+    if (E > 3) star(P, 724, 150, E, [3, 2.6, 1.4]);
+    const R = 190 * Math.sin(Math.PI * ramp(8.62, 8.958, t)); // the sun finds the edge while everything waits
+    if (R > 3) { const p = POSES[held], tip = swordOutline(p.r[2], p.blade, p.k).f(430, 66); star(P, tip[0], tip[1], R, [3, 2.8, 2.2]); }
+  });
+}
+// two drawings on the hit: his black shape before the red sun, then the same in negative, only the eyes alight
+function struck(F, n) {
+  const [paper, ink] = n === 1 ? ["#fff3d8", "#14030c"] : ["#14030c", "#fff3d8"], cam = { x: 640, y: 360, zoom: n === 1 ? 1 : 1.08, roll: -0.07 };
+  const X = 560, Y = 668, K = 0.5, on = (x, y) => [X + (x - 640) * K, Y + (y - 910) * K, K];
+  F.cels((P) => {
+    P.fill(rect(-200, -200, 1500, 900), { col: paper });
+    for (let i = 0; i < 36; i++) {
+      const an = (i / 36) * 6.283 + 0.09 * hash(i), w = 0.012 + 0.04 * hash(i + 9), R = 370 + 150 * hash(i + 3);
+      const to = (a, r) => [X + r * Math.cos(a), 320 + r * Math.sin(a), 1];
+      P.fill([to(an, R), to(an - w, 1300), to(an + w, 1300)], { col: ink, wob: 0 });
+    }
+    P.fill(oval(X, 320, 270, 270, 48), { col: "#e0180c", wob: 0 });
+    P.with(on, () => crescent(P, [890, 500], 800, 0.5, -1.9, 250));
+  }, cam);
+  F.cels((P) => flat(P, ink, () => figure(P, { t: HIT, pose: "raise", expression: "shout", jaw: 0.8, x: X, y: Y, k: K, wind: 3 })), cam);
+  F.cels((P) => P.with(on, () => {
+    for (const m of [(x) => x, (x) => 1280 - x]) P.fill([[m(520), 126, 1], [m(566), 138], [m(602), 170, 1], [m(562), 176], [m(532), 160]], { col: [2.8, 2.0, 0.5], ink: "#7a1a06", inkW: 4, wob: 0 });
+  }), cam);
+  return { bloom: 0.2, grain: 0.04, vig: 0.15, bars: 0.07 };
 }
 
 // everything `draw` queues, recast in three tones of gold; the ink turns a deep red-brown
@@ -483,24 +526,50 @@ const SHOTS = [
     F.cels((P) => motes(P, t, 36, 33, 700));
     return { ...LOOK, bars: 0.05, flash: t < 5.14 ? 0.5 : 0, flashC: [1, 0.93, 0.76] };
   }],
-  // the column of 65, weighed one against every one before it
-  [6.9, (F, t) => {
-    const now = (N - 1) * ramp(7.05, 8.9, t) ** 2.2, u = ramp(6.9, 9.0, t), cam = { x: mix(560, 690, smooth(0, 1, u)), y: mix(390, 350, u), zoom: mix(1.18, 1.0, outCubic(u)), roll: -0.025 };
-    sky(F, t, VP[1], cam, { sun: VP[0], r: 82, lift: 34 });
+  // the crane: out of his face, under him, up until the plain is his emblem; the 65 are weighed on the way
+  [6.0, (F, t) => {
+    const a = t - HIT, age = Math.max(0, a - 1 / 24), impact = a >= -2e-3 && a < 2 / 24 - 2e-3 ? (a < 1 / 24 - 2e-3 ? 1 : 2) : 0;
+    F.jolt = shake(t, [[HIT + 2 / 24, 30, 0.14]]);
+    if (impact) return struck(F, impact);
+    const v = crane(t, HIT), wave = a < 2 / 24 - 2e-3 ? 0 : 5 + 100 * age + 480 * age * age, now = (N - 1) * ramp(7.15, 8.8, t) ** 1.7;
+    const word = a < 0 ? 0 : outCubic(ramp(0.04, 0.3, a)); // the sun answers him
+    const set = { t, a: [0, now, wave, age], c: [mix(0.36, 0.098, smooth(6.2, 7.4, t)) + 0.035 * word + 0.15 * smooth(8.15, 8.8, t) * (a < 0), 10, word, 0], ink: 1.8 };
+    march(F, "ORSK_HOST", v, set);
+    // he grows as the lens climbs, so the field never swallows him
+    const hero = mix(a < 0 ? mix(mix(1, 1.5, smooth(7.2, 8.0, t)), 1, smooth(8.12, 8.74, t)) : 2.25, 1, smooth(9.28, 9.46, t));
+    const s = stand(F, v, [0, 0, 0], { ax: 640, foot: 910, px: 900, m: TALL * hero });
+    const pitch = Math.atan2(v.eye[1] - 2, Math.hypot(v.eye[0], v.eye[2])), squash = mix(1, Math.cos(pitch), 0.5);
+    const feet = at(v, [0, 0, 0]), mid = at(v, [0, 2.3 * hero, 0]);
     F.cels((P) => {
-      host(P, t, { hz: VP[1], floor: 62, unit: 0.07, near: 1.3, mist: 0.78 });
-      column(P, t, now);
-    }, cam);
-    F.cels((P) => threads(P, t, now), cam);
-    F.cels((P) => {
-      const d = twos(t);
-      P.with(act(t, { x: 1090, foot: 820, top: 220, snap: 3.5, keys: [[0, 0, 0, 0], [7.5, -0.06, 0.04, 0], [8.0, -0.03, 0.02, 0], [8.6, 0.07, 0.05, 0.02]] }), () => shoulder(P, d, { turn: smooth(7.1, 7.6, d), arm: armAt(WEIGH, d), nod: 16 * smooth(7.5, 7.9, d) - 10 * smooth(8.5, 8.8, d) }));
-      motes(P, t, 22, 41, 500);
+      weighed(P, v, now);
+      const g = smooth(6.6, 7.8, t) * (1 - smooth(8.2, 8.55, t)), r = mid.k * hero;
+      if (g > 0 && a < 0) P.fill(oval(mid.x, mid.y, r * 1.8, r * 2.3, 24), { col: [1.7, 0.95, 0.3], add: 1, soft: r * 1.4, a1: 0.5 * g, wob: 0 });
+      if (a >= 0 && a < 0.42) { // and a column of light goes up from his rock
+        const f = 1 - smooth(0.12, 0.42, a), W = feet.k * hero * 2.9 * (0.35 + 0.65 * f), line = [[feet.x, mid.y], [feet.x, -80]];
+        P.line(line, [W * 1.5, W], [1.8, 0.9, 0.25], { add: 1, soft: W * 0.45, a1: 0.8 * f, wob: 0 });
+        P.line(line, [W * 0.7, W * 0.4], [2.5, 1.9, 0.8], { soft: W * 0.12, a1: f, wob: 0 });
+        P.line(line, [W * 0.28, W * 0.1], [3, 2.8, 2.2], { a1: f, wob: 0 });
+      }
+      P.fill(oval(feet.x, feet.y + 2, feet.k * hero * 1.5, feet.k * hero * 0.24, 20), { col: "#12030c", a1: 0.75, soft: feet.k * 0.2, wob: 0 });
     });
-    return { ...LOOK, bars: 0.08 };
+    const his = (P) => inked(P, Math.max(1, 0.45 / s.zoom), () => P.with((x, y) => [x, 910 + (y - 910) * squash], () => lord(P, t)));
+    const contour = (8 / Math.max(s.zoom, 0.2)) * smooth(0.6, 0.35, s.zoom); // grows as he recedes, so it never pops
+    if (contour > 0.5) F.cels((P) => { // far off, a heavy contour holds him out of the busy field
+      const n = P.queue.length;
+      flat(P, "#1a0410", () => his(P));
+      for (const d of P.queue.slice(n)) d.inkW = contour;
+    }, s);
+    F.cels(his, s);
+    march(F, "ORSK_HOST", v, { ...set, a: [1, now, wave, age], far: s.z });
+    F.cels((P) => {
+      if (a > 0) burst(P, age, mid.x, mid.y, 34, 1000, "#ffe2a0", 23);
+      motes(P, a < 0 ? Math.min(t, 8.6) + 0.12 * Math.max(0, t - 8.6) : t, 18, 29, a < 0 ? 420 : 1500, 1.1);
+    });
+    if (a > 2 / 24) F.sky("SPEED", { t, a: "#ffe2a0", aa: 0.3 * (1 - ramp(0.15, 0.45, a)) + 0.5 * Math.sin(Math.PI * ramp(9.32, 9.52, t)), b: [feet.x, mix(feet.y, mid.y, 0.7), 0.5, 0], blend: "over" });
+    return { ...LOOK, grain: 0.022, bars: 0.07 + 0.06 * smooth(9.3, 9.48, t), vig: 0.34 + 0.22 * smooth(8.5, 8.9, t) * (a < 0) + 0.15 * smooth(9.3, 9.5, t), zoomBlur: a >= 0 ? 0.018 * Math.exp(-age * 9) + 0.05 * Math.sin(Math.PI * ramp(9.33, 9.52, t)) : 0, zoomAt: [0.5, 0.45] };
   }],
   // the blade drawn back, then heaved up over the shoulder; everything holds its breath
-  [9.0, (F, t) => {
+  [9.5, (F, t) => {
     const d = twos(Math.min(t, 9.45)), k = outCubic(ramp(9.0, 9.3, d)), e = ramp(9.42, 9.62, t);
     const cam = { x: mix(664, 650, ramp(9, 9.85, t)), y: mix(378, 312, outCubic(e)), zoom: mix(mix(1.22, 1.32, ramp(9, 9.45, t)), 0.97, outCubic(e)), roll: -0.1 };
     const high = t >= 9.5 - 1e-6, lifting = t >= 9.42 - 1e-6 && !high, over = high ? outBack(ramp(9.5, 9.72, twos(t, 24))) : 0;
@@ -765,6 +834,7 @@ export const load = async (F) => {
   F.shader("DUST", DUST);
   F.shader("BLOW", BLOW);
   F.shader("PUPCUT", PUPCUT);
+  space(F, "ORSK_HOST", HOST);
 };
 export function draw(F, t) {
   let i = SHOTS.length - 1;

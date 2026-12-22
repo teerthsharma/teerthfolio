@@ -1,9 +1,10 @@
 // tensorflow/tensorflow #128930, a kaiju film. The pup on the ice becomes the Tide Colossus, rises beside the rig, is outranked
 // by a bad copy of itself made of padding, and erases it. Then the real boxes re-sort, and the pup is back on its spot.
 import * as Z from "../cast/tide-colossus.js";
-import { anchors, figure, fins, foam, morph, mouthFront, surfacing } from "../cast/tide-colossus-body.js";
+import { anchors, figure, fins, foam, morph, surfacing } from "../cast/tide-colossus-body.js";
 import { ghost } from "../cast/tide-colossus-ghost.js";
 import { barge, crate, heli, rig, splash } from "../cast/tide-colossus-set.js";
+import { gulfShot, loadGulf } from "../cast/tide-colossus-space.js";
 import { flip, SKULL, turn } from "../cast/seal-head.js";
 import { act, burst, clamp, hash, inCubic, outBack, outCubic, ramp, shake, smooth, twos } from "../fx.js";
 import { mix, mixc } from "../painter.js";
@@ -11,7 +12,7 @@ import { mix, mixc } from "../painter.js";
 export const dur = 20.4;
 export const fps = 24;
 const PUP = [581, 593]; // where the pup rests on the plates, sheet px
-const HITS = [[1.55, 9], [2.0, 4], [5.0, 9], [5.62, 16, 0.4], [7.0, 34, 0.34], [8.0, 16, 0.3], [8.55, 18, 0.25], [9.45, 6], [13.3, 24, 0.3], [13.66, 40, 0.45], [13.95, 16, 0.4], [14.4, 22, 0.3], [14.7, 22, 0.3], [15.0, 20, 0.3], [15.15, 30, 0.45], [16.7, 9], [17.25, 14]];
+const HITS = [[1.55, 9], [2.0, 4], [5.0, 9], [5.62, 16, 0.4], [7.0, 34, 0.34], [8.0, 16, 0.3], [8.55, 18, 0.25], [9.45, 6], [13.375, 34, 0.2], [13.66, 22, 0.35], [14.0, 12, 0.4], [14.42, 40, 0.2], [14.5, 14, 0.3], [15.125, 34, 0.4], [16.7, 9], [17.25, 14]];
 
 // ---- painted air: a night sky, the sea (twice: behind the cels, and over their waterline), the beam, rain
 const TURN = /* glsl */ `
@@ -85,47 +86,6 @@ void main() {
   }
   o = vec4(c * a, a);
 }`;
-// uB: muzzle x, muzzle y, angle, half width; uA.a: how far the head has got. A hard-edged column: white core, cyan body, a deep blue lip, rings running down it
-const BEAM = /* glsl */ `
-void main() {
-  vec2 p = sheet(), r = p - uB.xy, d = vec2(cos(uB.z), sin(uB.z));
-  float al = dot(r, d), ac = dot(r, vec2(-d.y, d.x));
-  float W = max(uB.w, 1.), w = W * (.23 + .77 * smoothstep(0., 340., al)) * (1. + .06 * sin(al * .045 - uT * 70.));
-  float n = fbm(vec2(al * .009 - uT * 13., ac * .018)) - .5, n2 = fbm(vec2(al * .028 - uT * 24., ac * .04 + 9.)) - .5;
-  float q = abs(ac + n * w * .3) / max(w, 1.), L = uA.a;
-  float on = smoothstep(-6., 8., al) * (1. - smoothstep(L - 10., L + 10., al + 60. * q * q));
-  float body = on * smoothstep(1.02, .99, q + n2 * .34), core = on * smoothstep(.56, .53, q + n2 * .2);
-  vec3 c = mix(vec3(.2, .72, 1.15), vec3(.04, .2, .82), smoothstep(.76, .78, q + n2 * .34));
-  c = mix(c, vec3(.08, .4, 1.05), step(.66, ridge(vec2(al * .005 - uT * 9., ac * .026))) * step(q, .78));
-  c = mix(c, vec3(1.25, 1.32, 1.4), core);
-  c = mix(c, vec3(.01, .02, .22), body * smoothstep(.91, .93, q + n2 * .34));
-  // shock rings: each bows forward over the column and stands out past its edge
-  float s = abs(mod(al - 96. * q * q - uT * 950., 250.) - 125.);
-  float ring = on * smoothstep(90., 170., al) * (1. - smoothstep(30. - 13. * q, 33. - 13. * q, s)) * step(q, 1.55);
-  c = mix(c, mix(vec3(.02, .1, .55), vec3(.4, .95, 1.3), smoothstep(.95, 1.05, q)), ring * step(.56, q));
-  float cov = max(body, ring);
-  float spot = 1. - smoothstep(W * .1, W * .2, length(r) + n2 * 9.);
-  c = mix(c, vec3(1.6, 1.7, 1.8), spot); cov = max(cov, spot);
-  if (L < 1500.) { // the head of it, a ball ahead of the column
-    float h = (length(p - uB.xy - d * (L - w * .7)) + n2 * 40.) / max(w * 1.16, 1.);
-    float ball = smoothstep(1.02, .98, h);
-    c = mix(c, mix(vec3(1.3, 1.36, 1.45), vec3(.2, .75, 1.2), smoothstep(.66, .7, h)), ball); cov = max(cov, ball);
-  }
-  vec3 glow = vec3(.08, .3, 1.) * on * smoothstep(0., W * 2., al) * exp(-max(abs(ac) - w, 0.) / (W * .55)) * .26;
-  float arc = on * step(.88, ridge(vec2(al * .012 - uT * 17., ac * .016 + floor(uT * 24.)))) * smoothstep(1.9, 1.05, q) * step(.95, q);
-  glow += vec3(.4, .8, 1.4) * arc;
-  o = vec4(c * cov + glow * (1. - cov), cov) * uK;
-}`;
-// the beam's light on cloud, sea, rig and hide: added over them, under the column itself
-const LIT = /* glsl */ `
-void main() {
-  vec2 p = sheet(), r = p - uB.xy, d = vec2(cos(uB.z), sin(uB.z));
-  float al = clamp(dot(r, d), 0., uA.a), off = max(length(r - d * al) - uB.w, 0.);
-  float cloud = .5 + 1.1 * smoothstep(.42, .68, fbm9(p * vec2(.004, .011) + 3.));
-  vec3 c = vec3(.03, .17, .55) * exp(-off / 190.) * cloud + vec3(.12, .38, .7) * exp(-off / 38.) * .6 + vec3(.2, .4, .7) * exp(-length(r) / 170.);
-  c += vec3(.25, .7, 1.2) * step(.66, noise(vec2(p.x * .022 - uT * 9., p.y * .22))) * smoothstep(560., 640., p.y) * exp(-off / 260.);
-  o = vec4(c * uK, 0);
-}`;
 const RAIN = /* glsl */ `
 void main() {
   vec2 p = sheet(); vec3 c = vec3(0);
@@ -198,19 +158,6 @@ function spit(P, age, corners, reach, seed) {
     }
   });
 }
-// a plume of the sea blown up: a thick trunk tearing into tongues at the top, climbing, then slumping back
-function plume(P, x, y, H, w, lean, age, t, seed) {
-  if (age < 0 || age > 0.8) return;
-  const h = H * outCubic(age / 0.26) * (1 - 0.6 * smooth(0.34, 0.8, age)), W = w * (0.6 + 0.8 * outCubic(age / 0.5)), T = Math.floor(t * 12);
-  if (h < 30) return;
-  const at = (u, v) => [x + W * u + lean * h * v * v + 16 * (hash(Math.floor(u * 9 + v * 17) + T + seed) - 0.5), y - h * v];
-  const q = [at(-1.35, 0), at(-0.82, 0.18), at(-0.66, 0.44), at(-0.82, 0.62), [...at(-1.25, 0.8), 1], at(-0.66, 0.74), [...at(-0.72, 0.98), 1], at(-0.3, 0.82), [...at(-0.08, 1.1), 1], at(0.16, 0.85), [...at(0.62, 1.0), 1], at(0.58, 0.74), [...at(1.3, 0.76), 1], at(0.8, 0.6), at(0.68, 0.4), at(0.86, 0.18), at(1.4, 0)];
-  P.fill(q, { col: "#5c80d8", col2: "#132066", grad: [x - W, y - h, x + W * 0.6, y], hard: 0.6, jag: 34, ink: "#060817", inkW: 4, wob: 4, tex: 0.5 });
-  P.fill([at(-1.35, 0), at(-0.82, 0.18), at(-0.66, 0.44), at(-0.82, 0.62), [...at(-1.25, 0.8), 1], at(-0.66, 0.74), [...at(-0.72, 0.98), 1], at(-0.3, 0.82), [...at(-0.08, 1.1), 1], at(-0.2, 0.7), at(-0.05, 0.45), at(-0.34, 0.22), at(-0.2, 0)], { clip: q, col: "#f4faff", col2: "#8cb4f0", grad: [x, y - h, x, y], wob: 7 });
-  for (let i = 0; i < 9; i++) { const u = hash(i + seed) * 1.1 - 0.35, f = (age * (2.2 + hash(i)) + hash(i + seed + 4)) % 1; P.line([at(u, f * 0.55), at(u * 1.05, f * 0.55 + 0.17), at(u * 1.1, f * 0.55 + 0.34)], [0, 8 + 8 * hash(i + 1), 0], i % 3 ? "#cfe0ff" : "#0c1650", { clip: q, a1: 0.9 }); }
-  for (let i = 0; i < 20; i++) { const a = age - 0.1 * hash(i + seed), u = hash(i + seed + 5) * 2 - 1; if (a < 0) continue; const X = x + lean * h + u * W * (1 + 2.6 * a), Y = y - h * (0.8 + 0.35 * hash(i + 8)) - 240 * a * hash(i + 2) + 620 * a * a, r = 4 + 7 * hash(i + seed + 4); P.fill([[X - u * r, Y - r * 2.6, 1], [X + r, Y], [X, Y + r], [X - r, Y]], { col: "#e6f0ff", col2: "#7c9ce4", grad: [X - r, Y - r, X + r, Y + r], ink: "#060817", inkW: 1.6, a1: 1 - smooth(0.55, 0.8, age), wob: 0 }); }
-}
-
 // an impact frame, drawn: the animal one solid black shape on white, only its eyes and open mouth left white
 const MOUTH = ["#3a0c2a", "#4a1032", "#8c3a62"];
 const blackout = (P) => ({
@@ -509,71 +456,8 @@ const SHOTS = [
     }, cam);
     return { bloom: 0.9 + flare * 0.9, sat: 0.8 + 0.3 * flare, tint: [0.9, 0.95, 1.08], vig: 0.66, bars: 0.14, grain: 0.04 };
   }],
-  // the beam: its own shot between two clean cuts. It reaches the copy, cuts it in half, then sweeps sky and sea
-  [13.2, (F, t) => {
-    const a = t - 13.2, d = twos(t);
-    const kick = outCubic(ramp(0.14, 0.26, a)) * (1 - 0.5 * ramp(0.4, 1.6, a)) * (1 + 0.12 * Math.sin(t * 47));
-    const at0 = (roll) => ({ pose: "brace", x: 210 - 34 * kick, y: 712 + 10 * kick, s: 0.68, headK: 0.96, expression: "shout", gape: true, charge: 1, power: 1, roll, brow: -8, eyes: 2.4, wind: 3, rim: [0.9, 1.5, 2], breath: 4, swing: 24 });
-    const gx = 950, gy = 392, m0 = anchors(at0(-0.28)).mouth, aim = Math.atan2(gy - m0[1], gx - m0[0]);
-    // level through the copy, up into the cloud, then down into the sea
-    const lift = smooth(1.22, 1.55, a), drop = smooth(1.55, 2.2, a), ang = aim - 0.38 * lift + 1.0 * drop + 0.012 * Math.sin(t * 31);
-    // two drawings reared right back before anything leaves it
-    const wound = a < 0.1, body = at0(wound ? aim - 0.62 : ang);
-    const pose = act(t, { x: body.x, foot: 712, top: 300, keys: [[0, 0, 0, 0], [13.2, -0.11, 0.0, -0.04], [13.32, 0.09, 0.1, 0.02], [13.8, 0.03, 0.05, 0], [14.42, -0.07, 0.0, -0.03], [14.78, 0.1, 0.09, 0.03], [15.55, -0.02, 0.02, 0]], snap: 4 });
-    const [mx, my] = pose(...anchors(body).mouth);
-    const len = wound ? 0 : a < 0.42 ? 110 * outCubic(ramp(0.1, 0.18, a)) + 180 * ramp(0.18, 0.42, a) : mix(290, 2200, ramp(0.42, 0.62, a));
-    const fade = 1 - ramp(2.36, 2.58, a), W = (94 + 38 * outBack(ramp(0.46, 0.66, a))) * outBack(ramp(0.1, 0.24, a)) * (0.25 + 0.75 * fade);
-    const cam = view({ x: 640 - 20 * kick, y: mix(360, 390, drop), zoom: mix(1.12, 1.0, outCubic(a / 0.4)), roll: mix(-0.035, 0.012, drop) }), hz = 470;
-    const low = Math.sin(ang), hit = low > 0.05 ? mx + ((612 - my) / low) * Math.cos(ang) : 0;
-    if ((a >= 0.1 && a < 0.16) || (a >= 0.46 && a < 0.5)) return impact(F, cam, pose, body, t, (P) => {
-      const c = Math.cos(ang), n = Math.sin(ang), at = (l, o) => [mx + c * l - n * o, my + n * l + c * o];
-      for (const m of [-1, 1]) P.line([at(10, m * 10), at(len * 0.4, m * W * 0.6), at(len, m * W * 0.75)], [4, 22, 8], "#000000", { wob: 3 });
-      if (a > 0.4) P.fill(Array.from({ length: 28 }, (_, i) => { const g = (i / 28) * 6.283, R = i % 2 ? 70 : 170 + 130 * hash(i); return [gx - 130 + Math.cos(g) * R, gy + Math.sin(g) * R, 1]; }), { col: "#000000", wob: 0 });
-    });
-    sky(F, t, far(cam, 0.3), { hz, moon: [120, 110], roll: cam.roll, search: 0.4 });
-    sea(F, t, far(cam, 0.3), { hz, glow: hit || 900, k: 2.4, roll: cam.roll });
-    // the copy: whole while the head of the beam comes at it, then two halves thrown apart along the cut
-    const cutY = (x) => gy + (x - gx) * Math.tan(aim), part = outBack(ramp(0.48, 0.92, a));
-    F.cels((P) => {
-      // it flinches from what is coming
-      const copy = (erase) => P.with(act(t, { x: 984, foot: 578, top: 260, keys: [[0, 0, 0, 0], [13.34, 0.09, 0.04, 0.02]], breath: 0, snap: 4 }), () => ghost(P, { t, x: 984, y: 578, s: 0.51, erase, alpha: 1.25 }));
-      if (a < 0.48) return copy(0);
-      for (const [m, sep, erase] of [[-1, 138, ramp(1.22, 1.62, a)], [1, 76, ramp(1.62, 2.12, a)]]) {
-        if (erase >= 1) continue;
-        const tilt = m * 0.07 * part, c = Math.cos(tilt), sn = Math.sin(tilt);
-        P.with((x, y) => { const Y = m < 0 ? Math.min(y, cutY(x)) : Math.max(y, cutY(x)), u = x - gx, v = Y - gy; return [gx + u * c - v * sn + 22 * part, gy + u * sn + v * c + m * sep * part, 1]; }, () => copy(erase));
-        P.line([0, 1, 2, 3, 4, 5, 6].map((i) => { const x = gx - 250 + 85 * i, u = x - gx, v = cutY(x) - gy; return [gx + u * c - v * sn + 22 * part, gy + u * sn + v * c + m * sep * part, 1]; }), [0, 8, 10, 8, 10, 8, 0], [2.6, 2.4, 3], { a1: 1 - erase, wob: 4 });
-      }
-    }, cam);
-    if (!wound) F.sky("TC_LIT", { t, aa: len, b: [mx, my, ang, W], k: fade * ramp(0.1, 0.18, a), blend: "add", ...cam });
-    // where it goes into the sea, far behind the animal: one blow of water, the tall heart of it in the middle
-    if (hit && hit < 1400) F.cels((P) => {
-      const s0 = a - 1.82, h = Math.max(hit, 960);
-      plume(P, h - 30, 668, 370, 62, -0.3, s0, t, 91); plume(P, h + 230, 668, 420, 70, 0.3, s0 - 0.08, t, 97);
-      plume(P, h + 90, 668, 590, 100, 0.06, s0 - 0.03, t, 93);
-      splash(P, s0, h - 70, 672, 140, 210, 95, -1); splash(P, s0 - 0.05, h + 250, 672, 150, 230, 99, 1);
-    }, cam);
-    F.cels((P) => P.with(pose, () => giant(P, t, body)), cam);
-    sea(F, t, cam, { hz, front: 668, glow: mx + 200, k: 2.2, roll: cam.roll });
-    F.cels((P) => {
-      foam(P, { x: body.x + 60, y: 674, w: 380, t, n: 14, seed: 5 });
-      rig(P, { x: 66, y: 694, s: 0.32, t, rim: "#e4f4ff" });
-      rig(P, { x: 1168, y: 664, s: 0.34, t, rim: "#f4fbff" });
-      foam(P, { x: 1168, y: 668, w: 120, t, n: 6, seed: 44 });
-    }, cam);
-    if (!wound) F.sky("TC_BEAM", { t, aa: len, b: [mx, my, ang, W], k: fade, blend: "over", ...cam });
-    // its own lower jaw, over the root
-    if (fade > 0.3) F.cels((P) => P.with(pose, () => mouthFront(P, { ...body, t: d })), cam);
-    // the light balling up between its teeth
-    if (wound) F.cels((P) => { const k = 0.4 + 6 * a; P.fill(Z.circle(mx, my, 80 * k), { col: [0.3, 0.9, 2], add: 1, soft: 70 * k, a1: 0.9, wob: 0 }); P.fill(Z.circle(mx, my, 30 * k), { col: [2.4, 2.9, 3.4], wob: 1 }); for (let i = 0; i < 18; i++) { const g = i * 0.71, R = 200 - 1200 * a + 40 * hash(i); P.line([1.5, 1.2, 1].map((m) => [mx + Math.cos(g) * R * m, my + Math.sin(g) * R * m]), [0, 5, 0], [1, 2.2, 3], { wob: 0 }); } }, cam);
-    F.cels((P) => { // the copy comes apart in flying boxes, thrown along the beam and clear of it
-      for (let i = 0; i < 110; i++) { const t0 = 0.5 + 1.5 * hash(i + 4) ** 1.3, age = a - t0; if (age < 0 || age > 0.7) continue; const m = i % 3 ? -1 : 1, X = gx - 230 + 420 * hash(i + 8) + 520 * age * (0.4 + hash(i + 6)), Y = cutY(X) + m * (W * 1.06 + 22 + 150 * hash(i + 2) + 260 * age * hash(i + 9)), r = 19 * (1 - age / 0.7); if (a > 1.3 && m < 0 !== a < 1.7) continue; P.fill([[X, Y, 1], [X + r, Y - r * 0.3, 1], [X + r * 1.2, Y + r * 0.8, 1], [X, Y + r, 1]], { col: i % 4 ? "#d27cff" : [2.4, 2.2, 2.6], ink: "#f0d8ff", inkW: 1.5, wob: 0 }); }
-      // where it strikes: the flare on the copy
-      const s0 = a - 0.46; if (s0 > 0 && s0 < 0.5) burst(P, s0, gx - 160, cutY(gx - 160), 22, 330, "#f6eaff", 17);
-    }, cam);
-    rain(F, t, 0.8);
-    return { ...NIGHT, bloom: 0.62, knee: 0.95, bars: 0.07, flash: (a >= 0.5 && a < 0.55) ? 0.8 : 0, flashC: [0.86, 0.96, 1], zoomBlur: a >= 0.55 ? 0.1 * Math.exp(-(a - 0.55) * 8) : 0, zoomAt: [0.6, 0.5], fringe: 0.02 };
-  }],
+  // the beam, one move through real space: down the split sea to the copy, then back out to what did it
+  [13.2, gulfShot],
   // the proof: the padding is gone; the colossus slaps the deck, and the real cargo leaps and comes down in order of score
   [15.8, (F, T) => {
     const t = T - 1, u = outCubic(ramp(14.8, 17.0, t)), cam = view({ x: mix(646, 668, u), y: mix(366, 354, u), zoom: mix(1.0, 1.07, u) }), hz = 400;
@@ -683,7 +567,7 @@ const SHOTS = [
 ];
 
 export function load(F) {
-  F.shader("TC_SKY", SKY); F.shader("TC_SEA", SEA); F.shader("TC_BEAM", BEAM); F.shader("TC_LIT", LIT); F.shader("TC_RAIN", RAIN);
+  F.shader("TC_SKY", SKY); F.shader("TC_SEA", SEA); loadGulf(F); F.shader("TC_RAIN", RAIN);
   return F.loadPlates("pr-tensorflow-128930");
 }
 export function draw(F, t) {

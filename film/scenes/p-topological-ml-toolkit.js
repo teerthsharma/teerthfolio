@@ -5,6 +5,7 @@ import { change } from "../cast/antipode-change.js";
 import { container, crane } from "../cast/antipode-port.js";
 import { back, flying, hull, jib, lit, quay, stacks, swarm, under } from "../cast/antipode-shot.js";
 import { BONE, ORANGE, ellipse } from "../cast/antipode-wind.js";
+import { T0, loadStorm, storm } from "../cast/antipode-space.js";
 import { act, burst, hash, inCubic, outBack, outCubic, ramp, shake, smooth, twos } from "../fx.js";
 import { mix } from "../painter.js";
 
@@ -13,7 +14,7 @@ export const fps = 24;
 const PUP = [634, 556]; // the pup in the plates
 const INK = "#0b0708";
 const IN = Math.PI - 0.6, OUT = 0.6; // rain comes the way the boxes come, until the turn at 8.125 sends both back
-const HITS = [[3.5, 14], [6.79, 32, 0.2], [8.125, 26], [13.875, 46, 0.34]];
+const HITS = [[3.5, 14], [6.79, 32, 0.2], [8.125, 26], [11.645, 13, 0.11], [13.125, 34, 0.13], [13.875, 46, 0.34]];
 const frames = (t, at, n) => t >= at - 0.001 && t < at + n / 24 - 0.001;
 
 // ---- painted air -------------------------------------------------------------------------------------------------------------
@@ -345,57 +346,8 @@ const SHOTS = [
     F.cels((P) => swarm(P, { x: 640, y: 330, t: t * 1.7, n: 6, r0: 760, r1: 420, pull: 0.8, size: 1.7, seed: 70 }), cam);
     return { bloom: 1.15, bars: 0.08, zoomBlur: 0.025, zoomAt: [0.6, 0.4] };
   }],
-  // the wide: the port in the air, the seal small under one ring of wind
-  [11.125, (F, t) => {
-    const a = t - 11.125, c = smooth(11.2, 13.0, t), hold = t < 13 ? t : 13 + (t - 13) * 0.1, cam = { x: 640, y: mix(400, 370, outCubic(a / 0.875)), zoom: mix(1.3, 1.14, outCubic(a / 0.875)), roll: mix(-0.04, -0.01, a) };
-    port(F, hold, cam, { hz: 560, c: [640, 205], swirl: 1.2 + 1.6 * c });
-    F.cels((P) => {
-      A.gale(P, { x: 790, y: 232, r: mix(90, 272, outCubic(c)), t: hold, charge: 0.25 + 0.75 * c, roll: -0.07 });
-      swarm(P, { x: 790, y: 242, t: hold, n: 28, r0: 900, r1: 150, pull: 0.5, squash: 0.5, size: 0.8 });
-      flying(P, { x: 780, y: 270, t: hold, n: 9, r: mix(620, 440, c), squash: 0.42, size: 0.85 });
-      shade(P, 250, 560, 300, 300, 0.6);
-      const up = outBack(ramp(11.5, 11.8, twos(hold, 24))), bob = 5 * Math.sin(hold * 2.2);
-      P.with((u, v) => [u * 0.82 - 30, 730 + (v - 760) * 0.82, 0.82], () => acted(P, hold, { x: 240, foot: 790, top: 130, snap: 3, keys: [[11.1, 0.03, 0.06, 0], [11.25, -0.08, 0.08, -0.02], [11.5, 0.08, -0.03, 0.03], [11.8, 0.05, 0.01, 0.01]] }, () => {
-        back(P, { t: twos(hold), x: -40, y: bob });
-        A.hand(P, { x: 684, y: 378 + bob - 46 * up, ang: mix(1.3, 0.62, up), s: 1.02, kind: "two", rim: rimLight });
-      }));
-      const hy = 340 + 46 * (1 - up);
-      for (let i = 0; i < 3; i++) P.line([[620, hy], [mix(620, 790, 0.5) + 26 * Math.sin(hold * 13 + i * 2), 300], [790 + (i - 1) * 44, 318]], [3, 9, 0], i ? ORANGE : [2.4, 2.1, 1.5], { a1: c, add: 0.6, wob: 0 });
-    }, cam);
-    rain(F, hold, 0.9 * (1 - 0.3 * c), OUT);
-    return { bloom: 1.1 + 0.3 * c };
-  }],
-  // the wide: the whole port in the air, the seal small on one box under a ring of wind that does not fit the sky
-  [12.0, (F, t) => {
-    const a = t - 12.0, hold = t < 13 ? t : 13 + (t - 13) * 0.1, g = outCubic(ramp(12.0, 13.0, t));
-    const cam = { x: 640, y: 360, zoom: mix(1.1, 1.0, outCubic(a / 1.25)), roll: -0.03 };
-    port(F, hold, cam, { hz: 560, c: [820, 170], swirl: 2.2 + g });
-    F.cels((P) => {
-      A.gale(P, { x: 850, y: 190, r: mix(360, 500, g), t: hold, charge: 1, roll: -0.09 });
-      swarm(P, { x: 820, y: 210, t: hold, n: 30, r0: 940, r1: 220, pull: 0.5, squash: 0.55, size: 0.75 });
-      flying(P, { x: 800, y: 250, t: hold, n: 11, r: mix(640, 500, g), squash: 0.5, size: 0.8 });
-      shade(P, 350, 560, 170, 200, 0.75);
-      container(P, { x: 350, y: 672, w: 310, col: "#8c8273", dark: "#3c3430", lit: "#c9bca8", mark: "#b9481a" });
-      const pose = beat(hold, [[0, "windup"], [12.4, "thrust"]]), who = { x: 350, y: 646, h: 300 };
-      const [hx, hy] = A.handAt("thrust", who);
-      if (pose === "thrust") for (let i = 0; i < 3; i++) P.line([[hx, hy], [mix(hx, 700, 0.55) + 30 * Math.sin(hold * 13 + i * 2), hy - 70 + 20 * i], [720 + 40 * i, 190 + 30 * i]], [3, 11, 0], i ? ORANGE : [2.4, 2.1, 1.5], { add: 0.6, wob: 0 });
-      acted(P, hold, { x: 350, foot: 646, top: 390, snap: 3.5, keys: [[12, -0.03, 0.06, 0], [12.25, -0.09, 0.1, -0.02], [12.4, 0.09, -0.04, 0.03], [12.8, 0.05, 0.01, 0.01]] }, () => {
-        A.figure(P, { ...who, pose, t: twos(hold), expr: pose === "windup" ? "grit" : "shout", wind: 2.6 });
-        if (frames(t, 12.375, 2)) A.sweep(P, "windup", "thrust", { ...who, bulge: -0.4 });
-      });
-    }, cam);
-    rain(F, hold, 0.8, OUT);
-    return { bloom: 1.2, bars: 0.06 };
-  }],
-  // one held breath: nothing in the air moves but his mouth
-  [13.25, (F, t) => {
-    const a = t - 13.25, cam = { x: 648, y: 268, zoom: mix(1.7, 1.8, a / 0.6), roll: 0.02 };
-    sky(F, 13.0, { cam: { ...cam, zoom: 1.3 }, c: [640, -30], swirl: 2.8, hz: 700 });
-    F.cels((P) => { A.gale(P, { x: 640, y: 40, r: 250, t: 13.0, charge: 1, roll: -0.07 }); swarm(P, { x: 640, y: 240, t: 13.0, n: 16, r0: 620, r1: 300, size: 1, squash: 0.6 }); }, { ...cam, zoom: 1.25 });
-    rain(F, 13.0, 1.2, OUT);
-    F.cels((P) => acted(P, t, { x: 640, foot: 720, top: 40, snap: 3, keys: [[13.25, 0, 0, 0], [13.33, 0, -0.025, 0], [13.6, 0.025, 0.05, 0]] }, () => A.bust(P, { t: 13.25, expr: "calm", grin: mix(0.2, 1, smooth(13.45, 13.7, twos(t))), open: 1 - 0.3 * smooth(13.3, 13.5, t), brow: 2, wind: 0.15, yaw: -0.14, pitch: 0.04, hands: false })), cam);
-    return { bars: 0.14, bloom: 1.1, sat: 0.92 };
-  }],
+  // the reversed storm, one move on his face: thrown back as it swells behind him, in again for the breath, the blow (cast/antipode-space.js)
+  [T0, storm],
   // let go
   [13.875, (F, t) => {
     const a = t - 13.875, k = outCubic(a / 1.5), cam = { x: 640, y: mix(330, 356, k), zoom: mix(1.14, 1.0, outCubic(a / 0.5)) };
@@ -477,6 +429,7 @@ const SHOTS = [
 
 export const load = async (F) => {
   F.shader("BACK", BACK); F.shader("RAIN", RAIN); F.shader("TURN", TURN); F.shader("BARE", BARE);
+  loadStorm(F);
   await F.loadPlates("p-topological-ml-toolkit");
 };
 export function draw(F, t) {

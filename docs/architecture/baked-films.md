@@ -16,7 +16,7 @@ From the message of commit `73e9099`, on an RTX 4060 laptop:
 | Its playback, headless Chrome | median frame 6.1 ms, longest 121 ms |
 | The same on Intel UHD (`0cfbebc`) | median frame 6.1 ms, 8 video frames dropped; 24.1 ms and 35 dropped while the island was still drawn underneath |
 
-The 25 films are 120 MB in `public/film/`: 1.5 to 3.8 MB AV1 and 1.3 to 3.2 MB HEVC each. A visitor fetches one file per dock, while the seal walks up to it. At AV1 crf 44 and H.264 crf 28 the first six averaged 8.4 MB a pair; crf 56 and HEVC crf 35 average 4.8 MB, and crops of `pr-anyps5-12609` at crf 57 show no difference from the painted frame at 1:1. AV1's grain synthesis saved 1 % and is not used. `vercel deploy` from a Hobby account refuses more than 100 MB of source files, so this tree deploys through the Git connection.
+The 25 films are 128 MB in `public/film/`: 1.5 to 3.8 MB AV1 and 1.3 to 3.4 MB HEVC each. A visitor fetches one file per dock, while the seal walks up to it. At AV1 crf 44 and H.264 crf 28 the first six averaged 8.4 MB a pair; crf 56 and HEVC crf 35 average 4.8 MB, and crops of `pr-anyps5-12609` at crf 57 show no difference from the painted frame at 1:1. AV1's grain synthesis saved 1 % and is not used. `vercel deploy` from a Hobby account refuses more than 100 MB of source files, so this tree deploys through the Git connection.
 
 ## 2. The path of a film
 
@@ -143,6 +143,16 @@ Y = 235 + (y − 235) cos(pitch) + sin(pitch) · (D − 20 v)
 ```
 
 followed by a rotation by `roll` about the neck `(640, 350)` and a shift by `(dx, dy)`. `D` is a dome plus the part's depth: a nose at `z = 40` slides further than a brow at `z = 14`, and fur at `z < 0` lags behind. A `clip` curve is moved with the layer's `z` unless `clipZ` is set, so set `clipZ` to the depth of the shape clipped to.
+
+### 3.6 Real space
+
+A drawn backdrop can slide and scale, but it has no parallax, so a camera cannot travel through it. `film/space.js` gives a shot a world. A scene writes `map(p)`, the distance from a point to the nearest surface, and each pixel's ray steps by that distance until it lands. Repeating the domain, `p - s * round(p / s)`, makes hundreds of links, shields or windows cost one evaluation each step.
+
+The result is drawn as a cel, not rendered as CG: light and cast shadow are 0 or 1, the scene's `skin()` returns two or three flat tones, and ink falls in two places: where a ray grazes past a surface by less than a line's width (silhouettes) and where the normal turns within that width (creases). The width is set in pixels, so a line does not thicken as the camera nears.
+
+The figures stay flat drawings. `stand()` projects a point of the world through the same camera and returns where the drawing goes, how large, and its depth `z`. The space is painted twice, once whole behind the figure and once with `far: z` over it, so a pillar or a chain nearer than the figure crosses in front of it. Because the drawings have no thickness, the camera stays within about 50 degrees of facing them, or the scene swaps to a side or back drawing.
+
+One 1080p frame of the heaviest scenes takes from about 35 seconds to over four minutes on the box's processors while other films paint, which only an offline bake can spend.
 
 ## 4. The player
 

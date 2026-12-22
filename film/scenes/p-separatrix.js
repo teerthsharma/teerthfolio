@@ -6,12 +6,14 @@ import { arena, colossus, colossusHands, SKY_GLSL, STONE } from "../cast/plumb-w
 import { smear, smearHalf } from "../cast/plumb-smear.js";
 import { tube } from "../cast/plumb-body.js";
 import { act, burst, hash, inCubic, outBack, outCubic, ramp, shake, smooth, twos } from "../fx.js";
-import { mix } from "../painter.js";
+import { mix, mixc } from "../painter.js";
+import { at as project, basis, march, space, stand } from "../space.js";
+import { CC, ground, hidden, onRidge, RIDGE, RR, SADDLE, track } from "../cast/plumb-space.js";
 
 export const dur = 18;
 export const fps = 24;
 const PUP = [645, 612]; // where the pup's belly meets the snow in the plates
-const HITS = [[0.958, 10], [2.875, 7], [6.333, 30, 0.22], [7.75, 40, 0.28], [10.0, 16], [10.875, 9], [11.083, 9], [11.292, 9], [11.5, 9], [11.708, 14], [11.917, 12], [12.625, 12], [12.875, 12], [13.125, 14], [13.375, 26], [13.625, 14], [13.875, 18], [14.958, 36, 0.3], [16.208, 14]];
+const HITS = [[0.958, 10], [2.875, 7], [6.333, 30, 0.22], [7.75, 40, 0.28], [8.42, 18], [10.0, 16], [10.875, 9], [11.083, 9], [11.292, 9], [11.5, 9], [11.708, 14], [11.917, 12], [12.625, 12], [12.875, 12], [13.125, 14], [13.375, 26], [13.625, 14], [13.875, 18], [14.958, 36, 0.3], [16.208, 14]];
 
 // a flash or a negative of exactly n frames
 const on = (t, t0, n) => (t >= t0 - 1e-4 && t < t0 + n / fps - 1e-4 ? 1 : 0);
@@ -108,6 +110,7 @@ export async function load(F) {
   F.shader("CLEAN", CLEAN);
   F.shader("ZERO", ZERO);
   F.shader("FLOOR", FLOOR);
+  space(F, "PL_RIDGE", RIDGE);
   await F.loadPlates("p-separatrix");
 }
 
@@ -133,6 +136,20 @@ function chained(P, x, y, r, k) {
     const q = ngon(0, 0, rx, ry, 10).map(([u2, v]) => [cx + u2 * c - v * n, cy + u2 * n + v * c]);
     q.push(q[0]);
     for (const [col, w] of [[INK, 0.34], ["#ff2f9a", 0.17]]) P.line(q, [w * r, w * r], col, { wob: 0 });
+  }
+}
+// the same refusal, drawn large enough to read: steel links, flat and edge on by turns
+function bound(P, x, y, r, k) {
+  if (r < 2) return;
+  gem(P, x, y, r * 1.25, "no");
+  for (const d of [-1, 1]) {
+    const from = [x - 2.3 * r * k, y - 1.6 * r * (1 - d * k)], to = [x + 2.3 * r * k, y - 1.6 * r * (1 + d * k)], ax = to[0] - from[0], ay = to[1] - from[1], L = Math.hypot(ax, ay) || 1, c = ax / L, n = ay / L;
+    for (let i = 0; i < 9; i++) {
+      const cx = from[0] + (ax * i) / 8, cy = from[1] + (ay * i) / 8, flat = i % 2 === 0, rx = 0.36 * r, ry = flat ? 0.22 * r : 0.02 * r;
+      const q = ngon(0, 0, rx, ry, 10).map(([u, v]) => [cx + u * c - v * n, cy + u * n + v * c]);
+      q.push(q[0]);
+      for (const [col, w] of [[INK, 0.24], ["#e9e2ff", 0.1]]) P.line(q, [w * r, w * r], col, { wob: 0 });
+    }
   }
 }
 // the call lands on the floor: a flash and a crack that stays
@@ -281,14 +298,6 @@ function striker(P, t, d) {
   P.fill([[110, 600, 1], [340, 588, 1], [376, 636, 1], [346, 646, 1], [318, 622], [120, 636, 1]], { col: GOLD.lit, col2: GOLD.base, grad: [200, 570, 230, 660], hard: 0.9, ink: INK, inkW: 6 });
   for (let i = 0; i < 8; i++) { const x = 150 + i * 28, sw = 14 * Math.sin(t * 24 + i); P.line([[x - 10, 630 - i], [x - 40 + sw, 688 - i]], [11, 6], INK); P.line([[x - 10, 630 - i], [x - 40 + sw, 685 - i]], [6, 3], GOLD.base); }
 }
-// a shock ring in broken, inked, tapered strokes
-function ring(P, x, y, r, w) {
-  for (let i = 0; i < 7; i++) {
-    const a = i * 0.9 + 0.4 * hash(i + r % 7), span = 0.45 + 0.3 * hash(i + 3);
-    const q = Array.from({ length: 7 }, (_, j) => [x + r * Math.cos(a + (j / 6) * span), y + r * 0.3 * Math.sin(a + (j / 6) * span)]);
-    P.line(q, [0, w + 10, w * 0.6 + 6, 0], INK, { wob: 0 }); P.line(q, [0, w, w * 0.6, 0], [2.2, 2.0, 1.1], { wob: 0 });
-  }
-}
 // the mark a blow leaves. kind: 0 a spiked star, 1 a splash dragged along the blow (ang), 2 four long points
 function star(P, age, x, y, R, seed = 0, kind = 0, ang = 0) {
   if (age < 0 || age > 0.2) return;
@@ -317,9 +326,374 @@ function strike(F, a) {
   return { bloom: dark ? 0 : 0.6, grain: 0.05 };
 }
 
-// the stand's arms, how far off their hold, a drawing at a time from 8.75
-const LIFT = [330, 40, -200, -90, 0];
-const lifted = (t) => Math.max(0, Math.min(LIFT.length - 1, Math.floor((t - 8.75) * 12 + 1e-4) + 1));
+// ---- the dividing line, run -------------------------------------------------------------------------------------------------------
+// One move from the strike to the verdict through real space (film/space.js, cast/plumb-space.js): the hero drops out of the sky onto
+// the line, runs it, stands off the thing on the saddle and cuts it; the ridge opens from the cut and the camera is thrown up to see
+// the two lands part under pillars of light.
+const HIT_T = 10.0;
+const CUT = HIT_T + 3 / 24; // the impact drawings are over
+const LAND = 8.42;
+const WHOLE = 9.42; // the two halves meet again
+// one move round the hero, then the stand-off: [t, angle round it in degrees (0: dead ahead of it, looking back), distance, eye height,
+// where it looks from the hero's feet (along, across, up), fov, roll]
+const CAM_A = [
+  [7.896, 17, 4.4, 0.7, 0, 0, 1.55, 44, -0.14], [8.2, 17, 4.4, 0.6, 0, 0, 1.5, 47, -0.07], [LAND, 16, 4.6, 0.55, 0, 0, 1.3, 50, 0.04],
+  [8.62, 18, 4.5, 0.6, 0, 0, 1.45, 56, 0.08], [8.82, 40, 4.1, 0.8, 0.3, 0, 1.5, 60, 0.03], [9.02, 76, 3.9, 1.0, 0.9, 0, 1.5, 62, -0.09],
+  [9.22, 106, 4.2, 1.1, 3.2, -1.0, 2.0, 60, -0.06], [9.45, 117, 4.5, 0.9, 7.0, -3.0, 3.0, 56, 0.02], [9.75, 117, 5.6, 0.65, 7.5, -2.8, 3.0, 46, 0.05], [HIT_T, 117, 6.7, 0.5, 7.8, -2.7, 3.0, 39, 0.07],
+];
+// after the cut: thrown back and up, then round over the open ridge: [t, s, d, height, look ahead, look d, look h, fov, roll]
+const CAM_B = [[CUT, 48.6, 4.2, 1.8, 11, -3.2, 3.4, 66, -0.16], [10.35, 43.5, 5, 9, 24, -2.4, 2.5, 72, -0.11], [10.65, 36, 7.5, 18, 44, -1.6, 4, 72, -0.05], [10.95, 31, 2, 22, 54, -0.8, 6, 68, 0.04], [11.35, 30, -13, 23, 56, 1.5, 7, 62, 0.15]];
+// the seal on the line: [t, s, d]. It dives out of the sky toward the eye, lands, and runs
+const SEAL = [[8.56, 25, -0.2], [8.76, 31, 0], [8.92, 37, 0], [9.09, 43.4, 0], [9.26, 48.4, -0.1], [9.45, 51.4, -0.2], [9.7, 51.7, -0.2], [11.4, 51.8, -0.2]];
+function sealAt(t) {
+  if (t < 8.56) { const u = ramp(7.896, LAND, t); return [mix(22.4, 25, u), -0.2, 5.4 * (1 - u ** 1.8)]; }
+  const [s, d] = track(SEAL, t);
+  return [s, d, 0];
+}
+const turned = (t) => track(CAM_A, t)[0];
+const leap = (t) => Math.sin(Math.PI * ramp(8.84, 9.32, t)); // how high in its somersault
+function view(t) {
+  if (t < HIT_T) {
+    const [deg, R, hr, lf, ld, lh, fov, roll] = track(CAM_A, t), [hs, hd, hh] = sealAt(t), a = (deg * Math.PI) / 180;
+    // while the hero is in the air the eye waits where it will land
+    const [s0, d0] = t < LAND ? [25, -0.2] : [hs, hd], s = s0 + R * Math.cos(a), d = d0 + R * Math.sin(a);
+    return { eye: onRidge(s, d, hr), to: onRidge(hs + lf, hd + ld, hh + lh + 0.95 * leap(t)), fov, roll, s };
+  }
+  const [s, d, hr, ahead, td, th, fov, roll] = track(CAM_B, t);
+  return { eye: onRidge(s, d, hr), to: onRidge(s + ahead, td, th), fov, roll, s };
+}
+
+// a crystal in the air or rolling: GEM's two tones, no floor under it
+function jewel(P, x, y, r, kind, a) {
+  const [lit, dark] = GEM[kind], c = Math.cos(a), s = Math.sin(a);
+  P.with((px, py) => [x + px * c - py * s, y + px * s + py * c], () => {
+    const q = [[0, -1.6 * r, 1], [r, -0.3 * r, 1], [0.55 * r, 1.05 * r, 1], [0, 1.4 * r, 1], [-0.55 * r, 1.05 * r, 1], [-r, -0.3 * r, 1]];
+    P.fill(q, { col: lit, ink: INK, inkW: Math.min(9, Math.max(1.2, r * 0.14)), rim: "#fffbe0", rimW: r * 0.2, wob: 0.3 });
+    P.fill([[0, -1.6 * r, 1], [r, -0.3 * r, 1], [0.55 * r, 1.05 * r, 1], [0, 1.4 * r, 1], [0.12 * r, -0.15 * r, 1]], { col: dark, clip: q, wob: 0 });
+    if (r > 9) P.line([[-r * 0.62, -r * 0.35], [-r * 0.12, -r * 1.1]], [0, r * 0.18, 0], "#ffffff");
+  });
+}
+// every gem that is ever flung: when, from where, to which side, how fast, how big
+const FLUNG = (() => {
+  const g = [], add = (o) => g.push({ d: 0, ...o, k: g.length });
+  const side = (i) => (i % 2 ? 1 : -1);
+  // the landing kicks them off the line
+  for (let i = 0; i < 26; i++) add({ born: LAND + 0.05 * hash(i + 7), s: 24 + 3 * hash(i + 1), h: 0.2, d: side(i) * 0.7, side: side(i), vx: 3 + 5 * hash(i + 2), vy: 3 + 7 * hash(i + 3), vs: -1 + 6 * hash(i + 4), r: 0.06 + 0.1 * hash(i + 5) ** 2 });
+  // the seal's wake
+  for (let i = 0; i < 30; i++) { const born = 8.62 + i * 0.026; add({ born, s: sealAt(born)[0] - 0.8, h: 0.2, d: side(i) * 1.1, side: side(i), vx: 3 + 4 * hash(i + 12), vy: 3 + 5 * hash(i + 13), vs: 3 + 8 * hash(i + 14), r: 0.07 + 0.11 * hash(i + 15) ** 2 }); }
+  // the cut throws them to their sides, and the halves go to pieces where they fall
+  for (let i = 0; i < 30; i++) add({ born: CUT + 0.03 + 0.3 * hash(i + 21), s: SADDLE - 4 + 8 * hash(i), h: 1 + 8 * hash(i + 22), side: side(i), vx: 5 + 8 * hash(i + 23), vy: 3 + 10 * hash(i + 24), vs: -8 + 16 * hash(i + 25), r: 0.3 + 0.55 * hash(i + 26) ** 2 });
+  for (let i = 0; i < 24; i++) add({ born: 10.44 + 0.08 * hash(i + 31), s: SADDLE - 1 + 2 * hash(i + 32), h: 6, d: side(i) * (9 + 4 * hash(i + 33)), side: side(i), vx: 1 + 6 * hash(i + 34), vy: 3 + 8 * hash(i + 35), vs: -7 + 14 * hash(i + 36), r: 0.3 + 0.5 * hash(i + 37) ** 2 });
+  return g;
+})();
+// where a gem is: in the air on its arc, then rolling away down the flow
+function gemAt(g, t) {
+  const a = t - g.born, y0 = RR(g.s) + g.h;
+  const air = (u) => { const s = g.s + g.vs * u * (1 - 0.18 * u), x = CC(s) + g.d + g.side * g.vx * u; return [x, y0 + g.vy * u - 8 * u * u, s]; };
+  for (let u = 0.08; u < a; u += 0.08) {
+    const p = air(u);
+    if (p[1] > ground(p[0], p[2]) + g.r) continue;
+    const roll = a - u, x = p[0] + g.side * (2 * roll + 3.5 * roll * roll);
+    return { p: [x, ground(x, p[2]) + g.r + Math.abs(Math.sin(roll * 9)) * 0.5 * Math.exp(-roll * 3), -p[2]], d: x - CC(p[2]), rolled: roll };
+  }
+  const p = air(a);
+  return { p: [p[0], p[1], -p[2]], d: p[0] - CC(p[2]) };
+}
+const kindOf = (d) => (d < -0.4 ? "left" : d > 0.4 ? "right" : "raw");
+// draw those whose depth lies in (from, to]
+function flung(F, V, t, from, to) {
+  const list = [];
+  for (const g of FLUNG) {
+    if (t <= g.born || t - g.born > 2.2) continue;
+    const w = gemAt(g, t), a = project(V, w.p);
+    if (a.z <= Math.max(1.6, from) || a.z > to || a.x < -200 || a.x > 1480 || a.y < -200 || a.y > 920 || hidden(V.eye, w.p)) continue;
+    list.push({ g, w, a });
+  }
+  F.cels((P) => {
+    for (const { g, w, a } of list.sort((p, q) => q.a.z - p.a.z)) {
+      const r = Math.min(30, g.r * a.k), kind = kindOf(w.d), col = GEM[kind][0];
+      if (r < 1.4) continue;
+      if (!w.rolled) {
+        const b = project(V, gemAt(g, t - 0.045).p);
+        if (b.z > 0.5 && Math.hypot(b.x - a.x, b.y - a.y) < 260) P.line([[b.x, b.y], [a.x, a.y]], [0, r * 1.3, r * 0.8], col, { a1: 0.75 });
+      }
+      jewel(P, a.x, a.y, r, kind, (t - g.born) * (g.side || 1) * (6 + 7 * hash(g.k)) + g.k);
+    }
+  });
+}
+
+// far off, everything goes toward the colour of the air
+function hazed(P, air, k) {
+  const h = (c) => c && mixc(c, air, k), o_ = (o) => ({ ...o, col: h(o.col), col2: h(o.col2), shade: h(o.shade), rim: h(o.rim), ink: h(o.ink ?? INK) });
+  return through(P, (p, o = {}) => P.fill(p, o_(o)), (p, w, c, o = {}) => P.line(p, w, h(c), o_(o)));
+}
+// a drawing as one flat shape: ink where it had paint, paper where it had light (eyes and teeth)
+const solid = (P, ink, paper = ink) => through(P, (p, o = {}) => { if (!o.add) P.fill(p, { clip: o.clip, col: Array.isArray(o.col) || o.col === "#f6e9b8" ? paper : ink, ink, inkW: o.inkW ? 4 : 0, wob: o.wob }); }, (p, w, c, o = {}) => { if (!o.add) P.line(p, w, ink, { clip: o.clip }); });
+// and as a glow behind itself
+const halo = (P, col, a1) => through(P, (p, o = {}) => { if (!o.add && !o.clip) P.fill(p, { col, add: 1, soft: 34, a1, wob: 0 }); }, () => {});
+// only the whites of the hero's eyes
+const eyes = (P, col) => through(P, (p, o = {}) => { if (o.col === "#f6f0ff") P.fill(p, { col, wob: 0 }); }, () => {});
+
+// the thing on the saddle
+const monsterAt = (F, V, d, h, at_ = SADDLE, m = 11.5) => stand(F, V, onRidge(at_, d, h), { ax: 640, foot: 760, px: 700, m });
+const about = (a, draw, sx = 1) => (P) => P.with((x, y) => { const u = (x - 640) * sx; return [640 + u * Math.cos(a) - (y - 420) * Math.sin(a), 420 + u * Math.sin(a) + (y - 420) * Math.cos(a)]; }, () => draw(P));
+// a drawing given a body: a hot edge to the light, then itself again and again in the dark, stepped away behind
+function thick(F, cam, draw, dx, dy, n = 5, wrap = (P, d) => d(P)) {
+  const layer = (x0, y0, ink) => F.cels((P) => wrap(P, (Q) => Q.with((x, y) => [x + x0, y + y0], () => draw(ink ? solid(Q, ink) : Q))), cam);
+  layer(-24, -4, "#a56bff");
+  layer(-dx * 0.22, -dy * 0.7, "#ff9a3c");
+  for (let i = n; i > 0; i--) layer((dx * i) / n, (dy * i) / n, i === n ? INK : "#4a1420");
+  layer(0, 0);
+}
+// it slams back together as time runs back, rears, looms, lunges, and is parted by the line
+const POSED = (t) => (t < 9.6 ? "rear" : t < 9.875 ? "loom" : "lunge");
+function monsterStand(F, V, t) {
+  const near = smooth(WHOLE, 9.9, t), lunge = smooth(9.875, HIT_T, t);
+  return monsterAt(F, V, mix(2.8, 2.2, lunge), -0.3, SADDLE + 1.8 - 2.4 * lunge, mix(8.8, 8.4, near) + 0.6 * lunge);
+}
+function monster(F, V, t) {
+  if (t < WHOLE) {
+    if (t < 9.0) return;
+    const halves_ = (tt, a1) => {
+      const back = 1 - inCubic(ramp(9.0, WHOLE, tt));
+      for (const s of [-1, 1]) {
+        const cam = monsterAt(F, V, mix(2.8, s > 0 ? 5 : -5, back), mix(-0.3, s > 0 ? 8.5 : 4.5, back), SADDLE + (s > 0 ? -2 : 11) * back, 9);
+        if (cam.z < 3) continue;
+        const wrap = (P, d) => about(s * back * 2.2, d)(P);
+        if (a1 < 1) F.cels((P) => wrap(halo(P, "#ff7a3a", a1), (Q) => smearHalf(Q, s, 0)), cam);
+        else thick(F, cam, (R) => smearHalf(R, s, 0), s * 50, 24, 4, wrap);
+      }
+    };
+    if (back_(t) > 0.1) halves_(t - 0.05, 0.3);
+    halves_(t, 1);
+  } else if (t < HIT_T) {
+    const grow = 1 + 0.14 * outBack(ramp(WHOLE, WHOLE + 0.2, t)) - 0.14, cam = monsterStand(F, V, t);
+    const draw = (P) => P.with((x, y) => [640 + (x - 640) * grow, 760 + (y - 760) * grow], () => smear(P, { t: twos(t), blur: 0.55 * (1 - ramp(9.6, 9.9, t)), pose: POSED(t), raise: 1.7, edge: true }));
+    aura(F, V, t);
+    burstAt_(F, V, t);
+    thick(F, cam, draw, 90, 40);
+  } else if (t < 10.6) {
+    // each half is flung down its own side, turning over as it goes, and breaks up
+    const u = t - CUT, out = outCubic(u / 0.45), k = 1 - inCubic(ramp(0.32, 0.47, u));
+    if (u < 0 || k <= 0) return;
+    for (const s of [-1, 1]) {
+      const turn = u * 7.5, sx = Math.cos(turn) * 0.25 + 0.75;
+      const wrap = (P, d) => about(s * (0.2 + 1.5 * out + 1.6 * u * u), (Q) => Q.with((x, y) => [640 + (x - 640) * k, 420 + (y - 420) * k], () => d(Q)), sx)(P);
+      const cam = monsterAt(F, V, 1.2 + s * (2.5 + 22 * out), 2 + 14 * out + 50 * u * u, SADDLE - 10 * out, 9);
+      if (cam.z > 3) thick(F, cam, (R) => smearHalf(R, s, 0), -s * (50 + 120 * Math.sin(turn)), 44, 7, wrap);
+    }
+  }
+}
+// two flat inks fanned out behind its face, turning
+function aura(F, V, t) {
+  const c = project(V, onRidge(SADDLE, 2.8, 4.8)), g = outBack(ramp(WHOLE, WHOLE + 0.22, t)) * (1 + 0.25 * smooth(9.875, HIT_T, t));
+  if (c.z < 1) return;
+  F.cels((P) => {
+    for (let i = 0; i < 24; i++) {
+      const an = (i / 24) * 6.2832 + twos(t) * 0.45, w = 0.022 + 0.04 * hash(i), R = (620 + 560 * hash(i + 5)) * g, at2 = (d, r) => [c.x + r * Math.cos(an + d), c.y + r * Math.sin(an + d) * 0.82, 1];
+      P.fill([at2(0, 190 * g), at2(w, R), at2(-w, R)], { col: i % 2 ? "#ffab24" : "#b80d70", a1: 0.95, wob: 0 });
+    }
+  });
+}
+const back_ = (t) => 1 - inCubic(ramp(9.0, WHOLE, t));
+// the slam: a ring of shards where the two halves meet
+function burstAt_(F, V, t) {
+  const a = t - WHOLE;
+  if (a > 0.4) return;
+  const c = project(V, onRidge(SADDLE, 2.8, 4.5));
+  F.cels((P) => { star(P, a, c.x, c.y, 230, 3, 2); burst(P, a, c.x, c.y, 34, 620, "#ffd23a", 31); });
+}
+
+// where the seal stands on screen: falling and crouching it is at its world place; after the cut it rides up with the camera
+function sealStand(F, V, t) {
+  const [ss, sd, sh] = sealAt(t), run = smooth(8.58, 8.66, t) * (1 - smooth(9.3, 9.45, t));
+  let p = onRidge(ss, sd, sh + 0.22 * Math.abs(Math.sin(t * 19)) * run + 1.15 * leap(t));
+  const up = t < CUT - 1e-4 ? 0 : 1;
+  if (up > 0) {
+    const { f, r, u, lens } = basis(V), z = mix(mix(2.9, 4.0, outCubic(ramp(CUT, 10.45, t))), 2.85, smooth(10.5, 11.35, t)), k = (360 * lens) / z, X = (mix(350, 285, smooth(10.4, 11.35, t)) - 640) / k, Y = (360 - 712 + 9 * Math.sin(t * 5)) / k;
+    p = p.map((v, i) => mix(v, V.eye[i] + f[i] * z + r[i] * X + u[i] * Y, up));
+  }
+  return { ...stand(F, V, p, { ax: 640, foot: FOOT, px: 1400, m: 2.95 }), run };
+}
+// the seal: it rides the line down, lands low, runs with one flipper out, winds, throws, and holds what it caught
+function sealPose(t) {
+  if (t < LAND) return "drop";
+  if (t < 8.58) return "wind";
+  if (t < 9.55) return "point";
+  if (t < 9.9166) return "wind";
+  return t < 10.42 ? "point" : "drop";
+}
+function sealMoves(t) {
+  return act(t, { x: 640, foot: FOOT, top: -30, snap: 4, keys: t < 9.3 ? [[0, 0, 0, 0], [LAND, 0, 0.13, 0], [8.6, 0.13, 0.02, 0], [8.92, 0.08, 0.05, 0], [9.15, 0.13, 0, 0]] : [[0, 0.13, 0, 0], [9.55, -0.12, 0.08, -0.03], [9.917, 0.17, 0.01, 0.06], [10.42, -0.05, 0.02, -0.02], [10.875, 0.03, 0, 0]] });
+}
+function sealCel(F, V, t) {
+  const pose = sealPose(t), M = sealStand(F, V, t), thrown = t >= 9.9166, after = t >= 10.42;
+  const fall = t < LAND ? smooth(7.9, 8.1, t) : 0, stride = M.run * Math.sin(twos(t, 24) * 38);
+  const squash = t < LAND ? [1 - 0.06 * fall, 1 + 0.09 * fall] : t < 8.5 ? [1.24, 0.76] : t < 8.58 ? [0.92, 1.1] : t >= 9.32 && t < 9.4 ? [1.18, 0.82] : [1 + 0.07 * stride, 1 - 0.07 * stride];
+  const tip = t < LAND ? -0.12 * (1 - ramp(7.9, LAND, t)) : M.run * (0.05 + 0.07 * Math.sin(twos(t, 24) * 19)); // it waddles as it runs
+  const cel = { ...M, roll: M.roll + tip };
+  // while the eye swings round it, one somersault over the line
+  const turn = 6.2832 * smooth(8.88, 9.29, t), tc = Math.cos(turn), ts = Math.sin(turn), flip = (x, y) => [640 + tc * (x - 640) - ts * (y - 720), 720 + ts * (x - 640) + tc * (y - 720)];
+  const shape = (P, draw) => { const moves = sealMoves(t); P.with((x, y) => [640 + (x - 640) * squash[0], FOOT + (y - FOOT) * squash[1]], () => P.with(flip, () => P.with(moves, draw))); };
+  const o = { t: twos(t), pose, line: t < LAND, drop: 420, outline: 16, wind: t < LAND ? 4.2 : after ? 2.4 : 3.6, rim: "#ffe27a", expression: after || t < LAND ? "power" : "shout", jaw: thrown ? 1 : 0.5, open: after ? mix(0.95, 0.6, smooth(11.0, 11.25, t)) : undefined, view: (t < HIT_T && turned(t) < 38) || t >= 11.0 ? "front" : "quarter" };
+  const [hx, hy] = handPoint("wind", 0, -100), spin = -(twos(t) - 8.35) * 14, orbit = (a) => [hx + 260 * Math.cos(a), hy + 210 * Math.sin(a)];
+  F.cels((P) => shape(P, () => {
+    if (pose === "wind" && t > 9) P.line(Array.from({ length: 16 }, (_, i) => orbit(spin + i * 0.22)), [34, 0], [2.0, 1.6, 0.5], { a1: 0.8 });
+    figure(P, o);
+    if (pose === "wind" && t > 9) { const [bx, by] = orbit(spin); P.line([[hx, hy], [bx, by]], [13, 13], INK); P.line([[hx, hy], [bx, by]], [7, 7], GOLD.hot); plumbLine(P, bx, by - 60, 4, { size: 1.2, halo: 0.7 }); }
+  }), cel);
+  // where a point of its own drawing lands on screen
+  const toScreen = ([px, py]) => { const moves = sealMoves(t), [x0, y0] = moves(px, py), x = 640 + (x0 - 640) * squash[0], y = FOOT + (y0 - FOOT) * squash[1], c = Math.cos(cel.roll) * cel.zoom, n = Math.sin(cel.roll) * cel.zoom; return [640 + cel.sx + c * (x - cel.x) - n * (y - cel.y), 360 + cel.sy + n * (x - cel.x) + c * (y - cel.y)]; };
+  return { ...M, cel, toScreen };
+}
+
+// the impact drawings: two flat inks and nothing else. The thing, the hero small and black against it with its eyes alight, one cut
+function impact(F, a) {
+  const inv = a >= 2 / fps, paper = inv ? "#14041f" : "#fff6d8", ink = inv ? "#ffd23a" : "#14041f", punch = inv ? 1.07 : 1;
+  const V = view(HIT_T - 0.001), mon = monsterStand(F, V, HIT_T - 0.001), t = HIT_T - 0.001, grow = 1;
+  const M = sealStand(F, V, t), cel = { ...M, zoom: M.zoom * punch };
+  const chest = project(V, onRidge(SADDLE - 2, 1.2, 5.6)), foot = { x: M.sx + 640, y: M.sy + 360 }, from = [foot.x + 70, foot.y - 0.55 * 2.95 * project(V, onRidge(...sealAt(t).slice(0, 2), 0)).k], to = [chest.x + (chest.x - from[0]) * 1.6, chest.y + (chest.y - from[1]) * 1.6];
+  F.cels((P) => {
+    full(P, paper);
+    for (let i = 0; i < 40; i++) {
+      const an = (i / 40) * 6.2832 + 0.12 * hash(i + (inv ? 50 : 0)), r = 470 + 200 * hash(i + 3), w = 0.008 + 0.03 * hash(i + 8) ** 2, at2 = (d, R) => [chest.x + R * Math.cos(an + d), chest.y + R * Math.sin(an + d) * 0.75, 1];
+      P.fill([at2(0, r), at2(w, 1700), at2(-w, 1700)], { col: i % 6 ? ink : "#f2167f", wob: 0 });
+    }
+    // the ground: one black edge
+    P.fill([[-200, foot.y - 6, 1], [foot.x - 60, foot.y - 18, 1], [foot.x + 240, foot.y + 6, 1], [900, foot.y - 34, 1], [1480, foot.y - 4, 1], [1480, 900, 1], [-200, 900, 1]], { col: ink, wob: 0 });
+  });
+  F.cels((P) => P.with((x, y) => [640 + (x - 640) * grow, 760 + (y - 760) * grow], () => smear(solid(P, ink, paper), { t: 9.9, blur: 0, pose: "lunge", edge: true })), { ...mon, zoom: mon.zoom * punch });
+  F.cels((P) => {
+    const q = [from, [mix(from[0], chest.x, 0.6), mix(from[1], chest.y, 0.6)], to];
+    P.line(q, [0, 74, 120, 0], ink, { wob: 0 }); P.line(q, [0, 48, 84, 0], paper, { wob: 0 });
+    star(P, 0.07, chest.x, chest.y, inv ? 190 : 150, inv ? 4 : 1, 2);
+  });
+  const moves = sealMoves(t), o = { t, pose: "point", line: false, wind: 3.6, view: "quarter", expression: "shout", jaw: 1 };
+  // a rim of paper round the black
+  for (const [dx, dy] of [[34, 0], [-34, 0], [0, 34], [0, -34], [24, 24], [-24, -24], [24, -24], [-24, 24]]) F.cels((P) => P.with((x, y) => [x + dx, y + dy], () => P.with(moves, () => figure(solid(P, paper), o))), cel);
+  F.cels((P) => P.with(moves, () => { figure(solid(P, ink), o); figure(eyes(P, paper), o); }), cel);
+  return { bloom: inv ? 0.45 : 0, grain: 0.04, vig: 0.1, sat: 1.1 };
+}
+
+// ground thrown up where the hero comes down
+function landing(F, V, t) {
+  const u = t - LAND;
+  if (u < 0 || u > 0.55) return;
+  const s0 = 25, d0 = -0.2, g = outCubic(u / 0.12), w = 1 - ramp(0.25, 0.55, u);
+  const on_ = (ds, dd, h = 0.04) => project(V, onRidge(s0 + ds, d0 + dd, h));
+  const f = on_(0, 0);
+  F.cels((P) => {
+    // the stone splits out from under it
+    for (let i = 0; i < 11; i++) {
+      const an = (i / 11) * 6.2832 + hash(i) * 0.4, L = (1.6 + 2.6 * hash(i + 3)) * g;
+      const q = [0, 0.3, 0.62, 1].map((k, j) => { const p = on_(Math.cos(an) * L * k + (j % 2 ? 0.22 : 0), Math.sin(an) * L * k * 0.6 + (j % 2 ? -0.14 : 0.1) * (j > 0)); return [p.x, p.y, 1]; });
+      P.line(q, [22 * w, 12 * w, 6 * w, 0], INK, { wob: 0 }); P.line(q, [10 * w, 5 * w, 2 * w, 0], [2.3, 1.9, 0.8], { wob: 0 });
+    }
+    // and broken stone, up and over
+    for (let i = 0; i < 16; i++) {
+      const a = -0.25 - 2.64 * hash(i + 2), v = 330 + 520 * hash(i + 7), d = v * outCubic(u * 1.7);
+      rock(P, f.x + Math.cos(a) * d * 1.2, f.y + Math.sin(a) * d * 0.7 + 1100 * u * u, (7 + 20 * hash(i + 4) ** 2) * w + 1, u * 11 * (hash(i) - 0.5) + i, i % 2 ? STONE.gold : STONE.violet);
+    }
+  });
+}
+
+// refused: too near the line to call. It stays on the ridge, chained, in the light
+const REFUSED = [[10.875, 66, 12.8, 3], [11.083, 76, -12.8, 8], [11.292, 90, 12.8, 5]];
+
+function ridge(F, t) {
+  if (t < 7.75 + 3.5 / fps) return strike(F, t - 7.75);
+  if (t >= HIT_T && t < CUT) return impact(F, t - HIT_T);
+  const V = view(t), a = t - HIT_T, open_ = Math.max(0, t - CUT);
+  // the sun is the colossus's own zero, far up the line; for the stand-off it stands behind the thing, to cut it out dark
+  const far_ = [CC(190), 47, -190], back = onRidge(SADDLE + 16, 1.4, 7.5), mine = smooth(8.8, 9.3, t) * (t < HIT_T ? 1 : 0), sun = far_.map((v, i) => mix(v, back[i], mine) - V.eye[i]);
+  const W = {
+    t, a: [open_, t < LAND ? 23 : 23 + 190 * ramp(LAND, 8.8, t) ** 1.2, 1 + 0.7 * Math.exp(-Math.max(0, a) * 5) * (a >= 0), t], b: [sun[0] / -sun[2], sun[1] / -sun[2], 1 - smooth(9.9, 10.1, t), 1],
+    d: [9.5 * smooth(CUT - 0.1, 11.05, t), 160 * outCubic(ramp(CUT, 10.7, t)), a >= 0 ? outBack(ramp(CUT, 10.3, t)) : 0, smooth(CUT, 10.7, t)],
+  };
+  const space_ = (far = 1e4) => march(F, "PL_RIDGE", V, { ...W, far });
+  space_();
+  // the keeper of the zero rises out of the far basin to watch
+  if (t >= 10.3) {
+    const col = stand(F, V, [CC(190) + 52, 8, -190], { ax: 640, foot: 640, px: 720, m: 62 });
+    if (col.z > 0) { F.cels((P) => colossus(hazed(P, "#8a2a8a", 0.16), { t, rise: outCubic(ramp(10.3, 11.0, t)), open: t < 10.55 ? 0.03 : 0.8 * outBack(ramp(10.55, 10.75, twos(t, 24))), glow: 0.55 }), col); space_(col.z); }
+  }
+  const mz = t < HIT_T ? project(V, onRidge(SADDLE, 2.8, 3)).z : project(V, onRidge(SADDLE, 0, 3)).z, sz = project(V, onRidge(...sealAt(t).slice(0, 2), 1)).z;
+  const near_ = a < 0 ? Math.max(sz, 1.6) : 4.6;
+  flung(F, V, t, Math.max(mz, near_), 1e4);
+  monster(F, V, t);
+  if (mz > 0.7 && t < HIT_T) space_(mz - 1.5);
+  flung(F, V, t, near_, mz);
+  landing(F, V, t);
+  // the shock of the landing, of the throw and of the cut, along the crest
+  F.cels((P) => {
+    for (const [t0, s, grow] of [[LAND, 25, 8], [9.9166, 51.8, 6]]) for (const d0 of [0, 0.09]) {
+      const g = t - t0 - d0; if (g < 0 || g > 0.4) continue;
+      const R = 0.6 + grow * outCubic(g / 0.4), q = Array.from({ length: 29 }, (_, i) => { const an = (i / 28) * 6.2832, p = project(V, onRidge(s + R * Math.sin(an), R * Math.cos(an) * 0.55, 0.1)); return [p.x, p.y, p.z]; });
+      if (q.every((p) => p[2] > 1)) { const l = q.map((p) => [p[0], p[1]]), w = 1 - g / 0.4; P.line(l, [15 * w, 15 * w], INK, { wob: 0 }); P.line(l, [8 * w, 8 * w], [2.4, 2.1, 1.0], { wob: 0 }); }
+    }
+  });
+  const [ss, sd, sh] = sealAt(t);
+  if (sh < 6 && a < 0) F.cels((P) => { const q = Array.from({ length: 20 }, (_, i) => { const an = (i / 20) * 6.2832, p = project(V, onRidge(ss + 0.5 * Math.sin(an), sd + 1.15 * Math.cos(an), 0.03)); return [p.x, p.y]; }); P.fill(q, { col: "#14041f", a1: 0.8 / (1 + sh * 0.5), soft: 8, wob: 0 }); });
+  if (t < LAND + 0.05) {
+    const at_ = sealStand(F, V, t), h = [640 + at_.sx, 360 + at_.sy - 1.9 * project(V, onRidge(...sealAt(t).slice(0, 2), sealAt(t)[2])).k], top = project(V, onRidge(18, -0.2, 17)), w = 1 - ramp(LAND - 0.02, LAND + 0.05, t);
+    F.cels((P) => {
+      const q = [h, [mix(h[0], top.x, 0.4) + 26 * Math.sin(t * 40), mix(h[1], top.y, 0.4)], [mix(h[0], top.x, 3), mix(h[1], top.y, 3)]];
+      P.line(q, [18 * w, 12 * w, 5 * w], INK, { wob: 0 }); P.line(q, [10 * w, 7 * w, 2 * w], [2.5, 2.2, 1.0], { wob: 0 });
+    });
+  }
+  // the refused, standing chained on the lips of the cut
+  F.cels((P) => {
+    for (const [t0, s, d, seed] of REFUSED) {
+      if (t < t0 - 0.25) continue;
+      const fall = 1 - inCubic(ramp(t0 - 0.25, t0, t)), y = ground(CC(s) + Math.sign(d) * (Math.abs(d) - 9.5), s), g = project(V, [CC(s) + d, y, -s]), p = project(V, [CC(s) + d, y + 16 * fall, -s]);
+      if (p.z < 1) continue;
+      const r = 2.7 * g.k;
+      verdict(P, t - t0, g.x, g.y, r, true, seed);
+      if (t < t0) { for (const [dx, w] of [[-0.45, 0.16], [0, 0.3], [0.45, 0.12]]) P.line([[p.x + dx * r, p.y - 1.4 * r - (6 - 2 * Math.abs(dx)) * r], [p.x + dx * r, p.y - 2 * r]], [0, r * w, 0], "#fff6d8", { wob: 0 }); jewel(P, p.x, p.y - 1.4 * r, r * 0.75, "raw", t * 11 + seed); }
+      else bound(P, g.x, g.y, r, outBack(ramp(t0, t0 + 0.16, t)));
+      burst(P, t - t0, g.x, g.y - r, 14, 260, "#ff5ab0", seed);
+    }
+  });
+  // the line, thrown from the flipper into the thing, then held taut down into the cut
+  const seal = sealCel(F, V, t);
+  if (t >= 9.9166) {
+    const h = seal.toScreen(a < 0.42 ? handPoint("point", 0, -150) : handPoint("drop", 26, -128)), m = project(V, onRidge(SADDLE, 0, t < CUT ? 5 : 0.2)), g = outCubic((t - 9.9166) / 0.08);
+    const x1 = mix(h[0], m.x, g), y1 = mix(h[1], m.y, g), sag = a < 0 ? 40 * (1 - g) : 0, q = [h, [mix(h[0], x1, 0.5), mix(h[1], y1, 0.5) + sag], [x1, y1]];
+    F.cels((P) => {
+      P.line(q, [20, 9], INK, { wob: 0 }); P.line(q, [12, 5], [2.5, 2.2, 1.0], { wob: 0 }); P.line(q, [44, 20], [1.0, 0.7, 0.2], { add: 1, soft: 20, a1: 0.5, wob: 0 });
+      plumbLine(P, x1, y1 - 40, 4, { size: 0.9, halo: 0.8 });
+    });
+  }
+  // sparks where its feet grind the line, and the air rushing by
+  if (seal.run > 0) {
+    const [s2, d2] = sealAt(t), f = project(V, onRidge(s2, d2, 0)), n = Math.floor(t * 24);
+    F.cels((P) => {
+      for (let i = 0; i < 26; i++) {
+        const s = i % 2 ? 1 : -1, an = 0.12 + 0.9 * hash(i + n * 3), L = (80 + 320 * hash(i * 7 + n)) * seal.run, x0 = f.x + s * (30 + 70 * hash(i + n)), y0 = f.y - 6;
+        P.line([[x0, y0], [x0 + s * L * Math.cos(an), y0 - L * Math.sin(an) * 0.35 + L * 0.3]], [0, 9 + 9 * hash(i), 0], i % 3 ? [2.4, 2.0, 0.9] : [2.2, 0.5, 1.4], { wob: 0 });
+      }
+    });
+  }
+  // the air going past: thin strokes all round the hero, never across it
+  const rush = a < 0 ? Math.max(1 - smooth(8.25, LAND, t), smooth(8.6, 8.72, t) * (1 - smooth(9.2, 9.42, t))) : 0;
+  if (rush > 0) {
+    const M = project(V, onRidge(...sealAt(t).slice(0, 2), sealAt(t)[2] + 1.5)), n = Math.floor(t * 12);
+    F.cels((P) => {
+      for (let i = 0; i < 30; i++) {
+        const an = ((i + 0.8 * hash(i * 3 + n)) / 30) * 6.2832, c = Math.cos(an), w = Math.sin(an), r = 1 + 0.5 * hash(i + n * 7), L = (120 + 260 * hash(i * 5 + n)) * rush;
+        const x = M.x + c * 430 * r, y = M.y + w * 310 * r;
+        P.line([[x, y], [x + c * L, y + w * L * 0.75]], [0, 4 + 7 * hash(i + n), 0], i % 3 ? "#fff6d8" : "#ffd23a", { a1: 0.85, wob: 0 });
+      }
+    });
+  }
+  F.sky("EMBERS", { t: t * 1.2, a: "#ffd84a", k: 0.4, blend: "add" });
+  const held = smooth(9.45, 9.9, t) * (t < HIT_T ? 1 : 0);
+  return {
+    bloom: a >= 0 ? 0.42 : 0.55, knee: 1.05, vig: 0.34 + 0.22 * held, bars: 0.085 * held, grain: 0.03,
+    zoomBlur: t < CUT ? 0.025 * Math.exp(-(t - 7.896) * 8) + 0.022 * Math.exp(-Math.max(0, t - LAND) * 16) * (t >= LAND) : 0.06 * Math.exp(-(t - CUT) * 14),
+    zoomAt: [0.6, 0.55], flash: on(t, LAND, 1) * 0.08 + on(t, CUT, 1) * 0.09, flashC: [1, 0.93, 0.7],
+  };
+}
 
 // ---- the shots ------------------------------------------------------------------------------------------------------------------
 // the transformation flash: one squashed drawing of the hero still in cream line, then the painted model
@@ -469,108 +843,8 @@ const SHOTS = [
     F.sky("MIST", { t, a: "#f26a12", aa: 0.3, b: [0, 0, 700, 1], blend: "over" });
     return { bars: 0.13, bloom: 0.55, vig: 0.45, zoomBlur: 0.06 * go, zoomAt: [0.5, 0.1] };
   }],
-  // the bob meets the line, and the SMEAR is standing on it
-  [7.75, (F, t) => {
-    const a = t - 7.75, S = STONE.violet, k = outCubic(a * 1.8), cam = { x: 640, y: 380 - 20 * k, zoom: 1.16 - 0.12 * k, roll: 0.09 };
-    if (a < 3.5 / fps) return strike(F, a);
-    // one dark violet behind, so that only the two halves and the point of contact carry light
-    F.sky("NOUGHT", { t, a: "#3a1a86", b: "#120426", k: 0.35, ...cam, zoom: 1 });
-    F.cels((P) => arena(P, { y: 470, tone: "dim" }), cam);
-    const q2 = twos(t, 24) - 7.75;
-    F.cels((P) => {
-      // cracks and the shock, on the ground behind everything
-      for (let i = 0; i < 7; i++) {
-        const an = (i / 7) * 6.2832 + hash(i) * 0.4; let x = 640, y = 540; const q = [[x, y, 1]];
-        for (let j = 0; j < 5; j++) { const L = 130 * outCubic(a * 5); x += Math.cos(an + (hash(i * 7 + j) - 0.5) * 1.4) * L; y += Math.sin(an + (hash(i * 7 + j) - 0.5) * 1.4) * L * 0.3; q.push([x, y, 1]); }
-        P.line(q, [16, 9, 0], INK); P.line(q, [5, 2.5, 0], "#8a4cff", { wob: 0 });
-      }
-      for (let i = 0; i < 8; i++) {
-        const side = i % 2 ? 1 : -1, x = 640 + side * (90 + 560 * hash(i)) * (0.55 + outCubic(a * 2) * 0.55), y = 580 - (260 + 420 * hash(i + 9)) * a * 2 + 620 * a * a + 60 * hash(i + 3);
-        rock(P, x, y, 16 + 40 * hash(i + 5) ** 2, a * 6 * (hash(i + 7) - 0.5) + i, S);
-      }
-      for (const d0 of [0, 0.12]) { const g = a - d0; if (g > 0 && g < 0.55) ring(P, 640, 510, 90 + 1100 * outCubic(g), 24 * (1 - g / 0.55)); }
-      // split from the crown down and thrown apart
-      const u = ramp(0.125, 0.6, q2), out = 1 - (1 - u) ** 1.7;
-      for (const s of [-1, 1]) P.with(place(640 + s * (80 + 440 * out), 420 - 130 * Math.sin(2.6 * u) + 60 * u, 0.82, 640 + s * 160, 420, s * (0.1 + 0.75 * out)), () => smearHalf(P, s, 0));
-    }, cam);
-    F.cels((P) => {
-      plumbLine(P, 640, -200, 200 + 510 - 102 * 2.1 + (a < 0.25 ? 16 * Math.sin(a * 60) * (1 - a * 4) : 0) - 90 * Math.sin(Math.PI * ramp(0.16, 0.56, a)), { size: 2.1, glow: 1.2 });
-      star(P, a, 640, 515, 340, 1);
-      shards(P, a, 640, 505, 12, 3);
-    }, cam);
-    speed(F, t, 640, 500, "#fff3a6", 0.45 * (1 - ramp(0.1, 0.4, a)), 0.75);
-    return { bloom: 0.45, zoomBlur: 0.12 * Math.exp(-a * 10), zoomAt: [0.5, 0.32] };
-  }],
-  // zero. Everything that was thrown goes back, the hero winds the cord, and the thing behind the line takes hold of the wall
-  [8.35, (F, t) => {
-    const u = ramp(8.35, 10.3, t), d = twos(t), back = 1 - inCubic(ramp(8.35, 10.0, t)), q = twos(t, 24);
-    // heave, strain, heave
-    const rise = 0.8 * outCubic(ramp(8.45, 9.0, t)) + 0.05 * ramp(9.0, 9.5, t) + 0.15 * outBack(ramp(9.52, 9.92, t)), strain = Math.sin(Math.PI * ramp(9.1, 9.55, t));
-    const cam = { x: 640, y: mix(420, 340, smooth(8.35, 10, t)), zoom: mix(1.14, 0.98, outCubic(u)), roll: 0.04 * back };
-    violet(F, t, { ...cam, zoom: 1 }, 1.2);
-    F.sky("ZERO", { t, a: "#ffd84a", b: [700, 300, 0, 0], k: 0.55 + 0.45 * back, blend: "over" });
-    const giant = { t, rise: Math.min(1, rise) + 0.012 * strain * Math.sin(t * 50), planted: true, slam: t < 8.75 ? 0 : 1, arms: [[-1, 420, 395 + LIFT[lifted(t)]], [1, 1112, 436 + LIFT[lifted(t)]]], glow: 1 + 0.8 * on(t, 10.0, 4), open: t < 8.9 ? 0.03 : 0.82 * outBack(ramp(8.9, 9.05, q)), tilt: -0.05 * strain + 0.04 * Math.sin(Math.PI * ramp(9.6, 10.2, t)) }, far = at(640, 230, 700, 300, 0.72);
-    F.cels((P) => colossus(P, giant), far);
-    F.cels((P) => arena(P, { y: 690, tone: "violet" }), cam);
-    F.cels((P) => {
-      // the wall splits under each hand as it takes hold
-      const g = outCubic((t - 8.95) / 0.18);
-      if (g > 0) for (const [hx, hy] of [[420, 420], [1112, 462]]) {
-        for (let i = 0; i < 6; i++) { let x = hx, y = hy; const c = [[x, y, 1]]; for (let j = 1; j < 5; j++) { x += (i - 2.5) * 30 * g + (hash(i * 9 + j) - 0.5) * 60 * g; y += 62 * g; c.push([x, y, 1]); } P.line(c, [20, 11, 0], INK); P.line(c, [7, 3, 0], "#ffd84a"); }
-        burst(P, t - 8.95, hx, hy, 34, 520, "#c9a8ff", hx);
-        for (let i = 0; i < 9; i++) { const a = t - 8.95; if (a > 0 && a < 0.9) rock(P, hx + (i - 4) * (40 + 260 * a), hy - (500 + 300 * hash(i)) * a + 1100 * a * a, 14 + 22 * hash(i + hx), a * 7 + i, STONE.violet); }
-      }
-    }, far);
-    // the smear: a tapered drag from where each hand was a drawing ago, under the hand itself
-    const n = lifted(t);
-    if (n > 0 && n < LIFT.length - 1) F.cels((P) => {
-      for (const [, x, y] of giant.arms) {
-        const from = y - LIFT[n] + LIFT[n - 1];
-        P.fill([[x - 130, y], [x + 130, y], [x + 14, from, 1], [x - 14, from, 1]], { col: "#ffe58c", col2: "#f2167f", grad: [x, y, x, from], ink: INK, inkW: 5, wob: 0 });
-        for (const d of [-165, -110, 110, 165]) P.line([[x + d * 0.4, from], [x + d, y]], [0, 14, 0], "#fff6d8", { wob: 0 });
-      }
-    }, far);
-    F.cels((P) => colossusHands(P, giant), far);
-    F.cels((P) => {
-      for (let i = 0; i < 46; i++) {
-        const hx = 80 + 1150 * hash(i + 2), hy = 610 + 100 * hash(i + 4), a = hash(i + 6) * 6.283, v = 200 + 520 * hash(i + 8), r = 8 + 30 * hash(i + 5) ** 2;
-        let x = hx + Math.cos(a) * v * back, y = hy - Math.abs(Math.sin(a)) * v * 1.2 * back;
-        // the face stays clear: a rock that would cross it slides round
-        const near = Math.hypot((x - 700) / 180, (y - 340) / 200);
-        if (near < 1) { x = 700 + (x - 700) / near; y = 340 + (y - 340) / near; }
-        if (back > 0.04) P.line([[x, y], [x + Math.cos(a) * 190 * back, y - Math.abs(Math.sin(a)) * 230 * back]], [r * 0.7, 0], "#fff3a6", { a1: 0.8 });
-        rock(P, x, y, r, a * back * 9, STONE.violet);
-      }
-      burst(P, t - 10.0, 500, 395, 30, 500, "#fff3a6", 21); burst(P, t - 10.0, 1035, 435, 30, 500, "#fff3a6", 31);
-    }, cam);
-    // the cord swung round, the wrong way, faster as the zero comes; then the whole arm throws it at the thing
-    const thrown = t >= 9.9166, pose = thrown ? "point" : "wind";
-    const [hx, hy] = handPoint("wind", 0, -100), spin = -(d - 8.35) * 11 - (d - 8.35) ** 2 * 5, orbit = (a) => [hx + 250 * Math.cos(a), hy + 200 * Math.sin(a)];
-    const moves = hero_(t, [[8.35, 0, 0, 0], [8.5, -0.08, 0.06, -0.03], [8.75, -0.17, 0.015, -0.05], [9.25, -0.02, 0.07, 0], [9.6, -0.12, 0.09, -0.04], [9.917, 0.17, 0.01, 0.06]]);
-    F.cels((P) => P.with(moves, () => {
-      if (!thrown) P.line(Array.from({ length: 16 }, (_, i) => orbit(spin + i * 0.22)), [30, 0], [2.0, 1.6, 0.5], { a1: 0.75 });
-      figure(P, { t: d, pose, small: true, line: false, outline: 15, wind: 2 * back + 0.9 + 2.6 * on(t, 8.75, 10), expression: thrown ? "shout" : t < 9.25 ? "power" : "shout", jaw: thrown ? 1 : t < 9.25 ? 0.2 : 0.55, view: thrown ? "quarter" : d < 8.833 ? "front" : "quarter", yaw: !thrown && d >= 8.75 && d < 8.833 ? 0.75 : 0 });
-      if (!thrown) {
-        const [bx, by] = orbit(spin);
-        P.line([[hx, hy], [bx, by]], [12, 12], INK); P.line([[hx, hy], [bx, by]], [6, 6], GOLD.hot);
-        plumbLine(P, bx, by - 50, 4, { size: 1.0, halo: 0.6 });
-      } else {
-        const [px, py] = handPoint("point", 0, -200), g = outCubic((t - 9.917) / 0.12), e = [mix(px, 2150, g), mix(py, -60, g)];
-        if (t < 10.0) sweep(P, [hx, hy], [px, py], [640, -60], 190);
-        P.line([[px, py], [mix(px, e[0], 0.5), mix(py, e[1], 0.5) + 60 * (1 - g)], e], [13, 13, 13], INK); P.line([[px, py], [mix(px, e[0], 0.5), mix(py, e[1], 0.5) + 60 * (1 - g)], e], [6, 6, 6], GOLD.hot);
-        plumbLine(P, e[0], e[1] - 40, 4, { size: 1.6, halo: 1 });
-      }
-    }), framing(212, 716, 500));
-    F.sky("EMBERS", { t: -t * 1.6, a: "#ffd84a", k: 0.8, blend: "add" });
-    return { bloom: 0.7, flash: on(t, 10.0, 2) * 0.8, flashC: [1, 0.95, 0.75] };
-  }],
-  // the court: one side, the other side, or refused. The lens cranes down the line
-  [10.3, (F, t) => {
-    const u = smooth(10.3, 11.35, t), cam = { x: mix(700, 648, u), y: mix(316, 372, u), zoom: mix(1.0, 1.14, u) };
-    court(F, t, { vx: mix(820, 780, u), hz: mix(150, 168, u), cam, glow: 0.7 + 0.3 * on(t, 11.7, 6) });
-    pointer(F, t);
-    return { bloom: 0.55, vig: 0.34 };
-  }],
+  // one move along the dividing line: see ridge()
+  [7.75, (F, t) => ridge(F, t)],
   // eyes and the gold line, close: watching them sort
   [11.35, (F, t) => {
     const d = twos(t), a = ramp(11.35, 11.8, t), cam = { x: 640, y: 360, zoom: 1.0 + 0.09 * outCubic(a), roll: -0.05 };

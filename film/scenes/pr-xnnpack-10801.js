@@ -3,8 +3,9 @@
 // out, 144 down to 112; the picture creases shut with him inside it.
 import * as M from "../cast/mirage.js";
 import * as Foe from "../cast/mirage-foe.js";
-import { flakes, oddRoom, room, stack } from "../cast/mirage-room.js";
-import { below, change, inverted, overhead, paperDoll, parcel, petals, platePup, pupWakes, snap, STAGES } from "../cast/mirage-sets.js";
+import * as Sky from "../cast/mirage-space.js";
+import { flakes, room, stack } from "../cast/mirage-room.js";
+import { change, inverted, paperDoll, parcel, petals, platePup, pupWakes, snap, STAGES } from "../cast/mirage-sets.js";
 import { act, burst, hash, inCubic, outBack, outCubic, ramp, shake, slash, smooth, twos } from "../fx.js";
 import { mix, mixc } from "../painter.js";
 
@@ -12,7 +13,6 @@ export const dur = 17.5;
 export const fps = 24;
 const PUP = [637, 590]; // the pup in the plates
 const HOME = 16.7;
-const BURSTS = [9.45, 9.7, 9.95]; // the rooms slam open with her fan
 const HITS = [[2.12, 10], [6.72, 34, 0.22], [8.55, 9], [9.46, 10], [9.71, 14], [9.96, 20], [12.25, 18, 0.14], [12.62, 30, 0.2], [14.3, 26, 0.18], [14.46, 30, 0.14]];
 const VM = "#e83b1c";
 
@@ -187,6 +187,7 @@ void main() { // black lacquer behind everything, a pale bloom where the light s
 
 export async function load(F) {
   await F.loadPlates("pr-xnnpack-10801");
+  Sky.load(F);
   F.shader("HALL", HALL); F.shader("CARD", CARD); F.shader("CUT", CUT); F.shader("LEAVES", LEAVES); F.shader("INSIDE", INSIDE); F.shader("DARK", DARK); F.shader("PANEL", PANEL);
   F.air.COPY = F.g.pass(COPY);
   F.hold = F.g.target(F.paint.w, F.paint.h);
@@ -386,6 +387,23 @@ function house(P, t) {
   }
 }
 
+// her in the stack shot at any time: the flight before it ends on these same drawings
+function stackHer(t) {
+  const d = twos(t), fold = ramp(11.98, 12.42, t);
+  const sw = keyAt(d, [[11.3, 0.1], [11.417, 0.35], [11.583, -0.35], [11.667, -0.7], [11.75, -0.92], [11.917, -1.0], [12.0, 0.75, -1.0], [12.083, 0.9], [12.167, 0.72], [12.33, 0.55], [12.667, 0.3], [12.917, 0.16]]);
+  const her = { swing: sw[1], shut: blink(d, 11.42, 12.67), t: d, x: 300, y: 700, h: 520, pose: "power", mood: "power", wind: 1.4, stream: -0.6 - 0.3 * Math.min(1, fold * 3), yaw: d < 11.66 ? 0.35 : d < 12 ? 0.05 : 0.4, roll: d >= 12.667 ? 0.09 : 0 };
+  const keys = [[11.3, 0, 0, 0], [11.58, -0.07, 0.04, 0.03], [11.75, -0.12, 0.09, 0.04], [12.0, 0.17, 0.05, -0.05], [12.42, 0.04, 0, 0], [12.9, -0.02, 0.01, 0]];
+  return { sw, herself: (P, o) => P.with(act(t, { x: 300, foot: 700, top: 180, keys, snap: 5 }), () => M.figure(P, { ...her, ...o })) };
+}
+
+// the end of a crane's jib, under the stack and under him
+function deck(P) {
+  P.fill([[660, 654, 1], [1360, 640, 1], [1360, 716, 1], [622, 724, 1]], { col: "#171420", ink: "#08070b", inkW: 6, wob: 0.3 });
+  for (let i = 0; i < 9; i++) P.line([[700 + i * 74, 653 - i * 1.5, 1], [668 + i * 80, 722, 1]], [3, 3], "#35303f", { wob: 0.3 });
+  P.fill([[622, 724, 1], [1360, 716, 1], [1360, 748, 1], [622, 756, 1]], { col: VM, ink: "#08070b", inkW: 6, wob: 0.3 });
+  P.line([[622, 724, 1], [1360, 716, 1]], [5, 5], "#f7f5f8", { wob: 0.3 });
+}
+
 // ---- the shots, in order: [start, draw] -------------------------------------------------------------------------------------------
 const card = (F, k, th, hw, zoom, plate = F.plateNow, lift = 0) => F.g.draw(F.air.CARD, F.paint, { uTex: F.hold, uPlate: plate, uK: lift, uB: [k, th, hw, zoom], uA: [0.91, 0.23, 0.11, 1] }, "over");
 
@@ -549,96 +567,12 @@ const SHOTS = [
     if (t > 8.55 && t < 9.0) F.sky("SPEED", { t, a: "#ffffff", aa: 0.7 * (1 - ramp(8.7, 9.0, t)), b: [620, 500, 0.5, 0], blend: "over" });
     return { bars: 0.1, bloom: 0.6, vig: 0.4 };
   }],
-  // the room that was there all along: it slams open in three bursts, each on a sweep of her fan
-  [9.4, (F, t) => {
-    const a = t - 9.4, u = outCubic(a / 0.8), d = twos(t), gone = BURSTS.filter((b) => t >= b).length, vx = [640, 520, 690, 450][gone], vy = mix(330, 236, u) + [0, 0, 36, -10][gone];
-    const n = BURSTS.filter((b) => d >= b - 0.02).length, through = BURSTS.reduce((s, b) => s + outCubic(ramp(b, b + 0.16, t)), 0) / 3;
-    const punch = BURSTS.reduce((s, b) => s + (t >= b ? 0.06 * Math.exp(-(t - b) * 14) : 0), 0);
-    const cam = { x: 640, y: 360, zoom: mix(1.1, 1.0, u) + punch + 0.1 * through, roll: mix(0.07, -0.03, through) };
-    // it begins as the white hall; the room stands up out of it
-    if (a < 0.3) hall(F, t, vy + 30, cam);
-    else dark(F, t, [vx, vy], 0.5, cam);
-    F.cels((P) => {
-      room(P, { t, vx, vy, dz: 1.25 * through, at: 9.42, bursts: BURSTS });
-      // a room hinges in from the side, the ceiling, then the floor, each far larger than she is
-      for (const [i, [x, y, s, turned, from]] of [[20, 250, 170, 1.3, [-420, 0]], [760, -40, 165, 3.34, [0, -400]], [1270, 660, 215, -1.0, [260, 380]]].entries()) {
-        const g = outBack(ramp(BURSTS[i] - 0.02, BURSTS[i] + 0.17, t));
-        if (g > 0.02) oddRoom(P, x + from[0] * (1 - g), y + from[1] * (1 - g), s, turned + 0.7 * (1 - g), Math.min(1.06, g), i === 2 ? 0 : 1);
-      }
-      for (const [i, b] of BURSTS.entries()) if (t >= b && t < b + 0.2) {
-        const g = 1 - (t - b) / 0.2;
-        P.fill(Array.from({ length: 16 }, (_, j) => [vx + 330 * Math.cos(j * 0.3927), vy + 260 * Math.sin(j * 0.3927)]), { col: [0.85, 0.13, 0.04], add: 1, soft: 170, a1: 0.65 * g, wob: 0 });
-        burst(P, t - b, vx, vy, 30, 700 + 120 * i, VM, 31 + i);
-      }
-      // wind back, cut, carry through: down, up, then the big one
-      const sw = keyAt(d, [[9.4, -0.6], [9.5, 0.5, -0.6], [9.583, 0.3], [9.667, 0.62], [9.75, -0.6, 0.62], [9.833, -0.42], [9.917, -0.85], [10.0, 0.62, -0.85], [10.083, 0.72], [10.167, 0.46]]);
-      const q = { swing: sw[1], shut: blink(d, 9.6, 10.17), t: d, x: 850, y: 708, h: 490, pose: "power", mood: "power", glow: 0.8, wind: 1.6 + 0.5 * n, stream: [-0.15, -0.5, -0.3, -0.75][n], wrist: [1.15, 0.6, 0.1, -0.42][n], open: [0.18, 0.55, 0.82, 1][n], yaw: [0.3, -0.1, -0.25, -0.35][n], roll: [0.05, -0.02, 0.02, -0.08][n] };
-      shadow(P, 850, 710, 116);
-      shadow(P, 210, 700, 100);
-      const keys = [[9.4, -0.07, 0.06, 0.02], [9.5, 0.09, 0, -0.03], [9.667, 0.04, 0.08, 0], [9.75, -0.08, -0.01, 0.03], [9.917, -0.11, 0.07, 0.04], [10.0, 0.13, 0.04, -0.05]];
-      P.with(act(t, { x: 850, foot: 708, top: 218, keys, snap: 5 }), () => M.figure(P, q));
-      if (sw[2] !== undefined) fanSmear(P, 850, 708, 490, sw[2], sw[1]);
-      // the blade slips from him as the last doors go
-      const slip = inCubic(ramp(9.86, 10.1, d));
-      // ready, then he flinches low, staggers back, and the blade drops
-      const [pose, beat, x, yaw, pitch, roll, sword] = [
-        ["ready", "stare", 250, 0.3, 0, 0.02],
-        ["crouch", "brace", 236, 0.55, 0.05, 0.14, { x: 752, y: 500, a: -1.3, len: 360 }],
-        ["push", "stare", 205, 0.3, -0.24, -0.2, { x: 650, y: 450, a: -1.0, len: 360 }],
-        ["daze", "shut", 184, -0.45, 0.14, -0.1, { x: mix(756, 800, slip), y: mix(498, 686, slip), a: mix(1.02, 0.06, slip), len: 360 }],
-      ][n];
-      // each door that slams knocks him back
-      P.with(act(t, { x, foot: 696, top: 276, keys: [[9.4, 0, 0, 0], [9.5, -0.11, 0.07, 0], [9.66, -0.02, 0.01, 0], [9.75, -0.17, 0.03, 0], [9.91, -0.07, 0, 0], [10.0, -0.18, 0.1, 0]], snap: 5 }), () => Foe.foe(P, { t: d, pose, beat, mood: "stunned", x, y: 696, h: 420, yaw, pitch, roll, look: [n === 2 ? 1 : 0.4, n === 2 ? -0.8 : 0], sword }));
-    }, cam);
-    // the door she takes us through: its frame rushes past the lens
-    F.cels((P) => {
-      for (const b of BURSTS) {
-        const g = ramp(b, b + 0.17, t);
-        if (g <= 0 || g >= 1) continue;
-        const w = mix(430, 900, inCubic(g)), h = w * 0.78, q = [[vx - w, vy - h], [vx + w, vy - h], [vx + w, vy + h], [vx - w, vy + h], [vx - w, vy - h]].map(([x, y]) => [x, y, 1]);
-        P.line(q, q.map(() => 14 + 90 * g), "#08070b", { step: 60 });
-        P.line(q.map(([x, y]) => [vx + (x - vx) * 0.9, vy + (y - vy) * 0.9, 1]), q.map(() => 4 + 10 * g), VM, { step: 60 });
-      }
-    }, cam);
-    return { bloom: 0.6, vig: 0.45 };
-  }],
-  // from the floor: she stands over it and the rooms fold in above her
-  [10.25, (F, t) => {
-    const d = twos(t), a = t - 10.25, cam = { x: 640, y: 360 - 22 * a, zoom: 1.02 + 0.12 * a, roll: -0.09 + 0.05 * a };
-    dark(F, t, [800, 150], 0.9, cam);
-    F.cels((P) => {
-      overhead(P, t, a);
-      const sw = [keyAt(d, [[10.25, 0.3], [10.333, 0.06], [10.417, -0.26], [10.583, -0.1], [10.667, 0.06]])[1]];
-      const bend = act(t, { x: 520, foot: 1150, top: 140, keys: [[10.25, 0.02, 0.01, 0], [10.42, -0.02, 0.015, 0], [10.67, 0.025, 0, -0.01]], snap: 3, coil: 0.08 });
-      P.with((x, y) => [640 + (x - 640) * (1 + (y - 360) * 0.00072), y], () => {
-        P.with(bend, () => M.figure(P, { t: d, x: 520, y: 1150, h: 1010, pose: "power", mood: "power", glow: 0.7, wind: 2, stream: -0.6, pitch: -0.1, yaw: d < 10.5 ? 0.3 : 0.14, swing: sw[0], rim: "#ffffff" }));
-      });
-      flakes(P, a + 0.25, 700, 120, 30, 700, 71, 60);
-    }, cam);
-    return { bloom: 0.55, vig: 0.45 };
-  }],
-  // from the ceiling: he steps back and looks for a way out among the doors
-  [10.78, (F, t) => {
-    const d = twos(t), a = t - 10.78, cam = { x: 640, y: 372, zoom: 1.0 + 0.3 * smooth(0, 0.55, a), roll: 0.1 + 0.16 * a };
-    const step = smooth(10.9, 11.08, d), yaw = d < 10.9 ? -0.7 : d < 11.08 ? 0.7 : -0.1, x = 690 - 110 * step, y = 476 + 34 * step;
-    const pose = d < 10.9 ? "daze" : d < 11.08 ? "push" : "crouch";
-    dark(F, t, [640, 420], 0.4, cam);
-    F.cels((P) => {
-      below(P, t, a);
-      P.fill([[x - 40, y], [x + 40, y - 8], [x + 190, y + 100], [x + 110, y + 118]], { col: "#15121c", a1: 0.6, soft: 6, wob: 0 });
-      const bend = act(t, { x, foot: y + 24, top: y - 296, keys: [[10.78, 0.06, 0.02, 0], [10.9, -0.14, 0.05, 0], [11.08, 0.13, 0.09, 0], [11.22, 0.03, 0.06, 0]], snap: 5 });
-      P.with((px, py) => [px, y + (py - y) * 0.82], () => P.with(bend, () => Foe.foe(P, { t: d, pose, beat: d < 11.08 ? "stare" : "brace", mood: "stunned", mirror: d >= 11.08, x, y: y + 24, h: 320, yaw, pitch: -0.22, look: [Math.sign(yaw), -0.8] })));
-    }, cam);
-    return { bloom: 0.45, vig: 0.55 };
-  }],
+  // her stroke, in real space: from behind the raised fan, out over the harbour, through the cloud and back to her
+  [9.4, (F, t) => Sky.flight(F, t, stackHer(t))],
   // the stack. Two boxes are empty; the doors swing, the gap folds out, the rest drops
-  [11.3, (F, t) => {
-    const d = twos(t), a = t - 11.3, open = smooth(11.55, 11.95, d), fold = ramp(11.98, 12.42, t), fell = Math.floor((t - 12.458) * 24 + 0.01) + 1, drop = fell < 1 ? 0 : Math.min(1, fell / 4) ** 1.5, landed = t - 12.625, bounce = Math.exp(-Math.max(0, landed) * 9) * Math.sin(Math.max(0, landed) * 34);
-    const hit = smooth(12.0, 12.25, t), cam = { x: 640 + 30 * smooth(0, 1.9, a) + 30 * hit, y: 368, zoom: mix(1.0, 1.04, a / 1.9) + 0.05 * hit, roll: -0.06 };
-    const sw = keyAt(d, [[11.3, 0.1], [11.417, 0.35], [11.583, -0.35], [11.667, -0.7], [11.75, -0.92], [11.917, -1.0], [12.0, 0.75, -1.0], [12.083, 0.9], [12.167, 0.72], [12.33, 0.55], [12.667, 0.3], [12.917, 0.16]]);
-    const her = { swing: sw[1], shut: blink(d, 11.42, 12.67), t: d, x: 300, y: 700, h: 520, pose: "power", mood: "power", wind: 1.4, stream: -0.6 - 0.3 * Math.min(1, fold * 3), yaw: d < 11.66 ? 0.35 : d < 12 ? 0.05 : 0.4, roll: d >= 12.667 ? 0.09 : 0 };
-    const keys = [[11.3, 0, 0, 0], [11.58, -0.07, 0.04, 0.03], [11.75, -0.12, 0.09, 0.04], [12.0, 0.17, 0.05, -0.05], [12.42, 0.04, 0, 0], [12.9, -0.02, 0.01, 0]];
-    const herself = (P, o) => P.with(act(t, { x: 300, foot: 700, top: 180, keys, snap: 5 }), () => M.figure(P, { ...her, ...o }));
+  [12.25, (F, t) => {
+    const d = twos(t), open = smooth(11.55, 11.95, d), fold = ramp(11.98, 12.42, t), fell = Math.floor((t - 12.458) * 24 + 0.01) + 1, drop = fell < 1 ? 0 : Math.min(1, fell / 4) ** 1.5, landed = t - 12.625, bounce = Math.exp(-Math.max(0, landed) * 9) * Math.sin(Math.max(0, landed) * 34);
+    const cam = Sky.stackCam(t), { sw, herself } = stackHer(t);
     const boxes = (P) => stack(P, { t, x: 810, y: 660 + 14 * bounce, open, fold, drop, glow: open, count: landed < 0 ? 144 : 112 });
     // him, on the far side of it: looking up at the gap, then off his feet
     const him = (P) => {
@@ -663,12 +597,19 @@ const SHOTS = [
       F.cels((P) => { house(inverted(P), t); boxes(inverted(P)); him(inverted(P)); herself(P, { glow: 0 }); }, cam);
       return { bloom: 0, vig: 0, grain: 0.05 };
     }
-    roomPicture(F, t, { vx: 420, vy: 520, dz: 0.2, cam: { ...cam, roll: -0.03 } });
-    F.cels((P) => { box(P, 640, 900, 900, 1100, { col: "#0b0910", a1: 0.5 }); }, cam);
+    // until the stack lands, the sky she opened stays; the landing slams the house's dark back
+    const open_ = landed < 0;
+    if (open_) {
+      Sky.vista(F, t);
+      F.cels((P) => deck(P), cam);
+    } else {
+      roomPicture(F, t, { vx: 420, vy: 520, dz: 0.2, cam: { ...cam, roll: -0.03 } });
+      F.cels((P) => { box(P, 640, 900, 900, 1100, { col: "#0b0910", a1: 0.5 }); }, cam);
+    }
     F.cels((P) => {
       // speed lines on the stack's side only, under everything that stands there
       if (landed >= 0 && landed < 0.25) for (let i = 0; i < 38; i++) { const th = -1.25 + 2.5 * hash(i + 2), r = 150 + 130 * hash(i + 8); P.line([[810 + Math.cos(th) * r, 494 + Math.sin(th) * r * 0.8], [810 + Math.cos(th) * 900, 494 + Math.sin(th) * 720]], [0, 2 + 11 * hash(i + 4)], "#f4f2f8", { a1: 0.8 * (1 - landed / 0.25), wob: 0 }); }
-      house(P, t);
+      if (!open_) house(P, t);
       shadow(P, 300, 700, 140);
       herself(P, { glow: 0.5 + 0.8 * open });
       if (sw[2] !== undefined) fanSmear(P, 300, 700, 520, sw[2], sw[1]);

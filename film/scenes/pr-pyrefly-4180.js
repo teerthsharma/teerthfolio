@@ -5,6 +5,8 @@ import * as B from "../cast/wick-body.js";
 import { BARE, SMOKE, cedars, floor, lamps, link, ofuda, puff, pupShape, rope, swirl, tally, wisps } from "../cast/wick-set.js";
 import { act, burst, hash, inCubic, outBack, outCubic, ramp, shake, smooth, twos } from "../fx.js";
 import { mix } from "../painter.js";
+import { at, basis, march, space, stand } from "../space.js";
+import { ANCH, BIRD, M, MID, RINGS, SPACE, TUN, WRAPS, tunnelPoint, wrapAt, wrapPoint } from "../cast/wick-space.js";
 import { ring, scaled } from "../cast/wick-kit.js";
 import { TAILS } from "../cast/wick.js";
 
@@ -13,7 +15,7 @@ export const dur = 19;
 const PINNED = 14.55, HOLD = 1, WIDE = 15.22; // WIDE: the cut from the pinned tally back to the whole bird
 export const fps = 24;
 const PUP = [640, 598]; // the pup in the plates, its middle
-const HITS = [[2.33, 26, 0.18], [5.05, 20, 0.3], [6.5, 8], [9.2, 12], [10.3, 14], [11.7, 20], [11.85, 16], [14.17, 40, 0.3], [15.25, 14]];
+const HITS = [[2.33, 26, 0.18], [5.05, 20, 0.3], [6.5, 8], [9.2, 34, 0.2], [9.56, 14], [11.7, 24], [11.85, 16], [14.17, 40, 0.3], [15.25, 14]];
 const FR = 1 / 24;
 const within = (t, t0, frames) => t >= t0 - 1e-6 && t < t0 + frames * FR - 1e-6;
 
@@ -30,8 +32,6 @@ function kf(t, ks) {
   return a.slice(1).map((v, j) => mix(v, b[j + 1], u));
 }
 const WARM = "#fff2d0"; // the rim that lifts the courier off the lime night
-// the scarf coming down behind him: both tails up and back the way he came, never over the head
-const TRAIL = [[[620, 440], [440, 380], [290, 300], [150, 290], [20, 190], [-100, 190], [-220, 90]], [[600, 480], [450, 520], [300, 470], [150, 510], [20, 440], [-90, 470], [-210, 400]]];
 // a pin held by its head at (hx, hy), pointing along ang (PI / 2 is straight down)
 function pinHeld(P, hx, hy, ang, s, t) {
   const c = Math.cos(ang - Math.PI / 2), n = Math.sin(ang - Math.PI / 2);
@@ -55,15 +55,6 @@ function motes(P, t, n, a = 1, seed = 0) {
     P.fill([[x - r, y], [x, y - r], [x + r, y], [x, y + r]], { col: W.HOT, a1: a * (0.6 + 0.4 * Math.sin(t * 9 + i)), wob: 0 });
   }
 }
-// a jagged line of light from a to b
-function bolt(P, a, b, k, seed) {
-  if (k <= 0) return;
-  const dx = b[0] - a[0], dy = b[1] - a[1], l = Math.hypot(dx, dy) || 1, nx = -dy / l, ny = dx / l;
-  const q = Array.from({ length: 8 }, (_, i) => { const u = i / 7, j = i && i < 7 ? 46 * (hash(seed + i) - 0.5) : 0; return [a[0] + dx * u + nx * j, a[1] + dy * u + ny * j, 1]; });
-  P.line(q, [0, 40 * k, 30 * k, 0], W.GLOW, { add: 1, soft: 24, a1: 0.35 * k, wob: 0 });
-  P.line(q, [0, 15 * k, 11 * k, 0], W.GLOW, { wob: 0 });
-  P.line(q, [0, 6 * k, 4 * k, 0], W.HOT, { wob: 0 });
-}
 const hung = (P, x, y, s, o) => { P.line([[x, -60], [x, y - 94 * s]], [2.4 + 2 * s, 2.4 + 2 * s], "#020704"); W.lantern(P, { x, y, s, ...o }); };
 // a soft black behind the courier, one value step under the heron
 const shade = (P, x, y, rx, ry, a = 0.75) => P.fill(ring(x, y, rx, ry, 20), { col: "#010503", a1: a, soft: rx * 0.7, wob: 0 });
@@ -73,56 +64,6 @@ function twoTone(F, t, at, draw) {
   F.sky("SPEED", { t, a: "#000000", aa: 1, b: [...at, 0.42, 0], blend: "over" });
   F.cels(draw);
   return { bloom: 0, vig: 0, fringe: 0, grain: 0.02, sat: 1, knee: 2, bars: 0.09 };
-}
-
-// ---- the flash steps: the lantern (x, y, s), then what Wick does there: pose, height, what touches it, mirrored, roll --------------
-const STOPS = [
-  [260, 560, 0.95, "crouch", 440, "feet", false, 0],
-  [1040, 170, 0.8, "hang", 430, "free", false, 0.1],
-  [520, 560, 0.85, "look", 430, "feet", false, 0],
-  [990, 520, 1.1, "land", 420, "feet", true, -0.06],
-  [250, 470, 0.75, "crouch", 390, "feet", true, 0.14],
-  [720, 130, 0.65, "hang", 410, "free", true, -0.14],
-  [340, 676, 1.75, "land", 540, "feet", false, 0.04],
-  [950, 700, 1.95, "look", 570, "feet", false, -0.03],
-];
-const STEPS = [7.2, 7.58, 7.89, 8.15, 8.37, 8.55, 8.7, 8.83];
-const CLOSE = 8.95; // the last strand runs home to the first lantern
-// the strand from stop i - 1 to stop i (i = 8 closes the run): it lands with the step, white hot for two frames, then lime
-function strand(P, i, t) {
-  const born = i < STOPS.length ? STEPS[i] : CLOSE, age = t - born;
-  if (age < 0) return;
-  const [ax, ay] = STOPS[i - 1], [bx, by] = STOPS[i % STOPS.length], sag = 70 + 30 * Math.exp(-age * 6) * Math.sin(age * 30);
-  const path = Array.from({ length: 13 }, (_, k) => { const u = k / 12; return [mix(ax, bx, u), mix(ay, by, u) + sag * 4 * u * (1 - u), 1]; });
-  W.chain(P, path, { n: Math.ceil(Math.hypot(bx - ax, by - ay) / 36), size: 34, hot: 0, t, glowK: 0.7, col: age < 2 * FR - 1e-6 ? W.HOT : undefined });
-}
-// where step i puts Wick: the soles (or the flipper) on the lantern's cap
-const stopAt = (i) => { const [lx, ly, ls, pose, h, anchor, flip, rot] = STOPS[i]; return { x: lx, y: ly + (anchor === "free" ? 62 : -64) * ls, h, pose: pose === "look" ? "calm" : pose, anchor, flip, rot }; };
-const middle = (i) => { const o = stopAt(i); return [o.x, o.y + (o.anchor === "free" ? 0.55 : -0.5) * o.h]; };
-function leap(P, i, t) {
-  const at = stopAt(i), look = STOPS[i][3] === "look", age = Math.max(0, t - STEPS[i]), ring_ = Math.exp(-age * 7) * Math.cos(age * 26);
-  const o = at.anchor === "free" ? { ...at, rot: at.rot + 0.26 * Math.exp(-age * 2) * Math.sin(age * 15) } : { ...at, h: at.h * (1 - 0.13 * ring_), y: at.y - 16 * Math.max(0, Math.sin(age * 14 - 1.5)) };
-  B.halo(P, () => {
-    if (!look) return B.full(P, { ...o, t, expr: i % 2 ? "shout" : "power" });
-    const k = o.h / B.TALL;
-    P.with(B.placing(o), () => scaled(P, k, () => B.back(P, { t, look: true })));
-  }, { w: 6 });
-}
-// one drawing of him between two places: the whole figure drawn out along the way, its front still where it lands
-const smear = (P, i, t) => stretch(P, middle(i - 1), middle(i), { ...stopAt(i), t, expr: "power" });
-function stretch(P, a, b, o) {
-  const dx = b[0] - a[0], dy = b[1] - a[1], l = Math.hypot(dx, dy) || 1, cx = dx / l, cy = dy / l, h = o.h;
-  for (const [v, w, col] of [[-0.22, 0.045, W.GLOW], [0.05, 0.03, "#eaff9a"], [0.27, 0.035, W.GLOW]]) P.line([[a[0] - cy * v * h, a[1] + cx * v * h], [b[0] - cx * h * 0.3 - cy * v * h, b[1] - cy * h * 0.3 + cx * v * h]], [0, w * h], col, { wob: 2 });
-  P.with((px, py) => {
-    const along = (px - b[0]) * cx + (py - b[1]) * cy, across = (py - b[1]) * cx - (px - b[0]) * cy, u = along < 0 ? along * 1.9 : along, v = across * 0.7;
-    return [b[0] + cx * u - cy * v, b[1] + cy * u + cx * v];
-  }, () => B.halo(P, () => B.full(P, o), { w: 6 }));
-}
-// what is left where he was: a knot of sparks, gone in three frames
-function sparks(P, [x, y], age) {
-  if (age < 0 || age > 3 * FR - 1e-6) return;
-  const k = 1 - age / (3 * FR);
-  for (let i = 0; i < 11; i++) { const an = i * 2.4, r = (30 + 70 * hash(i)) * (1.6 - k), R = (10 + 16 * hash(i + 5)) * k, X = x + r * Math.cos(an), Y = y + r * Math.sin(an); P.fill([[X - R, Y, 1], [X - R * 0.18, Y - R * 0.18, 1], [X, Y - R * 1.8, 1], [X + R * 0.18, Y - R * 0.18, 1], [X + R, Y, 1], [X + R * 0.18, Y + R * 0.18, 1], [X, Y + R * 1.8, 1], [X - R * 0.18, Y + R * 0.18, 1]], { col: W.HOT, wob: 0 }); }
 }
 
 // ---- the winding ---------------------------------------------------------------------------------------------------------------
@@ -233,6 +174,262 @@ function bound(F, t) {
   }, cam);
   return { ...NIGHT_LOOK, bars: 0.09 };
 }
+// ---- the chain, one move through real space (cast/wick-space.js): 208 links wind out of the dark round the lens and lock one after
+// another on the blows, the courier flashing from link to link; far down the tunnel a small bird stands on the moon. The camera
+// tears out of the mouth and the bird is thirty metres tall: it climbs from its feet to its eye while the chain does the same
+const BURST = 9.2, CUES = [7.25, 7.58, 7.89, 8.15, 8.37, 8.55, 8.7, 8.83, 8.95], BATCH = TUN.n / CUES.length, SNAP = 0.32;
+const front = (t) => CUES.reduce((a, c) => a + BATCH * outCubic((t - c) / SNAP), 0);
+const tight = (t) => (wound(Math.min(t, 11.72)) / 207) * WRAPS;
+// the tallies he hauls on, and the breaths between
+const HAULS = [10.62, 11.05, 11.42], BRACES = [10.36, 10.86, 11.25];
+// monotone cubic through keys [time, ...values]: eased, no overshoot, no kink
+function spline(t, ks) {
+  let i = 0;
+  while (i < ks.length - 2 && t >= ks[i + 1][0]) i++;
+  const a = ks[i], b = ks[i + 1], h = b[0] - a[0], u = clampTo((t - a[0]) / h, 0, 1), u2 = u * u, u3 = u2 * u;
+  return a.slice(1).map((v, j) => {
+    const slope = (n) => (ks[n + 1]?.[j + 1] - ks[n]?.[j + 1]) / (ks[n + 1]?.[0] - ks[n]?.[0]) || 0;
+    const tan = (n) => { const l = slope(n - 1), r = slope(n); return l * r > 0 ? (2 * l * r) / (l + r) : 0; };
+    return (2 * u3 - 3 * u2 + 1) * v + (u3 - 2 * u2 + u) * h * tan(i) + (-2 * u3 + 3 * u2) * b[j + 1] + (u3 - u2) * h * tan(i + 1);
+  });
+}
+//           t,     eye x, y, w,        looks at x, y, w,   fov, roll
+const PATH = [
+  [7.2, 0.5, 3.5, -5.0, 0.0, 4.3, 8, 58, -0.55],
+  [7.5, 0.2, 3.6, -3.0, 0.0, 4.6, 14, 68, -0.3],
+  [7.9, -0.2, 3.9, 1.0, 0.0, 4.8, 20, 72, 0.02],
+  [8.35, -0.3, 4.0, 8.0, 0.2, 4.9, 30, 74, 0.36],
+  [8.7, 0.3, 3.8, 16.5, 0.2, 5.0, 40, 78, 0.66],
+  [8.95, 0.1, 3.7, 22.5, 0.2, 5.4, 55, 64, 0.5],
+  [BURST, 0.0, 3.6, 27.5, 0.2, 5.6, 57, 52, 0.3],
+];
+// in between its legs, up to its eye as it shrieks, out for the haul, then in on the head with every pull
+const CRANE = [
+  [BURST, 2.0, 0.8, 42.0, -1.8, 8.0, 57, 76, -0.16],
+  [9.55, 1.7, 0.9, 41.0, -2.2, 9.5, 57, 75, -0.11],
+  [10.05, 1.0, 1.4, 38.0, -5.0, 21.0, 57, 70, 0.08],
+  [10.55, 1.2, 4.2, 30.0, -3.2, 14.5, 57, 78, -0.03],
+  [10.95, -2.5, 3.2, 35.0, -4.2, 17.0, 57, 68, 0.04],
+  [11.4, -7.5, 2.0, 39.5, -5.4, 20.0, 57, 60, 0.11],
+  [11.7, -5.5, 2.2, 41.0, -5.2, 20.5, 57, 58, -0.09],
+  [11.86, -5.5, 2.2, 41.2, -5.2, 20.5, 57, 58.5, -0.08],
+];
+const viewAt = (t) => {
+  const [x, y, w, tx, ty, tw, fov, roll] = spline(t, t < BURST ? PATH : CRANE), jerk = HAULS.reduce((v, c) => v + (t >= c ? Math.exp(-(t - c) * 8) : 0), 0);
+  return { eye: [x, y, -w], to: [tx, ty, -tw], fov: fov - 7 * jerk, roll: roll + 0.06 * jerk };
+};
+// the burst is one drawing of its own: all of the bird, from under its feet
+const WHOLE = { eye: [1.8, 0.9, -36], to: [-2.2, 14.2, -57], fov: 82, roll: -0.12 };
+// the point of the world z metres deep that shows at the sheet's (x, y)
+function under(view, x, y, z) {
+  const { f, r, u, lens } = basis(view), k = (360 * lens) / z;
+  return view.eye.map((e, i) => e + f[i] * z + r[i] * ((x - 640) / k) + u[i] * ((360 - y) / k));
+}
+// a point of the bird's own plane [right of its feet, above them, toward the lens] as a point of the world
+function spot(view, [X, Y, n]) {
+  const { f, r, u } = basis(view);
+  return BIRD.map((a, i) => a + r[i] * X + u[i] * (Y - MID) - f[i] * n);
+}
+// a point of the drawn bird, native units (feet 0, 0; 1000 tall)
+const onBird = (view, x, y) => at(view, spot(view, [(x * M) / 1000, (-y * M) / 1000, 0]));
+// the drawing gives where a turn of the wrap bites into it
+const cinch = (bite) => (px, py) => {
+  let X = px;
+  for (const [x, y, r, lean] of RINGS) {
+    const k = 610 / M, cx = 640 + x * k, d = (py - (700 - y * k - (X - cx) * Math.tan(lean))) / 22;
+    if (Math.abs(d) < 1 && Math.abs(X - cx) < r * k * 1.25) X = cx + (X - cx) * (1 - 0.13 * bite * (1 - d * d));
+  }
+  return [X, py];
+};
+// an impact, drawn: a spiked star in ink with a white heart, gone in three frames
+function bang(P, x, y, R, age, seed) {
+  if (age < 0 || age >= 3 * FR) return;
+  const k = 1 - age / (4 * FR);
+  const star = (r0, r1) => Array.from({ length: 16 }, (_, i) => { const a = (i / 16) * 6.2832 + seed, r = i % 2 ? r0 : r1 * (0.45 + hash(i + seed)); return [x + Math.cos(a) * r, y + Math.sin(a) * r, 1]; });
+  P.fill(star(R * 0.22 * k, R * k), { col: W.GLOW, ink: W.INK, inkW: 3, wob: 0 });
+  P.fill(star(R * 0.14 * k, R * 0.55 * k), { col: W.HOT, wob: 0 });
+}
+// green sparks thrown from a point of the world `age` seconds ago: they fly, fall and shrink, each drawn from where it just was
+function spray(P, view, p, age, n, seed, speed = 7, life = 0.42, star = true) {
+  if (age < 0 || age > life) return;
+  const k = 1 - age / life;
+  if (star) { const q = at(view, p); if (q.z > 0.5) bang(P, q.x, q.y, clampTo(2.6 * q.k, 34, 120), age, seed); }
+  for (let i = 0; i < n; i++) {
+    const a = hash(i + seed) * 6.283, b = hash(i + seed + 31) * 2 - 1, v = speed * (0.3 + hash(i + seed + 63)), flat = Math.sqrt(1 - b * b), d = [Math.cos(a) * flat, Math.sin(a) * flat, b];
+    const pos = (u) => p.map((c, j) => c + d[j] * v * u * (1 - 0.8 * u) - (j === 1 ? 6 * u * u : 0));
+    const q0 = at(view, pos(Math.max(0, age - 0.055))), q1 = at(view, pos(age));
+    if (q0.z < 0.6 || q1.z < 0.6) continue;
+    const w = Math.min(13, 0.05 * q1.k + 1.4) * k;
+    P.line([[q0.x, q0.y], [q1.x, q1.y]], [0, w * 3.4], W.GLOW, { add: 1, soft: w * 2, a1: 0.45, wob: 0 });
+    P.line([[q0.x, q0.y], [q1.x, q1.y]], [0, w], i % 3 ? W.GLOW : W.HOT, { wob: 0 });
+  }
+}
+// ---- the courier: he is wherever the last blow lit. [from, x, soles y, height, pose, tilt, mirrored], in sheet px
+const HOPS = [
+  [7.42, 315, 598, 395, "power", -0.1],
+  [7.89, 1000, 584, 362, "hang", 0.12],
+  [8.15, 345, 470, 325, "tuck", -0.3],
+  [8.37, 990, 586, 370, "crouch", 0.05, true],
+  [8.55, 265, 576, 362, "shout", -0.16],
+  [8.7, 1025, 520, 340, "power", 0.14, true],
+  [8.83, 300, 588, 395, "crouch", -0.1],
+];
+const LEAP = 8.95;
+const TRAIL_UP = [[[620, 440], [500, 300], [380, 250], [300, 120], [180, 100], [120, -40], [0, -80]], [[600, 480], [470, 470], [330, 400], [200, 420], [90, 320], [-30, 330], [-150, 240]]];
+function hopped(i, t) {
+  const [from, x, y, h, pose, rot, flip = false] = HOPS[i], d = twos(t, 12), in_ = t - from;
+  const beat = CUES.reduce((v, c) => v + (t >= c && c > from + 0.01 ? Math.exp(-(t - c) * 14) : 0), 0), grow = 1 + 0.22 * in_;
+  const p = in_ < 0.08 && pose !== "tuck" ? "crouch" : beat > 0.3 ? "shout" : pose; // he lands, then rises
+  return { from, pose: p, o: { x, y: y - 16 * beat, h: h * grow * (1 + 0.05 * beat), pose: p, anchor: "feet", rot: rot + (pose === "tuck" ? -0.9 * (1 - outCubic(in_ * 5)) : 0), flip, expr: p === "calm" ? "calm" : p === "power" || p === "hang" ? "power" : "shout", t: d, wind: 2, flame: 1.1 + beat, scarfGlow: 1.3 } };
+}
+const SEAT = { x: 196, y: 548, h: 322 };
+function courier(t) {
+  const d = twos(t, 12);
+  if (t < HOPS[0][0]) {
+    const [x, y, h] = spline(t, [[7.2, 1150, 930, 900], [7.34, 800, 770, 640], [HOPS[0][0], 420, 640, 430]]);
+    return { z: 2.0, o: { x, y, h, pose: "dive", anchor: "feet", rot: -0.75, expr: "shout", t: d, wind: 2.4, flame: 1.2 } };
+  }
+  if (t < LEAP) { let i = HOPS.length - 1; while (i > 0 && HOPS[i][0] > t) i--; return { z: 2.7, i, ...hopped(i, t) }; }
+  if (t < BURST) {
+    // he throws himself at the far mouth and the lens follows him out
+    const u = outCubic(ramp(LEAP, BURST, t));
+    return { z: mix(2.6, 7, u), i: HOPS.length, o: { x: mix(285, 525, u), y: mix(650, 480, u), h: mix(430, 140, u), pose: "dive", anchor: "feet", rot: mix(0.5, 0.95, u), expr: "shout", t: d, wind: 2.6, flame: 1.4 } };
+  }
+  const u = ramp(9.28, 9.52, t);
+  if (t < BRACES[0]) {
+    // small under it, his back to the lens; then the look over the shoulder
+    const look = t >= 10.0;
+    return { z: 6, stand: true, back: true, o: { x: mix(125, SEAT.x, outCubic(u)), y: mix(600, SEAT.y, u) - 150 * Math.sin(Math.PI * u), h: SEAT.h, look, expr: "power", tip: [1010, 330], t: d, scarfGlow: 1.2 } };
+  }
+  const haul = HAULS.find((v) => t >= v && t < v + 0.24), brace = BRACES.some((v) => t >= v && t < v + 0.26);
+  const pose = haul ? "shout" : brace ? "crouch" : "power";
+  return { z: 6, stand: true, o: { x: SEAT.x + (haul ? -26 : brace ? 14 : 0), y: SEAT.y, h: SEAT.h * 1.04, pose, expr: haul ? "shout" : "power", anchor: "feet", rot: haul ? -0.2 : brace ? 0.08 : -0.02, t: d, wind: 1.4, flame: pose === "power" ? 1 : undefined, scarfGlow: 1.2 } };
+}
+// his back stands on the same sheet and the same soles as the rest of him
+const backAt = (o) => { const k = o.h / 1100; return (x, y) => [o.x + (x - 640) * k, o.y + (y - 1060) * k, k]; };
+const paint = (P, me) => (me.back ? P.with(backAt(me.o), () => scaled(P, me.o.h / 1100, () => B.back(P, me.o))) : B.full(P, me.o));
+// where the flipper that holds the chain is
+function handOf(me) {
+  if (me.back) return backAt(me.o)(...(me.o.look ? me.o.tip : [960, 744]));
+  return B.placing(me.o)(...B.anchorOf(me.o.pose, "free"));
+}
+// where he has just been he still is: two or three of him on the ring at once, fading
+function echoes(P, t, me) {
+  if (!(me.i > 0)) return;
+  const i = me.i - 1, gone = i + 1 < HOPS.length ? HOPS[i + 1][0] : LEAP, k = 1 - (t - gone) / (4 * FR);
+  if (k > 0) {
+    // a shadow of him is left, lit round its edge, and the air he tore
+    const o = hopped(i, gone - FR).o, mid = o.y - o.h * 0.5;
+    B.silhouette(P, () => B.full(P, { ...o, scarfGlow: 0 }), { col: "#04160a", edge: "#c8ff40", w: 6, a: 0.62 * k });
+    for (let j = 0; j < 4; j++) { const y = mid + (j - 1.5) * o.h * 0.2, x = o.x + (hash(i * 9 + j) - 0.5) * 140; P.line([[x - 130 * k, y], [x + 130 * k, y]], [0, 7 * k, 0], W.GLOW, { wob: 0 }); }
+  }
+  // and the streak of the step itself
+  const from = me.i < HOPS.length ? HOPS[me.i][0] : LEAP, age = t - from;
+  if (age < 3 * FR && me.i < HOPS.length) {
+    const a = HOPS[me.i - 1], b = HOPS[me.i], k = 1 - age / (3 * FR), p = [a[1], a[2] - a[3] * 0.5], q = [b[1], b[2] - b[3] * 0.5], mid = [(p[0] + q[0]) / 2, Math.min(p[1], q[1]) - 120];
+    P.line([p, mid, q], [0, 18 * k, 34 * k], W.GLOW, { wob: 0 });
+    P.line([p, mid, q], [0, 6 * k, 12 * k], W.HOT, { wob: 0 });
+  }
+}
+// what he lands on: a ring of light spreading under his soles, and sparks struck off it
+function foothold(P, t, me, view) {
+  const { o, from } = me, u = ramp(from, from + 0.3, t), loop = (rx) => { const r = ring(o.x, o.y + 4, rx, rx * 0.19, 24); return [...r, r[0]]; };
+  P.fill(ring(o.x, o.y + 4, o.h * 0.27, o.h * 0.05, 20), { col: W.GLOW, add: 1, soft: 14, a1: 0.6, wob: 0 });
+  if (u < 1) P.line(loop(o.h * (0.3 + 0.34 * outCubic(u))), [9 * (1 - u), 9 * (1 - u)], W.GLOW, { wob: 0 });
+  spray(P, view, under(view, o.x, o.y, me.z + 0.3), t - from, 9, me.i * 13 + 5, 2, 0.3, false);
+}
+// of the newest turn's links, the one at the angle th round the tunnel
+function nearest(last, th) {
+  let best = 0, off = 9;
+  for (let i = Math.max(0, last - 20); i <= Math.max(0, last); i++) { const d = Math.abs(Math.atan2(Math.sin(((i + 0.5) * TUN.S) / TUN.arc - th), Math.cos(((i + 0.5) * TUN.S) / TUN.arc - th))); if (d < off) { off = d; best = i; } }
+  return tunnelPoint(best);
+}
+// the count is written on a paper hung from his own chain, kicked by every haul; run: the chain's two ends in the world, and its sag
+function count(P, t, n, view, [a, b, sag]) {
+  const kick = HAULS.reduce((v, c) => v + (t >= c ? Math.exp(-(t - c) * 5) * Math.sin((t - c) * 17) : 0), 0);
+  const hang = (u) => at(view, a.map((v, i) => mix(v, b[i], u) - (i === 1 ? sag * 4 * u * (1 - u) : 0)));
+  let u = 0.36, p = hang(u);
+  while (p.y > 505 && u > 0.17) p = hang((u -= 0.01)); // toward his hand, where the chain is high enough to show all of the paper
+  const k = outBack(ramp(10.5, 10.72, t)), ang = 0.2 * kick + 0.05 * Math.sin(t * 2.7) + 1.4 * (1 - k);
+  ofuda(P, p.x, p.y, n, 56 * Math.max(0.2, k), { ang, t: twos(t) });
+}
+
+function chain(F, t) {
+  const inside = t < BURST, view = within(t, BURST, 2) ? WHOLE : viewAt(t), me = courier(t), f = front(t);
+  const crush = inCubic(ramp(11.4, 11.7, t)), bite = smooth(10.75, 11.3, t), thrash = Math.sin(twos(t) * 19) * (1 - crush);
+  const present = inside ? 0 : Math.floor(WRAPS * (0.45 + 0.55 * smooth(9.22, 9.75, t))), locked = tight(t), tie = wrapAt(1, Math.PI);
+  // the run of chain: in the tunnel he throws it ahead of him at the newest link; outside he holds its end
+  const hand = handOf(me), cast = inside && t > HOPS[0][0] && t < LEAP, A = under(view, hand[0], hand[1], me.z + 0.12);
+  const end = inside ? nearest(Math.floor(f) - 2, Math.atan2(360 - (me.o.y - me.o.h * 0.5), me.o.x - 640)) : spot(view, wrapPoint(tie, locked <= tie ? 0.42 : 0));
+  const uni = {
+    t, k: 0, a: [inside ? f : TUN.n + 20, inside ? 1 : 0, present, inside ? 0.25 + 0.75 * smooth(7.3, 8.6, t) : 1],
+    b: [locked, 0.42, inside ? 0 : (t - BURST) * 80 + 0.01, crush], c: [...A, cast || t > 9.55 ? 1 : 0], d: [...end, cast ? 0.25 : 0.9 * (1 - bite) + 0.1],
+  };
+  // a small bird at the end of the tunnel; outside, the same bird
+  const big = { x: 640, y: 700, h: 610 };
+  const bird = stand(F, view, inside ? [0.3, 5.6, BIRD[2]] : BIRD, { ax: 640, foot: 700 - ANCH * 610, px: 610, m: inside ? 10 : M });
+  const heron = (P, o = {}) => {
+    const heave = act(t, { x: big.x, foot: big.y, top: big.y - big.h, snap: 4, wind: 0.4, keys: [[0, 0, 0, 0], [9.24, 0.06, 0.02, 0.02], [9.6, -0.04, 0, -0.01], [10.0, 0.07, -0.02, 0.02], [10.55, 0.02, 0.02, 0], [10.82, -0.06, 0.03, -0.02], [11.1, 0.07, 0.02, 0.02], [11.4, -0.05, 0.07, -0.02], [11.7, 0, 0.11, 0]] });
+    const b = inside ? 0 : 0.35 + bite + 1.5 * crush, shriek = smooth(9.95, 10.1, t) * (1 - smooth(10.6, 10.8, t));
+    P.with(heave, () => P.with(cinch(b), () => W.heron(P, { ...big, t: twos(t), wing: inside ? 0.9 + 0.08 * Math.sin(t * 6) : mix(0.94, 0.3, bite) + 0.2 * thrash, beak: inside ? 0.25 : Math.max(shriek, 0.3 + 0.4 * Math.abs(thrash) + 0.4 * crush), eye: 1.7 + 0.3 * Math.sin(t * 11), smoke: inside ? 0.8 : 0.45, strain: 1 + b, mist: 0, rim: inside ? "#35540a" : "#79b414", ...o })));
+  };
+  // ---- the two blows, the burst and the crush, drawn black on white
+  if (within(t, BURST, 2) || within(t, 11.7, 1)) {
+    const eye = onBird(view, -232, -951), look = twoTone(F, t, [eye.x, eye.y], () => {});
+    F.cels((P) => B.silhouette(P, () => heron(P, { smoke: 0.3, beak: 0.9 }), { col: "#000000", edge: "#000000", w: 3 }), bird);
+    march(F, "WICK_CHAIN", view, { ...uni, k: 1, far: 300 });
+    F.cels((P) => {
+      // the eye is the one white thing left in it
+      const r = 9 * eye.k * (M / 610);
+      P.fill([[eye.x - r * 2.6, eye.y + r * 0.5, 1], [eye.x, eye.y - r * 0.7], [eye.x + r * 2.2, eye.y - r * 0.8, 1], [eye.x + r * 0.2, eye.y + r * 0.7]], { col: [1, 1, 1], wob: 0 });
+      const small = t < 10 ? { o: { x: 225, y: 646, h: 290, pose: "power", expr: "power", anchor: "feet", rot: -0.08, t: 9.2, wind: 2.4, tails: TRAIL_UP, scarfGlow: 0 } } : me;
+      B.halo(P, () => B.silhouette(P, () => paint(P, small), { col: "#000000", edge: "#000000", w: 4 }), { col: "#ffffff", w: 9 });
+    });
+    if (t > 10.55) F.cels((P) => count(P, t, wound(11.7), view, [A, end, uni.d[3]]));
+    return { ...look, zoomBlur: 0.012, zoomAt: [clampTo(eye.x / 1280, 0.2, 0.8), clampTo(1 - eye.y / 720, 0.2, 0.9)] };
+  }
+  march(F, "WICK_CHAIN", view, uni);
+  F.cels((P) => heron(P), bird);
+  march(F, "WICK_CHAIN", view, { ...uni, far: bird.z });
+  // the vanishing point, for the focus lines and the rush
+  const far = at(view, [0.2, 5, BIRD[2]]);
+  if (t > 7.45 && t < 8.98) F.sky("SPEED", { t, a: "#b9ff2c", aa: 0.24 * smooth(7.45, 8.3, t), b: [far.x, far.y, 0.66, 0], blend: "over" });
+  // ---- sparks: every link that locks throws them
+  F.cels((P) => {
+    CUES.forEach((c, n) => {
+      for (let j = 0; j < 6; j++) { const u = j / 6, i = Math.floor((n + u) * BATCH), born = c + SNAP * (1 - Math.cbrt(1 - u)); spray(P, view, tunnelPoint(i), t - born, 7, i, 6, 0.42, j === 0); }
+    });
+    if (t > 10.3 && t < 12) for (let j = 0; j < 9; j++) { const born = Math.min(11.72, Math.floor(t * 24 - j) / 24), i = Math.floor(tight(born)) - 1; if (i > 0) spray(P, view, spot(view, wrapPoint(i)), t - born, 6, i + j, 9, 0.42, Math.round(born * 24) % 4 === 0); }
+    if (t >= 9.28 && !inside) for (let j = 0; j < 14; j++) spray(P, view, spot(view, wrapPoint(Math.floor((j / 14) * WRAPS), 0.42)), t - 9.29 - 0.028 * j, 8, j * 17, 14, 0.55, false);
+    if (t >= 11.7) for (let j = 0; j < 18; j++) spray(P, view, spot(view, wrapPoint(Math.floor((j / 18) * WRAPS), -0.1)), t - 11.7, 7, j * 23, 18, 0.5, j % 4 === 0);
+  });
+  // ---- the courier
+  F.cels((P) => {
+    if (inside) {
+      echoes(P, t, me);
+      // one value step of black behind him, so that no ring eats his edge
+      if (me.i < HOPS.length) { shade(P, me.o.x, me.o.y - me.o.h * 0.48, me.o.h * 0.46, me.o.h * 0.56, 0.7); foothold(P, t, me, view); }
+      return B.halo(P, () => paint(P, me), { w: 8, col: WARM });
+    }
+    const thud = Math.exp(-Math.max(0, t - 9.52) * 7) * Math.cos((t - 9.52) * 24), tug = HAULS.reduce((v, c) => v + (t >= c ? Math.exp(-(t - c) * 6) * Math.sin((t - c) * 15) : 0), 0);
+    const s = 1.2, dip = t > 9.52 ? 20 * thud : 0, lx = SEAT.x - 22 * tug;
+    // he stands on a lantern of his own, hung from the dark overhead
+    W.lantern(P, { x: lx, y: SEAT.y + 61 * s + dip, s, lit: 1, t, seed: 4, cord: 640, swing: 0.05 * tug });
+    shade(P, SEAT.x, SEAT.y - 150, 170, 210, 0.55);
+    P.fill(ring(lx, SEAT.y + dip + 2, 70, 11, 14), { col: "#010503", a1: t > 9.52 ? 0.8 : 0.3, soft: 8, wob: 0 });
+    const o = { ...me.o, y: me.o.y + dip };
+    P.with(act(t, { x: o.x, foot: o.y, top: o.y - o.h, snap: 5, lag: 0, keys: [[0, 0, 0, 0], [9.52, 0, 0.16, 0], [9.7, 0, -0.03, 0], [10.0, 0.05, 0.05, 0.02], [10.36, -0.08, 0.1, -0.02], [10.62, 0.15, -0.02, 0.04], [10.86, -0.07, 0.1, -0.02], [11.05, 0.16, -0.02, 0.04], [11.25, -0.09, 0.12, -0.02], [11.42, 0.18, 0, 0.05], [11.75, 0.02, 0.01, 0]] }), () => B.halo(P, () => paint(P, { ...me, o }), { w: 7, col: WARM }));
+  });
+  march(F, "WICK_CHAIN", view, { ...uni, far: me.z - 0.1 });
+  F.cels((P) => {
+    motes(P, t * (inside ? 6 : 1.4), inside ? 26 : 44, 0.85, 80);
+    if (t >= 9.52) burst(P, t - 9.52, SEAT.x, SEAT.y, 22, 330, "#e8ff90", 33);
+  });
+  if (t >= 10.5) F.cels((P) => count(P, t, wound(Math.min(t, 11.72)), view, [A, end, uni.d[3]]));
+  const rush = inside ? 0.02 * smooth(7.6, 8.6, t) * (1 - smooth(8.9, 9.1, t)) + 0.09 * (1 - ramp(7.2, 7.45, t)) : 0.06 * Math.exp(-(t - 9.28) * 9);
+  return { ...NIGHT_LOOK, bars: 0.09, flash: within(t, BURST + 2 * FR, 1) ? 0.55 : 0, flashC: [0.9, 1, 0.7], zoomBlur: rush + (t > 11.7 + FR ? 0.05 * Math.exp(-(t - 11.7) * 12) : 0), zoomAt: [clampTo(far.x / 1280, 0.2, 0.8), clampTo(1 - far.y / 720, 0.2, 0.8)] };
+}
+
 // ---- the shots, in order: [start, draw] ----------------------------------------------------------------------------------------
 const SHOTS = [
   // the island, the pup at rest; the day drains, a lantern comes down beside it and lights
@@ -363,132 +560,8 @@ const SHOTS = [
     }, cam);
     return { ...NIGHT_LOOK, bars: 0.09 };
   }],
-  // it is wherever a lantern burns: the steps come faster than the cut, and the lanterns become a chain
-  [7.2, (F, t) => {
-    const d = twos(t, 24), wide = ramp(8.95, 9.0, t), cam = { x: 640, y: 360, zoom: mix(1.12, 0.98, outCubic(ramp(7.2, 9.0, t))), roll: mix(0.05, -0.03, ramp(7.2, 9.2, t)) };
-    let i = -1;
-    while (i + 1 < STEPS.length && STEPS[i + 1] <= d + 1e-6) i++;
-    night(F, t, { ...cam, zoom: 1 }, [700, 250], 0.95);
-    smoke(F, t, cam, 700, 300, 300, 330, 0.62, 0.85);
-    F.cels((P) => {
-      W.grove(P, { t, lit: 0.25, n: 100 });
-      wisps(P, 700, 640, 500, { t: twos(t) });
-      // where a strand reaches it the body comes apart into smoke, and gathers again
-      const hurt = Math.sin(Math.PI * ramp(8.15, 8.75, twos(t)));
-      P.with((px, py) => {
-        const r = Math.hypot(px - 640, py - 420), k = hurt * Math.max(0, 1 - r / 230);
-        return [px + k * (70 * Math.sin(py * 0.09 + twos(t) * 20) + (px - 640) * 0.5), py + k * 45 * Math.sin(px * 0.07 + 1)];
-      }, () => P.with(act(t, { x: 700, foot: 640, top: 140, snap: 4, keys: [[0, 0, 0, 0], [7.6, 0.05, 0.02, 0], [8.17, 0.16, 0.07, 0.04], [8.75, -0.09, 0, -0.03]] }), () => W.heron(P, { x: 700, y: 640, h: 500, t: twos(t), wing: 0.75 + 0.2 * Math.sin(t * 7), beak: 0.3 + 0.7 * hurt, eye: 1.6, smoke: 1, flip: i % 4 > 1 })));
-      if (hurt > 0.05) for (let n = 0; n < 9; n++) { const an = n * 0.7, r = 50 + 150 * ramp(8.15, 8.75, t) * (0.5 + hash(n)), R = 24 * hurt * (0.5 + hash(n + 3)); P.fill(ring(640 + r * Math.cos(an), 420 + r * 0.7 * Math.sin(an), R, R * 0.8, 9), { col: "#06120b", rim: "#a6e62c", rimW: 5, rimDir: [Math.cos(an), Math.sin(an)], wob: 7 }); }
-      shade(P, 640, 440, 640, 300, 0.22);
-      floor(P, 692, { seed: 14, t });
-      for (const [x, y, ls] of STOPS) P.line([[x, -60], [x, y - 94 * ls]], [2.4 + 2 * ls, 2.4 + 2 * ls], "#020704");
-      for (let k = 1; k <= STOPS.length; k++) strand(P, k, t);
-      STOPS.forEach(([x, y, ls], k) => W.lantern(P, { x, y, s: ls, lit: k <= i ? 1 : 0, t, seed: k, swing: k <= i ? 0.12 * Math.exp(-(t - STEPS[k]) * 3) * Math.sin((t - STEPS[k]) * 16) : 0 }));
-      if (i > 0) sparks(P, middle(i - 1), t - STEPS[i]);
-      if (i >= 0) {
-        const age = t - STEPS[i];
-        if (i > 0) bolt(P, middle(i - 1), middle(i), 1 - ramp(0.02, 0.2, age), i * 31);
-        if (wide > 0) {
-          // the web is closed: he stands small in it, so that it is read
-          const haul = t > 9.06;
-          P.with(act(t, { x: 700, foot: 520, top: 270, snap: 5, keys: [[0, 0, 0, 0], [8.96, -0.08, 0.1, 0], [9.08, 0.14, -0.02, 0.03]] }), () => B.halo(P, () => B.full(P, { ...stopAt(7), x: 700, y: 520, h: 250, pose: haul ? "shout" : "crouch", anchor: "feet", rot: 0, flip: false, t: twos(t), expr: haul ? "shout" : "power" }), { w: 5, col: WARM }));
-          burst(P, t - CLOSE, STOPS[0][0], STOPS[0][1], 20, 360, "#e8ff90", 57);
-        } else if (i > 0 && age < FR - 1e-6) smear(P, i, twos(t));
-        else if (i === 0 && d >= 7.42) {
-          const a = middle(0), b = middle(1), dx = b[0] - a[0], dy = b[1] - a[1], o = { x: mix(a[0], b[0], 0.26), y: mix(a[1], b[1], 0.26), h: 440, pose: "dive", anchor: "mid", rot: Math.atan2(dy, dx) + 1.2 };
-          for (const v of [-70, 0, 80]) P.line([[a[0] + v * 0.4, a[1] + v], [mix(a[0], o.x, 0.8) + v * 0.4, mix(a[1], o.y, 0.8) + v]], [0, 26], v ? "#d8dcc8" : W.GLOW, { wob: 2 });
-          B.halo(P, () => B.full(P, { ...o, t: d, expr: "shout", wind: 2 }), { w: 6 });
-        } else if (i === 0 && d < 7.3) { B.halo(P, () => B.full(P, { ...stopAt(0), pose: "land", h: 400, t: d, expr: "shout" }), { w: 6 }); burst(P, age, STOPS[0][0], stopAt(0).y, 14, 240, "#e8ff90", 7); }
-        else {
-          const o = stopAt(i), t0 = STEPS[i], side = i % 2 ? -1 : 1;
-          if (o.anchor === "free") leap(P, i, twos(t));
-          else P.with(act(t, { x: o.x, foot: o.y, top: o.y - o.h, snap: 6, keys: [[0, 0, 0, 0], [t0 - 0.05, side * 0.14, 0.1, 0], [t0 + 0.09, -side * 0.08, -0.03, 0]] }), () => leap(P, i, twos(t)));
-          burst(P, age, STOPS[i][0], o.y, 14, 240, "#e8ff90", i * 7);
-        }
-      }
-      motes(P, t, 26, 0.9, 80);
-    }, cam);
-    return { ...NIGHT_LOOK, bars: 0.09 };
-  }],
-  // the leap, the frame tipped: it coils on a lantern, launches, tucks over itself and comes down hard, the chain tracing the arc
-  [9.2, (F, t) => {
-    const u = ramp(9.2, 10.3, t), d = twos(t), cam = { x: mix(660, 640, outCubic(u)), y: mix(372, 345, u), zoom: mix(0.98, 1.05, u), roll: -0.1 + 0.05 * u };
-    night(F, t, { x: 640, y: 360, zoom: 1.25, roll: 0 }, [860, 230], 0.7);
-    F.sky("SPEED", { t, a: "#b9ff2c", aa: t > 9.42 && t < 10.05 ? 0.34 : 0.08, b: [1000, 220, 0.45, 0], blend: "over" });
-    F.cels((P) => {
-      for (let i = 0; i < 10; i++) { const x = 1550 - ((hash(i) * 1700 + t * (700 + 400 * hash(i + 5))) % 1800), y = 40 + 640 * hash(i + 9); P.line([[x + 180, y + 60], [x, y]], [0, 7], W.GLOW, { add: 1, soft: 8, a1: 0.3 }); W.lantern(P, { x, y, s: 0.13 + 0.14 * hash(i + 2), lit: 1, t, seed: i, swing: 1 }); }
-    }, cam);
-    F.cels((P) => {
-      // where the middle of him is at time v
-      const where = (v) => kf(v, [[9.2, 320, 420], [9.42, 310, 450], [9.62, 560, 330], [9.8, 700, 280], [9.95, 830, 250], [10.08, 930, 430], [10.3, 930, 430]]);
-      const c = where(d);
-      // the lantern he kicks off, and the one that takes him
-      const kick = t > 9.42 ? Math.exp(-(t - 9.42) * 5) * Math.sin((t - 9.42) * 22) : 0, hitL = t > 10.05 ? Math.exp(-(t - 10.05) * 9) : 0;
-      hung(P, 316 - 40 * kick, 668 + 30 * Math.abs(kick), 1.25, { lit: 1, t, seed: 4, swing: 0.3 * kick });
-      hung(P, 930, 690 + 34 * hitL, 1.35, { lit: t > 10.05 ? 1 : 0.35, t, seed: 9 });
-      // the chain traces the way he came
-      const path = [[-90, 700, 1], [140, 690, 1], [330, 590, 1]];
-      for (let v = 9.42; v < Math.min(t, 10.1) - 0.04; v += 0.06) { const [x, y] = where(v); path.push([x - 30, y + 50 + 30 * Math.sin(v * 30 - t * 14), 1]); }
-      path.push([c[0] - 20, c[1] + 60, 1]);
-      if (t > 9.42) W.chain(P, path, { n: Math.ceil(path.length * 3.2) + 6, size: 44, hot: 0, t, depth: true });
-      W.glow(P, c[0], c[1], 300, 0.14);
-      const o = { x: c[0], y: c[1], anchor: "mid", t: d, scarfGlow: 1.1 };
-      if (d < 9.41) {
-        // the coil: down, further down
-        const deep = ramp(9.2, 9.4, d);
-        P.with(act(t, { x: 316, foot: 590, top: 200, snap: 5, keys: [[0, 0, 0, 0], [9.22, -0.1, 0.09, -0.03], [9.36, -0.18, 0.14, -0.05]] }), () => B.halo(P, () => B.full(P, { x: 316, y: 590, h: 440 - 30 * deep, pose: "crouch", expr: "power", t: d, open: 1 - 0.55 * deep }), { w: 7, col: WARM }));
-      } else if (t < 9.5) {
-        stretch(P, [330, 470], [600, 320], { x: 600, y: 320, h: 500, pose: "dive", anchor: "mid", rot: 0.85, t: d, expr: "shout" });
-      } else if (d < 9.96) {
-        // full stretch: long and thin along the way he goes, the nose coming down
-        const rot = mix(0.62, 1.55, smooth(9.5, 9.96, d)), ax = Math.cos(rot - 1.2), ay = Math.sin(rot - 1.2);
-        P.with((px, py) => { const a = (px - c[0]) * ax + (py - c[1]) * ay, b = (py - c[1]) * ax - (px - c[0]) * ay; return [c[0] + ax * a * 1.12 - ay * b * 0.93, c[1] + ay * a * 1.12 + ax * b * 0.93]; },
-          () => B.halo(P, () => B.full(P, { ...o, h: 500, pose: "dive", expr: "shout", rot, wind: 2, flame: 1.2 }), { w: 7, col: WARM }));
-      } else if (d < 10.04) {
-        // the opening: upright again, leaning back, the feet swung out ahead of him
-        B.halo(P, () => B.full(P, { ...o, h: 470, pose: "shout", expr: "shout", rot: -0.42, wind: 2, tails: TRAIL, scarfGlow: 1.4 }), { w: 7, col: WARM });
-      } else {
-        P.with(act(t, { x: 930, foot: 604, top: 110, snap: 4.5, keys: [[0, 0, -0.06, 0], [10.05, 0.1, 0.17, 0.03], [10.2, -0.05, -0.02, -0.02]] }), () => B.halo(P, () => B.full(P, { x: 930, y: 604, h: 450, pose: { ...B.POSES[d < 10.2 ? "land" : "power"], head: [d < 10.2 ? 22 : 6, 8, d < 10.2 ? 0.02 : -0.05, 0.04] }, expr: d < 10.2 ? "shout" : "power", t: d, wind: 0.6, tails: TRAIL, scarfGlow: 1.4 }), { w: 7, col: WARM }));
-        burst(P, t - 10.06, 930, 610, 26, 430, "#e8ff90", 33);
-      }
-    }, cam);
-    F.cels((P) => motes(P, t * 5, 24, 0.9, 120));
-    return { ...NIGHT_LOOK, bars: 0.09, zoomBlur: (t > 9.42 && t < 9.75 ? 0.025 : 0) + 0.05 * (t > 10.05 ? Math.exp(-(t - 10.05) * 12) : 0), zoomAt: [0.7, 0.65] };
-  }],
-  // round and round: the courier runs the chain about the smoke, turn across turn, and on the last ring it bites
-  [10.3, (F, t) => {
-    // after the snap the crushed drawing is held, long enough to be read
-    const T = Math.min(t, 11.72), u = ramp(10.3, 11.85, T), to = wound(T), cam = { x: 640 + 24 * Math.sin(u * 3.1), y: mix(382, 358, outCubic(u)), zoom: mix(1.05, 1.0, outCubic(u)) + (t > 11.7 ? 0.05 : 0), roll: mix(-0.06, 0.03, smooth(0, 1, u)) };
-    const crush = inCubic(ramp(11.4, 11.7, T)), bite = smooth(10.75, 11.3, T), thrash = Math.sin(twos(T) * 19) * (1 - crush);
-    night(F, t, { ...cam, zoom: 1.04 }, [600, 280], 0.55);
-    smoke(F, T, cam, 650, 340, 360 - 90 * u, 380 - 60 * u, 0.82 - 0.2 * u, 0.9);
-    F.cels((P) => {
-      W.grove(P, { t: T, lit: 0.12, n: 70 });
-      lamps(P, t, to);
-      floor(P, 690, { seed: 24, t });
-      wisps(P, HERON.x, HERON.y, HERON.h, { t: twos(T), a: 1 - 0.55 * u });
-      const heave = { x: HERON.x, foot: HERON.y, top: HERON.y - HERON.h, snap: 4, wind: 0.4, keys: [[0, 0, 0, 0], [10.55, 0.07, 0.02, 0.02], [10.82, -0.09, 0.04, -0.03], [11.1, 0.1, 0.03, 0.03], [11.4, -0.06, 0.09, -0.02], [11.7, 0, 0.13, 0]] }, bend = act(T, heave);
-      let links;
-      P.with(bend, () => { links = binding(P, T, { to, bite: bite + 1.5 * crush, squeeze: 1.06 - 0.06 * bite - 0.25 * crush, snap: outBack(ramp(11.58, 11.7, T)), beak: 0.6 + 0.4 * Math.abs(thrash) + 0.4 * crush, wing: mix(0.95, 0.3, bite) + 0.22 * thrash, tags: false, x: HERON.x + 18 * thrash * bite }); });
-      // the courier at the running end, never cut by the frame
-      const tied = (i) => { const q = links[Math.max(0, i)], [x, y] = bend(q.x, q.y); return { x, y }; };
-      const L = tied(to - 1), back = tied(to - 14);
-      // the courier flashes from one side of the bird to the other, never in front of it
-      const side = Math.floor((T - 10.3) * 3.2) % 2 ? -1 : 1, x = HERON.x + side * 430, y = clampTo(L.y + 120, 500, 620);
-      if (t < 11.7) bolt(P, [back.x, back.y], [L.x, L.y], 0.6, Math.floor(t * 24));
-      shade(P, x, y - 150, 190, 210, 0.75);
-      // each place he comes to: he lands low, then throws his weight back on the chain
-      const t0 = 10.3 + Math.floor((T - 10.3) * 3.2 + 1e-6) / 3.2, pull = T - t0 > 0.13;
-      P.with(act(t, { x, foot: y, top: y - 300, snap: 5, keys: [[0, 0, 0, 0], [t0 - 0.08, -side * 0.1, 0.11, 0], [t0 + 0.13, side * 0.17, 0.02, side * 0.04]] }), () => B.halo(P, () => B.full(P, { x, y, h: 300, t: twos(T), pose: pull ? "shout" : "crouch", expr: pull ? "shout" : "power", rot: pull ? side * 0.14 : 0, flip: side > 0 }), { w: 6, col: WARM }));
-      if (t < 11.7) bolt(P, [x, y - 150], [L.x, L.y], 0.5, Math.floor(t * 24) + 9);
-      else burst(P, t - 11.7, L.x, L.y, 24, 300, "#e8ff90", 17);
-      motes(P, t, 26, 0.9, 140);
-    }, cam);
-    smoke(F, T * 1.2, cam, 650, 732, 480, 120, 0.7, 0.8);
-    if (t >= 10.55) F.cels((P) => tally(P, 165, 150, to, 76, { t: twos(t) }));
-    return { ...NIGHT_LOOK, bars: 0.09, flash: within(t, 11.7, 1) ? 0.45 : 0, flashC: [0.9, 1, 0.7], zoomBlur: 0.08 * Math.exp(-(t - 10.3) * 9) };
-  }],
+  // the chain: one move from inside its own turns out to the bound bird
+  [7.2, chain],
   // close on the neck, the lens tipped: three rings whip shut round it, one above the other, and it shrieks
   [11.85, (F, t) => {
     const u = ramp(11.85, 13.0, t), cam = { x: 640, y: mix(360, 366, u), zoom: mix(1.0, 1.06, outCubic(u)), roll: 0.05 - 0.03 * u };
@@ -672,6 +745,7 @@ export async function load(F) {
   F.shader("WICK_NIGHT", W.NIGHT);
   F.shader("WICK_SMOKE", SMOKE);
   F.shader("WICK_BARE", BARE);
+  space(F, "WICK_CHAIN", SPACE);
 }
 export function draw(F, real) {
   const t = real < PINNED + HOLD ? real : real - HOLD, held = real >= PINNED && real < PINNED + HOLD;

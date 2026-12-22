@@ -1,6 +1,7 @@
 // The Tidelight Regent. The pup sinks into a drowned palace and takes its throne; one finger lifts, the light of the sea bends to one
 // cusp of a curve, the false city of bright cells slides apart along it, and only the true lights stand where they stood.
 import * as S from "../cast/regent.js";
+import { HIT, load as city3d, shot } from "../cast/regent-space.js";
 import { act, burst, hash, inCubic, outBack, outCubic, ramp, shake, smooth, twos } from "../fx.js";
 import { mix, mixc } from "../painter.js";
 
@@ -9,7 +10,7 @@ export const fps = 24;
 const PUP = [633, 575]; // the pup in the plates
 const INK = S.INK, G = S.GOLD, C = S.CORAL, M = S.MANE;
 // from 12.18 each slab jolts the frame as it lets go
-const HITS = [[2.25, 14], [5.75, 7], [11.8, 30, 0.22], [12.05, 20, 0.12], [12.18, 20, 0.12], [12.32, 20, 0.12], [12.42, 20, 0.12], [12.55, 20, 0.12], [12.7, 28, 0.2], [13.17, 12, 0.2], [15.9, 10]];
+const HITS = [[2.25, 14], [5.75, 7], [HIT, 26, 0.14], [11.8, 30, 0.22], [12.05, 20, 0.12], [12.18, 20, 0.12], [12.32, 20, 0.12], [12.42, 20, 0.12], [12.55, 20, 0.12], [12.7, 28, 0.2], [13.17, 12, 0.2], [15.9, 10]];
 const FULL = [[-200, -200, 1], [1480, -200, 1], [1480, 920, 1], [-200, 920, 1]];
 
 // ---- painted air
@@ -128,15 +129,6 @@ function hall(P, t, near = true) {
     S.coral(P, cx, cy_ + 20, -1.57 + (x < 640 ? 0.45 : -0.45), 120, 30, { t, seed: x < 640 ? 8 : 13, depth: 1, col: C.dark, lit: C.base });
   }
 }
-// a balustraded terrace across the hall, lamps at its ends, and the stair down from it
-function terrace(P, y) {
-  P.fill([[-300, y, 1], [1580, y, 1], [1580, 1000, 1], [-300, 1000, 1]], { col: "#31121b", col2: "#080206", grad: [640, y, 640, y + 120], hard: 0.5, ink: INK, inkW: 5, tex: 0.5, step: 40 });
-  for (let x = -20; x <= 1320; x += 46) if (Math.abs(x - 640) > 210) P.line([[x, y - 2], [x, y - 30]], [11, 6], "#4a2028", { step: 40 });
-  for (const [a, b] of [[-300, 432], [848, 1580]]) { P.line([[a, y - 32], [b, y - 32]], [9, 9], INK, { step: 40 }); P.line([[a, y - 33], [b, y - 33]], [4, 4], G.base, { step: 40 }); }
-  P.line([[-300, y + 3], [640, y + 3], [1580, y + 3]], [5, 5, 5], G.base, { step: 40 });
-  stair(P, y);
-  for (const x of [180, 432, 848, 1100]) { P.fill([[x - 13, y, 1], [x - 8, y - 62, 1], [x + 8, y - 62, 1], [x + 13, y, 1]], { col: "#4a2028", ink: INK, inkW: 4, rim: G.base, rimW: 4, rimDir: [-0.6, -0.6], step: 30 }); S.glint(P, x, y - 74, 13); }
-}
 // black closing in from the sides, and the one shaft of gold over the throne
 function dark(P) {
   for (const x of [-60, 1340]) P.fill([[x - 260, -300, 1], [x + 260, -300, 1], [x + 260, 1000, 1], [x - 260, 1000, 1]], { col: "#030103", a1: 0.8, soft: 130, step: 60 });
@@ -154,12 +146,12 @@ function stair(P, top = 468) {
   }
 }
 
-// ---- the proof: a false city of confident cells. CUSP is where the light first stands, over the roofs; CUT is where it passes through them
-const cy = (x) => 190 + 3.6 * Math.abs(x - 700) ** (2 / 3);
+// ---- the proof: a false city of confident cells. CUT is where the light passes through them
+const cy = (x) => 190 + 3.6 * Math.abs(x - 700) ** (2 / 3); // the curve the loose strands lean to
 const cutY = (x) => 400 + 1.6 * Math.abs(x - 700) ** (2 / 3);
 const XS = [-160, 40, 220, 380, 500, 590, 650, 690, 700, 710, 750, 810, 900, 1020, 1180, 1360, 1460];
 const along = (f) => XS.map((x) => (x === 700 ? [x, f(x), 1] : [x, f(x)]));
-const CUSP = along(cy), CUT = along(cutY);
+const CUT = along(cutY);
 const ABOVE = [[-300, -600, 1], [1580, -600, 1], [1460, cutY(1460), 1], ...CUT.slice(0, -1).reverse(), [-300, cutY(-160), 1]];
 const BELOW = [[-300, cutY(-160), 1], ...CUT, [1580, cutY(1460), 1], [1580, 1000, 1], [-300, 1000, 1]];
 // [centre x, width, top, crown]
@@ -580,57 +572,8 @@ const SHOTS = [
     F.cels((P) => { stair(P, 610); behind(P, t, 278, 1035, 990, [[6.5, 0, 0.05, 0], [6.8, 0.01, -0.02, 0], [7.35, -0.045, 0.035, 0], [7.65, 0.085, -0.015, 0.02]], held(twos(a), [[0, 0.07], [0.3, 0.02], [0.5, -0.05], [1.1, 0.03], [1.2, 0.11], [1.3, 0.085]])[1]); bubbles(P, t, 20, 90); }, cam);
     return { bloom: 0.9, bars: 0.07 };
   }],
-  // one finger
-  [8.2, (F, t) => {
-    const a = t - 8.2, cam = { x: mix(548, 532, smooth(0, 1.1, a)), y: mix(392, 362, smooth(0.15, 0.65, a)), zoom: mix(1.32, 1.46, outCubic(a / 1.1)), roll: 0.05 };
-    const [, lift, sm, yaw, lx, ly, ex] = held(twos(a), [[0, 0.34, undefined, 0, 0, 2, "calm"], [0.083, 0.24, undefined, 0.02, 0, 3, "calm"], [0.167, 0.2, undefined, 0.04, -3, 3, "calm"], [0.25, 0.62, 0.2, -0.08, -6, 0, "calm"], [0.333, 1.17, 0.66, -0.2, -8, -3, "calm"], [0.417, 1.07, undefined, -0.22, -8, -4, "calm"], [0.5, 1, undefined, -0.18, -8, -3, "calm"], [0.833, 1, undefined, -0.04, 0, 0, "power"]]);
-    sea(F, t, 0.75 - 0.3 * ramp(0.5, 1.1, a), [200, -60], 0.8, { zoom: 1.5 });
-    F.cels((P) => P.with(act(t, { x: 640, foot: 880, top: 40, snap: 4.5, keys: [[8.2, 0, 0.012, 0], [8.33, 0.022, 0.05, 0], [8.48, -0.032, -0.028, 0], [9.02, 0.012, 0.01, 0]] }), () => S.bust(P, { t: twos(t), pose: "finger", lift, smear: sm, yaw, look: [lx, ly], expr: ex, glow: 1 + 0.6 * smooth(0.55, 0.9, a), wind: 1.3 })), cam);
-    F.cels((P) => { // the light comes to it
-      const [tx, ty] = S.TIP, g = smooth(0.45, 1.05, a);
-      if (g <= 0) return;
-      for (let i = 0; i < 22; i++) {
-        const u = i * 0.2856 + 0.3 * hash(i), R = 520, q = [1, 0.66, 0.4, 0.2, 0.07, 0].map((r) => { const v = u + 1.5 * r * (1 - r) + r * 0.5; return [tx + R * r * Math.cos(v), ty - 8 + R * r * Math.sin(v)]; });
-        const s = ramp(0, 1, g * 1.6 - 0.6 * hash(i + 9)), head = q.slice(0, 2 + Math.round(s * 4));
-        if (s > 0) { P.line(head, [0, 2 + 3 * hash(i + 3), 1], S.GLOW, { add: 0.5, soft: 3, a1: 0.9, wob: 0 }); P.line(head, [0, 1.2, 0.5], S.WHITE, { wob: 0 }); }
-      }
-      S.glint(P, tx, ty - 12, 10 + 34 * outCubic(ramp(0.8, 1.05, a)));
-    }, cam);
-    return { bars: 0.11, bloom: 1.1 };
-  }],
-  // all the light in the sea bends to one curve
-  [9.3, (F, t) => {
-    const a = t - 9.3, k = smooth(0.05, 1.15, a), cam = { x: 660, y: 356, zoom: mix(1.0, 1.07, smooth(0, 1.35, a)) };
-    sea(F, t, 1.15 * (1 - k) + 0.03, [760, -80], 0.5 * (1 - k));
-    F.cels((P) => city(P, t, { drain: k }), cam);
-    F.cels((P) => { P.fill(FULL, { col: "#08020a", a1: 0.5 * k }); strands(P, twos(t, 24), k, Math.round(mix(24, 28, k))); if (k > 0.75) S.beam(P, CUSP, 7 * ramp(0.75, 1, k), { k: ramp(0.75, 1, k) }); }, cam);
-    const [, hx, hy, ang] = held(twos(a), [[0, 350, 576, -0.45], [0.083, 320, 608, -0.7], [0.167, 306, 628, -0.85], [0.25, 348, 552, -0.25], [0.333, 408, 486, 0.24], [0.417, 394, 502, 0.08], [0.5, 382, 516, -0.05], [0.833, 386, 506, 0], [0.917, 392, 494, 0.04]]);
-    F.cels((P) => { behind(P, t, 170, 940, 700, [[9.3, 0, 0.03, 0], [9.46, -0.07, 0.07, -0.02], [9.7, 0.11, -0.02, 0.03], [10.2, 0.05, 0.01, 0]], a < 0.25 ? 0.08 : -0.07); S.raised(P, hx + 50, hy + 45, 0.68, { t, shoulder: [258, 590], ang }); }, cam);
-    return { bloom: 1.2, bars: 0.07 };
-  }],
-  // silence: the curve stands over the dark city, and the one who drew it is very small under it
-  [10.65, (F, t) => {
-    const a = t - 10.65, cam = { x: 660, y: 378, zoom: 1.0 + 0.03 * a }, hold = 10.65, at = { x: 640, y: 566, h: 300 };
-    sea(F, hold, 0.04, [700, -80], 0.2);
-    F.cels((P) => city(P, hold, { drain: 0.45, blank: [640, 450, 140] }), cam);
-    F.cels((P) => {
-      P.fill(FULL, { col: "#07020a", a1: 0.62 });
-      S.beam(P, CUSP, 7, {});
-      terrace(P, 564);
-      P.fill(S_ring(640, 456, 130), { col: [1.4, 0.8, 0.3], add: 1, soft: 110, a1: 0.6 });
-      P.with(S.at(at), () => { for (const q of S.SEATED_SILHOUETTE) P.line([...q, q[0]], [46, 46], "#fff0c4", { step: 30, wob: 0 }); });
-    }, cam);
-    F.cels((P) => S.figure(P, { t: hold, ...at, pose: "finger", expr: "calm", glow: 1.6, wind: 0.3, rim: "#fff0c4", acting: act(t, { x: 640, foot: 1326, top: -290, snap: 4, keys: [[10.65, 0, 0, 0], [10.9, 0.02, 0.05, 0]] }) }), cam);
-    return { bars: 0.14, bloom: 0.9, sat: 1 };
-  }],
-  [11.35, (F, t) => {
-    const a = t - 11.35, cam = { x: 470 + 24 * a, y: 338, zoom: 1.24 + 0.14 * a, roll: -0.13 }, hold = 10.65, wake = smooth(0.08, 0.25, a);
-    const [, swing, drawn, sm, lean] = held(twos(a), [[0, 0.1, 0, undefined, 0.02], [0.083, -0.05, 0, undefined, 0.04], [0.167, 0.55, 0.35, undefined, -0.01], [0.25, 1.13, 1, 0.74, -0.055], [0.333, 1.03, 1, undefined, -0.04]]);
-    sea(F, hold, 0.06, [200, -100], 0.35, { zoom: 1.2 });
-    const lunge = (x, y) => { const h = Math.max(0, (880 - y) / 840); return [x + lean * 840 * h, y + Math.abs(lean) * 260 * h, 1]; };
-    F.cels((P) => P.with(lunge, () => S.bust(P, { t: hold + a, pose: "draw", draw: drawn, swing, smear: sm, smirk: drawn > 0.5, expr: "power", open: 0.3 + 0.65 * wake, glow: 0.8 + 1.4 * wake, yaw: swing < 0.5 ? 0.14 : -0.3, pitch: swing < 0.5 ? 0.12 : -0.02, roll: swing < 0.5 ? 0.06 : -0.07, wind: 0.35 + 1.6 * wake })), cam);
-    return { bars: 0.14, bloom: 0.9 + 0.3 * wake, sat: 1 };
-  }],
+  // one move: from the lifted finger out over the drowned city, the light folding to its cusp, and back under it to the throne
+  [8.2, shot],
   // it passes
   [11.8, (F, t) => {
     const a = t - 11.8, frame = Math.floor(a * 24 + 1e-3), cam = { x: 660, y: 356, zoom: 1.07 + 0.1 * a };
@@ -724,6 +667,7 @@ export const load = async (F) => {
   F.shader("PALACE", PALACE);
   F.shader("SINK", SINK);
   F.shader("CLEAN", CLEAN);
+  city3d(F);
   await F.loadPlates("p-caustic");
 };
 
