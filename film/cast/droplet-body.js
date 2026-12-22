@@ -136,6 +136,22 @@ function sleeve(P, sh, el, wr, o) {
   button(P, ...at(0.2), 7.5);
 }
 
+// a raised arm: upper arm wide at a seamed shoulder, forearm over it, so the elbow breaks
+export function bentArm(P, sh, el, wr, o = {}) {
+  const lit = { ...cloth(o.rim), col: "#f3eeff", col2: "#ddd2f8", shadeW: 30, inkW: 4.5 };
+  const upper = tube([sh, el], [118, 92]), fore = tube([el, wr], [100, 66], true), at = (k) => [mix(wr[0], el[0], k), mix(wr[1], el[1], k)];
+  P.fill(upper, { ...lit, grad: [...sh, ...el] });
+  P.fill(fore, { ...lit, grad: [...el, ...wr] });
+  for (const k of [-1, 1]) P.line([[el[0] - 34, el[1] + k * 8 - 6], [el[0] - 4, el[1] + k * 17], [el[0] + 20, el[1] + k * 27 - 8]], [0, 5, 0], WHITE.deep, { clip: fore });
+  const dx = el[0] - sh[0], dy = el[1] - sh[1], l = Math.hypot(dx, dy) || 1, n = [-dy / l, dx / l], s = [sh[0] + (dx / l) * 22, sh[1] + (dy / l) * 22];
+  const seam = [[s[0] + n[0] * 62, s[1] + n[1] * 62], [s[0] + (dx / l) * 20, s[1] + (dy / l) * 20], [s[0] - n[0] * 62, s[1] - n[1] * 62]];
+  P.line(seam, [5, 8, 5], INK, { clip: upper });
+  P.line(seam.map(([x, y]) => [x + (dx / l) * 13, y + (dy / l) * 13]), [4, 6, 4], GOLD.base, { clip: upper });
+  const c = tube([at(0.4), at(0.02)], [80, 92]);
+  P.fill(c, { ...cloth(o.rim), grad: [...at(0.4), ...at(0)], shadeW: 16, col: "#efe8ff", col2: WHITE.base });
+  button(P, ...at(0.2), 7.5);
+}
+
 // ---- hands: local coords, the wrist at 0, 0, fingers up. s: size; m: -1 mirrors; a: turn ------------------------------------------
 const rig = (x, y, s, m, a) => (px, py) => [x + (px * m * Math.cos(a) - py * Math.sin(a)) * s, y + (px * m * Math.sin(a) + py * Math.cos(a)) * s, s];
 // line widths follow the rig by themselves; a fill's ink has to be told the size
@@ -145,24 +161,28 @@ const tips = (P, q, s, y = -140) => P.fill([[-150, y - 10], [-60, y + 12], [0, y
 const TOES = [[-32, -172], [8, -188], [46, -166]];
 // an open flipper-mitten, palm to the viewer. wet: how much of the edge is still water
 export function openHand(P, x, y, o = {}) {
-  const { s = 1, m = 1, a = 0, wet = 0.5, t = 0 } = o;
+  const { s = 1, m = 1, a = 0, wet = 0.5, t = 0, curl = 0 } = o;
   const f = rig(x, y, s, m, a);
-  P.with(f, () => {
-    const q = [[-38, 26, 1], [-52, -10], [-62, -36], [-94, -56], [-104, -84], [-86, -96], [-60, -84], [-54, -108], [-54, -150], [-36, -172], [-16, -160, 1], [-6, -184], [12, -188], [28, -168, 1], [44, -172], [62, -148], [70, -100], [66, -50], [52, -12], [38, 26, 1]];
+  // curl: the fingers fold toward the viewer, so they shorten and the mitten closes; below 0 they stretch wide
+  const fist = curl > 0.45; // a fist is its own drawing: a warped open hand breaks up
+  const bend = (px, py) => {
+    if (fist) return [px, py]; const k = Math.min(1, Math.max(0, (-60 - py) / 110)); return [px * (1 + (curl < 0 ? -0.9 : -0.18) * curl * k), py + curl * k * (-60 - py) * 0.78]; };
+  P.with(f, () => P.with(bend, () => {
+    const q = fist ? [[-38, 26, 1], [-52, -10], [-62, -34], [-82, -52], [-84, -76], [-66, -86], [-52, -80], [-50, -104], [-34, -120], [-16, -110, 1], [-4, -130], [16, -128], [28, -112, 1], [44, -122], [62, -104], [68, -72], [66, -50], [52, -12], [38, 26, 1]] : [[-38, 26, 1], [-52, -10], [-62, -36], [-94, -56], [-104, -84], [-86, -96], [-60, -84], [-54, -108], [-54, -150], [-36, -172], [-16, -160, 1], [-6, -184], [12, -188], [28, -168, 1], [44, -172], [62, -148], [70, -100], [66, -50], [52, -12], [38, 26, 1]];
     P.fill(q, { ...skin(s), grad: [...f(0, 0).slice(0, 2), ...f(0, -200).slice(0, 2)], col: PAW.base, col2: PAW.lit });
     const C = { clip: q };
     P.fill([[-60, -30], [-30, -54], [-18, -20], [-10, 30], [-50, 30]], { ...C, col: PAW.dark, a1: 0.35, soft: 6 * s });
     tips(P, q, s);
     P.fill(ring(-104, -82, 30, 30, 10), { clip: q, col: "#7df0c6", a1: 0.85, soft: 14 * s });
     // the webbed fingers, two creases and no more
-    for (const [bx, by] of [[-16, -160], [28, -168]]) P.line([[bx, by - 2], [bx - 1, by + 22], [bx - 4, by + 44]], [4, 2.6, 0], INK, C);
+    for (const [bx, by] of fist ? [[-16, -110], [28, -112]] : [[-16, -160], [28, -168]]) P.line([[bx, by - 2], [bx - 1, by + 22], [bx - 4, by + 44]], [4, 2.6, 0], INK, C);
     // one oval pad and three beans
     P.fill(ring(3, -55, 28, 23, 16), { col: "#f59ab8", col2: "#c2689c", grad: [...f(0, -76).slice(0, 2), ...f(0, -30).slice(0, 2)], ink: "#7c4272", inkW: 1.6 * Math.sqrt(s), clip: q });
-    for (const [bx, by] of [[-27, -104], [5, -115], [37, -102]]) P.fill(ring(bx, by, 10, 12, 10), { col: "#f59ab8", ink: "#7c4272", inkW: 1.3 * Math.sqrt(s), clip: q });
+    for (const [bx, by] of fist ? [[-27, -94], [5, -101], [37, -92]] : [[-27, -104], [5, -115], [37, -102]]) P.fill(ring(bx, by, 10, fist ? 7 : 12, 10), { col: "#f59ab8", ink: "#7c4272", inkW: 1.3 * Math.sqrt(s), clip: q });
     P.fill(ring(-6, -62, 8, 5, 8), { col: "#ffdbe6", clip: q });
     P.line([[50, -22], [62, -62], [62, -108]], [0, 5, 0], "#ffffff", { ...C, a1: 0.9 });
-  });
-  if (wet > 0) TOES.forEach(([bx, by], i) => { const u = (t * 0.55 + i * 0.37) % 1, [X, Y] = f(bx, by - 14); lens(P, X + 3 * Math.sin(t * 2 + i), Y - (10 + 46 * u) * s, (7 - 5 * u) * s * wet, { tail: 0.5 }); });
+  }));
+  if (wet > 0 && curl < 0.3) TOES.forEach(([bx, by], i) => { const u = (t * 0.55 + i * 0.37) % 1, [X, Y] = f(bx, by - 14); lens(P, X + 3 * Math.sin(t * 2 + i), Y - (10 + 46 * u) * s, (7 - 5 * u) * s * wet, { tail: 0.5 }); });
 }
 // the mitten with one fingertip raised. The tip is at local -18, -170
 export function pointHand(P, x, y, o = {}) {
@@ -182,14 +202,15 @@ export function pointHand(P, x, y, o = {}) {
 }
 // a mirrored pair close up, as the drop sees them: its first look. a: how far they have come up (0..1)
 export function newHands(P, o = {}) {
-  const { t = 0, rise = 1, rim = "#ffd27a" } = o;
-  const y = 640 + 260 * (1 - rise) + 5 * Math.sin(t * 2);
+  const { t = 0, rise = 1, rim = "#ffd27a", curl = [0, 0], turn = 0 } = o;
+  const y = 590 + 260 * (1 - rise) + 5 * Math.sin(t * 2);
   for (const [m, x] of [[1, 386], [-1, 894]]) {
-    const wx = x, wy = y + (m > 0 ? 0 : 8), a = 0.07 * m;
-    const elbow = [x - m * 210, 990], wrist = [wx - Math.sin(a) * -10, wy + 30], q = tube([elbow, wrist], [330, 190]);
+    // the right one works a drawing late, so the two never move as one stamp
+    const late = m > 0 ? 0 : 1, wx = x + m * turn * 90, wy = y + (m > 0 ? 0 : 26) + 70 * Math.max(0, curl[late]), a = (0.07 + turn) * m;
+    const elbow = [x - m * 330, 900], wrist = [wx - Math.sin(a) * -10, wy + 30], q = tube([elbow, wrist], [290, 170]);
     P.fill(q, { ...cloth(rim), grad: [...elbow, ...wrist], shadeW: 50, inkW: 4.5 });
     P.line([[wrist[0] - 80, wrist[1] + 90], [wrist[0] - 10, wrist[1] + 66], [wrist[0] + 70, wrist[1] + 108]], [0, 6, 0], WHITE.deep, { clip: q });
-    openHand(P, wx, wy, { s: 2.15, m, a, t: t + (1 - m), wet: o.wet ?? 0.6 });
+    openHand(P, wx, wy, { s: 1.85, m, a, t: t + (1 - m), wet: o.wet ?? 0.6, curl: curl[late] });
     const c = tube([[wrist[0] - m * 34, wrist[1] + 88], [wrist[0] - m * 2, wrist[1] - 4]], [222, 196]);
     P.fill(c, { ...cloth(rim), grad: [wrist[0], wrist[1] + 80, wrist[0], wrist[1]], shadeW: 30, inkW: 4.5 });
     P.line([[wrist[0] - 100, wrist[1] + 40], [wrist[0] - m * 14, wrist[1] + 58], [wrist[0] + 100, wrist[1] + 36]], [8, 9, 8], GOLD.base, { clip: c });
@@ -214,6 +235,27 @@ export function body(P, o = {}) {
   tails(P, o);
   torso(P, o);
 }
+// the pointing arm, as drawn key poses: value, elbow, wrist, the hand's turn. -1 wound back across the body, 0 at rest,
+// 1 finger to the sky, 1.25 thrown past it, 2 pointing off at the foe
+const ARM = [[-1, [930, 610], [780, 632], -1.05], [0, [850, 596], [872, 712], 2.95], [0.5, [985, 590], [1085, 470], 0.95], [1, [968, 530], [986, 340], 0.08], [1.25, [952, 450], [968, 262], -0.16], [2, [985, 505], [1150, 455], 1.45]];
+function armAt(v) {
+  const i = Math.max(1, ARM.findIndex((k) => k[0] >= v)), A = ARM[i - 1], B = ARM[i], u = Math.min(1, Math.max(0, (v - A[0]) / (B[0] - A[0]))), at = (p, q) => [mix(p[0], q[0], u), mix(p[1], q[1], u)];
+  return { el: at(A[1], B[1]), wr: at(A[2], B[2]), a: mix(A[3], B[3], u) };
+}
+// right: the viewer's right arm, else its mirror. smear: the value the arm swung from, drawn as one streak
+function posed(P, v, right, o, smear) {
+  const { t = 0, glow = 1 } = o, X = (x) => (right ? x : 1280 - x), M = ([x, y]) => [X(x), y], sh = [X(786), 468];
+  const { el, wr, a } = armAt(v);
+  if (smear !== undefined) {
+    const arc = Array.from({ length: 10 }, (_, i) => { const k = armAt(mix(smear, v, i / 9)); return M([k.wr[0] + Math.sin(k.a) * 120, k.wr[1] - Math.cos(k.a) * 120]); });
+    const edge = (side) => arc.map(([x, y], i) => { const p = arc[Math.max(0, i - 1)], q = arc[Math.min(9, i + 1)], l = Math.hypot(q[0] - p[0], q[1] - p[1]) || 1, w = side * 58 * (i / 9) ** 1.6; return [x - ((q[1] - p[1]) / l) * w, y + ((q[0] - p[0]) / l) * w]; });
+    P.fill([...edge(1), ...edge(-1).reverse()].map(([x, y]) => [x, y, 1]), { col: "#eafff7", col2: "#74f0c2", grad: [...arc[9], ...arc[0]] });
+    P.line(edge(0.45), [0, 6, 10], "#ffffff");
+  }
+  (v > 0.3 && v < 1.6 ? bentArm : sleeve)(P, sh, M(el), M(wr), o);
+  if (o.palm || Math.abs(v) < 0.2) openHand(P, ...M(wr), { s: 0.7, m: right ? -1 : 1, a: (right ? -1 : 1) * -a, wet: 0, t });
+  else pointHand(P, ...M(wr), { s: 1.18, m: right ? -1 : 1, a: right ? a : -a, glow, drop: v > 0.9 && v < 1.4, t });
+}
 export function arms(P, o = {}) {
   const { pose = "rest", t = 0, glow = 1 } = o, b = 2.5 * Math.sin(t * 2.1);
   const rest = (m) => {
@@ -226,14 +268,16 @@ export function arms(P, o = {}) {
     return;
   }
   if (pose === "both") {
+    if (o.arm !== undefined) { posed(P, o.armL ?? o.arm, false, o, o.smearL); posed(P, o.arm, true, o, o.smear); return; }
     for (const m of [1, -1]) { const p = (x, y) => [m > 0 ? 1280 - x : x, y]; sleeve(P, p(786, 468), p(968, 530), p(986, 344 + b), o); pointHand(P, ...p(986, 340 + b), { s: 1.45, m: -m, a: 0.08 * m, glow, t }); }
     return;
   }
   rest(1);
+  if (o.arm !== undefined) return posed(P, o.arm, true, o, o.smear);
   if (pose === "raise") {
-    sleeve(P, [786, 468], [968, 530], [986, 344 + b], o);
-    pointHand(P, 986, 340 + b, { s: 1.45, m: -1, a: 0.08, glow, t });
-  } else rest(-1);
+    bentArm(P, [786, 468], [968, 530], [986, 344 + b], o);
+    pointHand(P, 986, 340 + b, { s: 1.18, m: -1, a: 0.08, glow, t });
+  } else if (!o.wave) rest(-1);
 }
 // the body's flat shapes, for silhouettes
 export const ARM_UP = [[752, 430], [900, 470], [952, 490], [950, 344], [930, 240], [970, 216], [996, 210], [992, 96], [1022, 96], [1024, 220], [1046, 290], [1024, 350], [1022, 540], [990, 580], [920, 570], [780, 510]];

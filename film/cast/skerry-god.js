@@ -147,11 +147,14 @@ const POSES = {
   wind: [[[410, 390], [250, 330], [286, 210], { x: 300, y: 160, s: 1.0, ang: 0.3 }], [[410, 390], [330, 560], [430, 610], { x: 460, y: 600, s: 0.9, ang: 1.4 }]],
   // knocked back: both arms flung wide, every joint in sight
   thrown: [[[410, 390], [262, 372], [178, 250], { x: 160, y: 208, s: 0.85, ang: -0.55 }], [[410, 390], [262, 500], [128, 488], { x: 82, y: 484, s: 0.82, ang: -1.55 }]],
+  // hit square: both arms thrown up and back, well clear of the line the blow came in on
+  flung: [[[410, 390], [318, 236], [300, 92], { x: 292, y: 34, s: 0.8, ang: 0.15 }], [[410, 390], [262, 520], [236, 670], { x: 228, y: 726, s: 0.78, ang: 2.9 }]],
   punch: [[[410, 390], [262, 476], [290, 620], { x: 320, y: 640, s: 0.85, ang: 2.4 }], [[420, 396], [300, 590], [430, 640], { x: 520, y: 580, s: 2.0, ang: 0.65 }]],
 };
 
 // o: x, y (where the soles stand), s, t, roar 0..1, pose (stand|wind|punch), rim, noArm, raise 0..1 (from stand toward wind),
-// heave (breathing size), reach {to, s, bend, skin...} (his left-of-picture arm thrown, knuckles on the sheet point `to`)
+// heave (breathing size), reach {to, s, bend, skin...} (his left-of-picture arm thrown, knuckles on the sheet point `to`),
+// reachR (the other arm the same way), only "L" (nothing but the reaching arm, to lay it over whoever stands in front)
 export const titanShoulder = ({ x, y, s }) => [x - 230 * s, y - 710 * s];
 const lerp = (a, b, u) => (Array.isArray(a) ? a.map((v, i) => lerp(v, b[i], u)) : typeof a === "number" ? a + (b - a) * u : Object.fromEntries(Object.keys(a).map((k) => [k, lerp(a[k], b[k], u)])));
 export function titan(P, o = {}) {
@@ -163,8 +166,13 @@ export function titan(P, o = {}) {
       const { to, s: fs, bend, ...look } = o.reach, k = fs / s, a = solve([410, 390], [(to[0] - x) / s + 640, (to[1] - y) / s + 1100], k, 190, bend ?? -1);
       L = [[410, 390], a.el, a.wr, { ...look, x: a.x, y: a.y, s: k, ang: a.ang }];
     }
+    if (o.reachR) {
+      const { to, s: fs, bend, ...look } = o.reachR, k = fs / s, a = solve([870, 390], [(to[0] - x) / s + 640, (to[1] - y) / s + 1100], k, 190, bend ?? -1), m = ([px, py]) => [1280 - px, py];
+      R = [[410, 390], m(a.el), m(a.wr), { ...look, x: 1280 - a.x, y: a.y, s: k, ang: -a.ang }];
+    }
     // the chest rises and falls over planted legs
     const b = Math.sin(t * 2.8) * (o.heave ?? 1), heave = (px, py) => [640 + (px - 640) * (1 + 0.022 * b), 740 + (py - 740) * (1 + 0.035 * b)];
+    if (o.only) return void p.with(heave, () => arm(p, -1, L, t, rim));
     p.with(heave, () => ring(p, rim));
     legs(p, rim);
     p.with(heave, () => {

@@ -108,6 +108,8 @@ const POSE = {
   flick: { thumb: [-40, -16, 6], index: [-20, -14, -8], middle: [-24, -74, -156], ring: [20, 30, 46], pinky: [36, 48, 68] },
   flicked: { thumb: [-72, -58, -44], index: [-24, -20, -16], middle: [-6, -3, 0], ring: [18, 26, 38], pinky: [36, 50, 66] },
   relaxed: { thumb: [-38, -22, -8], index: [-14, 6, 40], middle: [-2, 24, 62], ring: [10, 36, 78], pinky: [22, 48, 92] },
+  // three held up, the little finger folded under
+  three: { thumb: [-30, 12, 58], index: [-19, -16, -14], middle: [-1, 0, 1], ring: [17, 18, 19], pinky: [30, 92, 158] },
   pinch: { thumb: [-52, -28, -2], index: [-22, -55, -108], middle: [1, 8, 18], ring: [17, 27, 40], pinky: [33, 46, 62] },
 };
 const digit = (name, angles) => angles.reduce((p, a, i) => { const [x, y] = p[i], L = BONES[name].len[i], r = (a * Math.PI) / 180; return [...p, [x + L * Math.sin(r), y - L * Math.cos(r)]]; }, [BONES[name].root]);
@@ -142,7 +144,8 @@ export function hand(P, o = {}) {
       for (const [sp, w] of [[[[-18, -56], [-56, -80], [-72, -112], [-62, -138]], BONES.index.w], [[[-22, -40], [-68, -54], [-86, -84], [-80, -112]], BONES.middle.w], [[[-24, -24], [-66, -28], [-88, -52], [-86, -80]], BONES.ring.w], [[[-22, -8], [-58, -6], [-78, -22], [-82, -46]], BONES.pinky.w]]) finger(Q, sp, w, g);
       Q.fill(PALM, { col: g.base, ink: INK, inkW: 3.2, shade: g.shade, shadeW: 22, light: [-0.7, -0.7] });
       watch(Q, { ...o, x: 0, y: -92, r: wr * 0.95, rim });
-      finger(Q, [[18, -10], [52, -34], [57, -68], [44, -92]], BONES.thumb.w, g);
+      const press = o.press ?? 0, to = press < 0 ? [[18, -10], [62, -38], [84, -90], [82, -150]] : [[18, -10], [56, -56], [44, -112], [2, -136]];
+      finger(Q, [[18, -10], [52, -34], [57, -68], [44, -92]].map(([px, py], i) => [mix(px, to[i][0], Math.abs(press)), mix(py, to[i][1], Math.abs(press))]), BONES.thumb.w, g);
       Q.line([[24, -4], [34, -28], [48, -42]], [0, 2.4, 0], g.deep);
       return;
     }

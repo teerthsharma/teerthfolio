@@ -9,17 +9,17 @@ const SIDES = [(p) => p, flip];
 const RIM = "#ffe3f3";
 
 // x, y: the ground under the feet; k: scale (1 is the head's own sheet)
-export function back(P, { x = 640, y = 1130, k = 1, t = 0, wind = 1 } = {}) {
+// armL, armR: [elbow, wrist, hand angle], so an arm can be swung up from behind
+export function back(P, { x = 640, y = 1130, k = 1, t = 0, wind = 1, armL = [[414, 588], [384, 716], 3.48], armR = [[866, 588], [896, 716], 2.8] } = {}) {
   const sway = 12 * Math.sin(t * 2.4) * wind;
   P.with((px, py) => [x + (px - 640) * k, y + (py - 1130) * k, k], () => {
     const skin = { col: FUR.base, ink: INK, inkW: 4 * Math.sqrt(k), shade: FUR.shade, shadeW: 40 * k, rim: RIM, rimW: 14 * k, rimDir: [0.6, -0.8] };
     const cloth = { ...skin, col: "#55204f", shade: "#2b0b2e", rim: "#ff9fd0" };
     // the arms hang easy, well off the body; their roots go under the vest
-    for (const m of SIDES) {
-      const inner = { ...skin, rimDir: [m === flip ? 0.9 : -0.9, -0.3] };
-      P.fill(tube(m([[520, 470], [414, 588], [384, 716]]), [124, 80, 42], 30), inner);
-      hand(P, { x: m([[384, 716]])[0][0], y: 712, ang: m === flip ? 2.8 : 3.48, grip: "open", mirror: m === flip, s: 0.95 });
-      P.line(m([[480, 540], [440, 590], [424, 612]]), [0, 5, 0], INK, { a1: 0.6 });
+    for (const [s, [el, wr, ang]] of [[-1, armL], [1, armR]]) {
+      P.fill(tube([[640 + s * 112, 470], el, wr], [124, 80, 46], 30), { ...skin, rimDir: [s * 0.9, -0.3] });
+      hand(P, { x: wr[0], y: wr[1] - 4, ang, grip: "open", mirror: s > 0, s: 0.95 });
+      P.line([[el[0] - s * 24, el[1] - 16], [el[0], el[1]], [el[0] + s * 8, el[1] + 24]], [0, 5, 0], INK, { a1: 0.6 });
     }
     // both legs, full plum trousers down to the wraps
     const lines = 4 * Math.sqrt(k);
@@ -47,14 +47,12 @@ export function back(P, { x = 640, y = 1130, k = 1, t = 0, wind = 1 } = {}) {
     const skull = [[640, 96], [574, 108], [526, 160], [506, 238], [500, 304], [520, 356], [580, 384], [640, 390], [700, 384], [760, 356], [780, 304], [774, 238], [754, 160], [706, 108]];
     P.fill(skull, { col: FUR.base, ink: INK, inkW: 4.4 * Math.sqrt(k), rim: RIM, rimW: 16 * k, rimDir: [0.9, -0.4] });
     P.fill([[560, 364], [640, 376], [720, 364], [746, 404], [640, 424], [534, 404]], { col: FUR.base, wob: 0 });
-    P.fill([[490, 200], [556, 190], [570, 300], [620, 366], [560, 420], [490, 380]], { col: FUR.shade, clip: skull });
-    for (const m of SIDES) {
-      P.fill(m([[500, 250], [526, 160], [584, 112], [604, 196], [590, 300], [540, 320]]), { col: "#8773a4", clip: skull });
-      for (let i = 0; i < 40; i++) { const sx = 516 + 70 * hash(i), sy = 150 + 120 * hash(i + 40); P.line(m([[sx, sy], [sx + 1.5, sy + 8]]), [2.6, 0.4], "#6d5a8c", { clip: skull }); }
-      // cheek tufts and whiskers past the jowl
-      for (const y of [282, 310, 336]) P.line(m([[520, y - 16], [500, y - 2], [486, y + 16]]), [9, 7, 0], INK);
-      for (const [a, b] of [[296, -34], [312, -8], [328, 20]]) P.line(m([[506, a], [456, a + b * 0.3], [414, a + b]]), [4, 0], INK);
-    }
+    // one unbroken shaved nape, ear to ear: two patches with fur between them read as a face
+    P.fill([[490, 90], [790, 90], [790, 290], [724, 352], [640, 376], [556, 352], [490, 290]], { col: "#8773a4", clip: skull });
+    P.fill([[490, 200], [556, 190], [580, 300], [650, 374], [560, 420], [490, 380]], { col: "#6d5a8c", clip: skull, a1: 0.7 });
+    for (let i = 0; i < 70; i++) { const sx = 520 + 240 * hash(i), sy = 160 + 160 * hash(i + 40); P.line([[sx, sy], [sx + 1.5, sy + 8]], [2.6, 0.4], "#6d5a8c", { clip: skull }); }
+    // whiskers: a hint past one jowl
+    for (const [wy, d] of [[312, -6], [328, 14]]) P.line([[508, wy], [486, wy + d * 0.4], [466, wy + d]], [3, 0], INK);
     // the fold of the nape
     P.line([[566, 392], [640, 412], [714, 392]], [0, 6, 0], INK, { a1: 0.7 });
     // the ears are two small folds at the sides of the shaved skull

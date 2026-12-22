@@ -161,9 +161,11 @@ export function limb(P, a, b, wa, wb, o = {}) {
 }
 
 // The arm that strikes, sheet coordinates. s 0 = fist cocked high and wide, 1 = buried against the heart iron.
+const clamp01 = (u) => Math.max(0, Math.min(1, u));
 function strikeArm(P, s, o) {
   const { rim, power } = o, sh = [884, 516];
-  const elbow = lerp2([1082, 620], [1036, 604], s), hand = lerp2([986, 392], [710, 636], s), roll = mix(-0.26, -1.42, s), k = mix(1.2, 1.12, s);
+  const path = (u) => { const [x, y] = lerp2([986, 392], [710, 636], u), a = Math.sin(Math.PI * clamp01(u)); return [x + 40 * a, y - 130 * a]; };
+  const elbow = lerp2([1082, 620], [1036, 604], s), hand = path(s), roll = mix(-0.26, -1.42, s), k = mix(1.2, 1.12, s);
   limb(P, sh, elbow, 82, 62, { rim, lit: COAT.lit });
   // the wrist sits 100 units down the fist's own axis
   const wrist = [hand[0] - 100 * k * Math.sin(roll), hand[1] + 100 * k * Math.cos(roll)];
@@ -173,6 +175,11 @@ function strikeArm(P, s, o) {
   const d = lerp2(elbow, wrist, 0.2), c0 = lerp2(elbow, wrist, -0.08);
   limb(P, c0, d, 74, 70, { col: COAT.lit, rim, bulge: 0.04 });
   limb(P, lerp2(c0, d, 0.55), lerp2(c0, d, 1.05), 72, 72, { col: COAT.base, rim, bulge: 0.02 });
+  if (o.from !== undefined && s - o.from > 0.15) {
+    const q = Array.from({ length: 9 }, (_, i) => path(mix(o.from, s, i / 8)));
+    P.line(q, [0, 100, 170], [2.2, 1.05, 0.22], { add: 0.4, soft: 20, a1: 0.8 });
+    P.line(q, [0, 30, 60], [2.4, 1.8, 0.8], { a1: 0.9 });
+  }
   fist(P, { x: hand[0], y: hand[1], k, roll, rim, glow: power ? 1 : 0 });
 }
 
@@ -205,7 +212,7 @@ export function bust(P, t, o = {}) {
       P.line([...q, q[0]], Array(41).fill(34 * (1 - w)), [2.2, 1.0, 0.2], { add: 0.6, soft: 16, a1: 1 - w });
       P.line([...q, q[0]], Array(41).fill(10 * (1 - w)), [2.6, 2.2, 1.4], { a1: 1 - w * w });
     }
-    if (!o.noFist) strikeArm(P, s, { rim, power });
+    if (!o.noFist) strikeArm(P, s, { rim, power, from: o.from });
   });
 }
 
@@ -234,21 +241,35 @@ function arm(P, Q, sh, elbow, hand, o) {
   fist(P, { x: hand[0], y: hand[1], k, roll: a - 1.5708 + 3.1416, side, rim, glow });
 }
 
-// the seal's hind end from behind: a narrow root and two flukes fanned wide, three toes scalloped into each
-const FLUKE = [[-52, -190, 1], [52, -190, 1], [62, -96], [150, -56], [262, -44], [318, -4, 1], [262, 2, 1], [292, 44, 1], [214, 24, 1], [206, 62, 1], [132, 30], [62, 6], [0, -58, 1], [-62, 6], [-132, 30], [-206, 62, 1], [-214, 24, 1], [-292, 44, 1], [-262, 2, 1], [-318, -4, 1], [-262, -44], [-150, -56], [-62, -96]];
-function fluke(Q, edge) {
-  Q.fill(FLUKE, { ...edge, col: HIDE.base, col2: HIDE.lit, grad: [0, 30, 0, -120], hard: 0.8, shade: HIDE.dark, shadeW: 30 });
-  for (const s of [-1, 1]) for (const q of [[[24, -130], [110, -30], [246, -8]], [[40, -76], [106, -6], [196, 40]]]) Q.line(q.map(([x, y]) => [s * x, y]), [0, 8, 0], HIDE.dark);
+// the small figure's arms by one number: -1 flung down, 0 at rest, 1 high over his head. They swing wide on the way, never through him
+function reach(s, u, elbow, hand) {
+  const to = u > 0 ? [[390, -860], [262, -1110]] : [[340, -560], [410, -330]], v = Math.min(1, Math.abs(u)), out = 150 * Math.sin(Math.PI * v) * (u > 0 ? 1 : 0.4);
+  return [[mix(elbow[0], s * to[0][0], v) + s * out * 0.5, mix(elbow[1], to[0][1], v)], [mix(hand[0], s * to[1][0], v) + s * out, mix(hand[1], to[1][1], v)]];
+}
+// the smear of a swung fist: a tapered arc from where it was to where it is
+function swing(Q, s, from, to, elbow, hand) {
+  if (from === undefined || Math.abs(to - from) < 0.25) return;
+  const path = Array.from({ length: 9 }, (_, i) => reach(s, mix(from, to, i / 8), elbow, hand)[1]);
+  Q.line(path, [0, 70, 120], [2.2, 1.05, 0.22], { add: 0.5, soft: 30, a1: 0.55 });
+  Q.line(path, [0, 10, 18], [2.6, 2.2, 1.3], { a1: 0.8 });
 }
 
 function figureBack(P, Q, t, o) {
-  const { wind, rim, turn: side = 0, tilt = 0, clench = 0 } = o, edge = { ink: INK, inkW: 6, rim, rimW: 14, tex: 0.35 }, sway = (q) => mane(t, wind, o.lift ?? 0)(q);
-  const coatQ = [[-112, -800, 1], [-226, -748], [-232, -660], [-168, -540], [-176, -440], [-262, -270], [-300, -170, 1], [-196, -210], [-150, -160, 1], [-80, -240], [0, -168, 1], [80, -240], [150, -160, 1], [196, -210], [300, -170, 1], [262, -270], [176, -440], [168, -540], [232, -660], [226, -748], [112, -800, 1], [0, -780]];
-  P.with(stance, () => {
-    LEG.forEach((q) => Q.fill(q, { ...edge, col: HIDE.dark, shade: "#2a2026", shadeW: 40 }));
-    for (const s of [-1, 1]) { const c = s > 0 ? clench : 0; arm(P, Q, [s * 180, -720], [s * (292 + 40 * c), -580 - 40 * c], [s * (286 + 92 * c), -420 - 200 * c], { rim, side: s, k: 0.6 + 0.14 * c, glow: c }); }
+  const { wind, rim, tilt = 0, clench = 0, raise = 0, smear } = o, side = Math.max(0.36, o.turn ?? 0), edge = { ink: INK, inkW: 6, rim, rimW: 14, tex: 0.35 }, sway = (q) => mane(t, wind * 2.6, o.lift ?? 0)(q);
+  const flap = (i, a = 1) => wind * a * (11 * Math.sin(t * 7.3 + i * 1.7) + 6 * Math.sin(t * 4.1 + i));
+  const coatQ = [[-112, -800, 1], [-226, -748], [-232, -660], [-168, -540], [-176, -440], [-262 + flap(1), -270], [-300 + flap(2, 2), -170 + flap(3), 1], [-196 + flap(4), -210], [-150 + flap(5), -160 + flap(6), 1], [-80, -240], [flap(7), -168 + flap(8), 1], [80, -240], [150 + flap(9), -160 + flap(10), 1], [196 + flap(11), -210], [300 + flap(12, 2), -170 + flap(13), 1], [262 + flap(14), -270], [176, -440], [168, -540], [232, -660], [226, -748], [112, -800, 1], [0, -780]];
+  const arms = () => P.with(stance, () => {
+    for (const s of [-1, 1]) {
+      const c = s > 0 ? clench * (1 - Math.abs(raise)) : 0, e0 = [s * (292 + 40 * c), -580 - 40 * c], h0 = [s * (286 + 92 * c), -420 - 200 * c], [elbow, hand] = reach(s, raise, e0, h0);
+      swing(Q, s, smear, raise, e0, h0);
+      arm(P, Q, [s * 180, -720], elbow, hand, { rim, side: s, k: 0.6 + 0.14 * Math.max(c, Math.abs(raise)), glow: Math.max(c, Math.abs(raise)) });
+    }
   });
-  fluke(Q, edge);
+  // planted: the shadow under him, then the same two flippers he stands on from the front
+  Q.fill(ring(0, 22, 330, 0.13, 24), { col: "#0a0204", a1: 0.85, soft: 14 });
+  P.with(stance, () => LEG.forEach((q) => Q.fill(q, { ...edge, col: HIDE.dark, shade: "#2a2026", shadeW: 40 })));
+  if (Math.abs(raise) <= 0.2) arms();
+  flippers(Q, edge);
   P.with(stance, () => {
     Q.fill(coatQ, { ...edge, col: COAT.base, col2: COAT.dark, grad: [90, -600, -90, -300], hard: 0.85, jag: 30, shade: COAT.dark, shadeW: 46 });
     // one hard highlight down the lit shoulder
@@ -258,40 +279,34 @@ function figureBack(P, Q, t, o) {
     rope(Q, [[-140, -468], [-40, -446], [60, -450], [140, -474]], 30, rim);
     rope(Q, [[150, -724], [60, -620], [-40, -550], [-120, -470]], 26, rim);
     coil(Q, -140, -476, 0.8, rim);
-    // the mane seen from behind: the grey round crown above, rust locks falling from the nape
-    const hk = 0.8;
-    P.with(at(0, -740, hk, 640, 360), () => {
-      const H = scaled(P, o.k * hk, 0.55);
-      // looking up sinks the crown into the shoulders; turning brings the muzzle out past the outline
+    // the mane seen from behind: it covers the whole skull
+    const hk = 0.86;
+    P.with(at(0, -746, hk, 640, 360), () => {
+      const H = scaled(P, o.k * hk, 0.55), turned = Math.max(0, Math.min(1, ((o.turn ?? 0) - 0.5) / 0.35));
+      // looking up sinks the crown into the shoulders
       P.with((x, y) => [x + side * 14, y + tilt * 34 * Math.max(0, Math.min(1, (420 - y) / 300))], () => {
-        const dome = [[640, 74], [718, 86], [772, 138], [796, 214], [806, 290], [850, 366], [946, 430], [990, 500, 1], [640, 520], [290, 500, 1], [334, 430], [430, 366], [474, 290], [484, 214], [508, 138], [562, 86]];
-        // the whiskers stand out past the cheeks on both sides, more on the side he turns to
-        for (const s of [-1, 1]) for (const [y0, x1, y1] of [[262, 176, 236], [280, 190, 292], [298, 168, 344]]) {
-          const out = x1 + (s > 0 ? 130 * side : -60 * side), q = [[640 + s * 130, y0], [640 + s * (130 + out) * 0.62, (y0 + y1) / 2 - 22], [640 + s * (out + 60), y1 - 20 * tilt]];
-          H.line(q, [24, 17, 0], INK); H.line(q, [13, 9, 0], "#f6eee8");
+        for (const x of [520, 760]) { // ears, their backs to us
+          const q = [[x - 40, 150], [x - 32, 74], [x, 46], [x + 32, 74], [x + 40, 150]];
+          H.fill(q, { col: "#857b7a", col2: "#aa9e99", grad: [x, 140, x, 50], ink: INK, inkW: 8, shade: "#5a5156", shadeW: 24, rim, rimW: 14, rimDir: [0.8, -0.6] });
         }
-        H.fill(dome, { col: "#857b7a", col2: "#aa9e99", grad: [640, 220, 690, 100], hard: 0.7, ink: INK, inkW: 7, shade: "#5a5156", shadeW: 46, rim, rimW: 20, rimDir: [0.8, -0.6], tex: 0.4 });
-        for (let i = 0; i < 56; i++) { const x = 440 + 400 * hash(i), y = 110 + 370 * hash(i + 31); H.line([[x, y], [x - 3, y + 9], [x - 8, y + 16]], [0, 3, 0], "#5a5156", { clip: dome }); }
-        if (side > 0.3) { // the near eye, a lit slit past the mane
-          const x = 748 + 30 * side, y = 196 - 14 * tilt;
-          H.fill([[x - 26, y - 4, 1], [x, y - 16], [x + 28, y + 6, 1], [x, y + 8]], { col: [2.4, 0.85, 0.08], ink: INK, inkW: 7 });
-        }
-        // the mane falls from the crown and spreads over both shoulders, the grey nape showing between
-        const L = [[[648, 96], [586, 134], [[488, 262], [516, 170], [552, 250]], 56], [[640, 100], [716, 128], [[828, 250], [808, 160], [766, 262]], 62],
-          [[596, 170], [470, 300], [[318, 470], [384, 340], [452, 456]], 66], [[692, 176], [812, 304], [[968, 462], [890, 338], [828, 470]], 66],
-          [[620, 160], [538, 300], [[446, 512], [462, 364], [540, 436]], 68], [[668, 170], [746, 300], [[844, 508], [834, 374], [746, 446]], 68],
-          [[642, 150], [622, 290], [[592, 448], [556, 392], [668, 420]], 72], [[628, 108], [650, 66], [[724, 44], [690, 34]], 38]];
+        const dome = [[640, 62], [722, 76], [778, 128], [796, 208], [800, 290], [834, 378], [884, 440, 1], [640, 486], [396, 440, 1], [446, 378], [480, 290], [484, 208], [502, 128], [558, 76]];
+        H.fill(dome, { col: RUST.mid, col2: RUST.lit, grad: [640, 300, 690, 90], hard: 0.7, jag: 30, ink: INK, inkW: 7, shade: RUST.shade, shadeW: 50, rim, rimW: 20, rimDir: [0.8, -0.6], tex: 0.4 });
+        const L = [[[648, 92], [586, 130], [[492, 250], [516, 168], [548, 244]], 62], [[640, 96], [724, 118], [[846, 246], [812, 156], [780, 262]], 74],
+          [[636, 140], [578, 262], [[500, 420], [492, 326], [566, 386]], 90], [[662, 140], [736, 254], [[816, 436], [828, 330], [750, 392]], 96],
+          [[642, 150], [622, 320], [[600, 506], [556, 436], [668, 470]], 112], [[656, 216], [702, 336], [[722, 488], [764, 432], [676, 446]], 70],
+          [[628, 104], [650, 62], [[724, 40], [690, 30]], 38]];
         L.forEach((l, i) => lock(H, l, i % 3 === 0 ? [RUST.mid, RUST.shade, RUST.deep] : [RUST.lit, RUST.mid, RUST.shade], { sway, rim, inkW: 5, hi: i > 1 && i < 6 ? RUST.hi : null }));
-        if (side > 0.02) { // three quarters: cheek, whisker pad and nose break the outline, in front of the falling mane
-          const x = 776 + 128 * side, y = 262 - 26 * tilt;
-          H.fill([[752, 168], [x + 8, y - 44], [x + 58, y - 26], [x + 66, y + 8], [x + 38, y + 48], [x - 16, y + 78], [752, 340]], { col: "#c9bcb4", col2: "#e8ddd4", grad: [760, 300, 880, 220], ink: INK, inkW: 7, shade: "#8d8088", shadeW: 34, rim, rimW: 16, rimDir: [0.9, -0.3], tex: 0.3 });
-          H.fill(ring(x + 56, y - 28, 27 * Math.min(1, side * 2), 0.82), { col: "#241c22", ink: INK, inkW: 5 });
-          H.line([[x + 62, y + 14], [x + 34, y + 34], [x - 4, y + 36]], [0, 7, 0], INK);
-          for (const [dx, dy] of [[0, 0], [22, 14], [-6, 24], [-24, 4]]) H.fill(ring(x + dx, y + dy, 5), { col: INK });
+        if (turned > 0) { // one edge of the face past the mane: brow, bridge, nose, chin
+          const m = turned, q = [[776, 214], [796 + 14 * m, 244], [800 + 66 * m, 272], [802 + 86 * m, 296], [800 + 74 * m, 322], [798 + 22 * m, 346], [770, 366]];
+          H.fill(q, { col: "#857b7a", col2: "#aa9e99", grad: [780, 330, 860, 260], shade: "#5a5156", shadeW: 24, rim, rimW: 14, rimDir: [0.9, -0.3] });
+          H.line(q, [0, 8, 8, 8, 8, 8, 0], INK);
+          H.fill(ring(792 + 80 * m, 288, 15 * m, 0.85), { col: "#241c22" });
+          for (const dy of [0, 20]) H.line([[796 + 54 * m, 308 + dy], [820 + 90 * m, 312 + dy * 1.5], [836 + 122 * m, 326 + dy * 2]], [7 * m, 5 * m, 0], "#f6eee8");
         }
       });
     });
   });
+  if (Math.abs(raise) > 0.2) arms();
 }
 
 // o: x, y (feet, sheet px), h (height in sheet px: about 0.93 h tall), wind, lift, yaw, pitch, roll, expression, glow, rim,
@@ -338,7 +353,12 @@ export function figure(P, t, o = {}) {
     // iron cap on the near shoulder, then the arms over everything
     const cap = [[96, -752, 1], [136, -800], [220, -786], [262, -716, 1], [188, -734]];
     if (o.brace) {
-      for (const d of [-1, 1]) arm(P, Q, [d * 182, -718], [d * 372, -640], [d * 318, -500], { rim, side: d, glow: power ? 0.7 : 0, k: 0.74 });
+      const raise = o.raise ?? 0;
+      for (const d of [-1, 1]) {
+        const e0 = [d * 372, -640], h0 = [d * 318, -500], [elbow, hand] = reach(d, raise, e0, h0);
+        swing(Q, d, o.smear, raise, e0, h0);
+        arm(P, Q, [d * 182, -718], elbow, hand, { rim, side: d, glow: power ? 0.7 : 0, k: 0.74 + 0.12 * Math.abs(raise) });
+      }
     } else if (strike === undefined) {
       for (const d of [-1, 1]) arm(P, Q, [d * 182, -718], [d * 300, -586], [d * 292, -424], { rim, side: d, glow: power ? 0.6 : 0 });
     } else {

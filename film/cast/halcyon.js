@@ -82,11 +82,18 @@ function arm(P, sh, el, wr, s, rim) {
   const up = along([sh, el], 0.45, -s * 4), root = [sh[0] - s * 34, sh[1] + 10], low = along([el, wr], 0.4, -s * 3);
   const skin = { col: FUR.base, ink: INK, inkW: 4, shade: FUR.shade, rim, rimW: 7 };
   const fold = ((el[0] - sh[0]) * (wr[0] - el[0]) + (el[1] - sh[1]) * (wr[1] - el[1])) / (Math.hypot(el[0] - sh[0], el[1] - sh[1]) * Math.hypot(wr[0] - el[0], wr[1] - el[1]) || 1);
-  if (fold > -0.3) P.fill(tube([root, sh, up, el, low, wr], [78, 104, 88, 70, 58, 52]), { ...skin, shadeW: 28 });
+  if (fold > -0.3) P.fill(tube([root, sh, up, el, low, wr], [78, 104, 80, 82, 54, 50]), { ...skin, shadeW: 28 });
   else {
-    P.fill(tube([root, sh, up, el], [78, 104, 88, 68]), { ...skin, shadeW: 30 });
-    P.fill(tube([el, low, wr], [68, 60, 52]), { ...skin, shadeW: 22 });
+    P.fill(tube([root, sh, up, el], [78, 104, 82, 76]), { ...skin, shadeW: 30 });
+    P.fill(tube([el, low, wr], [76, 58, 50]), { ...skin, shadeW: 22 });
   }
+  // a marked elbow: a crease in the crook and the point of the joint outside it
+  const u = (p) => { const d = Math.hypot(p[0] - el[0], p[1] - el[1]) || 1; return [(p[0] - el[0]) / d, (p[1] - el[1]) / d]; };
+  const a = u(sh), b = u(wr), cx = a[0] + b[0], cy = a[1] + b[1], d = Math.hypot(cx, cy);
+  if (d < 0.25) return;
+  const at = (i, j) => [el[0] + (cx / d) * i - (cy / d) * j, el[1] + (cy / d) * i + (cx / d) * j];
+  P.line([at(2, -16), at(16, 0), at(36, 12)], [0, 6, 0], INK);
+  P.line([at(-24, -22), at(-35, 0), at(-24, 22)], [0, 5, 0], INK);
 }
 // the vest's armhole, lying flat over the joint so the arm comes out from inside the cloth
 export function armhole(P, [nx, ny], sw, s) {
@@ -216,7 +223,7 @@ export function figure(P, o = {}) {
   const m = mirrored ? -1 : 1, place = (px, py) => [x + (px - 640) * k * m, y + (py - 1130) * k, k];
   const Q = pen(P, { k, flat: o.ring ?? flat, tint: o.tint, alpha, ring: o.ring ? 9 : 0 }), n = pose.neck, h = pose.hip;
   // the head sits well down into the shoulders: a seal has no neck to speak of
-  const [dx, dy] = [n[0] - 640, n[1] - 400 + 30];
+  const [dx, dy] = [n[0] - 640, n[1] - 400 + 58];
   const headO = { ...o, rim, droop: o.droop ?? pose.droop, roll: (o.roll ?? 0) + pose.roll, pitch: (o.pitch ?? 0) + pose.pitch };
   const sw = pose.sw;
   Q.with(place, () => {

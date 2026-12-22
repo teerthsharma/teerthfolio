@@ -73,8 +73,12 @@ function body(P, o, A) {
     for (let i = 0; i < 5; i++) { const k = y + i * 7, x = 260 + 700 * hash(k + 9) + dx, v = y + 6 + 50 * hash(k + 77), L = 50 + 170 * hash(k + 5); P.line([[x, v], [x + L * 0.5, v + 2], [x + L, v]], [0, 5 + 11 * hash(k), 0], [RUST.dark, RUST.lit, KHAKI, RUST.deep][i % 4], { clip: q }); }
     if (blur > 0) P.line([[Math.max(300, 330 + dx), y], [Math.min(980, 950 + dx), y]], [0, 6 * blur, 0], INK, { clip: q });
   }
-  // the arms swing up about the shoulders
-  if (arms) for (const s of [-1, 1]) P.with((x, y) => { const lift = s < 0 ? o.raise ?? A.lift : A.lift, c = Math.cos(lift), n = -s * Math.sin(lift), u = x - (640 + s * 230), v = y - 360; return [640 + s * 230 + u * c - v * n, 360 + u * n + v * c]; }, () => arm(P, s, t));
+  // mass: a lit crown of the shoulders, a belly and jowl in shadow, the muzzle pushed forward
+  P.fill([[300, 260], [480, 170], [700, 160], [860, 200], [760, 250], [560, 260], [400, 320]], { clip: SHELL, col: RUST.lit, a1: 0.55, soft: 30 });
+  P.fill([[300, 520], [480, 600], [640, 630], [820, 590], [980, 500], [980, 800], [300, 800]], { clip: SHELL, col: RUST.deep, a1: 0.85, soft: 26 });
+  P.fill([[430, 420], [520, 350], [650, 340], [780, 340], [860, 410], [820, 530], [640, 590], [470, 540]], { clip: SHELL, col: RUST.lit, a1: 0.45, soft: 34 });
+  // the arms swing up about the shoulders; gait walks them, one reaching up while the other is slammed down
+  if (arms) for (const s of [-1, 1]) P.with((x, y) => { const lift = o.gait === undefined ? (s < 0 ? o.raise ?? A.lift : A.lift) : 0.25 + 1.25 * Math.max(-0.35, Math.sin(o.gait * Math.PI + (s > 0 ? Math.PI : 0))), c = Math.cos(lift), n = -s * Math.sin(lift), u = x - (640 + s * 230), v = y - 360; return [640 + s * 230 + u * c - v * n, 360 + u * n + v * c]; }, () => arm(P, s, t));
   // the maw: the teeth stand on the two lips, longest at the corners' inner side
   const low = (y) => 410 + (y - 410) * A.gape;
   const up = [[474, 412], [560, 440], [730, 436], [818, 398]], dn = [[496, 508], [580, low(572)], [700, low(576)], [792, 520]];

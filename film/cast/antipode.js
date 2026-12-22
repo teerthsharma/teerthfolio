@@ -16,6 +16,8 @@ export const EXPR = {
   calm: { open: 0.66, grin: 0.34, brow: 0, glow: 1 },
   power: { open: 1, grin: 0.95, brow: 6, glow: 1.6 },
   shout: { open: 1, grin: 1, brow: 8, glow: 2, shout: true },
+  grit: { open: 0.55, grin: 0.2, brow: 10, glow: 1.6 },
+  spent: { open: 0.3, grin: 0.4, brow: -3, glow: 1 },
 };
 const MIRROR = [(p) => p, flip];
 
@@ -54,6 +56,8 @@ function hairBack(P, { t = 0, wind = 1, rim, comb = 0, yaw = 0 }) {
     [[680, 60], [580, 34], [470, 62], T(340, 128, 2), [446, 138], T(372, 232, 3), [500, 200], [580, 160]],
   ];
   const way = yaw > 0.1 ? flip : (q) => q;
+  const nape = [[640, 56], [770, 96], [816, 210], [826, 300], [806, 384, 1], [786, 318], [758, 388, 1], [736, 322], [640, 300], [544, 322], [522, 388, 1], [494, 318], [474, 384, 1], [454, 300], [464, 210], [510, 96]];
+  P.with(combed(comb), () => P.fill(nape, { z: -20, col: HAIR.base, col2: HAIR.deep, grad: [640, 90, 640, 380], hard: 0.4, ink: INK, inkW: 4, rim, rimW: 7, rimDir: [0.85, -0.5] }));
   P.with(combed(comb), () => LOCKS.forEach((raw, i) => {
     const q = way(raw), z = -16 - (i % 2) * 4, side = q[4][0] > 640 ? 0.85 : -0.85;
     P.fill(q, { z, col: HAIR.base, col2: HAIR.deep, grad: [640, 90, 640, 420], hard: 0.4, ink: INK, inkW: 4, rim, rimW: 8, rimDir: [side, -0.5] });
@@ -116,7 +120,7 @@ const DIGITS = {
   fist: { up: [], thumb: [[-34, -6], [-76, -44], [-66, -92], [-32, -122]] },
 };
 // palm and the two turning fingers as one outline, webbed at the root and tapered to the tips
-const TWO = [[-42, 12, 1], [-54, -34], [-58, -84], [-54, -132], [-48, -182], [-38, -198], [-26, -188], [-19, -132], [-12, -108, 1], [-5, -138], [0, -198], [12, -214], [25, -200], [30, -134], [36, -100, 1], [57, -88], [66, -58], [60, -22], [46, 12, 1]];
+const TWO = [[-42, 12, 1], [-56, -34], [-60, -78], [-55, -108], [-54, -152], [-47, -178], [-32, -186], [-18, -175], [-13, -146], [-7, -106, 1], [0, -150], [4, -186], [18, -198], [33, -188], [35, -150], [31, -108, 1], [50, -114], [65, -98], [59, -84, 1], [74, -70], [72, -48], [60, -36], [62, -14], [46, 12, 1]];
 const MITTEN = [[-44, 12, 1], [-58, -38], [-52, -88], [-30, -112], [-10, -90, 1], [8, -118], [28, -92, 1], [48, -106], [66, -76], [60, -30], [44, 12, 1]];
 // a digit with a round end
 function capsule(sp, W) {
@@ -142,14 +146,15 @@ export function hand(P, { x = 0, y = 0, ang = 0, s = 1, kind = "two", mirror = f
     if (kind === "two") {
       const on = { clip: TWO };
       P.fill(TWO, { ...skin, grad: [0, -90, 0, -200] });
-      for (const q of [[[-40, -196], [-26, -188], [-19, -132], [-12, -104], [-28, -106], [-34, -150]], [[14, -212], [25, -200], [30, -134], [36, -98], [18, -102], [16, -160]]]) P.fill(q, { ...on, col: FUR.dark });
-      for (const q of [[[-55, -150], [-38, -142], [-22, -148]], [[-3, -162], [13, -154], [29, -160]]]) crease(q, "#8a7568");
-      const edge = [[-90, -94], [-56, -100], [-34, -114], [-12, -102], [10, -118], [38, -98], [90, -94]];
+      for (const q of [[[-30, -182], [-18, -175], [-13, -146], [-7, -106], [-24, -110], [-24, -150]], [[20, -194], [33, -188], [35, -150], [31, -106], [16, -108], [20, -152]]]) P.fill(q, { ...on, col: FUR.dark });
+      for (const q of [[[-52, -142], [-36, -136], [-17, -141]], [[3, -150], [17, -144], [34, -148]]]) crease(q, "#8a7568");
+      const edge = [[-90, -90], [-58, -98], [-34, -112], [-8, -100], [14, -116], [36, -104], [92, -124]];
       P.fill([...edge, [90, 40, 1], [-90, 40, 1]], { ...glove, ...on });
       P.line(edge, [8, 8], ORANGE.base, on);
       ring(TWO, 5);
-      // the two curled fingers are creases in the glove, not beads beside it
-      for (const q of [[[24, -96], [50, -84], [58, -66]], [[30, -68], [52, -56], [60, -38]]]) crease(q);
+      // ring and little finger curled into the palm: two round knuckles the thumb lies over
+      for (const [kx, ky] of [[40, -88], [50, -58]]) { P.fill(ellipse(kx, ky, 21, 15, 16), { col: BLACK.lit, col2: "#6a5058", grad: [kx, ky + 12, kx, ky - 14], ink: INK, inkW: 4, rim, rimW: 6, rimDir: [0.8 * mx, -0.6] }); }
+      crease([[-42, -30], [-26, -56], [-4, -74]], "#5a4650");
     } else {
       const palm = kind === "fist" ? MITTEN : [[-42, 12], [-50, -34], [-46, -76], [-22, -94], [10, -96], [38, -88], [58, -66], [58, -32], [44, 12]];
       if (kind === "fist") {
@@ -265,12 +270,27 @@ export const POSES = {
   gather: { r: [[786, 492], [962, 420], [998, 232]], rh: { ang: 0.14, kind: "two" }, l: [[520, 500], [366, 628], [236, 566]], lh: { ang: -1.2, kind: "open" }, roll: -0.07 },
   turn: { r: [[786, 492], [940, 604], [1062, 492]], rh: { ang: 0.5, kind: "two" }, l: [[520, 500], [420, 690], [540, 800]], lh: { ang: 2.3, kind: "fist" }, roll: 0.05 },
   rest: { r: [[800, 510], [1040, 660], [932, 792]], rh: { ang: -1.9, kind: "fist" }, l: [[490, 520], [250, 668], [356, 798]], lh: { ang: 1.9, kind: "fist" }, roll: 0 },
+  windup: { r: [[800, 500], [1030, 720], [650, 712]], rh: { ang: -1.25, kind: "two" }, l: [[500, 520], [320, 590], [270, 420]], lh: { ang: -0.5, kind: "open" }, roll: 0.11, yaw: -0.38 },
+  cut: { r: [[800, 500], [1050, 420], [1262, 318]], rh: { ang: 1.15, kind: "two" }, l: [[500, 520], [340, 680], [250, 820]], lh: { ang: -2.5, kind: "fist" }, roll: -0.13, yaw: 0.3 },
+  follow: { r: [[800, 500], [1070, 560], [1190, 770]], rh: { ang: 2.2, kind: "two" }, l: [[500, 520], [340, 600], [220, 530]], lh: { ang: -0.9, kind: "open" }, roll: 0.1, yaw: 0.2 },
+  heave: { r: [[786, 492], [1030, 370], [1090, 130]], rh: { ang: -0.15, kind: "two" }, l: [[500, 500], [262, 388], [190, 156]], lh: { ang: -0.3, kind: "open" }, roll: -0.11, yaw: 0.05 },
+  thrust: { r: [[800, 490], [1110, 210], [1230, -170]], rh: { ang: 0.2, kind: "two" }, l: [[500, 520], [240, 600], [10, 470]], lh: { ang: -1.35, kind: "open" }, roll: -0.08, yaw: 0.08 },
+  spent: { r: [[800, 510], [950, 700], [956, 900]], rh: { ang: 2.85, kind: "two" }, l: [[490, 520], [350, 700], [330, 896]], lh: { ang: -2.9, kind: "open" }, roll: 0.09 },
   throw: { r: [[800, 500], [1020, 470], [1190, 370]], rh: { ang: 1.05, kind: "two" }, l: [[500, 520], [350, 690], [210, 730]], lh: { ang: -2.0, kind: "open" }, roll: 0.1 },
 };
 // where the right hand's fingertips are, so the film can hang the gale or an arrow on them
 export function handAt(pose = "gather", { x = 640, y = 700, h = 660 } = {}) {
   const p = POSES[pose], w = p.r[2], k = h / H;
   return [x + (w[0] + 210 * Math.sin(p.rh.ang) - 640) * k, y + (w[1] + DROP - 210 * Math.cos(p.rh.ang) - 1500) * k];
+}
+export function sweep(P, a, b, { x = 640, y = 700, h = 660, bulge = 0.3, k = 1 } = {}) {
+  const [x0, y0] = handAt(a, { x, y, h }), [x1, y1] = handAt(b, { x, y, h }), dx = x1 - x0, dy = y1 - y0, cx = (x0 + x1) / 2 + dy * bulge, cy = (y0 + y1) / 2 - dx * bulge;
+  const at = (u, s = 0) => [mix(mix(x0, cx, u), mix(cx, x1, u), u) + s * (-dy / (Math.hypot(dx, dy) || 1)), mix(mix(y0, cy, u), mix(cy, y1, u), u) + s * (dx / (Math.hypot(dx, dy) || 1))];
+  const path = (s) => Array.from({ length: 9 }, (_, i) => at(i / 8, s * Math.sin((Math.PI * i) / 10)));
+  P.line(path(0), [0, h * 0.04 * k, h * 0.1 * k, h * 0.05 * k], "#f4ecdc", { a1: 0.92, wob: 0 });
+  P.line(path(h * 0.04), [0, h * 0.02 * k, h * 0.05 * k, 0], ORANGE.base, { wob: 0 });
+  P.line(path(-h * 0.07), [0, h * 0.012 * k, 0], [2.2, 1.3, 0.4], { wob: 0 });
+  for (const u of [0.55, 1]) { const [hx, hy] = at(u), [px, py] = at(u - 0.1); hand(P, { x: hx - (hx - px) * 0.9, y: hy - (hy - py) * 0.9, ang: Math.atan2(hy - py, hx - px) + Math.PI / 2, s: (h / H) * (u < 1 ? 0.85 : 1.1), kind: "two", rim: null }); }
 }
 // ink, rim and softness are in screen px, so they shrink with the figure
 const thin = (P, k) => ({
@@ -308,6 +328,7 @@ export function figure(P0, o = {}) {
   const low = (d) => P.with((X, Y) => [X, Y + DROP], d);
   P.with(ball(x, y, k), () => {
     low(() => tail(P, blow([[700, 520], [870, 660], [1040, 700], [1200, 800], [1400, 820]], t, 40 * wind, 2), [70, 120, 112, 100, 80], { dim: true }));
+    low(() => tail(P, blow([[860, 740], [990, 730], [1110, 660], [1250, 650], [1420, 580]], t, 40 * wind, 0), [40, 80, 76, 66, 54], { rim }));
     flipper(P, t, rim);
     leg(P, [[556, 1130], [502, 1268], [466, 1402]], -1, v);
     leg(P, [[724, 1130], [778, 1268], [822, 1402]], 1, v);
@@ -337,7 +358,7 @@ export function figure(P0, o = {}) {
     sleeve(P, p.l, [132, 102, 80], v);
     // the pup's head, wider than tall, its chin down in the collar: no neck
     const big = (X, Y) => [640 + (X - 640) * 1.6, 446 + (Y - 398) * 1.44, 1.5];
-    const hv = { t, wind, rim, expr, roll: o.roll ?? p.roll, yaw: o.yaw ?? -0.1, pitch: o.pitch ?? 0, ...o.face };
+    const hv = { t, wind, rim, expr, roll: o.roll ?? p.roll, yaw: o.yaw ?? p.yaw ?? -0.1, pitch: o.pitch ?? 0, ...o.face };
     P.with(big, () => head(P, hv));
     MIRROR.forEach((m, i) => {
       const col = m([[446, 300, 1], [530, 388], [640, 462, 1], [580, 510], [500, 452], [468, 400]]);
@@ -345,8 +366,8 @@ export function figure(P0, o = {}) {
       P.line(m([[446, 304], [528, 392], [636, 462]]), [20, 24, 12], BLACK.base, { clip: col });
     });
     emblem(P, 640, 478, 30);
-    sleeve(P, p.r, [132, 102, 80], v);
-    tail(P, blow([[860, 740], [990, 730], [1110, 660], [1250, 650], [1420, 580]], t, 40 * wind, 0), [40, 80, 76, 66, 54], { rim });
+    P.fill(band(p.r, [184, 154, 118]), { col: INK, wob: 0 });
+    sleeve(P, p.r, [150, 122, 94], v);
     for (const [arm, hd, mirror] of [[p.l, p.lh, true], [p.r, p.rh, false]]) hand(P, { x: arm[2][0], y: arm[2][1], ang: hd.ang, s: hd.kind === "fist" ? 1.12 : 0.96, kind: hd.kind, mirror, rim });
     });
   });

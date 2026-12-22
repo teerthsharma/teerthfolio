@@ -172,15 +172,16 @@ export function bust(P, o = {}) {
   // the near wing tips of the shirt collar pass in front of the jaw
   for (const m of [(p) => p, flip]) P.fill(m([C(584, 372), C(622, 397), [608, 404], C(596, 428), [584, 404]]), { col: "#f4f5ee", ink: INK, inkW: 3.4, shade: "#93a8a0", shadeW: 9 });
   if (arms === "watch" || arms === "both") {
-    const H = { x: 452, y: 650, s: 1.34, rot: 0.1 }, [bx, by] = place(H.x, H.y, H.s, H.rot)(76, -92);
-    sleeve(P, [[420, 480], [322, 760], [440, 672]], [126, 112, 84], e);
+    const H = { x: 452 + (e.wx ?? 0), y: 650 + (e.wy ?? 0), s: 1.34, rot: 0.1 + (e.wr ?? 0) }, [bx, by] = place(H.x, H.y, H.s, H.rot)(76, -92);
+    sleeve(P, [[420, 480], [322, 760], [H.x - 12, H.y + 22]], [126, 112, 84], e);
     const sw = 9 * Math.sin(t * 4.2) * (e.wind ?? 1) * 0.5;
     chain(P, [[bx, by], [bx + 34 + sw, by + 50], [bx + 26 + sw * 2, by + 118], [bx + 66 + sw, by + 154], [590, 688], [652, 640]], 12);
     hand(P, { ...H, pose: "hold", lid: e.lid ?? 1, time: e.time ?? 12, glow: 1 + glow, t });
   }
   if (arms === "flick" || arms === "both") {
-    sleeve(P, [[860, 480], [946, 728], [816, 610]], [126, 112, 80], e);
-    hand(P, { x: 800, y: 594, s: 1.3, rot: 0.62, red: true, pose: e.pose ?? "flick", flick: e.flick ?? 0 });
+    const [rx, ry, rr] = e.red ?? [800, 594, 0.62];
+    sleeve(P, [[860, 480], [946, 728], [rx + 16, ry + 16]], [126, 112, 80], e);
+    hand(P, { x: rx, y: ry, s: 1.3, rot: rr, red: true, pose: e.pose ?? "flick", flick: e.flick ?? 0 });
   }
 }
 
@@ -235,23 +236,44 @@ function tails(P, o) {
 }
 
 // pose of the arms: "power" (watch raised, red glove thrust at the lens), "walk" (both at ease), "straighten" (both hands squaring the air)
-const ARMS = {
+export const ARMS = {
   power: { white: [[566, 190], [486, 250], [520, 196]], red: [[714, 190], [806, 236], [868, 172]], wh: { x: 522, y: 192, rot: 0.2, s: 0.42 }, rh: { x: 872, y: 170, rot: 0.6, s: 0.56 } },
   walk: { white: [[566, 190], [526, 280], [574, 274]], red: [[714, 190], [752, 272], [764, 348]], wh: { x: 578, y: 272, rot: 0.55, s: 0.36 }, rh: { x: 765, y: 354, rot: 2.95, s: 0.36 } },
-  straighten: { white: [[566, 190], [482, 246], [436, 180]], red: [[714, 190], [798, 246], [844, 180]], wh: { x: 434, y: 174, rot: -0.35, s: 0.44 }, rh: { x: 846, y: 174, rot: 0.35, s: 0.44 } },
+  // the key drawings: hands drawn in to the heart, both flung open, the watch read, the red hand cocked, reaching, and at his hair
+  gather: { white: [[566, 190], [514, 262], [612, 236]], red: [[714, 190], [772, 262], [668, 224]], wh: { x: 614, y: 234, rot: 0.9, s: 0.42 }, rh: { x: 666, y: 222, rot: -0.9, s: 0.46 }, pose: "relaxed" },
+  burst: { white: [[566, 190], [476, 182], [436, 98]], red: [[714, 190], [806, 180], [844, 94]], wh: { x: 434, y: 92, rot: -0.55, s: 0.54 }, rh: { x: 846, y: 88, rot: 0.42, s: 0.82 }, pose: "open", lid: 1 },
+  glance: { white: [[566, 190], [492, 268], [556, 196]], red: [[714, 190], [752, 272], [764, 348]], wh: { x: 560, y: 190, rot: 0.3, s: 0.44 }, rh: { x: 765, y: 354, rot: 2.95, s: 0.36 }, pose: "open", lid: 1 },
+  cock: { white: [[566, 190], [500, 260], [566, 236]], red: [[714, 190], [824, 222], [790, 118]], wh: { x: 570, y: 232, rot: 0.6, s: 0.4 }, rh: { x: 788, y: 112, rot: -0.55, s: 0.54 }, pose: "flick" },
+  tap: { white: [[566, 190], [526, 280], [574, 274]], red: [[714, 190], [808, 214], [862, 122]], wh: { x: 578, y: 272, rot: 0.55, s: 0.36 }, rh: { x: 866, y: 118, rot: 0.55, s: 0.5 }, pose: "flick" },
+  hair: { white: [[566, 190], [526, 280], [574, 274]], red: [[714, 190], [818, 176], [736, 92]], wh: { x: 578, y: 272, rot: 0.55, s: 0.36 }, rh: { x: 728, y: 88, rot: -1.15, s: 0.44 }, pose: "open" },
+  straighten: { white: [[566, 190], [482, 246], [436, 180]], red: [[714, 190], [798, 246], [844, 180]], wh: { x: 434, y: 174, rot: -0.35, s: 0.55 }, rh: { x: 846, y: 174, rot: 0.35, s: 0.55 } },
 };
+
+// between two key drawings; k may run past 1 for the overshoot
+export function between(a, b, k) {
+  if (k <= 0) return a;
+  const A = typeof a === "string" ? ARMS[a] : a, B = typeof b === "string" ? ARMS[b] : b;
+  const at = (p, q) => (Array.isArray(p) ? p.map((v, i) => at(v, q[i])) : typeof p === "number" ? mix(p, q, k) : Object.fromEntries(Object.keys(p).map((key) => [key, at(p[key], q[key])])));
+  const n = k < 0.5 ? A : B;
+  return { ...at({ white: A.white, red: A.red, wh: A.wh, rh: A.rh }, { white: B.white, red: B.red, wh: B.wh, rh: B.rh }), pose: n.pose, lid: n.lid };
+}
 
 export function figure(P, o = {}) {
   const e = { expression: "calm", ...o }, { x = 640, y = 700, h = 668, arms = "walk", t = 0, rim = RIM, glow = 0, walk = 0 } = e;
   const s = h / 668, Q = inked(P, s), gait = e.gait ?? (walk ? 1 : 0), bob = gait * (10 - 14 * Math.abs(Math.cos(walk * 6.2832))), pace = gait * Math.sin(walk * 6.2832), lag = gait * Math.sin(walk * 6.2832 - 1.3);
   // the free hand swings against the leading leg
-  const B = ARMS[arms], sw0 = e.swing ?? 1, swung = (pts) => pts.map(([px, py], i) => [px + 22 * sw0 * pace * i * 0.5, py - 14 * sw0 * Math.abs(pace) * i * 0.5]);
-  const A = arms === "walk" ? { ...B, red: swung(B.red), rh: { ...B.rh, x: B.rh.x + 24 * sw0 * pace, y: B.rh.y - 14 * sw0 * Math.abs(pace), rot: B.rh.rot - 0.25 * sw0 * pace } } : B;
-  const aw = [44, 33, 24], twist = e.twist ?? 0;
+  const B = typeof arms === "string" ? ARMS[arms] : arms, sw0 = e.swing ?? 1, swung = (pts) => pts.map(([px, py], i) => [px + 22 * sw0 * pace * i * 0.5, py - 14 * sw0 * Math.abs(pace) * i * 0.5]);
+  const A = arms === "walk" ? { ...B, red: swung(B.red), rh: { ...B.rh, x: B.rh.x + 24 * sw0 * pace, y: B.rh.y - 14 * sw0 * Math.abs(pace), rot: B.rh.rot - 0.25 * sw0 * pace } } : { ...B };
+  const aw = e.aw ?? [44, 33, 24], twist = e.twist ?? 0, tilt = e.tilt ?? 0, close = e.close ?? 0;
+  if (tilt || close) {
+    const c = Math.cos(tilt), sn = Math.sin(tilt), to = (px, py) => { const u = (px - 640) * (1 - close), v = (py - 190) * (1 - close * 0.5); return [640 + u * c - v * sn, 190 + u * sn + v * c]; };
+    for (const k of ["white", "red"]) A[k] = A[k].map((p, i) => (i ? to(...p) : p));
+    for (const k of ["wh", "rh"]) { const [hx, hy] = to(A[k].x, A[k].y); A[k] = { ...A[k], x: hx, y: hy, rot: A[k].rot + tilt }; }
+  }
   Q.with((px, py) => [x + (px - 640) * s, y + (py - 700) * s, s], () => {
     const R = inked(Q, HK), R2 = inked(P, s * HK);
     aura(Q, 640, 250, 330, e.aura ?? Math.max(0, FACE[e.expression].glow - 1 + glow), t);
-    legs(Q, { stance: arms === "walk" ? 0 : 1, ...e, gait });
+    legs(Q, { stance: arms === "walk" || B.pose === "open" && arms !== "power" ? 0 : 1, ...e, gait });
     // hips stay, shoulders tip: he never stands square
     const lean = e.lean ?? (arms === "power" ? -0.07 : 0), lc = Math.cos(lean), ls = Math.sin(lean);
     Q.with((px, py) => [640 + (px - 640) * lc - (py - 322) * ls, 322 + (px - 640) * ls + (py - 322) * lc + bob + SINK], () => {
@@ -269,15 +291,16 @@ export function figure(P, o = {}) {
         Q.line(m([[558, 188], [576, 182], [598, 172]]), [0, 7, 0], GREEN.hi);
       }
       Q.with(bigHead, () => Q.with(toFig, () => head(R, { ...e, roll: (e.roll ?? 0) + 0.035 * pace, glow: FACE[e.expression].glow + glow, rim, z: 0 })));
+      if (e.noArms) return;
       sleeve(Q, A.white, aw, { rim, k: 0.45 });
       sleeve(Q, A.red, aw, { rim, k: 0.45 });
       const sw = 3 * Math.sin(t * 2.4) + 16 * lag + (e.whip ?? 0) * Math.sin(t * 17), fob = arms === "straighten" ? [[645, 292], [630 + sw, 350], [600 + sw * 2, 396], [592 + sw * 3, 440]] : [[645, 292], [618 + sw, 326], [580 + sw, 340], [540, 308], [A.wh.x - 6, A.wh.y - 2]];
       chain(Q, fob, 6);
       if (arms === "straighten") {
-        hand(Q, { ...A.wh, pose: "pinch" });
+        hand(Q, { ...A.wh, pose: e.wpose ?? "pinch" });
         watch(Q, { x: fob[3][0], y: fob[3][1] + 20, r: 17, lid: e.lid ?? 0, time: e.time ?? 12, glow: 1 + glow });
-      } else hand(Q, { ...A.wh, pose: "hold", lid: e.lid ?? (arms === "power" ? 1 : 0), time: e.time ?? 12, glow: 1 + glow, t });
-      hand(Q, { ...A.rh, rot: A.rh.rot + twist, red: true, mirror: arms === "straighten" ? -1 : 1, pose: e.pose ?? (arms === "walk" ? "open" : arms === "straighten" ? "pinch" : "flick"), flick: e.flick ?? 0 });
+      } else hand(Q, { ...A.wh, pose: "hold", lid: e.lid ?? B.lid ?? (arms === "power" ? 1 : 0), time: e.time ?? 12, glow: 1 + glow, t });
+      hand(Q, { ...A.rh, rot: A.rh.rot + twist, red: true, mirror: arms === "straighten" ? -1 : 1, pose: e.pose ?? B.pose ?? (arms === "walk" ? "open" : arms === "straighten" ? "pinch" : "flick"), flick: e.flick ?? 0 });
     });
   });
 }
@@ -297,7 +320,7 @@ export function morph(P, o) {
   const { k, x, y, h, col, t = 0, open = 0, hair = 0, rim = RIM, flat } = o, H = headOf(x, y, h);
   const q = shape(k, x, y, h), cx = mix(647, H.x, k), cy = mix(553, H.y, k), s = mix(0.27, H.k, k);
   const body = { col, ink: INK, inkW: 4.4, rim, rimW: 6, rimDir: [0.85, -0.45] };
-  P.fill(q, { ...body, shade: "#46545a", shadeW: 26 * (0.3 + 0.7 * k), light: [-0.6, -0.8], a1: 1 });
+  P.fill(q, { ...body, shade: flat && k < 0.3 ? "#7d818e" : "#46545a", shadeW: 26 * (0.3 + 0.7 * k), light: [-0.6, -0.8], a1: 1 });
   if (k > 0 && k < 1.01 && o.belly) P.fill(oval(mix(647, H.x, k), mix(580, y - h * 0.44, k), mix(26, h * 0.075, k), mix(14, h * 0.17, k)), { clip: q, col: "#c9c6c4" });
   // the way back ends on the pup's own shut eyes
   if (flat) { if (k < 0.3) for (const u of [-14, 14]) P.line([[cx + u - 7, cy - 2], [cx + u, cy + 3], [cx + u + 7, cy - 2]], [0, 3.4, 0], INK, { a1: 1 - k / 0.3 }); return; }

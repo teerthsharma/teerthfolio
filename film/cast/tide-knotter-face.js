@@ -16,6 +16,7 @@ const EXPR = {
   calm: { yi: 184, yo: 188, mouth: "smile", open: 1, tilt: 0, glow: 0 },
   call: { yi: 170, yo: 184, mouth: "open", open: 1, tilt: 0, glow: 0 },
   power: { yi: 200, yo: 176, mouth: "firm", open: 0.82, tilt: 0.34, glow: 1 },
+  shout: { yi: 206, yo: 174, mouth: "shout", open: 0.8, tilt: 0.36, glow: 0 },
   grit: { yi: 202, yo: 180, mouth: "grit", open: 0.84, tilt: 0.28, glow: 0, wet: true },
 };
 
@@ -57,6 +58,11 @@ function mouth(P, kind, t) {
     const q = [[608, 341, 1], [640, 346], [672, 341, 1], [665, 370], [640, 384], [615, 370]];
     P.fill(q, { z, col: "#5a1634", ink: INK, inkW: 4 });
     P.fill([[618, 374], [630, 362], [640, 368], [650, 362], [662, 374], [640, 390]], { z, clip: q, col: "#ff7d92" });
+  } else if (kind === "shout") {
+    const q = [[600, 366, 1], [612, 343], [640, 338], [668, 343], [680, 366, 1], [670, 386], [640, 391], [610, 386]];
+    P.fill(q, { z, col: "#5a1634", ink: INK, inkW: 4.5 });
+    P.fill([[590, 330, 1], [690, 330, 1], [690, 353], [640, 351], [590, 353]], { z, clip: q, col: "#fdfaf4" });
+    P.fill([[590, 379], [640, 377], [690, 379], [690, 400, 1], [590, 400, 1]], { z, clip: q, col: "#fdfaf4" });
   } else if (kind === "grit") {
     const j = 1.6 * Math.sin(t * 33), q = [[601, 342, 1], [640, 348], [679, 342, 1], [670, 368 + j], [640, 372 + j], [610, 368 + j]];
     P.fill(q, { z, col: "#fdfaf4", ink: INK, inkW: 4.5 });

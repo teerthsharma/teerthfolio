@@ -318,7 +318,7 @@ export function bust(P, o = {}) {
 
 // ---- the whole figure -------------------------------------------------------------------------------------------------------------
 // drawn standing on (640, 700), 700 tall with the loop; HEAD_K shrinks the shared head onto the neck at (640, 172)
-const HEAD_K = 0.42;
+const HEAD_K = 0.49;
 const SKIRT = [[606, 186], [674, 186], [698, 214], [694, 280], [684, 330], [704, 420], [734, 540], [772, 640], [806, 694, 1], [756, 700], [704, 690], [650, 702], [590, 692], [530, 704], [474, 694, 1], [520, 634], [552, 540], [576, 420], [596, 330], [586, 280], [582, 214]];
 
 function skirt(P, { t = 0, wind = 1, stream = 0, rim = "#ffffff" }) {
@@ -347,9 +347,9 @@ function collarFront(P) {
   }
 }
 function collar(P) {
-  P.fill([[606, 186], [620, 176], [634, 206], [658, 246], [646, 270], [624, 240]], { col: ROBE.lit, ink: INK, inkW: 2.6 });
+  P.fill([[606, 186], [620, 176], [640, 212], [676, 268], [694, 306], [676, 310], [648, 266], [624, 238]], { col: ROBE.mid, ink: INK, inkW: 1.6 });
   ribbon(P, [[619, 176, 1], [627, 176, 1], [640, 204], [660, 240], [655, 248, 1], [634, 210]]);
-  P.fill([[674, 186], [660, 176], [646, 206], [612, 262], [592, 312], [618, 316], [642, 268], [668, 222]], { col: ROBE.lit, ink: INK, inkW: 2.6, shade: ROBE.shade, shadeW: 9 });
+  P.fill([[674, 186], [660, 176], [646, 206], [612, 262], [592, 312], [618, 316], [642, 268], [668, 222]], { col: ROBE.mid, ink: INK, inkW: 1.6, shade: ROBE.shade, shadeW: 9 });
   ribbon(P, [[661, 176, 1], [653, 176, 1], [640, 204], [604, 262], [584, 308, 1], [592, 312, 1], [616, 264], [646, 208]]);
   const sash = [[592, 304], [640, 310], [690, 304], [694, 342], [640, 350], [586, 342]];
   P.fill(sash, { col: "#131118", ink: INK, inkW: 3.4, rim: "#8f8d9c", rimW: 3, rimDir: [0, -1] });
@@ -389,8 +389,8 @@ function standArms(P, o) {
     ribbon(P, M([[622, 334 + low], [634, 342 + low], [637, 366 + low], [630, 376 + low], [620, 362 + low], [617, 344 + low]]), { inkW: 3, col: VDARK });
   }
   // the paws come out of the two mouths and close on the fan
-  fanHand(P, { x: 654, y: 350 + low, k: 0.72, a: -1.25, flip: true });
-  fanHand(P, { x: 626, y: 362 + low, k: 0.7, a: 1.3 });
+  fanHand(P, { x: 672, y: 346 + low, k: 0.9, a: -1.25, flip: true });
+  fanHand(P, { x: 608, y: 368 + low, k: 0.88, a: 1.3 });
 }
 // the fan arm thrown out at the shoulder's height; the other hand held low with the palm to the floor
 function powerArms(P, o, front) {
@@ -408,6 +408,12 @@ function powerArms(P, o, front) {
     P.line([[478, 352], [464, 366], [452, 350], [460, 322]], [2, 4.4, 4, 0], INK);
     return;
   }
+  // swing turns the whole fan arm about its shoulder, the shoulder itself staying sewn to the body
+  const turned = (px, py) => {
+    const dx = px - 690, dy = py - 205, a = (o.swing ?? 0) * Math.min(1, Math.max(0, (Math.hypot(dx, dy) - 24) / 110)), c = Math.cos(a), s = Math.sin(a);
+    return [690 + dx * c - dy * s, 205 + dx * s + dy * c, 1];
+  };
+  P.with(turned, () => {
   const out = [[668, 188], [726, 182], [800, 168], [870, 146], [892, 176], [886 + w, 250], [878 + w, 350], [894 + w * 1.5, 440], [928 + w * 2, 506, 1], [850 + w, 478], [788, 420], [746, 340], [718, 270], [690, 250]];
   sleeve(P, out, [[[870, 146, 1], [894, 170], [890 + w, 250], [884 + w, 340], [870 + w, 300], [858, 220], [854, 156]], [[926 + w * 2, 504, 1], [892 + w, 476], [852 + w, 466], [792, 410], [748, 330], [736, 340], [786, 424], [850 + w, 480]]], {
     shade: [[[[690, 240], [720, 268], [750, 342], [792, 420], [856 + w, 476], [920, 500], [880 + w, 420], [858, 320], [852, 220], [810, 200], [746, 214]], 1], [[[760, 270], [800, 360], [854 + w, 440], [830, 360], [824, 260]], 2]],
@@ -415,7 +421,8 @@ function powerArms(P, o, front) {
   }, o);
   P.line([[880, 200], [868 + w, 320], [892 + w * 1.5, 430]], [0, 2.6, 0], INK);
   fan(P, { x: 892, y: 158, r: 196, dir: -1.18 + (o.wrist ?? 0), open, glow });
-  fanHand(P, { x: 892, y: 158, k: 0.52, a: 0.95 });
+  fanHand(P, { x: 892, y: 158, k: 0.6, a: 0.95 });
+  });
 }
 
 // The whole character. o: x, y (where it stands), h (height in px), pose: 'stand' | 'power', and head's options (yaw, mood, glow...).
@@ -425,12 +432,12 @@ export function figure(P, o = {}) {
   const ink = Math.min(1.4, Math.sqrt(k)), power = pose === "power";
   const stream = o.stream ?? (power ? -0.85 : 0), wind = o.wind ?? (power ? 1.8 : 1);
   const q = { ...o, t, stream, wind };
-  const hk = o.headK ?? HEAD_K, squat = o.squat ?? 1, wide = o.wide ?? 1, ny = 700 - (700 - 188) * squat;
+  const hk = o.headK ?? HEAD_K, squat = o.squat ?? 0.96, wide = o.wide ?? 1.1, ny = 700 - (700 - 188) * squat;
   const place = (px, py) => [x + (px - 640) * k, y + (py - 700) * k, k];
   const short = (px, py) => [640 + (px - 640) * wide, 700 - (700 - py) * squat];
   // the chin sits down inside the collar, or the head reads as a doll's on a neck
-  const set = (px, py) => [640 + (px - 640) * hk, ny + 17 + (py - 392) * hk, 0.62 * (hk / HEAD_K)];
-  const body = inked(P, ink, k), headInk = inked(P, ink * 0.62, k * HEAD_K);
+  const set = (px, py) => [640 + (px - 640) * hk, ny + 17 + (py - 392) * hk, 0.74 * (hk / HEAD_K)];
+  const body = inked(P, ink, k), headInk = inked(P, ink * 0.74, k * HEAD_K);
   const hh = (draw) => P.with(place, () => P.with(set, () => P.with(turn({ yaw: o.yaw, pitch: o.pitch, roll: o.roll }), draw)));
   hh(() => { flyers(headInk, { ...q, length: q.length ?? 1210 }); hairBack(headInk, { ...q, length: q.length ?? 1480, flare: 0.14 }); if (o.tie !== false) { knot(headInk, q); cord(headInk, q); } });
   const onBody = (draw) => P.with(place, () => P.with(short, draw));

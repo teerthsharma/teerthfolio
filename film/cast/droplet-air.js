@@ -204,6 +204,11 @@ void main() {
     b = mix(b, vec3(1.), smoothstep(5., 2., abs(-d - r * .15)) * smoothstep(.3, .8, lit));
     c = mix(c, b, one);
   }
+  // while apart each is a ball: a core shadow away from the sun, a soft bloom toward it
+  vec2 ball = (p - centre(id, r, m)) / r;
+  float form = dot(vec3(ball, sqrt(max(0., 1. - dot(ball, ball)))), normalize(vec3(-.5, -.65, .55))), apart = 1. - smoothstep(.15, .45, m);
+  c = mix(c, hue * vec3(.42, .26, .62), apart * .8 * smoothstep(.6, -.15, form));
+  c = mix(c, vec3(1., .97, .92), apart * .6 * smoothstep(.72, 1., form));
   // each drop carries its own window of light
   for (int i = 0; i < 3; i++) {
     vec2 g = (p - centre(i, r, m) - vec2(-.36, -.42) * r) / r;

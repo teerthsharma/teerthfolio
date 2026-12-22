@@ -236,11 +236,18 @@ export function head(P, o = {}) {
       P.fill(ring(bl[0], bl[1], 24, 12), { z: 20, clip: DOME, col: "#e0646e", a1: 0.45, wob: 0 });
       for (let i = -1; i <= 1; i++) P.line(m([[534 + i * 12, 251], [526 + i * 12, 265]]), [0, 2.6, 0], "#ffc0b4", { z: 20 });
     }
+    for (const m of [same, flip]) { // the whisker pads stand off the face: a shade under each, a line round it
+      P.fill(m([[530, 330], [564, 360], [604, 368], [636, 362], [620, 384], [576, 384], [540, 362]]), { z: 20, col: FUR.dark, a1: 0.55, soft: 3, wob: 0 });
+      P.line(m([[594, 246], [552, 256], [528, 288], [531, 328], [562, 357], [602, 366]]), [0, 2.2, 2.8, 2.2, 0], "#9c8494", { z: 20 });
+    }
     P.with(broad, () => sealHead(muzzleOf(P), { pal: { pale: "#f7f1ee", light: "#e2dade", dark: FUR.dark, fur: FUR.base, nose: "#2a2830" }, open: 0, four: false, grin: 0, t: o.t ?? 0 }));
     // the mouth: the pup's small w, closed
     const still = name === "calm" || name === "shut";
     P.line([[640, 297], [640, 310]], [2.8, 2.4], INK, { z: 30 });
-    P.line(still ? [[612, 312], [625, 317], [640, 309], [655, 317], [668, 312]] : [[612, 315], [626, 314], [640, 309], [656, 312], [674, 303]], [0, 3.6, 3, 3.6, 0], INK, { z: 30 });
+    if (o.mouth === "open") { // the one time he raises his voice
+      P.fill([[610, 312, 1], [626, 314], [640, 309], [654, 314], [672, 306, 1], [662, 336], [640, 348], [618, 334]], { z: 30, col: "#2a0a10", ink: INK, inkW: 3, wob: 0 });
+      P.fill([[624, 336], [640, 330], [656, 336], [640, 345]], { z: 30, col: "#c2525a", wob: 0 });
+    } else P.line(still ? [[612, 312], [625, 317], [640, 309], [655, 317], [668, 312]] : [[612, 315], [626, 314], [640, 309], [656, 312], [674, 303]], [0, 3.6, 3, 3.6, 0], INK, { z: 30 });
     P.line([[622, 331], [640, 334], [658, 331]], [0, 2.4, 0], INK, { z: 24, a1: 0.7 });
     if (o.hair !== false) hair(P, q);
     eye(P, -1, o); eye(P, 1, o);
@@ -348,12 +355,12 @@ export function coatRear(P, o = {}) {
   for (const x of [544, 736]) P.fill(ring(x + seam * 0.5, 805, 13), { col: GOLD.base, ink: INK, inkW: 2.4, shade: GOLD.dark, shadeW: 9 });
 }
 
+// one plain high collar, over the chin line: nothing under the hair reads as a face
 function collarRear(P, rim) {
-  for (const m of [same, flip]) {
-    const collar = m([[640, 476], [572, 466], [510, 444], [482, 394, 1], [552, 424], [640, 436]]);
-    P.fill(collar, cloth(rim, { col: COAT.lit, col2: COAT.base, grad: [500, 400, 600, 470] }));
-    P.line(m([[482, 394], [552, 424], [640, 436]]), [2, 6, 6], GOLD.base);
-  }
+  const top = [[462, 350], [530, 386], [640, 402], [750, 386], [818, 350]];
+  P.fill([[462, 350, 1], ...top.slice(1, -1), [818, 350, 1], [806, 440], [748, 488], [640, 502], [532, 488], [474, 440]], cloth(rim, { col: COAT.lit, col2: COAT.base, grad: [500, 360, 700, 500] }));
+  P.line(top, [3, 7, 7, 7, 3], GOLD.base);
+  P.line([[640, 410], [640, 496]], [0, 4], COAT.deep);
 }
 
 // the back of the head: the same dome, hair down to the nape with its streak, a sliver of cheek on the side he will turn to
@@ -362,7 +369,8 @@ function headRear(P, o = {}) {
   P.with(big, () => {
     P.fill(DOME, { col: FUR.base, col2: FUR.pale, grad: [640, 130, 640, 340], ink: INK, inkW: 4, rim: rim ?? undefined, rimW: 9, rimDir: [0.92, -0.35], tex: 0.22 });
     P.fill([[470, 180], [540, 200], [530, 300], [580, 380], [590, 430], [470, 430]], { clip: DOME, col: FUR.dark });
-    const h = [[488, 300, 1], [478, 210], [506, 138], [552, 100], [610, 82], [680, 84], [746, 108], [790, 156], [806 - v, 196], [796 - v, 230, 1], [770 - v, 252], [748 - v, 300], [738 - v, 372], [700 - v * 0.6, 420, 1], [668, 396], [630, 428, 1], [598, 400], [560, 416, 1], [528, 372], [494, 376, 1]];
+    const nape = [[800, 270], [786, 366], [736, 414], [640, 430], [544, 414], [494, 366]];
+    const h = v ? [[488, 300, 1], [478, 210], [506, 138], [552, 100], [610, 82], [680, 84], [746, 108], [790, 156], [806 - v, 196], [796 - v, 230, 1], [768 - v, 244], [744 - v, 280], [726 - v, 330], [690 - v * 0.6, 356, 1], [664, 336], [630, 362, 1], [598, 338], [562, 354, 1], [530, 316], [498, 326, 1]] : [[484, 300], [478, 210], [506, 138], [552, 100], [610, 82], [680, 84], [746, 108], [790, 156], [806, 196], ...nape];
     const on = { clip: h, wob: 0 };
     P.fill(h, { col: HAIR.base, col2: HAIR.lit, grad: [620, 300, 730, 90], hard: 0.6, jag: 24, ink: INK, inkW: 3.4, rim: rim ?? undefined, rimW: 8, rimDir: [0.85, -0.52] });
     P.fill(sharp([[560, 120], [610, 100], [690, 98], [742, 126], [712, 120], [700, 132], [676, 112], [648, 124], [630, 108]]), { ...on, col: HAIR.sheen });
@@ -370,7 +378,12 @@ function headRear(P, o = {}) {
     const st = [[598, 90], [566, 122], [540, 180], [540, 244], [560, 300]];
     P.line(st, [0, 14, 17, 11, 0], PALE.col, on);
     P.line(st.map(([x, y]) => [x + 6, y + 3]), [0, 2.4, 2.4, 2, 0], HAIR.base, on);
-    for (const [y, lift] of [[318, -16], [340, 0], [360, 16]]) P.line([[776 - v, y], [826, y + lift * 0.4 - 4], [868 - Math.abs(lift), y + lift]], [3, 2, 0], INK);
+    for (const [y, lift] of v ? [[302, -18], [324, 0], [346, 18]] : []) {
+      P.line([[776 - v, y], [830, y + lift * 0.4 - 4], [884 - Math.abs(lift), y + lift]], [4, 2.6, 0], INK);
+    }
+    // the roll of the nape and the ear's dimple: a seal, seen from behind
+    if (v) for (const q of [[[548, 392], [596, 408], [640, 402]], [[660, 400], [700, 408], [736, 388]]]) P.line(q, [0, 4.5, 0], "#8d769a");
+    for (const x of [500, 778]) if (!v || x < 640) P.line([[x - 7, 262], [x + 3, 271], [x - 4, 282]], [0, 6, 0], "#5e4a6a");
     P.line([[770 - v, 290], [758 - v, 302], [756 - v, 320]], [0, 4, 0], "#8d769a");
     if (v) { // on the way round: the brow, the slit of the eye and the tip of the nose lead the turn
       P.fill(sharp([[730, 188], [760, 190], [810, 218], [764, 207]]), { col: HAIR.base, ink: INK, inkW: 1.4, wob: 0 });
@@ -520,7 +533,7 @@ const atEye = (o) => {
 
 // left arm: hangs, opens out to the side as o.gesture 0..1, or (pose "move") holds the king at o.hand
 export function arms(P, o = {}) {
-  if (o.pose === "move") return;
+  if (o.pose === "move" || o.free) return;
   const g = o.gesture ?? 0, wrist = [mix(360, 172, g), mix(760, 596, g)];
   sleeve(P, [446, 500], [mix(374, 306, g), mix(656, 660, g)], wrist, o);
   if (g > 0.5) open(P, wrist[0] - 30, wrist[1] - 14, -1);
@@ -532,7 +545,23 @@ export function holdingArm(P, o = {}) {
   sleeve(P, [478, 506], [x - 30, y + 336], [x - 94, y + 194 + b], o, [120, 100, 66]);
   pinch(P, { ...o, x, y: y + b, k: 1.28, held: o.held === undefined ? "king" : o.held });
 }
+// o.free = { wrist, elbow, hand: "open" | "fist" }: the left arm posed by hand, drawn over the mantle
+function freeArm(P, o) {
+  const { wrist: w, elbow, hand = "open" } = o.free;
+  sleeve(P, [454, 500], elbow, w, o);
+  if (hand === "open") open(P, w[0] - 30, w[1] - 14, -1);
+  else fist(P, w[0], w[1] - 30, 1);
+}
+// where the hand on a calliper is, from where the calliper is
+export const calliperWrist = (c) => calliperFrame(c)(142, 122 + (c.gap ?? 92));
+// a mitt on its own, k times the size
+export const mitt = (P, x, y, k, dir = 1) => P.with((X, Y) => [x + (X - x) * k, y + (Y - y) * k, k], () => fist(P, x, y - 42, dir));
 function calliperArm(P, o) {
+  if (o.tool) { // swung: o.tool = { wrist, elbow, rot }, the calliper follows the hand
+    const { wrist: w, elbow, rot = 0 } = o.tool, gap = o.gap ?? 92, c = Math.cos(rot), s = Math.sin(rot), v = 122 + gap;
+    sleeve(P, [838, 506], elbow, w, o);
+    return calliper(P, { x: w[0] - (142 * c - v * s), y: w[1] - (142 * s + v * c), rot, gap, rim: o.rim, hand: true });
+  }
   const c = atEye(o), frame = calliperFrame(c), low = -46 + c.gap, wrist = frame(142, low + 168), u = o.lift ?? 1;
   sleeve(P, [838, 506], [mix(930, wrist[0] + 96, u), mix(690, Math.max(wrist[1] + 150, 640), u)], [wrist[0], wrist[1]], o);
   if (o.empty) fist(P, wrist[0] - 4, wrist[1] - 70, 1);
@@ -588,6 +617,7 @@ export function bust(P, o = {}) {
     if (gap === undefined) on("coat", 760, () => { stock(P, rim); arms(P, b); });
     if (o.cape !== false) on("cape", 640, () => P.with(squat, () => mantle(P, b)));
     if (b.pose === "move") holdingArm(P, b);
+    if (b.free) freeArm(P, b);
   });
   // drawn in the eye's own place, which already counts LIFT
   if (o.calliper !== false) {

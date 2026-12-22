@@ -1,81 +1,43 @@
-// The bad copy: the colossus traced part by part and turned to face it, see-through, stuffed with padding boxes and static,
-// hollow-eyed, never moving except to flicker.
+// The bad copy: the colossus's own drawing turned to face it, flat purple under scan lines, hollow-eyed, never moving
+// except to flicker.
+import { mixc } from "../painter.js";
 import { hash } from "./seal-head.js";
-import { PARTS, headPoint } from "./tide-colossus-body.js";
-import { BROW, NOSE, PAD } from "./tide-colossus.js";
+import { anchors, figure, PARTS } from "./tide-colossus-body.js";
+import { INK, circle } from "./tide-colossus.js";
 
-const LINE = "#f0d8ff", FILL = "#b450ff";
-// the real face, traced: each outline [points, depth], and its mirror
-const EYE = [[540.5, 175.5], [563, 181], [585, 191], [602, 206], [610, 214], [592, 212.5], [573, 206], [556, 194]];
-const both = (q) => [q, q.map(([x, y]) => [1280 - x, y])];
-const FACE = [...both(EYE).map((q) => [q, 16]), ...both(BROW).map((q) => [q, 20]), ...both(PAD).map((q) => [q, 28]), [NOSE, 40]];
-const inside = (x, y, q) => q.reduce((n, a, i) => { const b = q[(i + 1) % q.length]; return (a[1] > y) !== (b[1] > y) && x < a[0] + ((y - a[1]) / (b[1] - a[1])) * (b[0] - a[0]) ? !n : n; }, false);
-// the parts that carry padding: each cell is clipped to its part, so the edge of the animal stays its own curve
-const STUFFED = [PARTS.body, PARTS.head, PARTS.near];
-const C = 34, CELLS = [];
-for (let y = 0; y < 760; y += C) for (let x = 0; x < 1100; x += C) {
-  const q = STUFFED.find((p) => [[0.5, 0.5], [0.1, 0.1], [0.9, 0.9], [0.9, 0.1], [0.1, 0.9]].some(([u, v]) => inside(x + u * C, y + v * C, p)));
-  // a cell wholly inside needs no clip, and a clip costs the whole outline every time
-  if (q) CELLS.push([x, y, [[0, 0], [1, 0], [0, 1], [1, 1]].every(([u, v]) => inside(x + u * C, y + v * C, q)) ? null : q]);
-}
+const RIM = "#c77dff", SCAN = "#d9a8ff";
+const lum = (c) => { const [r, g, b] = mixc(c, c, 0); return Math.min(1, 0.21 * r + 0.72 * g + 0.07 * b); };
+// every tone of the real one has its purple
+const RAMP = ["#10052a", "#2e1260", "#4c2390", "#7038b8", "#9a64da", "#e4ccff"];
+const dye = (c) => { if (!c) return c; const v = Math.sqrt(lum(c)) * (RAMP.length - 1), i = Math.min(RAMP.length - 2, Math.floor(v)); return mixc(RAMP[i], RAMP[i + 1], v - i); };
+// a painter that copies the hero's figure part for part: same outlines, flat purple, none of its light
+const copy = (P, k, A) => ({
+  fill: (p, o = {}) => { if (!o.add) P.fill(p, { ...o, col: dye(o.col), col2: dye(o.col2), shade: dye(o.shade), ink: o.ink && INK, rim: o.rim && RIM, inkW: (o.inkW ?? 0) * k, rimW: (o.rimW ?? 4) * k, shadeW: (o.shadeW ?? 10) * k, soft: (o.soft ?? 0) * k, tex: 0.2, step: 8, a1: (o.a1 ?? 1) * A }); },
+  line: (p, w, c, o = {}) => { if (!o.add) P.line(p, w, dye(c), { ...o, step: 8, a1: (o.a1 ?? 1) * A }); },
+  with: (f, draw) => P.with(f, draw),
+});
 
 // (x, y, s) as figure(), mirrored about its x; erase 0..1 takes it apart from the left of the screen
 export function ghost(P, o = {}) {
-  const { x = 640, y = 712, s = 1, t = 0, erase = 0, alpha = 1 } = o, T = Math.floor(t * 8), A = Math.min(1, alpha);
-  const gone = (px) => erase > 0 && 0.8 * (1 - px / 1100) - erase * 1.15 < -0.04;
-  P.with((px, py) => [x - (px - 560) * s, y + (py - 712) * s, s], () => {
-    const k = Math.sqrt(s), fill = (q, o) => P.fill(q, { wob: 0, step: 8, ...o });
-    const edge = (q, w, o = {}) => {
-      // drawn in runs, so it can come apart and jump
-      const c = [...q, q[0]];
-      for (let i = 0; i < c.length - 1; i += 2) {
-        const run = c.slice(i, i + 3);
-        if (gone(run[0][0])) continue;
-        const j = hash(i + T * 5) > 0.9 ? 12 : 0;
-        P.line(run.map(([a, b]) => [a + j, b, 1]), [w * k, w * k], LINE, { a1: A, wob: 0, ...o });
-      }
-    };
-    if (erase < 0.3) {
-      for (const q of [...PARTS.blades, ...PARTS.horns]) fill(q, { col: FILL, a1: 0.3 * A, cut: PARTS.body });
-      for (const q of [PARTS.body, PARTS.fluke]) fill(q, { col: "#3a1170", a1: 0.34 * A });
+  const { x = 640, y = 712, s = 1, t = 0, erase = 0, alpha = 1 } = o, T = Math.floor(t * 8), A = Math.min(1, alpha), k = Math.sqrt(s);
+  // what is erased is pressed flat against a torn edge (design x counts from its tail)
+  const X0 = erase > 0 ? 1100 * (1 - (erase * 1.15 - 0.04) / 0.8) : 1e4;
+  P.with((px, py) => [x - (px - 560) * s, y + (py - 712) * s, s], () => P.with((px, py) => [Math.min(px, X0 + 26 * Math.sin(py * 0.075 + T)), py, 1], () => {
+    const like = { x: 560, y: 712, s: 1, t: 0, yaw: 0.3, expression: "calm", eyes: 1, plain: true };
+    figure(copy(P, k, A), like);
+    // scan lines: it is a picture of the thing
+    for (let i = 0; i < 17; i++) { const yy = 60 + 40 * i + (t * 26) % 40; for (const clip of [PARTS.body, PARTS.head]) P.line([[90, yy, 1], [1100, yy, 1]], [3, 3], SCAN, { clip, a1: 0.22 * A, wob: 0 }); }
+    // hollow eyes: dead white far back in a black socket
+    if (X0 > 700) for (const [ex, ey] of anchors(like).eyes) { P.fill(circle(ex, ey, 17, 12), { col: "#04010c", wob: 0, a1: A }); P.fill(circle(ex, ey, 26, 20), { col: [1.2, 0.5, 2], add: 1, soft: 20, a1: 0.5 * A, wob: 0 }); P.fill(circle(ex, ey, 6, 6), { col: [2.6, 2.2, 3], a1: A, wob: 0 }); }
+    // it does not hold together: rows of it slip sideways
+    for (let i = 0; i < 4; i++) { const yy = 150 + 520 * hash(i + T * 11), x0 = 180 + 560 * hash(i * 5 + T), L = 90 + 220 * hash(i + T), h = 4 + 8 * hash(i * 3); if (x0 < X0) P.line([[x0, yy, 1], [x0 + L, yy, 1]], [h, h], "#0a0218", { a1: 0.75 * A, wob: 0 }); }
+    // the torn edge burns white, and its stuffing comes away
+    if (erase > 0 && X0 > -40) {
+      P.line(Array.from({ length: 14 }, (_, i) => { const py = 120 + 46 * i; return [X0 + 26 * Math.sin(py * 0.075 + T), py]; }), [0, 9, 12, 9, 12, 9, 0], [2.6, 2.3, 3], { wob: 5 });
     }
-    CELLS.forEach(([cx, cy, clip], i) => {
-      const left = 0.8 * (1 - cx / 1100) + 0.2 * hash(i) - erase * 1.15;
-      if (erase > 0 && left < -0.08) return;
-      const hot = erase > 0 && left < 0.05, d = hot ? (0.05 - left) * 280 : 0, X = cx + (hash(i + T) > 0.94 ? 12 : 0) - d, Y = cy - d * hash(i + 7) * 0.8;
-      // each block is padded out: a lit top and a shaded side behind its face
-      if (!hot && i % 2 === 0) {
-        const d3 = 8 + 10 * hash(i + 11), L3 = X + 3, T3 = Y + 3, R3 = X + C - 3, B3 = Y + C - 3;
-        P.fill([[L3, T3, 1], [L3 + d3, T3 - d3, 1], [R3 + d3, T3 - d3, 1], [R3, T3, 1]], { col: "#e0b8ff", a1: 0.26 * A, ink: "#e8ccff", inkW: 1.4 * k, inkA: 0.6 * A, wob: 0, step: 40, ...(clip && { clip }) });
-        P.fill([[R3, T3, 1], [R3 + d3, T3 - d3, 1], [R3 + d3, B3 - d3, 1], [R3, B3, 1]], { col: "#2a0850", a1: 0.6 * A, wob: 0, step: 40, ...(clip && { clip }) });
-      }
-      P.fill([[X + 3, Y + 3, 1], [X + C - 3, Y + 3, 1], [X + C - 3, Y + C - 3, 1], [X + 3, Y + C - 3, 1]], { col: hot ? [2.4, 2.2, 2.6] : FILL, a1: A * (hot ? 0.9 : 0.12 + 0.24 * hash(i + 3)), ink: "#d9a0ff", inkW: 1.8 * k, inkA: 0.6 * A, wob: 0, step: 40, ...(!hot && clip && { clip }) });
-      if (i % 3 === 0 && !hot) P.line([[X + 9, Y + C - 9], [X + C - 9, Y + 9]], [3, 3], LINE, { a1: 0.55 * A, wob: 0 });
-      if (hash(i * 7 + T) > 0.82) for (let j = 0; j < 3; j++) { const yy = Y + 6 + 30 * hash(i + j + T * 3), x0 = X + 30 * hash(i * 3 + j + T) - 8; P.line([[x0, yy], [x0 + 12 + 46 * hash(j + i + T), yy]], [3.4, 3.4], j ? "#f6eaff" : "#35104a", { a1: 0.85 * A, wob: 0 }); }
-    });
-    // static tears: whole rows knocked sideways, outline and all
-    for (let i = 0; i < 6; i++) { const yy = 120 + 560 * hash(i + T * 11), x0 = 140 + 640 * hash(i * 5 + T), L = 160 + 260 * hash(i + T), h3 = 4 + 10 * hash(i * 3); if (!gone(x0)) { P.fill([[x0, yy, 1], [x0 + L, yy, 1], [x0 + L, yy + h3, 1], [x0, yy + h3, 1]], { col: "#12021f", a1: 0.8 * A, wob: 0 }); P.line([[x0 + 30, yy, 1], [x0 + L + 46, yy, 1]], [4 * k, 4 * k], i % 2 ? "#f6eaff" : "#8fd8ff", { a1: A, wob: 0 }); } }
-    // the outline: the same animal, part by part
-    for (const q of PARTS.blades) edge(q, 9, { cut: PARTS.body });
-    for (const q of PARTS.horns) edge(q, 8, { cut: PARTS.head });
-    edge(PARTS.body, 11, { cut: PARTS.head });
-    edge(PARTS.fluke, 9, { cut: PARTS.body });
-    edge(PARTS.far, 7, { cut: PARTS.body });
-    edge(PARTS.head, 11);
-    edge(PARTS.near, 10);
-    if (erase < 0.45) {
-      // its face is the real one's outlines, in runs that jump out of register
-      FACE.forEach(([pts, z], i) => {
-        const q = pts.map(([px, py]) => [...headPoint(px, py, z), 1]), j = hash(i * 3 + T) > 0.6 ? (hash(i + T) - 0.5) * 22 : 0;
-        if (i < 2) P.fill(q.map(([px, py]) => [px, py, 1]), { col: "#0c0216", a1: A, wob: 0 });
-        const loop = [...q, q[0]];
-        for (let n = 0; n < loop.length - 1; n += 2) P.line(loop.slice(n, n + 3).map(([px, py]) => [px + (n % 4 ? j : 0), py, 1]), [6 * k, 6 * k], LINE, { a1: A, wob: 0 });
-      });
-      const at = (pts) => pts.map(([a, b]) => [...headPoint(a, b, 30), 1]);
-      P.line(at([[564, 283], [585, 296], [612, 298], [640, 291], [666, 298], [695, 296], [716, 283]]), Array(7).fill(7 * k), LINE, { a1: A, wob: 0 });
-      // dead pixels for pupils, static torn across the eyes
-      for (let i = 0; i < 16; i++) { const [px, py] = headPoint(530 + 220 * hash(i + T * 7), 150 + 170 * hash(i * 3 + T), 40), L = 10 + 34 * hash(i + T); P.line([[px, py, 1], [px + L, py, 1]], [4, 4], i % 3 ? "#f6eaff" : "#35104a", { a1: 0.9 * A, wob: 0 }); }
-      for (const ex of [578, 702]) { const [px, py] = headPoint(ex, 196, 24); P.fill([[px - 7, py - 7, 1], [px + 7, py - 7, 1], [px + 7, py + 7, 1], [px - 7, py + 7, 1]], { col: [2, 1.4, 2.4], a1: A, wob: 0 }); }
-    }
-  });
+  }));
+  if (erase > 0 && erase < 1) for (let i = 0; i < 26; i++) {
+    const f = (hash(i) + t * 2.2) % 1, px = x - (Math.max(0, X0) - 560) * s + (hash(i + 3) * 40 - 20) - 190 * f * s * (0.4 + hash(i + 5)), py = y + (-560 * hash(i + 8) - 20) * s - 90 * f * hash(i + 2), r = 26 * s * (1 - f);
+    P.fill([[px - r, py, 1], [px, py - r * 0.8], [px + r, py + r * 0.2, 1], [px + r * 0.1, py + r]], { col: i % 3 ? "#8a4ccc" : "#e8ccff", col2: "#3a1870", grad: [px - r, py - r, px + r, py + r], ink: INK, inkW: 2, wob: 2 });
+  }
 }

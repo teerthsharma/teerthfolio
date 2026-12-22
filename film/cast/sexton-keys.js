@@ -22,6 +22,15 @@ export function pen(P) {
   return { f: (q, o = {}) => P.fill(q, sc(o)), l: (q, wd, col, o = {}) => P.line(q, wd, col, sc(o)), k };
 }
 
+// a held thing stays rigid: a warp on the stack (act, a squash) moves and turns the point it is held by, and cannot bend it
+export function rigid(P, [x, y], draw) {
+  const [o, u] = P.bend([[x, y], [x, y - 60]], 0), ax = u[0] - o[0], ay = u[1] - o[1];
+  // turned and sized by the shaft's own line alone: a shear across the grip (act's late cloth) would swing the ring into the face
+  const a = Math.atan2(ax, -ay), k = Math.hypot(ax, ay) / 60, c = Math.cos(a) * k, s = Math.sin(a) * k, stack = P.stack;
+  P.stack = [(px, py) => [o[0] + (px - x) * c - (py - y) * s, o[1] + (px - x) * s + (py - y) * c, k]];
+  try { draw(); } finally { P.stack = stack; }
+}
+
 // an old key from its root (bx, by), at ang from straight up. tip: "bow" or "bit"; base: a small bow at the root (hanging keys)
 export function key(P, [bx, by], ang, len, o = {}) {
   const { f, l } = pen(P), { tip = "bow", base = false, w = 11, r = 22, kind = 0, side = 1, z = 0, rim = RIM, mat = IRON } = o;

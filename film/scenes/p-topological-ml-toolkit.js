@@ -5,7 +5,7 @@ import { change } from "../cast/antipode-change.js";
 import { container, crane } from "../cast/antipode-port.js";
 import { back, flying, hull, jib, lit, quay, stacks, swarm, under } from "../cast/antipode-shot.js";
 import { BONE, ORANGE, ellipse } from "../cast/antipode-wind.js";
-import { burst, hash, inCubic, outBack, outCubic, ramp, shake, smooth, twos } from "../fx.js";
+import { act, burst, hash, inCubic, outBack, outCubic, ramp, shake, smooth, twos } from "../fx.js";
 import { mix } from "../painter.js";
 
 export const dur = 18;
@@ -95,6 +95,9 @@ const rain = (F, t, k = 1, slant = IN, [x, y, r, at] = [0, 0, 0, 0]) => F.sky("R
 const port = (F, t, cam, o = {}, q = {}) => { sky(F, t, { cam, glow: "#8b8684", ...o }); F.cels((P) => quay(P, { t, ...q }), cam); };
 const lightning = (t, at) => (t >= at && t < at + 0.3 ? Math.exp(-(t - at) * 14) : 0);
 
+// the pose a drawing is in: the last of [time, name] that has begun
+const beat = (t, list) => list.reduce((p, [at, name]) => (twos(t, 24) >= at - 0.001 ? name : p), list[0][1]);
+const acted = (P, t, o, draw) => P.with(act(t, o), draw);
 // an impact card: one flat colour and the other bursting out of a point
 // the air darkened behind him, so the figure does not flatten into the orange field
 const shade = (P, x, y, rx, ry, a = 0.6) => P.fill(ellipse(x, y, rx, ry, 24), { col: "#0a0507", a1: a, soft: 150, wob: 0 });
@@ -102,7 +105,6 @@ const card = (P, one, two, x, y) => {
   P.fill([[-60, -60, 1], [1340, -60, 1], [1340, 780, 1], [-60, 780, 1]], { col: one });
   for (let i = 0; i < 40; i++) { const an = (i / 40) * 6.283 + 0.1 * hash(i), r = 150 + 130 * hash(i + 4); P.fill([[x + r * Math.cos(an), y + r * Math.sin(an), 1], [x + 1100 * Math.cos(an - 0.05 * hash(i + 8)), y + 1100 * Math.sin(an - 0.05 * hash(i + 8)), 1], [x + 1100 * Math.cos(an + 0.05 * hash(i + 9)), y + 1100 * Math.sin(an + 0.05 * hash(i + 9)), 1]], { col: two, wob: 0 }); }
 };
-const vector = (P, x0, y0, x1, y1, w, col) => { const a = Math.atan2(y1 - y0, x1 - x0), L = Math.hypot(x1 - x0, y1 - y0); A.arrow(P, { x: (x0 + x1) / 2, y: (y0 + y1) / 2, ang: a, len: L, w, col }); };
 const ring = (P, x, y, age, r, col, squash = 0.4, w = 14, r0 = 0) => { if (age < 0 || age > 0.7) return; const R = r0 + r * outCubic(age / 0.7), k = 1 - age / 0.7, q = ellipse(x, y, R, R * squash, 40); P.line([...q, q[0], q[1]], w * k, col, { a1: k, wob: 1.5 }); };
 const rimLight = "#ff8a1f";
 
@@ -132,9 +134,11 @@ const SHOTS = [
       if (a < 0.62) change(P, { ...to, g, gold: smooth(0.5, 0.62, a) });
       else {
         const body = (Q, rim) => A.figure(Q, { ...to, pose: "rest", t: twos(t), expr: "calm", rim });
-        body(P, rimLight);
-        const k = 1 - smooth(0.62, 0.86, a);
-        if (k > 0) body(lit(P, [2.2, 1.5, 0.55], k), null);
+        acted(P, t, { x: 640, foot: 638, top: 28, snap: 4, keys: [[0, 0, 0, 0], [2.36, 0, 0.07, 0], [2.52, -0.04, -0.02, -0.02]] }, () => {
+          body(P, rimLight);
+          const k = 1 - smooth(0.62, 0.86, a);
+          if (k > 0) body(lit(P, [2.2, 1.5, 0.55], k), null);
+        });
       }
       burst(P, a - 0.16, PUP[0], PUP[1], 22, 380, BONE, 3);
       ring(P, PUP[0], PUP[1] + 36, a - 0.12, 420, [2.2, 1.3, 0.4]);
@@ -148,16 +152,16 @@ const SHOTS = [
     port(F, t, { ...cam, zoom: 1.15 }, { hz: 540, c: [640, 250], swirl: 0.5 });
     const d = twos(t, 24), comb = 0.16 * (1 - outBack(ramp(2.72, 3.14, d))), o = { t: twos(t), expr: "calm", open: 0.02, wind: 0.4 + 3.2 * Math.exp(-a * 3), pitch: mix(0.16, 0.05, outCubic(a / 0.6)), hands: false, comb };
     rain(F, t, 1);
-    F.cels((P) => { shade(P, 660, 300, 330, 300); A.bust(P, o); burst(P, a, 640, 420, 34, 620, ORANGE, 11); }, cam);
+    F.cels((P) => { shade(P, 660, 300, 330, 300); acted(P, t, { x: 640, foot: 860, top: 40, snap: 4, keys: [[0, 0, 0.07, 0], [2.7, -0.06, -0.02, 0], [3.0, 0.03, 0.02, 0]] }, () => A.bust(P, o)); burst(P, a, 640, 420, 34, 620, ORANGE, 11); }, cam);
     rain(F, t, 0.18);
     return { bloom: 1.15, bars: 0.1 };
   }],
   // the eyes. Shut; then orange
   [3.25, (F, t) => {
     const a = t - 3.25, d = twos(t, 24), o = outBack(ramp(3.44, 3.58, d));
-    const cam = { x: 640, y: 254, zoom: mix(1.84, 1.98, outCubic(a / 0.9)), roll: -0.05 };
+    const cam = { x: 640, y: 272, zoom: mix(1.62, 1.76, outCubic(a / 0.9)), roll: -0.05 };
     sky(F, t, { cam: { ...cam, zoom: 1.6 }, c: [640, 205], swirl: 0.3, hz: 900 });
-    F.cels((P) => A.head(P, { t: twos(t), expr: t < 3.5 ? "calm" : "power", open: Math.max(0.02, o), glow: t < 3.5 ? 1 : 1.7 + 1.4 * Math.exp(-(t - 3.5) * 6), grin: 0.5, wind: 1.4 + 1.4 * smooth(3.5, 3.7, t), brow: t < 3.5 ? -2 : 7 }), cam);
+    F.cels((P) => acted(P, t, { x: 640, foot: 720, top: 40, snap: 4, keys: [[0, 0, 0.01, 0], [3.3, 0.015, 0.05, 0], [3.5, -0.035, -0.03, 0]] }, () => A.bust(P, { t: twos(t), expr: t < 3.5 ? "calm" : "power", hands: false, open: Math.max(0.02, o), glow: t < 3.5 ? 1 : 1.7 + 1.4 * Math.exp(-(t - 3.5) * 6), grin: 0.5, wind: 1.4 + 1.4 * smooth(3.5, 3.7, t), brow: t < 3.5 ? -2 : 7, pitch: t < 3.5 ? 0.14 : 0 })), cam);
     if (t >= 3.5) F.sky("SPEED", { t, a: "#ffb060", aa: 0.7 * (1 - ramp(3.6, 4.1, t)), b: [640, 360, 0.5, 0], blend: "over" });
     rain(F, t, 0.55);
     return { bars: 0.09, bloom: 1.2, flash: frames(t, 3.5, 1) ? 0.75 : 0, flashC: [1, 0.86, 0.6], zoomBlur: t >= 3.5 ? 0.1 * Math.exp(-(t - 3.5) * 10) : 0, fade: 0.6 * (1 - smooth(3.25, 3.34, t)) };
@@ -171,9 +175,15 @@ const SHOTS = [
     F.cels((P) => {
       shade(P, 610, 420, 300, 320, 0.55);
       P.fill(ellipse(600, 300, 250, 330, 24), { col: [1, 0.46, 0.06], add: 1, a1: 0.22, soft: 170, wob: 0 });
-      // low eye: what is near the ground is large, the head small and far
-      P.with((x, y) => { const v = (660 - y) / 500, k = 1.25 - 0.36 * v; return [604 + (x - 604) * k, 660 - (660 - y) * (1.08 - 0.05 * v), k]; }, () => A.figure(P, { x: 604, y: 660, h: 540, pose: "rest", t: twos(t), expr: "power", wind: 1.8, yaw: -0.36, pitch: -0.12 }));
       swarm(P, { x: 640, y: 520, t, n: 14, r0: 800, r1: 260, pull: 0.3, spin: -1, flip: Math.PI, size: 1.2 });
+      // low eye: what is near the ground is large, the head small and far
+      P.with((x, y) => { const v = (660 - y) / 500, k = 1.25 - 0.36 * v; return [604 + (x - 604) * k, 660 - (660 - y) * (1.08 - 0.05 * v), k]; }, () => {
+        const pose = beat(t, [[0, "rest"], [4.75, "windup"], [4.96, "gather"]]), at = { x: 604, y: 660, h: 540 };
+        acted(P, t, { x: 604, foot: 660, top: 120, snap: 3.5, keys: [[0, 0, 0, 0], [4.3, -0.04, 0.02, 0.01], [4.75, 0.07, 0.09, 0.03], [4.96, -0.07, -0.03, -0.03], [5.4, -0.03, 0, -0.01]] }, () => {
+          A.figure(P, { ...at, pose, t: twos(t), expr: t < 4.75 ? "power" : t < 4.96 ? "grit" : "shout", wind: 1.8, yaw: pose === "rest" ? -0.36 : undefined, pitch: -0.12 });
+          if (frames(t, 4.92, 2)) A.sweep(P, "windup", "gather", { ...at, bulge: -0.42 });
+        });
+      });
       ring(P, 604, 662, a - 0.05, 620, [1.8, 0.9, 0.2], 0.16, 8, 260);
     }, cam);
     rain(F, t, 0.2);
@@ -195,19 +205,15 @@ const SHOTS = [
         const bx = mix(x0, x1, k), by = mix(y0, y1, k), bw = mix(w0, w1, k), dx = (x0 - x1) * 1.6, dy = (y0 - y1) * 1.6 - 60;
         for (let i = 0; i < 7 && !still; i++) { const ox = (hash(i + seed) - 0.5) * bw, oy = (hash(i + seed + 5) - 0.5) * bw * 0.5; P.line([[bx + ox, by + oy], [bx + ox + dx, by + oy + dy]], [7, 0], i % 2 ? BONE : ORANGE, { a1: 0.75, wob: 0 }); }
         container(P, { x: bx, y: by, w: bw, ang: a1 + (still ? 0 : (1 - k) * 1.2), back: true });
-        if (still) vector(P, bx - bw * 0.3, by - bw * 0.34, bx - bw * 0.3 + (x0 - x1) * 1.1 * outBack(ramp(stop, stop + 0.14, t)), by - bw * 0.34 + (y0 - y1) * 0.7, 9, BONE);
       }
       // the jib falls toward him from above and stops dead
       const swing = still ? 1 : ramp(5.75, stop, t) ** 1.6, ja = mix(3.45, 2.95, swing), px = 1280, py = -40;
-      const hx = px + 560 * Math.cos(ja), hy = py + 560 * Math.sin(ja);
       if (!still) for (let i = 0; i < 4; i++) P.line(Array.from({ length: 5 }, (_, j) => { const u = ja + 0.06 + j * 0.07 * swing, R = 300 + 80 * i; return [px + R * Math.cos(u), py + R * Math.sin(u)]; }), [8, 5, 0], i % 2 ? BONE : ORANGE, { a1: 0.85, wob: 0 });
       jib(P, px, py, ja, 560);
       if (come > 0 && !still) for (let i = 0; i < 10; i++) { const ox = (hash(i) - 0.3) * W * 0.8, oy = (hash(i + 5) - 0.5) * W * 0.5; P.line([[X + ox, Y + oy], [X + ox + 520 + 300 * hash(i + 9), Y + oy - 320 - 180 * hash(i + 9)]], [12, 0], i % 2 ? BONE : ORANGE, { a1: 0.8, wob: 0 }); }
       // squashed against the air it stops in, then sprung back
       const face = X - W / 2;
       P.with((p, q) => [face + (p - face) * (1 - 0.26 * e), Y + (q - Y) * (1 + 0.2 * e)], () => container(P, { x: X, y: Y, w: W, ang, back: true }));
-      // its vector, drawn the moment it stops
-      if (still) { vector(P, X + 40, Y - 150, X + 40 - 330 * outBack(ramp(stop, stop + 0.14, t)), Y - 108, 15, ORANGE); vector(P, hx + 20, hy - 40, hx + 20 + 240 * outBack(ramp(stop, stop + 0.14, t)), hy - 120, 12, ORANGE); }
       // the gap itself: pressed rings of air between the tips and the steel
       if (still) for (let i = 0; i < 3; i++) { const R = 46 + 22 * i + 4 * Math.sin(t * 40 + i); P.line(Array.from({ length: 9 }, (_, j) => [846 - 10 * i - R * 0.3 * Math.cos((j - 4) * 0.34), 292 + R * 1.3 * Math.sin((j - 4) * 0.34) + R * 0.2]), [0, 9 - 2 * i, 0], i % 2 ? ORANGE : BONE, { wob: 0 }); }
       ring(P, 846, 300, t - stop, 620, [2.4, 1.7, 0.9], 1, 18);
@@ -215,7 +221,7 @@ const SHOTS = [
     }, cam);
     rain(F, t, 1.2, IN, still ? [880, 340, 3000, stop] : undefined);
     const bob = 6 * Math.sin(T * 2.2);
-    F.cels((P) => { back(P, { t: twos(T), x: -90, y: -34 + bob }); A.hand(P, { x: 636, y: 412 + bob, ang: 1.12, s: 0.86, kind: "two", rim: rimLight }); }, cam);
+    F.cels((P) => acted(P, t, { x: 220, foot: 760, top: 130, snap: 4, keys: [[0, 0, 0, 0], [6.0, -0.05, 0.02, 0], [6.5, -0.08, 0.07, 0], [6.81, 0.07, 0.03, 0.01]] }, () => { back(P, { t: twos(T), x: -90, y: -34 + bob }); A.hand(P, { x: 636, y: 412 + bob, ang: still ? 1.12 : 1.45, s: 0.86, kind: "two", rim: rimLight }); }), cam);
     // one box goes right across the lens before the hand comes up to meet the rest
     const u = ramp(5.74, 6.28, t);
     if (u > 0 && u < 1) F.cels((P) => {
@@ -228,42 +234,52 @@ const SHOTS = [
   }],
   // two fingers, a hand's breadth of air, and the vector goes round
   [7.0, (F, t) => {
-    const a = t - 7.0, go = 8.125, turnK = smooth(7.45, 8.0, t), out = outCubic(ramp(go + 1 / 24, go + 0.37, t)), kick = outCubic(ramp(go + 1 / 24, go + 0.22, t));
+    const a = t - 7.0, go = 8.125, out = outCubic(ramp(go + 1 / 24, go + 0.37, t)), kick = outCubic(ramp(go + 1 / 24, go + 0.22, t));
     // the box keeps leaning on the two fingers, shuddering, until it is sent back
     const creep = ramp(7.0, go, t), shud = t < go ? creep * Math.sin(t * 77) : 0;
-    const cam = { x: 660 + 24 * a - 64 * kick, y: 360, zoom: mix(1.0, 1.09, ramp(7, 8.3, t)), roll: 0.07 - 0.05 * turnK };
+    const cam = { x: 660 + 24 * a - 64 * kick, y: 360, zoom: mix(1.0, 1.09, ramp(7, 8.3, t)), roll: 0.07 - 0.05 * smooth(7.45, 8.0, t) };
     sky(F, t, { cam: { ...cam, zoom: 1.7 }, c: [560, 300], swirl: 1.2 + a * 0.4, hz: 660 });
     F.cels((P) => stacks(P, { y: 700, x0: -200, x1: 1500, w: 190, h: 70, seed: 77, haze: 0.28, max: 4 }), { ...cam, zoom: 1 + (cam.zoom - 1) * 0.3 });
     // the far port he sends it back to
     F.cels((P) => { for (let i = 0; i < 5; i++) crane(P, { x: 720 + 150 * i, y: 556, h: 110 + 50 * hash(i + 3), lean: 0.03 * Math.sin(t * 3 + i), col: "#1d2230", rim: "#ff8a1f", boom: i % 2 ? 1 : -1 }); stacks(P, { y: 560, x0: 640, x1: 1480, w: 46, h: 13, seed: 12, haze: 0.8, max: 4 }); }, cam);
+    // the whole port's cargo comes at him, and at the flick the whole of it goes back the way it came
+    const wave = (P) => {
+      for (const [x0, y0, w, v] of [[900, 170, 120, 1], [1150, 128, 80, 0.7], [520, 130, 66, 0.55], [1190, 610, 170, 1.3], [760, 590, 92, 0.8], [330, 200, 90, 0.75]]) {
+        const s = t < go ? -150 * v * (Math.min(t, go) - 7.6) : 900 * v * (t - go) - 150 * v * (go - 7.6), x = x0 + s, d = t < go ? 1 : -1;
+        for (let j = 0; j < 3; j++) P.line([[x + d * w * 0.5, y0 + (j - 1) * w * 0.16], [x + d * w * (t < go ? 1.5 : 3.2), y0 + (j - 1) * w * 0.2]], [w * 0.05, 0], j % 2 ? BONE : ORANGE, { a1: 0.75, wob: 0 });
+        container(P, { x, y: y0, w, ang: (t < go ? -0.12 : 0.16) * v + 0.05 * Math.sin(t * 9 + w), back: t < go });
+      }
+    };
     if (frames(t, go, 2)) {
       F.cels((P) => {
         card(P, "#f4ecdc", INK, 616, 408);
         const inked = lit(P, INK, 1, 5);
         inked.fill([[-200, 420, 1], [100, 392], [138, 524], [-200, 720, 1]]);
-        A.hand(inked, { x: 182, y: 458, ang: Math.PI / 2 - 0.16, s: 1.75, kind: "two" });
-        container(P, { x: 1070, y: 408, w: 660, ang: -0.04, col: INK, dark: INK, lit: INK, mark: "#f4ecdc", rim: INK });
-        A.arrow(P, { x: 520, y: 225, ang: 0, len: 340, w: 30, col: INK, glow: 0 });
+        A.hand(inked, { x: 182, y: 458, ang: Math.PI / 2 - 0.55, s: 1.75, kind: "two" });
+        container(P, { x: 1070, y: 408, w: 660, ang: -0.16, col: INK, dark: INK, lit: INK, mark: "#f4ecdc", rim: INK });
       }, cam);
       return { grain: 0.06, bloom: 0, bars: 0.06 };
     }
     F.cels((P) => {
+      wave(P);
       const bx = mix(mix(1230, 1184, creep) + 6 * shud, 1052, out), by = mix(400 + 4 * shud, 452, out), bw = mix(900, 230, out);
       if (t >= go) for (let i = 0; i < 9; i++) { const v = (hash(i + 4) - 0.5) * bw * 0.5; P.line([[bx - bw * 0.4, by + v], [mix(bx, 560, 0.35 + 0.5 * out), mix(by, 380, out) + v * 2.4]], [10 * (1 - out) + 4, 0], i % 2 ? BONE : ORANGE, { a1: 0.85, wob: 0 }); }
-      container(P, { x: bx, y: by, w: bw, ang: -0.04 + 0.012 * shud - 0.26 * out, back: t < go });
-      // the vector turns about its own middle: same length, other way
-      const ang = Math.PI + Math.PI * turnK, cx = 690, cy = 250;
-      if (turnK > 0 && t < go) A.uturn(P, { x: cx, y: cy, r: 140, from: 0, sweep: Math.max(0.05, 4.9 * turnK), w: 10, col: BONE });
-      const L = 330 * outBack(ramp(7.02, 7.22, t));
-      A.arrow(P, { x: cx + 440 * out, y: cy, ang, len: Math.max(30, L), w: 24 });
-      // the sleeve, then the hand
-      const wx = 168 - 26 * smooth(7.0, 7.45, t) + 44 * outCubic(ramp(7.45, 7.9, t)) + 3 * shud, wy = 458 + 3 * shud;
+      container(P, { x: bx, y: by, w: bw, ang: -0.04 + 0.012 * shud - 0.3 * out, back: t < go });
+      // the sleeve, then the hand: it meets the steel, draws back low, and whips up through
+      const d = twos(t, 24), load = outBack(ramp(7.6, 7.94, d)), thru = ramp(go, go + 0.45, d);
+      const wx = 168 - 26 * smooth(7.0, 7.45, t) + 24 * load * (t < go ? 1 : 0) + (t >= go ? 58 - 30 * smooth(0.1, 1, thru) : 0) + 3 * shud, wy = 458 + 3 * shud + (t < go ? -8 * load : -40 + 22 * smooth(0.1, 1, thru));
+      const smearing = t < go && d >= go - 2.5 / 24;
+      const rot = t >= go ? -0.72 + 0.26 * smooth(0.1, 1, thru) : smearing ? -0.3 : 0.4 * load;
       const arm = [[-200, 420, 1], [wx - 30, wy - 66], [wx + 6, wy + 66], [-200, 720, 1]];
+      if (smearing) {
+        const at = (u, r) => { const q = mix(0.4, -0.62, u); return [wx + r * Math.cos(q), wy + r * Math.sin(q)]; };
+        for (const [r, w, col, a1] of [[350, 90, "#f4ecdc", 0.92], [300, 46, ORANGE, 1], [396, 18, [2.4, 1.6, 0.6], 1], [220, 30, "#f4ecdc", 0.7]]) P.line(Array.from({ length: 9 }, (_, i) => at(i / 8, r)), [0, w * 0.4, w, w * 0.7], col, { a1, wob: 0 });
+      }
       P.fill(arm, { col: "#eee6d2", col2: "#ab9a88", grad: [0, 440, 40, 640], hard: 0.8, ink: INK, inkW: 7, rim: rimLight, rimW: 14, rimDir: [0.2, -0.98], tex: 0.25 });
       P.line([[-200, 560], [wx - 4, wy + 6]], [76, 46], INK, { clip: arm });
-      A.hand(P, { x: wx, y: wy, ang: Math.PI / 2 - 0.16 * turnK, s: 1.75, kind: "two", rim: rimLight });
+      A.hand(P, { x: wx, y: wy, ang: Math.PI / 2 + rot, s: 1.75, kind: "two", rim: rimLight });
       // the air held between the tips and the steel
-      for (let i = 0; i < 4; i++) { const R = 34 + 30 * i + 6 * Math.sin(t * 17 + i); P.line(Array.from({ length: 9 }, (_, j) => [606 - R * 0.34 * Math.cos((j - 4) * 0.34), 408 + R * 1.5 * Math.sin((j - 4) * 0.34)]), [0, 8 - i, 0], i % 2 ? ORANGE : BONE, { a1: (0.9 - 0.2 * i) * (1 - out), wob: 0 }); }
+      for (let i = 0; i < 4; i++) { const R = 34 + 30 * i + 6 * Math.sin(t * 17 + i); P.line(Array.from({ length: 9 }, (_, j) => [606 - R * 0.34 * Math.cos((j - 4) * 0.34), 408 + R * 1.5 * Math.sin((j - 4) * 0.34)]), [0, 8 - i, 0], i % 2 ? ORANGE : BONE, { a1: (0.9 - 0.2 * i) * (1 - out) * (1 - load), wob: 0 }); }
       ring(P, 640, 408, t - go, 760, [2.4, 1.8, 1], 1, 22);
       burst(P, t - go, 640, 408, 36, 660, ORANGE, 31);
     }, cam);
@@ -280,28 +296,35 @@ const SHOTS = [
     const fly = ramp(8.5, 10.0, t), X = mix(990, 1150, fly), Y = mix(322, 262, fly), W = mix(350, 218, fly);
     rain(F, t, 0.9, OUT);
     F.cels((P) => {
-      shade(P, 262, 420, 170, 290);
-      // the drawing of where it was: an outline of the same box with its arrow still coming
-      const c = Math.cos(-0.1), s = Math.sin(-0.1), at = (u, v) => [628 + (u * c - v * s) * 0.825, 340 + (u * s + v * c) * 0.825, 1];
-      const edge = [at(-200, -80), at(-156, -120), at(244, -120), at(244, 46), at(200, 90), at(-200, 90), at(-200, -80)];
-      P.fill([at(-200, -80), at(200, -80), at(200, 90), at(-200, 90)], { col: BONE, a1: 0.1, wob: 0 });
-      const dash = (p, q, n) => { for (let j = 0; j < n; j++) P.line([[mix(p[0], q[0], j / n), mix(p[1], q[1], j / n)], [mix(p[0], q[0], (j + 0.62) / n), mix(p[1], q[1], (j + 0.62) / n)]], [4, 4], BONE, { wob: 0 }); };
-      for (let i = 0; i < edge.length - 1; i++) dash(edge[i], edge[i + 1], i === 2 || i === 3 ? 3 : 8);
-      dash(at(-200, -80), at(200, -80), 9); dash(at(200, -80), at(200, 90), 4);
-      P.fill([[120, -20], [-40, -20], [-40, -52], [-130, 6], [-40, 64], [-40, 32], [120, 32]].map(([u, v]) => at(u, v)), { col: BONE, ink: INK, inkW: 5 });
-      vector(P, 780, 462, 500, 491, 12, BONE);
-      for (let i = 0; i < 7; i++) { const y = -70 + i * 25; P.line([at(215, y), [X - W * 0.55, Y + 22 + y * 0.8 * (W / 330)]], [0, 4], i % 2 ? BONE : ORANGE, { a1: 0.55, wob: 0 }); }
+      shade(P, 372, 420, 170, 290);
+      // where it was: one dashed outline, its arrow still pointing in; where it is: going out
+      const c = Math.cos(-0.1), s0 = Math.sin(-0.1), at = (u, v) => [690 + (u * c - v * s0) * 0.825, 340 + (u * s0 + v * c) * 0.825];
+      for (const q of [[[-200, -80], [-156, -120], [244, -120], [244, 46], [200, 90], [-200, 90]], [[120, -20], [-40, -20], [-40, -52], [-130, 6], [-40, 64], [-40, 32], [120, 32]]]) q.forEach(([u, v], i) => {
+        const [U, V] = q[(i + 1) % q.length], n = Math.max(1, Math.round(Math.hypot(U - u, V - v) / 46));
+        for (let j = 0; j < n; j++) P.line([at(mix(u, U, j / n), mix(v, V, j / n)), at(mix(u, U, (j + 0.6) / n), mix(v, V, (j + 0.6) / n))], [6, 6], BONE, { a1: 1 - 0.55 * fly, wob: 0 });
+      });
+      // the rest of the cargo pouring back out past the crane
+      for (const [x0, y0, w, v, an] of [[560, 150, 90, 1, -0.4], [820, 500, 130, 1.4, 0.25], [760, 130, 60, 0.7, 0.5], [1080, 560, 74, 0.9, -0.2], [460, 560, 110, 1.6, 0.4], [1000, 110, 96, 1.1, 0.15]]) {
+        const x = x0 + 300 * v * a, y = y0 - 46 * v * a * (y0 < 340 ? 1 : -0.3);
+        for (let j = 0; j < 3; j++) P.line([[x - w * 0.5, y + (j - 1) * w * 0.16], [x - w * (2.4 + j * 0.3), y + (j - 1) * w * 0.3]], [w * 0.05, 0], j % 2 ? BONE : ORANGE, { a1: 0.7, wob: 0 });
+        container(P, { x, y, w, ang: an + v * a * 0.5 });
+      }
+      for (let i = 0; i < 3; i++) { const y = -55 + i * 62; P.line([at(225, y), [X - W * 0.55, Y + 22 + y * 0.8 * (W / 330)]], [0, 8], i % 2 ? BONE : ORANGE, { a1: 0.85, wob: 0 }); }
       container(P, { x: X, y: Y, w: W, ang: -0.1 });
-      vector(P, X - W * 0.4, Y + W * 0.37, X + W * 0.48, Y + W * 0.28, 12, ORANGE);
-      const pose = snap ? "throw" : "gather";
-      A.figure(P, { x: 262, y: 620, h: 520, pose, t: d, expr: snap ? "shout" : "power", wind: snap ? 2.6 : 1.5, yaw: 0.34, roll: snap ? 0.06 : -0.04 });
-      const [hx, hy] = A.handAt(pose, { x: 262, y: 620, h: 520 });
-      A.uturn(P, { x: hx + 6, y: hy - 6, r: 44, from: 2.4 + t * 2, w: 7 });
-      ring(P, hx, hy, t - 9.25, 330, [2.4, 1.7, 0.9], 1, 14);
-      burst(P, t - 9.25, hx, hy, 18, 260, ORANGE, 41);
+      // shards of what broke, flying home into it
+      burst(P, 0.85 * (1 - ramp(8.5, 9.15, t)), X, Y, 26, 420, BONE, 61);
+      // drawn back across his chest, swung, carried through
+      const pose = beat(t, [[0, "follow"], [8.83, "windup"], [9.2, "cut"], [9.62, "follow"]]), who = { x: 372, y: 620, h: 520 };
+      acted(P, t, { x: 372, foot: 620, top: 130, snap: 4, keys: [[0, 0.04, 0.03, 0], [8.83, -0.09, 0.07, -0.03], [9.25, 0.13, 0, 0.04], [9.66, 0.05, 0.03, 0.01]] }, () => {
+        A.figure(P, { ...who, pose, t: d, expr: pose === "windup" ? "grit" : snap ? "shout" : "power", wind: snap ? 2.6 : 1.5 });
+        if (frames(t, 9.2, 2)) A.sweep(P, "windup", "cut", { ...who, bulge: -0.4 });
+      });
+      const [hx, hy] = A.handAt("cut", who);
+      ring(P, hx, hy, t - 9.25, 72, [2.4, 1.7, 0.9], 1, 10, 16);
+      burst(P, t - 9.25, hx, hy, 14, 120, ORANGE, 41);
     }, cam);
     rain(F, t, 0.18, OUT);
-    return { bars: 0.08, bloom: 1.05, zoomBlur: snap ? 0.07 * Math.exp(-(t - 9.25) * 12) : 0, zoomAt: [0.3, 0.45] };
+    return { bars: 0.08, bloom: 1.05, zoomBlur: snap ? 0.07 * Math.exp(-(t - 9.25) * 12) : 0, zoomAt: [0.36, 0.45] };
   }],
   // now all of it. Every wind turns toward him: seen from low down, three quarters on
   [10.0, (F, t) => {
@@ -313,34 +336,64 @@ const SHOTS = [
       A.gale(P, { x: 930, y: 118, r: mix(110, 190, a / 1.1), t, charge: 0.4 + 0.5 * smooth(0, 0.8, a), roll: -0.2 });
       swarm(P, { x: 900, y: 150, t: t * 1.5, n: 18, r0: 760, r1: 150, pull: 0.6, size: 1.3 });
       shade(P, 470, 470, 330, 380);
-      A.figure(P, { x: 430, y: 930, h: 860, pose: "gather", t: twos(t), expr: "shout", yaw: 0.5, pitch: -0.12, wind: 2.8 });
+      const pose = beat(t, [[0, "windup"], [10.29, "gather"], [10.79, "heave"]]), who = { x: 430, y: 930, h: 860 };
+      acted(P, t, { x: 430, foot: 930, top: 70, snap: 3.5, keys: [[10, 0, 0.05, 0], [10.08, -0.04, 0.09, -0.02], [10.29, 0.07, -0.02, 0.03], [10.6, 0.04, 0.05, 0.01], [10.79, -0.05, -0.04, -0.02]] }, () => {
+        A.figure(P, { ...who, pose, t: twos(t), expr: pose === "windup" ? "grit" : "shout", yaw: pose === "windup" ? -0.3 : 0.4, pitch: -0.12, wind: 2.8 });
+        if (frames(t, 10.25, 2)) A.sweep(P, "windup", "gather", { ...who, bulge: -0.42, k: 0.8 });
+      });
     }, cam);
     F.cels((P) => swarm(P, { x: 640, y: 330, t: t * 1.7, n: 6, r0: 760, r1: 420, pull: 0.8, size: 1.7, seed: 70 }), cam);
     return { bloom: 1.15, bars: 0.08, zoomBlur: 0.025, zoomAt: [0.6, 0.4] };
   }],
   // the wide: the port in the air, the seal small under one ring of wind
   [11.125, (F, t) => {
-    const a = t - 11.125, c = smooth(11.2, 13.0, t), hold = t < 13 ? t : 13 + (t - 13) * 0.1, cam = { x: 640, y: mix(400, 352, outCubic(a / 1.9)), zoom: mix(1.3, 1.0, outCubic(a / 1.9)) + 0.06 * ramp(12.2, 13.25, t), roll: mix(-0.04, 0, a / 2) };
+    const a = t - 11.125, c = smooth(11.2, 13.0, t), hold = t < 13 ? t : 13 + (t - 13) * 0.1, cam = { x: 640, y: mix(400, 370, outCubic(a / 0.875)), zoom: mix(1.3, 1.14, outCubic(a / 0.875)), roll: mix(-0.04, -0.01, a) };
     port(F, hold, cam, { hz: 560, c: [640, 205], swirl: 1.2 + 1.6 * c });
     F.cels((P) => {
-      A.gale(P, { x: 640, y: 215, r: mix(90, 268, outCubic(c)), t: hold, charge: 0.25 + 0.75 * c, roll: -0.07 });
-      swarm(P, { x: 640, y: 225, t: hold, n: 46, r0: 900, r1: 150, pull: 0.5, squash: 0.5, size: 0.8 });
-      flying(P, { x: 640, y: 250, t: hold, n: 9, r: mix(620, 470, c), squash: 0.42, size: 0.85 });
-      container(P, { x: 640, y: 672, w: 300, ang: 0, col: "#8c8273", dark: "#3c3430", lit: "#c9bca8", mark: "#b9481a" });
-      A.figure(P, { x: 640, y: 636, h: 190, pose: "gather", t: twos(hold), expr: "power", wind: 2 });
-      const [hx, hy] = A.handAt("gather", { x: 640, y: 636, h: 190 });
-      for (let i = 0; i < 3; i++) P.line([[hx, hy], [mix(hx, 640, 0.5) + 26 * Math.sin(hold * 13 + i * 2), mix(hy, 320, 0.5)], [640 + (i - 1) * 40, 300]], [3, 7, 0], i ? ORANGE : [2.4, 2.1, 1.5], { a1: c, add: 0.6, wob: 0 });
+      A.gale(P, { x: 790, y: 232, r: mix(90, 272, outCubic(c)), t: hold, charge: 0.25 + 0.75 * c, roll: -0.07 });
+      swarm(P, { x: 790, y: 242, t: hold, n: 28, r0: 900, r1: 150, pull: 0.5, squash: 0.5, size: 0.8 });
+      flying(P, { x: 780, y: 270, t: hold, n: 9, r: mix(620, 440, c), squash: 0.42, size: 0.85 });
+      shade(P, 250, 560, 300, 300, 0.6);
+      const up = outBack(ramp(11.5, 11.8, twos(hold, 24))), bob = 5 * Math.sin(hold * 2.2);
+      P.with((u, v) => [u * 0.82 - 30, 730 + (v - 760) * 0.82, 0.82], () => acted(P, hold, { x: 240, foot: 790, top: 130, snap: 3, keys: [[11.1, 0.03, 0.06, 0], [11.25, -0.08, 0.08, -0.02], [11.5, 0.08, -0.03, 0.03], [11.8, 0.05, 0.01, 0.01]] }, () => {
+        back(P, { t: twos(hold), x: -40, y: bob });
+        A.hand(P, { x: 684, y: 378 + bob - 46 * up, ang: mix(1.3, 0.62, up), s: 1.02, kind: "two", rim: rimLight });
+      }));
+      const hy = 340 + 46 * (1 - up);
+      for (let i = 0; i < 3; i++) P.line([[620, hy], [mix(620, 790, 0.5) + 26 * Math.sin(hold * 13 + i * 2), 300], [790 + (i - 1) * 44, 318]], [3, 9, 0], i ? ORANGE : [2.4, 2.1, 1.5], { a1: c, add: 0.6, wob: 0 });
     }, cam);
     rain(F, hold, 0.9 * (1 - 0.3 * c), OUT);
     return { bloom: 1.1 + 0.3 * c };
   }],
+  // the wide: the whole port in the air, the seal small on one box under a ring of wind that does not fit the sky
+  [12.0, (F, t) => {
+    const a = t - 12.0, hold = t < 13 ? t : 13 + (t - 13) * 0.1, g = outCubic(ramp(12.0, 13.0, t));
+    const cam = { x: 640, y: 360, zoom: mix(1.1, 1.0, outCubic(a / 1.25)), roll: -0.03 };
+    port(F, hold, cam, { hz: 560, c: [820, 170], swirl: 2.2 + g });
+    F.cels((P) => {
+      A.gale(P, { x: 850, y: 190, r: mix(360, 500, g), t: hold, charge: 1, roll: -0.09 });
+      swarm(P, { x: 820, y: 210, t: hold, n: 30, r0: 940, r1: 220, pull: 0.5, squash: 0.55, size: 0.75 });
+      flying(P, { x: 800, y: 250, t: hold, n: 11, r: mix(640, 500, g), squash: 0.5, size: 0.8 });
+      shade(P, 350, 560, 170, 200, 0.75);
+      container(P, { x: 350, y: 672, w: 310, col: "#8c8273", dark: "#3c3430", lit: "#c9bca8", mark: "#b9481a" });
+      const pose = beat(hold, [[0, "windup"], [12.4, "thrust"]]), who = { x: 350, y: 646, h: 300 };
+      const [hx, hy] = A.handAt("thrust", who);
+      if (pose === "thrust") for (let i = 0; i < 3; i++) P.line([[hx, hy], [mix(hx, 700, 0.55) + 30 * Math.sin(hold * 13 + i * 2), hy - 70 + 20 * i], [720 + 40 * i, 190 + 30 * i]], [3, 11, 0], i ? ORANGE : [2.4, 2.1, 1.5], { add: 0.6, wob: 0 });
+      acted(P, hold, { x: 350, foot: 646, top: 390, snap: 3.5, keys: [[12, -0.03, 0.06, 0], [12.25, -0.09, 0.1, -0.02], [12.4, 0.09, -0.04, 0.03], [12.8, 0.05, 0.01, 0.01]] }, () => {
+        A.figure(P, { ...who, pose, t: twos(hold), expr: pose === "windup" ? "grit" : "shout", wind: 2.6 });
+        if (frames(t, 12.375, 2)) A.sweep(P, "windup", "thrust", { ...who, bulge: -0.4 });
+      });
+    }, cam);
+    rain(F, hold, 0.8, OUT);
+    return { bloom: 1.2, bars: 0.06 };
+  }],
   // one held breath: nothing in the air moves but his mouth
   [13.25, (F, t) => {
-    const a = t - 13.25, cam = { x: 648, y: 236, zoom: mix(2.02, 2.12, a / 0.6), roll: 0.02 };
+    const a = t - 13.25, cam = { x: 648, y: 268, zoom: mix(1.7, 1.8, a / 0.6), roll: 0.02 };
     sky(F, 13.0, { cam: { ...cam, zoom: 1.3 }, c: [640, -30], swirl: 2.8, hz: 700 });
     F.cels((P) => { A.gale(P, { x: 640, y: 40, r: 250, t: 13.0, charge: 1, roll: -0.07 }); swarm(P, { x: 640, y: 240, t: 13.0, n: 16, r0: 620, r1: 300, size: 1, squash: 0.6 }); }, { ...cam, zoom: 1.25 });
     rain(F, 13.0, 1.2, OUT);
-    F.cels((P) => A.bust(P, { t: 13.25, expr: "calm", grin: mix(0.2, 1, smooth(13.45, 13.7, twos(t))), open: 1 - 0.3 * smooth(13.3, 13.5, t), brow: 2, wind: 0.15, yaw: -0.14, pitch: 0.04, hands: false }), cam);
+    F.cels((P) => acted(P, t, { x: 640, foot: 720, top: 40, snap: 3, keys: [[13.25, 0, 0, 0], [13.33, 0, -0.025, 0], [13.6, 0.025, 0.05, 0]] }, () => A.bust(P, { t: 13.25, expr: "calm", grin: mix(0.2, 1, smooth(13.45, 13.7, twos(t))), open: 1 - 0.3 * smooth(13.3, 13.5, t), brow: 2, wind: 0.15, yaw: -0.14, pitch: 0.04, hands: false })), cam);
     return { bars: 0.14, bloom: 1.1, sat: 0.92 };
   }],
   // let go
@@ -350,7 +403,7 @@ const SHOTS = [
       const white = !frames(t, 13.875 + 2 / 24, 1), one = white ? "#f4ecdc" : INK, two = white ? INK : "#ff7a14";
       F.cels((P) => {
         card(P, one, two, 640, 300);
-        A.figure(lit(P, two, 1, 4), { x: 640, y: 648, h: 420, pose: "gather", t: 13.875, expr: "power", rim: null });
+        A.figure(lit(P, two, 1, 4), { x: 640, y: 672, h: 500, pose: "thrust", t: 13.875, wind: 0.2, expr: "power", rim: null });
       });
       return { grain: 0.06, bloom: 0 };
     }
@@ -370,9 +423,13 @@ const SHOTS = [
         for (let j = 0; j < 4; j++) P.line([[X + (j - 1.5) * w * 0.12, Y], [mix(X, 640, 0.45) + (j - 1.5) * 20, mix(Y, 300, 0.45)]], [9, 0], j % 2 ? BONE : ORANGE, { a1: 0.8 * (1 - o * 0.6), wob: 0 });
         container(P, { x: X, y: Y, w, ang: an + a * (i % 2 ? 2.4 : -2), back: true });
       }
-      shade(P, 640, 470, 200, 250, 0.82);
-      container(P, { x: 640, y: 672, w: 300, ang: 0, col: "#8c8273", dark: "#3c3430", lit: "#c9bca8", mark: "#b9481a" });
-      A.figure(P, { x: 640, y: 648, h: 420, pose: a < 0.17 ? "gather" : a < 0.55 ? "throw" : "turn", t: twos(t), expr: "shout", wind: 3.4 * Math.exp(-a) + 0.4 });
+      shade(P, 640, 470, 230, 290, 0.82);
+      container(P, { x: 640, y: 704, w: 340, ang: 0, col: "#8c8273", dark: "#3c3430", lit: "#c9bca8", mark: "#b9481a" });
+      const pose = beat(t, [[0, "windup"], [14.17, "cut"], [14.5, "follow"]]), who = { x: 640, y: 676, h: 500 };
+      acted(P, t, { x: 640, foot: 676, top: 196, snap: 4, keys: [[13.875, -0.05, 0.08, -0.02], [14.17, 0.14, -0.03, 0.04], [14.5, 0.09, 0.07, 0.02]] }, () => {
+        A.figure(P, { ...who, pose, t: twos(t), expr: pose === "windup" ? "grit" : "shout", wind: 3.4 * Math.exp(-a) + 0.4 });
+        if (frames(t, 14.125, 3)) A.sweep(P, "windup", "cut", { ...who, bulge: -0.45 });
+      });
       burst(P, a - 0.13, 640, 215, 46, 900, BONE, 50);
     }, cam);
     rain(F, t, 1.2 * (1 - smooth(0.4, 1.2, a)), OUT);
@@ -380,7 +437,7 @@ const SHOTS = [
   }],
   // after: the sky open, the wind spent, its last arrows falling round him
   [14.75, (F, t) => {
-    const a = t - 14.75, cam = { x: 640 - 18 * a, y: mix(318, 300, a / 0.75), zoom: mix(1.14, 1.22, a / 0.75), roll: -0.05 };
+    const a = t - 14.75, cam = { x: 620 - 18 * a, y: mix(372, 352, a / 0.75), zoom: mix(1.1, 1.18, a / 0.75), roll: -0.05 };
     port(F, t, { ...cam, zoom: 1.08 }, { c: [350, 90], hz: 580, open: 0.72 - 0.1 * a }, { near: false });
     F.cels((P) => {
       for (let i = 0; i < 16; i++) { const x = 40 + 1200 * hash(i + 2), y = -60 + 700 * hash(i + 12) + 90 * a * (0.5 + hash(i + 5)); A.arrow(P, { x: x + 10 * Math.sin(t * 2 + i), y, ang: Math.PI / 2 + 0.5 * Math.sin(t * 1.7 + i), len: 34 + 40 * hash(i + 7), w: 4 + 3 * hash(i), col: i % 3 ? ORANGE : BONE, a1: 0.85, glow: 0.4 }); }
@@ -390,7 +447,7 @@ const SHOTS = [
       for (const [x, y, w, an, v] of [[260, 130, 210, -0.5, -1], [1050, 90, 150, 0.7, 1], [1130, 340, 270, 0.3, 1], [150, 350, 130, -1.1, -1], [850, 40, 90, -0.2, 1]]) container(P, { x: x + 40 * v * a, y: y + 260 * a * a + 90 * a, w, ang: an + v * a * 0.9, back: true });
       shade(P, 560, 450, 260, 300, 0.5);
     }, cam);
-    F.cels((P) => A.figure(P, { x: 560, y: 668, h: 540, pose: "rest", t: twos(t), expr: "calm", yaw: 0.32, wind: mix(2.4, 0.6, outCubic(a / 0.7)), face: { grin: 0.5, open: 0.7 - 0.45 * smooth(15.1, 15.35, t) } }), cam);
+    F.cels((P) => acted(P, t, { x: 560, foot: 668, top: 130, snap: 2.6, breath: 2.6, keys: [[14.75, -0.04, 0, 0], [14.85, 0.05, 0.09, 0.02], [15.2, 0.015, 0.035, -0.02]] }, () => A.figure(P, { x: 560, y: 668, h: 540, pose: "spent", t: twos(t), expr: "spent", yaw: t < 15.0 ? -0.1 : 0.32, wind: mix(2.4, 0.6, outCubic(a / 0.7)), face: { grin: t < 15.0 ? 0.6 : 0.4, open: t < 15.0 ? 0.75 : 0.7 - 0.45 * smooth(15.1, 15.35, t) } })), cam);
     return { bloom: 1.05, bars: 0.09, fade: 0 };
   }],
   // daylight. He stands where the pup stood, turns once more, and is the pup
@@ -402,7 +459,7 @@ const SHOTS = [
       const body = (Q, rim) => A.figure(Q, { ...to, pose: a < 0.36 ? "gather" : "rest", t: twos(t), expr: "calm", wind: 1.6 * (1 - ramp(0, 0.6, a)) + 0.3, rim });
       P.fill(ellipse(PUP[0], 626, 110, 16, 24), { col: "#8a55c8", a1: 0.45 * (1 - smooth(0.5, 0.75, a)), soft: 14, wob: 0 });
       // the light takes him, then the one outline draws in to the pup's
-      if (a < 0.56) { body(P, rimLight); const k = smooth(0.42, 0.56, a); if (k > 0) body(lit(P, [2.2, 1.5, 0.55], k), null); }
+      if (a < 0.56) acted(P, t, { x: PUP[0], foot: 626, top: 296, snap: 4.5, keys: [[15.5, -0.05, 0, 0], [15.6, 0.04, 0.07, 0.02], [15.86, 0, -0.02, 0]] }, () => { body(P, rimLight); const k = smooth(0.42, 0.56, a); if (k > 0) body(lit(P, [2.2, 1.5, 0.55], k), null); });
       else if (shed < 1) change(P, { ...to, g: 1 - g, gold: 1 - smooth(0.6, 0.72, a) * (1 - smooth(0.82, 0.92, a)), a: 1 - shed });
       swarm(P, { x: PUP[0], y: PUP[1] - 60 * (1 - g), t: -t * 1.3, n: 16, r0: 330, r1: 70, pull: 0.6, spin: -1, size: 0.7, a1: smooth(0.3, 0.6, a) * (1 - smooth(1.05, 1.4, a)) });
       ring(P, PUP[0], PUP[1] + 40, (a - 1.08) * 1.5, 300, [2.2, 1.5, 0.6]);

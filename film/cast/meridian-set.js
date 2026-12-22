@@ -3,7 +3,7 @@
 import { hash, outCubic } from "../fx.js";
 import { mix } from "../painter.js";
 import { INK, SILVER, chain, hand, tube } from "./meridian-hands.js";
-import { GREEN, RIM, collar, neck, sleeve } from "./meridian-coat.js";
+import { GREEN, RIM, collar, sleeve } from "./meridian-coat.js";
 import { both, flip } from "./seal-head.js";
 import { HAIR } from "./meridian.js";
 
@@ -32,7 +32,8 @@ void main() {
   face *= 1. - .14 * smoothstep(R * .55, R, dot(m, vec2(.55, .83)) + 14. * fbm(m * .03));
   float tick = step(abs(fract(a / 6.2832 * 12. + .5) - .5) * r, 3.6 * R / 190.) * step(R * .76, r) * step(r, R * .93);
   tick = max(tick, step(abs(fract(a / 6.2832 * 60. + .5) - .5) * r, 1.2) * step(R * .89, r) * step(r, R * .93));
-  float hand = step(abs(m.x), 5. * R / 190. * (1. + m.y / R)) * step(-R * .72, m.y) * step(m.y, R * .1);
+  vec2 mh = vec2(m.x * cos(uA.w) + m.y * sin(uA.w), m.y * cos(uA.w) - m.x * sin(uA.w));
+  float hand = step(abs(mh.x), 5. * R / 190. * (1. + mh.y / R)) * step(-R * .72, mh.y) * step(mh.y, R * .1);
   c = mix(c, mix(face, vec3(.04, .17, .12), max(tick, max(hand, step(r, R * .05)))), disc);
   for (int i = 0; i < 2; i++) {
     float f = float(i), y = cr - 130. + 74. * f + 150. * (fbm(vec2(p.x * .0042 + f * 7., f)) - .5) - 90. * f * smoothstep(300., 640., abs(p.x - 640.));
@@ -79,10 +80,11 @@ void main() {
       c = mix(wall, vec3(.24, .45, .37), step(abs(fract(d / 34.) - .5), .045));
       c = mix(c, vec3(.2, .44, .35), step(226. + 5. * sin(p.x * .05), d));
       c = mix(c, vec3(.9, .98, .94), step(abs(d - 244. - 12. * h1), 2.) * step(.55, noise(vec2(p.x * .03, bay))));
+      c *= 1. - .3 * step(d, 16. + 6. * noise(vec2(p.x * .04, 1.))) - .34 * step(.24 + .012 * sin(d * .05), u);
     }
     float x = p.x - bay * 236. - 18. * (h1 - .5) - 6. * sin(d * .017 + h2 * 6.);
-    float w = 44. + 30. * h2 + 24. * smoothstep(0., 220., d) + 13. * (fbm(vec2(d * .03, bay * 3. + step(0., x) * 11.)) - .5) + 9. * smoothstep(12., 0., d);
-    float top = -12. * (1. - x * x / (w * w)), foot = 192. + 34. * h1 + 16. * abs(sin(x * .07 + h2 * 5.));
+    float w = 30. + 50. * h2 + 34. * h1 * smoothstep(0., 220., d) + 16. * (fbm(vec2(d * .03, bay * 3. + step(0., x) * 11.)) - .5) + 16. * (fbm(vec2(d * .11, bay + step(0., x) * 7.)) - .5) + 9. * smoothstep(12., 0., d);
+    float top = -12. * (1. - x * x / (w * w)), foot = 150. + 84. * h1 + 16. * abs(sin(x * .07 + h2 * 5.)) + 70. * max(0., fbm(vec2(x * .075, bay * 5.)) - .42);
     float e = max(max(abs(x) - w, d - foot), top - d);
     if (e < 0.) {
       float a = x / w, course = step(abs(fract((d + 15. + 13. * cos(a * 1.7)) / 34.) - .5), .05);
@@ -94,6 +96,13 @@ void main() {
       glint = max(glint, smoothstep(2.4, 1.2, abs(s + w * .38)) * step(30., d) * step(d, 100. + 70. * h2));
       glint = max(glint, smoothstep(2.4, 1.2, abs(s - w * .66)) * step(20., d) * step(d, foot - 40.));
       g = mix(g, vec3(.98, 1., .99), glint);
+      // torn streaks and foam, different at every gate
+      float streak = fbm(vec2(x * (.09 + .07 * h1) + bay * 9., d * .011));
+      g = mix(g, vec3(.78, .95, .87), step(.6, streak) * step(10., d));
+      g = mix(g, vec3(.04, .27, .19), step(streak, .33) * .7);
+      float foam = fbm9(vec2(x, d) * .05 + bay * 3.) + .55 * smoothstep(foot - 90., foot, d) + .4 * smoothstep(46., 0., d);
+      g = mix(g, vec3(.55, .8, .69), step(.86, foam));
+      g = mix(g, vec3(.97, 1., .98), step(.95, foam));
       g = mix(g, vec3(.95, 1., .97), step(d, top + 9.));
       g = mix(g, vec3(.03, .22, .15), step(abs(d - top - 11.), 1.6));
       c = mix(g, vec3(.01, .14, .1), smoothstep(-4.5, -3., e));
@@ -271,19 +280,30 @@ export function drops(P, o) {
     } else bead(P, x, y, R * (0.62 + 0.45 * k), R * (0.8 + 0.5 * hash(i + seed + 5)), a, ng, kind, i + seed);
   }
 }
-// ---- him from behind and a little to one side (bust space), going to the right: one outline for skull, brow, cheek,
-// muzzle and chin; the hair follows the skull down into locks at the nape
-const REAR = [[636, 96], [582, 106], [538, 138], [512, 184], [504, 238], [510, 296], [528, 344], [548, 384], [556, 432], [692, 436], [702, 392], [736, 372], [760, 350], [780, 338], [804, 324], [810, 300], [794, 280], [780, 266], [784, 236], [778, 200], [780, 172], [748, 126], [694, 100]];
-const LOCKS = [[776, 170], [748, 118], [694, 90], [632, 80], [574, 92], [530, 126], [504, 180], [496, 240], [500, 300], [514, 348], [536, 382], C(560, 424), [562, 392], [580, 378], C(602, 404), [602, 368], [624, 352], C(656, 372), [650, 336], [670, 314], C(698, 324), [682, 290], [676, 244], [696, 216], [726, 208], [746, 228], C(756, 270), [756, 218], [772, 200]];
+// ---- him from behind and a little to one side (bust space), going to the right. turn: 0 the back of the head, the cheek and
+// eye and blunt muzzle just past the hair; 1 he looks back over the shoulder
+const skull = (k) => [[636, 98], [576, 108], [528, 142], [502, 200], [500, 262], [516, 318], [548, 362], [596, 394], [660, 408], [724, 404], [776, 392], [806 + 4 * k, 370], [826 + 8 * k, 340], [832 + 8 * k, 302], [820 + 6 * k, 266], [803 + 4 * k, 240], [808 + 2 * k, 208], [796, 170], [762, 128], [706, 100]];
+// the hair: a dark cap whose lower edge is already torn into points, then the locks laid over it, each tapering to its own tip
+const CAP_BACK = [[782, 156], [760, 118], [704, 92], [636, 84], [566, 96], [514, 134], [486, 198], [484, 262], C(488, 366), [522, 318], C(548, 384), [566, 314], C(604, 358), [606, 290], C(624, 318), [624, 238], C(658, 262), [662, 194], C(694, 208), [716, 160]];
+const LOCKS = [
+  [[700, 112], [636, 130], [560, 170], [506, 244], [466, 308]],
+  [[716, 120], [648, 162], [584, 222], [546, 300], [554, 396]],
+  [[732, 128], [664, 170], [606, 232], [580, 302], [590, 372]],
+  [[742, 136], [690, 166], [648, 212], [628, 268], [636, 322]],
+  [[756, 142], [714, 160], [682, 188], [666, 228], [672, 270]],
+  [[730, 108], [664, 86], [584, 98], [520, 144], [462, 190]],
+  [[714, 102], [762, 112], [798, 140], [810, 170], [800, 196]],
+];
 export function back(P, o = {}) {
-  const { t = 0 } = o, s = Math.sin(t * 5.2), sw = 5 * Math.sin(t * 5.2 - 1);
-  // the legs from behind: one heel planted, the other lifting to show its sole
+  const { t = 0, turn: k = 0 } = o, s = Math.sin(t * 5.2), sw = 5 * Math.sin(t * 5.2 - 1);
+  // the legs from behind: one heel planted and the knee straightening, the other knee bending, the sole kicked up
   for (const side of [-1, 1]) {
-    const up = Math.max(0, side * s), hip = [640 + side * 62, 800], knee = [640 + side * (78 - 14 * up), 1050 - 26 * up], ankle = [640 + side * (86 - 16 * up), 1250 - 110 * up];
+    const up = Math.max(0, side * s), hip = [640 + side * 62, 800], knee = [640 + side * (104 + 16 * up), 1030 - 70 * up], ankle = [640 + side * (80 - 26 * up), 1250 - 190 * up];
     if (up < 0.3) P.fill(ring(ankle[0], 1296, 92, 20), { col: "#052016", a1: 0.55, wob: 0 });
-    const q = tube([hip, knee, ankle], [118, 78, 54], 0);
+    const q = tube([hip, [mix(hip[0], knee[0], 0.55), mix(hip[1], knee[1], 0.55)], knee, [mix(knee[0], ankle[0], 0.4), mix(knee[1], ankle[1], 0.4)], ankle], [132, 108, 82, 78, 52], 0);
     P.fill(q, { col: "#0d231c", ink: INK, inkW: 6, shade: "#040c09", shadeW: 28, tex: 0.25, rim: RIM, rimW: 9, rimDir: [0.95, -0.2] });
     P.line([[hip[0], 850], knee, [ankle[0], ankle[1] - 20]], [0, 7, 4], GREEN.lit, { clip: q });
+    P.line([[knee[0] - 34, knee[1] - 4], [knee[0], knee[1] + 12], [knee[0] + 32, knee[1] - 6]], [0, 6, 0], INK, { clip: q });
     const [ax, ay] = ankle;
     P.fill([[ax - 30, ay - 6], [ax + 30, ay - 6], [ax + 36, ay + 30], [ax, ay + 44], [ax - 36, ay + 30]], { col: SILVER.lit, col2: SILVER.mid, grad: [ax - 20, ay, ax + 30, ay + 20], hard: 0.9, ink: INK, inkW: 4.4 });
     P.fill(ring(ax, ay + 42 + 10 * up, 34, 13 + 24 * up), { col: up > 0.3 ? SILVER.dark : "#06100d", ink: INK, inkW: 5 });
@@ -308,38 +328,59 @@ export function back(P, o = {}) {
       P.fill(m([C(560, 698), [568, 690], [576, 698], [568, 706]]), { col: SILVER.lit, ink: INK, inkW: 2.4 });
     }
     collar(P, { t, rim: RIM, wind: 1.6 });
-    P.with((x, y) => [x + 640 - 624, y > 370 ? 370 + (y - 370) * 0.6 : y, 1], () => neck(P));
-    const whisk = (x, y, ex, ey) => { const q = [[x, y], [(x + ex) / 2, (y + ey) / 2 - 10], [ex, ey + sw]]; P.line(q, [7, 4.5, 0], INK); P.line(q, [3.2, 2.2, 0], "#eef6f0"); };
-    // the head turns a little with each step, about the nape
-    const a = 0.035 * s, ca = Math.cos(a), sa = Math.sin(a);
-    P.with((x, y) => [600 + (x - 600) * ca - (y - 390) * sa, 390 + (x - 600) * sa + (y - 390) * ca, 1], () => {
-      whisk(790, 306, 868, 292); whisk(788, 316, 862, 334); whisk(780, 324, 832, 368);
-      P.fill(REAR, { col: "#5a5862", ink: INK, inkW: 5.6, rim: RIM, rimW: 11, rimDir: [0.85, -0.45] });
-      P.fill([[742, 80], [760, 150], [756, 240], [724, 292], [712, 344], [736, 372], [800, 362], [900, 330], [900, 80]], { clip: REAR, col: "#8d8a93" });
-      // only the rim of the far cheek and muzzle shows past the skull
-      P.fill([[786, 288], [804, 286], [812, 304], [802, 322], [784, 326], [776, 306]], { clip: REAR, col: "#dedad6", ink: INK, inkW: 3 });
-      P.line([[764, 238], [772, 243], [780, 237]], [1, 5, 1], INK);
-      P.line([[754, 204], [768, 194], [780, 198]], [1, 9, 2], HAIR.dark);
-      P.fill(LOCKS, { col: HAIR.base, col2: HAIR.dark, grad: [640, 170, 560, 320], hard: 1, jag: 5, ink: INK, inkW: 5, rim: RIM, rimW: 11, rimDir: [0.85, -0.45] });
-      // every strand is combed from the crown down into the nape
-      [[[756, 132], [690, 92], [590, 100], [522, 180], [512, 290], [556, 416]], [[736, 138], [676, 114], [598, 128], [540, 206], [540, 310], [600, 404]], [[716, 150], [658, 138], [590, 176], [564, 260], [588, 340], [656, 376]], [[702, 168], [648, 172], [610, 224], [612, 292], [648, 328], [700, 322]], [[760, 150], [716, 154], [670, 196], [656, 262], [678, 306]], [[752, 122], [674, 86], [590, 92], [522, 146], [500, 240], [516, 340]]].forEach((q) => {
-        P.line(q, [0, 8, 7, 5, 3, 0], HAIR.deep, { clip: LOCKS });
-        P.line(q.map(([x, y]) => [x + 8, y + 10]), [0, 3.4, 2.6, 1.6, 0], HAIR.lit, { clip: LOCKS });
+    // the nape: a thick seal neck from the skull down into the collar
+    P.fill([[550, 320], [544, 390], [524, 452], [640, 480], [752, 452], [728, 390], [736, 320]], { col: "#6f6c76", col2: "#4c4a54", grad: [720, 340, 560, 440], hard: 0.7, ink: INK, inkW: 5, rim: RIM, rimW: 9, rimDir: [0.95, -0.2] });
+    const whisk = (x, y, ex, ey) => { const q = [[x, y], [(x + ex) / 2, (y + ey) / 2 - 8], [ex, ey + sw]]; P.line(q, [5, 3.4, 0], INK); P.line(q, [2.2, 1.6, 0], "#eef6f0"); };
+    // the head turns with each step about the nape, and further when he looks back
+    const a = 0.03 * s + 0.05 * k, ca = Math.cos(a), sa = Math.sin(a);
+    P.with((x, y) => [630 + 1.13 * ((x - 630) * ca - (y - 420) * sa), 420 + 1.13 * ((x - 630) * sa + (y - 420) * ca), 1.13], () => {
+      // three-quarter from behind: the skull, the cheek turning into view, and a full muzzle out past it
+      const head = skull(k), m = 8 * k;
+      P.fill(head, { col: "#77747e", ink: INK, inkW: 5.6, rim: RIM, rimW: 11, rimDir: [0.85, -0.45] });
+      P.fill([[690, 140], [830, 130], [900, 440], [640, 440], [704, 376], [672, 292]], { clip: head, col: "#98959d" });
+      // the cheek's own round, and the jaw under it
+      P.line([[786 + m, 270], [756 + m, 292], [736 + m, 330], [742 + m, 366], [766 + m, 390]], [0, 4, 4.6, 3.4, 0], INK, { clip: head });
+      P.line([[612, 372], [676, 394], [744 + m, 392]], [0, 4.4, 0], INK, { clip: head });
+      const pad = [[768 + m, 306], [796 + m, 282], [840 + m, 278], [878 + m, 290], [896 + m, 318], [884 + m, 348], [852 + m, 368], [812 + m, 374], [782 + m, 360], [766 + m, 336]];
+      P.fill(pad, { col: "#dedad6", ink: INK, inkW: 4.4, shade: "#aca9ad", shadeW: 14, light: [-0.3, -0.9], rim: RIM, rimW: 7, rimDir: [0.85, -0.45] });
+      P.fill(ring(880 + m, 292, 19, 14), { col: "#1c2425", ink: INK, inkW: 3 });
+      P.fill(ring(874 + m, 287, 6, 4), { col: "#dff5ea", wob: 0 });
+      P.line([[880 + m, 304], [872 + m, 326], [850 + m, 340], [826 + m, 336], [812 + m, 322]], [3, 4.4, 4, 3, 0], INK);
+      for (const [x, y] of [[842, 308], [858, 316], [836, 322]]) P.fill(ring(x + m, y, 3.4), { col: INK });
+      whisk(856 + m, 318, 936 + m, 300); whisk(854 + m, 330, 930 + m, 340); whisk(842 + m, 338, 900 + m, 372);
+      // the eye, set well inside the face; it is there from the first drawing
+      {
+        const x = 746 + m, y = 238, ball = ring(x, y, 30, 32, 20), on = { clip: ball, wob: 0 };
+        P.fill(ball, { col: "#08130f", ink: INK, inkW: 4 });
+        P.fill(ring(x + 4, y + 3, 22, 25), { ...on, col: [0.55, 0.92, 0.74] });
+        P.fill(ring(x + 5, y + 4, 7.5, 9), { ...on, col: "#04100b" });
+        P.fill(ring(x - 6, y - 6, 6.5, 6), { ...on, col: [1.9, 2, 1.95] });
+        P.fill(ring(x + 13, y + 13, 3, 3), { ...on, col: [1.4, 1.6, 1.5] });
+        P.fill([[x - 36, y - 40, 1], [x + 36, y - 40, 1], [x + 34, y - 13], [x, y - 19], [x - 34, y - 13]], { ...on, col: "#98959d" });
+        P.line([[x - 29, y - 11], [x, y - 20], [x + 29, y - 12]], [2, 8, 2], INK, { wob: 0 });
+        P.fill([C(x - 30, y - 40), [x - 4, y - 56], [x + 28, y - 50], C(x + 36, y - 32), [x + 4, y - 40]], { col: HAIR.base, col2: HAIR.deep, grad: [x, y - 56, x, y - 36], hard: 1, ink: INK, inkW: 2.4 });
+      }
+      P.fill(CAP_BACK, { col: HAIR.dark, col2: HAIR.deep, grad: [640, 170, 560, 340], hard: 1, ink: INK, inkW: 5, rim: RIM, rimW: 9, rimDir: [0.85, -0.45] });
+      LOCKS.forEach((sp, i) => {
+        const tip = [sp[4][0] + sw * 0.8, sp[4][1]], spine = [...sp.slice(0, 4), tip], q = tube(spine, i === 6 ? [20, 38, 34, 22, 2] : [34, 54, 48, 30, 2], 0);
+        P.fill(q, { col: HAIR.base, col2: HAIR.dark, grad: [...spine[1], ...tip], hard: 0.6, ink: INK, inkW: 4.2, rim: RIM, rimW: 7, rimDir: [0.85, -0.45] });
+        P.line(spine.map(([x, y]) => [x + 3, y - 7]), [0, 7, 5, 3, 0], i % 2 ? HAIR.lit : HAIR.hi, { clip: q });
       });
-      P.line([[730, 116], [654, 94], [578, 116], [530, 184]], [0, 18, 12, 0], HAIR.hi, { clip: LOCKS });
     });
-    P.fill([C(648, 424), [584, 392], [530, 340], C(470, 276), [494, 372], [546, 434], [640, 462], [724, 436], [762, 388], C(810, 300), [742, 366], [700, 402]], { col: GREEN.satin, col2: GREEN.dark, grad: [640, 320, 640, 450], hard: 0.6, ink: INK, inkW: 5, rim: RIM, rimW: 6 });
-    P.line([[650, 428], [652, 458]], [3, 5], INK);
-    P.line([[480, 296], [530, 350], [588, 396], [648, 422], [704, 400], [748, 364], [800, 312]], [1.5, 5, 5, 4, 5, 4, 2], SILVER.lit);
+    // the stand of the coat collar, up over the nape and under the chin
+    const stand = [C(640, 496), [562, 474], [504, 420], C(466, 298), [506, 348], [564, 376], [640, 388], [722, 384], [782, 374], C(836, 338), [806, 424], [724, 476]];
+    P.fill(stand, { col: GREEN.satin, col2: GREEN.dark, grad: [640, 388, 640, 490], hard: 0.6, ink: INK, inkW: 5, rim: RIM, rimW: 6 });
+    P.line([[484, 326], [508, 356], [564, 386], [640, 399], [722, 395], [782, 385], [822, 356]], [1.5, 5, 6, 5, 6, 4, 2], SILVER.lit, { clip: stand });
+    P.line([[640, 400], [640, 492]], [4, 3], GREEN.deep, { clip: stand });
   });
 }
 // the arms swing against each other, the gloves loose at the ends of them; the chain trails from the white one
 export function rearArms(P, t = 0) {
   const s = Math.sin(t * 5.2), trail = 26 * Math.sin(t * 5.2 - 1.4);
   for (const side of [-1, 1]) {
-    const k = side * s, wrist = [640 + side * (300 + 16 * k), 774 - 62 * Math.abs(k) - 26 * k];
+    const k = side * s, wrist = [640 + side * (272 + 30 * k), 760 - 70 * Math.abs(k) - 40 * k];
     if (side > 0) chain(P, [[wrist[0], wrist[1] + 30], [wrist[0] + trail, 900], [800 + trail * 1.5, 920], [720 + trail, 860]], 16);
-    sleeve(P, [[640 + side * 200, 458], [640 + side * (290 + 10 * k), 624 - 24 * k], wrist], [132, 106, 78], { rim: RIM });
+    sleeve(P, [[640 + side * 200, 458], [640 + side * (338 + 8 * k), 612 - 34 * k], wrist], [136, 108, 76], { rim: RIM });
     hand(P, { x: wrist[0], y: wrist[1], s: 1.15, rot: 3.1416 - side * (0.12 + 0.16 * k), mirror: side, red: side < 0, pose: "relaxed", back: true });
   }
 }

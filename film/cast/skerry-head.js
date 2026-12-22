@@ -106,12 +106,12 @@ function tally(P, { count, glow, ticks }) {
       const flash = ticks && Math.floor((ticks.n - 1) / 5) === g * 2 + side && ticks.age < 0.09 ? 1 : 0;
       const k = 1 + (i === 4 ? 0.1 : 0.5) * pop + 0.18 * flash, mx = (q[0][0] + q[1][0]) / 2, my = (q[0][1] + q[1][1]) / 2, p = q.map(([px, py]) => [mx + (px - mx) * k, my + (py - my) * k]);
       P.line(m(p), [w * k + 3.2, w * k + 3.2], INK, { z: 17 });
-      P.line(m(p), [w * k, w * 0.7 * k], on ? RED.base : ticks ? "#4a3a48" : RED.dark, { z: 17 });
+      P.line(m(p), [w * k, w * 0.7 * k], on ? RED.base : RED.dark, { z: 17 });
       if (on && glow > 0.9) P.line(m(p), [w + 3, w + 3], HOT, { z: 17, add: 1, soft: 8, a1: 0.09 * glow, wob: 0 });
-      if (flash) P.line(m(p), [w * (i === 4 ? 0.3 : 0.7), w * (i === 4 ? 0.25 : 0.5)], [3, 2.2, 1], { z: 17, wob: 0 });
+      if (flash) P.line(m(p), [w * (i === 4 ? 0.3 : 0.7), w * (i === 4 ? 0.25 : 0.5)], [2.4, 0.7, 0.3], { z: 17, wob: 0 });
       if (pop) {
         const [cx, cy] = [(p[0][0] + p[1][0]) / 2, (p[0][1] + p[1][1]) / 2];
-        P.fill(m(Array.from({ length: 8 }, (_, j) => { const r = j % 2 ? 2.4 : 13, th = (j * Math.PI) / 4; return [cx + r * Math.cos(th), cy + r * Math.sin(th), 1]; })), { z: 19, col: [3, 2.7, 1.8], wob: 0 });
+        P.fill(m(Array.from({ length: 8 }, (_, j) => { const r = j % 2 ? 2.4 : 13, th = (j * Math.PI) / 4; return [cx + r * Math.cos(th), cy + r * Math.sin(th), 1]; })), { z: 19, col: [2.8, 0.9, 0.4], wob: 0 });
       }
     };
     for (let i = 0; i < 4; i++) stroke([at(i * 8 - 12, -9), at(i * 8 - 13.5, 9 + (i % 2))], 3.8, i);

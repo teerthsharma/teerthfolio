@@ -316,12 +316,30 @@ function scrollArm(P, o) {
     for (let i = 0; i < 4; i++) finger(P, [[356 + i * 21, 468 - i * 2], [364 + i * 22, 494], [360 + i * 22, 514 - i]], 19);
   });
 }
+const hand = (E, W) => { const L = Math.hypot(W[0] - E[0], W[1] - E[1]) || 1; return [W[0] + ((W[0] - E[0]) / L) * 52, W[1] + ((W[1] - E[1]) / L) * 52]; };
+// the quill is rigid and rides the hand, so a rig's late far points cannot shear the plume into a wire
+function rigid(P, x, y, draw) {
+  const [o, a, b] = P.bend([[x, y], [x + 60, y], [x, y + 60]], 0), th = Math.atan2(a[1] - o[1], a[0] - o[0]);
+  const s = (Math.hypot(a[0] - o[0], a[1] - o[1]) + Math.hypot(b[0] - o[0], b[1] - o[1])) / 120, c = Math.cos(th) * s, n = Math.sin(th) * s, was = P.stack;
+  P.stack = [(px, py) => [o[0] + c * (px - x) - n * (py - y), o[1] + n * (px - x) + c * (py - y), o[2]]];
+  try { draw(); } finally { P.stack = was; }
+}
+// the plume smeared along the path the hand took (oldest first): a thin tail, barbed, widest where it meets the hand
+function smear(P, path) {
+  const side = (k, barb) => path.map(([x, y], i) => { const a = path[Math.max(0, i - 1)], b = path[Math.min(path.length - 1, i + 1)], L = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, u = i / (path.length - 1), w = 96 * k * u ** 1.3 * (barb && i % 2 ? 0.66 : 1); return [x - ((b[1] - a[1]) / L) * w, y + ((b[0] - a[0]) / L) * w, barb ? 1 : 0]; });
+  const q = [...side(-1, true), ...side(0.6).reverse()];
+  P.fill(q, { col: COAT.lit, col2: COAT.dark, grad: [...path[path.length - 1], ...path[0]], hard: 0.8, ink: INK, inkW: 3.4, rim: "#dce8ff", rimW: 9, rimDir: [0, -1] });
+  for (const [k, w, col] of [[-0.45, 30, "#d8249a"], [-0.1, 12, "#eef2ff"]]) P.line(side(k).map(([x, y]) => [x, y]), [0, w * 0.5, w], col, { clip: q });
+}
 // an arm from shoulder S by elbow E to wrist W, its hand closed on the quill at plume angle a
 export function strokeArm(P, S, E, W, a, o = {}) {
   arm(P, S, E, W, o, [0.95, -0.2]);
-  const L = Math.hypot(W[0] - E[0], W[1] - E[1]) || 1, H = [W[0] + ((W[0] - E[0]) / L) * 52, W[1] + ((W[1] - E[1]) / L) * 52], [x, y] = H;
-  palm(P, [[x - 34, y + 24], [x - 40, y - 6], [x - 22, y - 34], [x + 12, y - 38], [x + 34, y - 16], [x + 32, y + 18], [x + 4, y + 38]]);
-  quill(P, { x, y: y - 8, a, t: o.t, glow: o.quillGlow ?? 0 });
+  const [x, y] = hand(E, W);
+  if (o.trail) smear(P, o.trail.map(([e, w]) => hand(e, w)));
+  const grip = [[x - 34, y + 24], [x - 40, y - 6], [x - 22, y - 34], [x + 12, y - 38], [x + 34, y - 16], [x + 32, y + 18], [x + 4, y + 38]];
+  if (o.handRim) P.line([...grip, grip[0]], Array(8).fill(22), "#dce8ff", { wob: 0 }); // a lit edge off dark ground
+  palm(P, grip);
+  rigid(P, x, y - 8, () => quill(P, { x, y: y - 8, a, k: o.quillK, t: o.t, glow: o.quillGlow ?? 0, edge: o.quillEdge, star: o.nibStar }));
   for (let i = 0; i < 3; i++) finger(P, [[x + 26 - i * 3, y - 24 + i * 21], [x - 4, y - 20 + i * 22], [x - 26, y - 6 + i * 20]], 20);
   finger(P, [[x + 24, y + 22], [x + 26, y - 8], [x + 8, y - 34]], 22);
 }
@@ -367,8 +385,9 @@ function hem(P) {
 const pear = (x, y) => [640 + (x - 640) * (1 + 0.55 * Math.exp(-(((y - 700) / 175) ** 2))), y > 760 ? 760 + (y - 760) * 0.7 : y];
 const BIG = 1.6, SOLES = 1278;
 export const big = (x, y) => [640 + (x - 640) * BIG, 420 + (y - 380) * BIG, BIG];
-const DRESS = { col: "#1c0f44", ink: "#6c8cff", rim: MAGENTA, rimW: 5, rimDir: [0.8, -0.6] };
-const dress = (P, draw) => inked(P, DRESS, (c) => (c === INK ? "#7a9cff" : "#2c1c68"), draw, true);
+// solid shapes with one pale ink line round each: the inner drawing stays quiet so the silhouette reads
+const DRESS = { col: "#5a34c8", ink: "#efe8ff", rim: MAGENTA, rimW: 7, rimDir: [0.8, -0.6] };
+const dress = (P, draw) => inked(P, DRESS, (c) => (c === INK ? "#8a6cf0" : "#5a34c8"), draw, true);
 
 /** Head, collar, coat, both arms with writ and quill, in native sheet px: what a camera at zoom 1 sees is the bust. Options: those
     of head(), plus swing -1 (quill thrust to the sky) .. 0 (by the cheek) .. 1 (end of the stroke), fling 0 (writ at the chest) ..

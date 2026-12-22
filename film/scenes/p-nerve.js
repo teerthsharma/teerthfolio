@@ -2,7 +2,7 @@
 // four claims under the Tocsin, strikes three through with his own quill, laughs that the fourth stands, and unwinds into the pup.
 import * as V from "../cast/vell.js";
 import { BLUSH, COBALT, COAT, FUR, HAIR, INK, MAGENTA, RED, SILVER, inked, place, ring, scaled, sway } from "../cast/vell-kit.js";
-import { burst, clamp, hash, inCubic, outBack, outCubic, ramp, shake, smooth, twos } from "../fx.js";
+import { act, burst, clamp, hash, inCubic, outBack, outCubic, ramp, shake, smooth, twos } from "../fx.js";
 import { mix } from "../painter.js";
 
 export const dur = 19;
@@ -11,6 +11,9 @@ const HOME = 18.2;
 const RIM = "#5f8cff";
 const PUP = [640, 562]; // the pup in the plates
 const STRIKE = [[838, 450], [1010, 560], [1110, 430], 2.7]; // the arm out, nib forward
+const mix2 = (a, b, u) => [mix(a[0], b[0], u), mix(a[1], b[1], u)];
+// two quill-arm poses [shoulder, elbow, wrist, plume angle], part way from one to the other
+const between = (a, b, u) => [mix2(a[0], b[0], u), mix2(a[1], b[1], u), mix2(a[2], b[2], u), mix(a[3], b[3], u)];
 const HITS = [[2.3, 26], [8.34, 22], [9.62, 20], [10.96, 42, 0.3], [15.3, 30, 0.3]];
 
 // ---- painted air ---------------------------------------------------------------------------------------------------------------
@@ -28,6 +31,10 @@ void main() {
   col += vec3(.42, .6, 1.) * min(b, 2.2) * uK + vec3(.12, .2, .6) * uK * smoothstep(380., 0., min(abs(p.x - 236.), abs(p.x - 1056.)));
   o = vec4(col * (.88 + .24 * fbm(p * vec2(.3, .06))), 1);
 }`,
+  // the pup alone, cut back out of the plate at full value
+  NERVE_PUP: /* glsl */ `
+uniform sampler2D uTex;
+void main() { vec2 p = sheet(), uv = p / vec2(1280, 720); uv.y = 1. - uv.y; float a = uK * smoothstep(1., .72, length((p - uB.xy) / vec2(52., 44.))); o = vec4(texture(uTex, uv).rgb * a, a); }`,
   NERVE_RAIN: /* glsl */ `
 void main() {
   vec2 p = sheet(); float a = 0.;
@@ -66,7 +73,7 @@ void main() {
   vec2 p = sheet() - uB.xy; float d = length(p * vec2(1., 1.25)), a = atan(p.y, p.x); vec3 c = vec3(0);
   for (int i = 0; i < 3; i++) {
     float t = uB.z - float(i) * .09; if (t <= 0.) continue;
-    float R = 1400. * (1. - exp(-t * 2.2)), w = 6. + 46. * t, n = fbm(vec2(a * 6., float(i) + d * .01));
+    float R = 1400. * (1. - exp(-t * 2.2)), w = 6. + 46. * t, n = fbm(vec2(cos(a), sin(a)) * 6. + float(i) * 7. + d * .006);
     c += mix(vec3(.3, .55, 1.6), vec3(1.7, .15, .9), float(i) * .5) * smoothstep(w, 0., abs(d - R + 30. * (n - .5))) * exp(-t * 2.6);
   }
   o = vec4(c * uK, 0);
@@ -135,7 +142,7 @@ function court(P, t, { cx = 640, cy = 250, r = 320, ring2 = "#3450b8" } = {}) {
 }
 // the town below the tower, and the parapet he stands on
 function town(P) {
-  for (const [base, h0, col, rim, n, seed] of [[540, 70, "#1b1250", "#5a3cc0", 22, 3], [610, 90, "#110a36", "#a0308c", 16, 40], [720, 130, "#08051c", "#3450b8", 11, 77]]) {
+  for (const [base, h0, col, rim, n, seed] of [[540, 70, "#0d0c30", "#33308a", 22, 3], [610, 90, "#080822", "#4c2470", 16, 40], [720, 130, "#04040f", "#22307c", 11, 77]]) {
     for (let i = 0; i < n; i++) {
       const w = 1500 / n, x = -110 + i * w, h = h0 * (0.45 + hash(i + seed)), y = base - h;
       const spire = hash(i + seed + 5) > 0.8 ? 120 : w * 0.45;
@@ -164,7 +171,9 @@ function bench(P) {
   }
 }
 // Vell from behind his right shoulder: a round seal skull, cheek and muzzle past the hair, the queue falling from its bow
-function back(P, t, x, y, k) {
+// three: a back three-quarter, mostly hair, bow and cheek, with the front head's round muzzle lobe just past it; flash: the eye and
+// glass drawn heavy, so the two-tone impact frame keeps a face
+function back(P, t, x, y, k, three = false, flash = false) {
   const s = (i, m = 1) => sway(t, i, m), o = { ink: "#05030e", inkW: 4 };
   P.with(place(x, y, k, 0, 0), () => scaled(P, k, () => {
     const coat = [[-420, 760, 1], [-360, 350], [-270, 190], [-110, 120], [0, 140], [110, 120], [270, 190], [360, 350], [420, 760, 1]];
@@ -179,31 +188,46 @@ function back(P, t, x, y, k) {
       for (let i = 0; i < 7; i++) for (const [w, c] of [[[13, 10, 6], INK], [[8, 6, 2], i % 2 ? SILVER.base : SILVER.lit]]) P.line(M([[218 + i * 14, 236 + i * 5], [221 + i * 15 + s(i) * 0.4, 260 + i * 5], [223 + i * 15.5 + s(i) * 0.6, 288 + i * 4]]), w, c);
     }
     // skull, thick neck, cheek and muzzle in one outline
-    const skull = [[-60, 170], [-96, 90], [-146, 20], [-158, -68], [-122, -144], [-48, -184], [40, -182], [108, -144], [142, -90], [152, -46], [196, -34], [238, -12], [252, 26], [240, 66], [206, 88], [166, 90], [130, 112], [112, 170]];
+    const skull = [[-60, 170], [-96, 90], [-146, 20], [-158, -68], [-122, -144], [-48, -184], [40, -182], [108, -144], ...(three ? [[148, -84], [162, -30], [186, 0], [194, 34], [188, 66], [168, 82], [150, 114]] : [[142, -90], [152, -46], [196, -34], [238, -12], [252, 26], [240, 66], [206, 88], [166, 90], [130, 112]]), [112, 170]];
     P.fill(skull, { ...o, inkW: 5, col: FUR.light, col2: FUR.fur, grad: [130, -20, 20, 60], hard: 0.7, shade: FUR.dark, shadeW: 34, light: [0.8, -0.6], tex: 0.3 });
-    P.line([[120, -126], [146, -52], [200, -32], [236, -10]], [0, 7, 7, 0], MAGENTA, { clip: skull });
-    for (let i = 0; i < 16; i++) { const a = 30 + 90 * hash(i), b = 40 + 100 * hash(i + 30); P.line([[a, b], [a - 5, b + 9], [a - 12, b + 14]], [0, 2.2, 0], FUR.dark, { clip: skull }); }
-    // the muzzle pad, round and thick, that the whiskers grow from
-    const pad = ring(202, 40, 46, 36, 22);
-    P.fill(pad, { col: FUR.pale, shade: FUR.dark, shadeW: 14, light: [0.3, -0.95] });
-    P.line(pad.slice(0, 12), [0, 3, 4, 3.4, 2, 0], INK);
-    P.fill(ring(100, 36, 30, 18), { col: BLUSH, a1: 0.6, soft: 12, clip: skull });
-    for (let i = 0; i < 3; i++) P.line([[84 + i * 14, 28], [76 + i * 14, 46]], [0, 3, 0], "#b8305c", { clip: skull });
-    const lid = [[88, -36, 1], [112, -54], [142, -44, 1], [128, -22], [104, -22]];
-    P.fill(lid, { col: "#e0141c", col2: "#ff8a70", grad: [116, -50, 116, -22], ink: INK, inkW: 4 });
-    P.fill(ring(122, -36, 5, 11), { col: "#14020a", clip: lid, wob: 0 });
-    P.fill(ring(116, -42, 3.4), { col: [2, 2, 2.2], wob: 0 });
-    P.line([[82, -40], [110, -60], [148, -48]], [3, 13, 5], INK);
-    P.line([[76, -70], [112, -82], [146, -66]], [0, 11, 3], HAIR.dark);
-    P.fill([[214, -14], [240, -16], [256, 2], [246, 18], [224, 16], [210, 2]], { col: "#2a2632", ink: INK, inkW: 3 });
-    P.line([[222, -8], [236, -9]], [0, 4, 0], "#c8c4dc");
-    P.line([[236, 76], [204, 82], [172, 68]], [5, 6, 0], INK);
-    for (let i = 0; i < 6; i++) P.fill(ring(186 + (i % 3) * 17, 34 + Math.floor(i / 3) * 16, 3.2), { col: INK, wob: 0 });
-    for (let i = 0; i < 4; i++) P.line([[196 + (i % 2) * 12, 30 + i * 9], [252, 28 + i * 17], [292, 48 + i * 24 + s(i) * 0.4]], [3.4, 2.4, 0], "#f2e9ff");
-    for (const [w, c] of [[11, INK], [5, SILVER.lit]]) P.line([...ring(118, -36, 40, 44, 18), [158, -36]], [w, w], c);
-    for (let i = 0; i < 6; i++) P.fill(ring(152 + i * 2 + s(i) * 0.3, 6 + i * 20, 5), { col: SILVER.lit, ink: INK, inkW: 2 });
+    if (three) {
+      P.line([[122, -122], [156, -44], [186, 2], [190, 40]], [0, 7, 7, 0], MAGENTA, { clip: skull });
+      const pad = ring(192, 48, 30, 32, 20);
+      P.fill(pad, { col: FUR.pale, shade: FUR.dark, shadeW: 14, light: [0.3, -0.95] });
+      P.line(pad.slice(0, 10), [0, 3, 4, 3, 0], INK);
+      P.fill([[196, 14], [220, 18], [222, 32], [208, 34]], { col: "#2a2632", ink: INK, inkW: 3 });
+      P.fill(ring(132, 40, 32, 18), { col: BLUSH, a1: 0.6, soft: 12, clip: skull });
+      for (let i = 0; i < 3; i++) P.line([[116 + i * 14, 32], [108 + i * 14, 50]], [0, 3, 0], "#b8305c", { clip: skull });
+      for (let i = 0; i < 4; i++) P.fill(ring(190 + (i % 2) * 15, 46 + Math.floor(i / 2) * 15, 3.2), { col: INK, wob: 0 });
+      for (let i = 0; i < 4; i++) P.line([[196 + (i % 2) * 12, 42 + i * 9], [242, 44 + i * 16], [272, 66 + i * 22 + s(i) * 0.4]], [3.4, 2.4, 0], "#f2e9ff");
+      // the near lid, turned almost out of sight
+      P.fill([[136, -30, 1], [160, -36], [166, -14, 1], [144, -12]], { col: "#e0141c", ink: INK, inkW: 4 });
+      P.line([[126, -34], [152, -44], [172, -32]], [3, 12, 4], INK);
+    } else {
+      P.line([[120, -126], [146, -52], [200, -32], [236, -10]], [0, 7, 7, 0], MAGENTA, { clip: skull });
+      for (let i = 0; i < 16; i++) { const a = 30 + 90 * hash(i), b = 40 + 100 * hash(i + 30); P.line([[a, b], [a - 5, b + 9], [a - 12, b + 14]], [0, 2.2, 0], FUR.dark, { clip: skull }); }
+      // the muzzle pad, round and thick, that the whiskers grow from
+      const pad = ring(202, 40, 46, 36, 22);
+      P.fill(pad, { col: FUR.pale, shade: FUR.dark, shadeW: 14, light: [0.3, -0.95] });
+      P.line(pad.slice(0, 12), [0, 3, 4, 3.4, 2, 0], INK);
+      P.fill(ring(100, 36, 30, 18), { col: BLUSH, a1: 0.6, soft: 12, clip: skull });
+      for (let i = 0; i < 3; i++) P.line([[84 + i * 14, 28], [76 + i * 14, 46]], [0, 3, 0], "#b8305c", { clip: skull });
+      const lid = [[88, -36, 1], [112, -54], [142, -44, 1], [128, -22], [104, -22]];
+      P.fill(lid, { col: "#e0141c", col2: "#ff8a70", grad: [116, -50, 116, -22], ink: INK, inkW: 4 });
+      P.fill(ring(122, -36, 5, 11), { col: "#14020a", clip: lid, wob: 0 });
+      P.fill(ring(116, -42, 3.4), { col: [2, 2, 2.2], wob: 0 });
+      P.line([[82, -40], [110, -60], [148, -48]], [3, 13, 5], INK);
+      P.line([[76, -70], [112, -82], [146, -66]], [0, 11, 3], HAIR.dark);
+      P.fill([[214, -14], [240, -16], [256, 2], [246, 18], [224, 16], [210, 2]], { col: "#2a2632", ink: INK, inkW: 3 });
+      P.line([[222, -8], [236, -9]], [0, 4, 0], "#c8c4dc");
+      P.line([[236, 76], [204, 82], [172, 68]], [5, 6, 0], INK);
+      for (let i = 0; i < 6; i++) P.fill(ring(186 + (i % 3) * 17, 34 + Math.floor(i / 3) * 16, 3.2), { col: INK, wob: 0 });
+      for (let i = 0; i < 4; i++) P.line([[196 + (i % 2) * 12, 30 + i * 9], [252, 28 + i * 17], [292, 48 + i * 24 + s(i) * 0.4]], [3.4, 2.4, 0], "#f2e9ff");
+      for (const [w, c] of [[11, INK], [5, SILVER.lit]]) P.line([...ring(118, -36, 40, 44, 18), [158, -36]], [w, w], c);
+      for (let i = 0; i < 6; i++) P.fill(ring(152 + i * 2 + s(i) * 0.3, 6 + i * 20, 5), { col: SILVER.lit, ink: INK, inkW: 2 });
+    }
     // one smooth cap of hair, combed back to the nape
-    const cap = [[-84, 100], [-134, 84], [-178, 126, 1], [-156, 50], [-170, 18], [-212, 24, 1], [-176, -30], [-142, -144], [-66, -200], [34, -204], [110, -166], [150, -104, 1], [122, -108], [134, -62, 1], [94, -102], [58, -96], [44, -40], [58, 8, 1], [22, -10], [8, 54], [-18, 104]];
+    const cap = [[-84, 100], [-134, 84], [-178, 126, 1], [-156, 50], [-170, 18], [-212, 24, 1], [-176, -30], [-142, -144], [-66, -200], [34, -204], [110, -166], ...(three ? [[154, -102], [166, -46, 1], [134, -74], [128, -22], [112, 34, 1], [94, -4], [74, 66], [44, 52, 1], [22, 108]] : [[150, -104, 1], [122, -108], [134, -62, 1], [94, -102], [58, -96], [44, -40], [58, 8, 1], [22, -10], [8, 54]]), [-18, 104]];
     P.fill(cap, { ...o, inkW: 5, col: HAIR.lit, shade: HAIR.mid, shadeW: 34, light: [0.5, -0.85], rim: RIM, rimW: 10, rimDir: [-0.9, -0.4] });
     P.fill([[-220, -20], [-110, -30], [-90, 50], [-40, 80], [-10, 130], [-220, 130]], { col: HAIR.mid, clip: cap });
     for (const q of [[[96, -150], [-20, -168], [-108, -60], [-62, 88]], [[60, -124], [-30, -110], [-76, -10], [-52, 92]], [[46, -84], [-12, -50], [-30, 30], [-44, 92]], [[20, -190], [-94, -150], [-140, -40], [-86, 70]], [[10, -20], [-14, 40], [-34, 96]]]) P.line(q, [0, 5.5, 2], HAIR.dark, { clip: cap });
@@ -219,6 +243,12 @@ function back(P, t, x, y, k) {
     P.fill([[-44, 100], [14, 66 + s(11, 2)], [44, 84 + s(12, 3), 1], [24, 124], [-22, 116]], bow);
     P.fill([[-58, 112], [-96, 158 + s(13, 5)], [-100, 222 + s(14, 8), 1], [-74, 208 + s(15, 6)], [-60, 240 + s(16, 9), 1], [-40, 160], [-38, 116]], { ...bow, col: "#7e0a2c" });
     P.fill([[-64, 90, 1], [-34, 90], [-30, 116], [-48, 126], [-66, 114]], { ...bow, col: RED.lit });
+    if (three) { // the monocle seen edge on past the cheek, its beads falling to the collar
+      if (!flash) for (const [w, c] of [[11, INK], [5, SILVER.lit]]) P.line([...ring(154, -24, 25, 40, 18), [179, -24]], [w, w], c);
+      for (let i = 0; i < 6; i++) P.fill(ring(176 - i * 6 + s(i) * 0.3, 14 + i * 20, 5), { col: SILVER.lit, ink: INK, inkW: 2 });
+      // dark here prints white in the two-tone frame: an eye and its glass cut into the head's black shape
+      if (flash) { P.fill([[46, -56, 1], [132, -34], [118, -6, 1], [70, -14]], { col: INK, wob: 0 }); P.line([...ring(94, -28, 60, 58, 24), [154, -28]], [15, 15], INK, { wob: 0 }); }
+    }
   }));
 }
 // lines of his own handwriting wound round a point: k 0..1 how tight and tall the winding is, fly 0..1 flings it apart
@@ -269,13 +299,17 @@ const SHOTS = [
     const dark = smooth(0.8, 1.7, t), u = smooth(0.85, 2.2, t), cam = { x: mix(640, PUP[0], u), y: mix(360, PUP[1] - 45, u), zoom: mix(1, 2.6, u) };
     F.sky("PLATE", { t, tex: F.plate(t), a: "#3a1a8c", aa: 0.62 * dark, b: [PUP[0], PUP[1], 0, 0], ...cam });
     shaft(F, t, PUP[0], 250, smooth(1.5, 2.2, t), cam);
+    if (t < 1.85) F.sky("NERVE_PUP", { t, tex: F.plate(t), k: 1 - smooth(1.6, 1.85, t), b: [PUP[0], PUP[1], 0, 0], ...cam, blend: "over" });
     F.cels((P) => {
       pages(P, t, PUP[0], 520, 10, 150, (t - 1.2) * 0.8, 9, 150, 1, [[PUP[0], 520, 135]]);
-      P.fill(ring(PUP[0], 576, 92, 66), { col: "#1c0d44", col2: "#4a22a0", grad: [PUP[0], 540, PUP[0], 640], soft: 14, a1: smooth(1.5, 1.8, t) });
-      cocoon(P, t, PUP[0], 590 - 40 * smooth(1.6, 2.2, t), smooth(1.05, 2.15, t));
+      P.fill(ring(PUP[0], 576, 92, 66), { col: "#1c0d44", col2: "#4a22a0", grad: [PUP[0], 540, PUP[0], 640], soft: 14, a1: smooth(1.55, 1.85, t) });
+      cocoon(P, t, PUP[0], 590 - 40 * smooth(1.6, 2.2, t), smooth(1.05, 2.15, t), 0.75 * smooth(1.76, 2.3, t));
       // the judge stands in front of the winding and is dressed in stages: ink shape, coat, linen, head, monocle
-      const grow = smooth(1.8, 2.28, twos(t, 24));
-      if (t >= 1.8) V.full(P, { x: PUP[0] + 4, y: mix(600, 642, grow), h: mix(170, 232, grow), t, rim: RIM, stage: Math.floor((t - 1.8) / 0.095), aura: 0.5, swing: -grow, fling: grow, expr: "power", written: 4, struck: 0, glint: t > 2.19 ? 1 - (t - 2.19) * 9 : 0 });
+      const grow = smooth(1.55, 2.28, twos(t, 24));
+      const at = { x: PUP[0] + 4, y: mix(600, 642, grow), h: mix(170, 232, grow) };
+      // he rises from a squat, throws the arm up and stands to his height
+      if (t >= 1.55) P.with(act(t, { x: at.x, foot: at.y, top: at.y - at.h, snap: 4, coil: 0.05, keys: [[1.55, 0, 0.16, 0], [1.75, -0.05, -0.04, 0], [2.12, 0.05, 0.05, 0]] }), () =>
+        V.full(P, { ...at, t, rim: RIM, stage: Math.floor((t - 1.55) / 0.13), aura: 0.5, swing: -grow, fling: grow, expr: "power", written: 4, struck: 0, glint: t > 2.19 ? 1 - (t - 2.19) * 9 : 0 }));
     }, cam);
     rain(F, t, cam, smooth(0.9, 1.7, t));
     motes(F, t, smooth(1.3, 2.3, t));
@@ -295,7 +329,9 @@ const SHOTS = [
       P.with(low(0.0004), () => {
         P.fill([[-90, 606, 1], [640, 586], [1370, 606, 1], [1370, 830, 1], [-90, 830, 1]], { col: "#0c0826", rim: "#8a5cff", rimW: 7, rimDir: [0, -1], ink: "#02010a", inkW: 4, tex: 0.6 });
         P.fill(ring(624, 606, 230, 34), { col: "#04020c", a1: 0.8, soft: 16 });
-        V.full(P, { x: 624, y: 608, h: 500 * mix(0.82, 1, up), t: d, rim: RIM, aura: 0.55, swing: mix(0.3, -1, up), fling: up, wind: 2.4, written: 4, struck: 0 });
+        const h = 500 * mix(0.82, 1, up);
+        P.with(act(t, { x: 624, foot: 608, top: 608 - h, snap: 4, keys: [[2.3, 0, 0.11, 0], [2.4, -0.07, -0.035, -0.02], [2.72, 0.05, 0.03, 0.02]] }), () =>
+          V.full(P, { x: 624, y: 608, h, t: d, rim: RIM, aura: 0.55, swing: mix(0.3, -1, up), fling: up, wind: 2.4, written: 4, struck: 0 }));
       });
       pages(P, t, 640, 380, 22, 620, a * 1.5, 5, 250);
     }, cam);
@@ -308,7 +344,9 @@ const SHOTS = [
     const d = twos(t), a = t - 3, open = 0.06 + 0.94 * outBack(ramp(3.3, 3.5, d));
     const cam = { x: 652 - 10 * a, y: 205, zoom: 4.0 + 0.28 * a, roll: -0.09 };
     sky(F, t, { ...cam, zoom: 1.5 }, 0.9);
-    F.cels((P) => V.head(P, { t: d, rim: RIM, expr: "power", open, brow: mix(2, -5, ramp(3.3, 3.6, d)), glow: 1.1 + 1.8 * ramp(3.3, 3.5, t), glint: Math.max(0, 1 - Math.abs(t - 3.92) * 6), wind: 1.2 }), cam);
+    // the chin comes up with the lids, then he bends to the glass
+    F.cels((P) => P.with(act(t, { x: 640, foot: 520, top: 40, keys: [[3.0, 0, 0.03, 0], [3.42, -0.04, -0.015, 0], [3.85, 0.035, 0.008, 0]] }), () =>
+      V.head(P, { t: d, rim: RIM, expr: "power", open, brow: mix(2, -5, ramp(3.3, 3.6, d)), yaw: mix(-0.14, 0.07, smooth(3.35, 3.9, d)), pitch: mix(0.14, 0.02, outBack(ramp(3.3, 3.6, d))), look: [mix(-5, 3, smooth(3.6, 3.95, d)), 0], grin: mix(0.1, 0.55, smooth(3.6, 4.0, d)), glow: 1.1 + 1.8 * ramp(3.3, 3.5, t), glint: Math.max(0, 1 - Math.abs(t - 3.92) * 6), wind: 1.2 })), cam);
     rain(F, t, { ...cam, zoom: 1.6 }, 0.8);
     return { bloom: 1.15, bars: 0.13, fade: 1 - smooth(3.0, 3.2, t) };
   }],
@@ -321,7 +359,10 @@ const SHOTS = [
     F.cels((P) => P.with(low(0.00025), () => V.tocsin(P, { x: 955, y: mix(640, 300, rise), k: 1.08, t, glow: 0.3 + 1.2 * smooth(4.9, 5.3, t), swing: 0 })), cam);
     F.sky("MIST", { t, a: "#2a1470", aa: 0.75, b: [0, 0, 440, 1], ...cam, blend: "over" });
     F.cels((P) => P.with(low(0.0003), () => {
-      P.with((x, y) => [x - 250, y], () => V.figure(P, { t: twos(t), rim: RIM, expr: "calm", yaw: mix(0.22, 0.08, smooth(4.5, 5.3, twos(t))), pitch: 0.12, quillGlow: 0.6, written: 4, struck: 0, grin: smooth(5.3, 5.6, twos(t)) * 0.6, pose: [[838, 450], [1000, 630], [900, 500], -1.5] }));
+      // he drops into the seat, lifts the quill and leans out over the bench to judge
+      const d = twos(t), raise = outBack(ramp(5.12, 5.4, d));
+      P.with((x, y) => [x - 250, y], () => P.with(act(t, { x: 640, foot: 800, top: 105, keys: [[4.15, 0, 0.09, 0], [4.45, -0.04, -0.012, 0], [5.2, 0.085, 0.035, 0], [5.7, 0.05, 0.012, 0]] }), () =>
+        V.figure(P, { t: d, rim: RIM, expr: d < 5.25 ? "calm" : "power", yaw: mix(0.26, 0.04, smooth(4.5, 5.3, d)), pitch: mix(0.2, 0.06, smooth(4.6, 5.3, d)), open: d < 4.7 ? 0.35 : undefined, quillGlow: 0.6, written: 4, struck: 0, grin: smooth(5.3, 5.6, d) * 0.6, pose: between([[838, 450], [990, 650], [880, 560], -1.3], [[838, 450], [1050, 540], [985, 390], -1.12], raise) })));
       bench(P);
     }), cam);
     rain(F, t, cam, 0.5);
@@ -341,55 +382,72 @@ const SHOTS = [
       });
     }, far);
     F.sky("MIST", { t, a: "#1a0c50", aa: 0.6, b: [0, 0, 470, 1], ...far, blend: "over" });
-    F.cels((P) => back(P, d, 318, 334, 1.02), near);
+    // his head follows each writ as it drops, then settles to read them
+    F.cels((P) => P.with(act(t, { x: 318, foot: 900, top: 130, snap: 3, keys: [[5.95, -0.035, 0.02, 0], [6.15, -0.01, -0.008, 0], [6.45, 0.015, 0.015, 0], [6.75, 0.04, -0.008, 0], [7.05, 0.065, 0.012, 0], [7.45, 0.02, 0.04, 0]] }), () => back(P, d, 318, 334, 1.02)), near);
     rain(F, t, near, 0.45);
     motes(F, t, 0.8);
     return { bloom: 0.85, bars: 0.08 };
   }],
-  // the first toll: his own hand, raised, and the stroke through claim I
+  // the first toll: over his shoulder, the arm cocked high, and the stroke that cuts claim I in two
   [7.75, (F, t) => {
-    const hit = 8.34, d = twos(t, 24), age = t - hit, wind = smooth(7.8, 8.12, d), cut = ramp(hit - 0.17, hit, d);
+    const hit = 8.34, d = twos(t, 24), age = t - hit, wind = outBack(ramp(7.75, 8.0, d)), cut = ramp(hit - 0.17, hit, d), thru = outBack(ramp(hit + 0.08, hit + 0.34, d));
     const cam = { x: 640, y: 360, zoom: mix(1.0, 1.08, ramp(7.75, 9.1, t)) + 0.1 * Math.exp(-Math.max(0, age) * 9) * (age > 0), roll: 0.05 };
     const swing = 0.55 * Math.sin((t - hit) * 7) * Math.exp(-Math.max(0, t - hit) * 2) * (t > hit ? 1 : 0.2);
     sky(F, t, cam, 0.7);
     F.cels((P) => court(P, t, { cx: 360, cy: 240, r: 330 }), { ...cam, zoom: 1.15 });
-    F.cels((P) => V.tocsin(P, { x: 300, y: 455, k: 0.6, t, glow: age > 0 ? 2 : 0.8, swing }), cam);
-    shock(F, 300, 420, age, cam);
+    F.cels((P) => V.tocsin(P, { x: 715, y: 330, k: 0.42, t, glow: age > 0 ? 2 : 0.8, swing }), cam);
+    shock(F, 715, 300, age, cam);
     F.cels((P) => {
-      hung(P, t, 862, 362 + 26 * Math.exp(-Math.max(0, age) * 8) * (age > 0), 1.12, 1, { struck: ramp(hit, hit + 0.14, t), lean: age > 0 ? 0.09 * outBack(ramp(hit, hit + 0.3, d)) : 0 });
-      const arc = (a, b, c, u) => [mix(mix(a[0], b[0], u), mix(b[0], c[0], u), u), mix(mix(a[1], b[1], u), mix(b[1], c[1], u), u)];
+      hung(P, t, 1000, 325 + 26 * Math.exp(-Math.max(0, age) * 8) * (age > 0), 1.12, 1, { struck: ramp(hit, hit + 0.1, t), torn: age >= 0 ? age : undefined, lean: age > 0 ? 0.09 * outBack(ramp(hit, hit + 0.3, d)) : 0 });
+      const arc = (a, b, c, u) => mix2(mix2(a, b, u), mix2(b, c, u), u);
       // the hold is not dead: the wrist keeps creeping up and back until it breaks
-      const creep = smooth(8.0, hit - 0.17, d);
-      const wrist = (u) => (u > 0 ? arc([296, 320], [720, 40], [1010, 480], u) : [mix(470, 320, wind) - 24 * creep, mix(500, 342, wind) - 22 * creep]);
-      const elbow = (u) => (u > 0 ? arc([108, 528], [520, 620], [720, 750], u) : [mix(250, 130, wind) - 22 * creep, mix(720, 550, wind) - 22 * creep]);
-      // his hand is the subject: grown about the wrist, so the sleeve leaves the frame thick
-      const g = 1.55, W = wrist(cut), E = elbow(cut);
-      const nib = (u) => { const w = wrist(u), e = elbow(u), L = Math.hypot(w[0] - e[0], w[1] - e[1]); return [w[0] + ((w[0] - e[0]) / L) * 80, w[1] + ((w[1] - e[1]) / L) * 80]; };
-      // the smear: the hand's own arc from the raised pose, thin at the tail, shorter every frame
-      const from = Math.max(0, cut - mix(0.95, 0.25, ramp(hit - 0.15, hit + 0.04, d)));
-      if (cut > 0 && age < 0.05) for (const [wd, col, a1] of [[96, MAGENTA, 0.7], [40, "#f7eefc", 0.95]]) P.line(Array.from({ length: 17 }, (_, i) => nib(mix(from, cut, i / 16))), [0, wd * 0.18, wd * 0.5, wd], col, { a1, wob: 2 });
+      const creep = smooth(7.95, hit - 0.17, d), cocked = [545 - 30 * creep, 345 - 25 * creep];
+      const wrist = (u) => (u > 0 ? arc(cocked, [680, 130], [800, 430], u) : mix2([590, 500], cocked, wind));
+      const elbow = (u) => (u > 0 ? arc([600, 535], [690, 470], [665, 560], u) : mix2([580, 660], [600 - 12 * creep, 535 - 8 * creep], wind));
+      // then the arm draws back up while he watches the two halves fall
+      const draw = smooth(hit + 0.34, 9.1, d), W = mix2(mix2(wrist(cut), [790, 505], thru), [760, 485], draw), E = mix2(mix2(elbow(cut), [645, 605], thru), [620, 600], draw), S = [mix(425, 455, cut) + 20 * thru, mix(670, 690, cut)];
+      const ang = mix(mix(mix(3.9, 4.3, wind) + 0.1 * creep, 2.9, cut), 2.8, thru) + 0.06 * draw, g = 1.36;
+      const grown = (p) => [W[0] + (p[0] - W[0]) / g, W[1] + (p[1] - W[1]) / g];
+      // the back of him the arm grows from: it coils away, then drives after the hand
+      P.with(act(t, { x: 90, foot: 900, top: 220, snap: 4, coil: 0.05, keys: [[7.75, 0, 0, 0], [7.9, -0.05, 0.03, 0], [hit - 0.16, 0.05, 0.02, 0], [hit + 0.2, 0.025, 0.05, 0], [hit + 0.42, -0.03, 0.005, 0]] }), () => back(P, d, 190, 432, 0.86, true, age >= 0 && age < 0.08));
+      // the smear: the plume stretched along the hand's own overhand arc, joined to the hand
+      const from = Math.max(0, cut - mix(0.95, 0.4, ramp(hit - 0.08, hit + 0.04, d)));
+      const trail = cut > 0.3 && age < 0.05 ? Array.from({ length: 15 }, (_, i) => { const u = mix(from, cut, i / 14); return [grown(elbow(u)), grown(wrist(u))]; }) : undefined;
       const shrink = ramp(0.08, 0.3, age);
-      V.inkSlash(P, age, mix(905, 862, shrink), 362, 0.14, mix(400, 180, shrink), mix(6, 2, shrink));
-      P.with((x, y) => [W[0] + (x - W[0]) * g, W[1] + (y - W[1]) * g, g], () => scaled(P, g, () => V.strokeArm(P, [mix(20, 250, cut), 940], E, W, mix(mix(-1.25, -0.36, wind) - 0.06 * creep, -0.2, cut), { t: d, rim: RIM, quillGlow: 1 })));
-      burst(P, age, 862, 370, 24, 520, "#f3e7cf", 11);
-      pages(P, t, 862, 370, 7, 320, age * 1.6, 40, 260, 1, [[862, 370, 250], [300, 430, 190]]);
+      V.inkSlash(P, age, mix(1010, 972, shrink), 355, -0.64, mix(560, 260, shrink), mix(8, 2, shrink));
+      P.with((x, y) => [W[0] + (x - W[0]) * g, W[1] + (y - W[1]) * g, g], () => scaled(P, g, () => V.strokeArm(P, grown(S), grown(E), W, ang, { t: d, rim: RIM, quillGlow: 1, quillK: 0.72, quillEdge: true, trail })));
+      burst(P, age, 990, 360, 24, 520, "#f3e7cf", 11);
+      pages(P, t, 990, 360, 7, 320, age * 1.6, 40, 260, 1, [[990, 360, 250], [600, 400, 190], [190, 470, 230]]);
     }, cam);
     rain(F, t, cam, 0.5);
-    return { bloom: 1.0, neg: age >= 0 && age < 0.08 ? 1 : 0, bars: 0.08, zoomBlur: 0.09 * Math.exp(-Math.max(0, age - 0.08) * 10) * (age > 0.08), zoomAt: [0.67, 0.5] };
+    return { bloom: 1.0, neg: age >= 0 && age < 0.08 ? 1 : 0, bars: 0.08, zoomBlur: 0.09 * Math.exp(-Math.max(0, age - 0.08) * 10) * (age > 0.08), zoomAt: [0.76, 0.45] };
   }],
-  // the second toll: a dutch frame, the whole body behind the stroke
+  // the second toll: a dutch frame, the whole body behind the stroke: cocked, whipped through, carried down
   [9.15, (F, t) => {
-    const hit = 9.62, d = twos(t), age = t - hit, back0 = smooth(9.15, 9.4, d), go = outBack(ramp(hit - 0.1, hit + 0.1, twos(t, 24)));
+    const hit = 9.62, d = twos(t), d2 = twos(t, 24), age = t - hit, go = ramp(hit - 0.125, hit, d2), thru = outCubic(ramp(hit, hit + 0.42, d2));
+    const gather = outBack(ramp(9.15, 9.36, d2)), creep = ramp(9.36, hit - 0.125, d2);
     const cam = { x: 700 + 20 * (t - 9.15), y: 350, zoom: 1.1 + 0.1 * outCubic(age * 3) * (age > 0), roll: -0.19 };
     sky(F, t, { ...cam, roll: 0 }, 1.0);
     F.cels((P) => court(P, t, { cx: 940, cy: 280, r: 280, ring2: "#b0308c" }), { ...cam, zoom: 1.02 });
     shaft(F, t, 940, 270, 0.7, cam);
-    F.cels((P) => hung(P, t, 985, 342, 0.84, 2, { struck: ramp(hit, hit + 0.14, t), lean: age > 0 ? -0.1 * outBack(ramp(hit, hit + 0.3, d)) : 0 }), cam);
-    const sh = -190, e = (a, b) => [mix(a[0], b[0], go), mix(a[1], b[1], go)];
-    F.cels((P) => P.with((x, y) => [x + sh, y], () => V.figure(P, { t: d, rim: RIM, expr: "power", yaw: mix(-0.14, 0.3, go), roll: mix(-0.06, 0.08, go), dx: mix(-30, 16, go), swing: go > 0 ? mix(-back0, 1, go) : -back0, fling: mix(0.2, 0.9, go), struck: age > 0 ? 2 : 1, quillGlow: 1, wind: 2,
-      pose: [[838, 450], e([1040, 620], [1060, 615]), e([966, 578], [936, 515]), mix(2.95, 2.66, go)] })), cam);
-    // nib of that pose, in sheet px; the slash runs from it through the writ
-    F.cels((P) => { V.inkSlash(P, age, 985, 340, -0.5, 420, 13, COBALT); burst(P, age, 985, 342, 18, 420, "#f3e7cf", 23); }, cam);
+    F.cels((P) => hung(P, t, 985, 342, 0.84, 2, { struck: ramp(hit, hit + 0.1, t), torn: age >= 0 ? age : undefined, lean: age > 0 ? -0.1 * outBack(ramp(hit, hit + 0.3, d)) : 0 }), cam);
+    const sh = -190, S = [838, 450];
+    const COCK = [S, [1035 + 12 * creep, 400 - 14 * creep], [900 - 30 * creep, 220 - 20 * creep], -2.25 - 0.14 * creep], CONTACT = [S, [1070, 545], [1125, 385], -3.65], THROUGH = [S, [1045, 600], [1150, 545], -3.3];
+    const stroke = (g) => {
+      const whip = Math.sin(Math.PI * g) * (1 - thru), q = between(between(between([S, [1006, 630], [930, 492], -1.3], COCK, gather), CONTACT, g), THROUGH, thru);
+      q[2] = [q[2][0] + 50 * whip, q[2][1] - 60 * whip]; q[1] = [q[1][0] + 25 * whip, q[1][1] - 30 * whip];
+      return q;
+    };
+    const pose = stroke(go), from = Math.max(0, go - mix(1, 0.3, ramp(hit - 0.08, hit + 0.08, d2)));
+    // the hand's own way here, drawn for the frames it is too fast to see
+    const trail = go > 0 && age < 0.1 ? Array.from({ length: 15 }, (_, i) => stroke(mix(from, go, i / 14)).slice(1, 3)) : undefined;
+    // the slash runs from the nib through the writ, behind the arm that made it
+    F.cels((P) => { V.inkSlash(P, age, 985, 340, -0.64, 620, 13, COBALT); burst(P, age, 985, 342, 18, 420, "#f3e7cf", 23); }, cam);
+    F.cels((P) => P.with((x, y) => [x + sh, y], () => {
+      P.with(act(t, { x: 640, foot: 800, top: 105, snap: 4, coil: 0.04, keys: [[9.15, -0.03, 0.01, 0], [9.24, -0.12, 0.045, -0.03], [hit - 0.1, 0.14, 0.015, 0.03], [hit + 0.22, 0.09, 0.075, 0.02], [10.05, 0.02, 0.02, 0]] }), () =>
+        V.figure(P, { t: d, rim: RIM, expr: "power", brow: -7, open: 0.55, grin: age >= 0 && age < 0.34 ? 0.45 : 0.2, handRim: true,
+          yaw: mix(mix(-0.24, 0.32, go), 0.12, thru), roll: mix(mix(-0.1, 0.09, go), 0.03, thru), dx: mix(mix(-34, 22, go), 4, thru), swing: mix(-gather, 1, go), fling: mix(0.25, 0.95, go), struck: age > 0 ? 2 : 1, quillGlow: 1, wind: 2, pose, trail, quillEdge: true, nibStar: d >= 9.41 && d < 9.57 }));
+    }), cam);
     shock(F, 985, 342, age, cam, 0.8);
     if (age > 0 && age < 0.45) F.sky("SPEED", { t, a: "#cfe0ff", aa: 0.55 * (1 - age / 0.45), b: [985, 320, 0.45, 0], blend: "over" });
     rain(F, t, { ...cam, roll: 0 }, 0.8);
@@ -420,31 +478,47 @@ const SHOTS = [
       });
       return { bloom: 0, grain: 0.06 };
     }
-    const swing = age > 0 ? 0.85 * Math.sin(age * 6.5) * Math.exp(-age * 1.6) : -0.7 * smooth(10.4, 10.9, t);
+    // the stroke goes on past the writ and through the bell: it splits, the chains part, the struck claims are blown off
+    const split = outCubic(ramp(hit + 0.2, hit + 0.85, d)) * 0.62 + 0.08 * ramp(hit + 0.15, hit + 0.2, d), blown = inCubic(ramp(hit + 0.18, hit + 1.1, d));
+    const swing = age > 0 ? 0.5 * Math.sin(age * 6.5) * Math.exp(-age * 1.6) : -0.7 * smooth(10.4, 10.9, t);
     sky(F, t, { ...cam, zoom: cam.zoom * 0.95 }, 1.2);
-    F.cels((P) => V.tocsin(P, { x: 640, y: 250, k: 0.78, t, glow: age > 0 ? 2 : 1, swing }), cam);
-    shock(F, 640, 270, age, cam);
+    // the one stroke: from the nib up through III and over his head, broken where it passes behind the bell. Thin at the tail,
+    // thick at the leading edge; three drawings, the tail eaten as it goes
+    const at = { x: 610, y: 668, h: 396 }, S = [838, 450], d2 = twos(t, 24);
+    const COCK = [S, [1085, 385], [1110, 180], -1.15], THROUGH = [S, [1010, 640], [1180, 700], -2.65], PROUD = [S, [1030, 560], [1120, 420], -1.0];
+    const thru = outBack(ramp(hit + 0.36, hit + 0.56, d2)), rise = outBack(ramp(hit + 0.7, hit + 0.92, d2)), up = outBack(ramp(10.35, 10.62, d2)), creep = ramp(10.62, hit, d2);
+    const pose = age < 0 ? between([S, [1006, 630], [930, 492], -1.3], [COCK[0], COCK[1], [COCK[2][0] - 34 * creep, COCK[2][1] - 24 * creep], COCK[3]], up) : between(between(STRIKE, THROUGH, thru), PROUD, rise);
+    const lunge = act(t, { x: at.x, foot: at.y, top: at.y - at.h, snap: 4, coil: 0.04, keys: [[10.35, 0, 0, 0], [10.46, -0.11, 0.07, -0.03], [hit, 0.15, 0.025, 0.04], [hit + 0.25, 0.1, 0.095, 0.02], [hit + 0.75, -0.055, -0.012, -0.01]] });
+    F.cels((P) => V.tocsin(P, { x: 640, y: 222, k: 0.78, t, glow: age > 0 ? 2 : 1, swing, split: age > 0.15 ? split : 0 }), cam);
+    shock(F, 640, 240, age, cam);
     F.cels((P) => town(P), cam);
-    F.sky("MIST", { t, a: "#3a1a8c", aa: 0.55, b: [0, 0, 520, 1.3], ...cam, blend: "over" });
+    F.sky("MIST", { t, a: "#3a1a8c", aa: 0.4, b: [0, 0, 520, 1.3], ...cam, blend: "over" });
     F.cels((P) => {
-      hung(P, t, 150, 250, 0.4, 1, { struck: 1, lean: 0.28 });
-      hung(P, t, 368, 200, 0.44, 2, { struck: 1, lean: -0.2 });
-      hung(P, t, 912, 200, 0.44, 3, { struck: ramp(hit, hit + 0.16, t), lean: age > 0 ? 0.24 * outBack(ramp(hit + 0.05, hit + 0.45, d)) : 0 });
+      // a pale light behind him, so the small navy figure reads against the dark town
+      for (const [r, a1] of [[215, 0.16], [165, 0.2], [115, 0.24]]) P.fill(ring(614, 496, r, r, 32), { col: [0.75, 0.82, 1.7], add: 1, soft: 34, a1, wob: 0 });
+      hung(P, t, 150 - 240 * blown, 250 - 120 * blown, 0.4, 1, { struck: 1, torn: 0.3 + 0.4 * blown, lean: 0.28 - 2.2 * blown, chain: blown <= 0 });
+      hung(P, t, 368 - 230 * blown, 200 - 250 * blown, 0.44, 2, { struck: 1, torn: 0.25 + 0.4 * blown, lean: -0.2 - 1.8 * blown, chain: blown <= 0 });
+      hung(P, t, 912 + 150 * blown, 200 - 40 * blown, 0.44, 3, { struck: ramp(hit, hit + 0.1, t), torn: age >= 0.125 ? age - 0.125 : undefined, lean: age > 0 ? 0.24 * outBack(ramp(hit + 0.05, hit + 0.45, d)) + 1.3 * blown : 0, chain: blown <= 0 });
       parapet(P);
-      const at = { x: 610, y: 656, h: 300 };
-      V.full(P, { ...at, t: d, rim: RIM, aura: 1, swing: -1, struck: age > 0 ? 3 : 2, ...(age > 0 && { pose: STRIKE }) });
-      if (age > 0) { V.inkSlash(P, (age - 0.12) * 2.4, 912, 200, -0.72, 300, 10); burst(P, age, 912, 200, 34, 640, "#f3e7cf", 31); pages(P, t, 912, 220, 9, 420, (age - 0.1) * 1.4, 60, 150, 1, [[912, 200, 150], [1130, 250, 160]]); }
-      if (age >= 0.19 && age < 0.32) {
-        const a = V.onFull(1240, 338, at), tie = [a, [mix(a[0], 912, 0.5), mix(a[1], 200, 0.5) - 34], [912, 200]];
-        P.line(tie, [8, 34, 16], [2.2, 0.25, 1.3], { add: 1, soft: 14, a1: 0.6, wob: 0 });
-        P.line(tie, [3, 11, 6], "#ffffff", { wob: 1 });
+      if (age >= 0.125 && age < 0.375) {
+        const n = Math.floor((age - 0.125) * 12 + 1e-6), way = [lunge(...V.onFull(1240, 338, at)), [905, 330], [945, 195], [875, 65], [660, 70], [450, 110], [320, 215], [250, 350]].slice(n);
+        const wide = way.map((_, i) => (i === way.length - 1 ? 0 : 96 * (i / (way.length - 2)) ** 1.6 * (1 - 0.2 * n)));
+        const behind = [[505, -140, 1], [775, -140, 1], [812, 40, 1], [868, 240, 1], [640, 290, 1], [412, 240, 1], [468, 40, 1]]; // the bell
+        P.line(way, wide, MAGENTA, { wob: 1.5, cut: behind });
+        P.line(way, wide.map((w) => w * 0.5), "#ffffff", { wob: 1, cut: behind });
+      }
+      P.with(lunge, () =>
+        V.full(P, { ...at, t: d, rim: RIM, aura: 1, swing: -1, struck: age > 0 ? 3 : 2, expr: "power", grin: age > 0.12 && age < 0.55 ? 0.5 : 0.25, yaw: age < 0 ? -0.16 : mix(0.2, -0.05, rise), wind: 2.4, pose }));
+      if (age > 0) {
+        burst(P, age - 0.2, 640, 130, 46, 760, "#b0785a", 31); burst(P, age - 0.22, 640, 200, 26, 520, [2.4, 0.8, 1.6], 47);
+        pages(P, t, 912, 220, 9, 420, (age - 0.1) * 1.4, 60, 150, 1, [[912, 200, 150], [1130, 250, 160]]);
       }
       // the one that stands is drawn over everything the third strike throws
       hung(P, t, 1130, 250, 0.4, 4, { stands: ramp(hit + 0.3, hit + 0.8, t) });
     }, cam);
     rain(F, t, cam, 1);
     motes(F, t, 1.2);
-    return { bloom: 1.1, flash: age >= 0.125 && age < 0.2 ? 0.85 : 0, flashC: [1, 0.85, 0.97] };
+    return { bloom: 1.1, flash: age >= 0.125 && age < 0.2 ? 0.25 : 0, flashC: [1, 0.85, 0.97] };
   }],
   // stillness. The fourth claim, lit, and him looking at it from the side
   [12.05, (F, t) => {
@@ -455,7 +529,7 @@ const SHOTS = [
     F.sky("MIST", { t: slow, a: "#10083a", aa: 0.9, b: [0, 0, 300, 1], ...cam, blend: "over" });
     shaft(F, slow, 370, 40, 1.1, cam);
     F.cels((P) => hung(P, slow, 250, 372, 0.95, 4, { stands: smooth(12.05, 12.7, t) }), cam);
-    F.cels((P) => V.figure(P, { arms: false, fall: 1, t: twos(t), rim: "#cfe0ff", rim2: MAGENTA, expr: "calm", yaw: -0.3, pitch: mix(0.14, 0.02, smooth(12.6, 13.2, twos(t))), look: [-6, 1], grin: smooth(13.0, 13.4, twos(t)), open: 0.66 + 0.34 * smooth(12.9, 13.2, twos(t)), glint: Math.max(0, 1 - Math.abs(t - 13.15) * 5), wind: 0.3 }), face);
+    F.cels((P) => P.with(act(t, { x: 640, foot: 800, top: 105, breath: 1.8, keys: [[12.05, 0.012, 0.025, 0], [12.55, -0.028, -0.008, 0], [13.05, 0.04, 0.004, 0]] }), () => V.figure(P, { arms: false, fall: 1, t: twos(t), rim: "#cfe0ff", rim2: MAGENTA, expr: "calm", yaw: -0.3, pitch: mix(0.14, 0.02, smooth(12.6, 13.2, twos(t))), look: [-6, 1], grin: smooth(13.0, 13.4, twos(t)), open: 0.66 + 0.34 * smooth(12.9, 13.2, twos(t)), glint: Math.max(0, 1 - Math.abs(t - 13.15) * 5), wind: 0.3 })), face);
     motes(F, slow, 0.7);
     rain(F, slow, cam, 0.35);
     return { bloom: 1.0, bars: 0.12, vig: 0.7 };
@@ -479,7 +553,8 @@ const SHOTS = [
     const star = t >= 14.42 && t < 14.545 ? 1 - Math.abs(t - 14.48) * 8 : 0;
     // shoulders lift and the chest fills with each bark
     const heave = (x, y) => { const low = clamp(1 - Math.abs(y - 460) / 300), side = clamp(1 - Math.abs(Math.abs(x - 640) - 190) / 230); return [640 + (x - 640) * (1 + 0.0016 * shrug * low), y - shrug * low * Math.max(side, 0.45 * clamp(1 - Math.abs(x - 640) / 190))]; };
-    F.cels((P) => P.with(heave, () => V.figure(P, { t: d, rim: RIM, expr: "shout", laugh: { jaw, star, swing }, roll: -0.3 * up + 0.025 * (beat % 2 ? 1 : -1), dy, swing: mix(0.2, -0.65, up), fling: mix(0.3, 0.9, up), struck: 3, quillGlow: 1, wind: 2.4 })), cam);
+    F.cels((P) => P.with(heave, () => P.with(act(t, { x: 640, foot: 900, top: 40, snap: 3.5, keys: [[13.45, 0.05, 0.07, 0], [13.56, -0.085, -0.025, 0], [14.05, -0.035, 0.035, 0], [14.35, -0.105, -0.015, 0], [14.8, -0.06, 0.02, 0]] }), () =>
+      V.figure(P, { t: d, rim: RIM, expr: "shout", laugh: { jaw, star, swing }, roll: -0.3 * up + 0.025 * (beat % 2 ? 1 : -1), dy, swing: mix(0.2, -0.65, up), fling: mix(0.3, 0.9, up), struck: 3, quillGlow: 1, wind: 2.4 }))), cam);
     F.sky("SPEED", { t, a: "#ff8ae0", aa: 0.4, b: [640, 330, 0.62, 0], blend: "over" });
     rain(F, t, { ...cam, roll: 0 }, 0.9);
     motes(F, t, 1.3);
@@ -491,21 +566,21 @@ const SHOTS = [
     const lift = outBack(ramp(15.9, 16.08, d));
     const white = inCubic(ramp(16.48, 16.6, t));
     sky(F, t, { ...cam, roll: 0 }, 1.5);
-    F.cels((P) => P.with(low(0.00035), () => V.tocsin(P, { x: 760, y: 270, k: 0.98, t, glow: 2, swing: 0.9 * Math.sin(a * 6) * Math.exp(-a) })), cam);
-    shaft(F, t, 760, 120, 1.0, cam);
-    shock(F, 760, 280, a, cam, 1.3);
+    F.cels((P) => P.with(low(0.00035), () => V.tocsin(P, { x: 900, y: 430, k: 0.84, t, glow: 2, eyes: d < 15.66 ? 1.4 : d < 15.83 ? 0 : d < 16 ? 1.2 : d < 16.08 ? 0 : d < 16.2 ? 0.55 : 0, split: 0.66 + 0.05 * Math.sin(a * 6) * Math.exp(-a * 1.5), swing: 0.5 * Math.sin(a * 6) * Math.exp(-a) })), cam);
+    shaft(F, t, 900, 250, 1.0, cam);
+    shock(F, 900, 430, a, cam, 1.3);
     F.cels((P) => {
-      hung(P, t, 1130, 215, 0.5, 4, { stands: 1 });
+      hung(P, t, 1150, 190, 0.46, 4, { stands: 1 });
       P.with(low(0.0006), () => {
         P.fill([[-80, 668, 1], [240, 690], [470, 708], [700, 690], [1360, 656, 1], [1360, 820, 1], [-80, 820, 1]], { col: "#0c0826", rim: "#8a5cff", rimW: 7, rimDir: [0, -1], ink: "#02010a", inkW: 4, tex: 0.6 });
         const b = d - 15.25, sweep = outCubic(ramp(0, 0.42, b)), turned = (x, y) => [440 + (x - 440) * mix(1, 0.86, sweep) + (712 - y) * 0.1 * sweep, 712 + (y - 712) * (1 + 0.018 * Math.sin(b * 9))];
         const way = (from, to) => [mix(from[0], to[0], sweep) + 14 * Math.sin(b * 6) * sweep, mix(from[1], to[1], sweep) + 18 * Math.sin(b * 7) * sweep];
-        P.with(turned, () => V.full(P, { x: 440, y: 712, h: 590, t: d, rim: RIM, aura: 0.7, fling: 1, struck: 3, expr: "power", yaw: mix(0.14, 0.5, sweep) - 0.3 * lift, pitch: 0.04 - 0.24 * lift, roll: 0.09 * sweep - 0.16 * lift, open: 1 - 0.6 * lift, wind: 6, grin: 1, flare: sweep * (0.9 + 0.12 * Math.sin(b * 8)),
-          pose: [[838, 450], [0, 1].map((i) => mix(way([1040, 340], [1010, 640])[i], [1060, 360][i], lift)), [0, 1].map((i) => mix(way([1180, 190], [1130, 780])[i], [1140, 170][i], lift)), mix(mix(-1.1, 0.72, sweep), -1.15, lift) + 0.09 * Math.sin(b * 9)] }));
+        P.with(turned, () => P.with(act(t, { x: 440, foot: 712, top: 122, snap: 3.5, keys: [[15.25, 0, 0.065, 0], [15.36, 0.09, 0.01, 0.02], [15.84, -0.085, -0.02, -0.02], [16.2, 0.025, 0.045, 0]] }), () => V.full(P, { x: 440, y: 712, h: 590, t: d, rim: RIM, aura: 0.7, fling: 1, struck: 3, expr: "power", yaw: mix(0.14, 0.5, sweep) - 0.3 * lift, pitch: 0.04 - 0.24 * lift, roll: 0.09 * sweep - 0.16 * lift, open: 1 - 0.6 * lift, wind: 6, grin: 1, flare: sweep * (0.9 + 0.12 * Math.sin(b * 8)),
+          pose: [[838, 450], [0, 1].map((i) => mix(way([1040, 340], [1010, 640])[i], [1060, 360][i], lift)), [0, 1].map((i) => mix(way([1180, 190], [1130, 780])[i], [1140, 170][i], lift)), mix(mix(-1.1, 0.72, sweep), -1.15, lift) + 0.09 * Math.sin(b * 9)] })));
       });
       for (const [i, x] of [[0, 190], [1, 1000], [2, 1220]]) { // the three struck claims burn down
         const y = 180 + i * 90 + 240 * a * a, k = 0.4 * (1 - ramp(0.4, 1.3, a));
-        if (k > 0.05) { V.decree(P, { x, y, k, n: i + 1, struck: 1, lean: a * (i - 1.2) * 1.4 }); P.fill(ring(x, y + 60 * k, 130 * k, 200 * k), { col: [2, 0.35, 1.0], add: 1, soft: 60, a1: 0.5, wob: 8 }); }
+        if (k > 0.05) { V.decree(P, { x, y, k, n: i + 1, struck: 1, torn: 0.3 + a * 0.5, lean: a * (i - 1.2) * 1.4 }); P.fill(ring(x, y + 60 * k, 130 * k, 200 * k), { col: [2, 0.35, 1.0], add: 1, soft: 60, a1: 0.5, wob: 8 }); }
       }
       pages(P, t, 450, 300, 16, 700, a * 1.1, 120, 270);
     }, cam);
@@ -527,8 +602,9 @@ const SHOTS = [
       // the winding closes behind him, so he stays readable while it takes him
       cocoon(P, t, PUP[0], 598, smooth(0.18, 0.62, a), ramp(0.75, 1.3, a));
       // dressed, then monocle off, head gone, linen gone, ink shape, two white drawings
-      if (a < 0.78) V.full(P, { x: PUP[0] + 4, y, h, t: d, rim: RIM, expr: "calm", swing: mix(-1, 0, smooth(0.05, 0.4, a)), fling: mix(1, 0, smooth(0.05, 0.4, a)), struck: 3, quillGlow: 1 - smooth(0.3, 0.6, a), grin: 0.5, stage: a < 0.42 ? 9 : 3 - Math.floor((a - 0.42) / 0.09) });
-      else if (a < 0.86) inked(P, { col: [1.9, 1.75, 2.3], ink: "#e8e0ff", inkW: 6 }, () => "#e8e0ff", () => V.full(P, { x: PUP[0] + 4, y, h, t: d, expr: "calm", swing: 0, fling: 0 }));
+      const folding = act(t, { x: PUP[0] + 4, foot: y, top: y - h, snap: 3.5, coil: 0.08, keys: [[16.6, 0, 0.02, 0], [16.78, 0.06, 0.035, 0.02], [17.02, -0.035, 0.13, 0], [17.3, 0, 0.17, 0]] });
+      if (a < 0.78) P.with(folding, () => V.full(P, { x: PUP[0] + 4, y, h, t: d, expr: "calm", swing: mix(-1, 0, smooth(0.05, 0.4, a)), fling: mix(1, 0, smooth(0.05, 0.4, a)), struck: 3, quillGlow: 1 - smooth(0.3, 0.6, a), grin: 0.5, stage: a < 0.42 ? 9 : 3 - Math.floor((a - 0.42) / 0.09), rim: "#ff9ac8", rim2: "#9fe4ff" }));
+      else if (a < 0.86) P.with(folding, () => inked(P, { col: [1.9, 1.75, 2.3], ink: "#e8e0ff", inkW: 6 }, () => "#e8e0ff", () => V.full(P, { x: PUP[0] + 4, y, h, t: d, expr: "calm", swing: 0, fling: 0 })));
       if (a >= 0.86 && gone < 1) P.fill(ring(PUP[0], PUP[1], 22 + 60 * gone, 20 + 44 * gone), { col: [0.9, 0.5, 2.0], add: 1, soft: 40, a1: 0.55 * (1 - gone), wob: 0 });
       // the claim that stood comes down to the pup and goes out in sparks
       const f = smooth(0.1, 1.0, a), k = 0.3 * (1 - ramp(0.6, 0.95, a));

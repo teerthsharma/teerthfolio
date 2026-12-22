@@ -100,29 +100,25 @@ export function room(P, { t = 0, vx = 640, vy = 290, dz = 0, at = -10, bursts = 
 
 // ---- the stack: nine boxes of sixteen, two of them hollow. Folded flat, seven stand: 144 down to 112
 export const UNIT = 58;
-const HOLLOW = [3, 4];
+const HOLLOW = [3, 4], DEEP = UNIT * 1.45; // the empty boxes are the deep ones
 const DIGITS = {
   1: [[0.12, 0.34], [0.55, 0], [0.55, 1.5]],
   2: [[0.05, 0.4], [0.24, 0.05], [0.68, 0], [0.94, 0.3], [0.86, 0.68], [0.04, 1.5], [1, 1.5]],
   4: [[0.72, 1.5], [0.72, 0], [0, 1.02], [1, 1.02]],
 };
-// open: the hollow fronts swing aside; fold: the hollow boxes pleat flat and the rest drop; glow: light on the gap
-export function stack(P, { x = 800, y = 660, open = 0, fold = 0, drop = 1, glow = 0, flip = 0, t = 0 } = {}) {
+// open: the hollow fronts swing aside; fold: the two empty boxes are flung out of the stack (0..1); drop: the rest fall into
+// the gap; glow: light on the gap; count: the figure on the slip hung from the top box
+export function stack(P, { x = 800, y = 660, open = 0, fold = 0, drop = 1, glow = 0, count = 144, t = 0 } = {}) {
   const w = 108, side = [56, -26];
   let base = y;
   flat(P, [[x - 170, y + 10], [x + 110, y - 12], [x + 240, y + 26], [x - 60, y + 52]], { col: INK, a1: 0.45, soft: 18 });
   for (let i = 0; i < 9; i++) {
-    const hollow = HOLLOW.includes(i), h = hollow ? Math.max(2, UNIT * (1 - fold)) : UNIT, top = base - h;
+    const hollow = HOLLOW.includes(i), h = hollow ? DEEP : UNIT, top = base - h;
     const lean = (i - 4) * 0.8 * Math.sin(t * 2 + i) * (1 - fold) * open;
     const X = x + lean, wi = w - i * 2.2;
     const front = [[X - wi, top], [X + wi, top], [X + wi, base], [X - wi, base]];
     const flank = [[X + wi, top], [X + wi + side[0], top + side[1]], [X + wi + side[0], base + side[1]], [X + wi, base]];
-    if (hollow && fold > 0.02) {
-      // the empty box as a paper bellows
-      const pleat = 34 * Math.sin(Math.PI * Math.min(1, fold));
-      for (const s of [-1, 1]) P.fill([[X + s * wi, top, 1], [X + s * (wi - pleat), (top + base) / 2, 1], [X + s * wi, base, 1], [X, base, 1], [X, top, 1]], { col: s < 0 ? "#efedf2" : "#8f8b99", ink: INK, inkW: 3, wob: 0.2 });
-      flat(P, flank, { col: "#44404d", ink: INK, inkW: 3 });
-    } else {
+    const box = () => {
       flat(P, flank, { col: "#2c2935", col2: "#0f0d14", grad: [X + wi, top, X + wi + side[0], base], ink: INK, inkW: 4, rim: "#d8d6de", rimW: 4, rimDir: [1, 0] });
       flat(P, front, { col: "#141219", ink: INK, inkW: 4.4, rim: "#f4f2f6", rimW: 4, rimDir: [-0.4, -1] });
       const panel = [[X - wi + 14, top + 9], [X + wi - 14, top + 9], [X + wi - 14, base - 9], [X - wi + 14, base - 9]];
@@ -138,25 +134,24 @@ export function stack(P, { x = 800, y = 660, open = 0, fold = 0, drop = 1, glow 
         for (const s of [-1, 1]) flat(P, [[X + s * 10, top + h / 2 - 8], [X + s * 16, top + h / 2], [X + s * 10, top + h / 2 + 8], [X + s * 4, top + h / 2]], { col: INK });
         for (const v of [0.3, 0.72]) stroke(P, [[X - wi + 24, top + h * v], [X - wi + 58, top + h * v - 2]], 1.6, "#8b8794");
       }
+    };
+    if (!hollow || fold <= 0) box();
+    else if (fold < 1) {
+      // flung out whole, tumbling
+      const e = 1 - (1 - fold) ** 3, j = i - HOLLOW[0], cx = X, cy = top + h / 2, th = (j ? -3.4 : 2.6) * e, c = Math.cos(th), s = Math.sin(th);
+      P.with((px, py) => [cx + (px - cx) * c - (py - cy) * s + [640, 330][j] * e, cy + (px - cx) * s + (py - cy) * c - [60, 560][j] * e], box);
     }
-    // the boxes over the gap hang a moment before they fall
-    base = i === HOLLOW[1] ? top - HOLLOW.length * UNIT * fold * (1 - drop) : top;
-    if (i === HOLLOW[1] && fold > 0.9 && drop < 0.5) for (let j = 0; j < HOLLOW.length; j++) {
-      const a = top - j * UNIT - 7, b = top - (j + 1) * UNIT + 7;
-      stroke(P, [[X - wi + 8, a], [X + wi - 8, a], [X + wi - 8, b], [X - wi + 8, b], [X - wi + 8, a]], 4.4, VERMILION);
-    }
+    // the boxes over the gap hang in the air a moment before they fall
+    base = hollow && fold > 0 ? (i === HOLLOW[1] ? base - HOLLOW.length * DEEP * (1 - drop) : base) : top;
   }
+
+  // the count, on a slip hung beside the top box: it rides the stack down
+  const sx = x + w + 140, sy = base + 40;
+  stroke(P, [[x + w, base], [sx - 80, sy]], 4, "#e9e7ed");
+  flat(P, [[sx - 86, sy - 48], [sx + 86, sy - 48], [sx + 86, sy + 48], [sx - 86, sy + 48]], { col: "#f8f6f3", ink: INK, inkW: 5, rim: VERMILION, rimW: 8, rimDir: [0, -1] });
+  [...String(count)].forEach((ch, j) => P.line(DIGITS[ch].map(([u, v]) => [sx + (j - 1) * 50 + (u - 0.5) * 30, sy + (v - 0.75) * 46, 1]), [10, 11, 9], INK, { wob: 0.3 }));
   const wi = w - 20;
   flat(P, [[x - wi - 12, base], [x + wi + 12, base], [x + wi + 70, base - 27], [x - wi + 46, base - 27]], { col: "#4a4655", ink: INK, inkW: 4, rim: "#f4f2f6", rimW: 5, rimDir: [0, -1] });
-  // the count, on a paper slip hung from the top box; it turns over when the gap closes
-  const sx = x + w + side[0] + 70, sy = base + 2, s = Math.abs(Math.cos(flip * Math.PI)), sw = 46 * Math.max(0.06, s), sway = 7 * Math.sin(t * 2.6) * (1 - fold * 0.5);
-  stroke(P, [[x + w + 20, sy - 14], [sx, sy]], 3, "#e9e7ed");
-  P.fill([[sx - sw, sy, 1], [sx + sw, sy, 1], [sx + sw + sway, sy + 250, 1], [sx + sway, sy + 232, 1], [sx - sw + sway, sy + 250, 1]], { col: "#f8f6f3", ink: INK, inkW: 4.4, shade: "#b5b2bd", shadeW: 12, rim: VERMILION, rimW: 7, rimDir: [-1, 0] });
-  const text = flip < 0.5 ? "144" : "112";
-  [...text].forEach((ch, j) => {
-    const px = (u) => sx + (u - 0.5) * 46 * (sw / 46) + sway * (0.2 + j * 0.27), py = (v) => sy + 26 + j * 68 + v * 34;
-    P.line(DIGITS[ch].map(([u, v]) => [px(u), py(v), 1]), [9, 10, 8], INK, { wob: 0.4 });
-  });
 }
 
 // scraps of paper thrown from a point

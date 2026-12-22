@@ -84,9 +84,13 @@ export function fist(P, { x, y, s = 1, ang = 0, mirror = false, skin, shade, dee
     // the block of the hand
     p.fill([[-94, -46], [-60, -74], [0, -82], [62, -74], [96, -44], [98, 20], [72, 66], [0, 78], [-70, 70], [-100, 26]], { ...line, col: shade, shade: deep, shadeW: 30 });
     if (back) {
-      for (const v of [46, 70]) if (cord) rope(p, [[-82, v - 10], [0, v + 6], [82, v - 14]], 14, { rim });
-      for (const [cx, cy] of [[-64, -48], [-22, -64], [24, -63], [68, -45]]) p.fill([[cx - 24, cy + 30], [cx - 22, cy - 6], [cx, cy - 22], [cx + 22, cy - 6], [cx + 24, cy + 30], [cx, cy + 22]], { ...line, col: skin, shade, shadeW: 20 });
-      for (const x of [-44, 2, 46]) p.line([[x, -58], [x * 0.8, -20], [x * 0.6, 8]], [4, 3, 0], ink, { a1: 0.7 });
+      // the clenched fist at work: four flat knuckles leading, the thumb folded along one side, the wrist running on into the arm
+      const block = [[-96, -48], [-84, -74], [-54, -82], [-46, -62, 1], [-38, -84], [-8, -85], [0, -64, 1], [8, -85], [38, -84], [46, -62, 1], [54, -81], [82, -73], [96, -48], [94, 16], [68, 62], [60, 82], [-60, 82], [-70, 60], [-96, 20]];
+      p.fill(block, { ...line, col: skin, shade, shadeW: 32 });
+      for (const [x, y] of [[-46, -62], [0, -64], [46, -62]]) p.line([[x, y], [x * 0.96, -38], [x * 0.9, -8]], [7, 5, 0], ink, {});
+      p.line([[-90, -18], [-46, -6], [0, -4], [46, -7], [90, -22]], [0, 5, 6, 5, 0], ink, { a1: 0.9 });
+      p.line([[-50, 24], [-6, 32], [50, 20]], [0, 3.4, 0], ink, { a1: 0.6 });
+      p.fill([[-92, -12], [-116, 16], [-114, 52], [-90, 76], [-56, 78], [-40, 64], [-48, 50], [-72, 44], [-76, 14]], { ...line, col: skin, shade, shadeW: 20 });
       return;
     }
     // four curled fingers, the middle ones highest

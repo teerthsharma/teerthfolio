@@ -53,7 +53,19 @@ export function head(P, o = {}) {
     // hairline ticks sit over the skull, so the skull goes between the crown and them
     sealHead(P, { ...o, pal: {}, rim: o.rim });
     P.with((x, y) => [x, y], () => { hairFront(P, o); marks(P); });
+    if (o.shout > 0) maw(P, o.shout);
   });
+}
+// the mouth torn open: the jaw drops past anything a grin does (give head() grin 0 under it)
+function maw(P, k) {
+  const lip = [[566, 283, 1], [588, 295], [614, 297], [640, 290.5], [666, 297], [692, 295], [714, 283, 1]];
+  const jaw = [[704, 290 + 26 * k], [678, 292 + 58 * k], [640, 292 + 70 * k], [602, 292 + 58 * k], [576, 290 + 26 * k]];
+  const q = [...lip, ...jaw], z = 30;
+  P.fill(q, { z, col: "#2a060c", col2: "#0c0205", grad: [640, 290, 640, 340], ink: INK, inkW: 5 });
+  P.fill([[598, 292 + 62 * k], [616, 292 + 40 * k], [640, 292 + 46 * k], [664, 292 + 40 * k], [682, 292 + 62 * k], [640, 292 + 74 * k]], { z, clip: q, col: "#a8243a", col2: "#6a0f22", grad: [640, 320, 640, 360], hard: 0.9 });
+  const fang = (x, y, w, h) => P.fill([[x - w, y, 1], [x + w, y, 1], [x + w * 0.1, y + h, 1]], { z, col: "#f6efe6", ink: INK, inkW: 1.6, wob: 0.2 });
+  for (const [x, y, h] of [[578, 290, 14], [591, 295, 30], [608, 297, 14], [624, 295, 12], [640, 292, 11], [656, 295, 12], [672, 297, 14], [689, 295, 30], [702, 290, 14]]) fang(x, y, 7, h * k);
+  for (const [x, y, h] of [[598, 52, 24], [617, 62, 12], [632, 67, 10], [648, 67, 10], [663, 62, 12], [682, 52, 24]]) fang(x, 294 + y * k, 6.5, -h * k);
 }
 // the hairline: fine tapered strands that fall onto the fur, never a row of equal beads
 function hairFront(P, { t = 0, wind = 1 }) {
@@ -136,11 +148,21 @@ const FINGERS = [
   [[648, 495, 1], [668, 507], [688, 516], [700, 532], [713, 543], [712, 552], [698, 555], [686, 547], [677, 538], [650, 528, 1], [632, 537], [618, 549], [602, 560], [587, 559], [583, 551], [594, 538], [606, 520], [626, 508]],
 ];
 const THUMB = [[640, 538], [664, 538], [679, 551], [671, 561], [652, 559], [645, 568], [648, 588], [643, 601], [635, 604], [628, 594], [620, 576], [621, 556], [630, 543]];
+// a finger still on its way: splayed up and out at lock 0, folded across toward the other hand at lock 1
+function openFinger(P, m, i, lock) {
+  const a = mix(-1.95 - 0.27 * i, 0.12 + 0.1 * i, lock), L = 118 - 12 * i, b = a + mix(0.12, 0.6, lock), x = 556 - 17 * i, y = 520 + 37 * i;
+  const mid = [x + L * 0.56 * Math.cos(a), y + L * 0.56 * Math.sin(a)], tip = [mid[0] + L * 0.44 * Math.cos(b), mid[1] + L * 0.44 * Math.sin(b)], q = m([[x, y], mid, tip]);
+  P.line(q, [33, 29, 21], INK); P.line(q, [28, 24, 16], SKIN.lit);
+  P.line(m([mid, tip]), [6, 4], SKIN.dark, { a1: 0.6 });
+  P.line(m([[mix(mid[0], tip[0], 0.62), mix(mid[1], tip[1], 0.62)], tip]), [7, 6], "#e2c4b4");
+}
 export function hands(P, o = {}) {
-  const { apart = 0 } = o; // the two hands before they meet
+  const { apart = 0, lock = 1 } = o; // the two hands before they meet, and before the fingers lace
+  const laced = apart <= 1 && lock >= 1;
   const s = { ink: INK, inkW: 2.4, inkV: 0.6, tex: 0.2 };
   for (const side of [-1, 1]) P.with((x, y) => [x + side * apart, y + apart * 0.5], () => {
     const m = side < 0 ? (p) => p : flip, arm = m(ARM), hand = m(HAND);
+    if (!laced) for (const i of [2, 1, 0]) openFinger(P, m, i, lock);
     P.fill(arm, { ...s, col: SKIN.base, shade: SKIN.dark, shadeW: 26, light: [0, -1] });
     P.fill(m([[474, 604], [497, 594], [492, 622], [500, 652], [524, 678], [500, 692], [480, 668], [469, 640], [468, 620]]), { ...s, col: "#1c1b22", col2: "#3a3a46", grad: [484, 650, 480, 622], hard: 0.6, jag: 6 });
     P.fill(hand, { ...s, col: SKIN.lit });
@@ -153,7 +175,7 @@ export function hands(P, o = {}) {
     P.fill(m([[626.5, 354], [631, 355], [632, 364], [629, 376], [624.5, 380], [622, 376], [624, 364]]), { col: "#e2c4b4", ink: INK, inkW: 1.5, inkV: 0.2, clip: hand });
     P.line(m([[640, 358], [640.2, 400], [634, 436]]), [2, 2.6, 0], INK);
   });
-  if (apart > 1) return;
+  if (!laced) return;
   P.fill(THUMB, { ...s, col: SKIN.dark, shade: SKIN.deep, shadeW: 14, light: [-0.6, -0.7] });
   P.line([[640, 548], [647, 556], [650, 562]], [0, 2, 0], INK); P.line([[631, 577], [642, 575], [648, 568]], [0, 1.6, 0], INK);
   FINGERS.forEach((f, i) => {
@@ -167,6 +189,40 @@ export function hands(P, o = {}) {
   const nail = { col: "#e2c4b4", ink: INK, inkW: 1.5, inkV: 0.2 };
   P.fill([[573, 514], [585, 502], [591, 502], [590, 509], [580, 517], [574, 518]], nail); P.fill([[585, 551], [596, 538], [601, 539], [600, 546], [592, 555], [586, 556]], nail);
   P.fill([[697, 536], [702, 534], [712, 545], [710, 550], [703, 547]], nail);
+}
+// the same figure from behind: the crown of spikes closed over the back of the head, the collar, the seam of the coat
+export function back(P, o = {}) {
+  const { t = 0, wind = 1, rim = "#ff5a50" } = o, sway = swayer(t, wind);
+  P.fill(BODY, { col: "#121124", col2: "#06050e", grad: [640, 420, 640, 700], ink: INK, inkW: 5, tex: 0.4, rim, rimW: 14, rimDir: [0.35, -0.94] });
+  for (const side of [-1, 1]) P.fill(BODY, { col: "#121124", a1: 0, rim, rimW: 9, rimDir: [side, -0.2] });
+  for (const m of [(p) => p, flip]) {
+    flap(P, m([[300, 478], [330, 440, 1], [420, 412], [520, 392], [470, 430], [390, 468], [320, 520]]), "#2b2546", { tex: 0.4 });
+    flap(P, m([[210, 640, 1], [280, 560], [360, 540], [300, 580], [250, 650], [190, 700]]), "#211d3a", { tex: 0.4 });
+    for (const q of [[[330, 450], [400, 520], [430, 640]], [[262, 540], [340, 590], [380, 690]], [[420, 420], [500, 470], [560, 580]]]) P.line(m(q), [0, 6, 4, 0], "#030208", { clip: BODY });
+  }
+  P.line([[640, 410], [646, 520], [636, 640], [642, 760]], [4, 6, 6, 4], "#030208", { clip: BODY });
+  // the seal under it: grey fur at the nape, whiskers past the cheeks
+  P.fill([[512, 236], [500, 300], [520, 352], [580, 372], [640, 378], [700, 372], [760, 352], [780, 300], [768, 236]], { col: "#7d797c", col2: "#4a464c", grad: [640, 280, 640, 370], ink: INK, inkW: 3, tex: 0.5, rim, rimW: 6, rimDir: [0.9, -0.2] });
+  for (let i = 0; i < 80; i++) {
+    const x = mix(518, 762, hash(i + 40)), y = 262 + 100 * hash(i + 90), d = (x - 640) * 0.06;
+    P.line([[x, y], [x + d * 0.6, y + 9], [x + d, y + 17]], [0, 2.4, 0], i % 3 ? "#36323a" : "#b9b2b4", { a1: 0.8 });
+  }
+  for (const s of [-1, 1]) for (let i = 0; i < 4; i++) {
+    const y = 268 + 17 * i, q = [[640 + s * 126, y], [640 + s * 178, y - 6 + 5 * i], [640 + s * (222 - 8 * i), y + 6 + 11 * i]];
+    P.line(q, [4.5, 2.6, 0], INK); P.line(q, [2.6, 1.6, 0], "#f1e6e2");
+  }
+  hair(P, { t, wind, rim });
+  P.fill([[520, 252], [506, 180], [528, 110], [590, 72], [690, 72], [752, 110], [774, 180], [760, 252], [640, 278]], { col: HAIR.dark, col2: HAIR.deep, grad: [640, 110, 640, 270], tex: 0.4 });
+  // the whorl: long locks thrown down and out from the crown, the upper ones over the lower
+  [[176, 58, 11, [HAIR.deep, HAIR.dark, HAIR.deep]], [132, 52, 9, [HAIR.dark, HAIR.mid, HAIR.deep]], [82, 44, 7, [HAIR.mid, HAIR.lit, HAIR.dark]]].forEach(([R, w, n, pal], ring) => {
+    for (let j = 0; j < n; j++) {
+      const k = hash(ring * 31 + j), a = mix(-2.25, 2.25, j / (n - 1)) + (k - 0.5) * 0.3, L = R * (0.82 + 0.42 * hash(ring * 7 + j + 3)), sw = sway(ring * 20 + j, 0.9);
+      lock(P, [640 + Math.sin(a) * 16, 134 + Math.cos(a) * 12], [640 + Math.sin(a) * L * 1.02 + sw[0], 134 + Math.cos(a) * L + sw[1]], w * (0.8 + 0.4 * k), pal, { bend: -0.22 * Math.sign(a) * (0.4 + k), g0: 0.15, g1: 0.85, ink: 2.4, hi: ring === 2 && j % 2 === 0, rim: ring === 0 && a > 0.2 ? rim : undefined, rimDir: [0.8, -0.3] });
+    }
+  });
+  const col = [[466, 318, 1], [520, 340], [640, 356], [760, 340], [810, 318, 1], [804, 372], [812, 396], [750, 428], [640, 440], [530, 428], [468, 396], [478, 372]];
+  P.fill(col, { col: "#1c1a34", col2: "#090818", grad: [640, 330, 640, 440], ink: INK, inkW: 4.5, tex: 0.35, rim, rimW: 7, rimDir: [0.9, -0.4] });
+  P.line([[466, 318], [520, 340], [640, 356], [760, 340], [810, 318]], [4, 6, 6, 6, 4], COAT.edge);
 }
 // the whole figure as flat shapes, for silhouettes
 export const SILHOUETTE = [BODY, [[466, 309], [505, 200], ...TIPS.flatMap(([x, y], i) => [[x, y, 1], ...(TIPS[i + 1] ? [[640 + ((x + TIPS[i + 1][0]) / 2 - 640) * 0.8, 200 + ((y + TIPS[i + 1][1]) / 2 - 200) * 0.8]] : [])]), [775, 200], [810, 309], [800, 400], [480, 400]]];

@@ -13,6 +13,8 @@ export const FACE = {
   calm: { open: 1, maw: 0, lid: 0, browIn: 148, browOut: 150, glow: 0.85, close: 0 },
   power: { open: 1, maw: 0, lid: 6, browIn: 161, browOut: 136, glow: 1.4, close: 1 },
   shout: { open: 0.96, maw: 1, lid: 8, browIn: 163, browOut: 132, glow: 1.3, close: 1 },
+  focus: { open: 0.62, maw: 0, lid: 15, browIn: 170, browOut: 140, glow: 1.5, close: 1, flat: 1 },
+  grin: { open: 0.8, maw: 0, lid: 13, browIn: 169, browOut: 130, glow: 1.6, close: 1, grin: 1 },
 };
 
 // the pup is a round wide ball: everything on the head is widened most at the cheeks and pressed down towards the collar.
@@ -217,12 +219,22 @@ function snout(P, o) {
     P.fill(pad, { z: 26, col: "#fbfdff", tex: 0.1 });
     P.fill([[x - 30, 289], [x, 296], [x + 30, 286], [x + 30, 310], [x - 30, 310]], { z: 26, clip: pad, col: SKIN.base });
     // the two smiles that make the pup's mouth
-    P.line(oval(x, 279, 27, 21, 12, s > 0 ? 0.05 : 0.6, 2.75), [1.4, 4.4, 4.4, 1.4], INK, { z: 27 });
+    if (!o.flat && !o.grin) P.line(oval(x, 279, 27, 21, 12, s > 0 ? 0.05 : 0.6, 2.75), [1.4, 4.4, 4.4, 1.4], INK, { z: 27 });
     for (const [dx, dy] of [[-7, -3], [3, 3], [10, -6], [-2, 9]]) P.fill(oval(x + s * dx, 279 + dy, 2.2, 2.2, 7), { z: 28, col: "#41365a", wob: 0 });
     for (let i = 0; i < 3; i++) {
       const w = 1.5 * Math.sin(t * 3 + i * 1.4 + s);
       P.line([[CX + s * 46, 273 + i * 8], [CX + s * 82, 268 + i * 11 + w], [CX + s * 112, 270 + i * 16 + 2 * w]], [2.6, 2, 0], "#39415e", { z: 30, a1: 0.9 });
     }
+  }
+  // set: one straight hard line, turned down at the corners
+  if (o.flat && !(maw > 0.04)) P.line([[CX - 34, 306], [CX - 18, 299], [CX, 297], [CX + 18, 299], [CX + 34, 306]], [1.5, 5.4, 5.4, 5.4, 1.5], INK, { z: 29 });
+  if (o.grin) {
+    const q = [[CX - 46, 290, 1], [CX - 22, 298], [CX, 293, 1], [CX + 22, 298], [CX + 46, 290, 1], [CX + 30, 316], [CX, 327], [CX - 30, 316]];
+    P.fill(q, { z: 29, col: "#4a0b1c", ink: INK, inkW: 4 });
+    P.fill([[CX - 46, 288, 1], [CX + 46, 288, 1], [CX + 36, 303], [CX, 306], [CX - 36, 303]], { z: 29, clip: q, col: "#fbfdff", wob: 0 });
+    P.fill(oval(CX, 325, 17, 9, 10), { z: 29, clip: q, col: "#ee7085" });
+    for (const s of [-1, 1]) P.fill([[CX + s * 30, 296, 1], [CX + s * 19, 298, 1], [CX + s * 25, 315, 1]], { z: 29, col: "#fbfdff", ink: INK, inkW: 2, wob: 0 });
+    for (const s of [-1, 1]) P.line([[CX + s * 46, 290], [CX + s * 54, 283]], [4, 0], INK, { z: 29 });
   }
   const nose = both([[640, 248], [628, 249], [621, 254], [626, 263], [634, 269], [640, 271]]);
   P.fill(nose, { z: 40, col: "#17141f", col2: "#3a3a52", grad: [CX, 270, CX, 248], hard: 0.7, ink: INK, inkW: 2.6 });
@@ -387,9 +399,10 @@ export function bust(P, o = {}) {
   collar(P, f);
   if (f.hands === "sign") P.with((x, y) => [x, y - 34 + breathe * 0.6], () => sign(P, f));
   if (f.hands === "stop") {
-    arm(P, [[842, 462], [1010, 610], [1012, 420]], { rim: WARM, rimDir: [0.9, -0.45] });
-    openHand(P, 1012, 418, { ang: 0.22, k: 1.25, side: -1, rim: WARM });
-    cuff(P, 1012, 424, 0.22);
+    const { elbow = [1010, 610], wrist = [1012, 420], ang = 0.22, k = 1.25 } = f.cast ?? {};
+    arm(P, [[842, 462], elbow, wrist], { rim: WARM, rimDir: [0.9, -0.45] });
+    openHand(P, wrist[0], wrist[1] - 2, { ang, k, side: -1, rim: WARM });
+    cuff(P, wrist[0], wrist[1] + 4, ang, k / 1.25);
   }
   if (f.hands === "clap") {
     clap(P, f);
@@ -428,9 +441,10 @@ export function figure(P, o = {}) {
     head(P, f);
     collar(P, f);
     if (f.pose === "raise") {
-      arm(P, [[846, 452], [1014, 402], [1052, 270]], { rim: WARM, rimDir: [0.9, -0.45], k: 1.08 });
-      openHand(P, 1052, 270, { ang: 0.3, k: 1.15, side: -1, rim: WARM, inkW: 4 });
-      cuff(P, 1052, 276, 0.3);
+      const { elbow = [1014, 402], wrist = [1052, 270], ang = 0.3, k = 1.15 } = f.cast ?? {};
+      arm(P, [[846, 452], elbow, wrist], { rim: WARM, rimDir: [0.9, -0.45], k: 1.08 });
+      openHand(P, wrist[0], wrist[1], { ang, k, side: -1, rim: WARM, inkW: 4 });
+      cuff(P, wrist[0], wrist[1] + 6, ang);
     } else if (f.pose === "sign") P.with((x, y) => [x, y + 16], () => sign(P, f));
   });
 }

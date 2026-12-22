@@ -23,20 +23,18 @@ const pup = (P, rim) => ({
   },
 });
 
-// a wide closed-to-open grin under the lip, two small canines and no tooth rows
+// a wide closed-to-open grin under the lip: the pup's mouth, no teeth
 function mouth(P, grin, shout) {
   const g = shout ? 1 : Math.max(0, Math.min(1, grin)), d = shout ? 74 : 6 + 36 * g, open = shout || g > 0.45;
   const top = [[566, 284, 1], [590, 298], [614, 300], [640, 292], [666, 300], [690, 298], [714, 284, 1]];
   if (!open) {
     P.line([[554, 281], [566, 290], [588, 299]], [0, 4.5, 2], INK, { z: 30 });
     for (const m of MIRROR) P.line(m([[566, 290], [556, 282], [552, 272]]), [3.5, 3, 0], INK, { z: 30 });
-    P.fill([[676, 298, 1], [690, 297, 1], [682, 311, 1]], { z: 30, col: "#fffaf0", ink: INK, inkW: 2.2 });
     return;
   }
   const maw = [...top, [700, 292 + d * 0.55], [674, 297 + d * 0.92], [640, 299 + d], [606, 297 + d * 0.92], [580, 292 + d * 0.55]];
   P.fill(maw, { z: 28, col: "#2a060d", col2: "#6a141c", grad: [640, 300, 640, 300 + d], ink: INK, inkW: 4.6 });
   P.fill([[592, 300 + d * 0.84], [614, 300 + d * 0.62], [640, 300 + d * 0.7], [666, 300 + d * 0.62], [688, 300 + d * 0.84], [640, 306 + d]], { z: 28, clip: maw, col: "#d8535a", col2: "#8c2030", grad: [640, 300 + d * 0.6, 640, 300 + d], hard: 0.7, ink: INK, inkW: 2 });
-  for (const m of MIRROR) P.fill(m([[588, 296, 1], [606, 298, 1], [598, 316, 1]]), { z: 30, clip: maw, col: "#fffaf0", ink: INK, inkW: 2 });
   P.line(top, [2, 4, 4.5, 3.6, 4.5, 4, 2], INK, { z: 30 });
   for (const m of MIRROR) P.line(m([[554, 278], [562, 284], [570, 286]]), [0, 4, 0], INK, { z: 30 });
 }
@@ -44,6 +42,9 @@ function mouth(P, grin, shout) {
 export function face(P, o) {
   sealHead(pup(P, o.rim), { ...o, grin: 0, pal: PAL, four: false });
   P.fill([[470, 318, 1], [530, 358], [590, 372], [640, 374], [690, 372], [750, 358], [810, 318, 1], [820, 430, 1], [460, 430, 1]], { clip: ROUND, col: PAL.dark, a1: 0.8 });
+  // the form: one cel plane down the side away from the sodium light, and the shade the hair throws on the brow
+  P.fill([[460, 110], [556, 104, 1], [516, 176], [502, 258], [520, 322], [560, 362], [628, 396], [620, 430], [460, 430]], { z: 12, clip: ROUND, col: "#a8918a", a1: 0.62 });
+  P.fill([[500, 196], [524, 156], [560, 124], [640, 132], [720, 124], [756, 158], [780, 196], [740, 162], [690, 148], [640, 156], [590, 148], [540, 162]], { z: 12, clip: ROUND, col: "#a8918a", a1: 0.6 });
   for (const m of MIRROR) {
     P.fill(m([[502, 262], [514, 248], [536, 245], [556, 253], [552, 268], [532, 276], [510, 273]]), { z: 24, col: "#f2969c", a1: 0.72, soft: 5 });
     for (let i = 0; i < 3; i++) P.line(m([[514 + i * 12, 268], [522 + i * 12, 254]]), [0, 2.4, 0], "#c8505e", { z: 24, a1: 0.85 });

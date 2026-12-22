@@ -217,7 +217,8 @@ export function coatBack(P, o = {}) {
   if (k <= 0) return;
   const yoke = [[336, 270, 1], [356, 450], [456, 546], [640, 588], [824, 546], [924, 450], [946, 270, 1], [872, 310, 1], [846, 424], [756, 474], [640, 492], [524, 474], [434, 424], [408, 310, 1]].map(([x, y, c]) => [CX + (x - CX) * k, 506 + (y - 506) * k, c]);
   P.fill(yoke, { col: BONE.low, col2: BONE.dark, grad: [640, 330, 640, 580], hard: 0.6, jag: 18, ink: INK, inkW: 4, rim: o.rim ?? RIM, rimW: 7, rimDir: [0.6, -0.8], tex: 0.6 });
-  for (const s of COLLAR) headstone(P, { ...s, x: CX + (s.x - CX) * (0.4 + 0.6 * k), w: s.w * k, h: s.h * k, t: o.t, glow: o.glow, rim: o.rim ?? RIM });
+  // tuck 0..1 draws the right stone in behind the head, clear of a blade held out on that side
+  for (const s of COLLAR) { const u = s.side > 0 ? o.tuck ?? 0 : 0; headstone(P, { ...s, x: CX + (s.x - CX) * (0.4 + 0.6 * k) - 130 * u, y: s.y + 60 * u, w: s.w * k, h: s.h * k, tone: u > 0.5 ? 1 : 0, t: o.t, glow: o.glow, rim: o.rim ?? RIM }); }
 }
 
 // ---- the gauntlets: flippers, not hands ----

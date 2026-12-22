@@ -270,6 +270,8 @@ A list trip, a minimap click and a building click follow a route from `lib/world
 
 The curtain shows `public/poster/island-{wide,tall}.avif`, a still of the opening overview baked by `scripts/island-poster.mjs`; re-bake it when the island changes. With an empty cache the picture is on screen at 1.7 s on the RTX and 0.2 s on the Intel adapter, against 4.3 s and 4.1 s for the same build without the file. The time to ready does not change with it (four runs per arm).
 
+The two adapters differ in load time because of the laptop, not the tier. On the afternoon of 2026-12-22, with the RTX at 86 to 88 °C and the app code of `c92ed5b`, ready came at 9.0 to 12.2 s on the RTX (seven runs) and 4.0 to 4.9 s on the Intel adapter (four runs; a fifth took 7.8 s). `?look=1` on the RTX gave 11.6 and 12.1 s, `?look=3` on Intel 4.6 s. Creating a first WebGL context on an empty page takes 0.2 to 2.4 s on the RTX and 6 to 11 ms on Intel, and a plain integer loop in the same page then runs about 1.5 times slower. The load is processor work spread over module evaluation, mounting and the compile pass; the ray index ends within 135 ms of the shader links, so moving it out gains nothing.
+
 ## 4. The render modes
 
 `lib/world/quality.js` holds the five tiers: `TIERS` (line 28), each with a pixel budget `mpx`. `classify(renderer)` (line 54) guesses the tier from the WebGL renderer string and returns 2 when nothing matches. `lib/quality/modes.js` maps each tier to one of four modes (`BY_TIER`, line 3) and lists what each mode enables (`FEATURES`, lines 5 to 10).

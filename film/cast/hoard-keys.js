@@ -49,50 +49,49 @@ export function key(P, { x, y, len = 100, ang = 0, kind = 0, glow = 0, ink, flat
   if (glow > 0.6) glint(P, x - 14 * s * Math.cos(ang), y - 14 * s * Math.sin(ang), 11 * s, glow - 0.4);
 }
 
-// ---- the tower key: (x, y) the bow's centre, h the length to the tip. spin turns it about its own shaft (the bit and bow foreshorten)
-export function greatKey(P, { x, y, h = 900, ang = 0, spin = 0, t = 0, glow = 1 }) {
-  const s = h / 1000, step = Math.max(0.6, 5 / s), c = Math.cos(spin), sn = Math.sin(spin), w = Math.max(1.2, Math.min(3.4, h / 260));
-  const ink = { ink: INK, inkW: w, inkV: 0.5, step, wob: Math.min(0.8, s), tex: 0.25 };
-  const metal = (pts, extra = {}) => P.fill(pts, { ...ink, col: GOLD.base, col2: GOLD.dark, grad: [-60, 0, 50, 0], hard: 0.85, jag: 8, rim: GOLD.lit, rimW: 9 * s, rimDir: [-0.95, -0.3], ...extra });
-  const box = (u0, v0, u1, v1, extra) => metal(sharp([[u0, v0], [u1, v0], [u1, v1], [u0, v1]]), extra);
-  // stepped wards of unequal reach: a key's bit, not a letter
-  const bit = [[20, 650], [212, 650], [212, 688], [158, 688], [158, 716], [228, 716], [228, 832], [184, 832], [184, 782], [134, 782], [134, 866], [82, 866], [82, 896], [176, 896], [176, 872], [214, 872], [214, 955], [20, 955]];
+// ---- the master key: (x, y) the bow's centre, h the length to the tip. spin turns it about its own shaft (the bit and bow foreshorten)
+export function greatKey(P, { x, y, h = 900, ang = 0, spin = 0, glow = 1 }) {
+  const s = h / 1000, step = Math.max(0.6, 5 / s), c = Math.cos(spin), sn = Math.sin(spin), w = Math.max(1.6, Math.min(4.4, h / 180));
+  const ink = { ink: INK, inkW: w, inkV: 0.6, step, wob: Math.min(0.8, s), tex: 0.25 };
+  const metal = (pts, extra = {}) => P.fill(pts, { ...ink, col: GOLD.base, col2: GOLD.dark, grad: [-60, 0, 60, 0], hard: 0.85, jag: 8, rim: GOLD.lit, rimW: 11 * s, rimDir: [-0.95, -0.3], ...extra });
+  const collar = (v, r, d) => { metal([[-r, v - d, 1], [0, v - d - 6], [r, v - d, 1], [r + 8, v], [r, v + d, 1], [0, v + d + 6], [-r, v + d, 1], [-r - 8, v]]); P.line([[-r + 6, v - d * 0.35], [0, v - d * 0.6], [r - 6, v - d * 0.35]], [0, 6, 0], GOLD.hi, { step }); };
+  // the bit: one flag to one side, its free edge cut into three unequal teeth
+  const bit = [[28, 668], [150, 650], [238, 668], [240, 716], [172, 722], [172, 752], [252, 756], [254, 812], [190, 814], [190, 842], [236, 846], [232, 904], [150, 916], [28, 896]];
+  // placed: the bit sits high enough up the shaft that all of it stays out of the keyhole when the key is home
+  const put = (pts) => pts.map(([u, v, k]) => [28 + (u - 28) * 1.18, 390 + (v - 650) * 1.17, k]);
   P.with(xf(x, y, s, ang), () => {
-    P.line([[0, -150], [0, 400], [0, 1010]], [330, 190, 120], [1.1 * glow, 0.72 * glow, 0.2 * glow], { add: 1, soft: 110 * s, a1: 0.4, wob: 0, step });
-    const flat = Math.sign(c || 1) * Math.max(0.12, Math.abs(c));
-    // the bow: a crowned rose window
+    P.line([[0, -150], [0, 400], [0, 1010]], [360, 150, 100], [1.1 * glow, 0.72 * glow, 0.2 * glow], { add: 1, soft: 100 * s, a1: 0.4, wob: 0, step });
+    const flat = Math.sign(c || 1) * Math.max(0.16, Math.abs(c));
+    // the bow: three great loops round a jewel
     P.with((u, v) => [u * flat, v], () => {
-      for (const d of sn ? [1, 0] : [0]) P.with((u, v) => [u + (d * sn * 34) / flat, v], () => {
+      for (const d of sn ? [1, 0] : [0]) P.with((u, v) => [u + (d * sn * 40) / flat, v], () => {
         const tone = d ? { col: GOLD.deep, col2: GOLD.dark } : {};
-        const crown = Array.from({ length: 64 }, (_, i) => { const a = (i / 64) * TAU, r = 150 * (1 + 0.16 * Math.abs(Math.sin(a * 4)) ** 0.5); return [r * Math.sin(a), -r * Math.cos(a)]; });
-        metal(crown, { ...tone, cut: ell(0, 0, 112, 112, 0, 36), grad: [-150, -150, 120, 150] });
-        metal(ell(0, 0, 100, 100, 0, 36), { ...tone, cut: ell(0, 0, 80, 80, 0, 32) });
-        for (let i = 0; i < 8; i++) { const a = (i / 8) * TAU + 0.39; metal(limb([[30 * Math.cos(a), 30 * Math.sin(a), 26], [70 * Math.cos(a), 70 * Math.sin(a), 11], [96 * Math.cos(a), 96 * Math.sin(a), 22]]), tone); }
-        metal(ell(0, 0, 46, 46, 0, 28), tone);
-        for (const [a, r] of [[0, 190], [-0.79, 178], [0.79, 178], [-1.57, 185], [1.57, 185]]) { metal(ell(r * Math.sin(a), -r * Math.cos(a), 22, 22), tone); P.fill(ell(r * Math.sin(a), -r * Math.cos(a), 8, 8), { col: GEM.base, ink: INK, inkW: w * 0.6, step }); }
+        for (const [u, v, r] of [[-112, 40, 104], [112, 40, 104], [0, -112, 122]]) {
+          metal(ell(u, v, r, r, 0, 36), { ...tone, cut: ell(u, v, r * 0.6, r * 0.6, 0, 28), grad: [u - r, v - r, u + r * 0.6, v + r] });
+          P.line([[u - r * 0.8, v - r * 0.2], [u - r * 0.5, v - r * 0.62], [u + r * 0.1, v - r * 0.82]], [0, 12, 0], d ? GOLD.dark : GOLD.hi, { step });
+        }
+        metal(ell(0, 24, 74, 74, 0, 28), tone);
       });
-      P.fill(ell(0, 0, 32, 36, 0, 24), { ...ink, col: GEM.base, col2: GEM.dark, grad: [0, -8, 0, 30], hard: 0.6 });
-      P.fill(ell(-10, -14, 9, 13, -0.6), { col: [1.4, 2.2, 1.8], step, wob: 0 });
+      P.fill(ell(0, 24, 40, 46, 0, 24), { ...ink, col: GEM.base, col2: GEM.dark, grad: [0, 14, 0, 62], hard: 0.6 });
+      P.fill(ell(-12, 8, 11, 15, -0.6), { col: [1.4, 2.2, 1.8], step, wob: 0 });
     });
-    // the shaft, a tower of bands and lit windows
-    box(-48, 165, 48, 985);
-    P.fill(sharp([[14, 165], [48, 165], [48, 985], [14, 985]]), { col: GOLD.deep, a1: 0.65, step });
-    for (const v of [185, 232, 330, 600, 640, 962]) { box(-72, v - 13, 72, v + 13); P.line([[-68, v - 6], [0, v - 6], [68, v - 6]], [3, 3, 3], GOLD.hi, { a1: 0.7, step }); }
-    for (let i = 0; i < 6; i++) box(-34 + 0, 355 + i * 40, -26, 385 + i * 40, { col: GOLD.lit, col2: GOLD.base });
-    for (let j = 0; j < 7; j++) for (const u of [-10, 22]) {
-      const v = 262 + j * 52 + (j > 1 ? 118 : 0); if (v > 920) continue;
-      const lit = hash(j * 3 + u) < 0.75, f = lit ? 0.85 + 0.15 * Math.sin(t * 3 + j + u) : 0;
-      P.fill([[u - 7, v + 26, 1], [u - 7, v + 8], [u, v], [u + 7, v + 8], [u + 7, v + 26, 1]], { col: lit ? [1.5 * f, 1.15 * f, 0.4 * f] : "#1a0f04", ink: INK, inkW: w * 0.7, step });
-    }
-    metal([[-48, 985], [0, 1040, 1], [48, 985]]);
-    // the bit
+    // the bit, behind the shaft where they meet
     P.with((u, v) => [u * flat, v], () => {
-      if (sn) metal(sharp(bit).map(([u, v, k]) => [u + (sn * 30) / flat, v, k]), { col: GOLD.deep, col2: GOLD.dark });
-      metal(sharp(bit), { grad: [20, 650, 200, 955] });
-      // the warding slot, open through the metal
-      P.fill(sharp([[70, 704], [96, 704], [96, 744], [204, 744], [204, 766], [96, 766], [96, 830], [70, 830]]), { col: "#04100a", ink: INK, inkW: w, step, wob: 0 });
-      for (const [v, u1] of [[668, 190], [928, 190]]) P.line([[48, v], [u1, v]], [5, 3], GOLD.dark, { step });
+      if (sn) metal(put(sharp(bit)).map(([u, v, k]) => [u + (sn * 40) / flat, v, k]), { col: GOLD.deep, col2: GOLD.dark });
+      metal(put(sharp(bit)), { grad: [20, 400, 270, 700] });
+      P.fill(put(sharp([[78, 716], [116, 716], [116, 766], [146, 766], [146, 802], [116, 802], [116, 856], [78, 856]])), { col: "#04100a", ink: INK, inkW: w, step, wob: 0 });
+      P.line(put([[52, 684], [150, 668], [222, 682]]), [0, 8, 0], GOLD.hi, { step });
     });
+    // one round shaft, tapering, lit down its left side
+    metal([[-54, 110, 1], [54, 110, 1], [48, 600], [40, 960], [20, 1000], [0, 1012], [-20, 1000], [-40, 960], [-48, 600]], { grad: [-52, 0, 52, 0] });
+    P.fill([[14, 112], [54, 112], [48, 600], [40, 960], [12, 1004], [20, 600]], { col: GOLD.deep, a1: 0.65, step });
+    P.line([[-36, 140], [-32, 560], [-25, 940]], [0, 13, 0], GOLD.hi, { step, a1: 0.95 });
+    collar(150, 78, 24); collar(216, 64, 14); collar(366, 62, 14); collar(742, 60, 15); collar(940, 50, 12);
+    // the tower's lit windows
+    for (const v of [260, 318, 800, 866]) {
+      P.fill([[-18, v + 34, 1], [-18, v + 6], [0, v - 14], [18, v + 6], [18, v + 34, 1]], { col: "#04100a", ink: INK, inkW: w, step, wob: 0 });
+      P.fill([[-8, v + 28, 1], [-8, v + 10], [0, v], [8, v + 10], [8, v + 28, 1]], { col: [1.6 * glow, 1.2 * glow, 0.45 * glow], step, wob: 0 });
+    }
   });
 }
 

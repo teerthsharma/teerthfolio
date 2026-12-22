@@ -362,7 +362,7 @@ export function grip(P, col, pal = PAL, k = 1.25) {
 }
 // The whole seal. o: everything head() takes, plus pose ("pull" | "haul" | "meet" | "reach" | "rest" | "run"), dir (1 runs right,
 // -1 left), phase (run cycle in radians, from t if left out), link (false hides the cords), flex 0..1 (the strain of the pull), cape
-// false to leave it off. Draw inside P.with(place(x, y, h), ...) with k: inkFor(h) to put it in a scene. It only ever holds its own cord.
+// false to leave it off, arms [[elbow, wrist] x 2] to key a pose of its own (shut2 closes the leading hand). Draw inside P.with(place(x, y, h), ...) with k: inkFor(h) to put it in a scene. It only ever holds its own cord.
 export function figure(Q, o = {}) {
   const { t = 0, pose = "pull", pal = PAL, rim = "#ff9a5c", link = true, flex = 0 } = o, run = pose === "run";
   const dir = run ? o.dir ?? 1 : 1, wind = o.wind ?? (run ? 2 : 1), ph = o.phase ?? t * 9.4;
@@ -372,7 +372,7 @@ export function figure(Q, o = {}) {
     const th = (i ? -1.4 : 1.4) * Math.sin(ph), [sx, sy] = SHOULDERS[i], e = [sx + 170 * Math.sin(th), sy + 170 * Math.cos(th)], f = th + 1.6;
     return [e, [e[0] + 140 * Math.sin(f), e[1] + 140 * Math.cos(f)]];
   };
-  const arms = run ? [pump(0), pump(1)] : ARMS[pose].map(([e, w], i) => [[e[0] + (i ? strain : -strain), e[1]], [w[0] + (i ? strain : -strain), w[1]]]);
+  const arms = o.arms ?? (run ? [pump(0), pump(1)] : ARMS[pose].map(([e, w], i) => [[e[0] + (i ? strain : -strain), e[1]], [w[0] + (i ? strain : -strain), w[1]]]));
   // a runner leans into it and bobs; the legs stay under the hips
   const c = Math.cos(run ? 0.54 : 0), sn = Math.sin(run ? 0.54 : 0), bob = run ? -52 * Math.abs(Math.cos(ph)) : 0;
   const lean = (x, y) => [640 + c * (x - 640) - sn * (y - 770), 770 + bob + sn * (x - 640) + c * (y - 770)];
@@ -411,7 +411,7 @@ export function figure(Q, o = {}) {
     arms.forEach(([e, w], i) => {
       const ang = Math.atan2(w[1] - e[1], w[0] - e[0]), X = w[0] + 40 * Math.cos(ang), Y = w[1] + 40 * Math.sin(ang);
       if (run && !i) return;
-      if (i && pose !== "rest") openHand(P, X, Y, ang - 0.1, -1, 1.15, pal); else fist(P, X, Y, ang, i ? -1 : 1, 1.05, pal);
+      if (i && pose !== "rest" && !o.shut2) openHand(P, X, Y, ang - 0.1, -1, 1.15, pal); else fist(P, X, Y, ang, i ? -1 : 1, 1.05, pal);
     });
     // its cord still knotted round the wrist, streaming back
     if (link) {

@@ -1,5 +1,6 @@
 // The one who cuts the hall in two: a broad seal swordsman, cropped bristles, a white headband, black clothes with torn
 // hems and a very long blade. Wide, low and dark where MIRAGE is tall and white.
+import { mix } from "../painter.js";
 import { flip, hash, sealHead, turn, SKULL } from "./seal-head.js";
 import { fanHand } from "./mirage-fan.js";
 import { cel } from "./mirage-cel.js";
@@ -68,14 +69,27 @@ function face(P, o) {
 export function foeHead(P, o = {}) { P.with(turn(o), () => face(P, o)); }
 
 // ---- the blade: from the grip at (x, y), pointing along a ----------------------------------------------------------------------------
-export function blade(P, { x = 640, y = 360, a = -Math.PI / 2, len = 420, k = 1 } = {}) {
-  const c = Math.cos(a), s = Math.sin(a), at = (d, v = 0, h) => [x + c * d * len - s * v * k, y + s * d * len + c * v * k, h];
-  P.line([at(-0.22), at(0.02)], [17 * k, 17 * k], INK);
-  for (let i = 0; i < 5; i++) P.line([at(-0.2 + i * 0.043, -7), at(-0.17 + i * 0.043, 7)], [3 * k, 3 * k], "#d9d6dc");
-  P.fill([at(0.03, -9, 1), at(0.6, -12), at(0.92, -10), at(1.04, 8, 1), at(0.9, 8), at(0.5, 7), at(0.03, 8, 1)], { col: "#fbfafc", col2: "#a7a4b0", grad: [...at(0.5, -3).slice(0, 2), ...at(0.5, 5).slice(0, 2)], hard: 0.9, ink: INK, inkW: 4 * Math.sqrt(k), wob: 0.2 });
-  P.line([at(0.05, -2), at(0.55, -4), at(0.97, 3)], [1.6 * k, 1.6 * k, 0], INK, { a1: 0.6, wob: 0.2 });
-  P.line([at(0.025, -24), at(0.025, 24)], [13 * k, 13 * k], INK);
-  P.line([at(0.025, -20), at(0.025, 20)], [5 * k, 5 * k], "#b9b6c0");
+export function blade(P, { x = 640, y = 360, a = -Math.PI / 2, len = 420, k = 1, bold = false } = {}) {
+  // held rigid: acting and lean carry the grip and turn the blade, and never bend it
+  const B = P.base ?? P, c0 = 30 * Math.cos(a), s0 = 30 * Math.sin(a);
+  const [g, u, n] = B.bend([[x, y], [x + c0, y + s0], [x - s0, y + c0]], 0);
+  const S = g[2] ?? 1, d0 = Math.hypot(u[0] - g[0], u[1] - g[1]), c = (u[0] - g[0]) / d0, s = (u[1] - g[1]) / d0, side = Math.sign(c * (n[1] - g[1]) - s * (n[0] - g[0])) || 1;
+  // one shallow curve, the tip riding toward the back of the blade
+  const K = k * S, L = len * S, at = (d, v = 0, h) => { const V = (v + 18 * d * d) * K * side; return [g[0] + c * d * L - s * V, g[1] + s * d * L + c * V, h]; };
+  const run = (a0, a1, v0, v1 = v0) => Array.from({ length: 7 }, (_, i) => at(mix(a0, a1, i / 6), mix(v0, v1, i / 6)));
+  const held = B.stack;
+  B.stack = [];
+  try {
+    // bold: a black gutter and a broad white edge, so it never reads as one more speed line
+    if (bold) { P.line(run(0.03, 1.07, 0), [46 * K, 36 * K, 0], INK); P.line(run(0.04, 1.04, 0), [28 * K, 22 * K, 0], "#ffffff"); }
+    P.line(run(-0.22, 0.02, 0), [17 * K, 17 * K], INK);
+    for (let i = 0; i < 5; i++) P.line([at(-0.2 + i * 0.043, -7), at(-0.17 + i * 0.043, 7)], [3 * K, 3 * K], "#d9d6dc");
+    P.fill([at(0.03, -9, 1), at(0.2, -10.5), at(0.4, -11.5), at(0.6, -12), at(0.76, -11), at(0.92, -10), at(1.04, 8, 1), at(0.9, 8), at(0.7, 7.5), at(0.5, 7), at(0.3, 7.5), at(0.03, 8, 1)], { col: "#fbfafc", col2: "#a7a4b0", grad: [...at(0.5, -3).slice(0, 2), ...at(0.5, 5).slice(0, 2)], hard: 0.9, ink: INK, inkW: 4 * Math.sqrt(k), wob: 0.2 });
+    if (bold) P.line(run(0.05, 1.01, 5, 6), [15 * K, 13 * K, 0], "#ffffff");
+    P.line([...run(0.05, 0.55, -2, -4), at(0.76, -1), at(0.97, 3)], [1.6 * K, 1.6 * K, 0], INK, { a1: 0.6, wob: 0.2 });
+    P.line([at(0.025, -24), at(0.025, 24)], [13 * K, 13 * K], INK);
+    P.line([at(0.025, -20), at(0.025, 20)], [5 * K, 5 * K], "#b9b6c0");
+  } finally { B.stack = held; }
 }
 
 // ---- body -------------------------------------------------------------------------------------------------------------------------
@@ -94,7 +108,7 @@ const seg = ([ax, ay], [bx, by], wa, wb) => {
 };
 // the upper arm: a black sleeve from a cap on the shoulder to a torn mouth at the elbow
 function upper(P, s, e, o) {
-  const q = seg(s, e, 50, 31);
+  const q = seg(s, e, 37, 23);
   cloth(P, q, { rimW: 9, ...o });
   P.line([[(s[0] + e[0]) / 2 - 14, (s[1] + e[1]) / 2 - 8], [(s[0] + e[0]) / 2 + 2, (s[1] + e[1]) / 2 + 6], [e[0], e[1]]], [0, 5, 0], CLOTH.deep, { clip: q });
   P.line([[s[0] - 40, s[1] - 2], [s[0], s[1] + 34], [s[0] + 40, s[1] - 2]], [0, 4.4, 0], INK);
@@ -104,8 +118,9 @@ function upper(P, s, e, o) {
 const POSES = {
   ready: { neck: [640, 288], lean: 0.02, s: [[540, 300], [740, 300]], e: [[622, 436], [842, 394]], w: [[738, 370], [770, 322]], legs: [[[560, 470], [640, 500], [590, 600], [540, 704], [440, 704], [486, 590]], [[640, 500], [722, 470], [800, 580], [858, 704], [752, 704], [700, 600]]], sword: { x: 776, y: 316, a: -1.02, len: 430 } },
   cut: { neck: [566, 326], lean: -0.22, s: [[500, 350], [690, 318]], e: [[438, 430], [640, 440]], w: [[406, 494], [456, 474]], legs: [[[540, 480], [640, 500], [520, 590], [414, 704], [300, 704], [420, 560]], [[640, 500], [720, 480], [850, 600], [1008, 706], [896, 706], [720, 590]]], sword: { x: 402, y: 496, a: 2.72, len: 440 } },
-  crouch: { neck: [650, 372], lean: -0.08, s: [[550, 384], [750, 384]], e: [[560, 490], [816, 468]], w: [[694, 522], [752, 500]], legs: [[[558, 520], [640, 545], [552, 612], [520, 704], [420, 704], [432, 588]], [[640, 545], [726, 520], [846, 590], [872, 704], [770, 704], [722, 626]]], sword: { x: 756, y: 498, a: 0.22, len: 430 } },
-  push: { neck: [528, 352], lean: -0.26, s: [[460, 374], [642, 336]], e: [[478, 478], [736, 414]], w: [[596, 476], [650, 450]], legs: [[[500, 505], [590, 530], [468, 600], [430, 704], [322, 704], [378, 580]], [[590, 530], [670, 500], [836, 566], [1008, 640], [930, 688], [736, 604]]], sword: { x: 658, y: 446, a: 0.1, len: 440 } },
+  crouch: { neck: [650, 372], lean: -0.08, s: [[550, 384], [750, 384]], e: [[482, 478], [816, 468]], w: [[694, 522], [752, 500]], legs: [[[558, 520], [640, 545], [552, 612], [520, 704], [420, 704], [432, 588]], [[640, 545], [726, 520], [846, 590], [872, 704], [770, 704], [722, 626]]], sword: { x: 756, y: 498, a: 0.22, len: 430 } },
+  windup: { neck: [590, 326], lean: -0.1, s: [[520, 348], [700, 318]], e: [[508, 468], [810, 344]], w: [[740, 330], [776, 286]], legs: [[[500, 505], [590, 530], [468, 600], [430, 704], [322, 704], [378, 580]], [[590, 530], [670, 500], [836, 566], [1008, 640], [930, 688], [736, 604]]], sword: { x: 770, y: 290, a: -0.62, len: 440 } },
+  push: { neck: [528, 352], lean: -0.26, s: [[460, 374], [642, 336]], e: [[400, 470], [736, 414]], w: [[596, 476], [650, 450]], legs: [[[500, 505], [590, 530], [468, 600], [430, 704], [322, 704], [378, 580]], [[590, 530], [670, 500], [836, 566], [1008, 640], [930, 688], [736, 604]]], sword: { x: 658, y: 446, a: 0.1, len: 440 } },
   air: { neck: [566, 262], lean: -0.2, s: [[494, 284], [672, 260]], e: [[640, 340], [800, 258]], w: [[748, 236], [792, 204]], legs: [[[514, 430], [600, 462], [462, 508], [424, 610], [334, 582], [396, 466]], [[600, 462], [682, 432], [800, 520], [928, 560], [884, 640], [700, 556]]], sword: { x: 802, y: 196, a: -0.55, len: 420 } },
   daze: { limp: true, neck: [640, 280], lean: 0.05, s: [[544, 296], [736, 296]], e: [[506, 424], [786, 414]], w: [[520, 520], [752, 500]], legs: [[[564, 470], [640, 496], [610, 600], [592, 704], [500, 704], [530, 590]], [[640, 496], [716, 470], [756, 590], [800, 704], [704, 704], [672, 600]]], sword: { x: 756, y: 498, a: 1.02, len: 360 } },
   lost: { limp: true, neck: [640, 252], lean: 0, s: [[552, 270], [728, 270]], e: [[512, 380], [768, 380]], w: [[512, 478], [776, 478]], legs: [[[578, 468], [640, 490], [626, 596], [618, 704], [528, 704], [560, 580]], [[640, 490], [702, 468], [722, 580], [754, 704], [664, 704], [654, 596]]], sword: { x: 776, y: 492, a: 1.2, len: 220 } },
@@ -116,6 +131,7 @@ const LIMBS = {
   air: [[[552, 440], [426, 540], [378, 606]], [[640, 440], [770, 530], [896, 596]]],
   cut: [[[588, 484], [456, 578], [362, 686]], [[668, 484], [826, 582], [946, 686]]],
 };
+LIMBS.windup = LIMBS.push;
 function limb(P, [hip, knee, ankle], side) {
   const rim = { rimDir: [side * 0.85, -0.5] };
   const d = Math.hypot(ankle[0] - knee[0], ankle[1] - knee[1]), u = [(ankle[0] - knee[0]) / d, (ankle[1] - knee[1]) / d];
@@ -170,7 +186,7 @@ export const HAND = { base: "#bdb9c2", shade: "#77737f" };
 function arms(P, q) {
   // the near sleeve a value lighter, so it stands off the jacket
   upper(P, q.s[0], q.e[0], { col: "#4a4558", col2: "#2b2736" });
-  blade(P, q.sword);
+  blade(P, { ...q.sword, bold: q.bold });
   for (const i of [1, 0]) forearm(P, q.e[i], q.w[i]);
   const hand = (p, k, a, m) => fanHand(P, { x: p[0], y: p[1], k, a, flip: m, skin: HAND });
   hand(q.w[1], 0.72, q.sword.a + Math.PI / 2, false);
@@ -182,7 +198,7 @@ const HEAD_K = 0.56;
 // The whole swordsman, standing on (x, y), h px tall. o: pose (a key of POSES), mirror, t, mood, rim, sword: where the blade is instead
 export function foe(P, o = {}) {
   const { x = 640, y = 705, h = 560, pose = "ready", mirror = false } = o, k = h / 640, m = mirror ? -1 : 1;
-  const q = o.sword ? { ...POSES[pose], sword: o.sword } : POSES[pose];
+  const q = { ...POSES[pose], ...(o.sword && { sword: o.sword }), bold: o.bold };
   const place = (px, py) => [x + (px - 640) * k * m, y + (py - 706) * k, k];
   const neck = (px, py) => [q.neck[0] + (px - 640) * HEAD_K, q.neck[1] + 14 + (py - 392) * HEAD_K, HEAD_K];
   const mood = o.mood ?? (pose === "lost" ? "stunned" : "roar");

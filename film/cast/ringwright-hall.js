@@ -41,6 +41,22 @@ function stele(P, x, base, h, w, d, seed, t) {
   P.line([[x - w * 0.12, top + 34], [x - w * 0.02, top + h * 0.4], [x - w * 0.16, top + h * 0.62]], [2, 1.4, 0], INK, { clip: q });
 }
 
+// a stele taken off at the waist: the stump, the top toppling away from the middle, rubble, and the burst where it was struck
+function broken(P, x, base, h, w, d, t, age) {
+  const cut = base - h * 0.5, s = x < 640 ? -1 : 1, fall = Math.min(1.4, age), turn = s * 2.2 * fall, c = Math.cos(turn), n = Math.sin(turn);
+  stele(P, x, base, h * 0.5, w, d, x, t);
+  // the raw break, still hot, and the dust it throws
+  P.line([[-0.62, 8], [-0.3, -16], [-0.08, 12], [0.16, -22], [0.38, 6], [0.62, -12]].map(([u, v]) => [x + u * w, cut + v, 1]), [7, 7], [2.6, 1.5, 0.45], { wob: 0 });
+  for (let i = 0; i < 9 && age < 1.1; i++) { const k = hash(i + x + 21), r = (22 + 56 * k) * Math.min(1, age * 4), cx = x + (i - 4) * w * 0.3 * (1 + age), cy = cut + 20 * (hash(i + 5) - 0.5) - 90 * age * k; P.fill(Array.from({ length: 9 }, (_, j) => [cx + r * (1 + 0.2 * (j % 2)) * Math.cos(j * 0.698), cy + r * 0.7 * (1 + 0.2 * (j % 2)) * Math.sin(j * 0.698)]), { col: "#6fae9a", a1: 0.65 * (1 - age / 1.1), soft: 5, wob: 0 }); }
+  if (fall < 1.2) P.with((px, py) => { const dx = px - x, dy = py - (cut - h * 0.28); return [x + dx * c - dy * n + s * 190 * fall, cut - h * 0.28 + dx * n + dy * c - 90 * fall + 430 * fall * fall]; }, () => stele(P, x, cut - 8, h * 0.52, w * 0.92, d, x + 5, t));
+  for (let i = 0; i < 16; i++) {
+    const k = hash(i + x), a = -2.9 + 2.7 * hash(i + x + 7), v = 190 + 480 * k, u = Math.min(1.5, age), px = x + Math.cos(a) * v * u, py = cut + Math.sin(a) * v * u + 520 * u * u, r = 10 + 34 * k * k, th = k * 9 + u * 8;
+    if (py < 760) P.fill([0, 2.1, 4.2].map((j) => [px + r * Math.cos(th + j), py + r * Math.sin(th + j), 1]), { col: i % 3 ? "#1c5a4e" : "#e8a055", ink: INK, inkW: 3, rim: "#ffd08a", rimW: 8, wob: 0 });
+  }
+  const hit = Math.exp(-age * 4.5);
+  if (hit > 0.05) P.fill(Array.from({ length: 16 }, (_, i) => { const a = (i / 16) * 6.283, r = (i % 2 ? 40 : 230) * hit; return [x + r * Math.cos(a), cut + r * Math.sin(a), 1]; }), { col: [2.6, 1.9, 0.8], wob: 0 });
+}
+
 // a band of writing hanging in the air
 export function scroll(P, pts, w, t, o = {}) {
   const spine = pts.map(([x, y], i) => [x + 9 * Math.sin(t * 0.9 + i * 1.7), y + 12 * Math.sin(t * 1.2 + i * 2.3)]);
@@ -60,7 +76,11 @@ export function hall(P, t, o = {}) {
   arch(P, 640, H + 70, 430, 30, 3.05, 3.9, "#10443c", TEAL);
   arch(P, 640, H + 70, 430, 30, 5.5, 6.4, "#10443c", COPPER);
   for (let i = 0; i < 16; i++) { const x = 180 + i * 62 + 26 * hash(i), h = 34 + 96 * hash(i + 4) * (0.35 + Math.abs(x - 640) / 640); stele(P, x, H + 4, h, 20 + 14 * hash(i + 8), 0.1, i * 31, t); }
-  for (const [x, dy, h, w, d] of [[318, 26, 250, 58, 0.45], [962, 26, 270, 60, 0.45], [196, 62, 372, 88, 0.65], [1096, 62, 340, 86, 0.65], [46, 130, 560, 138, 0.9], [1244, 132, 590, 142, 0.9]]) stele(P, x, H + dy, h, w, d, x, t);
+  for (const [x, dy, h, w, d] of [[318, 26, 250, 58, 0.45], [962, 26, 270, 60, 0.45], [196, 62, 372, 88, 0.65], [1096, 62, 340, 86, 0.65], [46, 130, 560, 138, 0.9], [1244, 132, 590, 142, 0.9]]) {
+    const age = o.broke?.[x];
+    if (age === undefined || age < 0) stele(P, x, H + dy, h, w, d, x, t);
+    else broken(P, x, H + dy, h, w, d, t, age);
+  }
   if (o.scrolls === false) return;
   scroll(P, [[-60, 250], [150, 180], [300, 262], [430, 232], [500, 150]], 34, t);
   scroll(P, [[1340, 120], [1150, 232], [990, 170], [880, 270], [800, 330]], 30, t + 3);

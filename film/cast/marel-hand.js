@@ -1,5 +1,6 @@
 // Marel's fore flipper close up: it opens, and the two weights she kept in it lie on its pad and lift a little into their own light.
 import { mix } from "../painter.js";
+import { clamp } from "../fx.js";
 import { weight } from "./marel-balance.js";
 import { hash } from "./seal-head.js";
 
@@ -8,17 +9,17 @@ const PELT = { col: "#827d81", shade: "#575159", ink: INK, inkW: 6, rim: "#ffdc8
 
 // open 0 curled .. 1 flat open
 export function palm(P, { open = 1 } = {}) {
-  const k = (a, b, c) => [mix(a[0], b[0], open), mix(a[1], b[1], open), c ?? 0];
-  // the thumb: one rounded lobe off the far side
-  P.fill([[450, 540], [500, 462], k([560, 420], [548, 392]), k([610, 424], [612, 394]), k([612, 462], [640, 436]), [610, 510], [560, 560]], PELT);
-  // the mitten: one smooth paddle, its end in four shallow scallops
-  const q = [[380, 540], [470, 490], [600, 472], k([740, 440], [780, 462]), k([820, 436], [912, 468]), k([868, 446], [972, 492]), k([866, 482, 1], [968, 520, 1]), k([900, 494], [1006, 546]), k([890, 532, 1], [978, 576, 1]), k([904, 556], [990, 606]), k([868, 578, 1], [938, 624, 1]), k([856, 610], [916, 650]), k([800, 626], [850, 660]), [720, 650], [580, 668], [420, 690]];
+  // one mitten of a paw: the toes are shallow notches in its far edge, and curled they come up into a cup
+  const k = (x, y, c = 0) => [x - 150 * (1 - open) * clamp((x - 740) / 240), y - 80 * (1 - open) * clamp((x - 700) / 280), c];
+  const q = [[380, 540], [470, 488], [590, 470], [720, 478], [830, 468], k(900, 458), k(950, 476), k(928, 505, 1), k(994, 514), k(1000, 540), k(962, 556, 1), k(996, 578), k(978, 610), k(938, 604, 1), k(950, 634), k(910, 658), [820, 672], [700, 710], [560, 728], [430, 712]];
   P.fill(q, PELT);
-  P.fill([[570, 530], [660, 496], [790, 492], [890, 520], [900, 566], [810, 604], [680, 614], [590, 584]], { clip: q, col: "#9a9396" });
-  P.fill([[400, 640], [640, 626], [820, 604], [960, 600], [860, 700], [412, 710]], { clip: q, col: "#575159" });
-  // the webs: short lines in from each notch
-  for (const [a, b] of [[k([866, 482], [968, 520]), [800, 506]], [k([890, 532], [978, 576]), [818, 546]], [k([868, 578], [938, 624]), [800, 580]]]) P.line([a, [mix(a[0], b[0], 0.55), mix(a[1], b[1], 0.55) - 3], b], [7, 4, 0], INK);
-  P.line([[520, 556], [590, 540], [640, 500]], [0, 5, 0], INK, { a1: 0.8 });
+  P.fill([[540, 532], [660, 496], k(850, 494), k(930, 552), k(860, 614), [690, 632], [570, 598]], { clip: q, col: "#9a9396" });
+  P.fill([[400, 650], [640, 644], k(830, 622), k(1010, 590), [1000, 740], [412, 740]], { clip: q, col: "#575159" });
+  for (const [x, y, dx, dy] of [[928, 505, -74, 10], [962, 556, -82, 2], [938, 604, -74, -8]]) P.line([k(x, y), k(x + dx * 0.5, y + dy * 0.2), k(x + dx, y + dy)], [6, 4, 0], INK, { a1: 0.85 });
+  for (const [x, y, a] of [[948, 477, -0.3], [999, 528, 0], [991, 594, 0.35], [946, 640, 0.7]]) {
+    const [X, Y] = k(x, y), c = Math.cos(a), n = Math.sin(a), T = (u, v, e) => [X + u * c - v * n, Y + u * n + v * c, e];
+    P.fill([T(-12, -9, 1), T(12, -6), T(32, 8, 1), T(8, 7), T(-12, 8, 1)], { col: "#3a2c34", ink: INK, inkW: 3, rim: "#ffdc8a", rimW: 4, rimDir: [0.1, -1] });
+  }
   for (let i = 0; i < 46; i++) { const x = 430 + 440 * hash(i), y = 480 + 170 * hash(i + 40); P.line([[x, y], [x + 11, y + 2]], [0, 2.4, 0], i % 3 ? "#5f5961" : "#cfc5c3", { clip: q, a1: 0.8 }); }
   // the sleeve, lined in moss
   const sleeve = [[-260, 700, 1], [120, 600], [352, 500, 1], [446, 706, 1], [240, 800], [-100, 1040, 1]];

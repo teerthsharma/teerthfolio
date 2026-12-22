@@ -111,19 +111,20 @@ function sash(P, t, wind, rim) {
 
 // arms: shoulder, elbow, wrist on the left of the picture; mirrored for the right
 const flesh = (rim) => ({ col: SKIN.skin, shade: SKIN.shade, shadeW: 30, ink: INK, inkW: 3.4, tex: 0.25, rim, rimW: 8 });
-function coils(P, a, b, rim) {
+function coils(P, a, b, rim, k = 1) {
   const dx = b[0] - a[0], dy = b[1] - a[1], L = Math.hypot(dx, dy) || 1, nx = -dy / L, ny = dx / L, ux = dx / L, uy = dy / L;
   const n = Math.max(2, Math.round((L * 0.36) / 17));
   for (let i = 0; i < n; i++) {
-    const u = 0.66 + (0.34 * i) / n, w = 45 - 30 * Math.max(0, u - 0.4), at = (k, v) => [a[0] + dx * u + nx * k + ux * v, a[1] + dy * u + ny * k + uy * v];
+    const u = 0.66 + (0.34 * i) / n, w = (45 - 30 * Math.max(0, u - 0.4)) * k, at = (k, v) => [a[0] + dx * u + nx * k + ux * v, a[1] + dy * u + ny * k + uy * v];
     rope(P, [at(-w, -6 + 4 * hash(i)), at(0, 4), at(w, 6 - 4 * hash(i + 9))], 12, { rim });
   }
 }
 function arm(P, side, [sh, el, wr], hand, rim) {
   const m = ([x, y]) => (side < 0 ? [x, y] : [2 * CX - x, y]), a = m(sh), b = m(el), c = m(wr);
-  segment(P, a, b, [92, 106, 62], flesh(rim));
-  segment(P, b, c, [68, 84, 46], flesh(rim));
-  coils(P, b, c, rim);
+  const k = hand?.thick ?? 1;
+  segment(P, a, b, [92, 106, 62 * k], flesh(rim));
+  segment(P, b, c, [68 * k, 84 * k, 46 * k], flesh(rim));
+  coils(P, b, c, rim, k);
   if (!hand) return;
   const [x, y] = m([hand.x, hand.y]);
   (hand.open ? palm : fist)(P, { ...hand, x, y, ang: (hand.ang ?? 0) * (side < 0 ? 1 : -1), mirror: side > 0, ...SKIN, cord: true, rim });
@@ -136,6 +137,9 @@ const POSES = {
   // the count complete: both fists clenched low, chest open
   power: [[[476, 466], [352, 556], [362, 650], { x: 362, y: 706, s: 0.8, ang: 2.95 }], [[476, 466], [352, 556], [362, 650], { x: 362, y: 706, s: 0.8, ang: 2.95 }]],
   victory: [[[476, 466], [424, 590], [424, 694], { x: 424, y: 742, s: 0.42, ang: 3.14 }], [[476, 466], [290, 420], [262, 262], { x: 258, y: 190, s: 0.66, ang: -0.1 }]],
+  // the fist thrown up in two drawings before victory: cocked at the hip, then passing the chest
+  coil: [[[476, 466], [424, 590], [424, 694], { x: 424, y: 742, s: 0.42, ang: 3.14 }], [[476, 466], [352, 610], [444, 672], { x: 486, y: 672, s: 0.66, ang: 1.6 }]],
+  rise: [[[476, 466], [424, 590], [424, 694], { x: 424, y: 742, s: 0.42, ang: 3.14 }], [[476, 466], [300, 540], [336, 410], { x: 344, y: 344, s: 0.72, ang: 0.1 }]],
   // the one counter, straight down the lens
   counter: [[[476, 466], [356, 530], [420, 640], { x: 446, y: 640, s: 0.52, ang: 1.9 }], [[478, 470], [372, 626], [480, 650], { x: 552, y: 596, s: 1.45, ang: 0.8 }]],
   strike: [[[476, 466], [380, 590], [470, 620], { x: 500, y: 610, s: 0.6, ang: 1.6 }], [[500, 470], [330, 372], [190, 282], { x: 130, y: 240, s: 1.1, ang: -0.94 }]],
@@ -169,7 +173,8 @@ export function throwArm(P, sh, el, wr, s, w = 1, rim = "#ffd36a", look = { ...S
 }
 
 // o: x, y (where the soles stand), s (scale), t, wind, yaw/pitch/roll, expression, pose (idle|guard|power|counter|strike), lean, rim,
-// noArm (the scene draws his right-of-picture arm itself), reach {to, s, glow} (that arm thrown, knuckles on the sheet point `to`)
+// noArm (the scene draws his right-of-picture arm itself), reach {to, s, glow, len, back} (that arm thrown, knuckles on the sheet point `to`),
+// reachOff {to, s, len, over} (the other arm the same way; over: it crosses in front of the trunk)
 export function champion(P, o = {}) {
   const { x = 640, y = 1100, s = 1, t = 0, wind = 1, pose = "guard", lean = 0 } = o;
   const rim = o.rim ?? "#ffd36a", breathe = 2.4 * Math.sin(t * 2.1);
@@ -177,22 +182,31 @@ export function champion(P, o = {}) {
     let [L, R] = POSES[pose];
     const front = pose === "counter" || pose === "strike" || !!o.reach;
     if (o.reach) {
-      const k = o.reach.s / s, a = solve([804, 466], inTrunk({ x, y, s, lean }, o.reach.to), k, 140, o.reach.bend ?? 1), m = ([px, py]) => [1280 - px, py];
-      R = [R[0], m(a.el), m(a.wr), { x: 1280 - a.x, y: a.y, s: k, ang: -a.ang, glow: o.reach.glow }];
+      const k = o.reach.s / s, a = solve([804, 466], inTrunk({ x, y, s, lean }, o.reach.to), k, o.reach.len ?? 140, o.reach.bend ?? 1), m = ([px, py]) => [1280 - px, py];
+      R = [R[0], m(a.el), m(a.wr), { x: 1280 - a.x, y: a.y, s: k, ang: -a.ang, glow: o.reach.glow, back: o.reach.back, thick: o.reach.thick }];
     }
+    if (o.reachOff) {
+      const k = o.reachOff.s / s, a = solve([476, 466], inTrunk({ x, y, s, lean }, o.reachOff.to), k, o.reachOff.len ?? 140, 1);
+      L = [L[0], a.el, a.wr, { x: a.x, y: a.y, s: k, ang: a.ang, back: o.reachOff.back }];
+    }
+    const over = o.reachOff?.over;
     p.with((px, py) => [px, py + SQUAT], () => scarf(p, t, wind, rim));
     p.with(short, () => legs(p, rim));
     // the trunk breathes and leans about the hips
     const c = Math.cos(lean), n = Math.sin(lean);
     p.with((px, py) => [640 + c * (px - 640) - n * (py - 720), SQUAT + 720 + n * (px - 640) + c * (py - 720) + breathe * Math.max(0, Math.min(1, (760 - py) / 200))], () => {
+      // a raised arm comes out from behind the trunk, so it leaves the body at the shoulder and not across the chest
+      const raised = (pose === "victory" || pose === "rise") && !front && !o.noArm;
+      if (raised) arm(p, 1, R, R[3], rim);
       torso(p, t, rim);
       sash(p, t, wind, rim);
-      arm(p, -1, L, L[3], rim);
-      if (!front && !o.noArm) arm(p, 1, R, R[3], rim);
+      if (!over) arm(p, -1, L, L[3], rim);
+      if (!front && !o.noArm && !raised) arm(p, 1, R, R[3], rim);
       pauldron(p, rim);
       p.with(seat, () => head(p, { ...o, t, rim }));
       p.with((px, py) => [px, py + 46], () => collar(p, rim));
       if (front && !o.noArm) arm(p, 1, R, R[3], rim);
+      if (over) arm(p, -1, L, L[3], rim);
     });
   });
 }

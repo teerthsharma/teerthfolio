@@ -12,7 +12,7 @@ const cream = { col: FUR.pale, shade: FUR.dark, shadeW: 26, light: [-0.2, -1], i
 const closed = (q) => [...q, q[0]];
 
 // shoulder to tip: one tapered paddle, wrapped to the middle, white fur from there to a rounded tip, the thumb a lobe of its edge
-function flipper(P, S, T, { bend = 30, rim = RIM, thumb = 1 } = {}) {
+export function flipper(P, S, T, { bend = 30, rim = RIM, thumb = 1 } = {}) {
   const dx = T[0] - S[0], dy = T[1] - S[1], L = Math.hypot(dx, dy) || 1, nx = -dy / L, ny = dx / L;
   const up = dy < -60, R = up ? 30 : 52;
   const [, l, r, c] = band([S, [S[0] + dx * 0.5 + nx * bend, S[1] + dy * 0.5 + ny * bend], T], up ? [134, 98, 84, 54] : [134, 100, 116, 90]);
@@ -43,7 +43,7 @@ function flipper(P, S, T, { bend = 30, rim = RIM, thumb = 1 } = {}) {
   P.line(closed(q.map(([x, y]) => [x, y, 1])), [5.5, 5.5], INK);
 }
 // the mitt closed round the pole: two curled fingers lie across it
-function grip(P, [x, y], top) {
+export function grip(P, [x, y], top) {
   const a = Math.atan2(top[1] - y, top[0] - x), c = Math.cos(a), s = Math.sin(a);
   for (const u of [-6, 30]) {
     const q = [[x + c * u + s * 40, y + s * u - c * 40], [x + c * (u + 8), y + s * (u + 8)], [x + c * u - s * 30, y + s * u + c * 30]];
@@ -137,6 +137,8 @@ export const POSES = {
   land: { sq: 0.84, head: [40, 6, 0.2, 0.3], near: [[486, 580], [268, 360], -60], free: [[794, 580], [860, 1010], -60], feet: [[430, 1040], [640, 1066]], tail: [[800, 930], [1010, 700]], pole: { grip: [270, 366], top: [120, 40], foot: [420, 690], hang: [10, 30] } },
   // swinging by one flipper from the lantern overhead
   hang: { sq: 1.04, head: [-20, 30, -0.16, 0.25], near: [[486, 520], [270, 730], 46], free: [[820, 480], [950, -70], 60], feet: [[520, 1040], [760, 950]], tail: [[760, 950], [920, 1110]], pole: { grip: [276, 726], top: [90, 440], foot: [440, 990], hang: [-20, 440] } },
+  // balled up in the middle of a somersault, the pole clutched across
+  tuck: { sq: 0.8, head: [0, 44, 0.16, 0.2], near: [[486, 560], [530, 810], 70], free: [[794, 560], [760, 800], -70], feet: [[540, 930], [752, 940]], tail: [[760, 890], [920, 790]], pole: { grip: [530, 810], top: [170, 690], foot: [840, 880], hang: [66, 770] } },
   // the shot through the air: one flipper reaching past the head, the pole and legs trailing
   dive: { sq: 1, head: [0, 10, 0.06, 0.2], near: [[486, 520], [330, 850], -40], free: [SH[1], [1070, -90], -46], feet: [[560, 1090], [760, 1030]], tail: [[720, 960], [720, 1190]], pole: { grip: [330, 846], top: [200, 1150], foot: [470, 440], hang: [110, 1140] }, flame: true },
 };
@@ -168,6 +170,7 @@ export function figure(P, o = {}) {
     wrap(P, c);
   });
   flipper(P, p.free[0], p.free[1], { bend: p.free[2], rim });
+  if (o.held) o.held(P);
   const f = o.flame ?? (p.flame ? 1 : 0);
   if (f > 0) { const [x, y] = p.free[1], dx = x - p.free[0][0], dy = y - p.free[0][1], l = Math.hypot(dx, dy) || 1; glow(P, x, y - 80, 130, 0.08 * f); flame(P, x + (dx / l) * 42, y + (dy / l) * 42 + 6, 0.95 * f, { t }); }
   P.with((x, y) => [x + hx, y + hy + drop], () => fireflies(P, scarfSpines, { t, lit: o.scarfGlow ?? 1 }));
@@ -253,19 +256,25 @@ const BACK_TAILS = [
 ];
 export function back(P, o = {}) {
   const t = o.t ?? 0, rim = o.rim ?? RIM;
-  scarfTails(P, o.look ? o : { ...o, tails: BACK_TAILS });
+  scarfTails(P, o.look && o.yaw === undefined ? o : { ...o, tails: BACK_TAILS });
   leg(P, [552, 890], [486, 1060], -1, rim);
   leg(P, [728, 890], [802, 1060], 1, rim);
   if (o.pole !== false) pole(P, POLE, { t, rim });
   flipper(P, SH[0], [322, 664], { bend: 44, rim, thumb: -1 });
-  flipper(P, SH[1], o.look ? [1010, 340] : [960, 744], { bend: -44, rim });
+  const tip = o.look ? (o.tip ?? [1010, 340]) : [960, 744], point = o.look && tip[1] < 500;
+  if (!point) flipper(P, SH[1], tip, { bend: -44, rim });
   torso(P, { t, rim, rim2: rim, back: true });
   talisman(P, 548, 556, { ang: 0.08, len: 210, w: 74, t, seed: 4 });
   talisman(P, 734, 590, { ang: -0.12, len: 166, w: 58, t, seed: 8 });
   tailFin(P, [640, 900], [700, 1090], t, rim);
   const neck = [[470, 392, 1], [560, 430], [640, 446], [730, 428], [812, 380, 1], [826, 444], [760, 496], [640, 520], [530, 494], [462, 446]];
   // over the shoulder: the back of the head stays, the face comes round past it
-  if (o.look) { P.with(place(668, 366, 1.14, 640, 300), () => head(P, { ...o, look: [5, -2], expr: "power", yaw: 0.7, roll: 0.24 })); P.fill(neck, { col: SCARF.base, shade: SCARF.shade, shadeW: 30, light: [0.15, -1], ink: SCARF.ink, inkW: 5, tex: 0.2 }); P.line(closed(neck), [4, 4], SCARF.ink); }
+  if (o.look) {
+    // the collar lies under the chin: the head sits down into it
+    P.with((x, y) => [x + 14, y + 34], () => { P.fill(neck, { col: SCARF.base, shade: SCARF.shade, shadeW: 30, light: [0.15, -1], ink: SCARF.ink, inkW: 5, tex: 0.2 }); P.line(closed(neck), [4, 4], SCARF.ink); });
+    P.with(place(668, 372, 1.14, 640, 300), () => head(P, { ...o, look: o.eyes ?? [5, -2], expr: o.expr ?? "power", yaw: o.yaw ?? 0.7, roll: o.roll ?? 0.24 }));
+    if (point) flipper(P, SH[1], tip, { bend: -30, rim });
+  }
   else {
     headBack(P, { t, rim });
     P.fill(neck, { col: SCARF.base, shade: SCARF.shade, shadeW: 30, light: [0.15, -1], ink: SCARF.ink, inkW: 5, tex: 0.2 });

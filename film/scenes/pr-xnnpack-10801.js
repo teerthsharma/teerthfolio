@@ -4,8 +4,8 @@
 import * as M from "../cast/mirage.js";
 import * as Foe from "../cast/mirage-foe.js";
 import { flakes, oddRoom, room, stack } from "../cast/mirage-room.js";
-import { below, change, inverted, overhead, paperDoll, platePup, pupWakes, snap } from "../cast/mirage-sets.js";
-import { burst, hash, inCubic, outBack, outCubic, ramp, shake, slash, smooth, twos } from "../fx.js";
+import { below, change, inverted, overhead, paperDoll, parcel, petals, platePup, pupWakes, snap, STAGES } from "../cast/mirage-sets.js";
+import { act, burst, hash, inCubic, outBack, outCubic, ramp, shake, slash, smooth, twos } from "../fx.js";
 import { mix, mixc } from "../painter.js";
 
 export const dur = 17.5;
@@ -144,6 +144,21 @@ void main() {
   o = vec4(col, 1);
 }`;
 
+// a standing panel with her in it. uB: centre x, mirrored -1 or 1. uTex her bust, drawn at 0.85 about (800, 400)
+const PANEL = FRAME + `
+uniform sampler2D uTex;
+void main() {
+  vec2 p = px(), d = p - vec2(uB.x, 372); float m = uB.y, hw = 190.;
+  float hh = mix(300., 252., clamp((d.x * m + hw) / (2. * hw), 0., 1.)); // the outer edge stands nearer
+  float e = min(hw - abs(d.x), hh - abs(d.y));
+  if (e < -16.) { o = vec4(0); return; }
+  if (e < 0.) { float a = .4 * (1. + e / 16.); o = vec4(0, 0, 0, a); return; }
+  vec2 l = vec2(840. + d.x * m / .7, 375. + d.y / .72);
+  vec3 col = texture(uTex, st((l - vec2(800, 400)) * .85 + vec2(640, 360))).rgb;
+  col = mix(col, uA.rgb, step(e, 15.)); col = mix(col, vec3(.035, .028, .045), step(e, 10.));
+  o = vec4(col, 1);
+}`;
+
 // inside the fold: warm white paper, the room printed faint on both walls, deep ink in the valley. uTex the room's picture
 const INSIDE = `
 uniform sampler2D uTex;
@@ -152,12 +167,13 @@ void main() {
   float x = abs(d.x), depth = x / 640.;
   vec2 q = vec2(640. - x * .95, clamp(360. + d.y / (.62 + .6 * depth), 0., 720.));
   float lum = dot(texture(uTex, vec2(q.x / 1280., 1. - q.y / 720.)).rgb, vec3(.3, .59, .11));
-  vec3 col = vec3(.96, .935, .895) * (.74 + .26 * smoothstep(.0, .75, lum));
+  vec3 col = vec3(.5, .48, .5) * (.9 + .1 * smoothstep(.0, .75, lum));
   col *= d.x > 0. ? .8 : 1.;
   col *= .86 + .14 * fbm(p * .045) + .13 * fbm(p * .4);
   col += .09 * smoothstep(.68, .86, fbm(p * vec2(.07, .42) + 7.)) - .07 * smoothstep(.7, .88, fbm(p * vec2(.4, .08) + 31.));
-  float valley = smoothstep(250., 12., x + 26. * (fbm(p * .02) - .5));
-  col = mix(col, vec3(.035, .028, .055), valley);
+  float slot = x + 10. * (fbm(p * .02) - .5);
+  col = mix(col, vec3(.035, .028, .055), step(slot, 214.));
+  col = mix(col, vec3(.96, .94, .91) * (.9 + .1 * fbm(p * .3)), step(slot, 190.));
   o = vec4(col, 1);
 }`;
 
@@ -171,10 +187,11 @@ void main() { // black lacquer behind everything, a pale bloom where the light s
 
 export async function load(F) {
   await F.loadPlates("pr-xnnpack-10801");
-  F.shader("HALL", HALL); F.shader("CARD", CARD); F.shader("CUT", CUT); F.shader("LEAVES", LEAVES); F.shader("INSIDE", INSIDE); F.shader("DARK", DARK);
+  F.shader("HALL", HALL); F.shader("CARD", CARD); F.shader("CUT", CUT); F.shader("LEAVES", LEAVES); F.shader("INSIDE", INSIDE); F.shader("DARK", DARK); F.shader("PANEL", PANEL);
   F.air.COPY = F.g.pass(COPY);
   F.hold = F.g.target(F.paint.w, F.paint.h);
   F.pup = F.g.target(F.paint.w, F.paint.h);
+  F.pup2 = F.g.target(F.paint.w, F.paint.h);
 }
 const keep = (F) => F.g.draw(F.air.COPY, F.hold, { uTex: F.paint });
 
@@ -235,22 +252,35 @@ function mirrored(P, o, a = 0.16) {
 
 // the shot that sits on the back of the sheet: her, full height, standing on the pup's own spot
 function arrival(F, t, o = {}) {
-  const d = twos(t), cam = o.cam ?? {};
+  const cam = o.cam ?? {};
   hall(F, t, 452, cam);
   F.cels((P) => {
     farScreens(P, 452, t);
+    // ink washed into the polish
+    for (let i = 0; i < 9; i++) { const y = 480 + 27 * i + 14 * hash(i), x = 1400 * hash(i + 31) - 60, l = 150 + 260 * hash(i + 7); P.line([[x - l, y], [x, y + 5 * hash(i + 2)], [x + l, y - 3]], [0, 7 + i, 0], "#3c3947", { a1: 0.32, soft: 5, wob: 1.5 }); }
+    byobu(P, 260, 540, 0.62, 0.2, 0);
+    byobu(P, 1262, 700, 0.95, 0, 0);
     byobu(P, 40, 690, 1.12, 0, 1); // one near enough to tower
     byobu(P, 1130, 520, 0.46, 0, 2);
-    if (o.form !== undefined) { // on her way back to the pup, in the drawings she came by
-      if (o.form === 0) return snap(P, o.age, () => platePup(P));
-      shadow(P, PUP[0], [704, 700, 682][o.form], [62, 100, 110][o.form]);
-      return snap(P, o.age, () => change(P, d, [0, 2, 3][o.form]));
-    }
-    shadow(P, PUP[0], 660, 120);
-    const q = { t: d, x: PUP[0], y: 660, h: 600, wind: o.wind ?? 1.2, stream: o.stream ?? -0.1, shut: o.shut ?? 0, lift: o.lift ?? 0, yaw: o.yaw, roll: o.roll };
-    mirrored(P, q);
-    M.figure(P, q);
+    if (o.form) return morph(P, o.form, o.age);
+    if (o.her !== false) herself(P, t, o);
   }, cam);
+}
+// on her way back: the leaves wrap her, burst, and the pup drops out of them
+function morph(P, n, age) {
+  shadow(P, PUP[0], 700, n < 2 ? 110 : 70);
+  if (n === 1) return snap(P, age, () => parcel(P, 128, 540, 2));
+  if (n === 2) { petals(P, 0.35); return P.with((x, y) => [x, y - 66], () => platePup(P)); }
+  if (n === 3) return P.with((x, y) => [637 + (x - 637) * 1.18, 696 + (y - 696) * 0.82], () => platePup(P));
+  platePup(P);
+}
+function herself(P, t, o) {
+    shadow(P, PUP[0], 660, 120);
+    const d = twos(t), q = { t: d, x: PUP[0], y: 660, h: 600, wind: o.wind ?? 1.2, stream: o.stream ?? -0.1, shut: o.shut ?? 0, lift: o.lift ?? 0, yaw: o.yaw, roll: o.roll };
+    const bend = o.keys && act(t, { x: PUP[0], foot: 660, top: 40, keys: o.keys, snap: 3 });
+    mirrored(P, q);
+    if (bend) P.with(bend, () => M.figure(P, q));
+    else M.figure(P, q);
 }
 
 // what is painted on the screen: her, on white paper, where the real one stands behind it
@@ -321,6 +351,41 @@ function back(P, t, lift) {
   P.fill([[158, hy - 30], [196, hy - 24], [192, hy + 14], [160, hy + 8]], { col: "#f2f0f5", ink, inkW: 5 });
 }
 
+// ---- acting -----------------------------------------------------------------------------------------------------------------------
+// the last key at or before d: [time, value, ...]
+const keyAt = (d, keys) => keys.reduce((v, k) => (d >= k[0] - 1e-6 ? k : v), keys[0]);
+const blink = (d, ...at) => (at.some((b) => d >= b - 1e-6 && d < b + 0.083) ? 1 : 0);
+// the one smear drawing of a swing: a crescent from angle a0 to a1 about (x, y), thick where the edge has got to
+function smear(P, x, y, r0, r1, a0, a1, thin = false) {
+  const at = (u, r) => { const a = a0 + (a1 - a0) * u; return [x + r * Math.cos(a), y + r * Math.sin(a)]; }, us = Array.from({ length: 13 }, (_, i) => i / 12);
+  const inner = us.map((u) => at(u, r1 - (r1 - r0) * (thin ? 0.4 : 1) * u ** 0.6)).reverse();
+  if (thin) { // air, not paper: the fan reads through it
+    P.fill([...us.map((u) => at(u, r1)), ...inner], { col: "#f4f2f8", a1: 0.36, wob: 0.6 });
+    for (const [k, w] of [[1, 5], [0.8, 3]]) P.line(us.slice(2).map((u) => at(u, r0 + (r1 - r0) * k)), us.slice(2).map((u) => w * u), "#f4f2f8", { a1: 0.85, wob: 0.4 });
+    P.line(us.map((u) => at(u, r1 + 14)), us.map((u) => 5 * u), VM, { wob: 0.4 });
+    return;
+  }
+  P.fill([...us.map((u) => at(u, r1)), ...inner], { col: "#f4f2f8", a1: 0.92, ink: "#0b090f", inkW: 4, wob: 0.6 });
+  for (const k of [0.82, 0.62]) P.line(us.slice(3).map((u) => at(u, r0 + (r1 - r0) * k)), us.slice(3).map((u) => 1 + 7 * u), "#0b090f", { wob: 0.4 });
+  P.line(us.map((u) => at(u, r1 + 14)), us.map((u) => 10 * u), VM, { wob: 0.4 });
+}
+// her fan arm's shoulder and tip on the sheet, for a full figure at (x, y), h tall
+// from where the fan was to the trailing edge of where it is: 0.6 is its half width seen from the shoulder
+const fanSmear = (P, x, y, h, s0, s1) => { const k = h / 690, e = -0.68 - 0.6 * Math.sign(s1 - s0); smear(P, x + 55 * k, y - 475 * k, 170 * k, 372 * k, e + s0, e + s1, true); };
+// the house itself: tall papered frames standing across the room, clapped flat one after another by the sweep
+function house(P, t) {
+  for (let i = 0; i < 8; i++) {
+    const x = 70 + i * 168, f = inCubic(ramp(11.98 + i * 0.028, 12.16 + i * 0.028, t)), top = mix(70 + 34 * (i % 2), 640, f), lean = 190 * f, w = 58 + 30 * f;
+    const leaf = [[x - w + lean, top, 1], [x + w + lean, top + 14, 1], [x + w, 668, 1], [x - w, 654, 1]];
+    P.fill(leaf, { col: i % 2 ? "#4b4754" : "#6d6976", ink: "#08070b", inkW: 6, wob: 0.3 });
+    for (const u of [0.25, 0.5, 0.75]) P.line([[x - w + 2 * w * u + lean, top + 14 * u, 1], [x - w + 2 * w * u, 654 + 14 * u, 1]], [3, 3], "#17151d", { wob: 0.3 });
+    for (const v of [0.2, 0.4, 0.6, 0.8]) P.line([[x - w + lean * (1 - v), mix(top, 654, v), 1], [x + w + lean * (1 - v), mix(top + 14, 668, v), 1]], [3, 3], "#17151d", { wob: 0.3 });
+    P.line([leaf[0], leaf[1]], [9, 9], "#f4f2f6", { wob: 0.3 });
+    const since = t - (12.16 + i * 0.028);
+    if (since >= 0 && since < 0.3) burst(P, since, x + 60, 664, 8, 260, "#e9e7ee", 90 + i);
+  }
+}
+
 // ---- the shots, in order: [start, draw] -------------------------------------------------------------------------------------------
 const card = (F, k, th, hw, zoom, plate = F.plateNow, lift = 0) => F.g.draw(F.air.CARD, F.paint, { uTex: F.hold, uPlate: plate, uK: lift, uB: [k, th, hw, zoom], uA: [0.91, 0.23, 0.11, 1] }, "over");
 
@@ -335,15 +400,21 @@ const SHOTS = [
     const k = smooth(0.9, 1.5, t), th = Math.PI * smooth(1.62, 2.2, t), grow = smooth(1.75, 2.2, t), zoom = 1 + 0.12 * smooth(0.9, 1.6, t);
     F.begin();
     F.sky("PLATE", { t, tex: F.plate(t), aa: 0 });
-    F.cels((P) => pupWakes(P, t));
+    if (t < STAGES[6]) F.cels((P) => pupWakes(P, t));
     F.g.draw(F.air.COPY, F.pup, { uTex: F.paint });
     F.begin();
-    arrival(F, t, { wind: 2, stream: -0.35 * (1 - grow) });
+    const back = { wind: 2, stream: -0.35 * (1 - grow) };
+    arrival(F, t, { her: false });
     keep(F);
     F.begin();
     hall(F, t, 452);
     F.cels((P) => farScreens(P, 452, t));
     card(F, k, th, mix(190, 700, grow), zoom, t < 0.96 ? F.plate(t) : F.pup, smooth(0.96, 1.14, t));
+    // she is drawn over the sheet, not on it, so the turn never takes her edge-on
+    if (t >= STAGES[6]) F.cels((P) => {
+      if (t < 1.875) return snap(P, t - STAGES[6], () => P.with((x, y) => [PUP[0] + (x - PUP[0]) * zoom, PUP[1] + (y - PUP[1]) * zoom], () => change(P, twos(t), 4)));
+      herself(P, t, back);
+    });
     F.cels((P) => { flakes(P, t - 1.85, PUP[0], 420, 46, 900, 5, 190); });
     return { bloom: 0.35, grain: 0.03 * k, vig: 0.3 * k, fringe: 0.012 * k, sat: 1 };
   }],
@@ -351,7 +422,8 @@ const SHOTS = [
   [2.2, (F, t) => {
     const a = t - 2.2, u = outCubic(a / 1.1), cam = { x: mix(640, 770, u), y: mix(360, 318, u), zoom: mix(1, 1.3, u), roll: -0.07 * u };
     const d = twos(t) - 2.2, turned = smooth(0.42, 0.6, d);
-    arrival(F, t, { cam, wind: mix(2, 0.8, u), stream: -0.55 * Math.exp(-a * 3.2) * Math.cos(a * 6), shut: 1 - smooth(0.7, 1.0, a), lift: smooth(0.5, 0.74, d), yaw: mix(-0.34, 0.1, turned), roll: mix(-0.1, 0.04, turned) });
+    const keys = [[2.2, 0, 0.09, 0], [2.42, -0.07, -0.01, 0.03], [2.7, 0.08, 0.05, -0.04], [2.96, -0.05, 0, 0.03], [3.16, 0.02, 0.03, 0]];
+    arrival(F, t, { keys, cam, wind: mix(2, 0.8, u), stream: -0.55 * Math.exp(-a * 3.2) * Math.cos(a * 6), shut: Math.max(1 - smooth(0.7, 1.0, a), blink(d, 0.83)), lift: smooth(0.5, 0.74, d), yaw: mix(-0.34, 0.1, turned), roll: mix(-0.1, 0.04, turned) });
     F.cels((P) => flakes(P, a + 0.35, PUP[0], 420, 46, 900, 5, 190), cam);
     return { bloom: 0.4, vig: 0.35 };
   }],
@@ -360,7 +432,7 @@ const SHOTS = [
     const d = twos(t), a = t - 3.35, cam = { x: 652, y: 212, zoom: mix(3.5, 3.9, outCubic(a / 1.2)), roll: 0.09 };
     dark(F, t, [860, 180], 0.55);
     const chin = smooth(4.08, 4.33, d), blink = d >= 4.375 && d < 4.45 ? 1 : 0;
-    F.cels((P) => M.head(P, { t: d * 1.8, yaw: mix(0.36, 0.2, smooth(3.4, 4.5, d)), pitch: mix(-0.07, 0.11, chin), roll: mix(-0.04, 0.05, chin), shut: Math.max(blink, 1 - smooth(3.7, 3.95, d)), look: [mix(-0.6, 0.1, smooth(4.0, 4.2, d)), 0], rim: "#ffffff", wind: mix(1.6, 4, chin), glow: 0.3 * smooth(4.15, 4.4, t) }), cam);
+    F.cels((P) => P.with(act(t, { x: 640, foot: 640, top: 60, keys: [[3.35, 0, 0, 0], [3.7, -0.03, 0.02, 0], [4.12, 0.05, -0.015, 0]], snap: 3, breath: 0.5 }), () => M.head(P, { t: d * 1.8, yaw: mix(0.36, 0.2, smooth(3.4, 4.5, d)), pitch: mix(-0.07, 0.11, chin), roll: mix(-0.04, 0.05, chin), shut: Math.max(blink, 1 - smooth(3.7, 3.95, d)), look: [mix(-0.6, 0.1, smooth(4.0, 4.2, d)), 0], rim: "#ffffff", wind: mix(1.6, 4, chin), glow: 0.3 * smooth(4.15, 4.4, t) })), cam);
     // loose strands cross the lens as the air gets up
     F.cels((P) => { for (let i = 0; i < 4; i++) { const u = a * (0.5 + 0.16 * i), x = 960 - 620 * u + 190 * i, y = 90 + 74 * i + 26 * Math.sin(a * 4 + i); P.line([[x + 260, y - 46], [x + 90, y + 12 * Math.sin(a * 6 + i)], [x - 120, y + 34]], [0, 7 - i, 0], "#0d0b12", { wob: 0.3 }); } });
     return { bars: 0.12, bloom: 0.5, vig: 0.5 };
@@ -375,10 +447,11 @@ const SHOTS = [
       byobu(P, 640, 392, 0.2);
       shadow(P, 880, 486, 52);
       mirrored(P, { t: d, x: 880, y: 484, h: 190, wind: 0.8 }, 0.22);
-      M.figure(P, { t: d, x: 880, y: 484, h: 190, wind: 0.8 });
+      P.with(act(t, { x: 880, foot: 484, top: 294, keys: [[4.55, 0, 0, 0], [5.3, -0.07, 0.03, 0.02], [5.65, 0.05, 0, -0.02]], snap: 3 }), () => M.figure(P, { t: d, x: 880, y: 484, h: 190, wind: 0.8, shut: blink(d, 5.0), yaw: d < 5.33 ? 0.2 : -0.2 }));
       // his shadow reaches for her
       P.fill([[230, 760, 1], [520, 760, 1], [830, 500, 1], [800, 494, 1]], { col: "#14111b", a1: 0.5, soft: 8 });
-      back(P, t, lift);
+      // he sinks as the blade goes up, then settles his weight behind it
+      P.with(act(t, { x: 270, foot: 800, top: 300, keys: [[4.55, 0, 0, 0], [4.85, -0.05, 0.08, 0], [5.3, -0.1, -0.02, 0], [5.7, 0.06, 0.06, 0]], snap: 3 }), () => back(P, t, lift));
     }, cam);
     return { bars: 0.08, vig: 0.4 };
   }],
@@ -386,7 +459,9 @@ const SHOTS = [
   [6.0, (F, t) => {
     const d = twos(t, 12), a = t - 6.0, run = inCubic(a / 0.72), cam = { x: 640, y: 360, zoom: 1.08 + 0.2 * run, roll: 0.16 };
     hall(F, t, 500, cam, -0.06);
-    const [pose, x, y, lean] = d < 6.16 ? ["crouch", 986, 726, -0.04] : d < 6.33 ? ["push", 916, 718, 0.1] : d < 6.5 ? ["push", 850, 724, 0.2] : d < 6.66 ? ["cut", 800, 732, 0.28] : ["cut", 755, 750, 0.4];
+    F.sky("SPEED", { t, a: "#0b090f", aa: 0.85, b: [mix(820, 540, run), 330, 0.28, 0], blend: "over" });
+    const [pose, x, y, lean] = d < 6.16 ? ["crouch", 986, 726, -0.04] : d < 6.33 ? ["push", 916, 718, 0.1] : d < 6.41 ? ["windup", 876, 724, 0.02] : d < 6.5 ? ["windup", 862, 728, -0.1] : d < 6.66 ? ["cut", 790, 734, 0.3] : ["cut", 740, 752, 0.44];
+    const keys = [[6.0, 0, 0.05, 0], [6.08, 0.05, 0.1, 0], [6.17, -0.08, 0, 0], [6.33, 0.09, 0.02, 0], [6.58, -0.14, 0.07, 0]];
     F.cels((P) => {
       farScreens(P, 500, t);
       byobu(P, 230, 560, 0.55);
@@ -394,9 +469,10 @@ const SHOTS = [
       // tight under the planted foot
       P.fill([[x - 330, 728], [x - 260, 712], [x - 150, 724], [x - 240, 742]], { col: "#08070b", a1: 0.7, soft: 5, wob: 0 });
       if (pose !== "crouch") for (let i = 0; i < 6; i++) { const u = hash(i + 61); P.fill([[x + 200 + 60 * i, 730 - 30 * u], [x + 250 + 66 * i, 706 - 46 * u], [x + 290 + 70 * i, 736]], { col: "#c9c6d2", a1: 0.8 - 0.1 * i, ink: "#0b090f", inkW: 2 }); }
-      P.with((px, py) => [px - (y - 60 - py) * lean, py], () => Foe.foe(P, { t: d, pose, x, y, h: 600 + 150 * run, mood: "roar", wind: 3, yaw: -0.3 }));
+      const h = 600 + 150 * run, k = h / 640;
+      if (d >= 6.49 && d < 6.55) smear(P, x - 30 * k, y - 360 * k, 250 * k, 590 * k, -0.2, -3.55);
+      P.with(act(t, { x, foot: y, top: y - h, keys, snap: 5 }), () => P.with((px, py) => [px - (y - 60 - py) * lean, py], () => Foe.foe(P, { t: d, pose, x, y, h, bold: true, mood: "roar", wind: 3, yaw: d < 6.33 ? -0.3 : d < 6.5 ? 0.05 : -0.45 })));
     }, cam);
-    F.sky("SPEED", { t, a: "#0b090f", aa: 0.85, b: [mix(820, 540, run), 330, 0.28, 0], blend: "over" });
     return { zoomBlur: 0.05 * run, bloom: 0.35, vig: 0.3 };
   }],
   // the cut. It goes through the hall, and the hall is a painted screen
@@ -425,7 +501,8 @@ const SHOTS = [
       byobu(P, 150, 580, 0.66, 0, 2);
       byobu(P, 1140, 560, 0.72, 0, 1);
       shadow(P, 640, 636, 120);
-      M.figure(P, { ...HER, t: twos(t), rim: "#ffffff" });
+      const d = twos(t), moved = d >= 7.66;
+      P.with(act(t, { x: 640, foot: 634, top: 94, keys: [[6.72, 0, 0, 0], [7.55, 0.01, 0.045, 0], [7.8, -0.07, -0.01, 0.03], [8.1, -0.03, 0.01, 0.01]], snap: 3 }), () => M.figure(P, { ...HER, t: d, rim: "#ffffff", yaw: moved ? -0.28 : 0, roll: moved ? 0.09 : 0, shut: Math.max(blink(d, 7.58, 8.16), moved && d < 7.75 ? 0.5 : 0) }));
       // the screen's own shadow on the floor
       P.fill([[360, 686], [900, 676], [1060, 718], [470, 732]], { col: "#15121c", a1: 0.4 * (1 - drop), soft: 14, wob: 0 });
     }, cam);
@@ -438,7 +515,9 @@ const SHOTS = [
     });
     // he has followed through, down in the near corner, clear of her
     const settle = outCubic((t - 6.84) / 0.9);
-    F.cels((P) => P.with((x, y) => [x * 0.9 - 140 - 40 * (1 - settle), y * 0.9 + 214 - 30 * (1 - settle) + 4 * Math.sin(twos(t) * 3)], () => back(P, twos(t), -0.1 - 0.2 * settle)));
+    // still driving through the stroke, then he hears her and comes up short
+    const keys = [[6.72, -0.14, 0.09, 0], [6.9, -0.08, 0.05, 0], [7.4, -0.03, 0.01, 0], [7.75, 0.09, -0.02, 0], [8.05, 0.06, 0.04, 0]];
+    F.cels((P) => P.with((x, y) => [x * 0.9 - 140 - 40 * (1 - settle), y * 0.9 + 214 - 30 * (1 - settle) + 4 * Math.sin(twos(t) * 3)], () => P.with(act(t, { x: 270, foot: 800, top: 300, keys, snap: 3 }), () => back(P, twos(t), -0.1 - 0.2 * settle))));
     return { bloom: 0.45, vig: 0.35 };
   }],
   // the hand, the fan: it opens with one snap
@@ -455,13 +534,15 @@ const SHOTS = [
       P.fill(sleeve, { col: "#f4f2ee", ink: "#0b090f", inkW: 6, shade: "#a3a1ae", shadeW: 60, tex: 0.18, rim: "#ffffff", rimW: 8 });
       P.fill([[440, 481, 1], [640, 619, 1], [616, 661, 1], [516, 609], [420, 515, 1]], { col: VM, col2: "#a51f10", grad: [550, 545, 500, 605], ink: "#0b090f", inkW: 5 });
       for (const q of [[[530, 605], [450, 695], [330, 795]], [[580, 645], [570, 735], [590, 825]], [[460, 585], [350, 645], [200, 775]]]) P.line(q, [0, 10, 6], "#0b090f");
-      const k = 1 + 0.05 * Math.exp(-Math.max(0, t - 8.68) * 8) * Math.sin((t - 8.68) * 40), dir = mix(-2.5, -1.5, smooth(8.45, 8.7, d));
+      const k = 1 + 0.05 * Math.exp(-Math.max(0, t - 8.68) * 8) * Math.sin((t - 8.68) * 40);
+      const [, dir] = keyAt(d, [[8.35, -2.2], [8.41, -2.55], [8.458, -2.86], [8.54, -1.08], [8.625, -1.3], [8.708, -1.66], [8.79, -1.56], [8.875, -1.5]]);
+      if (d >= 8.53 && d < 8.6) smear(P, 618, 452, 190, 400, -2.86, -1.9, true);
       M.fan(P, { x: 618, y: 452, r: mix(262, 370, smooth(8.46, 8.6, t)) * k, dir, open, glow: smooth(8.7, 9.0, t), thick: 2.2 });
       // the butt of the sticks comes out below the fist, with her white cord
       const butt = (r) => [618 - Math.cos(dir) * r, 452 - Math.sin(dir) * r], cord = [butt(176), [butt(176)[0] + 16, butt(176)[1] + 44], [butt(176)[0] - 4 + 8 * Math.sin(t * 6), butt(176)[1] + 96]];
       P.line(cord, [9, 7, 5], "#0b090f"); P.line(cord, [5, 4, 2], "#f6f4f0");
       P.line([butt(40), butt(178)], [34, 28], "#f2f0ee"); P.line([butt(40), butt(172)], [25, 20], "#100e15");
-      M.fanHand(P, { x: 618, y: 452, k: 2.3, a: mix(0.25, 0.45, smooth(8.45, 8.7, d)), bend: -0.3 });
+      M.fanHand(P, { x: 618, y: 452, k: 2.3, a: 0.35 + 0.34 * (dir + 1.8), bend: -0.3 });
       for (let i = 0; i < 26; i++) { const x = (hash(i + 3) * 1280 + 30 * a) % 1280, y = 100 + 520 * hash(i + 9) + 40 * a * hash(i), r = 3 + 7 * hash(i + 5); P.fill([[x - r, y, 1], [x, y - r * 0.6, 1], [x + r, y + r * 0.2, 1], [x, y + r * 0.7, 1]], { col: "#e9e7ee", a1: 0.7, wob: 0 }); }
       burst(P, t - 8.6, 660, 220, 26, 520, "#f4f2f8", 11);
     }, cam);
@@ -489,10 +570,14 @@ const SHOTS = [
         P.fill(Array.from({ length: 16 }, (_, j) => [vx + 330 * Math.cos(j * 0.3927), vy + 260 * Math.sin(j * 0.3927)]), { col: [0.85, 0.13, 0.04], add: 1, soft: 170, a1: 0.65 * g, wob: 0 });
         burst(P, t - b, vx, vy, 30, 700 + 120 * i, VM, 31 + i);
       }
-      const q = { t: d, x: 850, y: 708, h: 490, pose: "power", mood: "power", glow: 0.8, wind: 1.6 + 0.5 * n, stream: [-0.15, -0.5, -0.3, -0.75][n], wrist: [1.15, 0.6, 0.1, -0.42][n], open: [0.18, 0.55, 0.82, 1][n], yaw: [0.3, -0.1, -0.25, -0.35][n], roll: [0.05, -0.02, 0.02, -0.08][n] };
+      // wind back, cut, carry through: down, up, then the big one
+      const sw = keyAt(d, [[9.4, -0.6], [9.5, 0.5, -0.6], [9.583, 0.3], [9.667, 0.62], [9.75, -0.6, 0.62], [9.833, -0.42], [9.917, -0.85], [10.0, 0.62, -0.85], [10.083, 0.72], [10.167, 0.46]]);
+      const q = { swing: sw[1], shut: blink(d, 9.6, 10.17), t: d, x: 850, y: 708, h: 490, pose: "power", mood: "power", glow: 0.8, wind: 1.6 + 0.5 * n, stream: [-0.15, -0.5, -0.3, -0.75][n], wrist: [1.15, 0.6, 0.1, -0.42][n], open: [0.18, 0.55, 0.82, 1][n], yaw: [0.3, -0.1, -0.25, -0.35][n], roll: [0.05, -0.02, 0.02, -0.08][n] };
       shadow(P, 850, 710, 116);
       shadow(P, 210, 700, 100);
-      M.figure(P, q);
+      const keys = [[9.4, -0.07, 0.06, 0.02], [9.5, 0.09, 0, -0.03], [9.667, 0.04, 0.08, 0], [9.75, -0.08, -0.01, 0.03], [9.917, -0.11, 0.07, 0.04], [10.0, 0.13, 0.04, -0.05]];
+      P.with(act(t, { x: 850, foot: 708, top: 218, keys, snap: 5 }), () => M.figure(P, q));
+      if (sw[2] !== undefined) fanSmear(P, 850, 708, 490, sw[2], sw[1]);
       // the blade slips from him as the last doors go
       const slip = inCubic(ramp(9.86, 10.1, d));
       // ready, then he flinches low, staggers back, and the blade drops
@@ -502,7 +587,8 @@ const SHOTS = [
         ["push", "stare", 205, 0.3, -0.24, -0.2, { x: 650, y: 450, a: -1.0, len: 360 }],
         ["daze", "shut", 184, -0.45, 0.14, -0.1, { x: mix(756, 800, slip), y: mix(498, 686, slip), a: mix(1.02, 0.06, slip), len: 360 }],
       ][n];
-      Foe.foe(P, { t: d, pose, beat, mood: "stunned", x, y: 696, h: 420, yaw, pitch, roll, look: [n === 2 ? 1 : 0.4, n === 2 ? -0.8 : 0], sword });
+      // each door that slams knocks him back
+      P.with(act(t, { x, foot: 696, top: 276, keys: [[9.4, 0, 0, 0], [9.5, -0.11, 0.07, 0], [9.66, -0.02, 0.01, 0], [9.75, -0.17, 0.03, 0], [9.91, -0.07, 0, 0], [10.0, -0.18, 0.1, 0]], snap: 5 }), () => Foe.foe(P, { t: d, pose, beat, mood: "stunned", x, y: 696, h: 420, yaw, pitch, roll, look: [n === 2 ? 1 : 0.4, n === 2 ? -0.8 : 0], sword }));
     }, cam);
     // the door she takes us through: its frame rushes past the lens
     F.cels((P) => {
@@ -522,7 +608,11 @@ const SHOTS = [
     dark(F, t, [800, 150], 0.9, cam);
     F.cels((P) => {
       overhead(P, t, a);
-      P.with((x, y) => [640 + (x - 640) * (1 + (y - 360) * 0.00072), y], () => M.figure(P, { t: d, x: 520, y: 1150, h: 1010, pose: "power", mood: "power", glow: 0.7, wind: 2, stream: -0.6, pitch: -0.1, yaw: 0.22, wrist: -0.12 + 0.34 * smooth(10.33, 10.62, d), rim: "#ffffff" }));
+      const sw = [keyAt(d, [[10.25, 0.3], [10.333, 0.06], [10.417, -0.26], [10.583, -0.1], [10.667, 0.06]])[1]];
+      const bend = act(t, { x: 520, foot: 1150, top: 140, keys: [[10.25, 0.02, 0.01, 0], [10.42, -0.02, 0.015, 0], [10.67, 0.025, 0, -0.01]], snap: 3, coil: 0.08 });
+      P.with((x, y) => [640 + (x - 640) * (1 + (y - 360) * 0.00072), y], () => {
+        P.with(bend, () => M.figure(P, { t: d, x: 520, y: 1150, h: 1010, pose: "power", mood: "power", glow: 0.7, wind: 2, stream: -0.6, pitch: -0.1, yaw: d < 10.5 ? 0.3 : 0.14, swing: sw[0], rim: "#ffffff" }));
+      });
       flakes(P, a + 0.25, 700, 120, 30, 700, 71, 60);
     }, cam);
     return { bloom: 0.55, vig: 0.45 };
@@ -536,22 +626,41 @@ const SHOTS = [
     F.cels((P) => {
       below(P, t, a);
       P.fill([[x - 40, y], [x + 40, y - 8], [x + 190, y + 100], [x + 110, y + 118]], { col: "#15121c", a1: 0.6, soft: 6, wob: 0 });
-      P.with((px, py) => [px, y + (py - y) * 0.82], () => Foe.foe(P, { t: d, pose, beat: d < 11.08 ? "stare" : "brace", mood: "stunned", mirror: d >= 11.08, x, y: y + 24, h: 320, yaw, pitch: -0.22, look: [Math.sign(yaw), -0.8] }));
+      const bend = act(t, { x, foot: y + 24, top: y - 296, keys: [[10.78, 0.06, 0.02, 0], [10.9, -0.14, 0.05, 0], [11.08, 0.13, 0.09, 0], [11.22, 0.03, 0.06, 0]], snap: 5 });
+      P.with((px, py) => [px, y + (py - y) * 0.82], () => P.with(bend, () => Foe.foe(P, { t: d, pose, beat: d < 11.08 ? "stare" : "brace", mood: "stunned", mirror: d >= 11.08, x, y: y + 24, h: 320, yaw, pitch: -0.22, look: [Math.sign(yaw), -0.8] })));
     }, cam);
     return { bloom: 0.45, vig: 0.55 };
   }],
   // the stack. Two boxes are empty; the doors swing, the gap folds out, the rest drops
   [11.3, (F, t) => {
-    const d = twos(t), a = t - 11.3, open = smooth(11.55, 11.95, d), fold = inCubic(ramp(11.98, 12.12, t)), fell = Math.floor((t - 12.458) * 24 + 0.01) + 1, drop = fell < 1 ? 0 : Math.min(1, fell / 4) ** 1.5, landed = t - 12.625, bounce = Math.exp(-Math.max(0, landed) * 9) * Math.sin(Math.max(0, landed) * 34);
+    const d = twos(t), a = t - 11.3, open = smooth(11.55, 11.95, d), fold = ramp(11.98, 12.42, t), fell = Math.floor((t - 12.458) * 24 + 0.01) + 1, drop = fell < 1 ? 0 : Math.min(1, fell / 4) ** 1.5, landed = t - 12.625, bounce = Math.exp(-Math.max(0, landed) * 9) * Math.sin(Math.max(0, landed) * 34);
     const hit = smooth(12.0, 12.25, t), cam = { x: 640 + 30 * smooth(0, 1.9, a) + 30 * hit, y: 368, zoom: mix(1.0, 1.04, a / 1.9) + 0.05 * hit, roll: -0.06 };
-    const her = { t: d, x: 300, y: 700, h: 520, pose: "power", mood: "power", wind: 1.4, stream: -0.6 - 0.3 * fold, yaw: 0.35 };
-    const boxes = (P) => stack(P, { t, x: 810, y: 640 + 9 * bounce, open, fold, drop, glow: open, flip: ramp(12.625, 12.708, t) });
+    const sw = keyAt(d, [[11.3, 0.1], [11.417, 0.35], [11.583, -0.35], [11.667, -0.7], [11.75, -0.92], [11.917, -1.0], [12.0, 0.75, -1.0], [12.083, 0.9], [12.167, 0.72], [12.33, 0.55], [12.667, 0.3], [12.917, 0.16]]);
+    const her = { swing: sw[1], shut: blink(d, 11.42, 12.67), t: d, x: 300, y: 700, h: 520, pose: "power", mood: "power", wind: 1.4, stream: -0.6 - 0.3 * Math.min(1, fold * 3), yaw: d < 11.66 ? 0.35 : d < 12 ? 0.05 : 0.4, roll: d >= 12.667 ? 0.09 : 0 };
+    const keys = [[11.3, 0, 0, 0], [11.58, -0.07, 0.04, 0.03], [11.75, -0.12, 0.09, 0.04], [12.0, 0.17, 0.05, -0.05], [12.42, 0.04, 0, 0], [12.9, -0.02, 0.01, 0]];
+    const herself = (P, o) => P.with(act(t, { x: 300, foot: 700, top: 180, keys, snap: 5 }), () => M.figure(P, { ...her, ...o }));
+    const boxes = (P) => stack(P, { t, x: 810, y: 660 + 14 * bounce, open, fold, drop, glow: open, count: landed < 0 ? 144 : 112 });
+    // him, on the far side of it: looking up at the gap, then off his feet
+    const him = (P) => {
+      const thrown = outCubic(ramp(12.0, 12.45, t)), x = 1085 + 75 * thrown, y = 694 - 70 * Math.sin(Math.PI * ramp(12.05, 12.45, t));
+      const pose = d < 12 ? "ready" : d < 12.42 ? "air" : "crouch";
+      shadow(P, x, 696, 80);
+      P.with(act(t, { x, foot: y, top: y - 310, keys: [[11.3, 0, 0, 0], [11.75, -0.04, 0.06, 0], [12.0, 0.18, 0, 0], [12.45, 0.09, 0.1, 0], [12.9, 0.02, 0.05, 0]], snap: 4 }), () => Foe.foe(P, { t: d, pose, mood: "stunned", beat: d < 12 ? "stare" : d < 12.67 ? "shut" : "brace", x, y, h: 330, yaw: d < 12 ? -0.2 : -0.45, roll: d < 12 ? 0 : d < 12.42 ? 0.25 : 0.05 }));
+    };
+    // the air cut by the sweep, running out across the room
+    const wave = (P) => {
+      const u = ramp(11.97, 12.14, t);
+      if (u <= 0 || u >= 1) return;
+      const r = 290 + 70 * outCubic(u), arc = (a) => [341 + r * Math.cos(a), 342 + r * Math.sin(a)], as = Array.from({ length: 17 }, (_, i) => -1.2 + i * 0.15), w = (i) => Math.sin((Math.PI * i) / 16) * (1 - u);
+      P.fill([...as.map(arc), ...as.map((a, i) => { const [x, y] = arc(a); return [x - 44 * w(i), y]; }).reverse()], { col: "#f4f2f8", a1: 0.35, wob: 0.5 });
+      P.line(as.map(arc), as.map((_, i) => 1 + 9 * w(i)), VM, { wob: 0.4 });
+    };
     if (t >= 12.25 && t < 12.333) { // the impact: the house and the stack go to paper and ink, she stays as drawn
       F.cels((P) => {
         box(P, 640, 900, 900, 1100, { col: "#f7f5f8" });
         for (let i = 0; i < 60; i++) { const th = hash(i) * 6.283, r = 300 + 170 * hash(i + 9); P.line([[810 + Math.cos(th) * r, 420 + Math.sin(th) * r * 0.7], [810 + Math.cos(th) * 1100, 420 + Math.sin(th) * 780]], [0, 3 + 18 * hash(i + 4)], "#08070b", { wob: 0 }); }
       });
-      F.cels((P) => { boxes(inverted(P)); M.figure(P, { ...her, glow: 0 }); }, cam);
+      F.cels((P) => { house(inverted(P), t); boxes(inverted(P)); him(inverted(P)); herself(P, { glow: 0 }); }, cam);
       return { bloom: 0, vig: 0, grain: 0.05 };
     }
     roomPicture(F, t, { vx: 420, vy: 520, dz: 0.2, cam: { ...cam, roll: -0.03 } });
@@ -559,31 +668,53 @@ const SHOTS = [
     F.cels((P) => {
       // speed lines on the stack's side only, under everything that stands there
       if (landed >= 0 && landed < 0.25) for (let i = 0; i < 38; i++) { const th = -1.25 + 2.5 * hash(i + 2), r = 150 + 130 * hash(i + 8); P.line([[810 + Math.cos(th) * r, 494 + Math.sin(th) * r * 0.8], [810 + Math.cos(th) * 900, 494 + Math.sin(th) * 720]], [0, 2 + 11 * hash(i + 4)], "#f4f2f8", { a1: 0.8 * (1 - landed / 0.25), wob: 0 }); }
+      house(P, t);
       shadow(P, 300, 700, 140);
-      M.figure(P, { ...her, glow: 0.5 + 0.8 * open });
+      herself(P, { glow: 0.5 + 0.8 * open });
+      if (sw[2] !== undefined) fanSmear(P, 300, 700, 520, sw[2], sw[1]);
       boxes(P);
-      if (drop > 0 && drop < 1) for (let i = 0; i < 9; i++) { const x = 700 + i * 28, y = 150 + 40 * hash(i) + 100 * drop; P.line([[x, y - 90 - 80 * hash(i + 2)], [x, y]], [0, 4 + 3 * hash(i + 7)], "#f4f2f8"); }
+      him(P);
+      wave(P);
+      // the falling drawers' corners, smeared back up to where they were
+      if (drop > 0 && drop < 1) for (const [i, x] of [704, 730, 902, 934, 962].entries()) { const y = 96 + 170 * drop + (i % 2) * 40; P.line([[x, 10 + 26 * hash(i)], [x, y - 40], [x, y + 50]], [0, 7, 0], "#f4f2f8"); }
       // dust squeezed out along the joint: flat torn puffs, low and wide
       if (landed >= 0 && landed < 0.34) for (const s of [-1, 1]) {
         const g = outCubic(landed / 0.3), k = 1 - landed / 0.4;
         // the left puff at the joint, the right one on the floor, under the count
-        const at = (pts) => pts.map(([u, v]) => [810 + s * (104 + u * (0.6 + 0.9 * g)), (s < 0 ? 466 : 640) + v * 1.7 * k, 1]);
+        const at = (pts) => pts.map(([u, v]) => [810 + s * (104 + u * (0.6 + 0.9 * g)), (s < 0 ? 486 : 660) + v * 1.7 * k, 1]);
         P.fill(at([[0, 8], [26, -17], [44, -5], [86, -30], [100, -7], [156, -16], [134, 2], [182, 8], [116, 11], [78, 6], [40, 17]]), { col: "#f4f2f6", ink: "#0b090f", inkW: 3.4, wob: 0.3 });
         P.fill(at([[6, 8], [42, 3], [86, -9], [104, 3], [134, 2], [182, 8], [116, 11], [78, 6], [40, 17]]), { col: "#b9b6c0", wob: 0.3 });
       }
-      flakes(P, landed, 790, 466, 18, 800, 33, 100);
+      flakes(P, landed, 790, 486, 18, 800, 33, 100);
     }, cam);
     return { flash: t >= 12.333 && t < 12.375 ? 0.55 : 0, bloom: 0.55, vig: 0.4 };
   }],
   // the picture creases, then folds, and he is in the fold
   [13.25, (F, t) => {
-    const d = twos(t), cr = smooth(13.27, 13.45, t), k = 0.66 * smooth(13.48, 13.92, t);
+    const d = twos(t), cr = smooth(13.27, 13.45, t), k = Math.max(t < 13.48 ? 0 : 0.004, 0.3 * smooth(13.6, 13.95, t));
     roomPicture(F, t, { vx: 640, vy: 290 });
-    F.cels((P) => { shadow(P, 930, 690, 120); M.figure(P, { t: d, x: 250, y: 700, h: 500, pose: "power", mood: "power", glow: 1, wind: 1.6 }); if (t < 13.48) Foe.foe(P, { t: d, pose: "daze", x: 950, y: 700, h: 460, mirror: true, mood: "stunned" }); });
+    F.cels((P) => { shadow(P, 930, 690, 120); P.with(act(t, { x: 250, foot: 700, top: 200, keys: [[13.25, -0.06, 0.04, 0], [13.45, 0.1, 0.02, -0.03]], snap: 4 }), () => M.figure(P, { t: d, x: 250, y: 700, h: 500, pose: "power", mood: "power", glow: 1, wind: 1.6, swing: d < 13.42 ? -0.45 : 0.4 })); if (t < 13.48) Foe.foe(P, { t: d, pose: "daze", x: 950, y: 700, h: 460, mirror: true, mood: "stunned" }); });
     keep(F);
+    // her twice over, and not the same drawing: the fan held out on one side, raised over her muzzle on the other
+    for (const [target, o] of [[F.pup, { fan: "side", yaw: 0.3, pitch: 0.05, look: [0.8, 0.1], shut: blink(d, 13.75) }], [F.pup2, { fan: "veil", yaw: 0.36, pitch: -0.08, roll: 0.1, look: [0.9, 0], shut: d < 13.66 ? 0.5 : 0.12 }]]) {
+      F.begin();
+      F.cels((P) => {
+        box(P, 800, 900, 800, 1000, { col: "#d9d6de", col2: "#77737f", grad: [800, 0, 800, 800], tex: 0.3 });
+        P.fill(Array.from({ length: 20 }, (_, i) => [900 + 270 * Math.cos(i * 0.31416), 420 + 270 * Math.sin(i * 0.31416)]), { col: VM, wob: 0.6 });
+        M.bust(P, { t: d, open: 1, mood: "power", glow: 0.6, wind: 1.4, stream: -0.25, rim: "#ffffff", ...o });
+      }, { x: 800, y: 400, zoom: 0.85 });
+      F.g.draw(F.air.COPY, target, { uTex: F.paint });
+    }
     F.begin();
     F.sky("INSIDE", { t, tex: F.hold });
-    F.cels((P) => { shadow(P, 640, 668, 90); Foe.foe(P, { t: d, pose: "lost", x: 640, y: 668, h: mix(430, 380, smooth(13.48, 13.95, t)), yaw: d < 13.72 ? -0.45 : 0.45 }); });
+    const gap = mix(465, 292, smooth(13.42, 13.96, t));
+    for (const [m, tex] of [[1, F.pup], [-1, F.pup2]]) F.g.draw(F.air.PANEL, F.paint, { uTex: tex, uB: [640 - m * gap, m, 0, 0], uA: [0.91, 0.23, 0.11, 1] }, "over");
+    F.cels((P) => {
+      shadow(P, 640, 668, 90);
+      P.fill([[566, 668], [640, 657], [714, 668], [640, 679]], { col: "#08070b", a1: 0.75, soft: 3, wob: 0 });
+      const h = mix(430, 380, smooth(13.48, 13.95, t)), keys = [[13.25, 0, 0, 0], [13.5, -0.07, 0.07, 0], [13.72, 0.1, 0.03, 0], [13.86, -0.05, 0.08, 0]];
+      P.with(act(t, { x: 640, foot: 668, top: 238, keys, snap: 4 }), () => Foe.foe(P, { t: d, pose: d < 13.72 ? "daze" : "lost", beat: d < 13.72 ? "stare" : "brace", mood: "stunned", x: 640, y: 668, h, sword: { x: 764, y: 496, a: 1.45, len: 210 }, yaw: d < 13.72 ? -0.45 : 0.45 }));
+    });
     F.g.draw(F.air.LEAVES, F.paint, { uTex: F.hold, uB: [k, cr, 0, 0], uA: [0.91, 0.23, 0.11, 1] }, "over");
     return { bloom: 0.45, vig: 0.4 };
   }],
@@ -609,7 +740,8 @@ const SHOTS = [
     keep(F);
     F.begin();
     F.sky("INSIDE", { t, tex: F.hold, ...cam, zoom: 1.2 });
-    F.cels((P) => P.with((x, y) => [657 + (x - 657) * thin, y], () => Foe.foeBust(P, { t: d, mood: "stunned", beat, yaw, pitch, roll, rim: "#ffffff", look })), cam);
+    const bend = act(t, { x: 640, foot: 720, top: 100, keys: [[13.95, 0, 0, 0], [14.08, -0.07, 0.03, 0], [14.25, 0.05, 0.07, 0]], snap: 5 });
+    F.cels((P) => P.with((x, y) => [657 + (x - 657) * thin, y], () => P.with(bend, () => Foe.foeBust(P, { t: d, mood: "stunned", beat, yaw, pitch, roll, rim: "#ffffff", look }))), cam);
     F.cels((P) => walls(P, near, 90 * (1 - shut)), { x: 674, roll: 0.05 * (1 - shut) });
     return { flash: t >= 14.3 && t < 14.34 ? 0.8 : 0, bloom: 0.4, vig: 0.4 };
   }],
@@ -635,16 +767,18 @@ const SHOTS = [
       P.line(line, [16, 16], "#ffffff", { wob: 0.2 });
       P.line(line, [9, 9], VM, { wob: 0.2 });
     });
-    F.cels((P) => M.bust(P, { t: d, fan: snap ? "chest" : "side", open: 1 - smooth(14.98, 15.14, d), yaw: mix(0.12, 0.5, smooth(14.8, 15.2, d)), shut: 0.45 * smooth(15.2, 15.4, d), look: [-0.7, 0], wind: 1.3, stream: -0.22, dx: 190, rim: "#ffffff" }), cam);
+    const bend = act(t, { x: 830, foot: 780, top: 80, keys: [[14.56, 0, 0, 0], [14.9, -0.05, 0.015, 0], [15.15, 0.06, 0.03, 0], [15.38, 0.03, 0, 0]], snap: 4 });
+    F.cels((P) => P.with(bend, () => M.bust(P, { t: d, fan: snap ? "chest" : "side", open: 1 - smooth(14.98, 15.14, d), yaw: mix(0.12, 0.5, smooth(14.8, 15.2, d)), shut: Math.max(blink(d, 14.83), 0.45 * smooth(15.2, 15.4, d)), look: [-0.7, 0], wind: 1.3, stream: -0.22, dx: 190, rim: "#ffffff" })), cam);
     return { bloom: 0.45, vig: 0.35 };
   }],
   // the way back: she folds down through the drawings she came by, then the sheet turns and the island unfolds round the pup
   [15.5, (F, t) => {
     const th = Math.PI * (1 - smooth(15.9, 16.38, t)), k = 1 - smooth(16.3, HOME - 0.02, t), grow = 1 - smooth(15.9, 16.24, t);
-    const FOLDS = [15.62, 15.74, 15.86], n = FOLDS.filter((b) => t >= b - 1e-6).length;
+    const FOLDS = [15.6, 15.7, 15.79, 15.88], n = FOLDS.filter((b) => t >= b - 1e-6).length;
     F.plateNow = F.plate(t);
-    arrival(F, t, { wind: 1.4, stream: -0.15, shut: smooth(15.5, 15.6, t), lift: 1, ...(n && { form: 3 - n, age: t - FOLDS[n - 1] }) });
-    if (n) F.cels((P) => flakes(P, t - FOLDS[n - 1] + 0.05, PUP[0], [640, 520, 420][3 - n], 12, 500, 61 + n, 60));
+    arrival(F, t, { wind: 1.4, stream: -0.15, shut: smooth(15.5, 15.6, t), lift: 1, ...(n && { form: n, age: t - FOLDS[n - 1] }) });
+    // robe and hair come off her as scraps, thickest over the swap
+    if (n) F.cels((P) => { flakes(P, t - FOLDS[0] + 0.04, PUP[0], 380, 26, 900, 61, 50); flakes(P, t - FOLDS[1] + 0.04, PUP[0], 590, 34, 1000, 67, 55); });
     if (t < 15.98) return { bloom: 0.4, vig: 0.3 };
     keep(F);
     F.begin();

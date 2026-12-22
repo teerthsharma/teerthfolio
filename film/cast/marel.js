@@ -397,16 +397,23 @@ function fist(P) {
 }
 const STAFF_X = 318;
 function staff(P, o, raise) {
-  const { t = 0, tilt = 0, hot = 0, release = 0 } = o, a = -0.15 * raise + 0.11 * release, gy = 590 - 40 * raise - 130 * release;
-  turned(STAFF_X - 8 * raise - 62 * release, gy, a, (f) => P.with(f, () => {
-    const down = 1088 - gy + 40 * raise, up = 190 - gy - 190 * release;
+  // st: [x, y, angle, to the head, to the butt] from the fist, for a drawn pose; smear: the angle the head trails in the one fast drawing
+  const { t = 0, tilt = 0, hot = 0, release = 0, st, smear = 0 } = o, a = st?.[2] ?? -0.15 * raise + 0.11 * release, gy = st?.[1] ?? 590 - 40 * raise - 130 * release;
+  turned(st?.[0] ?? STAFF_X - 8 * raise - 62 * release, gy, a, (f) => P.with(f, () => {
+    const down = st ? st[4] : 1088 - gy + 40 * raise, up = st ? -st[3] : 190 - gy - 190 * release;
+    if (smear) {
+      // the arc the head has just come through
+      const at = (u, r) => [-up * r * Math.sin(u * smear), up * r * Math.cos(u * smear)], arc = (r, n = 12) => Array.from({ length: n + 1 }, (_, i) => at(i / n, r));
+      P.fill([...arc(1.16), ...Array.from({ length: 13 }, (_, i) => at(1 - i / 12, mix(1.1, 0.62, i / 12)))], { col: "#d08a35", col2: "#fff0c0", grad: [...at(1, 0.9), ...at(0, 0.9)], hard: 0.5, a1: 0.85, soft: 4, wob: 0 });
+      for (const [r, w] of [[1.19, 14], [1.02, 9], [0.84, 12], [0.64, 7]]) P.line(arc(r), Array.from({ length: 13 }, (_, i) => w * (1 - i / 12)), [1.9, 1.45, 0.6], { a1: 0.9, wob: 0 });
+    }
     const shaft = [[-12, up, 1], [12, up, 1], [9, down - 30], [0, down, 1], [-9, down - 30]];
     P.fill(shaft, { col: "#6b3a22", ink: INK, inkW: 3.2, shade: "#361a10", shadeW: 16, rim: "#f0b469", rimW: 4, rimDir: [-1, 0] });
     for (const y of [up + 40, 66, down - 90]) P.fill([[-15, y - 8, 1], [15, y - 8, 1], [15, y + 8, 1], [-15, y + 8, 1]], { col: GOLD.base, ink: INK, inkW: 2.4, shade: GOLD.dark, shadeW: 14 });
     for (let y = -74; y < 56; y += 17) P.line([[-12, y], [12, y + 10]], [7, 9, 7], MOSS.base, { ink: INK });
     // a brass vine under the head of it
     for (const s of [-1, 1]) { const q = [[s * 8, up + 130], [s * 40, up + 92], [s * 46, up + 42], [s * 18, up + 20], [s * 10, up + 44], [s * 24, up + 52]]; P.line(q, [6, 13, 12, 9, 6, 0], INK); P.line(q, [2, 8, 7, 5, 3, 0], GOLD.base); }
-    balance(P, { x: 0, y: up - 8, s: 0.84, tilt: tilt - a, glow: 0.3 * hot, t, ink: 2.8 * (o.k ?? 1) });
+    balance(P, { x: 0, y: up - 8, s: 0.84 * (o.finial ?? 1), tilt: tilt - a, glow: 0.3 * hot, t, ink: 2.8 * (o.k ?? 1) });
     fist(P);
   }));
 }
@@ -423,7 +430,8 @@ export function marel(P, o = {}) {
   const B = shade(P, e.back ?? 0), F = shade(P, (e.back ?? 0) * 0.45);
   const hand = (a, b) => [mix(a[0], b[0], r), mix(a[1], b[1], r)];
   const v = e.release ?? 0, rel = (a, b) => [mix(a[0], b[0], v), mix(a[1], b[1], v)];
-  const elbowL = rel(hand([404, 632], [392, 598]), [344, 530]), wristL = rel(hand([350, 606], [356, 566]), [262, 450]), elbowR = rel(hand([874, 620], [906, 582]), [948, 540]), wristR = rel(hand([890, 728], [988, 496]), [1066, 430]);
+  // L, R: [elbow, wrist] of a drawn pose, over the ones raise and release give
+  const elbowL = e.L?.[0] ?? rel(hand([404, 632], [392, 598]), [344, 530]), wristL = e.L?.[1] ?? rel(hand([350, 606], [356, 566]), [262, 450]), elbowR = e.R?.[0] ?? rel(hand([874, 620], [906, 582]), [948, 540]), wristR = e.R?.[1] ?? rel(hand([890, 728], [988, 496]), [1066, 430]);
   coat(B, e);
   head(F, { ...e, pitch: (e.pitch ?? 0) + 0.16 * v, dy: (e.dy ?? 0) + 1.6 * Math.sin(e.t * 2.1) + 8 * v });
   upperArm(B, [486, 492], elbowL, e.rim);
@@ -434,8 +442,8 @@ export function marel(P, o = {}) {
   foreArm(B, elbowL, wristL, e.rim);
   if (e.staff !== false) staff(B, e, r);
   foreArm(B, elbowR, wristR, e.rim);
-  openHand(B, wristR[0] + mix(2, 8, r), wristR[1] + mix(8, -4, r), mix(1.35, -0.32, r));
-  if (r > 0.3) { // the released light above her palm, and the two weights turning in it
+  openHand(B, wristR[0] + mix(2, 8, r), wristR[1] + mix(8, -4, r), e.ha ?? mix(1.35, -0.32, r));
+  if (r > 0.3 && e.orb !== false) { // the released light above her palm, and the two weights turning in it
     const x = wristR[0] + 68, y = wristR[1] - 92, R = 26 * r;
     P.fill(ring(x, y, R * 3.4), { col: [1, 0.62, 0.12], add: 1, soft: R * 2.6, wob: 0 });
     P.fill(ring(x, y, R * 1.15), { col: [2, 1.7, 0.9], add: 0.7, soft: R * 0.6, wob: 0 });

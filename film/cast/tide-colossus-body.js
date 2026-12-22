@@ -3,7 +3,7 @@
 import { ramp, smooth } from "../fx.js";
 import { mix, mixc } from "../painter.js";
 import { hash, SKULL, turn } from "./seal-head.js";
-import { GLOW, HIDE, INK, PAL, RIM, anchor, barnacles, blade, chain, circle, express, frond, head, hdr, horns, limb, spots } from "./tide-colossus.js";
+import { GLOW, HIDE, INK, PAL, RIM, anchor, barnacles, blade, chain, circle, express, frond, head, hdr, horns, spots } from "./tide-colossus.js";
 
 const HEAD_K = 0.76;
 // (x, y) is where the middle of the waterline lands: design x 560, y 712
@@ -86,14 +86,11 @@ const PROFILE = {
 const POSES = { sit: SIT, rear: REAR, brace: BRACE, profile: PROFILE };
 const onNeck = (Q, x, y, k = HEAD_K) => [Q.head[0] + (x - 640) * k, Q.head[1] + (y - 250) * k, k];
 
-const tri = ([x, y, a, L, w]) => { const d = [Math.sin(a), -Math.cos(a)], n = [-d[1], d[0]], at = (u, s) => [x + d[0] * L * u + n[0] * (s * w - 0.16 * L * u * u), y + d[1] * L * u + n[1] * (s * w - 0.16 * L * u * u), 1]; return [at(-0.1, -0.5), at(0.5, -0.48), at(1, 0), at(0.55, 0.45), at(-0.1, 0.5)]; };
-const CORAL_OUT = [[[566, 146, 19], [532, 120, 16], [504, 88, 13], [490, 50, 10], [494, 16, 7]], [[520, 108, 12], [480, 104, 10], [446, 82, 8], [434, 48, 6]]];
-const hornShapes = CORAL_OUT.flatMap((j) => [limb(j), limb(j.map(([x, y, w]) => [1280 - x, y, w]))]);
-// the whole figure as flat shapes (design space), for the ghost. Head at yaw 0.3; headPoint places a head drawing point on it
+// the whole figure as flat shapes (design space), for the ghost's scan lines. Head at yaw 0.3; headPoint places a head drawing point on it
 const POSE = turn({ yaw: 0.3 });
-export const headPoint = (x, y, z = 0) => onNeck(SIT, ...POSE(x, y, z)).slice(0, 2);
+const headPoint = (x, y, z = 0) => onNeck(SIT, ...POSE(x, y, z)).slice(0, 2);
 const onHead = (pts) => pts.map(([x, y]) => headPoint(x, y));
-export const PARTS = { body: SIT.body, fluke: SIT.fluke, near: SIT.near, far: SIT.far, head: onHead(SKULL), horns: hornShapes.map(onHead), blades: SIT.blades.map(tri) };
+export const PARTS = { body: SIT.body, head: onHead(SKULL) };
 
 // the roar as one smooth bend of the whole drawing: neck stretched and arched, chest swelled, flippers braced, tail lifted
 const roarBend = (r = 0) => (x, y) => {
@@ -102,9 +99,9 @@ const roarBend = (r = 0) => (x, y) => {
 };
 // where the mouth, eyes and chest of the figure land on the sheet: pass the same options as to figure()
 export function anchors(o = {}) {
-  const e = express(o), Q = POSES[o.pose ?? "sit"], side = Q.profile && e.gape, T = turn(side ? { roll: e.roll ?? 0 } : { ...e, yaw: e.yaw ?? 0.34 }), W = roarBend(e.roar), S = stand(o);
+  const e = express(o), Q = POSES[o.pose ?? "sit"], side = Q.profile && e.gape, T = side ? sideTurn(e) : turn({ ...e, yaw: e.yaw ?? 0.34 }), W = roarBend(e.roar), S = stand(o);
   const on = (X, Y) => S(...W(X, Y)).slice(0, 2), at = (x, y, z) => on(...onNeck(Q, ...T(x, y, z), e.headK ?? HEAD_K));
-  return { mouth: side ? at(862, 362, 0) : at(640, 296 + 16 * e.grin, 24), eyes: [at(580, 198, 14), at(700, 198, 14)], chest: on(800, 420), crest: Q.blades.map(([x, y, a, L]) => on(x + Math.sin(a) * L * 0.6, y - Math.cos(a) * L * 0.6)) };
+  return { at, mouth: side ? at(862, 362, 0) : at(640, 296 + 16 * e.grin, 24), eyes: side ? [at(708, 212, 0)] : [at(580, 198, 14), at(700, 198, 14)], chest: on(800, 420), crest: Q.blades.map(([x, y, a, L]) => on(x + Math.sin(a) * L * 0.6, y - Math.cos(a) * L * 0.6)) };
 }
 
 // count: how many blades have punched out, tail first; the one arriving overshoots
@@ -195,7 +192,7 @@ export function surfacing(P0, o = {}) {
 // the teeth and lower lip of the open jaws, drawn again over the root of the beam. Same options as figure()
 export function mouthFront(P0, o = {}) {
   const e = express(o), P = thin(P0, weight(e.s ?? 1));
-  P0.with(stand(e), () => atNeck(P, e, () => P.with(turn({ roll: e.roll ?? 0 }), () => jaw(P, e))));
+  P0.with(stand(e), () => atNeck(P, e, () => P.with(sideTurn(e), () => jaw(P, e))));
 }
 const breath = (e) => (e.breath ?? 2) * Math.sin((e.t ?? 0) * 1.8);
 // the head's place on the neck, breathing
@@ -216,10 +213,22 @@ function jaw(P, o) {
   P.fill(circle(786, 350, 44, 30, 14), { z: 31, col: hdr(glow, 1.4), add: 1, soft: 30, a1: 0.8, wob: 0 });
 }
 
+// side on the head swings on a real neck: pitching down it reaches forward, so it never sinks into its own shoulders
+const sideTurn = (e) => turn({ roll: e.roll ?? 0, dx: 95 * Math.max(0, e.roll ?? 0) });
+// the body's outline with its head end hung on the head, wherever that is: one unbroken line from skull to shoulder
+function neckline(Q, e) {
+  if (!Q.profile) return Q.body;
+  const T = sideTurn(e), at = (x, y) => onNeck(Q, ...T(x, y, 0), e.headK ?? HEAD_K).slice(0, 2);
+  const brace = Q === BRACE, body = Q.body.slice(brace ? 2 : 3, brace ? -3 : -3), nape = at(516, 180), [bx, by] = body[0];
+  return [[(nape[0] + bx) / 2 - 8, (nape[1] + by) / 2 - 6], ...body, at(732, 352), at(640, 300), at(600, 170), nape];
+}
+
 // the head side on, facing right: the short round muzzle, one eye, both antlers, the far one smaller
 function profileHead(P, o) {
   const { rim = RIM, glow = GLOW, grin = 0, t = 0, eyes = 1.4 } = o, open = Math.max(0, Math.min(1, grin - 0.1)) * 46;
-  P.with((x, y) => [648 + (x - 566) * 0.66, 130 + (y - 146) * 0.66, 0.66], () => horns(P, { rim, sides: [(p) => p] }));
+  // both antlers root on the crown, above the brow ridge
+  const antler = (rx, ry, k) => P.with((x, y) => { const u = (x - 566) * k, v = (y - 146) * k; return [rx + u * 0.825 - v * 0.565, ry + u * 0.565 + v * 0.825, k]; }, () => horns(P, { rim, sides: [(p) => p] }));
+  antler(742, 130, 0.66);
   if (o.gape) P.fill([[706, 318, 1], [896, 306, 1], ...dropped([[172, -6], [40, 6]])], { col: "#4a1032", col2: "#10040f", grad: [860, 330, 730, 380], ink: INK, inkW: 4 });
   const skull = [[560, 400], [494, 320], [488, 220], [522, 142], [596, 102], [678, 100], [742, 134], [776, 188], [806, 206], [854, 218], [890, 248], [898, 290], [880, 320], [830, 334], [774, 338], [728, 354], [668, 388]];
   if (!o.gape && open > 2) {
@@ -229,7 +238,7 @@ function profileHead(P, o) {
   }
   P.fill(skull, { col: PAL.fur, col2: HIDE.deep, grad: [620, 200, 660, 390], ink: INK, inkW: 4.6, shade: HIDE.deep, shadeW: 26, rim, rimW: 10, rimDir: [-0.5, -0.85], tex: 0.45 });
   // no line where the throat runs into the neck
-  P.fill([[496, 270], [530, 250], [600, 340], [700, 330], [736, 366], [660, 408], [560, 416], [492, 330]], { col: HIDE.base, col2: PAL.fur, grad: [560, 400, 600, 300], soft: 7, wob: 0 });
+  P.fill([[494, 232], [530, 240], [574, 326], [670, 364], [722, 346], [736, 368], [668, 404], [560, 410], [484, 320]], { col: HIDE.base, col2: PAL.fur, grad: [560, 400, 600, 300], soft: 7, wob: 0 });
   P.fill([[504, 214], [548, 140], [616, 108], [704, 114], [756, 160], [690, 142], [604, 152], [546, 200], [520, 270]], { clip: skull, col: HIDE.lit, tex: 0.5 });
   P.fill([[500, 320], [590, 330], [700, 316], [760, 350], [660, 400], [540, 400]], { clip: skull, col: HIDE.deep, a1: 0.8 });
   spots(P, skull, 590, 240, 80, 100, 30, 401);
@@ -241,16 +250,25 @@ function profileHead(P, o) {
   P.line([[882, 316], [826, 328], [772, 322], [734, 298]], [2, 5, 5, 0], INK);
   if (o.gape) { for (const [x, y, dy] of [[866, 320, 38], [838, 328, 20], [812, 329, 22], [786, 326, 18], [760, 320, 14]]) P.fill([[x - 10, y, 1], [x + 2, y + dy, 1], [x + 10, y, 1]], { col: "#f2f0ea", ink: INK, inkW: 2 }); jaw(P, o); }
   else if (open > 2) for (const [x, y, dy] of [[860, 320, 22], [832, 327, 14], [806, 327, 12], [780, 323, 10]]) P.fill([[x - 8, y, 1], [x + 2, y + dy, 1], [x + 8, y, 1]], { col: "#f2f0ea", ink: INK, inkW: 1.8 });
-  // socket, eye, brow ridge
-  P.fill(circle(700, 204, 74, 48, 14), { clip: skull, col: HIDE.deep, a1: 0.85, soft: 14 });
-  const almond = [[652, 214, 1], [682, 188], [722, 182], [748, 196, 1], [720, 220], [680, 226]];
-  P.fill(almond, { col: "#dff4ff", col2: "#2a6fd0", grad: [700, 188, 700, 226], ink: INK, inkW: 4 });
-  P.fill(circle(714, 204, 5, 19, 10), { clip: almond, col: "#04081c" });
-  P.fill(circle(704, 205, 70, 36, 14), { col: hdr(glow, 0.5), add: 1, soft: 32, a1: 0.28 * eyes, wob: 0 });
-  P.fill([[630, 186, 1], [668, 160], [724, 154], [772, 196, 1], [740, 190], [704, 178], [670, 186]], { col: HIDE.lit, col2: HIDE.dark, grad: [700, 156, 706, 192], ink: INK, inkW: 3.4, rim: PAL.pale, rimW: 4, rimDir: [0, -1] });
+  // the same scowl as head on: a deep socket, a slit of white light, and one heavy broken ridge of brow jutting over it
+  P.fill(circle(704, 208, 82, 52, 14), { clip: skull, col: HIDE.deep, a1: 0.95, soft: 14 });
+  const almond = [[650, 196, 1], [690, 198], [728, 208], [764, 226, 1], [728, 230], [688, 222]];
+  P.fill(almond, { col: "#f2fcff", col2: "#4aa4f0", grad: [700, 196, 710, 232], ink: INK, inkW: 4.6 });
+  P.fill(circle(712, 216, 3.4, 12, 8), { clip: almond, col: "#0a1650", a1: 0.8 });
+  P.fill(circle(710, 214, 84, 36, 14), { col: hdr(glow, 0.6), add: 1, soft: 34, a1: 0.34 * eyes, wob: 0 });
+  const ridge = [[592, 150, 1], [620, 136], [646, 148, 1], [668, 138], [700, 164, 1], [722, 160], [746, 186, 1], [766, 186], [794, 212], [806, 238, 1], [774, 226], [736, 210], [692, 196], [648, 188], [612, 176]];
+  P.fill(ridge, { col: HIDE.lit, col2: HIDE.dark, grad: [690, 144, 700, 204], hard: 0.8, jag: 10, ink: INK, inkW: 3.4, shade: HIDE.deep, shadeW: 16, rim: PAL.pale, rimW: 5, rimDir: [0, -1], tex: 0.45 });
+  for (const q of [[[646, 149], [662, 168], [662, 188]], [[700, 165], [714, 184], [716, 202]], [[746, 187], [756, 204], [762, 220]]]) P.line(q, [1, 4, 0], INK, { clip: ridge });
+  // under-eye folds, and the lip drawn up off the teeth
+  P.line([[656, 226], [700, 244], [752, 244]], [0, 3.4, 0], INK);
+  P.line([[668, 240], [702, 258], [736, 260]], [0, 2.6, 0], INK, { a1: 0.8 });
+  P.line([[806, 222], [792, 208], [778, 204]], [2, 3, 0], INK);
   P.line([[560, 222], [576, 214], [582, 230], [570, 240]], [1, 6, 5, 1], INK);
-  for (let i = 0; i < 4; i++) { const w = 3 * Math.sin(t * 3 + i * 1.4); P.line([[816 + 10 * i, 280 + 10 * i], [872 + 8 * i, 300 + 22 * i + w], [886 + 14 * i, 366 + 24 * i + 3 * w]], [3, 2, 0], "#e4ebff", { a1: 0.9 }); }
-  horns(P, { rim, sides: [(p) => p] });
+  for (let i = 0; i < 7; i++) { const w = 4 * Math.sin(t * 3 + i * 1.4); P.line([[806 + 9 * i, 272 + 8 * i], [878 + 9 * i, 288 + 18 * i + w], [884 + 18 * i, 350 + 24 * i + 3 * w]], [3.6, 2.4, 0], "#e4ebff", { a1: 0.95 }); }
+  // the jaw's one line, and three soft tufts of fur behind it
+  P.line([[600, 320], [648, 356], [702, 362], [748, 342], [786, 334]], [0, 4, 4.6, 3, 0], INK);
+  for (const [x, y, k] of [[604, 300, 1], [628, 338, 0.82], [574, 260, 0.7]]) P.fill([[x + 16 * k, y - 12 * k], [x - 22 * k, y + 2 * k], [x - 58 * k, y + 30 * k + 3 * Math.sin(t * 4 + x), 1], [x - 16 * k, y + 22 * k], [x + 14 * k, y + 14 * k]], { col: PAL.light, col2: PAL.fur, grad: [x, y, x - 50 * k, y + 26 * k], ink: INK, inkW: 2 });
+  antler(682, 120, 0.96);
   for (const [x, y, L] of [[690, 104, 56], [736, 134, 34]]) blade(P, x, y, 0.3, L, L * 0.62, { z: 0, ink: 2, rim, glow, bend: -0.1 });
   barnacles(P, 556, 300, 4, 8, 60);
 }
@@ -279,7 +297,7 @@ export function figure(P0, o = {}) {
   const e = express(o), { t = 0, s = 1 } = e, rim = e.rim ?? RIM, glow = e.glow ?? GLOW, charge = e.charge ?? 0, power = e.power ?? charge;
   const P = thin(P0, weight(s)), Q = POSES[e.pose ?? "sit"];
   // morph 0: the pup's pale coat; 1: the abyss hide. headK, horns, chainK: the parts still growing
-  // day 0..1: the same hide with the sun on it
+  // day 0..1: the same hide with the sun on it; plain: no mottling
   const { morph: m = 1, horns: hornK = 1, chainK = 1, day = 0, swing = 4 } = e, pup = m < 0.99;
   const SUN = { [HIDE.base]: "#4f78b0", [HIDE.dark]: "#3a5c92", [HIDE.deep]: "#2a4478", [HIDE.lit]: "#8fc0e4", [HIDE.belly]: "#d8ecf6", [HIDE.bellyDark]: "#8fb4d4" };
   const tone = (c, p) => { const n = pup ? mixc(p, c, m) : c; return day ? mixc(n, SUN[c] ?? n, day) : n; };
@@ -301,12 +319,12 @@ export function figure(P0, o = {}) {
     const fk = Q.fluke, root = fk[0];
     P.fill(fk, { ...skin, col: C.dark, rimDir: [-0.5, -0.85] });
     for (const [x, y] of toes(fk)) P.line([[root[0] - 2, root[1] - 16], [(root[0] + x) / 2 - 8, (root[1] + y) / 2], [x + 8, y + 6]], [7, 3.6, 0], INK, { clip: fk });
-    const BODY = Q.body;
+    const BODY = neckline(Q, e);
     P.fill(BODY, { ...skin, col2: C.dark, grad: [500, 380, 620, 700] });
     // planes: lit back, shadowed flank
     P.fill(Q.lit, { clip: BODY, col: C.lit, tex: 0.5 });
     P.fill(Q.deep, { clip: BODY, col: C.deep, a1: 0.85 });
-    if (!pup && !day) { spots(P, BODY, 420, 540, 290, 150, 120, 31); spots(P, BODY, 640, 330, 100, 160, 40, 77); }
+    if (!pup && !day && !e.plain) { spots(P, BODY, 420, 540, 290, 150, 120, 31); spots(P, BODY, 640, 330, 100, 160, 40, 77); }
     // the pleated chest, throat to water
     const bib = Q.bib;
     P.fill(bib, { clip: BODY, col: C.belly, col2: C.bellyDark, grad: [870, 420, 740, 640], hard: 0.55, jag: 26, ink: INK, inkW: 3, shade: C.bellyDark, shadeW: 26, tex: 0.45 });
@@ -338,16 +356,16 @@ export function figure(P0, o = {}) {
     P.fill(Q.near, { ...skin, col2: C.dark, grad: [640, 440, 860, 720], shadeW: 36 });
     const [p0, , p2, p3, p4] = Q.near;
     P.line([[p0[0] + 30, p0[1] + 14], [p2[0] - 26, p2[1] + 6], [p3[0] - 16, p3[1] + 2], [p4[0] - 10, p4[1] + 14]], [0, 26, 16, 0], C.lit, { clip: Q.near, a1: 0.8 });
-    if (!pup) spots(P, Q.near, p0[0] + 62, p0[1] + 114, 70, 110, 30, 171);
+    if (!pup && !e.plain) spots(P, Q.near, p0[0] + 62, p0[1] + 114, 70, 110, 30, 171);
     ribs(Q.near, C.lit);
     claws(toes(Q.near).map(([x, y]) => [x - 2, y]));
     const [hx, hy] = Q.head;
     // the chin's cast shadow seats the head on the neck
     P.with((x, y) => [x, y + breathe], () => P.fill(circle(hx + 22, hy + 114, 92, 40, 18), { clip: BODY, col: C.deep, a1: 0.7, soft: 12 }));
-    atNeck(P, e, () => { if (Q.profile) P.with(turn({ roll: e.roll ?? 0 }), () => profileHead(P, e)); else head(P, { ...e, yaw: e.yaw ?? 0.34, noCrest: true, pal, young: pup, hornK }); });
+    atNeck(P, e, () => { if (Q.profile) P.with(sideTurn(e), () => profileHead(P, e)); else head(P, { ...e, yaw: e.yaw ?? 0.34, noCrest: true, pal, young: pup || e.plain, hornK }); });
     // no line where the back of the skull runs into the neck
     if (Q.profile) P.with((x, y) => [x, y + breathe], () => P.fill(circle(hx - 80, hy + 66, 50, 70, 18), { clip: BODY, col: C.base, col2: C.dark, grad: [hx - 80, hy, hx - 80, hy + 140], soft: 12, wob: 0 }));
-    if (!pup) P.with((x, y) => [x + hx - 776, y + hy - 204 + breathe], () => { for (const [x0, y0, x1, y1, w] of Q.profile ? [[800, 290, 770, 396, 20]] : [[712, 252, 690, 356, 22], [846, 264, 868, 340, 18]]) frond(P, [x0, y0], [x1 + sway(4), y1], w, { t, seed: x0, rim }); });
+    if (!pup && !Q.profile) P.with((x, y) => [x + hx - 776, y + hy - 204 + breathe], () => { for (const [x0, y0, x1, y1, w] of [[712, 252, 690, 356, 22], [846, 264, 868, 340, 18]]) frond(P, [x0, y0], [x1 + sway(4), y1], w, { t, seed: x0, rim }); });
     // the sea coming off it in whole sheets
     if (e.sheet) for (let i = 2; i < 8; i++) {
       const [x, y] = Q.blades[i], k = (t * (0.8 + 0.5 * hash(i)) + hash(i + 3)) % 1, X = x + 34 + 30 * hash(i + 8), Y = y - 20 + 150 * k, L = 70 + 120 * k, w = 3 + 5 * hash(i + 5);

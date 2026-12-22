@@ -320,16 +320,16 @@ export function crest(P, x, y, t) {
   drops(P, x + 120, y - 160, 380, 26, 5 + Math.floor(t * 24), 1.3);
 }
 
-// the ball of spray where the water breaks on the flipper
+// the blow where the water breaks on the flipper: a hard star in three values, its long points thrown away from him
 export function smash(P, x, y, R, t) {
   if (R < 4) return;
   const f = Math.floor(t * 24);
-  P.fill(ring(x, y, R * 1.25, R * 1.25, 18), { col: [1.3, 1.15, 0.85], add: 0.5, a1: 0.75, soft: R * 0.6, wob: 0 });
-  for (let i = 0; i < 7; i++) { const a = i * 2.4 + hash(i + f) * 0.6, d = R * (0.3 + 0.6 * hash(i * 3 + 1)); foam(P, x + Math.cos(a) * d, y + Math.sin(a) * d, a + 1.2, (R / 100) * (0.45 + 0.8 * hash(i * 5 + f))); }
-  drops(P, x, y + R * 0.3, R * 2.6, 8, 61 + f, 1.1);
-  // streaks fan the way the water is thrown, never back over him
-  for (let i = 0; i < 6; i++) { const a = -1.6 + i * 0.55 + 0.3 * (hash(i + f) - 0.5), L = R * (1.2 + 2 * hash(i + f + 7)); P.line([[x + Math.cos(a) * R * 0.5, y + Math.sin(a) * R * 0.5], [x + Math.cos(a) * L, y + Math.sin(a) * L]], [R * 0.24, 0], "#fff8e8", { wob: 2 }); }
-  P.fill(ring(x, y, R * 0.55, R * 0.55, 12), { col: "#fffaf0", soft: R * 0.25, wob: 3 });
+  const star = (k, n, seed) => Array.from({ length: n * 2 }, (_, i) => { const a = (i / (n * 2)) * 6.283 + 0.1 * (hash(f + i + seed) - 0.5), far = 1.2 + 1.0 * hash(f + i * 3 + seed) + 0.9 * Math.max(0, Math.cos(a + 0.5)), r = R * k * (i % 2 ? 0.74 : far); return [x + Math.cos(a) * r, y + Math.sin(a) * r, 1]; });
+  P.fill(ring(x, y, R * 1.5, R * 1.5, 18), { col: [1.3, 1.15, 0.85], add: 0.5, a1: 0.5, soft: R * 0.7, wob: 0 });
+  P.fill(star(1, 11, 0), { col: "#8a6cb8", ink: "#1a0f3a", inkW: 6, wob: 2 });
+  P.fill(star(0.66, 11, 0), { col: "#e4d2f0", ink: "#4a3080", inkW: 3, wob: 2 });
+  P.fill(star(0.34, 8, 5), { col: "#fffaf0", wob: 1 });
+  drops(P, x + R * 0.4, y, R * 3.4, 14, 61 + f, 1.2);
 }
 
 // one half of the burst: a sheet of water thrown from the flipper along a curve, widening, foam on its upper edge
@@ -349,7 +349,10 @@ export function sheet(P, from, ctrl, end, w, grow, t, seed) {
   // torn fingers of water leaving both edges, behind the body
   for (let i = 3; i <= N; i += 2) for (const [e, side] of [[up[2 * i], 1], [down[2 * i], -1]]) {
     const [x, y, a, r] = edge[i], v = hash(seed * 3 + i + side), an = a - 0.9 + side * 0.0 - (side > 0 ? 0.55 : 2.9 - 0.55), L = r * (0.5 + 1.3 * v);
-    P.line([[e[0] - (x - e[0]) * 0.1, e[1] - (y - e[1]) * 0.1], [e[0] + Math.cos(an) * L * 0.6, e[1] + Math.sin(an) * L * 0.6], [e[0] + Math.cos(an + 0.35) * L, e[1] + Math.sin(an + 0.35) * L]], [r * 0.34, r * 0.18, 0], v > 0.5 ? "#f6ead8" : "#9a82c8", { wob: 4 });
+    const finger = [[e[0] - (x - e[0]) * 0.1, e[1] - (y - e[1]) * 0.1], [e[0] + Math.cos(an) * L * 0.6, e[1] + Math.sin(an) * L * 0.6], [e[0] + Math.cos(an + 0.35) * L, e[1] + Math.sin(an + 0.35) * L]];
+    P.line(finger, [r * 0.3 + 8, r * 0.16 + 6, 0], "#1a0f3a", { wob: 4 });
+    P.line(finger, [r * 0.3, r * 0.16, 0], v > 0.5 ? "#c9b0e4" : "#7a60b4", { wob: 4 });
+    P.line(finger.map(([X, Y]) => [X, Y - r * 0.05]), [r * 0.08, r * 0.05, 0], "#fff1cf", { wob: 4 });
   }
   P.fill(q, { ...WATER, col: "#c9b0e4", col2: "#2c1c6a", grad: [from[0], from[1], ...at(grow)], hard: 0.45, jag: 70, inkW: 4.5, rimW: 16, rimDir: [-0.4, -0.9] });
   for (const k of [-0.3, -0.12, 0.08, 0.26]) P.line([0.08, 0.4, 0.7, 1].map((u) => { const [x, y] = at(u * grow); return [x + k * w * u * 0.6, y + k * w * u]; }), [0, 13 * grow, 8 * grow, 0], k < 0 ? "#e4d2f0" : "#1a1054", { clip: q });

@@ -5,17 +5,18 @@ import { COAT, INK, MAGENTA, RED, SILVER, place, ring, scaled, sway } from "./ve
 import { hash } from "./seal-head.js";
 
 /** The great quill: (x, y) is where the hand grips it, a the direction of the plume in radians, k its size (1: 530 long). */
-export function quill(P, { x = 640, y = 360, a = -1.15, k = 1, t = 0, glow = 0 } = {}) {
+export function quill(P, { x = 640, y = 360, a = -1.15, k = 1, t = 0, glow = 0, edge = false, star = false } = {}) {
   const c = Math.cos(a), s = Math.sin(a), at = (u, v) => [x + (c * u - s * v) * k, y + (s * u + c * v) * k], w = sway(t, 6, 1.5);
   const vane = [at(40, -4), at(110, -44), at(206, -62), [...at(246, -38), 1], at(252, -66), at(326, -58 + w), [...at(424, -8 + w * 1.5), 1], at(352, 30 + w), at(286, 42), [...at(262, 24), 1], at(268, 52), at(186, 52), [...at(142, 26), 1], at(140, 46), at(80, 30)];
   if (glow > 0) P.line([at(40, 0), at(220, 0), at(420, w)], [0, 70 * k, 0], "#3c6bff", { add: 1, soft: 44 * k, a1: 0.45 * glow, wob: 0 });
+  if (edge) P.line([...vane, vane[0]], Array(8).fill(13 * k), "#dce8ff", { wob: 0 }); // a lit edge, so the navy plume reads off navy cloth
   P.fill(vane, { col: COAT.lit, col2: COAT.dark, grad: [...at(230, -30), ...at(230, 24)], hard: 0.9, jag: 8, ink: INK, inkW: 3, rim: "#cfe0ff", rimW: 4, rimDir: [s, -c] });
   P.fill([at(250, -26), at(330, -34 + w), at(424, -8 + w * 1.5), at(340, -4)], { clip: vane, col: "#d8249a" });
   for (let i = 0; i < 11; i++) for (const side of [-1, 1]) { const u = 70 + i * 28; P.line([at(u, 0), at(u + 30, side * 22), at(u + 56, side * 58)], [2.6 * k, 0], INK, { clip: vane, a1: 0.65 }); }
   P.line([at(-64, 2), at(100, -2), at(280, -6), at(404, -8 + w * 1.4)], [8 * k, 7 * k, 4 * k, 0], SILVER.lit);
   P.fill([[...at(-108, 4), 1], at(-72, -9), [...at(-46, -7), 1], [...at(-46, 11), 1], at(-72, 12)], { col: SILVER.base, shade: SILVER.dark, shadeW: 7, ink: INK, inkW: 2.4 });
   P.line([at(-106, 4), at(-70, 2)], [0, 2 * k], INK);
-  if (glow > 0) P.fill(ring(...at(-108, 4), 18 * k), { col: [1.6, 1.8, 2.4], add: 1, soft: 22 * k, a1: 0.7 * glow, wob: 0 });
+  if (star) { const [X, Y] = at(-108, 4), R = 46 * k, r = 7 * k; P.fill([[X - R, Y, 1], [X - r, Y - r, 1], [X, Y - R, 1], [X + r, Y - r, 1], [X + R, Y, 1], [X + r, Y + r, 1], [X, Y + R, 1], [X - r, Y + r, 1]], { col: [2.4, 2.3, 2.6], wob: 0 }); }
 }
 
 const paper = { col: "#f3e7cf", col2: "#c9ac8c", hard: 0.6, jag: 30, ink: INK, inkW: 3.4, shade: "#8a6a68", shadeW: 22, tex: 0.3 };
@@ -76,9 +77,11 @@ export function writ(P, { x = 640, y = 360, k = 1, written = 4, struck = 3, t = 
 }
 
 /** One writ, about 300 x 430 at k = 1 centred on (x, y): n 1..4 is its numeral, written 0..1, struck 0..1 draws the stroke through
-    it, stands 0..1 lights the one that survives (cobalt-white aura). */
-export function decree(P, { x = 640, y = 360, k = 1, n = 4, written = 1, struck = 0, stands = 0, t = 0, lean = 0 } = {}) {
+    it, stands 0..1 lights the one that survives (cobalt-white aura). torn: seconds since the stroke cut the sheet through; the two
+    halves part along it, the lower one drops and ink flies on along the stroke. */
+export function decree(P, { x = 640, y = 360, k = 1, n = 4, written = 1, struck = 0, stands = 0, t = 0, lean = 0, torn } = {}) {
   P.with((a, b) => { const c = Math.cos(lean), s = Math.sin(lean); return [x + (a * c - b * s) * k, y + (a * s + b * c) * k, k]; }, () => scaled(P, k, () => {
+    const body = () => {
     const w = (i) => sway(t, i + n * 3, 1.6);
     const sheet = [[-140, -190, 1], [0, -182], [140, -190, 1], [132, -40], [148 + w(1), 90], [136 + w(2), 206, 1], [60, 182], [34, 224 + w(3), 1], [-30, 190], [-136 + w(4), 212, 1], [-146, 60], [-132, -60]];
     if (stands > 0) P.fill(ring(0, 0, 210, 270, 24), { col: "#4a7cff", add: 1, soft: 110, a1: 0.6 * stands, wob: 0 });
@@ -92,8 +95,28 @@ export function decree(P, { x = 640, y = 360, k = 1, n = 4, written = 1, struck 
     for (let i = 0; i < 4; i++) script(P, -108, -28 + i * 44, i === 3 ? 120 : 216, written * 4 - i, i + n * 7, 4);
     P.fill(ring(78, 150, 30, 30, 18), { col: RED.lit, shade: RED.dark, shadeW: 14, ink: INK, inkW: 3, wob: 3 });
     P.line([[64, 150], [78, 136], [92, 150], [78, 164], [64, 150]], [4, 4], RED.dark);
-    strike(P, -186, 150, 186, -130, Math.min(1, struck), n, 74);
+    if (torn === undefined || torn < 0) strike(P, -186, 150, 186, -130, Math.min(1, struck), n, 74);
     stamp(P, 0, 40, 96, stands);
+    };
+    if (torn === undefined || torn < 0) return body();
+    const o = 1 - (1 - Math.min(1, torn / 0.16)) ** 3, fall = Math.min(1.1, torn);
+    const EDGE = [[-138, 112, 1], [-104, 112, 1], [-72, 56, 1], [-36, 52, 1], [-2, -2, 1], [34, -6, 1], [62, -52, 1], [100, -50, 1], [138, -100, 1]];
+    const cutLine = [[-320, 250, 1], ...EDGE, [320, -240, 1]];
+    for (const [region, dx, dy, rot] of [[[[-320, -340, 1], [320, -340, 1], ...[...cutLine].reverse()], -34 * o, -52 * o, -0.11 * o], [[...cutLine, [320, 340, 1], [-320, 340, 1]], 40 * o + 40 * fall, 84 * o + 260 * fall * fall, 0.24 * o + 0.35 * fall * fall]]) {
+      const c = Math.cos(rot), s = Math.sin(rot);
+      P.with((a, b) => [a * c - b * s + dx, a * s + b * c + dy], () => {
+        const was = ["fill", "line"].map((m) => [m, Object.hasOwn(P, m), P[m]]), [fill, line] = was.map((v) => v[2]);
+        P.fill = (q, op = {}) => fill.call(P, q, { ...op, clip: op.clip ?? region });
+        P.line = (q, wd, col, op = {}) => line.call(P, q, wd, col, { ...op, clip: op.clip ?? region });
+        try { body(); } finally { for (const [m, had, own] of was) if (had) P[m] = own; else delete P[m]; }
+        P.line(EDGE, [17, 17], "#0c0512", { wob: 3.5 }); P.line(EDGE.map(([a, b, c]) => [a, b + (dy > 0 ? 7 : -7), c]), [5, 5], RED.lit, { wob: 2.5 }); P.line(EDGE, [3.4, 3.4], "#fff6e2", { wob: 2.5 });
+      });
+    }
+    if (torn < 0.6) for (let i = 0; i < 16; i++) {
+      const d = (120 + 420 * hash(i + n * 5)) * (1 - (1 - torn / 0.6) ** 3), v = (hash(i + 33) - 0.5) * 90, r = (5 + 9 * hash(i + 60)) * (1 - torn / 0.6);
+      const X = 130 + 0.8 * d + 0.6 * v, Y = -90 - 0.6 * d + 0.8 * v + 500 * torn * torn;
+      P.line([[X - 0.8 * r * 4, Y + 0.6 * r * 4], [X, Y]], [0, r * 1.6], i % 4 ? "#0c0512" : RED.lit, { wob: 0 });
+    }
   }));
 }
 

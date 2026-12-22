@@ -192,7 +192,11 @@ function face(P, f) {
     P.fill([[640, 264], [640 + s * 25, 258], [640 + s * 55, 268], [640 + s * 60, 287], [640 + s * 46, 305], [640 + s * 18, 309], [640, 297]], { z: 30, col: "#f5ddb4", ink: INK, inkW: 3.4, shade: "#d7ab80", shadeW: 16, light: [-0.3, -0.95] });
     for (const [dx, dy] of [[25, 278], [40, 281], [21, 291], [37, 294]]) P.fill(disc(640 + s * dx, dy, 4.6, 4.6, 8), { z: 34, col: "#5a3326", wob: 0 });
   }
-  if (g <= 0.7) P.line([[615, 309 - g * 4], [628, 318], [640, 306], [652, 318], [665 + g * 6, 309 - g * 22]], [1.5, 5.5, 4, 5.5, 1.5], INK, { z: 34 });
+  if (f.clench) {
+    // bared and locked: two rows of teeth meeting on a zigzag
+    P.fill([[602, 302, 1], [678, 302, 1], [694, 318, 1], [672, 340], [640, 334], [608, 340], [586, 318, 1]], { z: 26, col: "#fffaf0", ink: INK, inkW: 4.5, wob: 0 });
+    P.line([[590, 320, 1], [606, 326, 1], [620, 318, 1], [634, 327, 1], [646, 318, 1], [660, 327, 1], [674, 318, 1], [690, 320, 1]], [3, 3.4, 3], INK, { z: 27, wob: 0 });
+  } else if (g <= 0.7) P.line([[615, 309 - g * 4], [628, 318], [640, 306], [652, 318], [665 + g * 6, 309 - g * 22]], [1.5, 5.5, 4, 5.5, 1.5], INK, { z: 34 });
   P.line([[640, 266], [640, 298]], [3, 3], INK, { z: 36 });
   P.fill(both([[640, 244], [624, 245], [617, 252], [624, 262], [634, 269], [640, 270]]), { z: 44, col: PELT.nose, ink: INK, inkW: 3 });
   P.line([[625, 251], [634, 248], [645, 249]], [0, 4.5, 0], "#c3c8dc", { z: 44 });
@@ -260,7 +264,12 @@ export const POSE = {
   aim: { r: [[470, 474], [412, 606], [272, 508]], l: [[825, 470], [990, 612], [1064, 728]], fist: { x: 140, y: 500, ang: -1.5708, k: 1.4 } },
   rest: { r: [[455, 468], [300, 620], [300, 770]], l: [[825, 470], [985, 600], [985, 760]], fist: { x: 298, y: 804, ang: 3.0, k: 0.85 } },
   // the recoil, the rail held on after it with a flipper on the hip, and the low two-flipper hold over the city
-  kick: { r: [[470, 474], [452, 586], [322, 458]], l: [[825, 470], [1036, 496], [1116, 372]], fist: { x: 214, y: 416, ang: -1.22, k: 1.4 } },
+  kick: { r: [[470, 474], [332, 414], [236, 312]], l: [[825, 470], [1036, 496], [1116, 372]], fist: { x: 160, y: 218, ang: -0.84, k: 1.34 } },
+  // the shot: the whole sleeve out from the shoulder, elbow locked, the rail pointed down the street
+  shoot: { r: [[478, 478], [322, 448], [176, 408]], l: [[825, 470], [1006, 560], [1100, 660]], fist: { x: 56, y: 366, ang: -1.24, k: 1.36 } },
+  // the gathering: the rail drawn down and back; and the throw of it up once the fields lock
+  draw: { r: [[455, 468], [378, 650], [282, 628]], l: [[825, 470], [1030, 520], [1110, 640]], fist: { x: 262, y: 596, ang: -1.1, k: 1.06 } },
+  shove: { r: [[455, 468], [236, 560], [268, 420]], l: [[825, 470], [1000, 620], [930, 744]], fist: { x: 282, y: 386, ang: -0.2, k: 1.1 } },
   hold: { r: [[470, 474], [420, 628], [282, 556]], l: [[825, 470], [1012, 604], [880, 712]], fist: { x: 152, y: 556, ang: -1.68, k: 1.36 } },
   low: { r: [[470, 474], [424, 672], [306, 682]], l: [[825, 470], [930, 672], [716, 736]], fist: { x: 224, y: 676, ang: -1.12, k: 1.38 } },
   front: { r: [[452, 470], [330, 650], [566, 590]], l: [[825, 474], [996, 662], [1052, 506]], fist: { x: 505, y: 532, ang: -1.36, k: 1 } },
@@ -274,8 +283,8 @@ export function tip(pose = "raise") {
 const poseOf = (o) => ({ ...POSE[o.pose ?? "raise"], ...o.arm });
 // part way from one pose to another; w may overshoot
 export function blend(a, b, w) {
-  const p = (u, v) => [mix(u[0], v[0], w), mix(u[1], v[1], w)], f = POSE[a].fist, g = POSE[b]?.fist ?? b.fist, to = POSE[b] ?? b;
-  return { r: POSE[a].r.map((q, i) => p(q, to.r[i])), l: POSE[a].l.map((q, i) => p(q, to.l[i])), fist: { x: mix(f.x, g.x, w), y: mix(f.y, g.y, w), ang: mix(f.ang, g.ang, w), k: mix(f.k, g.k, w) } };
+  const p = (u, v) => [mix(u[0], v[0], w), mix(u[1], v[1], w)], from = POSE[a] ?? a, to = POSE[b] ?? b, f = from.fist, g = to.fist;
+  return { r: from.r.map((q, i) => p(q, to.r[i])), l: from.l.map((q, i) => p(q, to.l[i])), fist: { x: mix(f.x, g.x, w), y: mix(f.y, g.y, w), ang: mix(f.ang, g.ang, w), k: mix(f.k, g.k, w) } };
 }
 
 // ---- the slicker -------------------------------------------------------------------------------------------------------------

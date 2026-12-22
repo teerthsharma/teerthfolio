@@ -6,8 +6,8 @@ import { beast, thing, claw } from "../cast/sexton-dark.js";
 import { city, elevation } from "../cast/sexton-city.js";
 import { BRASS, INK, key, staff } from "../cast/sexton-keys.js";
 import * as N from "../cast/sexton-set.js";
-import { burst, clamp, hash, inCubic, outBack, outCubic, ramp, shake, smooth, twos } from "../fx.js";
-import { mix } from "../painter.js";
+import { act, burst, clamp, hash, inCubic, outBack, outCubic, ramp, shake, smooth, twos } from "../fx.js";
+import { mix, rgb } from "../painter.js";
 
 export const dur = 17.5;
 export const fps = 24;
@@ -15,7 +15,7 @@ const PUP = [643, 606]; // the pup in the plates
 // plates 00-02 were taken before the world's camera had settled
 const plate = (F, t) => F.plates[3 + (Math.floor(t * 8) % (F.plates.length - 3))];
 const STRIKE = 9.0, SLAM = 13.5, BACK = 15.6;
-const HITS = [[2.45, 16], [STRIKE, 38, 0.3], [9.55, 8], [11.3, 5], [11.56, 6], [11.82, 7], [12.08, 9], [12.34, 18], [SLAM, 34, 0.25], [BACK, 10]];
+const HITS = [[2.45, 16], [STRIKE, 38, 0.3], [9.75, 20, 0.2], [11.3, 5], [11.56, 6], [11.82, 7], [12.08, 9], [12.34, 18], [SLAM, 34, 0.25], [BACK, 10]];
 
 const AIR = `
 // the nave's air: dark vault overhead, brass morning at the vanishing point uB.xy, slow shafts; uB.z dims the lot
@@ -113,21 +113,31 @@ const come = (P, p, t, t0, size = 1, pull = () => 0, splay = 0, { walk = () => 0
       return;
     }
     const [x, y] = p(X + d.s * (30 - (150 + 100 * h(6)) * e - 160 * g) + 10 * sway, 0, z - 120 * g), k = big * p.k(z, d.s * N.W) * (0.5 + 0.5 * e);
+    P.fill(Array.from({ length: 14 }, (_, i) => [x + 190 * k * Math.cos(i / 2.23), y + 4 + 34 * k * Math.sin(i / 2.23)]), { col: "#05020a", a1: 0.7, soft: 14 * k + 2 });
     if (kind === 0) thing(P, { x, y, s: k, t: q, seed: d.n + 2, reach: e * (0.15 + 0.85 * g), face: -d.s, rim, detail });
     else beast(P, { kind, x, y, s: k * (kind === 2 ? 0.9 : 1), t: q, seed: d.n + 2, g, face: -d.s, rim, detail });
   });
 };
 const halo = (P, x, y, rx, ry, col = [1.5, 0.9, 0.36], add = 1, a = 1) => P.fill(Array.from({ length: 14 }, (_, i) => [x + rx * Math.cos(i / 2.23), y + ry * Math.sin(i / 2.23)]), { col, add, soft: rx * 0.8, a1: 0.55 * a });
+// acting in full()'s coordinates: hem 700, centre 640
+const acting = (t, keys, o = {}) => act(t, { x: 640, foot: 700, top: 70, keys, snap: 4, wind: 0.5, ...o });
+// the ring's path, left hanging for a frame or two where it swung: from [x, y] through a control point to [x1, y1]
+function smear(P, [x0, y0], [cx, cy], [x1, y1], r, a = 1) {
+  const at = (u, k) => [mix(mix(x0, cx, u), mix(cx, x1, u), u), mix(mix(y0, cy, u), mix(cy, y1, u), u) + k];
+  for (const [k, w, al] of [[-0.8, 0.3, 0.8], [-0.3, 0.55, 0.9], [0.25, 0.4, 0.75], [0.75, 0.22, 0.65]]) P.line(Array.from({ length: 9 }, (_, i) => at(i / 8, k * r)), [0, r * w * 0.5, r * w], [2.4, 1.8, 0.8], { a1: al * a, wob: 0 });
+  for (const u of [0.35, 0.7]) { const [x, y] = at(u, 0); P.line(Array.from({ length: 25 }, (_, i) => [x + r * Math.cos((i / 24) * 6.283), y + r * Math.sin((i / 24) * 6.283)]), [7, 7], [1.8, 1.3, 0.55], { a1: u * a, wob: 0 }); }
+}
 // the seal in the nave, feet on the floor
 const stand = (P, p, t, X, Z, o = {}) => {
   const [x, y] = p(X, 0, Z), k = (p.k(Z, X) * 290 * (o.size ?? 1)) / 630;
   P.fill(Array.from({ length: 14 }, (_, i) => [x + 250 * k * Math.cos(i / 2.23), y + 6 + 42 * k * Math.sin(i / 2.23)]), { col: "#0a0414", a1: 0.75, soft: 8 });
-  P.with(place(x, y, k), () => S.full(P, { t: twos(t), rim: "#ffd27a", ...o }));
+  P.with(place(x, y, k), () => P.with(acting(t, o.keys), () => S.full(P, { t: twos(t), rim: "#ffd27a", ...o })));
 };
 
 // ---- the doors locking: far to near, a pair at a time, each leaf swings shut and its five bolts shoot. The near pairs take their time
 // the near leaves stand flung back along the wall, out of the sightline, and sweep right across to shut
 const SPLAY = 0.95, SWUNG = 1.9, LOCK0 = 10.65;
+const BEATS = [11.3, 11.56, 11.82, 12.08, 12.34]; // when the near pairs strike home
 const shutAt = (d) => (d.i >= 5 ? LOCK0 + (14 - d.i) * 0.06 : 11.3 + (4 - d.i) * 0.26) + (d.s > 0 ? 0.03 : 0);
 const locking = (t) => (d) => {
   const near = d.i <= 4, a = t - shutAt(d), u = ramp(near ? -0.29 : -0.21, 0, a);
@@ -151,6 +161,10 @@ function sparks(P, p, d, age) {
 // ---- the keeper's arm, driven: grip and elbow in full()'s coordinates, the ring following
 const arm = (gx, gy, ex, ey, ang, { above = 150, R = 126, below = 310, hand = [398, 292] } = {}) => ({ grip: [gx, gy], elbow: [ex, ey], ang, above, below, R, hand, ring: [gx + Math.sin(ang) * (above + R * 0.92), gy - Math.cos(ang) * (above + R * 0.92)], butt: [gx - Math.sin(ang) * below, gy + Math.cos(ang) * below] });
 
+// the standing pose with the staff held out, so the ring and its keys stay clear of the face
+const OUT = 46;
+const held = (lift) => { const p = S.pose(lift); return { ...p, grip: [p.grip[0] + OUT, p.grip[1]], ring: [p.ring[0] + OUT, p.ring[1]] }; };
+
 // ---- the change, one thing at a time: m 0 the pup's face, then the body stretches up, hem, crown, ring, colour
 const PUPFORM = [[606, 632], [576, 650], [556, 668], [522, 678], [500, 700], [548, 704], [586, 712], [694, 712], [732, 704], [780, 704], [774, 664], [730, 678], [706, 650], [674, 632]];
 const ROBEFORM = [[610, 218], [562, 248], [546, 320], [530, 460], [496, 600], [462, 696], [560, 708], [720, 708], [818, 696], [784, 600], [750, 460], [734, 320], [718, 248], [670, 218]];
@@ -169,30 +183,87 @@ function body(P, m, cx, feet, s) {
       for (const d of [-1, 1]) P.fill([[640 + d * 52, 668, 1], [640 + d * 120, 700], [640 + d * 92, 712], [640 + d * 40, 692]], { col: "#7f9bcc", a1: 1 - 0.6 * lit, ink: "#2a2040", inkW: 3 });
       return;
     }
-    // folds, then two arms folding in to the chest with their bell cuffs
-    for (const d of [-1, 1]) {
-      const X = (x) => 640 + d * (x - 640);
-      for (const f of [[[616, 392], [606, 540], [590, 696]], [[580, 420], [540, 550], [502, 690]]]) P.line(f.map(([x, y]) => [X(x), y]), [1, 9, 3], [0.32, 0.16, 0.55], { wob: 0, a1: k });
-      P.fill([[X(566), 252], [X(534), 330], [X(520), 420, 1], [X(560), 444], [X(604), 398, 1], [X(626), 356], [X(600), 344], [X(578), 360], [X(590), 290]], { col: [0.95, 0.66, 0.9], col2: [0.42, 0.22, 0.68], grad: [X(590), 290, X(540), 430], hard: 0.7, a1: k, ink: "#4a2070", inkW: 4 });
-      P.line([[X(520), 420], [X(562), 436], [X(604), 398]], [5, 9, 5], [2.0, 1.45, 0.55], { a1: k, wob: 0 });
-      P.fill(oval(X(618), 352, 18, 15), { col: [1.7, 1.45, 1.1], a1: k, ink: "#4a2070", inkW: 3 });
-    }
+    for (const d of [-1, 1]) for (const f of [[[616, 392], [606, 540], [590, 696]], [[580, 420], [540, 550], [502, 690]]]) P.line(f.map(([x, y]) => [640 + d * (x - 640), y]), [1, 9, 3], [0.32, 0.16, 0.55], { wob: 0, a1: k });
     for (const y of [454, 528, 604]) S.clasp(P, 640, y, 16 * k + 0.1);
   });
+}
+// the fore flippers, flung wide as the body stands up, grow cloth and become the two bell sleeves, then fold to the chest
+function arms(P, t, m, cx, feet, s) {
+  const grow = ramp(0.2, 0.42, m), fold = smooth(0.74, 0.92, m), fling = outBack(ramp(0.22, 0.52, m));
+  if (grow <= 0 || m > 0.9) return;
+  P.with((x, y) => [cx + (x - 640) * s, feet + (y - 700) * s, s], () => {
+    for (const d of [-1, 1]) {
+      const S0 = [640 + d * 78, mix(660, 286, stretch(m))], H = [640 + d * mix(mix(110, 262, fling), 70, fold), mix(mix(700, 236, fling), 430, fold)];
+      const E = [640 + d * mix(mix(100, 172, fling), 168, fold), mix(mix(690, 350, fling), 420, fold)];
+      const b = S.sleeve(P, S0, E, H, { w: mix(14, 34, grow), flare: mix(30, 108, grow), droop: 70 * grow, open: 0.2, rim: "#ffe09a", t });
+      // the wrist sits inside the bell and the near lip is drawn over it
+      S.palm(P, [b.mouth[0] + b.d[0] * 8, b.mouth[1] + b.d[1] * 8], Math.atan2(b.d[0], -b.d[1]), mix(0.7, 0.95, grow), d);
+      b.front();
+    }
+    // the capelet, over both shoulder joints
+    const y = mix(660, 286, stretch(m)), k = mix(0.3, 1, grow);
+    const cape = [[0, -46], [62, -34], [118, 2], [142, 58, 1], [98, 40], [62, 72, 1], [28, 44], [0, 52, 1], [-28, 44], [-62, 72, 1], [-98, 40], [-142, 58, 1], [-118, 2], [-62, -34]].map(([x, v, c]) => [640 + x * k, y + v * k, c]);
+    P.fill(cape, { col: "#5f4a76", col2: "#9d84b3", grad: [720, y + 60, 570, y - 40], hard: 0.8, ink: INK, inkW: 3.4, rim: "#ffe09a", rimW: 7, rimDir: [0.85, -0.5] });
+    P.line(cape.slice(3, 12).map(([x, v]) => [x, v - 7]), [2, 5, 5, 5, 2], BRASS.base);
+  });
+}
+// a violet collar with a brass edge, so the head sits in the robe and does not float over it
+function collar(P, cx, y, k) {
+  const q = [[cx - 74 * k, y - 34 * k, 1], [cx - 24 * k, y + 2 * k], [cx, y + 8 * k], [cx + 24 * k, y + 2 * k], [cx + 74 * k, y - 34 * k, 1], [cx + 112 * k, y + 38 * k], [cx + 46 * k, y + 70 * k], [cx, y + 92 * k, 1], [cx - 46 * k, y + 70 * k], [cx - 112 * k, y + 38 * k]];
+  P.fill(q, { col: "#5f4a76", col2: "#37274d", grad: [cx - 80 * k, y, cx + 80 * k, y + 60 * k], hard: 0.8, ink: INK, inkW: 3 });
+  P.line([q[9], q[8], q[7], q[6], q[5]], [3, 6 * k + 1, 6 * k + 1, 3], BRASS.base);
+  S.clasp(P, cx, y + 40 * k, 17 * k);
 }
 function morph(P, t, m, cx, feet, s, glare = 0.55) {
   const sy = mix(0.17, 1, stretch(m)), sx = mix(1.25, 1, ramp(0.2, 0.6, m));
   const shape = (x, y) => [cx + (x - 640) * s * sx, feet + (y - 700) * s * sy, s];
   const hy = headAt(m, feet, s), hk = s * S.HK, head = (x, y) => [cx + (x - 640) * hk, hy + (y - 232) * hk, hk];
-  const gold = (i, a = 1) => P.with(shape, () => { const q = S.SILHOUETTE[i]; P.fill(q, { col: [1.3, 0.75, 1.9], add: 1, soft: 22, a1: 0.6 * a, wob: 5 }); P.fill(q, { col: [1.5, 1.1, 0.62], col2: [0.5, 0.28, 0.75], grad: [640, 200, 640, 700], a1: a, ink: "#fff0c0", inkW: 3, wob: 4 }); });
+  const gold = (i, a = 1) => P.with((x, y) => shape(x + (i < 3 ? 0 : OUT), y), () => (i < 3 ? (d) => d() : (d) => S.rigid(P, [832, 402], d))(() => { const q = S.SILHOUETTE[i]; P.fill(q, { col: [1.3, 0.75, 1.9], add: 1, soft: 22, a1: 0.6 * a, wob: 5 }); P.fill(q, { col: [1.5, 1.1, 0.62], col2: [0.5, 0.28, 0.75], grad: [640, 200, 640, 700], a1: a, ink: "#fff0c0", inkW: 3, wob: 4 }); }));
   halo(P, cx, mix(hy, feet - 320 * s * sy, ramp(0.2, 0.6, m)), 90 + 200 * s * ramp(0.2, 0.6, m), 90 + 300 * s * ramp(0.2, 0.6, m), [0.9, 0.6, 1.6], 1, glare * ramp(0, 0.1, m));
   body(P, m, cx, feet, s);
+  arms(P, twos(t), m, cx, feet, s);
   if (m > 0.55) { gold(1); P.with(shape, () => P.line([[462, 694], [512, 704], [566, 708], [640, 700], [714, 708], [768, 704], [818, 694]], [3, 9, 3], [2.6, 2.2, 1.3], { wob: 0 })); }
   if (m < 0.66) P.with(head, () => sealHead(P, { t: twos(t), pal: S.PAL, open: 0, low: 0, four: false, grin: 0, rim: "#ffe09a" }));
   else P.with(head, () => S.face(P, { t: twos(t), expression: "calm", rim: "#ffe09a" }));
+  if (m > 0.34 && m <= 0.9) collar(P, cx, hy + 150 * hk, s * ramp(0.34, 0.5, m) * 1.25);
   if (m > 0.78) { gold(3); gold(4); }
   if (m > 0.66 && m < 0.78) glint(P, cx, hy - 150 * hk, 190 * s * (1 - ramp(0.66, 0.78, m)) + 20, 0, 6);
-  if (m > 0.9) { const u = ramp(0.9, 1, m); P.with((x, y) => [cx + (x - 640) * s, feet + (y - 700) * s, s], () => S.full(P, { t: twos(t), lift: 0, burst: 0.3 * u, wind: 2.5, rim: "#ffe09a" })); }
+  if (m > 0.9) { const u = ramp(0.9, 1, m); P.with((x, y) => [cx + (x - 640) * s, feet + (y - 700) * s, s], () => S.full(P, { t: twos(t), lift: 0, pose: held(0), burst: 0.3 * u, wind: 2.5, rim: "#ffe09a" })); }
+}
+
+// ---- the swing lands: a drawing of its own, in two inks
+const BLACK = "#08040f", WHITE = "#f6f1ff";
+// whatever draw() paints comes out black or white by how dark it was; glows and soft shadows are left out
+function twoTone(P, draw) {
+  const from = P.queue.length;
+  draw();
+  const ink = (c) => (0.3 * rgb(c)[0] + 0.55 * rgb(c)[1] + 0.15 * rgb(c)[2] < 0.45 ? BLACK : WHITE);
+  for (const q of P.queue.slice(from)) Object.assign(q, { a1: q.soft > 2 || q.add || q.a1 < 1 ? 0 : 1, col: ink(q.col ?? BLACK), col2: undefined, ink: BLACK, shade: undefined, rim: undefined, add: 0, tex: 0 });
+}
+function ground(P, hx, hy) {
+  P.fill(quad(-300, -300, 1580, 1020), { col: WHITE, wob: 0 });
+  for (let i = 0; i < 30; i++) {
+    const g = (i / 30) * 6.283 + 0.15 * hash(i), r = 300 + 170 * hash(i + 4), w = 7 + 20 * hash(i + 8);
+    P.line([[hx + r * Math.cos(g), hy + r * Math.sin(g)], [hx + 1100 * Math.cos(g), hy + 1100 * Math.sin(g)]], [0, w], BLACK, { wob: 0 });
+  }
+}
+function star(P, hx, hy, k = 1) {
+  const s = (q, col, o) => P.fill(Array.from({ length: 24 }, (_, i) => { const g = (i / 24) * 6.283, r = k * q * (i % 2 ? 38 : 100 + 95 * hash(i + 3)); return [hx + r * Math.cos(g), hy + r * Math.sin(g), 1]; }), { col, wob: 0, ...o });
+  s(1, WHITE, { ink: BLACK, inkW: 9 });
+  s(0.4, BLACK);
+  s(0.22, WHITE);
+}
+const PLAIN = { bloom: 0, vig: 0, grain: 0, fringe: 0, sat: 1, knee: 1.05 };
+function impact(P, keeper) {
+  const [hx, hy] = [812, 372]; // where the ring meets it
+  ground(P, hx, hy);
+  twoTone(P, () => beast(P, { kind: 2, x: 905, y: 575, s: 0.85, t: 9.75, seed: 21, g: 0.1, face: -1 }));
+  // the way the ring came: up from behind his head, over, and down into it
+  const way = [[330, 190], [500, 40], [700, 90], [800, 250], [hx, hy]];
+  P.line(way, [0, 20, 52, 74, 20], BLACK, { wob: 0 });
+  P.line(way.map(([x, y]) => [x + 4, y - 12]), [0, 3, 9, 12, 0], WHITE, { wob: 0 });
+  twoTone(P, () => keeper(P));
+  star(P, hx, hy);
 }
 
 // ---- the shots, in order: [start, draw]
@@ -214,19 +285,22 @@ const SHOTS = [
   }],
   // keys come wheeling out of the seal; the pup is a shape of light that stands up into the keeper
   [1.3, (F, t) => {
-    const a = t - 1.3, g = outBack(ramp(0.15, 0.95, a)), cam = { x: 643, y: mix(516, 420, smooth(0.1, 1.0, a)), zoom: mix(1.75, 1.3, smooth(0.1, 1.05, a)), roll: -0.04 * a };
+    const a = t - 1.3, g = outBack(ramp(0.15, 0.95, a)), cam = { x: 643, y: mix(516, 430, smooth(0.0, 0.42, a)), zoom: mix(1.75, 1.3, smooth(0.0, 0.5, a)), roll: -0.04 * a };
     F.sky("PLATE", { t, tex: plate(F, t), aa: 0, ...cam });
     F.sky("NIGHT", { t, a: "#1c0748", aa: 0.93 + 0.05 * smooth(0.2, 0.8, a), b: [PUP[0], PUP[1], Math.max(1, 88 * (1 - smooth(0.0, 0.28, a))), 0], blend: "over", ...cam });
     F.cels((P) => {
       N.seal(P, PUP[0], 660, 200 + 60 * a, { rot: 1.2 + t * 1.6, squash: 0.3 });
       P.fill(quad(PUP[0] - 120 * g - 20, -300, PUP[0] + 120 * g + 20, 660), { col: [0.9, 0.55, 1.6], add: 1, soft: 90, a1: 0.4 });
-      N.orbit(P, PUP[0], 640 - 250 * smooth(0, 1, a), t, { n: 9, R: 230, len: 66, spin: -4.2, a: ramp(0, 0.3, a) });
+      const home = smooth(0.62, 1.05, a);
+      const face = [PUP[0], headAt(ramp(0.14, 1.08, a), mix(642, 668, ramp(0.14, 1.08, a)), mix(0.76, 0.6, ramp(0.14, 1.08, a))), 115];
+      N.orbit(P, PUP[0], mix(640 - 250 * smooth(0, 1, a), 525, home), t, { n: 9, R: mix(230, 185, home), len: 66, spin: -4.2, a: ramp(0, 0.3, a), mask: a > 0.62 ? face : null });
       if (a < 0.14) return;
       const m = ramp(0.14, 1.08, a);
-      morph(P, t, m, PUP[0], mix(642, 668, m), mix(0.76, 0.6, m));
-      for (let i = 0; i < 22; i++) { const h = hash(i), u = (a * (0.7 + h) + h) % 1; glint(P, PUP[0] + (hash(i + 40) - 0.5) * 420, 680 - 520 * u, 30 + 50 * h, 1.571, 3.5, 1 - u); }
+      // he curls down, then unfurls
+      P.with(act(t, { x: PUP[0], foot: mix(642, 668, m), top: 345, snap: 4, keys: [[1.3, 0, 0, 0], [1.52, 0, 0.1, 0], [1.86, -0.07, -0.05, -0.02], [2.18, 0.04, 0.02, 0.02]] }), () => morph(P, t, m, PUP[0], mix(642, 668, m), mix(0.76, 0.6, m)));
+      for (let i = 0; i < 22; i++) { const h = hash(i), u = (a * (0.7 + h) + h) % 1; const x = (hash(i + 40) - 0.5) * 420; if (a < 0.8 || Math.abs(x) > 75) glint(P, PUP[0] + x, 680 - 520 * u, 30 + 50 * h, 1.571, 3.5, 1 - u); }
     }, cam);
-    F.cels((P) => N.orbit(P, PUP[0], 640 - 250 * smooth(0, 1, a), t + 0.75, { n: 6, R: 270, len: 96, spin: -4.2, a: ramp(0.1, 0.4, a), mask: [PUP[0], headAt(ramp(0.14, 1.08, a), mix(642, 668, ramp(0.14, 1.08, a)), mix(0.76, 0.6, ramp(0.14, 1.08, a))), 120] }), cam);
+    F.cels((P) => N.orbit(P, PUP[0], mix(640 - 250 * smooth(0, 1, a), 545, smooth(0.62, 1.05, a)), t + 0.75, { n: 6, R: mix(270, 215, smooth(0.62, 1.05, a)), len: 96, spin: -4.2, a: ramp(0.1, 0.4, a), mask: [PUP[0], headAt(ramp(0.14, 1.08, a), mix(642, 668, ramp(0.14, 1.08, a)), mix(0.76, 0.6, ramp(0.14, 1.08, a))), 130] }), cam);
     dust(F, t);
     return { bloom: 0.9, zoomBlur: 0.16 * inCubic(ramp(1.0, 1.15, a)), flash: a > 1.1 ? 1 : 0, flashC: [1, 0.93, 0.8] };
   }],
@@ -241,7 +315,7 @@ const SHOTS = [
       P.fill(Array.from({ length: 18 }, (_, i) => [x + 560 * k * Math.cos(i / 2.87), y + 190 * k * Math.sin(i / 2.87)]), { col: [2.2, 1.55, 0.6], add: 1, soft: 130 * k, a1: 0.9 });
       P.fill([[x - 70 * k, -100, 1], [x + 70 * k, -100, 1], [x + 250 * k, y, 1], [x - 250 * k, y, 1]], { col: [1.3, 0.85, 0.35], add: 1, soft: 30, a1: 0.3 });
       N.seal(P, x, y, 330 * k, { squash: 0.32, rot: t, w: 0.45 });
-      stand(P, p, t, 40, 1900, { lift: 0, size: 1.5 });
+      stand(P, p, t, 40, 1900, { lift: smooth(2.95, 3.25, twos(t)) * (1 - 0.7 * smooth(3.7, 4.0, twos(t))), size: 2.4, keys: [[2.45, 0, 0, 0], [2.8, -0.08, 0.1, 0], [3.2, 0.1, -0.05, 0], [3.8, -0.02, 0.03, 0]] });
     }, cam);
     haze(F, t, 690, 0.5, "#2c1250", cam);
     dust(F, t);
@@ -252,23 +326,29 @@ const SHOTS = [
     const a = t - 4.35, d = twos(t), cam = { x: 640, y: 350, zoom: 1.02 + 0.04 * a, roll: 0.11 };
     const p = N.view({ cx: -250, cy: 190, cz: 80 + 60 * a, f: 620, vx: 900, vy: 400 });
     air(F, t, cam, [p.vx, p.vy - 40]);
-    F.cels((P) => { N.nave(P, p, t, (dd) => ({ theta: dd.i <= 1 ? 3.1 : N.OPEN }), come(P, p, t, 3.3, 1, () => 0, 0, { crawl: false, near: 600 })); const [hx, hy] = p(-150, 130, 760); halo(P, hx, hy, 130, 170); stand(P, p, t, -150, 760, { lift: 0 }); }, cam);
+    F.cels((P) => { N.nave(P, p, t, (dd) => ({ theta: dd.i <= 1 ? 3.1 : N.OPEN }), come(P, p, t, 3.3, 1, () => 0, 0, { crawl: false, near: 600 })); const [hx, hy] = p(-150, 130, 760); halo(P, hx, hy, 130, 170); stand(P, p, t, -150, 760, { lift: 0.6 * smooth(4.7, 4.9, twos(t)), keys: [[4.35, 0, 0, 0], [4.75, -0.14, 0.09, -0.02], [5.15, 0.05, 0.04, 0]] }); }, cam);
     haze(F, t, 640, 0.8, "#3a1a64", cam);
     F.cels((P) => {
       const s = outCubic(ramp(0, 0.9, a)), x = 130 + 120 * s, y = 850 - 50 * s;
       // its body from the left door, then the arm across and the whole hand open at the lens
-      thing(P, { x, y, s: 1.45 + 0.35 * s, t: d, seed: 7, reach: 0.1, face: 1, rim: "#c08cf0", glow: 1.2 });
-      claw(P, { x: 330 + 250 * s, y: 560 - 40 * s, ang: 1.05 - 0.12 * s, s: 0.95 + 0.6 * s, curl: 0.55 - 0.45 * s, t: d, seed: 4, arm: 420, rim: "#d6a8ff" });
+      // it rears back with the hand cocked, then throws the whole of itself at him
+      const back = smooth(4.45, 4.72, d), hit = outCubic(ramp(4.74, 4.9, d));
+      const cx = mix(mix(350, 230, back), 500, hit), cy = mix(mix(560, 470, back), 545, hit);
+      P.with(act(t, { x, foot: y, top: y - 420 * 1.6, snap: 4, keys: [[4.35, -0.02, 0, 0], [4.6, -0.14, 0.08, -0.02], [4.83, 0.2, -0.02, 0.03], [5.3, 0.13, 0.02, 0.02]] }), () => thing(P, { x, y, s: 1.45 + 0.35 * s, t: d, seed: 7, reach: 0.1 + 0.8 * hit, face: 1, rim: "#c08cf0", glow: 1.2 }));
+      const f = Math.round((d - 4.75) * 12);
+      if (f === 0 || f === 1) for (const [dy, w] of [[-130, 26], [-60, 44], [20, 50], [100, 30]]) P.line([[230 - 60 * f, 440 + dy * 0.6], [380, 450 + dy], [cx - 40, cy + dy * 0.7]], [0, w * 0.5, w], "#2a1048", { a1: 0.85 - 0.3 * f, wob: 0 });
+      claw(P, { x: cx, y: cy, ang: mix(mix(1.05, 0.25, back), 1.0, hit), s: mix(mix(1.0, 0.82, back), 1.5, hit), curl: mix(mix(0.45, 0.85, back), 0.04, hit), t: d, seed: 4, arm: 420, rim: "#d6a8ff" });
     }, cam);
     dust(F, t);
     return { bloom: 1, zoomBlur: 0.05 * outCubic(ramp(0.8, 1.2, a)), zoomAt: [0.6, 0.5], bars: 0.07 };
   }],
   // the eyes: low flames, then they stand up
   [5.55, (F, t) => {
-    const a = t - 5.55, d = twos(t), up = outBack(ramp(0.45, 0.65, a)), cam = { x: 640 + 6 * a, y: 208 - 6 * a, zoom: mix(4.3, 5.1, outCubic(a / 1.15)), roll: -0.07 };
+    const a = t - 5.55, d = twos(t), up = outBack(ramp(0.45, 0.65, a)), cam = { x: 640 + 6 * a, y: 228 - 6 * a, zoom: mix(3.9, 4.6, outCubic(a / 1.15)), roll: -0.07 };
     air(F, t, { x: 640, y: 330, zoom: 2 }, [640, 360], 0.35);
     F.cels((P) => {
-      S.head(P, { t: d, flame: mix(0.32, 1, up), glow: 0.9 + 1.1 * up, grin: 0.25 * up, wind: 0.6 + 1.6 * up, rim: "#ffd27a" });
+      const rise = smooth(0.42, 0.62, d - 5.55);
+      S.head(P, { t: d, flame: mix(1, 1.3, up) * (1 + 0.05 * Math.sin(d * 23)), yaw: mix(-0.13, 0.04, rise), pitch: mix(0.13, -0.03, rise), roll: mix(-0.04, 0.02, rise), glow: 0.9 + 1.1 * up, grin: 0.25 * up, wind: 0.6 + 1.6 * up, rim: "#ffd27a" });
       for (const x of [576, 704]) if (a > 0.45) { glint(P, x, 204, 20 * (1 - ramp(0.45, 1.0, a)), 1.571, 1.8); }
     }, cam);
     dust(F, t, 0.6);
@@ -279,7 +359,7 @@ const SHOTS = [
     const a = t - 6.7, d = twos(t), lift = smooth(0.1, 1.15, d - 6.7), cam = { x: mix(815, 835, lift), y: mix(300, 262, lift), zoom: mix(1.04, 0.93, outCubic(a)), roll: mix(-0.14, -0.07, smooth(0, 1.1, a)) };
     const blink = Math.max(0, 1 - Math.abs(t - 7.42) / 0.09);
     air(F, t, { x: 640, y: 360, zoom: 1.4 }, [760, 250]);
-    F.cels((P) => S.bust(P, { t: d, expression: "power", flame: (0.9 + 0.1 * Math.sin(d * 23)) * (1 - 0.97 * blink), staff: true, lift, wind: 1 + 1.2 * lift, burst: 0.3 * Math.sin(Math.PI * ramp(0.2, 1.1, a)), rim: "#ffd27a" }), cam);
+    F.cels((P) => P.with(act(t, { x: 640, foot: 1000, top: -40, snap: 3, wind: 0.6, keys: [[6.7, 0, 0, 0], [6.86, -0.04, 0.035, 0], [7.2, 0.05, -0.012, 0], [7.6, 0.025, 0.008, 0]] }), () => S.bust(P, { t: d, expression: "power", yaw: mix(0.16, -0.1, lift), pitch: mix(0.1, -0.06, lift), grin: 0, fangs: true, flame: (0.9 + 0.1 * Math.sin(d * 23)) * (1 - 0.97 * blink), staff: true, lift, wind: 1 + 1.2 * lift, burst: 0.3 * Math.sin(Math.PI * ramp(0.2, 1.1, a)), rim: "#ffd27a" })), cam);
     F.cels((P) => { const g = ramp(0.55, 1.2, a); if (g > 0) N.seal(P, 1032, 120, 90 + 130 * outCubic(g), { rot: a * 2, a: 0.5 * Math.sin(Math.PI * g), w: 0.6 }); }, cam);
     dust(F, t);
     return { bloom: 1.05 };
@@ -300,9 +380,11 @@ const SHOTS = [
       const b = S.pose(1), pose = up + dip > 0.01 ? arm(mix(b.grip[0], 815, up) + 20 * dip, mix(b.grip[1], 232, up) + 70 * dip, mix(772, 790, up) + 30 * dip, mix(354, 225, up) + 80 * dip, mix(b.ang, 0.1, up) + 0.16 * dip, { above: mix(b.above, 140, up), R: mix(b.R, 120, up), hand: [mix(398, 430, up) + 90 * dip, mix(292, 250, up) + 90 * dip] }) : S.pose(lift);
       const sy = 1 - 0.09 * dip + 0.05 * up, sx = 1 + 0.07 * dip - 0.03 * up;
       const under = (x, y) => { const k = 0.84 * (0.8 + 0.3 * clamp(y / 700)); return [500 + (x - 640) * k * sx, 706 + (y - 700) * 0.87 * sy, k]; };
-      P.with(under, () => S.full(P, { t: kt, expression: "power", pose, lift: Math.min(1, lift), free: 1, burst: 0.18 * (1 - ramp(8.1, 8.6, d)), rim: "#ffd27a" }));
+      const gather = [[7.85, 0.03, 0.03, 0], [8.2, -0.09, 0.11, -0.02], [8.45, 0.03, -0.06, 0.01]];
+      P.with(under, () => P.with(acting(t, gather), () => S.full(P, { t: kt, expression: "power", pose, lift: Math.min(1, lift), free: 1, pitch: 0.16 * dip - 0.1 * up, burst: 0.18 * (1 - ramp(8.1, 8.6, d)) + 0.14 * up, wind: 1 + 1.4 * up, rim: "#ffd27a" })));
+      if (kt >= 8.42 && kt < 8.58) smear(P, under(...S.pose(0.8).ring), [690, 190], under(...pose.ring), 66, kt < 8.5 ? 1 : 0.55);
       const g = ramp(8.3, 8.6, t);
-      if (g > 0) { const [X, Y] = under(...pose.ring); glint(P, X, Y, 260 * g, 0.12, 5, g); glint(P, X, Y, 150 * g, 1.69, 4, g); }
+      if (g > 0) P.with(under, () => P.with(acting(t, gather), () => S.rigid(P, pose.grip, () => { glint(P, ...pose.ring, 310 * g, 0.12, 6, g); glint(P, ...pose.ring, 180 * g, 1.69, 5, g); })));
     }, cam);
     dust(F, hold, 1 - 0.5 * still);
     return { bloom: 1 + 0.4 * still, bars: 0.06 + 0.07 * still };
@@ -312,66 +394,109 @@ const SHOTS = [
     const a = t - STRIKE, after = Math.max(0, a), hit = a >= -0.001, f = Math.round((t - STRIKE) * 24);
     const cam = { x: 640, y: hit ? 360 : 342, zoom: hit ? mix(1.09, 1.0, outCubic(after * 3)) : 1.02 + 0.02 * ramp(-0.36, 0, a), roll: 0.055 };
     const K = 0.76, at = (x, y) => [500 + (x - 640) * K, 656 + (y - 700) * K, K];
-    const rise = ramp(-9, -3, f), hold = (gx, gy, ex, ey, ang, o) => ({ ...arm(gx, gy, ex, ey, ang, { ...o, hand: [gx - 8, gy + 74] }), both: true, elbow1: [gx - 165, gy + 112] });
-    const pose = f >= 0 ? hold(845, 470, 776, 424, 0.035, { below: 230 }) : f === -1 ? hold(848, 320, 824, 362, 0.06) : hold(822, mix(392, 244, rise), 806, mix(410, 300, rise), 0.11, { R: 104, above: 110, below: 250 });
+    const rise = ramp(-9, -3, f), hold = (gx, gy, ex, ey, ang, o) => ({ ...arm(gx, gy, ex, ey, ang, { ...o, hand: [430, f >= 0 ? 418 : mix(352, 290, rise)] }), elbow1: [488, f >= 0 ? 338 : 350], flare: 92, droop: 46 });
+    const pose = f >= 0 ? hold(866, 440, 786, 372, 0.045, { below: 260 }) : f === -1 ? hold(862, 318, 822, 368, 0.08) : hold(850, mix(384, 248, rise), 818, mix(392, 308, rise), 0.13, { R: 104, above: 110, below: 250 });
     const [sx, sy] = f >= 0 ? [[1.22, 0.74], [1.22, 0.74], [1.21, 0.75], [1.12, 0.86], [0.95, 1.06], [1.02, 0.98]][f] ?? [1, 1] : f === -1 ? [1, 1.02] : [mix(1.03, 0.92, rise), mix(0.95, 1.11, rise)];
     const body = (x, y) => at(640 + (x - 640) * sx, 700 + (y - 700) * sy);
     const { above, R, ang } = pose, gy = pose.grip[1];
-    const fx = at(850 - Math.sin(ang) * 310, 700)[0], fy = 654;
+    const fx = at(pose.grip[0] - Math.sin(ang) * 310, 700)[0], fy = 654;
+    const keeper = (P) => P.with(body, () => P.with(acting(t, [[STRIKE - 0.36, -0.07, -0.04, 0], [STRIKE - 0.05, 0.11, 0.09, 0.02], [STRIKE + 0.3, 0.03, 0.03, 0]], { snap: 5 }), () => S.full(P, { t: twos(t), pose, lift: 1, pitch: hit ? 0.1 * Math.exp(-after * 4) : -0.08, free: 1, expression: hit ? "shout" : "power", clench: true, burst: hit ? 0.45 * Math.exp(-after * 5) : 0, wind: hit ? 2.4 : 1.2, rim: "#ffd27a" })));
+    if (hit && a < 0.08) { // the butt meets the floor: a drawing in two inks
+      F.cels((P) => {
+        ground(P, fx, 420);
+        P.line([[-200, fy + 4], [fx, fy], [1480, fy + 4]], [2, 16, 2], BLACK, { wob: 0 });
+        twoTone(P, () => { cracks(P, fx, fy, 0.8, 11, 0.16); keeper(P); });
+        star(P, fx, fy, 0.7);
+      }, cam);
+      return PLAIN;
+    }
     F.cels((P) => elevation(P, twos(t), hit ? -outCubic(after * 6) : ramp(-0.36, 0, a)), cam);
-    if (!hit || a >= 0.08) F.sky("GLOOM", { t, k: 0.6, b: [500, 300, 400, 0], blend: "over", ...cam });
+    F.sky("GLOOM", { t, k: 0.6, b: [500, 300, 400, 0], blend: "over", ...cam });
     F.cels((P) => {
-      if (!hit || a >= 0.08) halo(P, 500, 300, 190, 270, [1.3, 0.72, 0.34], 1, 0.8);
+      halo(P, 500, 300, 190, 270, [1.3, 0.72, 0.34], 1, 0.8);
       P.fill(Array.from({ length: 16 }, (_, i) => [520 + 250 * Math.cos(i / 2.55), 654 + 26 * Math.sin(i / 2.55)]), { col: "#08030f", a1: 0.8, soft: 12 });
       if (hit) cracks(P, fx, fy, outCubic((after + 0.02) / 0.12), 11, 0.16);
-      if (a >= 0.08) {
+      if (hit) {
         for (let i = 0; i < 4; i++) { const g = after - 0.09 * i; if (g > 0) N.seal(P, fx, fy, 900 * outCubic(g * 1.6), { squash: 0.17, rot: i + g, a: 1 - ramp(0.25, 0.55, g), w: 1.6 - 0.3 * i, teeth: 16 }); }
         P.fill(quad(fx - 46 * (1 - after), -100, fx + 46 * (1 - after), fy), { col: [2, 1.4, 0.6], add: 1, soft: 40, a1: 0.7 * (1 - ramp(0, 0.4, a)) });
       }
-      P.with(body, () => S.full(P, { t: twos(t), pose, lift: 1, free: 1, expression: hit ? "shout" : "power", burst: hit ? 0.45 * Math.exp(-after * 5) : 0, wind: hit ? 2.4 : 1.2, rim: "#ffd27a" }));
+      keeper(P);
       if (f === -1 || f === 0) { // the smears: where the ring was a frame ago, still hanging in the air
-        const top = at(850, 140 - above - R * 0.92)[1], low = at(850, gy - above - R * 0.92)[1], cx = at(850, 0)[0] + 3, r = R * K, fade = f === 0 ? 0.7 : 1;
+        const top = at(866, 140 - above - R * 0.92)[1], low = at(866, gy - above - R * 0.92)[1], cx = at(866, 0)[0] + 3, r = R * K, fade = f === 0 ? 0.7 : 1;
         for (const [u, al] of [[0, 0.4], [0.5, 0.65]]) { const y = mix(top, low, u); P.line(Array.from({ length: 25 }, (_, i) => [cx + r * Math.cos((i / 24) * 6.283), y + r * Math.sin((i / 24) * 6.283)]), [7, 7], [1.8, 1.3, 0.55], { a1: al * fade, wob: 0 }); }
         for (const [dx, len] of [[-1, 0.9], [-0.62, 1.6], [-0.2, 1.1], [0.28, 1.8], [0.7, 1.2], [1, 0.8]]) { const x = cx + dx * r, y = low - r * Math.sqrt(1 - dx * dx * 0.96); P.line([[x, y - 120 * len * fade], [x, y - 50 * len * fade], [x, y + 8]], [0, 9, 2], [2.4, 1.9, 0.9], { a1: 0.9 * fade, wob: 0 }); }
       }
-      if (hit && a < 0.08) for (let i = 0; i < 26; i++) { const g = (i / 26) * 6.283 + hash(i) * 0.2, r = 330 + 300 * hash(i + 7); glint(P, fx + Math.cos(g) * r, fy + Math.sin(g) * r * 0.6, 110 + 150 * hash(i + 3), Math.atan2(Math.sin(g) * 0.6, Math.cos(g)), 3 + 7 * hash(i + 9)); }
       if (hit) { burst(P, after, fx, fy, 34, 520, "#c9b4d8", 5); burst(P, after, fx, fy, 22, 720, "#ffd98a", 40); }
     }, cam);
     dust(F, t, 1.3);
-    return { neg: hit && a < 0.08 ? 1 : 0, zoomBlur: a > 0.08 ? 0.06 * Math.exp(-(a - 0.08) * 12) : 0, zoomAt: [0.55, 0.9], bloom: 1.15 };
+    return { zoomBlur: a > 0.08 ? 0.06 * Math.exp(-(a - 0.08) * 12) : 0, zoomAt: [0.55, 0.9], bloom: 1.15 };
   }],
-  // seals of brass light open over the drop, one behind another, stepping away from his ring; each throws back what it passes
+  // he swings the ring back over his head, drives it at them, and seals of brass light open along its way; each one that
+  // passes a thing flings it back with a brass clamp shut round it
   [9.5, (F, t) => {
-    const a = t - 9.5, cam = { x: 640, y: 360, zoom: mix(1.1, 1.02, outCubic(a)), roll: mix(0.1, 0.06, a) };
+    const a = t - 9.5, d = twos(t) - 9.5, cam = { x: 640, y: 360, zoom: mix(1.1, 1.02, outCubic(a)), roll: mix(0.1, 0.06, a) };
     const p = N.view({ cx: 420, cy: 2600 - 60 * a, cz: -350, f: 640, vx: 800, vy: 60, yaw: -0.2 });
-    const born = (j) => 0.04 + 0.12 * j;
+    const born = (j) => 0.22 + 0.11 * j;
+    // cocked high and back, one smear over the top, then driven out to the length of the arm
+    const cocked = arm(884, 250, 800, 330, -0.36, { above: 130, R: 112, below: 250, hand: [525, 262] });
+    const rec = [0, 1, 2, 3, 4].reduce((v, j) => v + (a > born(j) ? Math.exp(-(a - born(j)) * 9) : 0), 0);
+    const thrust = arm(930 - 12 * rec, 284, 812 - 8 * rec, 342, 1.14, { above: 130, R: 112, below: 250, hand: [520, 306] });
+    const swung = [[9.5, -0.04, 0.02, 0], [9.52, -0.13, 0.05, -0.03], [9.66, 0.2, 0.1, 0.04], [10.15, 0.11, 0.06, 0.02]];
+    const pose = d < 0.15 ? cocked : thrust, base = (x, y) => [232 + (x - 640) * 0.82, 696 + (y - 700) * 0.82, 0.82];
+    const keeper = (P) => P.with(base, () => P.with(acting(t, swung, { snap: 5 }), () => S.full(P, { t: twos(t), pose, expression: d >= 0.15 && d < 0.55 ? "shout" : "power", lift: 0.8, free: 1, pitch: d < 0.15 ? -0.1 : 0.08, yaw: 0.14, burst: d < 0.15 ? 0 : 0.45 * Math.exp(-(d - 0.15) * 4), wind: 2.6, rim: "#ffe09a" })));
+    if (a >= 0.249 && a < 0.332) { // two drawings of impact: him, what is struck, the arc and the star, on bare white
+      F.cels((P) => impact(P, keeper), cam);
+      return PLAIN;
+    }
     air(F, t, cam, [p.vx - 120, p.vy + 60], 0.1, 1.1);
     F.cels((P) => city(P, p, twos(t), 1100), cam);
     haze(F, t, 640, 0.75, "#3a1a64", cam);
-    F.sky("NIGHT", { t, a: "#14062e", aa: 0.45, b: [700, 320, 260, 0], blend: "over", ...cam });
-    F.cels((P) => [[700, 560, 0.66, 0], [905, 500, 0.44, 1], [1040, 420, 0.3, 2]].forEach(([x, y, size, j]) => {
-      const fly = outCubic(ramp(born(j) + 0.06, born(j) + 1.1, a)), X = x + 560 * size * fly, Y = y + 120 * size * fly - 170 * size * Math.sin(Math.PI * fly), spin = 1.3 * fly, c = Math.cos(spin), n = Math.sin(spin), cy = Y - 180 * size;
-      P.with((px, py) => [X + (px - X) * c - (py - cy) * n, cy + (px - X) * n + (py - cy) * c], () => beast(P, { kind: 1 + ((j + 1) % 3), x: X, y: Y, s: size * (1 - 0.35 * fly), t: twos(t), seed: j + 21, g: 1 - fly, face: -1, rim: "#d9a6ff" }));
+    F.sky("NIGHT", { t, a: "#14062e", aa: 0.6, b: [700, 340, 280, 0], blend: "over", ...cam });
+    F.cels((P) => [[860, 570, 0.72, 0], [1040, 500, 0.5, 1], [1150, 430, 0.36, 2]].forEach(([x, y, size, j]) => {
+      const hit = born(j) + 0.03, u = d - hit, fly = outCubic(ramp(0, 0.9, u)), rush = 1 - ramp(0, hit, d);
+      const X = x + 90 * size * rush + 300 * size * fly, Y = y + 120 * size * fly - 190 * size * Math.sin(Math.PI * fly), spin = 1.5 * fly, c = Math.cos(spin), n = Math.sin(spin), cy = Y - 170 * size;
+      // the frame it is struck it is drawn out long, the way it is about to go
+      const sx = u >= 0 && u < 0.09 ? 1.55 : 1, sy = sx > 1 ? 0.68 : 1;
+      P.with((px, py) => { const qx = (px - X) * sx, qy = (py - cy) * sy; return [X + qx * c - qy * n, cy + qx * n + qy * c]; }, () => {
+        beast(P, { kind: 1 + ((j + 1) % 3), x: X, y: Y, s: size * (1 - 0.3 * fly), t: twos(t), seed: j + 21, g: u < 0 ? 1 - rush * 0.5 : 0.1, face: -1, rim: u >= 0 && u < 0.17 ? "#ffd98a" : "#d9a6ff" });
+        const shut = outCubic(ramp(0.05, 0.2, u)), R = 150 * size * (1.5 - 0.5 * shut);
+        if (u > 0.04) for (const m of [-1, 1]) {
+          const jaw = Array.from({ length: 13 }, (_, i) => { const g = 1.571 + m * (i / 12) * 3.1416 * shut; return [X + R * Math.cos(g), cy + R * 0.72 * Math.sin(g)]; });
+          P.line(jaw, [34 * size, 34 * size], INK, { wob: 0 });
+          P.line(jaw, [22 * size, 22 * size], BRASS.base, { wob: 0 });
+          P.line(jaw.map(([px, py]) => [px, py - 6 * size]), [1, 6 * size, 1], BRASS.lit, { wob: 0 });
+        }
+        if (shut > 0.95) {
+          const ly = cy + R * 0.72;
+          P.fill(quad(X - 38 * size, ly - 28 * size, X + 38 * size, ly + 48 * size), { col: BRASS.base, col2: BRASS.dark, grad: [X, ly - 28 * size, X, ly + 48 * size], hard: 0.6, ink: INK, inkW: 3 });
+          P.fill([[X - 9 * size, ly - 4 * size], [X, ly - 14 * size], [X + 9 * size, ly - 4 * size], [X + 4 * size, ly + 2 * size, 1], [X + 9 * size, ly + 28 * size, 1], [X - 9 * size, ly + 28 * size, 1], [X - 4 * size, ly + 2 * size, 1]], { col: INK });
+        }
+      });
+      if (u >= 0 && u < 0.25) {
+        const hx = x + 20 * size, hy = y - 170 * size, r = 270 * size * (0.6 + 1.6 * u), k = 1 - u / 0.25;
+        P.fill(Array.from({ length: 22 }, (_, i) => { const g = (i / 22) * 6.283 + j, q = r * (i % 2 ? 0.24 : 0.7 + 0.5 * hash(i + j * 7)) * (i % 2 ? 1 : k); return [hx + q * Math.cos(g), hy + q * Math.sin(g), 1]; }), { col: [2.6, 2.2, 1.3], ink: "#7a4a10", inkW: 3, a1: k });
+        burst(P, u, hx, hy, 20, 620 * size, "#c9b4d8", j * 31);
+      }
     }), cam);
     F.cels((P) => {
       // the parapet he stands on, over the drop
-      P.fill([[-100, 612, 1], [430, 640, 1], [560, 690, 1], [560, 900, 1], [-100, 900, 1]], { col: "#8d76a2", col2: "#2c1e47", grad: [200, 630, 200, 800], hard: 0.6, jag: 20, ink: INK, inkW: 5, tex: 0.7, rim: "#eab762", rimW: 12, rimDir: [0.3, -1] });
-      for (let x = -60; x < 520; x += 120) P.line([[x, 640 + x * 0.05], [x + 20, 800]], [5, 5], INK);
-      [[555, 320, 225, 1.35, 1], [800, 270, 150, 0.9, 0.8], [940, 240, 100, 0.65, 0.65], [1032, 222, 68, 0.5, 0.55], [1095, 212, 46, 0.45, 0.5]].map((q, j) => [...q, j]).reverse().forEach(([x, y, r, w, al, j]) => {
-        const age = a - born(j), g = outBack(ramp(0, 0.4, age));
+      P.fill([[-100, 632, 1], [430, 660, 1], [560, 710, 1], [560, 900, 1], [-100, 900, 1]], { col: "#8d76a2", col2: "#2c1e47", grad: [200, 650, 200, 820], hard: 0.6, jag: 20, ink: INK, inkW: 5, tex: 0.7, rim: "#eab762", rimW: 12, rimDir: [0.3, -1] });
+      for (let x = -60; x < 520; x += 120) P.line([[x, 660 + x * 0.05], [x + 20, 820]], [5, 5], INK);
+      [[725, 355, 205, 1.35, 1], [915, 290, 146, 0.9, 0.85], [1030, 255, 100, 0.65, 0.7], [1115, 232, 70, 0.5, 0.6], [1180, 216, 48, 0.45, 0.5]].map((q, j) => [...q, j]).reverse().forEach(([x, y, r, w, al, j]) => {
+        const age = a - born(j), g = outBack(ramp(0, 0.35, age));
         if (g <= 0) return;
         P.with((X, Y) => [x + (X - x) * 0.62, Y + (X - x) * 0.09], () => N.seal(P, x, y, r * g, { rot: (j % 2 ? -1 : 1) * (a * 1.3 + j), a: al * clamp(g), w, teeth: 14 - j }));
         if (age < 0.4) burst(P, age, x, y, 14, r * 2.6, "#ffd98a", j * 11);
       });
     }, cam);
     F.cels((P) => {
-      // the ring thrust out at them, the other flipper drawn back
-      const u = outBack(ramp(0, 0.22, a)), rec = [0, 1, 2, 3, 4].reduce((s, j) => s + (a > born(j) ? Math.exp(-(a - born(j)) * 9) : 0), 0);
-      const lean = 22 * rec + 30 * smooth(0.3, 1.0, a), pose = arm(mix(815, 925, u), mix(150, 292, u) - 14 * rec, mix(790, 800, u), mix(196, 362, u), mix(0.1, 1.02, u), { above: 130, R: 112, below: 250, hand: [mix(430, 372, u), mix(250, 300, u)] });
-      P.fill(Array.from({ length: 14 }, (_, i) => [250 + 150 * Math.cos(i / 2.23), 664 + 22 * Math.sin(i / 2.23)]), { col: "#0a0414", a1: 0.75, soft: 10 });
-      P.with((x, y) => [250 - lean + (x - 640) * 0.68 - (700 - y) * 0.0004 * lean, 668 + (y - 700) * 0.68, 0.68], () => S.full(P, { t: twos(t), pose, expression: "power", lift: 0.8, free: 1, burst: 0.3 * Math.exp(-a * 1.4), wind: 2.4, rim: "#ffe09a" }));
+      P.fill(Array.from({ length: 14 }, (_, i) => [245 + 180 * Math.cos(i / 2.23), 692 + 24 * Math.sin(i / 2.23)]), { col: "#0a0414", a1: 0.75, soft: 10 });
+      keeper(P);
+      P.with(base, () => {
+        if (d >= 0.12 && d < 0.3) P.with(acting(t, swung, { snap: 5 }), () => S.rigid(P, pose.grip, () => smear(P, cocked.ring, [1180, -20], [thrust.ring[0] + 60, thrust.ring[1] + 40], 86, d < 0.2 ? 1 : 0.5)));
+      });
     }, cam);
-    F.cels((P) => N.orbit(P, 250, 490, t, { n: 9, R: 200, len: 40, spin: 3.4, rise: 80, a: ramp(0.1, 0.5, a) }), cam);
+    F.cels((P) => N.orbit(P, 250, 500, t, { n: 9, R: 215, len: 40, spin: 3.4, rise: 80, a: ramp(0.1, 0.5, a) }), cam);
     dust(F, t, 1.2);
     return { bloom: 1.05 };
   }],
@@ -384,18 +509,25 @@ const SHOTS = [
     air(F, t, cam, [p.vx, p.vy - 40], 0.1 + 0.4 * gone, 0.6);
     F.cels((P) => {
       const stuck = come(P, p, t, 6.2, 0.62, (d) => inCubic(ramp(-0.38, -0.03, t - shutAt(d))) * 1.05, SPLAY, { walk: (d) => ramp(10.45, shutAt(d) - 0.36, twos(t)) });
-      N.nave(P, p, t, state, (dd) => { stuck(dd); if (p.depth(dd.s * N.W, dd.z) > 150) sparks(P, p, dd, t - shutAt(dd)); }, dims, { need: smooth(10.9, 12.4, t), size: 1.6 });
+      N.nave(P, p, t, state, (dd) => { if (dd.s > 0 || dd.i > 7) stuck(dd); if (p.depth(dd.s * N.W, dd.z) > 150) sparks(P, p, dd, t - shutAt(dd)); }, dims, { need: smooth(10.9, 12.4, t), size: 1.6 });
       // the one door left: its morning lies down the floor to the lens
       const [ex, ey] = p(0, 500, N.END);
       halo(P, ex, ey, 40 + 30 * gone, 70 + 50 * gone, [1.6, 1.05, 0.45], 1, 0.05 + 0.25 * gone);
       P.fill([p(-280, 2, N.END, 1), p(280, 2, N.END, 1), p(180, 2, 0, 1), p(-180, 2, 0, 1)], { col: [1.1, 0.72, 0.3], add: 1, soft: 20, a1: 0.3 * gone });
-      // the keeper, the flipper closing pair by pair
-      const shut = N.DOORS.filter((dd) => t > shutAt(dd)).length / N.DOORS.length, c = twos(shut, 8);
-      const pose = arm(832, 402, 770, 390, 0.015, { above: 178, R: 104, hand: [mix(392, 548, c), mix(250, 340, c)] });
-      const [x, y] = p(-205, 0, 430), k = (p.k(430, -205) * 390) / 630;
-      halo(P, x, y - 300 * k, 70, 110);
+      // the keeper beats the time: the ring is drawn up before each near pair and jabbed down as it locks
+      const shut = N.DOORS.filter((dd) => t > shutAt(dd)).length / N.DOORS.length, c = twos(shut, 8), q = twos(t);
+      const up = BEATS.reduce((v, b) => Math.max(v, smooth(b - 0.2, b - 0.09, q) * (1 - ramp(b - 0.06, b, q))), 0), down = BEATS.reduce((v, b) => (q >= b - 1e-3 ? Math.exp(-(q - b) * 7) : v), 0);
+      const jab = (u, d) => arm(858 + 16 * d - 6 * u, 402 - 96 * u + 34 * d, 780, 390 - 46 * u + 16 * d, 0.15 - 0.06 * u + 0.44 * d, { above: 178 - 40 * u, R: 104, hand: [mix(392, 548, c), mix(250, 340, c)] });
+      const pose = jab(up, down);
+      const [x, y] = p(-232, 0, 430), k = (p.k(430, -232) * 530) / 630;
+      P.fill(Array.from({ length: 16 }, (_, i) => [x + 190 * Math.cos(i / 2.55), y - 320 * k + 260 * Math.sin(i / 2.55)]), { col: "#0b0418", a1: 0.62, soft: 90 });
+      halo(P, x, y - 300 * k, 130, 210, [1.8, 1.1, 0.42], 1, 0.75 + 0.25 * down);
       P.fill(Array.from({ length: 14 }, (_, i) => [x + 250 * k * Math.cos(i / 2.23), y + 6 + 42 * k * Math.sin(i / 2.23)]), { col: "#0a0414", a1: 0.75, soft: 8 });
-      P.with(place(x, y, k), () => S.full(P, { t: twos(t), pose, expression: t > 12.1 ? "power" : "calm", lift: 0, free: 1, clench: shut > 0.62, rim: "#ffe09a" }));
+      const keys = [[10.55, 0, 0, 0], [10.66, -0.07, 0.01, -0.02], [10.95, 0.07, 0.05, 0.02], ...BEATS.flatMap((b) => [[b - 0.14, -0.06, -0.02, -0.01], [b - 0.01, b === 12.34 ? 0.14 : 0.08, b === 12.34 ? 0.12 : 0.07, 0.02]]), [12.75, 0.01, 0.01, 0]];
+      P.with(place(x, y, k), () => {
+        for (const b of BEATS) if (q >= b - 1e-3 && q < b + 0.08) P.with(acting(t, keys, { snap: 5 }), () => S.rigid(P, pose.grip, () => smear(P, jab(1, 0).ring, [1070, 110], pose.ring, 66, 0.85))); // under the ring, its trail
+        P.with(acting(t, keys, { snap: 5 }), () => S.full(P, { t: q, pose, expression: down > 0.55 ? "shout" : t > 12.1 ? "power" : "calm", lift: 0, free: 1, clench: shut > 0.62, pitch: 0.12 * down - 0.1 * up, yaw: 0.12, burst: 0.32 * down, wind: 1 + down, rim: "#ffd27a" }));
+      });
     }, cam);
     haze(F, t, 700, 0.4, "#2c1250", cam);
     dust(F, t);
@@ -404,11 +536,12 @@ const SHOTS = [
   // the last door, and the last claw in it
   [13.05, (F, t) => {
     const a = t - SLAM, d = twos(t, 24), cam = { x: 580, y: 360, zoom: a < 0 ? mix(1.0, 1.08, ramp(13.05, SLAM, t)) : mix(1.14, 1.06, outCubic(a * 2)), roll: -0.1 };
-    air(F, t, cam, [1150, 200], 0.3);
+    if (a < 0 || a >= 0.08) air(F, t, cam, [1150, 200], 0.3);
     F.cels((P) => lastDoor(P, t, d), cam);
+    if (a >= 0 && a < 0.08) return PLAIN;
     haze(F, t, 690, 0.6, "#2c1250", cam);
     dust(F, t);
-    return { neg: a >= 0 && a < 0.08 ? 1 : 0, bloom: 1.05, zoomBlur: a > 0.08 ? 0.09 * Math.exp(-(a - 0.08) * 10) : 0, zoomAt: [0.4, 0.55], bars: 0.07 };
+    return { bloom: 1.05, zoomBlur: a > 0.08 ? 0.09 * Math.exp(-(a - 0.08) * 10) : 0, zoomAt: [0.4, 0.55], bars: 0.07 };
   }],
   // silence. One candle
   [14.3, (F, t) => {
@@ -418,7 +551,8 @@ const SHOTS = [
     F.sky("GLOOM", { t, k: 0.62, b: [fx + 260, fy + 40, 520, 0], blend: "over", ...cam });
     F.cels((P) => {
       staff(P, { grip: [1150, 500], ang: 0.05, above: 190, below: 400, R: 92, n: 9, t, swing: 0.5, rim: "#ffc468" });
-      P.with((x, y) => [850 + (x - 640) * 0.86, 108 + y * 0.86, 0.86], () => S.bust(P, { t: d, flame: mix(0.42, 0.16, smooth(0.6, 1.1, a)), glow: 0.8, wind: 0.25, yaw: -0.3 * smooth(0, 0.7, d - 14.3), pitch: 0.06, rim: "#ffc468" }));
+      const bow = smooth(0.55, 0.95, d - 14.3);
+      P.with((x, y) => [850 + (x - 640) * 0.86, 108 + y * 0.86, 0.86], () => P.with(act(t, { x: 640, foot: 920, top: 0, snap: 2.6, wind: 0.2, breath: 1.6, keys: [[14.3, 0, -0.012, 0], [14.5, -0.02, 0.028, 0], [14.95, -0.05, 0.04, 0]] }), () => S.bust(P, { t: d, flame: mix(0.42, 0.05, bow), glow: 0.8, wind: 0.25, yaw: -0.34 * smooth(0, 0.6, d - 14.3), pitch: 0.04 + 0.08 * bow, roll: -0.05 * bow, rim: "#ffc468" })));
     }, cam);
     F.sky("GLOOM", { t, k: 0.6, b: [fx + 200, fy + 60, 560, 0], blend: "over", ...cam });
     F.cels((P) => candle(P, t, fx, fy), cam);
@@ -430,14 +564,25 @@ const SHOTS = [
     const a = t - BACK, m = smooth(0.35, 1.05, a), cam = { x: mix(PUP[0], 640, m), y: mix(PUP[1] - 130, 360, m), zoom: mix(1.5, 1, m) };
     F.sky("PLATE", { t, tex: plate(F, Math.max(0, a - 0.3)), aa: 0, ...cam });
     if (a < 0.86) F.cels((P) => {
-      const m = 1 - ramp(0.08, 0.74, a);
-      N.seal(P, PUP[0], 660, 250 * (0.4 + 0.6 * m), { rot: -a * 3, squash: 0.3, a: 1 - ramp(0.55, 0.85, a) });
-      if (a < 0.8) morph(P, t, m, PUP[0], mix(642, 672, m), mix(0.76, 0.66, m), 0.25);
+      N.seal(P, PUP[0], 660, 250 * (0.4 + 0.6 * (1 - ramp(0.08, 0.74, a))), { rot: -a * 3, squash: 0.3, a: 1 - ramp(0.55, 0.85, a) });
+      const q = twos(t) - BACK;
+      if (q < 0.29) { // the keeper himself, gathering down
+        const k = 0.61;
+        P.with((x, y) => [PUP[0] + (x - 640) * k, 668 + (y - 700) * k, k], () => P.with(acting(t, [[BACK - 0.2, 0, -0.02, 0], [BACK + 0.02, -0.04, -0.05, 0], [BACK + 0.14, 0.02, 0.17, 0]], { snap: 5 }), () => S.full(P, { t: twos(t), lift: 0.7 * (1 - ramp(0, 0.2, q)), pose: held(0.7 * (1 - ramp(0, 0.2, q))), burst: 0.4 * ramp(0.1, 0.28, q), wind: 2, pitch: 0.2 * ramp(0.08, 0.25, q), rim: "#ffe09a" })));
+      } else if (q < 0.62) { // his shape in light folds down into the pup's own, and is gone before the pup shows
+        const v = ramp(0.29, 0.62, q), u = outCubic(v), al = 1 - ramp(0.55, 0.95, v), k = 0.61;
+        const q1 = ROBEFORM.map(([x, y], i) => { const g = -1.571 - (i + 0.5) * 0.4488; return [mix(PUP[0] + (x - 640) * k, PUP[0] + 44 * Math.cos(g), u), mix(668 + (y - 700) * k, 614 + 30 * Math.sin(g), u)]; });
+        const hy = mix(342, 598, u), r = mix(40, 28, u);
+        halo(P, PUP[0], mix(500, 610, u), mix(150, 80, u), mix(230, 70, u), [1.5, 1.05, 0.5], 1, al);
+        const light = { col: [1.9, 1.65, 1.05], col2: [1.6, 1.15, 0.5], grad: [PUP[0], 340, PUP[0], 668], a1: al, ink: "#e8b860", inkW: 3, wob: 4 };
+        P.fill(q1, light);
+        P.fill(Array.from({ length: 12 }, (_, i) => [PUP[0] + r * Math.cos(i * 0.524), hy + r * Math.sin(i * 0.524)]), light);
+      } else if (q < 0.76) glint(P, PUP[0], 662, 120 * (1 - ramp(0.6, 0.76, q)), 0, 6);
     }, cam);
     if (a < 1.05) F.cels((P) => {
       const gone = 1 - ramp(0.55, 1.05, a);
-      N.orbit(P, PUP[0], mix(470, 640, smooth(0.1, 0.9, a)), t, { n: 11, R: 120 + 260 * outCubic(a), len: 58, spin: 3, a: gone, mask: [PUP[0], headAt(1 - ramp(0.08, 0.74, a), mix(642, 672, 1 - ramp(0.08, 0.74, a)), mix(0.76, 0.66, 1 - ramp(0.08, 0.74, a))), 100] });
-      for (let i = 0; i < 24; i++) { const h = hash(i), an = hash(i + 5) * 6.283, r = 60 + 300 * h * outCubic(a); glint(P, PUP[0] + Math.cos(an) * r, 520 + Math.sin(an) * r * 0.7 + 150 * a * a, 16 * gone, 1.571, 3 * gone); }
+      N.orbit(P, PUP[0], mix(520, 640, smooth(0.1, 0.9, a)), t, { n: 11, R: 170 + 230 * outCubic(a), len: 58, spin: 3, a: gone, mask: [PUP[0], a < 0.3 ? 365 : 612, a < 0.3 ? 125 : 90] });
+      for (let i = 0; i < 24; i++) { const h = hash(i), an = hash(i + 5) * 6.283, r = 60 + 300 * h * outCubic(a), x = Math.cos(an) * r, y = 520 + Math.sin(an) * r * 0.7 + 150 * a * a; if (a > 0.3 || Math.hypot(x, y - 360) > 100) glint(P, PUP[0] + x, y, 16 * gone, 1.571, 3 * gone); }
     }, cam);
     return { flash: 1 - smooth(0, 0.16, a), flashC: [1, 0.94, 0.82], bloom: 0.9 * (1 - smooth(0.2, 0.9, a)), vig: 0, grain: 0.03 * (1 - smooth(0.4, 1.0, a)), fringe: 0, sat: 1, knee: 1.05 };
   }],
@@ -447,9 +592,10 @@ const SHOTS = [
 const JAMB = 232;
 function lastDoor(P, t, d) {
   const a = t - SLAM, edge = a < 0 ? mix(mix(1060, 900, ramp(13.05, 13.24, t)), JAMB, ramp(13.24, SLAM, t) ** 1.4) : JAMB + 26 * Math.exp(-a * 14) * Math.abs(Math.sin(a * 34));
+  if (a >= 0 && a < 0.08) return slam(P);
   const arch = [[JAMB - 18, 800], [JAMB - 18, 250], [JAMB + 120, 40], [JAMB + 420, -130]];
   P.fill([[JAMB - 60, 800, 1], [JAMB - 60, -150, 1], [1400, -150, 1], [1400, 800, 1]], { col: "#08030f", col2: "#2c1250", grad: [400, 100, 400, 720] });
-  if (a < 0) thing(P, { x: 420, y: 860, s: 1.2, t: d, seed: 12, reach: 0.1, face: 1, detail: 0, glow: 1 - smooth(-0.12, 0, a) });
+  if (a < 0) P.with(act(t, { x: 420, foot: 860, top: 380, snap: 4, keys: [[13.05, -0.06, 0.05, 0], [13.22, 0.2, -0.02, 0.04]] }), () => thing(P, { x: 420, y: 860, s: 1.2, t: d, seed: 12, reach: 0.1 + 0.8 * ramp(13.1, 13.3, d), face: 1, detail: 0, glow: 1 - smooth(-0.12, 0, a) }));
   // the stone round the opening
   P.fill([[-200, -200, 1], [JAMB + 520, -200, 1], [JAMB + 420, -130, 1], [JAMB + 120, 40], [JAMB - 18, 250], [JAMB - 14, 820, 1], [-200, 820, 1]], { col: "#8d76a2", col2: "#3d2e58", grad: [JAMB, 100, -60, 700], hard: 0.6, jag: 26, ink: INK, inkW: 5, tex: 0.7, rim: "#eab762", rimW: 16, rimDir: [1, -0.2] });
   P.line(arch, [52, 52], "#6a5488");
@@ -512,6 +658,24 @@ function lastDoor(P, t, d) {
     glint(P, edge, 430, 500 * Math.exp(-a * 7), 1.571, 16 * Math.exp(-a * 7));
     burst(P, a, edge, 430, 30, 600, "#ffd98a", 90);
   }
+}
+
+// the instant it shuts, drawn: the leaf's edge closes on the clawed hand as two bolts drive home past it
+function slam(P) {
+  const edge = 700, cy = 420;
+  ground(P, edge, cy);
+  P.fill([[edge, -200, 1], [1500, -200, 1], [1500, 900, 1], [edge, 900, 1]], { col: BLACK, wob: 0 });
+  twoTone(P, () => {
+    P.fill([[-200, 40, 1], [90, 240], [296, cy - 38, 1], [302, cy + 34, 1], [100, 420], [-200, 330, 1]], { col: BLACK });
+    claw(P, { x: 300, y: cy, ang: 1.66, s: 1.42, curl: 0.06, t: 0, seed: 9, arm: 0, rim: BLACK });
+  });
+  for (const y of [150, 660]) {
+    P.fill(quad(330, y - 44, edge + 30, y + 44), { col: BLACK, wob: 0 });
+    P.line([[350, y - 20], [edge, y - 20]], [0, 12, 8], WHITE, { wob: 0 });
+    for (const [dy, x0] of [[-66, 800], [66, 880]]) P.line([[edge + 20, y + dy], [x0 + 300, y + dy]], [9, 0], WHITE, { wob: 0 });
+  }
+  P.line([[edge, -200], [edge, 900]], [9, 9], WHITE, { wob: 0 });
+  for (const y of [150, 660]) star(P, edge, y, 0.45);
 }
 
 // one candle on an iron dish, his ring's smallest key hung under it

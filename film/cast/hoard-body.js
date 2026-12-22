@@ -1,5 +1,5 @@
 // HOARD's body in the head's own coordinates (chin at y 410): a stubby pup in an emerald key-robe, side-saddle on nothing, its tail for legs.
-import { curve } from "../painter.js";
+import { curve, mix } from "../painter.js";
 import { flip, hash } from "./seal-head.js";
 import { ell, GEM, glint, GOLD, INK, key, limb, sharp, xf } from "./hoard-keys.js";
 import { mitten, SKIN } from "./hoard-hands.js";
@@ -42,8 +42,8 @@ export function robeBack(P, { t = 0, rim = "#ffcf66", wind = 1 }) {
 
 // ---- the tail that stands for legs: one thick seal hindbody in a single contour, out of the hem, sweeping to the screen's right
 // and curling up into a two-lobed fluke. seat (o.seat) lies longer and lower and spreads the hem flat, a lap on air
-export function tail(P, { t = 0, rim = "#ffcf66", wind = 1, seat }) {
-  const s = wave(t, 2, 12 * wind);
+export function tail(P, { t = 0, rim = "#ffcf66", wind = 1, seat, kick = 0 }) {
+  const s = wave(t, 2, 12 * wind) - 90 * kick;
   const spine = seat
     ? [[660, 690, 220], [830, 750, 170], [960, 772, 116], [1064, 748, 80], [1122, 684 + s * 0.6, 56], [1132, 628 + s, 40]]
     : [[660, 670, 220], [810, 722, 160], [910, 712, 112], [978, 660, 78], [1012, 592 + s * 0.6, 54], [1016, 540 + s, 40]];
@@ -105,14 +105,16 @@ export function sash(P, { t = 0, rim = "#ffcf66", glow = 1 }) {
   P.line(ring, [13, 13], INK); P.line(ring, [7.5, 7.5], GOLD.base); P.line(ring.slice(14, 25).map(([x, y]) => [x - 2, y - 2]), [0, 3, 0], GOLD.hi);
 }
 // the high collar the head sits in: no neck, two keyhole points
-export function collar(P, { rim = "#ffcf66" } = {}) {
-  for (const [i, m] of [(p) => p, flip].entries()) {
+export function collar(P, { rim = "#ffcf66", side = false } = {}) {
+  // turned to three quarters, the far point folds down out of the muzzle's way
+  const half = (i, draw) => (i && side ? P.with((x, y) => [x, y < 480 ? y + (480 - y) * 0.75 * Math.min(1, Math.max(0, (x - 660) / 120)) : y], draw) : draw());
+  for (const [i, m] of [(p) => p, flip].entries()) half(i, () => {
     const q = m([[646, 426, 1], [584, 420], [524, 392], [446, 330, 1], [458, 402], [508, 458], [574, 486], [646, 494, 1]]);
     cloth(P, q, rim, { col2: ROBE.deep, grad: [640 + (i ? 150 : -150), 360, 640 + (i ? 40 : -40), 490], rimDir: [i ? 0.9 : -0.9, -0.5] });
     P.fill(m([[466, 366], [524, 420], [584, 444], [646, 448], [646, 426], [584, 420], [524, 392]]), { clip: q, col: ROBE.deep });
     trim(P, m([[448, 334], [462, 402], [510, 454], [576, 482], [642, 490]]), 14);
     P.line(m([[450, 334], [524, 392], [584, 420], [644, 426]]), [3, 6, 5, 3], GOLD.base);
-  }
+  });
   P.fill(ell(640, 490, 20, 24), { col: GOLD.lit, col2: GOLD.dark, grad: [640, 478, 640, 508], ink: INK, inkW: 3 });
   P.fill(ell(640, 490, 10, 14), { col: GEM.base, col2: GEM.dark, grad: [640, 484, 640, 500], ink: INK, inkW: 2 });
 }
@@ -132,8 +134,24 @@ function sleeve(P, spine, rim) {
 // the screen's right arm lies along the tail, the flipper hanging loose
 export function armRest(P, o = {}) {
   const { rim = "#ffcf66", glow = 1 } = o;
+  // o.hand2: the same pose as o.hand, thrown to the screen's right
+  if (o.hand2) return P.with((x, y) => [1280 - x, y], () => free(P, o.hand2, o.from2, rim, glow));
   sleeve(P, [[752, 500, 120], [858, 570, 112], [876, 648, 80]], rim);
   mitten(P, { x: 878, y: 660, s: 0.78, ang: Math.PI - 0.25, mirror: true, glow, rim });
+}
+// a flipper anywhere: hand [x, y, ang, flat] is the wrist. from: the pose it is being thrown out of, given on the one drawing
+// that smears: an inked tail in flipper and sleeve colours, tapering back to where it was
+function free(P, [x, y, ang = 0, flat = 1], from, rim, glow) {
+  if (from) {
+    const [u, v, a] = from, along = (X, Y, b, d) => [X + d * Math.sin(b), Y - d * Math.cos(b)], tail = (d, w, col, col2) => {
+      const p = along(x, y, ang, d), q = along(u, v, a, d), at = (k, bow) => { const X = mix(p[0], q[0], k), Y = mix(p[1], q[1], k), l = Math.hypot(X - 532, Y - 500) || 1; return [X + ((X - 532) / l) * bow, Y + ((Y - 500) / l) * bow]; };
+      P.fill(limb([[...p, w], [...at(0.42, 18), w * 0.74], [...at(0.78, 8), w * 0.36]]), { col, col2, grad: [...p, ...q], ink: INK, inkW: 4, wob: 0.4 });
+    };
+    tail(10, 92, ROBE.base, ROBE.dark);
+    tail(84, 138, SKIN.lit, SKIN.base);
+  }
+  sleeve(P, [[532, 500, 124], [(532 + x) / 2 - 24, (500 + y) / 2 + 52, 108], [x, y, 80]], rim);
+  mitten(P, { x, y: y - 8, s: 1.14, ang, flat, glow, rim });
 }
 // the screen's left arm. prop: elbow down, cheek on the flipper. ready / snap: raised. flick (o.flick 0..1): thrown forward.
 // point: held out, wrist turned by o.twist. twirl: a ring of keys spinning off the tip
@@ -150,6 +168,8 @@ export function armUp(P, o = {}) {
     sleeve(P, [[356, 646, 92], [404, 612, 88], [450, 562, 76]], rim);
     return mitten(P, { x: 452, y: 552, s: 1.12, ang: 0.08, glow, rim });
   }
+  if (arm === "none") return; // the scene draws this arm itself
+  if (arm === "free") return free(P, o.hand, o.from, rim, glow);
   if (arm === "flick") {
     const x = 380 - 140 * flick, y = 420 + 60 * flick;
     sleeve(P, [[532, 500, 124], [420 - 50 * flick, 540 + 10 * flick, 104], [x, y, 80]], rim);

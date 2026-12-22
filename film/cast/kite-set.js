@@ -1,5 +1,5 @@
 // Set pieces drawn with the painter: the line pole and its humming wires, parapets, lamps, the facade that bursts.
-import { burst, clamp, hash, outCubic } from "../fx.js";
+import { burst, clamp, hash, outCubic, twos } from "../fx.js";
 import { mix } from "../painter.js";
 
 const INK = "#0b0f22";
@@ -128,9 +128,9 @@ export function lamp(P, x, y, h, dir, on) {
 }
 // the tower face, turned from the lens. The current runs across it right to left; each window blows out as it passes.
 // front: the sheet x the current has reached
-export function facade(P, t, front, t0, speed, wave) {
+export function facade(P, t, front, t0, speed, wave, deep = 0.26) {
   const COLS = 9, ROWS = 6, W = 190, H = 150;
-  const warp = (x, y) => { const u = (x - 640) / 640, k = 1 / (1 - 0.26 * u); return [640 + (x - 640) * k * 0.9 - 40, 372 + (y - 372) * k, k]; };
+  const warp = (x, y) => { const u = (x - 640) / 640, k = 1 / (1 - deep * Math.min(1.1, u)); return [640 + (x - 640) * k * 0.9 - 40, 372 + (y - 372) * k, k]; };
   // the shock shoves the wall out along its rim
   const shove = (X, Y, s) => {
     if (!wave) return [X, Y, s];
@@ -153,6 +153,16 @@ export function facade(P, t, front, t0, speed, wave) {
         P.fill(win, { col: "#070c20", col2: "#1d3160", grad: [x, y + 108, x + 146, y], hard: 0.4, ink: INK, inkW: 4 });
         P.line([[x + 16, y + 74], [x + 70, y + 14]], [0, 9, 0], "#4c74b8", { a1: 0.6 });
         P.line([[x + 73, y], [x + 73, y + 108]], [5, 5], INK);
+        continue;
+      }
+      // some are punched clean out: a black room, a few long teeth of glass left in the frame, a curtain dragged out after it
+      if (age > 0.1 && hash(id + 55) > 0.64) {
+        P.fill(win, { col: "#080a1e", col2: "#231a34", grad: [x, y, x, y + 108], ink: INK, inkW: 4 });
+        for (let i = 0; i < 2 + Math.floor(3 * hash(id + 3)); i++) {
+          const top = hash(id + i * 11) > 0.5, X = x + 18 + 110 * hash(id + i * 4), Y = top ? y : y + 108, long = 12 + 66 * hash(id + i * 6) ** 2, wide = 8 + 30 * hash(id + i * 8);
+          P.fill([[Math.max(x, X - wide), Y, 1], [X + 30 * (hash(id + i) - 0.5), Y + (top ? long : -long), 1], [Math.min(x + 146, X + wide * 0.6), Y, 1]], { col: "#8fb4ee", col2: "#35538f", grad: [X, Y, X, Y + (top ? long : -long)], ink: INK, inkW: 1.6 });
+        }
+        if (hash(id + 12) > 0.5) { const f = 8 * Math.sin(t * 13 + id); P.fill([[x + 4, y, 1], [x + 40, y, 1], [x - 26 + f, y + 62], [x - 70 + f, y + 128, 1], [x - 40 + f, y + 66]], { col: "#c9591c", ink: INK, inkW: 2, shade: "#7a2c14", shadeW: 14 }); }
         continue;
       }
       P.fill(win, { col: "#e8960c", col2: "#ffdc5c", grad: [x, y + 108, x, y], hard: 0.7, jag: 10, ink: INK, inkW: 4 });
@@ -181,6 +191,18 @@ export function facade(P, t, front, t0, speed, wave) {
         P.fill([[q[0] - (side % 2 ? 0 : 14), q[1] - (side % 2 ? 14 : 0), 1], [...to, 1], [q[0] + (side % 2 ? 0 : 14), q[1] + (side % 2 ? 14 : 0), 1]], { col: "#8fb4ee", ink: INK, inkW: 1.6 });
       }
       if (age < 0.1) P.fill(oval(cx, cy, 120), { col: [2.2, 1.9, 0.9], add: 1, a1: 0.55 * (1 - age / 0.1), soft: 60, wob: 0 });
+    }
+    // plaster bursting out of the broken panes on either side of the beam: hard two-tone puffs, grown on twos
+    for (let c = 0; c < COLS; c++) for (const r of [2, 3]) {
+      const x = -200 + c * W + 72, id = r * 17 + c * 5, age = twos(t - t0 - (1270 - x) / speed - 0.05 * hash(id));
+      if ((c + r) % 2 || x <= front || age < 0 || age > 0.7) continue;
+      const up = r === 2 ? -1 : 1, grow = outCubic(clamp(age * 2)), R = (26 + 50 * grow) * (1 - 0.8 * clamp((age - 0.4) / 0.3));
+      const X = x - 46 * grow, Y = -90 + r * H + (r === 2 ? 70 : 100) + up * 34 * grow;
+      // a cloud: unequal lobes, inked round the outside of the whole of it, lit from above on each
+      const lobes = [[0, 0, 0.8], [-0.85, 0.12 * up, 0.5], [0.8, -0.1, 0.56], [-0.35, 0.55 * up, 0.55], [0.4, 0.5 * up, 0.4], [-1.35, -0.2 * up, 0.24]].map(([dx, dy, k], j) => [X + dx * R, Y + dy * R, k * R * (0.85 + 0.3 * hash(id + j))]);
+      for (const [x1, y1, m] of lobes) P.fill(oval(x1, y1, m + 3.5), { col: INK, wob: 0 });
+      for (const [x1, y1, m] of lobes) P.fill(oval(x1, y1, m), { col: "#7d78a8", wob: 0 });
+      for (const [x1, y1, m] of lobes) P.fill(oval(x1 - m * 0.16, y1 - m * 0.24, m * 0.68), { col: "#d9cfd2", wob: 0 });
     }
   });
   // the glass, thrown at the lens: bigger and faster as it comes

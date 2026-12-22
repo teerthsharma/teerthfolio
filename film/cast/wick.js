@@ -237,7 +237,7 @@ export const TAILS = [
 function tail(P, spine, W, { t = 0, seed = 0, lit = 1, wind = 1 }) {
   const n = spine.length - 1;
   const sp = spine.map(([x, y], i) => { const u = i / n, w = u * wind * 26; return [x + w * 0.4 * Math.sin(t * 3.1 + i * 1.9 + seed), y + w * Math.sin(t * 4.2 - i * 1.6 + seed)]; });
-  const [q, l, r, c] = band(sp, W), m = c.length;
+  const [q, l, r, c] = band(sp, [...W.slice(0, -1), 3]), m = c.length;
   P.line(c, W.map((w) => w * 1.9), GLOW, { z: -12, add: 1, soft: 36, a1: 0.13 * lit, wob: 0 });
   P.fill(q, { z: -12, col: SCARF.base, col2: SCARF.shade, grad: [...sp[0], ...sp[n]], hard: 0.35, jag: 30, ink: SCARF.ink, inkW: 3.6, inkV: 0.7, shade: SCARF.shade, shadeW: 18, light: [0.1, -1], tex: 0.14 });
   // where the cloth twists, the underside shows as a hard dark wedge
@@ -255,13 +255,6 @@ function tail(P, spine, W, { t = 0, seed = 0, lit = 1, wind = 1 }) {
   }
   P.line(l.slice(1, -1), [0, 4, 3, 0], SCARF.lit, { z: -12, clip: q });
   P.line(r.map((p, i) => [mix(p[0], c[Math.min(m - 1, i)][0], 0.45), mix(p[1], c[Math.min(m - 1, i)][1], 0.45)]).slice(1, -1), [0, 2.6, 0, 2.2, 0], SCARF.deep, { z: -12, clip: q });
-  // the frayed end
-  const end = sp[n], prev = sp[n - 1], a = Math.atan2(end[1] - prev[1], end[0] - prev[0]), ca = Math.cos(a), sa = Math.sin(a), we = W[W.length - 1];
-  for (let i = 0; i < 5; i++) {
-    const s = (i / 4 - 0.5) * we * 0.9, bx = end[0] - sa * s, by = end[1] + ca * s, L = 40 + 36 * hash(i + seed);
-    P.line([[bx - ca * 8, by - sa * 8], [bx + ca * L * 0.5, by + sa * L * 0.5 + sway(t, i + seed)], [bx + ca * L, by + sa * L + sway(t, i + seed + 2, 2)]], [13, 8, 0], SCARF.ink, { z: -12 });
-    P.line([[bx - ca * 8, by - sa * 8], [bx + ca * L * 0.5, by + sa * L * 0.5 + sway(t, i + seed)], [bx + ca * L * 0.86, by + sa * L * 0.86 + sway(t, i + seed + 2, 1.7)]], [9, 4.5, 0], SCARF.base, { z: -12 });
-  }
 }
 export function fireflies(P, spines, { t = 0, lit = 1 }) {
   for (let i = 0; i < 26; i++) {

@@ -21,6 +21,7 @@ export function capeShape({ t = 0, wind = 1, flare = 1 } = {}) {
 const spreadX = (x, flare) => 640 + (x - 640) * (x > 640 ? 0.6 + 0.4 * flare : 0.75 + 0.25 * flare);
 export function cape(P, o = {}) {
   const { t = 0, wind = 1, rim, flare = 1 } = o, q = capeShape(o), w = (i) => 14 * wind * Math.sin(t * 6 + i * 2.3);
+  if (o.halo) P.fill(q, { col: o.halo, ink: o.halo, inkW: 22, wob: 0 });
   P.fill(q, { col: NAVY.base, col2: NAVY.dark, grad: [500, 420, 760, 1200], hard: 0.55, jag: 26, ink: INK, inkW: 7, inkV: 0.5, tex: 0.3, rim, rimW: 13, rimDir: [0.85, -0.5] });
   const on = { clip: q };
   const F = (x) => spreadX(x, flare);
@@ -217,16 +218,23 @@ export const POSES = {
     { j: [L, [150, 694], [356, 850]], w: [[250, 200, 152], [158, 166, 112]], hand: { x: 452, y: 874, s: 1, view: "wrap", ang: 0.16 }, z: ["under", "over"] },
     { j: [R, [1130, 694], [924, 850]], w: [[250, 200, 152], [158, 166, 112]], hand: { x: 828, y: 874, s: 1, view: "wrap", mir: true, ang: -0.16 }, z: ["under", "over"] }],
 };
+// one mitt still at his belt, the other thrown up at the sky; up 0..1 carries it from the hip to the top
+function pointPose(up = 1, tuck = 0) {
+  const a = POSES.hips[1], l = (p, q) => [mix(p[0], q[0], up), mix(p[1], q[1], up)], out = (150 - 0.6 * tuck) * Math.sin(Math.PI * Math.min(1, up));
+  const e = l(a.j[1], [1100 - tuck * 0.5, 520]), w = l(a.j[2], [1056 - tuck, 330]), h = l([a.hand.x, a.hand.y], [1046 - tuck, 244]);
+  if (up < 0.35) return POSES.hips;
+  return [POSES.hips[0], { j: [R, [e[0] + out * 0.5, e[1]], [w[0] + out, w[1]]], w: a.w, hand: { x: h[0] + out, y: h[1], s: 1.12, view: "front", ang: 0.12 }, z: ["over", "top"] }];
+}
 // the wind-up, c 0..1: the elbow drops back past the far shoulder with the whole forearm in the clear and the mitt cocked beside
 // the hat; the near fist comes in as a guard. jit shakes the cocked fist
 function windPose(c, jit = [0, 0], pull = 0) {
   const l = (a, b) => (Array.isArray(a) ? a.map((v, i) => mix(v, b[i], c)) : mix(a, b, c));
-  const j = (p) => [p[0] + jit[0] - 50 * pull, p[1] + jit[1] - 26 * pull];
+  const j = (p) => [p[0] + jit[0] - 50 * pull, p[1] + jit[1] - 26 * pull], arc = Math.sin(Math.PI * Math.min(1, Math.max(0, c))); // the mitt swings out and up, not along a ruler
   return [
-    { j: [l(L, [396, 540]), [l(180, 190) - 25 * pull, l(700, 590)], j(l([430, 700], [265, 420]))], w: [l([250, 200, 160], [230, 196, 150]), l([170, 196, 130], [150, 166, 112])], hand: { x: l(505, 290) + jit[0] - 70 * pull, y: l(668, 340) + jit[1] - 40 * pull, s: l(1.15, 1.06), view: "front", ang: l(0.5, 0.1) - 0.25 * pull }, z: ["over", "top"] },
+    { j: [l(L, [396, 540]), [l(180, 190) - 25 * pull, l(700, 590)], j([l(430, 265) - 130 * arc, l(700, 420) + 40 * arc])], w: [l([250, 200, 160], [230, 196, 150]), l([170, 196, 130], [150, 166, 112])], hand: { x: l(505, 290) + jit[0] - 70 * pull - 150 * arc, y: l(668, 340) + jit[1] - 40 * pull + 50 * arc, s: l(1.15, 1.06), view: "front", ang: l(0.5, 0.1) - 0.25 * pull }, z: ["over", "top"] },
     { j: [l(R, [936, 540]), l([1080, 690], [1150, 742]), l([1000, 700], [1000, 800])], w: [[260, 214, 176], [180, 190, 128]], hand: { x: l(960, 908), y: l(668, 806), s: l(0.9, 1.04), view: "front", ang: l(0.6, -1.45) }, z: ["over", "top"] }];
 }
-const poseOf = (o) => (o.pose === "wind" ? windPose(o.coil ?? 1, o.jit, o.pull) : POSES[o.pose ?? "hips"]);
+const poseOf = (o) => (o.pose === "wind" ? windPose(o.coil ?? 1, o.jit, o.pull) : o.pose === "up" ? pointPose(o.up, o.tuck) : POSES[o.pose ?? "hips"]);
 // the torso wound up: the far shoulder back and high, the near one and the lamp brought round
 const twisted = (c) => (x, y) => {
   const u = (x - 640) / 320, h = Math.min(1, Math.max(0, (900 - y) / 420)) * c;
@@ -291,8 +299,11 @@ function whole(P, o) {
   body(P, o);
   P.with(tw, () => neck(P, o));
   P.with(tw, () => P.with(low, () => collar(P, o)));
+  // wound up, the chin comes down over the chain: it hangs behind the muzzle
+  const chain = () => P.with(tw, () => P.with((x, y) => [x, y + 26], () => clasp(P))), tucked = o.pose === "wind";
+  if (tucked) chain();
   head(P, { ...o, dy: (o.dy ?? 0) + breathe + SINK });
-  P.with(tw, () => P.with((x, y) => [x, y + 26], () => clasp(P)));
+  if (!tucked) chain();
   if (o.glow > 0 || o.expr !== "calm") P.fill(ring(640, 428, 130, 70), { col: [1, 0.66, 0.16], a1: 0.08 * Math.min(2, o.glow ?? 1), add: 1, soft: 60, wob: 0 });
   for (const a of pose) arm(P, a, "top", o);
 }

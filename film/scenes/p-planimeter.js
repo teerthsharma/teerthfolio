@@ -2,7 +2,7 @@
 // strings, a dial clicks into place, one king moves, the board falls in order, and every paper is stamped exact or refused.
 import * as V from "../cast/vernier.js";
 import { desks, paper, piece, ROOM, square, word } from "../cast/vernier-pieces.js";
-import { burst, hash, inCubic, outBack, outCubic, ramp, shake, smooth, twos } from "../fx.js";
+import { act, burst, hash, inCubic, outBack, outCubic, ramp, shake, smooth, twos } from "../fx.js";
 import { mix } from "../painter.js";
 
 export const dur = 18;
@@ -102,6 +102,16 @@ function desk(P, x, y, c, i) {
   P.fill(poly([[x - w, y - c * 0.4 + k * 0.4], [x + w, y - c * 0.4 - k * 0.4], [x + w, y - c * 0.32 - k * 0.4], [x - w, y - c * 0.32 + k * 0.4]]), { col: "#35101c", ink: INK, inkW: Math.max(1, c / 100), step: 60 });
   if (i % 2) leaf(P, x + w * 0.5, y - c * 0.47, c * 0.16, 1.4 + hash(i), 0.3);
 }
+// the figure standing at `at`, acting: keys are [time, lean, crouch, hips]
+const acting = (P, t, at, keys, draw, o = {}) => P.with(act(t, { x: at.x, foot: at.y, top: at.y - at.h, keys, ...o }), draw);
+// one drawing at the fastest point of a swing: a brass crescent from angle a0 to a1 about (x, y), thickest at its leading end
+function sweep(P, x, y, r, w, a0, a1, col = "#f0bd55") {
+  const at = (u, k) => { const a = mix(a0, a1, u), R = r + k * w * Math.sin(u * 2.2); return [x + R * Math.cos(a), y + R * Math.sin(a)]; };
+  const U = [0, 0.2, 0.4, 0.6, 0.8, 1];
+  P.fill([...U.map((u) => at(u, 0.5)), ...U.map((u) => at(1 - u, -0.5))], { col, ink: INK, inkW: 3, wob: 0 });
+  P.line(U.map((u) => at(u, 0.2)), [0, w * 0.1, w * 0.18, w * 0.22, w * 0.2, 4], "#fff4cf", { wob: 0 });
+  for (const k of [0.9, -0.95]) P.line(U.slice(0, 5).map((u) => at(u * 0.9, k)), [0, 6, 8, 6, 0], "#fff4cf", { wob: 0 });
+}
 const cast = (P, x, y, w, len) => P.fill([[x - w, y], [x + w, y], [x + w + len, y + len * 0.2], [x - w * 0.3 + len, y + len * 0.22]], { col: "#14030c", a1: 0.5, soft: 6 });
 
 // ---- the island, and the world turning ------------------------------------------------------------------------------------------------
@@ -140,14 +150,14 @@ const change = (F, t) => {
         const c = frameOf(t, 2.0); // the coat: two halves, apart, nearly shut, then past and back
         if (c >= 0 && c < 4) wear.coat = c < 2 ? { gap: [230, 80][c] } : [1.07, 0.96][c - 2];
         shadow(P, AT, 1.3, 0.22, 0.45);
-        sole(P, AT, sy, () => V.figure(P, { ...AT, t: d, wear, expression: "shut", lift: 1, wind: t < 2.25 ? 3.4 : 2.4, pitch: 0.12 }));
+        acting(P, t, AT, [[1.875, 0, 0, 0], [2.0, -0.06, 0.06, -0.02], [2.17, 0.06, -0.02, 0.02], [2.33, -0.04, 0.05, -0.02]], () => sole(P, AT, sy, () => V.figure(P, { ...AT, t: d, wear, expression: "shut", lift: 1, wind: t < 2.25 ? 3.4 : 2.4, pitch: 0.12 })), { snap: 4.5 });
         for (const [, T, cy] of WEAR) burst(P, t - T, AT.x, AT.y + (cy - V.FEET) * AT.h / (V.FEET - V.TOP), 14, 420, "#fff0c0", T * 40);
       }
     } else { // eyes snap open, the free hand flies out, the calliper clicks shut
       const a = Math.max(0, t - 2.625), sy = 1 + 0.07 * Math.exp(-a * 8) * Math.cos(a * 24);
       shadow(P, AT, 1.3, 0.22, 0.6);
       const k = frameOf(t, 2.625), over = k < 2 ? 0 : k < 4 ? 1 : 2; // the hand and cape fly past, come back, settle
-      sole(P, AT, sy, () => V.figure(P, { ...AT, t: d, expression: t < 2.83 ? "reveal" : "power", gesture: [1.35, 0.8, 1][over], gap: mix(132, 84, inCubic(ramp(2.667, 2.79, t))), wind: [6.5, 0.4, mix(3, 1.6, ramp(2.8, 3.1, d))][over], roll: [-0.14, 0.04, -0.04][over], pitch: [-0.14, 0.02, -0.05][over] }));
+      acting(P, t, AT, [[2.55, -0.05, 0.07, -0.02], [2.7, 0.1, -0.04, 0.03], [2.95, 0.02, 0.01, 0]], () => sole(P, AT, sy, () => V.figure(P, { ...AT, t: d, expression: t < 2.83 ? "reveal" : "power", gesture: [1.35, 0.8, 1][over], gap: mix(132, 84, inCubic(ramp(2.667, 2.79, t))), wind: [6.5, 0.4, mix(3, 1.6, ramp(2.8, 3.1, d))][over], roll: [-0.14, 0.04, -0.04][over], pitch: [-0.14, 0.02, -0.05][over] })), { snap: 4.5 });
       flurry(P, t, 40, { y: 330, r0: 250, r1: 700, age: 0.6 + outCubic((t - REVEAL) * 1.6), spin: 0.8, size: 44, seed: 30 });
       burst(P, t - REVEAL, 640, 360, 40, 760, "#fff0c0", 5);
       const [gx, gy] = V.figurePoint(V.EYE_R[0] - 40, V.EYE_R[1] - 36, AT);
@@ -165,7 +175,10 @@ const stature = (F, t) => {
   F.sky("ROOM", { t, x: 690 - 50 * u, y: 190 - 20 * e, zoom: 1.18 });
   F.cels((P) => {
     for (let i = 0; i < 9; i++) { const h = hash(i + 61), x = 700 + i * 82 + 40 * h, y = 250 + 300 * hash(i + 62) + 9 * Math.sin(t * 1.6 + i); piece(P, ["pawn", "rook", "bishop", "knight"][i % 4], x, y, 66 + 70 * h, { tone: "ebony", strings: -200, t }); }
-    P.with(low, () => V.figure(P, { ...at, t: d, expression: "calm", yaw: mix(-0.36, -0.12, smooth(3.6, 4.3, d)), pitch: -0.1, roll: 0.05, pose: "stand", wind: 2.2, look: [-3, 2], glow: 1.3, glint: Math.max(0, 1 - Math.abs(t - 4.3) * 4) }));
+    // held low, eyes shut; a small dip; up to the eye past it and back; then the free hand opens and the eyes come up
+    const lift = d < 3.33 ? mix(0.22, 0.08, smooth(3.1, 3.3, d)) : d < 3.42 ? 0.55 : d < 3.5 ? 1.08 : 1, show = outBack(ramp(4.05, 4.35, d));
+    P.with(low, () => acting(P, t, at, [[3.1, 0.03, 0.06, 0.02], [3.42, -0.055, -0.015, -0.02], [4.05, -0.02, 0.05, 0], [4.2, 0.06, -0.01, 0.02]], () => V.figure(P, { ...at, t: d, expression: d < 3.3 ? "shut" : d < 4.17 ? "calm" : "power", lift, gesture: show, yaw: mix(-0.36, -0.12, smooth(3.6, 4.3, d)) + (d < 3.42 ? 0.1 : 0), pitch: d < 3.42 ? 0.12 : -0.1, roll: d < 3.42 ? -0.06 : mix(0.05, 0.11, smooth(4.05, 4.25, d)), pose: "stand", wind: 2.2, look: [-3, 2], glow: 1.3, glint: Math.max(0, 1 - Math.abs(t - 4.3) * 4), blink: d >= 3.75 && d < 3.84 ? 1 : 0 }), { snap: 4 }));
+    if (d >= 3.33 && d < 3.5) { const [gx, gy] = V.figurePoint(790, 540, at); sweep(P, gx, gy, 135, 44, 1.25, -0.8); }
   }, cam);
   F.cels((P) => { // near things, out of the light
     piece(P, "king", 1150, 960, 640, { tone: "ebony", strings: -40, t });
@@ -188,7 +201,10 @@ const measure = (F, t) => {
     paper(P, 110, 560, 270, { rot: 0.5, score: false });
     piece(P, "pawn", 1150, 240, 190, { tone: "ebony" }); cast(P, 1150, 240, 50, 260);
     V.glint(P, 515, 198, Math.max(0, 1 - Math.abs(t - 5.45) * 4), 150);
-    V.calliper(P, { x: mix(920, 726, outCubic(a * 2.4)), y: mix(100, 272, outCubic(a * 2.4)), k: 2.35, rot: mix(-0.5, -0.1, outCubic(a * 2.4)), gap: mix(136, 90, snap), hand: true });
+    const tool = { x: mix(920, 726, outCubic(a * 2.4)) + 16 * Math.sin(Math.PI * ramp(5.0, 5.3, d)), y: mix(100, 272, outCubic(a * 2.4)) + 10 * snap, k: 2.35, rot: mix(-0.5, -0.1, outCubic(a * 2.4)) + 0.07 * Math.sin(Math.PI * ramp(5.0, 5.25, d)) - 0.04 * snap, gap: mix(mix(122, 154, smooth(4.95, 5.14, d)), 90, snap) };
+    const [wx, wy] = V.calliperWrist(tool);
+    V.sleeve(P, [wx + 640, wy + 250], [wx + 290, wy + 170], [wx - 8, wy + 6], {}, [300, 240, 150]);
+    V.calliper(P, { ...tool, hand: true });
     burst(P, t - 5.42, 540, 220, 18, 330, "#ffe6a0", 11);
     for (let i = 0; i < 12; i++) leaf(P, (hash(i) * 1500 + 30 * a) % 1400 - 60, 780 - 90 * hash(i + 3) - 8 * a, 5 + 7 * hash(i + 9), i, i + a);
   }, cam);
@@ -210,7 +226,7 @@ const wide = (F, t) => {
       P.fill([[x - c * 0.4, y], [x + c * 0.4, y], [x + c * 0.5 + (x - 640) * 0.55, y + c * 1.15], [x - c * 0.3 + (x - 640) * 0.55, y + c * 1.15]], { col: "#14030c", a1: 0.6, soft: 4 });
       desk(P, x, y, c, i);
       piece(P, ["pawn", "rook", "bishop", "knight", "queen", "pawn", "pawn"][i % 7], x + 9 * Math.sin(5 * s + i * 2) * (c / 190), y - c * 0.55 - lift, c * (0.9 + 0.2 * hash(i)), { tone: i % 3 ? "ebony" : "ivory", strings: -90, t: s * 4 });
-      if (i === 7) { shadow(P, at, 1.6, 0.14, 0.65); floorDial(P, at.x, at.y, 150, s * 2, 0.8); const d = twos(t), up = outBack(ramp(6.3, 6.75, d)), look = smooth(7.0, 7.25, d) - smooth(7.5, 7.75, d), raise = outBack(ramp(7.5, 7.85, d)); V.figure(P, { ...at, t: d, expression: d < 6.75 ? "calm" : "power", pose: "move", lift: up, hand: [mix(250, 330, raise), mix(640, 462, raise)], yaw: -0.3 * look, roll: -0.08 * look, look: [-8 * look, 0], wind: 2.4 + 3 * Math.max(0, 1 - Math.abs(d - 6.9) * 3), glow: 1.6 }); }
+      if (i === 7) { shadow(P, at, 1.6, 0.14, 0.65); floorDial(P, at.x, at.y, 150, s * 2, 0.8); const d = twos(t), up = outBack(ramp(6.3, 6.75, d)), look = smooth(7.0, 7.25, d) - smooth(7.5, 7.75, d), raise = outBack(ramp(7.5, 7.85, d)); const gather = smooth(7.2, 7.42, d) * (d < 7.5 ? 1 : 0); acting(P, t, at, [[6.1, 0, 0.07, 0], [6.4, -0.04, -0.02, -0.02], [6.95, 0.03, 0.01, 0.02], [7.3, 0.11, 0.13, 0.045], [7.55, -0.12, -0.045, -0.045]], () => V.figure(P, { ...at, t: d, expression: d < 6.75 ? "calm" : "power", pose: "move", lift: up, hand: [mix(250, 300, raise) + 90 * gather, mix(640, 380, raise) + 90 * gather], yaw: -0.3 * look, roll: -0.08 * look - 0.07 * gather, pitch: 0.14 * gather - 0.08 * raise, look: [-8 * look, 0], wind: 2.4 + 3 * Math.max(0, 1 - Math.abs(d - 6.9) * 3), glow: 1.6 }), { snap: 3.5 }); }
     });
     for (let i = 0; i < 30; i++) {
       const x = 1280 * hash(i + 40) + 30 * s, y = 60 + 560 * hash(i + 41) + 26 * s * (hash(i) - 0.3);
@@ -222,8 +238,9 @@ const wide = (F, t) => {
 
 // the eye: the dial spins down and clicks; then nothing moves at all
 const click = (F, t) => {
-  const still = Math.min(t, CLICK), a = still - 8, u = smooth(8.0, CLICK, still), cx = (V.EYE_L[0] + V.EYE_R[0]) / 2 + 12;
-  const cam = { x: mix(cx, V.EYE_R[0] - 6, u), y: V.EYE_R[1] + 2, zoom: mix(3.3, 5.0, inCubic(a) * 0.6 + u * 0.4) + (t >= CLICK ? 0.8 * outCubic((t - CLICK) * 14) : 0), roll: mix(-0.06, 0.02, u) };
+  const still = Math.min(t, CLICK), a = still - 8, u = smooth(8.0, CLICK, still), tick = Math.floor(a * 8 + 1e-6) / 8;
+  const squint = t >= CLICK ? 0 : [0, 0.14, 0.28, 0.4][Math.max(0, Math.min(3, Math.floor((still - 8.5) * 8) + 1))];
+  const cam = { x: mix(V.EYE_R[0] + 42, V.EYE_R[0] + 30, u), y: V.EYE_R[1] - 9, zoom: mix(4.05, 5.0, inCubic(a) * 0.6 + u * 0.4) + (t >= CLICK ? 0.8 * outCubic((t - CLICK) * 14) : 0), roll: mix(-0.06, 0.02, u) };
   const k = frameOf(t, CLICK);
   if (k === 0 || k === 1) { // the click: the same eye, lids and all, on a card
     F.cels((P) => V.bust(P, { t, expression: "power", dial: 1, glow: 1.1 }), { x: V.EYE_R[0] - 30, y: V.EYE_R[1] - 14, zoom: k ? 4.7 : 4.3, roll: -0.04 });
@@ -232,7 +249,14 @@ const click = (F, t) => {
   }
   F.cels((P) => {
     all(P, "#3a0a14");
-    V.bust(P, { t: twos(still), expression: "power", dial: t >= CLICK ? 1 : 0.97 * outCubic(a / 1.1), glow: t >= CLICK ? 1.5 : 0.7, wind: 1.2, glint: t >= CLICK ? outCubic((t - CLICK) * 8) * (1 - 0.4 * ramp(9.2, 9.5, t)) : 0 });
+    P.with(act(t, { x: 640, foot: 1000, top: 100, snap: 4, keys: [[8, 0, 0, 0], [8.45, 0.012, 0.018, 0], [9.0, -0.012, -0.012, 0]] }), () => {
+      V.bust(P, { t: twos(still), expression: "power", blink: squint, dial: t >= CLICK ? 1 : 0.93 * outCubic(tick / 1.1) + (Math.floor(a * 8) % 2 ? 0.012 : 0), glow: t >= CLICK ? 1.5 : 0.5 + 0.5 * u, wind: 1.2, glint: t >= CLICK ? outCubic((t - CLICK) * 8) * (1 - 0.4 * ramp(9.2, 9.5, t)) : 0 });
+      // fur, at the distance it can be seen from
+      for (let i = 0; i < 34; i++) {
+        const x = V.EYE_R[0] - 120 + 150 * hash(i + 300), y = V.EYE_R[1] + 36 + 76 * hash(i + 301);
+        for (const k of [0, 5]) P.line([[x + k, y], [x + k - 2, y + 5], [x + k - 7, y + 9]], [0, 1.3, 0], "#b7a6bd", { a1: 0.55, wob: 0 });
+      }
+    });
   }, cam);
   if (t >= CLICK && t < 9.3) F.sky("SPEED", { t, a: "#fff0c8", aa: 0.7 * (1 - ramp(9.05, 9.3, t)), b: [640, 360, 0.6, 0], blend: "over" });
   return { bars: 0.13, bloom: 0.9 };
@@ -303,10 +327,11 @@ const move = (F, t) => {
       P.fill(poly([[land[0] - 22, hi + 60], [land[0] - 8, hi + 60], [land[0] - 30, lo], [land[0] - 66, lo]]), { col: "#fff0b8", wob: 0 });
       for (let i = -3; i <= 3; i++) if (i) P.line([[land[0] + i * 52, hi - 60 * hash(i)], [land[0] + i * 48, lo - 40 - 60 * hash(i + 9)]], [0, 12 + 8 * hash(i)], [2.6, 2.1, 1.1], { wob: 0 });
     }
-    const hx = x - 70 * off, hy = y - 80 * off;
-    V.sleeve(P, [hx - 640, hy + 560], [hx - 372, hy + 384], [hx - 108, hy + 212], {}, [290, 210, 128]);
+    const rot = after ? 0.26 * off : drop >= 0 ? 0.1 : -0.2 * smooth(9.75, 10.3, d) + 0.05 * smooth(9.5, 9.7, d);
+    const hx = x - 70 * off, hy = y - 80 * off, swing = [-108 * Math.cos(rot) - 212 * Math.sin(rot), 212 * Math.cos(rot) - 108 * Math.sin(rot)];
+    V.sleeve(P, [hx - 640, hy + 560], [hx - 372, hy + 384], [hx + swing[0], hy + swing[1]], {}, [290, 210, 128]);
     if (off > 0) piece(P, "king", land[0], land[1], 232 * k, { tone: "gold", ink: 5 });
-    P.with((X, Y) => [land[0] + (X - land[0]) * (sy > 1.2 ? 1.6 - 0.45 * sy : 1 + (1 - sy) * 0.6), base + (Y - base) * sy, 1], () => V.pinch(P, { x: hx, y: hy, k, held: off > 0 ? null : "king", tone: "gold" }));
+    P.with((X, Y) => [land[0] + (X - land[0]) * (sy > 1.2 ? 1.6 - 0.45 * sy : 1 + (1 - sy) * 0.6), base + (Y - base) * sy, 1], () => V.pinch(P, { x: hx, y: hy, k, rot, held: off > 0 ? null : "king", tone: "gold" }));
     V.glint(P, land[0] - 6, base - 222 * k, Math.max(0, 1 - Math.abs(t - 10.12) * 5), 130);
     dust(P, land[0], land[1] + 6, after - 0.11, 460);
   }, cam);
@@ -355,6 +380,10 @@ const fall = (F, t) => {
       const { x, y, h } = q, a = t - q.at, k = ramp(0, q.dur, a);
       const tilt = q.dir * (q.far * k * k - (a > q.dur ? 0.08 * Math.sin(Math.min(1, (a - q.dur) * 5) * Math.PI) : 0));
       cast(P, x, y, h * 0.25, h * (0.5 + 0.5 * k));
+      if (a > 0.06 && k < 1 && h > 60) { // the crown's path, while it is going over
+        const px = x + q.dir * 0.28 * h, rx = -q.dir * 0.28 * h, crown = (v) => { const c = Math.cos(v), s = Math.sin(v); return [px + rx * c + h * s, y + rx * s - h * c]; };
+        for (const [w, col, back] of [[h * 0.16, "#ffdca0", 0.75], [h * 0.05, "#fff6dc", 0.55]]) P.line([0, 0.34, 0.67, 1].map((u) => crown(tilt - q.dir * back * (1 - u))), [0, w * 0.4, w * 0.8, w], col, { a1: 0.65, wob: 0 });
+      }
       piece(P, q.kind, x, y, h, { tone: q.tone, tilt, strings: a < 0 ? -110 : null, t: t * 3 });
       snapped(P, x, y, h, a);
       if (h > 90) burst(P, a - q.dur * 0.6, x + q.dir * h * 0.75, y - h * 0.3, 9, h * 1.3, "#ffe0a0", q.i * 13);
@@ -367,7 +396,12 @@ const fall = (F, t) => {
     let n = 0, hit = 0; // blows so far, and how fresh the last one is
     for (let i = 0; i < N; i++) if (d >= fallAt(i) + 0.08) { n = i; hit = Math.exp(-(d - fallAt(i) - 0.08) * 9); }
     const nod = t >= LAST ? Math.sin(Math.PI * ramp(12.5, 12.75, d)) : 0, k = n / (N - 1);
-    V.figure(P, { x: 1095, y: 738 + (after ? 14 * Math.exp(-after * 7) * Math.cos(after * 30) : 0), h: 520, t: d, expression: d < HIT + 0.3 ? "calm" : "power", lift: mix(0.1, 1, up), gap: 98 - 22 * k, yaw: mix(-0.62, 0.08, k), pitch: -0.06 + 0.12 * k + 0.3 * nod, roll: -0.09 + 0.1 * k + (n % 2 ? 0.035 : -0.015) * hit, dy: 9 * hit, wind: 1.6 + 3.4 * hit, look: [mix(-10, -1, k), 0], blink: d >= 12.58 && d < 12.7 ? 1 : 0 });
+    // two strikes: wind up high and back, swing across the body, follow through low; the second bigger than the first
+    const BACK = { wrist: [1010, 372], elbow: [990, 560], rot: 0.95 }, THROUGH = { wrist: [610, 690], elbow: [820, 720], rot: -1.35 }, AFTER = { wrist: [650, 660], elbow: [840, 700], rot: -1.15 };
+    const pose = d < 11.33 ? BACK : d < 11.41 ? THROUGH : d < 11.9 ? AFTER : d < LAST - 0.04 ? { wrist: [1070, 330 - 40 * smooth(12.0, 12.3, d)], elbow: [1030, 540], rot: 1.05 } : d < 12.55 ? THROUGH : d < 12.64 ? AFTER : null;
+    const at = { x: 1052, y: 738, h: 520 };
+    acting(P, t, at, [[10.9, 0, 0, 0], [11.2, 0.09, 0.03, 0.03], [11.38, -0.13, 0.07, -0.04], [11.7, -0.02, 0.01, 0], [12.08, 0.12, -0.02, 0.04], [12.375, -0.17, 0.11, -0.05], [12.56, -0.03, 0.02, 0]], () => V.figure(P, { ...at, t: d, expression: d < HIT + 0.12 ? "calm" : "power", mouth: (d >= 11.33 && d < 11.55) || (d >= LAST - 0.04 && d < 12.55) ? "open" : null, lift: mix(0.1, 1, up), tool: pose, gesture: d >= 11.33 && d < 12.6 ? 1 : 0, gap: 98 - 22 * k, yaw: mix(-0.62, 0.08, k), pitch: -0.06 + 0.12 * k + 0.3 * nod, roll: -0.09 + 0.1 * k + (n % 2 ? 0.035 : -0.015) * hit, dy: 9 * hit, wind: 1.6 + 3.4 * hit, look: [mix(-10, -1, k), 0], blink: d >= 12.66 && d < 12.7 ? 1 : 0 }), { snap: 4.5 });
+    for (const T of [11.33, LAST - 0.04]) if (d >= T - 1e-6 && d < T + 0.08) { const [sx, sy] = V.figurePoint(690, 500, at); sweep(P, sx, sy, 150, 52, -0.35, 2.55); }
   }, cam);
   if (low) F.cels((P) => { // big ones go over between us and the line
     for (const [kind, x, y, h, at, dir, tone] of [["rook", 70, 800, 520, 11.56, 1, "ebony"], ["bishop", 1240, 830, 640, 11.72, -1, "ebony"]]) {
@@ -417,36 +451,85 @@ function wall(P, view, t, live) {
   });
 }
 const sunbars = (P, a1) => { for (const x of [-180, 260, 700, 1140]) P.fill(poly([[x, -100], [x + 190, -100], [x + 560, 820], [x + 370, 820]]), { col: [0.85, 0.36, 0.06], add: 0.8, a1, soft: 4 }); };
+// the strike: drawn back across the body, one brass crescent, and the arm out along the wall; the stamps run from where it lands
+const STRIKE = 155 / 12, PULL = 13.5, FLY = 14, CATCH = 14.25, FACE = 14.75;
+const sheetOf = (P, x, y, w, rot, side, gap) => { // the refused sheet, or one half of it (side -1, 1), torn down a jagged line
+  const h = w * 1.3, c = Math.cos(rot), s = Math.sin(rot);
+  P.with((X, Y) => [x + side * gap + (X - x) * c - (Y - y) * s, y + (X - x) * s + (Y - y) * c, 1], () => {
+    const tear = Array.from({ length: 11 }, (_, i) => [x + (i && i < 10 ? (i % 2 ? 1 : -1) * w * (0.03 + 0.03 * hash(i + 5)) : 0), y - h / 2 + (i / 10) * h, 1]);
+    const q = side ? [...tear, [x + side * w / 2, y + h / 2, 1], [x + side * w / 2, y - h / 2, 1]] : poly([[x - w / 2, y - h / 2], [x + w / 2, y - h / 2], [x + w / 2, y + h / 2], [x - w / 2, y + h / 2]]);
+    P.fill(q, { col: "#fbf0d8", col2: "#e7c393", grad: [x - w / 2, y - h / 2, x + w / 2, y + h / 2], ink: INK, inkW: 5, tex: 0.25, wob: 0 });
+    for (let i = 0; i < 9; i++) { const yy = y - h * 0.1 + i * h * 0.062; P.line([[x - w * 0.4, yy], [x + w * (0.05 + 0.33 * hash(i + 2)), yy]], [w * 0.012, w * 0.012], "#8a6a70", { clip: q, wob: 0 }); }
+    word(P, "50", x + w * 0.04, y - h * 0.43, w * 0.24, w * 0.035, "#d6182a", { clip: q });
+    const stamp = poly([[x - w * 0.49, y + h * 0.1], [x + w * 0.49, y - h * 0.02], [x + w * 0.49, y + h * 0.2], [x - w * 0.49, y + h * 0.32]]);
+    P.line([...stamp, stamp[0]], [w * 0.028, w * 0.028], "#8d0f1e", { clip: q, wob: 0 });
+    P.with((X, Y) => [X, Y - (X - x) * 0.166, 1], () => word(P, "REFUSED", x - w * 0.405, y + h * 0.15, w * 0.161, w * 0.03, "#8d0f1e", { clip: q }));
+    if (side) P.line(tear, [5, 5], "#fffaf0", { wob: 0 });
+  });
+};
 const verdicts = (F, t) => {
-  // the floor is in from the first frame, and the pull-back stops while EXACT still reads
-  const u = smooth(13.25, 14.55, t), zoom = 1.5 * (0.68 / 1.5) ** u;
+  const d = twos(t), u = smooth(PULL, 14.2, t), zoom = 1.5 * (0.68 / 1.5) ** u;
   const view = standing({ zoom, mx: C0 * PW + 46, my: mix(R0 * PH + 104, WH + 30 - 240 / 0.68, u), yaw: mix(0.0003, 0.00026, u) });
+  const tearing = t >= CATCH - 1e-6, rake = { x: 640, y: 360, zoom: 1.09, roll: mix(-0.085, 0, u) };
   F.sky("ROOM", { t, x: 640, y: 372, zoom: 1.04 });
   F.cels((P) => {
     floorUnder(P, view);
     wall(P, view, t, true);
-    sunbars(P, 0.22);
-    const d = twos(t), walk = ramp(13.6, 14.25, d);
-    if (walk > 0) {
-      const at = { x: mix(-200, 368, outCubic(walk)), y: 692 - (walk < 1 ? 14 * Math.abs(Math.sin(walk * 12.6)) : 0), h: 450 };
-      if (at.x > 80) { shadow(P, { ...at, y: 692 }, 1.3, -0.2, 0.6); P.fill(ring(at.x, 694, 140, 15), { col: "#14030c", a1: 0.8, soft: 5 }); }
-      // he stops, looks back along the wall, then down it; the cape arrives after him
-      const back = smooth(14.3, 14.45, d) - smooth(14.6, 14.75, d), swing = d > 14.25 ? Math.exp(-(d - 14.25) * 4) * Math.cos((d - 14.25) * 14) : 1;
-      V.figure(P, { ...at, t: d, expression: "power", lift: 0, gesture: 1, yaw: 0.36 - 0.6 * back + 0.14 * smooth(14.6, 14.75, d), pitch: 0.04 - 0.1 * back, roll: -0.03 + 0.08 * back, wind: 2.2 + 3.2 * swing, look: [5 - 12 * back, -2], glow: 1.5 });
+    all(P, "#2a0716", { a1: tearing ? 0.66 : 0.34 }); // the wall sits back, two values under him
+    sunbars(P, 0.14);
+  }, tearing ? { ...rake, zoom: 1.3 } : rake);
+  if (!tearing) F.cels((P) => {
+    const at = { x: mix(322, 290, u), y: mix(788, 704, u), h: mix(700, 480, u) };
+    const BACK = { wrist: [505, 625], elbow: [730, 745], rot: -0.6 }, OUT = { wrist: [1075, 640], elbow: [950, 640], rot: 1.05 }, HIGH = { wrist: [1062, 560], elbow: [970, 660], rot: 1.3 }, DOWN = { wrist: [930, 760], elbow: [950, 640], rot: 0.25 };
+    const tool = d < STRIKE ? BACK : d < 13.33 ? OUT : d < 13.75 ? HIGH : DOWN;
+    const up = smooth(14.0, 14.2, d), swung = d >= STRIKE && d < 13.75;
+    shadow(P, at, 1.3, -0.14, 0.6);
+    P.fill(ring(at.x, at.y + 4, at.h * 0.32, at.h * 0.035), { col: "#14030c", a1: 0.8, soft: 5 });
+    acting(P, t, at, [[12.7, -0.03, 0.02, 0], [12.75, -0.12, 0.09, -0.05], [13.0, 0.13, 0.03, 0.05], [13.4, 0.07, -0.015, 0.02], [13.8, -0.01, 0.015, 0], [14.05, -0.05, 0.02, -0.02]], () => V.figure(P, {
+      ...at, t: d, expression: "power", mouth: d >= STRIKE && d < 13.25 ? "open" : null, lift: 0, tool,
+      free: swung ? { wrist: [150, 620], elbow: [300, 640], hand: "open" } : null,
+      yaw: swung ? 0.34 : mix(0.02, 0.3, up), pitch: d < STRIKE ? 0.1 : -0.04, roll: d < STRIKE ? -0.1 : swung ? 0.08 : -0.03 * up, look: [d < STRIKE ? 8 : 5, d < STRIKE ? 1 : -2], blink: d < STRIKE ? 0.3 : 0, glow: 1.5, wind: d < STRIKE ? 1.2 : 1.8 + 3.6 * Math.exp(-(d - STRIKE) * 2.6),
+    }), { snap: 4.5, wind: 1.6 });
+    if (d >= STRIKE - 1e-6 && d < STRIKE + 0.08) {
+      const [wx, wy] = V.figurePoint(...OUT.wrist, at), U = [0, 0.2, 0.4, 0.6, 0.8, 1];
+      P.line(U.map((v) => [wx + 172 * Math.cos(mix(-2.85, -1.65, v)), wy + 172 * Math.sin(mix(-2.85, -1.65, v))]), [0, 3, 6, 10, 13, 1], "#fff0c0", { wob: 0 });
+    }
+    const hitAge = t - 13.0;
+    if (hitAge >= 0 && hitAge < 0.2) { V.glint(P, 650, 300, 1 - hitAge * 4, 190); }
+    burst(P, hitAge, 650, 300, 30, 900, "#fff0c0", 41);
+    // the air of the swing lifts the loose papers off the wall and past us
+    for (let i = 0; i < 26; i++) {
+      const a = t - 13.0 - 0.14 * hash(i + 200);
+      if (a <= 0 || a > 1.2) continue;
+      const g = -0.5 + 2.4 * hash(i + 201) - (i % 3 ? 0 : 2.4), v = 420 + 720 * hash(i + 202), out = 1 - Math.exp(-a * 2.6);
+      const lx = 650 + Math.cos(g) * v * out, ly = 300 + Math.sin(g) * v * out * 0.6 + 200 * a * a;
+      if (Math.hypot(lx - at.x - 30, ly - at.y + at.h * 0.72) > at.h * 0.3) leaf(P, lx, ly, 14 + 80 * a * (0.4 + hash(i + 203)), g + a * 5, a * 9 + i);
+    }
+    const f = ramp(FLY, CATCH, t); // one comes back off the wall, turning, straight at us
+    if (f > 0) sheetOf(P, mix(1000, 640, f), mix(150, 370, f) - 90 * Math.sin(Math.PI * f), mix(80, 500, inCubic(f) * 0.5 + f * 0.5), mix(-1.5, -0.05, outCubic(f)), 0, 0);
+  });
+  F.cels((P) => { for (let i = 0; i < 9; i++) leaf(P, 440 + (880 * hash(i + 70) + 90 * t) % 880, (800 * hash(i + 71) + 140 * t * (0.5 + hash(i))) % 820 - 50, 12 + 26 * hash(i + 72), i + t * 2, t * 4 + i); });
+  if (tearing && t < FACE - 1e-6) F.cels((P) => { // caught in both hands, above the verdict, and torn down the middle
+    const rip = t < SLAMMED ? 0 : [0.16, 0.62, 1][Math.max(0, Math.min(2, frameOf(t, SLAMMED)))];
+    const w = 500, gap = 265 * rip, tilt = 0.2 * rip, y = 370 + 40 * rip;
+    for (const side of rip ? [-1, 1] : [0]) sheetOf(P, 640, y, w, -0.05 + side * tilt, side, gap);
+    for (const side of [-1, 1]) {
+      const sx = 640 + side * (gap + w * 0.46), sy = y - 140 + side * 14;
+      V.sleeve(P, [640 + side * 800, 900], [sx + side * 240, sy + 320], [sx + side * 70, sy + 96], {}, [250, 200, 130]);
+      V.mitt(P, sx, sy, 2.1, -side);
+    }
+    if (!rip) P.line([[640, y - 325], [655, y - 240], [632, y - 190]], [9, 6, 0], INK, { wob: 0 });
+    const a = t - SLAMMED;
+    burst(P, a, 640, y - 180, 34, 760, "#fff0c0", 91);
+    for (let i = 0; a > 0 && i < 22; i++) { // shreds off the tear, falling along it
+      const x = 640 + (hash(i + 410) - 0.5) * (40 + 500 * a), yy = y - 300 + 600 * hash(i + 412) + 900 * a * a, r = 9 + 20 * hash(i + 413);
+      P.fill(poly([[x - r, yy], [x + r * 0.3, yy - r * 0.8], [x + r, yy + r * 0.5]]), { col: i % 4 ? "#fbefd4" : "#c8102e", ink: INK, inkW: 2, wob: 0 });
     }
   });
-  F.cels((P) => { for (let i = 0; i < 12; i++) leaf(P, 440 + (880 * hash(i + 70) + 90 * t) % 880, (800 * hash(i + 71) + 140 * t * (0.5 + hash(i))) % 820 - 50, 12 + 26 * hash(i + 72), i + t * 2, t * 4 + i); });
-  const a = t - SLAMMED;
-  if (a >= -1e-6) F.cels((P) => { // comes down large and bites
-    const g = 0.9 + 0.45 * (1 - outCubic(a * 8 + 0.2)), c = Math.cos(-0.13) * g, s = Math.sin(-0.13) * g;
-    P.with((x, y) => [905 + x * c - y * s, 270 + x * s + y * c, g], () => {
-      const box = (w, h) => poly([[-w, -h], [w, -h], [w, h], [-w, h]]);
-      P.fill(box(392, 124), { col: "#f6e6c4", ink: INK, inkW: 5, wob: 2 });
-      P.fill(box(372, 106), { col: "#8d0f1e", wob: 2 });
-      P.fill(box(350, 86), { col: "#1c060c", wob: 2 });
-      word(P, "REFUSED", -310, -52, 128, 21, "#fbefd2");
-    });
-    burst(P, a, 905, 270, 26, 700, "#fff0c0", 91);
+  else if (tearing) F.cels((P) => { // he looks out, the halves still falling past him
+    const at = { x: 640, y: 930, h: 880 }, a = t - FACE;
+    for (const side of [-1, 1]) sheetOf(P, 640, 430 + 500 * a, 440, side * (0.3 + a), side, 420 + 500 * a);
+    acting(P, t, at, [[FACE, 0, 0.05, 0], [14.85, 0, -0.02, 0]], () => V.figure(P, { ...at, t: d, expression: "power", gesture: 1, pitch: 0.08, roll: -0.05, wind: 3, glow: 1.8, glint: Math.max(0, 1 - Math.abs(t - 14.83) * 6) }), { snap: 5 });
   });
   return { bloom: 0.7, vig: 0.5, zoomBlur: frameOf(t, SLAMMED) === 1 ? 0.03 : 0 };
 };
@@ -465,49 +548,46 @@ const dismissed = (F, t) => {
   F.cels((P) => {
     const at = { x: 520, y: 668, h: 640 };
     shadow(P, at, 1.3, -0.16, 0.6);
-    const half = d < 15.5; // one in-between drawing on the way round
-    const look = { expression: "power", t: d, yaw: mix(0.66, 0.52, s), pitch: 0.04, roll: 0.09, dx: 22, look: [7, 0], blink: d > 15.8 && d < 15.9 ? 1 : 0 };
+    const half = turned && d < 15.5 - 1e-6, round = turned && !half, mid = d < 15.66; // head leads, then three-quarter, then front
+    const look = { expression: "power", t: d, yaw: mid ? 0.62 : mix(0.34, 0.2, s), pitch: 0.04, roll: 0.07, look: [7, 0], blink: d > 15.8 && d < 15.9 ? 1 : 0 };
+    const turn = round && mid ? 0.82 : 1;
     const lag = turned ? 3 * Math.exp(-(d - 15.4) * 5) : 0; // the cape and tails arrive after the head
-    V.figure(P, { ...at, back: true, t: d, wind: 1.6 + lag, u: half ? 0.5 : 1, headTurned: turned ? look : null });
-    if (turned && !half) { const e = V.eyePoint(look, 1), [gx, gy] = V.figurePoint(e[0] - 30, e[1] - 24, at); V.glint(P, gx, gy, Math.max(0, 1 - Math.abs(t - 15.95) * 6), 70); }
+    acting(P, t, at, [[14.95, -0.025, 0.035, -0.01], [15.1, 0.02, 0, 0.012], [15.42, -0.055, 0.035, -0.025], [15.75, 0.015, 0.01, 0.005]], () => P.with((X, Y) => [at.x + (X - at.x) * turn, Y, 1], () => V.figure(P, { ...at, ...(round ? { ...look, lift: 0 } : { back: true, u: half ? 0.5 : 1, headTurned: half ? look : null }), t: d, wind: 1.6 + lag })), { breath: 2, snap: 3 });
+    if (round) { const e = V.eyePoint(look, 1), [gx, gy] = V.figurePoint(e[0] - 30, e[1] - 24, at); V.glint(P, gx, gy, Math.max(0, 1 - Math.abs(t - 15.95) * 6), 70); }
     for (let i = 0; i < 14; i++) leaf(P, (i % 2 ? 40 : 940) + 300 * hash(i + 90) + 26 * Math.sin(t * 2 + i), -80 + 500 * hash(i + 91) + (t - 14.95) * (130 + 190 * hash(i + 92)), 22 + 34 * hash(i + 93) ** 2, i + Math.sin(t + i), t * (2 + hash(i)) + i);
   }, cam);
   return { bars: 0.07 };
 };
 
 // daylight: the examiner's things peel off one at a time while he folds down into the pup
-const PEEL = [["calliper", 16.417, 420, 760, -520, 2.2], ["cape", 16.5, 640, -900, -240, -0.9], ["hair", 16.583, 200, 420, -720, 1.1], ["coat", 16.667, 760, -800, 130, -0.7]];
+const BREAK = 16.667; // coat, cape and hair burst into shards on one frame
 const back = (F, t) => {
   const a = t - 16.1, out = smooth(0.35, 1.05, a), x = mix(PUP[0], 640, out), y = mix(PUP[1] - 90, 360, out), zoom = mix(1.75, 1, out);
   F.sky("PLATE", { t, tex: F.plate(t), aa: 0, x, y, zoom });
-  const d = twos(t, 24), s = smooth(16.6, 16.86, d), done = frameOf(t, 16.875);
+  const d = twos(t, 24), s = smooth(16.6, 16.86, d), done = frameOf(t, BREAK);
   if (t < 17.04) F.cels((P) => {
     const at = { x: PUP[0], y: PUP[1] + 4, h: mix(290, 165, s) };
     floorDial(P, PUP[0], PUP[1], 210 * (1 - ramp(0.3, 0.9, a)), t, 1 - ramp(0.6, 0.9, a));
     // the light stays behind him, on the rim only
     P.fill(ring(at.x, at.y - at.h * 0.46, at.h * 0.44, at.h * 0.6), { col: [1.9, 1.45, 0.7], a1: 0.55 * smooth(0.3, 0.5, a) * (1 - ramp(0.8, 0.95, a)), add: 0.5, soft: 26, wob: 0 });
     if (done < 0) {
-      const wear = {};
-      for (const [key, T, , dx, dy, turn] of PEEL) {
-        const u = ramp(T, T + (key === "coat" ? 0.01 : 0.25), d);
-        if (u < 1) wear[key] = d < T ? 1 : [dx * outCubic(u), dy * outCubic(u), turn * u, 1.1 * (1 - 0.45 * u)];
-      }
+      const u = ramp(16.417, 16.667, d), wear = { coat: 1, cape: 1, hair: 1, calliper: d < 16.417 ? 1 : [420 * outCubic(u), -520 * outCubic(u), 2.2 * u, 1.1 - 0.5 * u] };
       shadow(P, at, 1.1, 0.2, 0.3);
-      V.figure(P, { ...at, t: twos(t), wear, expression: t < 16.45 ? "calm" : "shut", lift: 1 - 0.75 * smooth(16.2, 16.42, d), pitch: 0.12 * smooth(16.3, 16.45, d), wind: 1.6 + 2 * s });
+      acting(P, t, at, [[16.1, 0, 0, 0], [16.25, -0.06, 0.02, -0.02], [16.45, 0.06, 0.07, 0.02], [16.65, -0.02, 0.04, 0]], () => V.figure(P, { ...at, t: twos(t), wear, expression: t < 16.45 ? "calm" : "shut", lift: 1 - 0.75 * smooth(16.2, 16.42, d), pitch: 0.12 * smooth(16.3, 16.45, d), wind: 1.6 + 2 * s }), { snap: 4 });
     } else sole(P, at, [0.78, 1.16, 0.95][done] ?? 1, () => V.pup(P, PUP[0] + 7, PUP[1] - 10, 0.93)); // the size the island's pup is drawn at
-    const torn = t - 16.667;
-    if (torn >= 0 && torn < 0.3) for (let i = 0; i < 22; i++) {
-      const g = (i / 22) * 6.2832 + hash(i), r = 70 + outCubic(torn * 3) * (90 + 190 * hash(i + 2)), w = (22 - 60 * torn) * (0.5 + hash(i + 3));
-      const x = at.x + r * Math.cos(g), y = at.y - at.h * 0.3 + r * 0.7 * Math.sin(g);
-      if (w > 2) P.fill([[x - w, y, 1], [x + w * 0.2, y - w * 0.8, 1], [x + w, y + w * 0.5, 1]], { col: i % 3 ? "#6d1522" : "#f1e4c6", ink: INK, inkW: 2, wob: 0 });
+    const torn = t - BREAK;
+    if (torn >= 0 && torn < 0.3) for (let i = 0; i < 40; i++) {
+      const g = (i / 40) * 6.2832 + hash(i), r = 110 + outCubic(torn * 3) * (60 + 210 * hash(i + 2)), w = (26 - 60 * torn) * (0.5 + hash(i + 3));
+      const x = at.x + r * Math.cos(g), y = PUP[1] - 90 + r * 0.7 * Math.sin(g);
+      if (w > 2) P.fill([[x - w, y, 1], [x + w * 0.2, y - w * 0.8, 1], [x + w, y + w * 0.5, 1]], { col: ["#6d1522", "#f1e4c6", "#140f18"][i % 3], ink: INK, inkW: 2, wob: 0 });
     }
-    for (const [, T, cy] of PEEL) burst(P, t - T, at.x, at.y + ((cy - V.FEET) * at.h) / (V.FEET - V.TOP), 9, 200, "#fff0c0", T * 31);
+    burst(P, t - 16.417, at.x + 40, at.y - at.h * 0.7, 9, 200, "#fff0c0", 31);
     for (let i = 0; i < 26; i++) { const h = hash(i + 5), an = hash(i + 6) * 6.283, v = 150 + outCubic(a * 0.9) * (90 + 460 * h); leaf(P, PUP[0] + v * Math.cos(an), PUP[1] - 120 + v * 0.55 * Math.sin(an) + 260 * a * a, (10 + 24 * h) * (1 - ramp(0.45, 1.0, a)), an + a * 4, a * 9 + i, { a1: smooth(0.22, 0.42, a) * (1 - ramp(0.6, 1.0, a)) }); }
   }, { x, y, zoom });
   // one poof covers the change from the drawn pup to the island's own
   else F.cels((P) => { burst(P, t - 17.04, PUP[0], PUP[1] - 40, 16, 150, "#fff0c0", 77); V.glint(P, PUP[0] + 30, PUP[1] - 80, 1 - (t - 17.04) * 8, 60); }, { x, y, zoom });
-  const k = 1 - out, f = frameOf(t, 16.1);
-  return { flash: f === 0 ? 0.9 : f === 1 ? 0.45 : 0, flashC: [1, 0.9, 0.72], bloom: 0.9 * k, vig: 0.4 * k, grain: 0.035 * k, fringe: 0.012 * k, sat: 1 + 0.05 * k, knee: mix(1.05, 0.72, k) };
+  const k = 1 - out, f = frameOf(t, 16.1), g = frameOf(t, BREAK);
+  return { flash: f === 0 || g === 0 ? 0.9 : f === 1 || g === 1 ? 0.45 : 0, flashC: [1, 0.9, 0.72], bloom: 0.9 * k, vig: 0.4 * k, grain: 0.035 * k, fringe: 0.012 * k, sat: 1 + 0.05 * k, knee: mix(1.05, 0.72, k) };
 };
 
 const SHOTS = [[0, island], [1.55, change], [3.1, stature], [4.7, measure], [6.1, wide], [8.0, click], [9.5, move], [10.9, fall], [12.7, verdicts], [14.95, dismissed], [16.1, back]];
@@ -538,19 +618,24 @@ const CARDS = [
       P.fill([[x - 19 * d, y - 8, 1], [x + 17 * d, y + 1, 1], [x + 2 * d, y + 7]], { col: "#fff3cf", wob: 0 }); }
   }],
   [SLAM, 640, 560, (P) => {
-    V.sleeve(P, [-200, 120], [40, 200], [229, 339], {}, [230, 180, 110]);
-    V.pinch(P, { x: 360, y: 230, k: 1.5, held: null });
+    V.sleeve(P, [62, 868], [322, 698], [577, 531], {}, [230, 180, 110]);
     piece(P, "king", 760, 590, 520, { tone: "gold", strings: null });
     P.fill(poly([[-300, 592], [1600, 592], [1600, 650], [-300, 650]]), { col: "#000000", wob: 0 });
-  }, (P, field) => { // slivers part the fingers, and the floor cracks under the king
-    V.pinch(P, { x: 360, y: 230, k: 1.5, sliver: field });
+  }, (P, field) => { // the white glove still closed on him, and the floor cracks under the king
+    const from = P.queue.length;
+    V.pinch(P, { x: 682, y: 326, k: 1.5, held: null, rim: null });
+    P.queue.splice(from, Infinity, ...P.queue.slice(from).map((q) => ({ ...q, col: q.line ? "#0c0207" : "#fbefd2", col2: undefined, ink: "#0c0207", inkW: q.line ? q.inkW : 6, shade: undefined, tex: 0, a1: 1 })));
     for (const [dx, dy] of [[-240, 44], [-110, 64], [70, 58], [220, 40]]) P.line([[760, 590], [760 + dx * 0.35 + 14, 590 + dy * 0.45], [760 + dx * 0.6 - 10, 590 + dy * 0.55], [760 + dx, 590 + dy]].map(([u, v]) => [u, v, 1]), [13, 8, 4, 0], field, { wob: 0 });
   }],
   [LAST, 760, 560, (P) => {
-    piece(P, "king", 300, 578, 660, { tilt: 1.74, strings: null });
+    piece(P, "king", 300, 578, 660, { tone: "gold", tilt: 1.64, strings: null });
     P.fill(poly([[-300, 592], [1600, 592], [1600, 650], [-300, 650]]), { col: "#000000", wob: 0 });
-    for (const [x, y, dx, dy, w] of [[480, 570, -190, -150, 38], [560, 585, -40, -90, 24], [1010, 580, 90, -190, 34], [1120, 588, 210, -100, 30]]) P.fill(poly([[x - w, y + 6], [x + dx, y + dy], [x + w, y + 10]]), { col: "#000000", wob: 0 });
-  }, (P, field) => { // the floor cracks where the king comes to rest
+    for (const [x, y, r] of [[470, 572, 34], [424, 584, 22], [516, 586, 24], [446, 536, 15], [1060, 566, 44], [1122, 578, 30], [1166, 590, 18], [1106, 516, 17], [1190, 548, 10], [392, 540, 9]]) {
+      P.fill(Array.from({ length: 11 }, (_, i) => { const g = (i / 11) * 6.2832, q = r * (i % 2 ? 0.7 : 1 + 0.35 * hash(i + x)); return [x + q * Math.cos(g), y + q * Math.sin(g)]; }), { col: "#000000", wob: 0 });
+    }
+  }, (P, field) => { // the turning's grooves, and the floor cracks where the king comes to rest
+    const c = Math.cos(1.64), n = Math.sin(1.64), at = (u, v) => { const dx = (u - 0.28) * 660, dy = -v * 660; return [300 + 0.28 * 660 + dx * c - dy * n, 578 + dx * n + dy * c]; };
+    for (const [v, w] of [[0.075, 0.27], [0.135, 0.17], [0.57, 0.14], [0.63, 0.13], [0.83, 0.13]]) P.line([at(-w, v), at(0, v + 0.014), at(w, v)], [3, 11, 3], field, { wob: 0 });
     for (const x of [490, 1040]) for (const [dx, dy] of [[-130, 46], [-30, 60], [110, 40]]) P.line([[x, 590], [x + dx * 0.35 + 14, 590 + dy * 0.45], [x + dx * 0.6 - 10, 590 + dy * 0.55], [x + dx, 590 + dy]].map(([a, b]) => [a, b, 1]), [12, 7, 4, 0], field, { wob: 0 });
   }],
 ];

@@ -49,14 +49,22 @@ function locks(P, list, base, o, { col = MANE.dark, col2 = MANE.mid, grad } = {}
 }
 
 // ---- the arm that makes the cut: in from the top-right corner, pauldron, beard and mane with it; H: the fist on the hilt
-export function cutArm(P, t, H, blade) {
+export function cutArm(P, t, H, blade, whole = false) {
   const S = [1190, 110], E = [mix(S[0], H[0], 0.46) + 30, mix(S[1], H[1], 0.46) + 130];
   locks(P, [[1090, -60, 900, 20, -30], [1120, 40, 930, 130, -36], [1170, 110, 1010, 270, -34], [1240, 190, 1130, 370, -28], [1330, 200, 1290, 400, -20]], [[1420, 180, 1], [1420, -100, 1], [1090, -60, 1]], { t, wind: 2 });
   const up = bone(S, E), upper = tube(up, [[-0.1, 110], [0.35, 120], [0.75, 96], [1.08, 72]]);
-  P.fill(upper, fur);
-  P.fill([up(0, -10), up(0.5, -36), up(1.1, -8), up(1.1, -130), up(0, -130)], { clip: upper, col: FUR.dark, a1: 0.7 });
-  P.fill(tube(up, [[0.55, 112], [0.82, 98]]), bronze(up(0.7, 60), up(0.7, -70)));
-  forearm(P, E, H, 156);
+  if (whole) { // one limb from shoulder to fist, with a single bracer on it
+    P.line([S, E, H], [236, 176, 116], INK, { wob: 0 });
+    P.line([S, E, H], [220, 160, 100], FUR.lit, { wob: 0 });
+    const f = bone(E, H);
+    P.fill(tube(f, [[0.3, 92], [0.55, 80], [0.8, 66]]), bronze(f(0.55, 40), f(0.55, -60)));
+    for (const u of [0.36, 0.72]) P.line([f(u, 88), f(u + 0.03, 0), f(u, -88)], [14, 16, 14], CRIMSON.base);
+  } else {
+    P.fill(upper, fur);
+    P.fill([up(0, -10), up(0.5, -36), up(1.1, -8), up(1.1, -130), up(0, -130)], { clip: upper, col: FUR.dark, a1: 0.7 });
+    P.fill(tube(up, [[0.55, 112], [0.82, 98]]), bronze(up(0.7, 60), up(0.7, -70)));
+    forearm(P, E, H, 156);
+  }
   pauldron(P, S[0], S[1], 150, -0.5);
   // two ringed braids of his beard swing down past the shoulder
   for (const [x, y, len, i] of [[1210, 170, 190, 0], [1265, 140, 150, 1]]) {
@@ -71,9 +79,9 @@ export function cutArm(P, t, H, blade) {
 
 // ---- over his shoulder, from behind and to one side. follow: after the cut the arm is swung through, the blade low across the
 // frame; age: seconds since, for mane and cape to settle
-export function shoulder(P, t, { follow = false, age = 0, turn = 0 } = {}) {
+export function shoulder(P, t, { follow = false, age = 0, turn = 0, arm = null, nod = 0 } = {}) {
   const settle = follow ? Math.exp(-age * 2.6) * Math.cos(age * 15) : 0, flut = 7 * Math.sin(t * 5);
-  const hx = 1088 - turn * 16 - (follow ? 26 : 0), hy = 392 + (follow ? 26 : 0) + turn * 4;
+  const hx = 1088 - turn * 16 - (follow ? 26 : 0), hy = 392 + (follow ? 26 : 0) + turn * 4 + nod;
   const at = (pts) => pts.map(([x, y, c]) => [x + hx, y + hy, c]);
   // cape: hangs from both shoulders, its hem flung by the swing
   const fl = settle * 110 + flut;
@@ -116,7 +124,7 @@ export function shoulder(P, t, { follow = false, age = 0, turn = 0 } = {}) {
   P.fill(q, { ...ink, col: "#d3a064", col2: "#ffe9ba", grad: [hx + 90, hy + 20, hx - 30, hy - 120], hard: 0.85, shade: "#7c4326", shadeW: 22, rim: RIM, rimW: 7, inkW: 6 });
   for (let i = 2; i < 20; i += 2) P.line([side(1.1)[i], side(0)[i + 1], side(-1.1)[i]], [0, 6 * (1 - i / 22) + 2, 0], "#7c4326", { clip: q });
   // the sword arm, joined: pauldron, upper arm, elbow, bracered forearm, fist on the hilt
-  const S = [936, 590], E = follow ? [786, 640] : [806, 654], H = follow ? [632 + settle * 30, 566 - settle * 20] : [756 - turn * 14, 490 - turn * 10], blade = follow ? -1.68 + settle * 0.1 : -0.78 - turn * 0.12;
+  const S = [936, 590], { E, H, blade } = arm ?? { E: [806, 654], H: [756 - turn * 14, 490 - turn * 10], blade: -0.78 - turn * 0.12 };
   const up = bone(S, E), upper = tube(up, [[-0.1, 68], [0.4, 72], [0.8, 54], [1.08, 46]]);
   P.fill(upper, fur);
   P.fill([up(0, 10), up(0.5, 30), up(1.1, 8), up(1.1, 90), up(0, 90)], { clip: upper, col: FUR.dark, a1: 0.7 });

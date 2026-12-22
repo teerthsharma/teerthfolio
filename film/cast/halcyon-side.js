@@ -1,5 +1,4 @@
 // HALCYON walking, in true profile, facing screen left: the seal's dome and round muzzle, the shaved side, the knot trailing behind.
-import { mix } from "../painter.js";
 import { hairBack } from "./halcyon-head.js";
 import { FUR, GI, HAIR, INK, ROPE, oval, pen, tube } from "./halcyon-rig.js";
 import { hand, leg, rope } from "./halcyon.js";
@@ -34,25 +33,32 @@ function profile(P, t) {
   for (const x of [646, 664, 682]) P.line([[x - 3, 50], [x + 3, 68], [x - 1, 86]], [6, 7, 6], HAIR.lit, { clip: band });
 }
 
-// x, y: the ground under the feet; k: scale; phase 0..1 is two steps; tint: an after-image
+// x, y: the ground under the feet; k: scale; phase 0..1 is two steps, drawn as eight: contact, down, passing, up for each
+// foot. tint: an after-image
+const BOB = [0, 30, -8, -32];
 export function side(P, { x = 640, y = 1130, k = 1, t = 0, phase = 0, tint } = {}) {
-  const Q = pen(P, { k, tint }), c = Math.cos(phase * 6.2832), bob = -30 * Math.abs(Math.sin(phase * 6.2832));
+  const n = Math.round((((phase % 1) + 1) % 1) * 8) % 8, ph = n / 8;
+  // the body drops and lifts with the step; the head and the sash follow one drawing late
+  const Q = pen(P, { k, tint }), far = pen(P, { k, tint: tint ?? "#3d1c5c" }), c = Math.cos(ph * 6.2832), bob = BOB[n % 4], late = BOB[(n + 3) % 4];
   Q.with((px, py) => [x + (px - 640) * k, y + (py - 1130) * k, k], () => {
     const skin = { col: FUR.base, ink: INK, inkW: 4.2, shade: FUR.shade, shadeW: 30, rim: RIM, rimW: 9 };
     // an arm swings from the shoulder, u -1 back .. 1 forward (screen left)
-    const arm = (u, far) => {
-      const sh = [662, 520 + bob], el = [662 - 74 * u, 630 + bob], wr = [640 - 168 * u, 716 + bob - 30 * Math.abs(u)];
-      Q.fill(tube([[sh[0] + 6, sh[1] - 6], sh, el, wr], [86, 100, 68, 50]), far ? { ...skin, col: "#cdbdd0" } : skin);
-      hand(Q, { x: wr[0], y: wr[1], ang: 3.14 + 0.55 * u, grip: "open", mirror: true, rim: RIM, s: 0.92 });
+    const arm = (u, back) => {
+      const sh = [662, 520 + bob], el = [662 - 92 * u + 14, 640 + bob - 10 * Math.abs(u)], wr = [650 - 215 * u, 722 + late - 70 * Math.max(0, u)];
+      (back ? far : Q).fill(tube([[sh[0] + 6, sh[1] - 6], sh, el, wr], [86, 100, 72, 50]), skin);
+      if (!back) Q.line([[el[0] + 14, el[1] - 26], [el[0] + 30, el[1]], [el[0] + 16, el[1] + 22]], [0, 5, 0], INK);
+      hand(back ? far : Q, { x: wr[0], y: wr[1], ang: 3.14 + 0.6 * u, grip: "open", mirror: true, rim: RIM, s: 0.92 });
     };
-    const step = (at) => {
-      const u = ((at % 1) + 1) % 1, v = (u % 0.5) * 2, swing = u >= 0.5, lift = swing ? 140 * Math.sin(Math.PI * v) : 0;
-      const fx = 640 + (swing ? mix(170, -170, v * v * (3 - 2 * v)) : mix(-170, 170, v));
-      leg(Q, 696, 766 + bob, [(640 + fx) / 2 - 44 - lift * 0.5, 932 - lift * 0.6 + bob * 0.4], [fx, 1088 - lift], -1, RIM);
+    // stance: the foot stays flat and travels back under the hip; swing: it peels off behind, folds high, reaches out
+    const step = (at, pen_) => {
+      const m = Math.round((((at % 1) + 1) % 1) * 8) % 8, i = m % 4, swing = m >= 4;
+      const fx = 640 + (swing ? [200, 140, -40, -180][i] : [-220, -115, -5, 105][i]), lift = swing ? [54, 150, 118, 44][i] : 0;
+      const bend = swing ? [44, 100, 122, 46][i] : [8, 62, 34, 12][i];
+      leg(pen_, pen_ === far ? 722 : 696, 766 + bob, [(640 + fx) / 2 - bend, 932 - lift * 0.55 + bob * 0.5], [fx, 1088 - lift], -1, RIM);
     };
     arm(-c, true);
-    step(phase + 0.5);
-    step(phase);
+    step(ph + 0.5, far);
+    step(ph, Q);
     // the trunk: one seal pear, chest forward, running up into the head
     Q.with((px, py) => [px, py + bob], () => {
       Q.fill([[532, 340], [690, 330], [752, 400], [756, 500], [700, 560], [560, 540], [528, 440]], skin);
@@ -61,14 +67,14 @@ export function side(P, { x = 640, y = 1130, k = 1, t = 0, phase = 0, tint } = {
       Q.line([[570, 452], [626, 540], [650, 640], [690, 752]], [7, 16, 14, 8], GI.deep, { clip: vest });
       Q.line([[578, 450], [636, 538], [662, 640], [702, 750]], [2, 5, 4, 2], GI.edge, { clip: vest });
       Q.fill([[552, 746], [734, 742], [752, 820], [660, 850], [560, 824]], { col: GI.base, ink: INK, inkW: 3.4, shade: GI.dark, shadeW: 36, tex: 0.28 });
-      const sway = 16 * Math.sin(t * 2.8);
+      const sway = 16 * Math.sin(t * 2.8) + late * 1.8;
       rope(Q, [[548, 748], [610, 772], [690, 764], [742, 736]], 24);
       rope(Q, [[550, 770], [612, 794], [692, 786], [744, 758]], 22);
       rope(Q, [[700, 772], [738 + sway * 0.4, 836], [792 + sway, 892]], 18, true);
       rope(Q, [[696, 778], [704 + sway * 0.4, 858], [736 + sway, 940]], 18, true);
       Q.fill(oval(698, 772, 24, 20, 8), { col: ROPE.base, ink: INK, inkW: 3 });
     });
-    Q.with((px, py) => [px - 4, py + 34 + bob], () => profile(Q, t));
+    Q.with((px, py) => [px - 4, py + 34 + late], () => profile(Q, t));
     arm(c, false);
     // the near armhole, flat over the joint
     Q.fill(oval(668, 512 + bob, 46, 26, 12, 0.5), { col: GI.base, tex: 0.28 });

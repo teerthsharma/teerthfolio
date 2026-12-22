@@ -63,6 +63,8 @@ export function quay(P, { t = 0, lean = 0, near = true } = {}) {
   // spray thrown up where the swell hits the quay
   for (let i = 0; i < 9; i++) { const x = 40 + 150 * i + 50 * hash(i + 5), u = (t * 0.9 + hash(i + 9)) % 1; for (let j = -2; j <= 2; j++) P.line([[x + j * 7, 590 - 14 * u], [x + j * (10 + 26 * u), 590 - (52 - 7 * j * j) * Math.sin(Math.PI * u)]], [5, 0], "#e6e0d0", { a1: 0.8 * (1 - u), wob: 0 }); }
   ship(P, 420, 520, 0.9);
+  // rain haze between the far water and the near steel
+  P.fill(box(-300, 410, 1580, 540), { col: "#8a8290", a1: 0.2, soft: 80, wob: 0 });
   for (const [x, h, b] of [[120, 250, 1], [560, 210, -1], [860, 270, 1], [1180, 230, -1]]) crane(P, { x, y: 520, h, lean: sway * 0.8, col: "#0e1119", rim: "#6d7488", boom: b });
   stacks(P, { y: 556, x1: 250, seed: 5, haze: 0.5, w: 96, h: 30 });
   stacks(P, { y: 556, x0: 920, seed: 17, haze: 0.5, w: 96, h: 30 });
@@ -72,6 +74,8 @@ export function quay(P, { t = 0, lean = 0, near = true } = {}) {
   crane(P, { x: 250, y: 600, h: 500, lean: sway, boom: 1, col: "#090b11", rim: "#b9b1a0" });
   crane(P, { x: 1060, y: 604, h: 440, lean: sway * 1.8, boom: -1, col: "#090b11", rim: "#b9b1a0" });
   mast(P, 70, 610, 470, t); mast(P, 1215, 620, 420, t);
+  // rain breaking on the near boxes and bollards
+  for (let i = 0; i < 26; i++) { const x = -60 + 1400 * hash(i + 71), y = 596 + 50 * hash(i + 73), u = (t * 3 + hash(i + 77)) % 1; for (const j of [-1, 0, 1]) P.line([[x + j * 4 * u, y], [x + j * (5 + 15 * u), y - (15 - 5 * j * j) * Math.sin(Math.PI * u)]], [3, 0], "#d9d2c4", { a1: 0.8 * (1 - u), wob: 0 }); }
   for (let i = 0; i < 7; i++) { const x = 60 + 195 * i; P.fill([[x - 16, 640, 1], [x - 12, 616], [x - 22, 606], [x, 596], [x + 22, 606], [x + 12, 616], [x + 16, 640, 1]], { col: "#0b0c12", ink: INK, inkW: 2.4, rim: "#ff8a1f", rimW: 4, rimDir: [-0.5, -0.86] }); }
 }
 

@@ -40,7 +40,7 @@ export function shell(P, x, base, r, t = 0) {
 // shelled: the right pan's weight is still wrapped. broke: seconds since the wrapping burst. neg: painted black, to print white.
 // lift: [left, right] px a pan is thrown up off its cords, which go slack.
 export function balance(P, o = {}) {
-  const { x = 640, y = 200, s = 1, tilt = 0, glow = 0, crack = 0, t = 0, z = 0, shelled = false, broke = -1, neg = false, lift = [0, 0], ink = Math.max(1.2, 2.8 * Math.min(1.4, s)) } = o;
+  const { x = 640, y = 200, s = 1, tilt = 0, glow = 0, crack = 0, t = 0, z = 0, shelled = false, empty = false, broke = -1, neg = false, lift = [0, 0], ink = Math.max(1.2, 2.8 * Math.min(1.4, s)) } = o;
   const M = (u, v, c) => [x + u * s, y + v * s, c], c = Math.cos(tilt), n = Math.sin(tilt);
   const R = (u, v, k) => [x + (u * c - v * n) * s, y + (u * n + v * c) * s, k];
   const K = (col) => (neg ? "#0a0604" : col);
@@ -60,7 +60,7 @@ export function balance(P, o = {}) {
     const fall = side > 0 && broke >= 0 ? 58 * s * (1 - Math.min(1, broke / 0.14) ** 2) + 9 * s * Math.max(0, Math.sin((broke - 0.14) * 22)) * Math.exp(-(broke - 0.14) * 8) * (broke > 0.14) : 0;
     const wy = drop - 22 * s - fall;
     if (neg) { P.fill([[px - 22 * s, wy - 28 * s, 1], [px + 22 * s, wy - 28 * s, 1], [px + 24 * s, wy + 24 * s, 1], [px - 24 * s, wy + 24 * s, 1]], { z, col: "#0a0604" }); P.fill(ring(px, wy - 28 * s, 10 * s), { z, col: "#0a0604" }); }
-    else if (!wrapped) weight(P, px, wy, 24 * s, { z, ink: ink * 0.8 });
+    else if (!wrapped && !empty) weight(P, px, wy, 24 * s, { z, ink: ink * 0.8 });
     const bowl = [[px - 66 * s, drop, 1], [px - 20 * s, drop + 5 * s], [px + 20 * s, drop + 5 * s], [px + 66 * s, drop, 1], [px + 46 * s, drop + 23 * s], [px, drop + 34 * s], [px - 46 * s, drop + 23 * s]];
     P.fill(bowl, metal);
     if (wrapped) shell(P, px, drop + 2 * s, 30 * s, t);

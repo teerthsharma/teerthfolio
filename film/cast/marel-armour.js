@@ -7,7 +7,7 @@ const STEEL = { lit: "#a7a5b4", base: "#6b6778", dark: "#3b3648", deep: "#1c1826
 
 // o: at [x, y of the ground, standing height], kneel 0..1, face (-1 turned left, 1 right), rim, seed, apart 0..1 (thrown to pieces)
 export function armour(P, o = {}) {
-  const { at = [640, 700, 300], kneel = 0, face = 1, rim = "#ffcf6a", seed = 0, apart = 0 } = o;
+  const { at = [640, 700, 300], kneel = 0, face = 1, rim = "#ffcf6a", seed = 0, apart = 0, flail = null } = o;
   const [x, y, h] = at, k = h / 400, ink = Math.max(1, 3.6 * Math.min(1.2, k)), K = kneel;
   // local: ground at 0, crown near -400, facing +x
   P.with((u, v) => [x + u * face * k, y + v * k, k], () => {
@@ -22,8 +22,10 @@ export function armour(P, o = {}) {
       P.fill([[foot[0] - 22, foot[1] - 16], [foot[0] + 14, foot[1] - 20], [foot[0] + 40, foot[1] + 2, 1], [foot[0] - 24, foot[1] + 4, 1]], s);
     };
     // far leg goes down on the knee, near leg stays planted ahead
-    leg([-30, -200 + drop], [mix(-38, -52, K), mix(-104, -18, K)], [mix(-44, -140, K), -8], 50);
-    leg([24, -200 + drop], [mix(34, 92, K), mix(-104, -112, K)], [mix(44, 86, K), -8], 56);
+    // flail: thrown, so [left hand, left foot, right hand, right foot] go where the blow sends them
+    const [lh, lf, rh, rf] = flail ?? [];
+    leg([-30, -200 + drop], flail ? [(lf[0] - 30) / 2 - 26, (lf[1] - 200) / 2] : [mix(-38, -52, K), mix(-104, -18, K)], lf ?? [mix(-44, -140, K), -8], 50);
+    leg([24, -200 + drop], flail ? [(rf[0] + 24) / 2 + 26, (rf[1] - 200) / 2] : [mix(34, 92, K), mix(-104, -112, K)], rf ?? [mix(44, 86, K), -8], 56);
     const Y = (v) => v + drop, lean = 58 * K;
     const T = (u, v, c) => [u + lean * Math.max(0, (-v - 200) / 190), Y(v), c];
     const tasset = [T(-62, -214, 1), T(62, -214, 1), T(76, -150, 1), T(26, -166, 1), T(0, -138, 1), T(-26, -166, 1), T(-76, -150, 1)];
@@ -37,7 +39,9 @@ export function armour(P, o = {}) {
       // arm: hangs when standing; kneeling, the rear gauntlet is planted on the ground and the front one lies on the raised knee
       const loose = (u, v) => [u + side * 90 * apart, v - 70 * apart * (side + 1)];
       const hand = loose(side < 0 ? mix(-102, -148, K) : mix(102, 94, K), (side < 0 ? mix(-166, -22 - drop, K) : mix(-166, -234, K)) + drop);
-      const sh = loose(side * 60, Y(-312)), el = loose(side * mix(100, side < 0 ? 134 : 112, K), Y(mix(-248, side < 0 ? -226 : -232, K)));
+      const sh = loose(side * 60, Y(-312)), to = side < 0 ? lh : rh;
+      if (to) { hand[0] = to[0]; hand[1] = to[1]; }
+      const el = to ? [(sh[0] + to[0]) / 2 + side * 34, (sh[1] + to[1]) / 2 + 20] : loose(side * mix(100, side < 0 ? 134 : 112, K), Y(mix(-248, side < 0 ? -226 : -232, K)));
       for (const [a, b, wa, wb] of [[sh, el, 46, 38], [el, hand, 38, 34]]) {
         const L = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, nx = -(b[1] - a[1]) / L / 2, ny = (b[0] - a[0]) / L / 2;
         P.fill([[a[0] + nx * wa, a[1] + ny * wa, 1], [b[0] + nx * wb, b[1] + ny * wb, 1], [b[0] - nx * wb, b[1] - ny * wb, 1], [a[0] - nx * wa, a[1] - ny * wa, 1]], s);
@@ -79,9 +83,10 @@ const slab = (a, b, wa, wb) => {
   return [[a[0] + nx * wa, a[1] + ny * wa, 1], [b[0] + nx * wb, b[1] + ny * wb, 1], [b[0] - nx * wb, b[1] - ny * wb, 1], [a[0] - nx * wa, a[1] - ny * wa, 1]];
 };
 
-// the same suit from behind: what is seen of an army that kneels to someone else. lean: the head and shoulders towards him, -1..1
+// the same suit from behind: what is seen of an army that kneels to someone else. lean: the head and shoulders towards him, -1..1,
+// kind 0 plumed, 1 with a pike, 2 cloaked, 3 horned with a shield on its back
 export function armourBack(P, o = {}) {
-  const { at = [640, 700, 300], kneel = 0, lean = 0, rim = "#d9a0ff" } = o;
+  const { at = [640, 700, 300], kneel = 0, lean = 0, rim = "#d9a0ff", kind = 0 } = o;
   const [x, y, h] = at, k = h / 400, ink = Math.max(1, 3.6 * Math.min(1.2, k)), K = kneel, drop = 128 * K;
   P.with((u, v) => [x + (u + lean * 70 * K * Math.max(0, -v - 120) / 200) * k, y + v * k, k], () => {
     const s = plate(rim, k, ink), dark = { ...s, col: STEEL.dark, shade: STEEL.deep };
@@ -94,7 +99,8 @@ export function armourBack(P, o = {}) {
     for (const v of [-10, 2]) P.line([[-94, v + 8 * (1 - K)], [-60, v + 8 * (1 - K)]], [0, 4 * k, 0], INK);
     const Y = (v) => v + drop;
     // arms: the left fist planted on the floor, the right on the raised knee
-    for (const [side, ex, ey, hx, hy] of [[-1, mix(-104, -132, K), mix(-240, -110, K), mix(-106, -138, K), mix(-160, -6, K)], [1, mix(104, 122, K), mix(-240, -130, K), mix(106, 96, K), mix(-160, -96, K)]]) {
+    // a pikeman holds his fist out from his side, round the shaft
+    for (const [side, ex, ey, hx, hy] of [[-1, mix(-104, -132, K), mix(-240, -110, K), kind === 1 ? -150 : mix(-106, -138, K), mix(-160, -6, K)], [1, mix(104, 122, K), mix(-240, -130, K), mix(106, 96, K), mix(-160, -96, K)]]) {
       const sh = [side * 66, Y(-304)];
       P.fill(slab(sh, [ex, ey], 48, 40), s);
       P.fill(slab([ex, ey], [hx, hy], 40, 34), s);
@@ -110,13 +116,36 @@ export function armourBack(P, o = {}) {
       P.fill(pad, s);
       P.line([q(52, -302), q(88, -312), q(116, -292)], [0, 4 * k, 0], INK, { clip: pad });
     }
+    if (kind === 2) {
+      const cloak = [[-86, Y(-316)], [0, Y(-300)], [86, Y(-316)], [104 + 26 * K, Y(-190)], [126 + 46 * K, -40 - 8 * K, 1], [80, -74], [52, -30, 1], [14, -70], [-30, -26, 1], [-62, -72], [-124 - 46 * K, -36 - 8 * K, 1], [-104 - 26 * K, Y(-190)]];
+      P.fill(cloak, { ...s, col: "#4a2450", shade: "#27122e", shadeW: 46 * k });
+      for (const u of [-52, 4, 56]) P.line([[u * 0.6, Y(-286)], [u, Y(-190)], [u * 1.5, -76]], [0, 7 * k, 0], INK, { clip: cloak });
+    }
+    if (kind === 3) {
+      const shield = [[-58, Y(-312)], [0, Y(-326)], [58, Y(-312)], [50, Y(-232)], [0, Y(-168), 1], [-50, Y(-232)]];
+      P.fill(shield, { ...s, col: "#4a2450", shade: "#27122e" });
+      P.line([[0, Y(-314)], [0, Y(-186)]], [3 * k, 10 * k, 3 * k], INK);
+      P.line([[-46, Y(-270)], [46, Y(-270)]], [3 * k, 10 * k, 3 * k], INK);
+    }
+    if (kind === 1) { // the pike in its planted fist, tipped towards him as it goes down
+      const bx = -150, hy = mix(-160, -6, K), tip = [bx + 130 * K * (lean || 1), -640 + 120 * K];
+      P.line([[bx, -6], tip], [11 * k, 11 * k], INK); P.line([[bx, -6], tip], [5 * k, 5 * k], "#8a6a52");
+      P.fill([[tip[0] - 20, tip[1], 1], [tip[0], tip[1] - 70, 1], [tip[0] + 20, tip[1], 1], [tip[0], tip[1] + 16, 1]], s);
+      P.fill([[tip[0], tip[1] + 22, 1], [tip[0] + 84, tip[1] + 40], [tip[0] + 60, tip[1] + 62, 1], [tip[0] + 88, tip[1] + 92, 1], [tip[0], tip[1] + 82, 1]], { ...s, col: "#5a2b58", shade: "#33163a" });
+      // the fingers closed over the shaft
+      P.fill([[bx - 22, hy - 20], [bx + 20, hy - 22], [bx + 24, hy + 16], [bx - 20, hy + 20]], s);
+      for (const v of [-7, 6]) P.line([[bx - 14, hy + v], [bx + 18, hy + v - 2]], [2 * k, 4 * k, 2 * k], INK);
+    }
     // the helm, sunk between the pauldrons, its plume fallen down the back
     const hy = Y(mix(-382, -360, K)), dome = [[-42, hy + 34, 1], [-44, hy - 6], [-28, hy - 36], [0, hy - 46], [28, hy - 36], [44, hy - 6], [42, hy + 34, 1], [0, hy + 44]];
     P.fill(dome, s);
     P.line([[-40, hy + 18], [0, hy + 28], [40, hy + 18]], [2 * k, 5 * k, 2 * k], INK);
     const plume = [[-7, hy - 45], [8, hy - 45], [15, hy - 6], [19, hy + 34], [12, hy + 72, 1], [3, hy + 48], [-6, hy + 80, 1], [-11, hy + 40], [-20, hy + 56, 1], [-13, hy + 6]].map(([u, v, c]) => [u - lean * 26 * K * Math.max(0, v - hy) / 110, v, c]);
-    P.fill(plume, { ...s, col: "#5a2b58", shade: "#33163a" });
-    P.line([[0, hy - 38], [6, hy + 8], [8, hy + 60]], [2 * k, 5 * k, 0], "#8a4a84", { clip: plume });
+    if (kind === 3) for (const m of [-1, 1]) P.fill([[m * 30, hy - 26, 1], [m * 68, hy - 44], [m * 86, hy - 92, 1], [m * 90, hy - 30], [m * 42, hy - 2, 1]], { ...s, col: "#cbbfa6", shade: "#7a6c5c" });
+    else {
+      P.fill(plume, { ...s, col: "#5a2b58", shade: "#33163a" });
+      P.line([[0, hy - 38], [6, hy + 8], [8, hy + 60]], [2 * k, 5 * k, 0], "#8a4a84", { clip: plume });
+    }
   });
 }
 

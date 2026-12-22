@@ -81,43 +81,49 @@ export function heli(P, o = {}) {
   });
 }
 
-// one cargo container standing on (x, y). lamps: its score. ghost: a padding box of static that is not there at all
+// one cargo container standing on (x, y), heavy painted steel. lamps: its score, as ship lanterns. ghost: a bale of padding
 export function crate(P, x, y, w, h, o = {}) {
   const { lamps = 0, ghost = false, t = 0, erase = 0, lit = 1, seed = 0 } = o, l = x - w / 2, top = y - h, d = h * 0.24;
   if (ghost) {
-    const T = Math.floor(t * 8), nx = 8, ny = 3;
+    const T = Math.floor(t * 8), nx = Math.max(3, Math.round(w / 76)), ny = h > 90 ? 2 : 1, cw = w / nx, ch = h / ny;
     for (let i = 0; i < nx * ny; i++) {
       if (hash(i + seed) < erase * 1.1) continue;
-      const fly = erase * erase * (40 + 160 * hash(i + seed + 3)), X = l + (i % nx) * (w / nx) + (hash(i + T + seed) > 0.9 ? 9 : 0) + fly, Y = top + Math.floor(i / nx) * (h / ny) - fly * hash(i + 9) * 0.8;
-      P.fill(box(X + 1, Y + 1, w / nx - 2, h / ny - 2), { col: "#d27cff", a1: (0.22 + 0.2 * hash(i + T)) * (1 - erase), ink: "#d27cff", inkW: 1.2, inkA: 0.6 * (1 - erase), wob: 0 });
-      if (hash(i * 7 + T + seed) > 0.72) seg(P, [X, Y + (h / ny) * hash(i + T)], [X + (w / nx) * (0.4 + hash(i)), Y + (h / ny) * hash(i + T)], 2.6, "#f6eaff");
-    }
-    if (erase < 0.4) {
-      P.line([...box(l, top, w, h - 2), [l, top, 1]], [2.6, 2.6], "#f0d8ff", { a1: 0.9, wob: 0 });
-      seg(P, [l + 8, y - 8], [x + w / 2 - 8, top + 6], 2.6, "#f0d8ff");
+      const fly = erase * erase * (60 + 200 * hash(i + seed + 3)), X = l + (i % nx) * cw + (hash(i + T + seed) > 0.92 ? 7 : 0) + fly, Y = top + Math.floor(i / nx) * ch - fly * (0.3 + hash(i + 9)) * 0.8;
+      P.fill([[X + 2, Y + 4, 1], [X + cw / 2, Y - 6], [X + cw - 2, Y + 4, 1], [X + cw + 4, Y + ch / 2], [X + cw - 2, Y + ch - 3, 1], [X + cw / 2, Y + ch + 4], [X + 2, Y + ch - 3, 1], [X - 4, Y + ch / 2]], { col: i % 2 ? "#4a2286" : "#5a2a9e", col2: "#1b0a3e", grad: [X + cw, Y, X, Y + ch], hard: 0.55, jag: 5, ink: INK, inkW: 3, shade: "#12062c", shadeW: ch * 0.28, rim: "#c77dff", rimW: 6, rimDir: [0.4, -0.9], tex: 0.5, a1: 1 - erase * 0.6, wob: 1.6 });
+      P.line([[X + 12, Y + 12], [X + cw / 2, Y + 6], [X + cw - 12, Y + 12]], [0, 3.4, 0], "#d9a8ff", { a1: 0.6 * (1 - erase), wob: 0 });
+      seg(P, [X + cw * 0.3, Y + ch * 0.55], [X + cw * 0.7, Y + ch * 0.62], 3, "#12062c");
     }
     return;
   }
-  const paint = { ink: INK, inkW: 3.2, wob: 0.3, tex: 0.5 };
-  P.fill([[l, top, 1], [l + d, top - d * 0.55, 1], [l + w + d, top - d * 0.55, 1], [l + w, top, 1]], { ...paint, col: "#d68a62", rim: "#dff0ff", rimW: 3, rimDir: [-0.3, -0.95] });
-  P.fill([[l + w, top, 1], [l + w + d, top - d * 0.55, 1], [l + w + d, y - d * 0.55, 1], [l + w, y, 1]], { ...paint, col: "#4a1f2c" });
-  P.fill(box(l, top, w, h), { ...paint, col: "#a8503a", col2: "#6a2a30", grad: [l, top, l + w * 0.5, y], hard: 0.7, jag: 8, rim: RIM, rimW: 4, rimDir: [-0.8, -0.5] });
-  for (let i = 1; i < 14; i++) seg(P, [l + (i * w) / 14, top + 8], [l + (i * w) / 14, y - 8], 2.4, "#531f2a");
-  for (const Y of [top + 5, y - 5]) seg(P, [l + 4, Y], [l + w - 4, Y], 5, "#4a1f2c");
-  // the score, as a plate of lamps bolted to the door
-  const r = h * 0.14, pw = r * 2.9 * lamps + r;
-  P.fill(box(x - pw / 2, y - h / 2 - r * 1.7, pw, r * 3.4), { col: "#141838", ink: INK, inkW: 3, rim: "#8ea0e0", rimW: 2, wob: 0 });
+  const paint = { ink: INK, inkW: 4, wob: 0.3, tex: 0.6 };
+  P.fill([[l, top, 1], [l + d, top - d * 0.55, 1], [l + w + d, top - d * 0.55, 1], [l + w, top, 1]], { ...paint, col: "#d68a62", col2: "#8a4438", grad: [l, top - d * 0.55, l + w, top], rim: "#dff0ff", rimW: 4, rimDir: [-0.3, -0.95] });
+  P.fill([[l + w, top, 1], [l + w + d, top - d * 0.55, 1], [l + w + d, y - d * 0.55, 1], [l + w, y, 1]], { ...paint, col: "#4a1f2c", col2: "#2a0e1c", grad: [l + w, top, l + w, y] });
+  P.fill(box(l, top, w, h), { ...paint, col: "#b4563c", col2: "#5a2230", grad: [l, top, l + w * 0.5, y], hard: 0.65, jag: 10, shade: "#3c1424", shadeW: h * 0.2, rim: RIM, rimW: 6, rimDir: [-0.8, -0.5] });
+  // corrugation: each fold a shadow and the light beside it
+  for (let i = 1; i < 13; i++) { const X = l + (i * w) / 13; seg(P, [X, top + 13], [X, y - 13], 6, "#4c1a28"); seg(P, [X + 4.5, top + 13], [X + 4.5, y - 13], 2.2, "#d2785a"); }
+  // rails, corner castings, rust run off them
+  for (const Y of [top + 6, y - 6]) seg(P, [l + 4, Y], [l + w - 4, Y], 9, "#3a1626");
+  for (const [X, Y] of [[l, top], [l + w - 17, top], [l, y - 13], [l + w - 17, y - 13]]) { P.fill(box(X, Y, 17, 13), { col: "#2a2238", ink: INK, inkW: 2.4, rim: "#9fd8ff", rimW: 2, wob: 0 }); P.fill(circle(X + 8.5, Y + 6.5, 3.4), { col: INK, wob: 0 }); }
+  for (let i = 0; i < 5; i++) { const X = l + 18 + (w - 36) * hash(i + lamps * 7); P.line([[X, top + 10], [X + 2, top + 16 + h * 0.5 * hash(i + lamps)]], [6, 0], "#7a3018", { a1: 0.85 }); }
+  // the score: brass ship lanterns bolted to the door, one a point
+  const r = h * 0.15, step = r * 2.6;
   for (let i = 0; i < lamps; i++) {
-    const X = x + (i - (lamps - 1) / 2) * r * 2.9;
-    P.fill(circle(X, y - h / 2, r), { col: hdr(GLOW, 1.1 + 1.2 * lit), ink: INK, inkW: 2.4, wob: 0 });
-    P.fill(circle(X, y - h / 2, r * 2.4), { col: hdr(GLOW, 0.8), add: 1, soft: r * 2, a1: 0.3 * lit, wob: 0 });
+    const X = x + (i - (lamps - 1) / 2) * step, Y = y - h / 2;
+    P.fill(circle(X, Y, r * 1.18, r * 1.18, 14), { col: "#c9954a", col2: "#5a3818", grad: [X - r, Y - r, X + r, Y + r], ink: INK, inkW: 3, rim: "#ffe6a8", rimW: 3, rimDir: [-0.5, -0.85], wob: 0 });
+    P.fill(circle(X, Y, r * 0.8, r * 0.8, 12), { col: hdr(GLOW, 1.0 + 1.2 * lit), ink: INK, inkW: 2.4, wob: 0 });
+    seg(P, [X, Y - r * 0.8], [X, Y + r * 0.8], 2.6, "#4a2c14"); seg(P, [X - r * 0.8, Y], [X + r * 0.8, Y], 2.6, "#4a2c14");
+    P.fill(circle(X, Y, r * 2.6), { col: hdr(GLOW, 0.8), add: 1, soft: r * 2, a1: 0.28 * lit, wob: 0 });
   }
 }
 
-// the barge the column stands on
+// the deck the column stands on: a cargo barge, its hull in the sea
 export function barge(P, x, y, w) {
-  P.fill([[x - w / 2 - 46, y - 4, 1], [x + w / 2 + 52, y - 4, 1], [x + w / 2 + 12, y + 46, 1], [x - w / 2 - 8, y + 46, 1]], { col: "#2b3264", col2: "#0b0e24", grad: [x, y, x, y + 46], ink: INK, inkW: 3, rim: RIM, rimW: 4, rimDir: [-0.4, -0.9], tex: 0.4 });
-  for (let i = 0; i < 9; i++) P.fill(circle(x - w / 2 + (i * w) / 8, y + 14, 5), { col: "#0b0e24", ink: "#6a78c0", inkW: 1.6 });
+  const L = x - w / 2 - 70, R = x + w / 2 + 84;
+  P.fill([[L, y - 2, 1], [R, y - 2, 1], [R + 26, y - 22, 1], [R - 4, y + 56, 1], [R - 50, y + 100], [L + 40, y + 100], [L + 6, y + 48, 1]], { col: "#323a72", col2: "#0b0e24", grad: [x, y, x, y + 100], ink: INK, inkW: 4, rim: RIM, rimW: 5, rimDir: [-0.4, -0.9], tex: 0.5 });
+  P.fill(box(L + 2, y - 2, R - L + 10, 15), { col: "#8a6a58", col2: "#3c2a34", grad: [x, y - 2, x, y + 13], ink: INK, inkW: 3, rim: "#dff0ff", rimW: 3, rimDir: [0, -1], tex: 0.5 });
+  seg(P, [L + 14, y + 40], [R - 8, y + 40], 8, "#8a3a30");
+  for (let i = 0; i < 15; i++) { const X = L + 24 + (i * (R - L - 48)) / 14; P.fill(circle(X, y + 24, 4), { col: "#0b0e24", ink: "#6a78c0", inkW: 1.6 }); seg(P, [X, y + 46], [X - 4, y + 90], 2.4, "#161b44"); }
+  for (const X of [L + 26, L + 66, R - 62, R - 22]) { P.fill(box(X - 9, y - 22, 18, 22), { col: "#2a3060", ink: INK, inkW: 3, rim: RIM, rimW: 3, wob: 0 }); P.fill(box(X - 14, y - 28, 28, 9), { col: "#464e8a", ink: INK, inkW: 3, wob: 0 }); }
 }
 
 // opaque cel water thrown up as one lopsided sheet, tall on the side away from the middle of the frame, its torn top
@@ -157,39 +163,3 @@ export function splash(P, age, x, y, w, h, seed = 0, lean = 0) {
   foam(P, { x, y: y + 6, w: W * 1.2, t: age, n: 9, seed: seed + 3 });
 }
 
-// a wave curling over toward dir: deep body, lighter face, white lip, one ink line round the lot
-export function wave(P, x, y, w, h, dir = 1) {
-  if (h < 4) return;
-  const at = (pts) => pts.map(([a, b, c]) => [x + a * w * dir, y - b * h, c ?? 0]);
-  const q = at([[-1.3, -0.1, 1], [-0.86, 0.22], [-0.55, 0.68], [-0.14, 0.97], [0.3, 1], [0.66, 0.8], [0.76, 0.52, 1], [0.54, 0.64], [0.3, 0.66], [0.18, 0.46], [0.3, 0.2], [0.72, -0.1, 1], [0, -0.16]]);
-  P.fill(q, { col: "#1f3794", col2: "#0d1650", grad: [x, y - h, x, y], ink: INK, inkW: 5, wob: 1.4, tex: 0.3 });
-  P.fill(at([[-0.9, -0.05], [-0.5, 0.5], [-0.1, 0.82], [0.34, 0.86], [0.6, 0.7], [0.26, 0.72], [0.02, 0.5], [0.06, 0.2], [0.3, -0.05]]), { clip: q, col: "#4a74d8", wob: 1.4 });
-  P.fill(at([[-0.44, 0.7], [-0.1, 0.94], [0.32, 0.98], [0.68, 0.78], [0.76, 0.52, 1], [0.6, 0.7], [0.3, 0.84], [-0.05, 0.82]]), { clip: q, col: "#e8f3ff", wob: 2 });
-  for (const [a, b] of [[-0.62, 0.16], [-0.36, 0.34]]) P.line(at([[a, b - 0.1], [a + 0.24, b + 0.3], [a + 0.62, b + 0.44]]), [0, h * 0.035, 0], "#a9c2f4", { clip: q });
-  // drops torn off the lip, each drawn along its flight
-  for (let j = 0; j < 9; j++) { const r = Math.min(11, h * (0.012 + 0.018 * hash(j + w))), X = x + dir * w * (0.62 + 0.75 * hash(j + 3)), Y = y - h * (0.4 + 0.72 * hash(j + 7)); P.fill([[X - dir * r * 3, Y - r * 1.2, 1], [X, Y - r], [X + dir * r, Y], [X, Y + r]], { col: "#e8f3ff", col2: "#8fadee", grad: [X - r, Y - r, X + r, Y + r], ink: INK, inkW: 1.6, wob: 0 }); }
-}
-
-// a column of sea standing up under something, from the water at y0 to its cupped top at y1: torn edges on the run,
-// water falling off it, a collar thrown round its foot and another under the load
-export function spout(P, x, y0, y1, w, t, seed = 0) {
-  if (y0 - y1 < 6 || w < 8) return;
-  const h = y0 - y1, T = Math.floor(t * 12);
-  const side = (s) => Array.from({ length: 9 }, (_, i) => { const u = i / 8, wide = 0.15 + 0.34 * (1 - u) ** 2 + 0.18 * u ** 6, rag = (i % 2 ? 0.2 : -0.06) * (hash(i + T * 3 + seed + s) + 0.3) + 0.07 * Math.sin(t * 13 - i * 1.7 + seed + s * 2); return [x + s * w * (wide + rag) + w * 0.13 * Math.sin(u * 7 - t * 11 + seed) * Math.sin(u * 3.14), y0 - h * u, i % 2]; });
-  const q = [...side(-1), ...side(1).reverse()];
-  P.fill(q, { col: "#3152b0", col2: "#101a58", grad: [x - w * 0.3, y0 - h * 0.5, x + w * 0.3, y0 - h * 0.5], hard: 0.8, jag: 16, ink: INK, inkW: 2.4, wob: 3, tex: 0.4, a1: 0.94 });
-  for (let i = 0; i < 6; i++) { const u = -0.2 + 0.08 * i, f = (t * 2.6 + hash(i + seed)) % 1, at = (v) => [x + u * w + 5 * Math.sin(v * 9 - t * 16 + i), y0 - h * v]; P.line([at(f * 0.7), at(f * 0.7 + 0.16), at(f * 0.7 + 0.3)], [0, 6, 0], i % 2 ? "#6f92e0" : "#0a1244", { clip: q }); }
-  for (let i = 0; i < 16; i++) { const f = (t * 1.7 + hash(i + seed)) % 1, s = i % 2 ? 1 : -1, X = x + s * w * (0.34 + 0.55 * f * hash(i + 3)), Y = y1 + h * f * f + 6, r = 2 + 4.5 * hash(i + seed + 5); P.fill([[X, Y - r * 2.4, 1], [X + r, Y], [X, Y + r], [X - r, Y]], { col: "#d8e8ff", ink: INK, inkW: 1.4, a1: 1 - f * 0.7, wob: 0 }); }
-  for (const [Y, k, n] of [[y1 + 4, 0.62, 7], [y0, 1, 9]]) for (let i = 0; i < n; i++) {
-    const u = (i / (n - 1)) * 2 - 1, r = w * k * 0.16 * (0.5 + hash(i + T + seed)), X = x + u * w * k * 0.8, up = Y === y0 ? 1 : -0.6;
-    P.fill([[X - r, Y + 6, 1], [X + u * r, Y - up * r * 0.8], [X + u * r * 2.6, Y - up * r * 1.9, 1], [X + u * r * 1.4, Y - up * r * 0.2], [X + r, Y + 6, 1]], { col: "#dce8ff", col2: "#6f90dc", grad: [X, Y - r, X, Y + 6], ink: INK, inkW: 1.8, wob: 1.5 });
-  }
-  foam(P, { x, y: y0, w: w * 0.8, t, n: 6, seed: seed + 11 });
-}
-
-// a rank plate: a dark slab with its place cut in lamp light
-export function plate(P, x, y, n, k = 1, col = [1.8, 2.3, 2.6]) {
-  P.fill(box(x - 34 * k, y - 30 * k, 68 * k, 60 * k), { col: "#0c1030", ink: "#e8eeff", inkW: 3, wob: 0 });
-  const strokes = n === 1 ? [[[-11, -10], [3, -20], [3, 20]], [[-10, 20], [16, 20]]] : [[[-14, -10], [-8, -19], [7, -19], [14, -10], [10, 0], [-15, 20], [16, 20]]];
-  for (const q of strokes) P.line(q.map(([a, b]) => [x + a * k, y + b * k, 1]), Array(q.length).fill(8 * k), col, { wob: 0 });
-}

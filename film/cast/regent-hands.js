@@ -19,11 +19,22 @@ function arm(P, s, e, w, o) {
 }
 // a seal's flipper: one smooth closed shape out of the cuff, one tip, a few short grooves at the back edge
 const skin = { col: FUR.base, shade: FUR.dark, shadeW: 26, ink: INK, inkW: 5.5, inkV: 0.6, rim: RIM, rimW: 5, rimDir: [-0.8, -0.5] };
-// the tip raised, wrist at (0, 0): one tapered flipper, two shallow notches down its back edge
+// the tip raised, wrist at (0, 0): one digit up, two curled beside it, a thumb
 function pointing(P) {
-  const q = [[-40, 40], [-54, -16], [-56, -88], [-45, -164], [-32, -212], [-22, -222], [-12, -214], [2, -168], [14, -122], [26, -96, 1], [34, -90], [46, -58], [48, -40, 1], [54, -28], [54, 8], [38, 40]];
+  const q = [[-40, 40], [-52, -14], [-55, -70], [-50, -108], [-45, -164], [-34, -212], [-23, -224], [-11, -213], [-1, -166], [2, -116, 1], [12, -137], [27, -135], [34, -110, 1], [46, -119], [58, -106], [56, -82, 1], [68, -76], [72, -58], [60, -42, 1], [70, -38], [90, -22], [90, -2], [74, 8], [54, 2, 1], [50, 24], [38, 40]];
   P.fill(q, skin);
-  for (const s of [[[26, -96], [10, -76], [0, -52]], [[48, -40], [34, -24], [26, -6]]]) P.line(s, [5, 3, 0], INK, { clip: q });
+  for (const s of [[[2, -116], [-6, -92], [-18, -78]], [[34, -110], [22, -86], [6, -72]], [[56, -82], [40, -62], [22, -54]], [[60, -42], [42, -30], [30, -26]], [[54, 2], [34, -4], [22, -18]], [[-50, -104], [-34, -96], [-22, -98]]]) P.line(s, [5.5, 3.5, 0], INK, { clip: q });
+}
+// the drawing at the fastest point of a swing: the flipper stretched along the arc its tip has just passed through
+function smear(P, at, k0, k1, thin = false) {
+  const n = 9, outer = [], inner = [];
+  for (let i = 0; i <= n; i++) {
+    const u = i / n, f = at(mix(k0, k1, u));
+    outer.push(f(-23, -224)); inner.push(f(-14 - 6 * u, -224 + (1 - u * u * 0.2) * (30 + 110 * u) * (thin ? 0.4 : 1)));
+  }
+  const q = [...outer.map(([x, y], i) => [x, y, i === 0 || i === n ? 1 : 0]), ...inner.reverse().map(([x, y]) => [x, y])];
+  P.fill(q, { col: FUR.base, col2: FUR.dark, grad: [...outer[0], ...outer[n]], ink: INK, inkW: thin ? 0 : 3.5, a1: thin ? 0.5 : 1 });
+  for (const k of thin ? [] : [0.3, 0.65]) P.line(outer.map(([x, y], i) => [mix(x, inner[n - i][0], k), mix(y, inner[n - i][1], k)]), [0, 6, 1], "#fffaf0", { wob: 0 });
 }
 // a flipper laid over the arm of the throne, one rounded tip toward us
 function resting(P) {
@@ -40,11 +51,31 @@ function hanging(P) {
 const rig = (x, y, ang, k, m = 1) => { const c = Math.cos(ang) * k, s = Math.sin(ang) * k; return (px, py) => [x + c * px * m - s * py, y + s * px * m + c * py, k]; };
 const NAIL = [-23, -212];
 
-// the whole raised arm seen from behind, for the foreground: wrist at (x, y)
+// where the raised flipper is at k of its way: seated it leaves the arm of the throne, and it swings up through an arc
+const raise = (k, seated) => {
+  const u = Math.min(1, Math.max(0, k)), from = seated ? [272, 800] : [470, 700], e = seated ? [248, 660] : [300, 690];
+  return { w: [mix(from[0], 418, k) - 70 * Math.sin(Math.PI * u), mix(from[1], 482, k)], e: [mix(e[0], 262, k), mix(e[1], 652, k)], ang: -0.04 - (1 - k) * 1.5 };
+};
+// the sweep that draws the line: from across the chest, over the top, out to the left
+const sweep = (s) => {
+  const u = Math.min(1, Math.max(0, s));
+  return { w: [mix(600, 262, s), mix(545, 505, s) - 90 * Math.sin(Math.PI * u)], e: [mix(330, 236, s), mix(700, 618, s)], ang: mix(0.95, -0.95, s) };
+};
+
+// the whole raised arm seen from behind, for the foreground: wrist at (x, y). The elbow hangs low, so the arm reads bent
 export function raised(P, x, y, k, o = {}) {
   const s = o.shoulder ? [(o.shoulder[0] - x) / k, (o.shoulder[1] - y) / k] : [-150, 330];
-  P.with(rig(x, y, -0.05, k), () => {
-    arm(P, s, [s[0] * 0.35 + 6, s[1] * 0.56 + 20], [0, 0], o);
+  P.with(rig(x, y, 0, k), () => {
+    const e = [s[0] * 0.46, s[1] * 0.5 + 118], at = (a, b, u) => [mix(a[0], b[0], u), mix(a[1], b[1], u)];
+    const cloth = { col: "#5a2032", col2: "#2a0c18", grad: [...s, ...e], hard: 0.6, ink: INK, inkW: 7, rim: "#ff9a80", rimW: 9, rimDir: [-0.5, -0.85] };
+    P.fill(ribbon([s, at(s, e, 0.55), e], [122, 100, 90]), cloth);
+    P.fill(ribbon([e, at(e, [0, 0], 0.5), at(e, [0, 0], 0.97)], [96, 76, 66]), { ...cloth, grad: [...e, 0, 0] });
+    P.line([at(s, e, 0.82), e, at(e, [0, 0], 0.2)].map(([px, py]) => [px + 4, py - 12]), [0, 8, 0], INK);
+    const a = at(e, [0, 0], 0.76), b = at(e, [0, 0], 0.98);
+    P.fill(ribbon([a, b], [84, 90]), { col: GOLD.base, col2: GOLD.dark, grad: [a[0] - 24, a[1], a[0] + 30, a[1]], hard: 0.9, ink: INK, inkW: 5 });
+    P.line([at(a, b, 0.5)].flatMap(([px, py]) => { const l = Math.hypot(...e) || 1, nx = -e[1] / l, ny = e[0] / l; return [[px - nx * 42, py - ny * 42], [px, py], [px + nx * 42, py + ny * 42]]; }), [4, 9, 4], CORAL.base);
+  });
+  P.with(rig(x, y, o.ang ?? -0.05, k), () => {
     pointing(P);
     glint(P, -23, -226, 26 + 5 * Math.sin((o.t ?? 0) * 9));
   });
@@ -64,10 +95,13 @@ export function hands(P, o = {}) {
     P.with(rig(640 - m * 368, 806, 0, 1.3, m), () => resting(P));
   };
   if (pose === "finger") {
-    const k = o.lift ?? 1, w = [mix(470, 418, k), mix(700, 482, k)];
+    const k = o.lift ?? 1;
     if (o.seated) lay(-1);
-    arm(P, [392, 470], [mix(300, 262, k), mix(690, 652, k)], w, o);
-    const f = rig(w[0], w[1], -0.04, 1.22);
+    if (o.seated && k < 0.05) { lay(1); return; }
+    const { w, e, ang } = raise(k, o.seated), at = (v) => { const p = raise(v, o.seated); return rig(p.w[0], p.w[1], p.ang, 1.22); };
+    arm(P, [392, 470], e, w, o);
+    const f = rig(w[0], w[1], ang, 1.22);
+    if (o.smear !== undefined) smear(P, at, o.smear, k);
     P.with(f, () => pointing(P));
     if (k > 0.9) { const [x, y] = f(...NAIL); glint(P, x, y - 14, 30 + 5 * Math.sin(t * 9)); }
     return;
@@ -75,17 +109,19 @@ export function hands(P, o = {}) {
   if (pose === "draw") {
     const k = o.draw ?? 1, n = 2 + Math.round(k * (LINE.length - 3));
     if (o.seated) lay(-1);
-    arm(P, [392, 470], [236, 618], [262, 505], o);
+    const s = o.swing ?? 1, { w, e, ang } = sweep(s), at = (v) => { const p = sweep(v); return rig(p.w[0], p.w[1], p.ang, 1.2); };
+    arm(P, [392, 470], e, w, o);
     // a black sleeve fallen open behind the hand, so it does not melt into the white mane
-    P.with(rig(262, 505, -0.95, 1.2), () => {
-      const cuff = [[-78, 120], [-112, 20], [-128, -96, 1], [-78, -50], [-30, -30], [30, -28], [76, -48], [112, -92, 1], [106, 20], [80, 122]];
+    P.with(rig(w[0], w[1], ang, 1.2), () => {
+      const cuff = [[-66, 120], [-80, 44], [-72, -2], [-32, 10], [30, 10], [68, -4], [76, 44], [62, 122]];
       P.fill(cuff, { col: ROBE.base, col2: ROBE.dark, grad: [-60, -40, 40, 80], hard: 0.7, ink: INK, inkW: 7, rim: RIM, rimW: 11, rimDir: [-0.7, -0.7] });
-      P.line([[-124, -88], [-78, -46], [-30, -26], [30, -24], [76, -44], [108, -85]], [4, 14, 16, 16, 14, 4], CORAL.base, { clip: cuff });
-      P.line([[-112, -56], [-70, -22], [-28, -4], [28, -2], [72, -20], [102, -55]], [1, 6, 7, 7, 6, 1], GOLD.lit, { clip: cuff });
+      P.line([[-72, 2], [-32, 14], [30, 14], [68, 0]], [10, 16, 16, 10], CORAL.base, { clip: cuff });
+      P.line([[-78, 30], [-32, 40], [30, 40], [74, 28]], [2, 7, 7, 2], GOLD.lit, { clip: cuff });
     });
-    P.with(rig(262, 505, -0.95, 1.2), () => pointing(P));
+    if (o.smear !== undefined) smear(P, at, o.smear, Math.min(1, s), true);
+    P.with(rig(w[0], w[1], ang, 1.2), () => pointing(P));
     if (k > 0.02) beam(P, LINE.slice(0, n + 1), 7 * Math.min(1, k * 3));
-    glint(P, ...DRAW_TIP, 34 + 5 * Math.sin(t * 11));
+    glint(P, ...rig(w[0], w[1], ang, 1.2)(...NAIL), 34 + 5 * Math.sin(t * 11));
     return;
   }
   if (o.seated) { lay(1); lay(-1); }

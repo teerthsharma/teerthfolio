@@ -2,9 +2,9 @@
 // plain with an army to the horizon. 65 shields are compared one by one; one cut, and the answer was already standing.
 import { cutArm, shoulder } from "../cast/orsk-arm.js";
 import { banner, bank, burned, host, runner } from "../cast/orsk-host.js";
-import { FUR, POSES, bust, cloak, figure, hand, legs, sword, torso } from "../cast/orsk-body.js";
-import { BRONZE, CRIMSON, HORNS, INK, MANE, RIM, maneBack, big, bigCam, wide } from "../cast/orsk.js";
-import { burst, hash, inCubic, outBack, outCubic, ramp, shake, smooth, twos } from "../fx.js";
+import { FUR, POSES, bust, cloak, figure, hand, legs, sword, swordArm, torso } from "../cast/orsk-body.js";
+import { BIG, BRONZE, CRIMSON, CX, HORNS, INK, MANE, RIM, maneBack, big, bigCam, wide } from "../cast/orsk.js";
+import { act, burst, hash, inCubic, outBack, outCubic, ramp, shake, smooth, twos } from "../fx.js";
 import { curve, mix, mixc, rgb } from "../painter.js";
 
 export const dur = 17.5;
@@ -150,6 +150,24 @@ function pose(a, b, k) {
   return "film";
 }
 POSES.drawn = { l: [[388, 488], [280, 590], [350, 660]], r: [[900, 488], [650, 850], [430, 535]], blade: 1.45, k: 1 };
+POSES.salute = { l: [[388, 488], [262, 590], [350, 668]], r: [[898, 480], [1150, 400], [1230, 170]], blade: 0.32, k: 1.1 };
+POSES.lift = { l: [[388, 488], [268, 560], [330, 610]], r: [[900, 488], [1100, 520], [1030, 400]], blade: -0.15, k: 0.95 };
+POSES.heave = { l: [[388, 488], [250, 530], [300, 500]], r: [[900, 488], [1088, 404], [976, 272]], blade: 1.0, k: 0.96 };
+// a tapered crescent: the path of a blade about c, from angle a0 (the tail) to a1 (the edge)
+function crescent(P, c, r, a0, a1, w, a = 1) {
+  const u = Array.from({ length: 12 }, (_, i) => i / 11);
+  const at = (v, rr) => [c[0] + rr * Math.cos(mix(a0, a1, v)), c[1] + rr * Math.sin(mix(a0, a1, v))];
+  for (const [k, col] of [[1, "#c8140c"], [0.72, [2.3, 1.2, 0.35]], [0.42, [2.9, 2.75, 2.3]]]) P.fill([...u.map((v) => at(v, r)), [...at(1.04, r - w * k * 0.45), 1], ...[...u].reverse().map((v) => at(v, r - w * k * v ** 1.5))], { col, a1: a, wob: 0 });
+}
+// the near sword arm, drawing by drawing: [time, elbow x, y, fist x, y, blade]
+function armAt(keys, t) {
+  let i = 0;
+  while (i < keys.length - 2 && t >= keys[i + 1][0]) i++;
+  const [a, b] = [keys[i], keys[i + 1]], k = smooth(a[0], b[0], t), v = a.map((q, j) => mix(q, b[j], k));
+  return { E: [v[1], v[2]], H: [v[3], v[4]], blade: v[5] };
+}
+const WEIGH = [[6.9, 806, 654, 756, 490, -0.6], [7.2, 812, 650, 768, 470, -0.45], [7.55, 790, 640, 640, 510, -1.15], [8.2, 794, 648, 660, 570, -1.42], [8.55, 800, 654, 700, 588, -1.55], [9.0, 860, 650, 850, 520, -0.45]];
+const FOLLOW = [[10.08, 770, 590, 590, 462, -1.5], [10.17, 770, 590, 584, 470, -1.56], [10.25, 798, 634, 616, 526, -1.68], [10.42, 800, 636, 622, 534, -1.74], [10.75, 794, 636, 650, 506, -1.3], [11.2, 800, 636, 668, 478, -0.9]];
 
 // scraps of crimson and gold leaf on the wind
 function motes(P, t, n, seed, speed = 900, k = 1) {
@@ -164,11 +182,18 @@ function motes(P, t, n, seed, speed = 900, k = 1) {
 
 // the king from behind: his cloak, mane and horns against the light, mirrored
 function king(P, t, x, y, k) {
-  const m = (px, py) => [x - (px - 640) * k, y + (py - FEET) * k, k], o = { t, wind: 1.6, rim: "#ffdc92" };
+  // one value a drawing from 5.583: dip, dip, swing, swing, smear, overshoot, settle
+  const i = Math.floor((t - 5.583) * 12 + 0.01), up = i < 0 ? 0 : [-0.1, -0.18, 0.22, 0.48, 0.8, 1.14, 1.04][i] ?? 1;
+  const held = i < 0 ? "rest" : pose("rest", "salute", up);
+  const m = (px, py) => [x - (px - 640) * k, y + (py - FEET) * k, k], o = { t, wind: 1.6 + 1.6 * up, rim: "#ffdc92" };
   inked(P, Math.min(1, Math.max(0.35, k ** 0.6)), () => P.with(m, () => {
     legs(P, o);
-    torso(P, { ...o, pose: "raise" });
+    torso(P, { ...o, pose: held });
     cloak(P, o);
+    if (i >= 0) { // the raised arm lies over the cloak, its shoulder under the mane
+      if (i === 4) crescent(P, [898, 480], 560, 0.9, -0.8, 190);
+      swordArm(P, { ...o, pose: held, glow: 0.6 });
+    }
     maneBack(P, o);
     P.with(big, () => P.with(wide, () => {
     for (const h of HORNS) P.fill(h, { col: "#d3a064", col2: "#6a3420", grad: [640, 80, 640, 300], hard: 0.7, ink: INK, inkW: 5, rim: RIM, rimW: 9 });
@@ -227,7 +252,7 @@ function post(P, i, t, cut) {
 // the whole column at time t; `now` is how many shields have been compared
 function column(P, t, now) {
   for (let i = N - 1; i >= 0; i--) {
-    const [x, y, r, k] = spot(i), age = t - CUT - 0.0035 * i, cut = age > 0 && i !== ANSWER;
+    const [x, y, r, k] = spot(i), age = t - CUT - 0.06 * Math.min(i, 10) - 0.003 * Math.max(0, i - 10), cut = age > 0 && i !== ANSWER;
     post(P, i, t, cut);
     if (!cut) {
       const lift = t < CUT && i <= now && i > now - 3 ? r * 0.34 * (1 - (now - i) / 3) : 0;
@@ -256,10 +281,10 @@ function threads(P, t, now) {
   if (head < 1) return;
   const top = (i) => { const [x, y, r] = spot(i); return [x, y - r * 1.02]; };
   const arc = (a, b, w, al) => { const A = top(a), B = top(b), lift = Math.hypot(A[0] - B[0], A[1] - B[1]) * 0.42; P.line([A, [(A[0] + B[0]) / 2, Math.min(A[1], B[1]) - lift], B], [0.6, w, 0.6], [2.2, 1.5, 0.55], { a1: al, wob: 0 }); };
-  for (let i = Math.max(0, head - 30); i < head; i++) arc(i, head, 4.2, 0.85);
+  for (let i = Math.max(0, head - 30); i < head; i++) { const r = 1 - (head - i) / 31; arc(i, head, 2 + 17 * r ** 3, 0.5 + 0.45 * r); }
   for (let h = 3; h < head - 1; h += 4) for (let i = 0; i < h; i += 3) arc(i, h, 2.2, 0.4);
   const [x, y] = top(head), r = spot(head)[2];
-  const R = 8 + r * 0.3 * (1 - (now - head));
+  const R = 12 + r * 0.55 * (1 - (now - head));
   P.fill([[x - R * 2.4, y, 1], [x - R * 0.3, y - R * 0.3, 1], [x, y - R * 2.4, 1], [x + R * 0.3, y - R * 0.3, 1], [x + R * 2.4, y, 1], [x + R * 0.3, y + R * 0.3, 1], [x, y + R * 2.4, 1], [x - R * 0.3, y + R * 0.3, 1]], { col: [2.6, 2.2, 1.3], wob: 0 });
 }
 
@@ -366,7 +391,7 @@ const SHOTS = [
       else if (hit >= 0 && hit < 3 / 24) flat(P, hit < 1 / 24 ? "#7a1a06" : "#fff1c8", () => figure(P, { t: d, expression: "calm", pose: "rest", x, y, k: 0.58, wind: 2.2 }));
       else if (hit >= 0) {
         P.fill(oval(x, y + 4, 150, 20, 20), { col: "#5a0a18", a1: 0.7, soft: 8, wob: 0 });
-        figure(P, { t: d, expression: "calm", pose: "rest", x, y, k: 0.58, wind: 2.2, glow: 1.6 });
+        P.with(act(t, { x, foot: y, top: y - 520, snap: 4, keys: [[0, 0, 0, 0], [2.5, 0, 0.1, 0], [2.64, -0.045, -0.03, -0.03]] }), () => figure(P, { t: d, expression: "calm", pose: "rest", x, y, k: 0.58, wind: 2.2, glow: 1.6 }));
       }
       rings(P, 1);
       burst(P, hit, x, y - 260, 46, 800, "#ffe2a0", 17);
@@ -383,12 +408,19 @@ const SHOTS = [
   [2.75, (F, t) => {
     const hit = 3.0, a = t - hit, d = twos(t, 24), drop = -130 * (1 - ramp(2.75, hit, d) ** 2), squash = 26 * Math.exp(-Math.max(0, a) * 9) * (a >= 0);
     const cam = { x: 643, y: 800 + 8 * outCubic(a), zoom: 1.82 + 0.12 * outCubic(a / 1.2), roll: -0.07 };
+    const weigh = act(t, { x: 640, foot: FEET, top: 200, snap: 3.5, keys: [[0, 0, 0, 0], [3.0, 0, 0.09, 0], [3.3, -0.07, -0.01, -0.04], [3.66, 0.05, 0.035, 0.03]] });
+    const planted = (P) => P.with((x, y) => [x, y + drop + squash * Math.max(0, (FEET - y) / 300)], () => P.with(weigh, () => {
+      cloak(P, { t: d, wind: 1.8 });
+      maneBack(P, { t: d, wind: 1.8 });
+      legs(P, { t: d, wind: 2, rim: "#ffdc92" });
+      torso(P, { t: d, wind: 2, pose: "rest", rim: "#ffdc92" });
+    }));
     if (a >= -1e-6 && a < 2 / 24 - 1e-6) { // two drawings: ink on white heat
       F.cels((P) => {
         P.fill(rect(-200, -200, 1500, 900), { col: a < 1 / 24 ? "#fff3d8" : "#1a0410" });
-        for (let i = 0; i < 26; i++) { const an = (i / 26) * 6.283 + hash(i), L = 300 + 700 * hash(i + 3); P.line([[640 + 130 * Math.cos(an), 610 + 40 * Math.sin(an)], [640 + L * Math.cos(an), 610 + L * 0.5 * Math.sin(an)]], [26 * hash(i + 9) + 4, 0], a < 1 / 24 ? "#1a0410" : i % 2 ? "#ff3a20" : "#fff3d8", { wob: 0 }); }
-      });
-      F.cels((P) => flat(P, a < 1 / 24 ? "#1a0410" : "#fff3d8", () => { legs(P, { t }); torso(P, { t, pose: "rest" }); }, a < 1 / 24 ? "#fff3d8" : "#1a0410"), { x: 643, y: 640, zoom: 1.2, roll: -0.07 });
+        for (let i = 0; i < 26; i++) { const an = (i / 26) * 6.283 + hash(i), L = 300 + 700 * hash(i + 3); P.line([[640 + 260 * Math.cos(an), 900 + 40 * Math.sin(an)], [640 + L * Math.cos(an), 900 + L * 0.5 * Math.sin(an)]], [26 * hash(i + 9) + 4, 0], a < 1 / 24 ? "#1a0410" : i % 2 ? "#ff3a20" : "#fff3d8", { wob: 0 }); }
+      }, cam);
+      F.cels((P) => flat(P, a < 1 / 24 ? "#1a0410" : "#fff3d8", () => planted(P), a < 1 / 24 ? "#fff3d8" : "#1a0410"), cam);
       return { bloom: 0, grain: 0.06, vig: 0.2 };
     }
     sky(F, t, 440, {}, { sun: 290, r: 120, lift: 66 });
@@ -408,12 +440,7 @@ const SHOTS = [
         P.line(pts.map(([u, v]) => [u, v + 3, 1]), [5, 2.5, 0], [1.8, 1.2, 0.5], { wob: 0 });
       }
     }, cam);
-    F.cels((P) => P.with((x, y) => [x, y + drop + squash * Math.max(0, (FEET - y) / 300)], () => {
-      cloak(P, { t: d, wind: 1.8 });
-      maneBack(P, { t: d, wind: 1.8 });
-      legs(P, { t: d, wind: 2, rim: "#ffdc92" });
-      torso(P, { t: d, wind: 2, pose: "rest", rim: "#ffdc92" });
-    }), cam);
+    F.cels(planted, cam);
     if (a >= 0) dust(F, t, 640, mix(800, 728, outCubic(a * 3)), 900, 60, 0.95);
     if (a >= 0) dust(F, t + 4, 20, 700 - 80 * outCubic(a * 2), 330, 80);
     if (a >= 0) dust(F, t + 9, 1270, 690 - 80 * outCubic(a * 2), 330, 80);
@@ -428,7 +455,8 @@ const SHOTS = [
   [4.0, (F, t) => {
     const d = twos(t), open = outBack(ramp(4.3, 4.55, d)), cam = { x: 640 + 8 * (t - 4), y: 214, zoom: mix(2.95, 3.3, outCubic((t - 4) / 1.1)), roll: -0.05 };
     sky(F, t, 640, { zoom: 1.5 }, { sun: 200, r: 150, lift: 180 });
-    F.cels((P) => bust(P, { t: d, wind: 2.2, expression: t < 4.55 ? "calm" : "power", open: Math.max(0.03, open), glow: 0.8 + 1.4 * smooth(4.35, 4.6, t) + 1.2 * Math.exp(-Math.max(0, t - 4.55) * 6) * (t > 4.55), pose: "rest", arms: false }), bigCam(cam));
+    const rise = outBack(ramp(4.38, 4.66, d)), turned_ = smooth(4.78, 4.98, d);
+    F.cels((P) => P.with(act(t, { x: 640, foot: 900, top: 60, snap: 4, keys: [[0, 0, 0, 0], [4.3, 0, 0.012, 0], [4.55, 0.015, -0.012, 0], [4.85, -0.02, 0, 0]] }), () => bust(P, { t: d, wind: 2.2 + 1.2 * rise, expression: t < 4.55 ? "calm" : "power", open: Math.max(0.03, open), pitch: mix(0.13, -0.05, rise), dy: mix(14, -4, rise), roll: mix(0.035, -0.03, rise), yaw: 0.14 * turned_, look: [7 * turned_, 0], glow: 0.8 + 1.4 * smooth(4.35, 4.6, t) + 1.2 * Math.exp(-Math.max(0, t - 4.55) * 6) * (t > 4.55), pose: "rest", arms: false })), bigCam(cam));
     F.cels((P) => motes(P, t, 26, 21, 1300, 1.6));
     if (t > 4.55) F.sky("SPEED", { t, a: "#3a0614", aa: 0.6, b: [640, 340, 0.62, 0], blend: "over" });
     return { ...LOOK, bars: 0.13, bloom: 0.7 };
@@ -438,7 +466,7 @@ const SHOTS = [
     const u = outCubic(ramp(5.1, 6.9, t)), d = twos(t), cam = { x: 640, y: mix(420, 360, u), zoom: mix(1.3, 1.0, u) };
     sky(F, t, 262, cam, { sun: 760, r: 100, lift: 74 });
     F.cels((P) => {
-      host(P, t, { hz: 262, floor: 520, unit: 0.62, near: 1.45 });
+      host(P, t, { hz: 262, floor: 520, unit: 0.62, near: 1.45, hail: 5.98 });
       bank(P, { y: 662, r: 40, seed: 3, t: t * 0.3, col: "#a83a26", shade: "#6a1a22", lip: "#ffd88a" });
     }, cam);
     F.cels((P) => {
@@ -449,8 +477,8 @@ const SHOTS = [
       P.fill([[180, 626, 1], [300, 614, 1], [330, 690, 1], [250, 800, 1], [130, 800, 1], [214, 690, 1]], { col: "#1e0510", wob: 1 });
       P.line([[-140, 607], [60, 588], [250, 592], [470, 586], [545, 604]], [4, 5, 4], "#ffd88a", { wob: 0.6 });
       for (const run of [[[300, 614], [336, 652], [326, 700]], [[640, 668], [622, 712], [656, 760]], [[90, 634], [120, 668], [96, 720]]]) P.line(run, [5, 3, 0], INK);
-      P.fill(oval(352, 597, 120, 10, 16), { col: "#3a0a12", a1: 0.75, soft: 4, wob: 0 });
-      king(P, d, 352, 596, 0.45);
+      P.fill(oval(408, 599, 120, 10, 16), { col: "#3a0a12", a1: 0.75, soft: 4, wob: 0 });
+      P.with(act(t, { x: 408, foot: 598, top: 200, snap: 3, keys: [[0, 0, 0, 0], [5.14, -0.035, 0.035, -0.01], [5.55, 0.05, 0.07, 0.02], [5.86, -0.07, -0.03, -0.03], [6.45, -0.03, 0.01, -0.01]] }), () => king(P, d, 408, 598, 0.45));
     }, cam);
     F.cels((P) => motes(P, t, 36, 33, 700));
     return { ...LOOK, bars: 0.05, flash: t < 5.14 ? 0.5 : 0, flashC: [1, 0.93, 0.76] };
@@ -464,15 +492,24 @@ const SHOTS = [
       column(P, t, now);
     }, cam);
     F.cels((P) => threads(P, t, now), cam);
-    F.cels((P) => { shoulder(P, twos(t), { turn: smooth(7.1, 8.9, twos(t)) }); motes(P, t, 22, 41, 500); });
+    F.cels((P) => {
+      const d = twos(t);
+      P.with(act(t, { x: 1090, foot: 820, top: 220, snap: 3.5, keys: [[0, 0, 0, 0], [7.5, -0.06, 0.04, 0], [8.0, -0.03, 0.02, 0], [8.6, 0.07, 0.05, 0.02]] }), () => shoulder(P, d, { turn: smooth(7.1, 7.6, d), arm: armAt(WEIGH, d), nod: 16 * smooth(7.5, 7.9, d) - 10 * smooth(8.5, 8.8, d) }));
+      motes(P, t, 22, 41, 500);
+    });
     return { ...LOOK, bars: 0.08 };
   }],
-  // the blade drawn back; everything holds its breath
+  // the blade drawn back, then heaved up over the shoulder; everything holds its breath
   [9.0, (F, t) => {
-    const d = twos(Math.min(t, 9.45)), k = outCubic(ramp(9.0, 9.4, d)), cam = { x: mix(664, 650, ramp(9, 9.85, t)), y: 378, zoom: mix(1.22, 1.34, ramp(9, 9.85, t)), roll: -0.1 };
+    const d = twos(Math.min(t, 9.45)), k = outCubic(ramp(9.0, 9.3, d)), e = ramp(9.42, 9.62, t);
+    const cam = { x: mix(664, 650, ramp(9, 9.85, t)), y: mix(378, 312, outCubic(e)), zoom: mix(mix(1.22, 1.32, ramp(9, 9.45, t)), 0.97, outCubic(e)), roll: -0.1 };
+    const high = t >= 9.5 - 1e-6, lifting = t >= 9.42 - 1e-6 && !high, over = high ? outBack(ramp(9.5, 9.72, twos(t, 24))) : 0;
+    const shake_ = high ? 0.012 * Math.sin(t * 60) * ramp(9.6, 9.83, t) : 0;
+    const lean = act(t, { x: 640, foot: 900, top: 100, snap: 4, keys: [[0, 0, 0, 0], [9.12, -0.06, 0.06, 0], [9.5, 0.09, -0.02, 0], [9.72, 0.12, 0.02, 0]] });
     sky(F, t, 560, { zoom: 1.3 }, { sun: 330, r: 130, lift: 190, k: mix(1, 0.62, smooth(9.3, 9.6, t)) });
-    F.cels((P) => bust(P, { t: d, expression: "power", pose: pose("rest", "drawn", k), arms: false, wind: mix(2, 0.5, k), glow: 1.2 + smooth(9.4, 9.8, t) }), bigCam(cam));
-    F.cels((P) => {
+    const held = high ? pose("lift", "heave", over) : lifting ? "lift" : pose("rest", "drawn", k);
+    F.cels((P) => P.with(lean, () => bust(P, { t: twos(t), expression: "power", pose: held, arms: high || lifting, wind: high ? 2.6 : mix(2, 0.8, k), glow: 1.2 + smooth(9.4, 9.8, t), yaw: high ? 0.12 : -0.14 * k, pitch: high ? -0.06 : 0.09 * k, roll: (high ? -0.07 : 0.05 * k) + shake_ })), bigCam(cam));
+    if (!high && !lifting) F.cels((P) => P.with(lean, () => {
       const p = POSES.film, [, E, H] = p.r; // the elbow is under the frame, so the forearm comes up out of it
       P.line([E, H], [130, 100], INK, { wob: 0 });
       P.line([E, H], [116, 86], FUR.lit, { wob: 0 });
@@ -484,17 +521,20 @@ const SHOTS = [
       P.fill(oval(H[0], H[1], 150, 100, 16), { col: "#1a0410", a1: 0.55, soft: 26, wob: 0 });
       sword(P, H, p.blade, { t: d, glow: 0.5 + smooth(9.4, 9.8, t), wind: 0.6 });
       hand(P, H, p.blade, E, { k: 1.4 });
-    }, cam);
-    F.cels((P) => { // one glint runs up the edge
-      const g = ramp(9.5, 9.82, t), [hx, hy] = POSES.film.r[2], an = POSES.film.blade, x = hx + Math.sin(an) * 480 * g + 40 * g * g, y = hy - Math.cos(an) * 480 * g, R = 70 * Math.sin(Math.PI * g);
-      if (R > 2) P.fill([[x - R, y, 1], [x - R * 0.12, y - R * 0.12, 1], [x, y - R, 1], [x + R * 0.12, y - R * 0.12, 1], [x + R, y, 1], [x + R * 0.12, y + R * 0.12, 1], [x, y + R, 1], [x - R * 0.12, y + R * 0.12, 1]], { col: [3, 2.8, 2.2], wob: 0 });
+    }), cam);
+    F.cels((P) => { // one glint runs up the raised edge
+      const g = ramp(9.58, 9.83, t), R = 74 * Math.sin(Math.PI * g);
+      if (R < 3) return;
+      const h = POSES.heave, u = 90 + 380 * g, [hx, hy] = h.r[2];
+      const x = CX + (hx + Math.sin(h.blade) * u - CX) / BIG, y = 400 + (hy - Math.cos(h.blade) * u - 400) / BIG;
+      P.with(lean, () => P.fill([[x - R, y, 1], [x - R * 0.12, y - R * 0.12, 1], [x, y - R, 1], [x + R * 0.12, y - R * 0.12, 1], [x + R, y, 1], [x + R * 0.12, y + R * 0.12, 1], [x, y + R, 1], [x - R * 0.12, y + R * 0.12, 1]], { col: [3, 2.8, 2.2], wob: 0 }));
     }, cam);
     return { ...LOOK, bars: 0.13, vig: 0.34 + 0.3 * smooth(9.3, 9.7, t), sat: 1.12 };
   }],
   // the arm and the curved blade come across the lens: the arc they draw is the cut
   [9.8333, (F, t) => {
     const n = Math.floor((t - 9.8333) * 24 + 1e-6), th = [0.72, 1.18, 1.75, 2.32][Math.min(3, n)];
-    const cam = { x: 690, y: 352, zoom: 1.0, roll: -0.025 }, R = 720, C = [700, -20];
+    const cam = { x: 690, y: 352, zoom: 1.0, roll: -0.025 }, R = 640, C = [700, -20];
     const at = (a, r) => [C[0] + r * Math.cos(a), C[1] + r * Math.sin(a)];
     sky(F, t, VP[1], cam, { sun: VP[0], r: 82, lift: 34, k: 0.55 });
     F.cels((P) => { host(P, t, { hz: VP[1], floor: 62, unit: 0.07, near: 1.3, mist: 0.78 }); column(P, t, N); P.fill(rect(-200, -200, 1500, 900), { col: "#3a0414", a1: 0.3, wob: 0 }); }, cam);
@@ -504,9 +544,9 @@ const SHOTS = [
         const u = Array.from({ length: 12 }, (_, i) => i / 11);
         P.fill([...u.map((v) => at(mix(tail, th, v), r0)), [...at(th + 0.07, r0 - w * 0.4), 1], ...[...u].reverse().map((v) => at(mix(tail, th, v), r0 - w * v ** 1.6))], { col, wob: 0, ...o });
       };
-      arc(R + 14, 250, "#c8140c");
-      arc(R, 190, [2.3, 1.2, 0.35]);
-      arc(R - 16, 110, [2.9, 2.75, 2.3]);
+      arc(R + 18, 390, "#c8140c");
+      arc(R, 300, [2.3, 1.2, 0.35]);
+      arc(R - 20, 180, [2.9, 2.75, 2.3]);
       if (n === 3) { const [x, y] = spot(0), p = [x, y + CHORD * spot(0)[2]]; P.line([[p[0] - 120, p[1] + 32], p, [VP[0], VP[1]]], [20, 34, 2], [3, 2.8, 2.3], { wob: 0 }); }
       cutArm(P, t, at(th, 250), th + Math.PI / 2);
     });
@@ -540,7 +580,16 @@ const SHOTS = [
       burst(P, a, 250, 520, 34, 760, "#fff0c0", 71);
       burst(P, a - 0.05, 640, 390, 30, 520, "#ffd070", 83);
     }, cam);
-    F.cels((P) => shoulder(P, twos(t), { follow: t > CUT + 0.1 - 1e-6, age: Math.max(0, twos(t) - CUT - 0.08), turn: t > CUT + 0.1 - 1e-6 ? 0 : 1 }));
+    // contact, the swing carried down past the knee, then the blade brought back
+    const d = Math.max(10.083, twos(t));
+    const swung = act(t, { x: 1090, foot: 820, top: 220, snap: 4, keys: [[0, 0, 0, 0], [10.08, -0.11, 0.02, 0], [10.25, -0.09, 0.022, -0.02], [10.75, 0.03, -0.01, 0.01]] });
+    F.cels((P) => P.with(swung, () => {
+      if (t < 10.25 - 1e-6) crescent(P, [936, 590], 890, -1.95, -2.98, 220);
+      else if (t < 10.42 - 1e-6) crescent(P, [936, 590], 800, -2.7, -3.45, 150, 0.85);
+      shoulder(P, d, { follow: true, age: Math.max(0, d - CUT - 0.08), arm: armAt(FOLLOW, d), nod: 10 * smooth(10.17, 10.33, d) - 14 * smooth(10.6, 10.9, d) });
+    }));
+    // what the cut throws up: splinters off each near shield as it parts
+    F.cels((P) => { for (let i = 0; i < 8; i++) { if (i === ANSWER) continue; const [x, y, r] = spot(i); burst(P, a - 0.06 * i, x, y + CHORD * r, 12, r * 3.4, i % 2 ? "#ffe2a0" : "#ffffff", 200 + i); } }, cam);
     F.cels((P) => motes(P, t, 30, 47, a < 0 ? 100 : 900));
     if (a >= 0) F.sky("SPEED", { t, a: "#fff1c8", aa: 0.8 * (1 - ramp(0.1, 0.5, a)), b: [250, 500, 0.35, 0], blend: "over" });
     return { ...LOOK, bars: 0.08, flash: a >= 2 / 24 - 1e-6 && a < 3 / 24 - 1e-6 ? 0.6 : 0, flashC: [1, 0.92, 0.7], zoomBlur: a >= 0 ? 0.07 * Math.exp(-a * 8) : 0, zoomAt: [0.2, 0.3] };
@@ -566,7 +615,8 @@ const SHOTS = [
       P.fill([[K[0] - 66, K[1], 1], [K[0] + 58, K[1] - 4, 1], [K[0] - 70, K[1] + 40], [K[0] - 270, K[1] + 58, 1], [K[0] - 190, K[1] + 26]], { col: "#6a1824", a1: 0.62, soft: 2, wob: 0 });
       P.fill(oval(K[0], K[1] - 6, 150, 40, 20), { col: [1.3, 0.85, 0.35], add: 1, soft: 34, a1: 0.4, wob: 0 });
       P.fill(oval(K[0], K[1] + 1, 82, 9, 18), { col: "#2a0410", a1: 0.92, soft: 2, wob: 0 });
-      figure(P, { t: twos(t), pose: "rest", expression: "power", x: K[0], y: K[1], k: 0.25, wind: 2.4, glow: 1.4, rim: "#ffdc92" });
+      const d = twos(t), up = smooth(11.36, 11.6, d), look = smooth(11.62, 11.85, d);
+      P.with(act(t, { x: K[0], foot: K[1], top: K[1] - 225, snap: 3.5, keys: [[0, -0.09, 0.09, 0], [11.45, 0.05, -0.03, 0.02], [11.75, -0.07, 0.02, -0.02], [12.05, -0.04, 0, 0]] }), () => figure(P, { t: d, pose: pose("slice", "rest", up), expression: d < 11.62 ? "calm" : "power", yaw: -0.22 * look, pitch: mix(0.12, -0.03, up), x: K[0], y: K[1], k: 0.25, wind: 2.4, glow: 1.4, rim: "#ffdc92" }));
     }, cam);
     F.cels((P) => { // light stands on it
       const [X, Y, r] = spot(ANSWER);
@@ -582,7 +632,12 @@ const SHOTS = [
     sky(F, t, 600, cam, { sun: 660, r: 190, lift: 200 });
     F.cels((P) => host(P, t, { hz: 596, floor: 100, unit: 0.22, near: 1.3, mist: 0.3 }), cam);
     dust(F, t, 640, 640, 1200, 60, 0.8, cam);
-    F.cels((P) => { cloud(P, 520, 0.9, t, 0.95); figure(P, { t: d, pose: pose("rest", "raise", k), expression: t < 12.62 ? "power" : "shout", jaw: 0.35, glow: 1 + k, x: 560, y: 668, k: 0.52, wind: 2 + k, rim: "#ffdc92" }); }, cam);
+    const gather = smooth(12.32, 12.42, d), swung = d >= 12.5 - 1e-6, held = swung ? pose("rest", "raise", k) : pose("rest", "slice", 0.85 * gather);
+    const spring = act(t, { x: 560, foot: 668, top: 200, snap: 4, keys: [[0, 0, 0, 0], [12.36, 0.07, 0.11, 0.02], [12.54, -0.09, -0.05, -0.04], [12.82, -0.03, 0.01, -0.01]] });
+    F.cels((P) => { cloud(P, 520, 0.9, t, 0.95); P.with(spring, () => {
+      if (t >= 12.5 - 1e-6 && t < 12.667 - 1e-6) crescent(P, [695, 450], 400, 0.55, -0.85, 170); // the blade's way up
+      figure(P, { t: d, pose: held, expression: d < 12.62 ? "power" : "shout", jaw: 0.35, pitch: d < 12.5 ? 0.14 : -0.09, roll: d < 12.5 ? 0.05 : -0.04, glow: 1 + k, x: 560, y: 668, k: 0.52, wind: 2 + k, rim: "#ffdc92" });
+    }); }, cam);
     dust(F, t + 2, 640, 668, 900, 60, 0.95, cam);
     F.cels((P) => { // the sun catches the tip
       const R = 58 * Math.sin(Math.PI * ramp(12.72, 12.95, t)), x = 942, y = 76;
@@ -593,27 +648,36 @@ const SHOTS = [
   }],
   // and he roars: the breath in, the jaw thrown open past its mark, then it works on twos
   [12.92, (F, t) => {
-    const a = t - 12.92, d = twos(t), beat = a < 2 / 24 ? 0 : a < 6 / 24 ? 2 : 1 + (Math.floor((a - 6 / 24) * 6 + 1e-6) % 2);
-    const R = [{ jaw: 0.3, pitch: 0.1, roll: -0.02, dy: 10, wind: 1.6 }, { jaw: 1.0, pitch: -0.08, roll: -0.08, dy: -2, wind: 3.4 }, { jaw: 1.22, pitch: -0.16, roll: -0.11, dy: -14, wind: 5 }][beat];
+    const a = t - 12.92, d = twos(t), beat = a < 4 / 24 ? 0 : a < 8 / 24 ? 1 : 2 + (Math.floor((a - 8 / 24) * 12 + 1e-6) % 4);
+    // [jaw, pitch, roll, yaw, dy, wind]
+    const R = [[0, 0.2, 0.03, 0.02, 30, 0.8], [1.28, -0.2, -0.13, 0.24, -24, 6], [1.02, -0.05, -0.01, 0.34, -2, 3.2], [1.2, -0.14, -0.12, 0.12, -16, 4.8], [0.96, -0.02, -0.03, 0.02, 4, 3], [1.16, -0.12, -0.1, 0.26, -10, 4.4]][beat];
+    const [jaw, pitch, roll_, yaw, dy, wind] = R;
+    const heave = act(t, { x: 640, foot: 900, top: 60, snap: 5, keys: [[0, 0, 0, 0], [12.96, 0.04, 0.05, 0], [13.09, -0.07, -0.035, 0], [13.34, -0.025, 0.005, 0], [13.58, -0.06, -0.015, 0]] });
     const cam = { x: 668, y: 292, zoom: mix(1.2, 1.08, outCubic(a * 3)) + 0.05 * a, roll: 0.06 };
     sky(F, t, 600, { zoom: 1.2 }, { sun: 300, r: 170, lift: 210 });
-    F.sky("SPEED", { t, a: "#fff1c8", aa: beat ? 0.9 : 0.3, b: [640, 320, 0.4, 0], blend: "over" });
+    F.sky("SPEED", { t, a: "#fff1c8", aa: beat ? 0.9 : 0.2, b: [640, 320, 0.4, 0], blend: "over" });
     F.cels((P) => { for (let i = 0; i < 3; i++) { const b = a - i * 0.16; if (b > 0 && b < 0.45) ring(P, 645, 330, 120 + 900 * outCubic(b / 0.45), 16 * (1 - b / 0.45), [2.2, 1.8, 1.1], 0.8 * (1 - b / 0.45)); } }, cam);
-    F.cels((P) => bust(P, { t: d, expression: "shout", jaw: R.jaw, open: beat ? 0.74 : 1, yaw: 0.22, pitch: R.pitch, roll: R.roll, dy: R.dy, pose: "rally", wind: R.wind, glow: beat ? 1.8 : 1.2, rim: "#ffdc92" }), bigCam(cam));
+    F.cels((P) => P.with(heave, () => bust(P, { t: d, expression: beat ? "shout" : "power", jaw, open: beat ? 0.74 : 0.55, yaw, pitch, roll: roll_, dy, pose: beat ? pose("rally", "raise", [0.75, 0.35, 0.6, 0.3, 0.55][beat - 1]) : pose("rally", "rest", 0.5), wind, glow: beat ? 1.8 : 1.2, rim: "#ffdc92" })), bigCam(cam));
     F.cels((P) => motes(P, t, 40, 67, 1700, 1.3), cam);
-    return { ...LOOK, bars: 0.1, zoomBlur: a >= 2 / 24 && a < 5 / 24 ? 0.026 : 0, zoomAt: [0.5, 0.4] };
+    return { ...LOOK, bars: 0.1, zoomBlur: a >= 4 / 24 && a < 7 / 24 ? 0.03 : 0, zoomAt: [0.5, 0.4] };
   }],
   // the whole host charges the lens; one man in front of it never stops growing until he is all there is
   [13.85, (F, t) => {
     const a = t - 13.85, k = ramp(13.85, 15.2, t), d = twos(t, 24), step = Math.floor(t * 12 + 1e-6);
     const cam = { x: 640, y: 356 + 6 * Math.sin(d * 30), zoom: 1.04 + 0.08 * inCubic(a / 1.5), roll: 0.02 * Math.sin(a * 3) };
     const grown = (s0, s1) => s0 * (s1 / s0) ** (k ** 1.3);
-    const lead = (P) => { const s = grown(0.72, 5.6); runner(P, 640 + 10 * Math.sin(a * 9), 330 + 262 * s - (step % 2 ? 4 : 0) * s, s, 7, step, { kind: 0, up: true, side: 1 }); };
-    if (t >= 15.2 - 1e-6) { // four frames of white: the nearest helmet and shield, still in ink
+    // a runner's own body: he pitches into the stride and bounces off it, each on his own beat, about his feet
+    const stride = (P, x, y, s, id, draw) => {
+      const ph = d * (11 + 4 * hash(id)) + id * 1.7, th = 0.11 * Math.sin(ph * 0.5) + (hash(id + 5) - 0.5) * 0.16, hop = Math.abs(Math.sin(ph)) * 26 * s, sq = 1 + 0.06 * Math.cos(ph * 2);
+      const c = Math.cos(th), sn = Math.sin(th);
+      P.with((px, py) => { const u = px - x, v = (py - y) * sq; return [x + u * c - v * sn, y + u * sn + v * c - hop]; }, draw);
+    };
+    const lead = (P) => { const s = grown(0.72, 5.6), X = 640 + 10 * Math.sin(a * 9), Y = 330 + 262 * s; stride(P, X, Y, s, 3, () => runner(P, X, Y, s, 7, step, { kind: 0, up: true, side: 1 })); };
+    if (t >= 15.2 - 1e-6 && t < 15.2 + 2 / 24 - 1e-6) { // two frames: the nearest helmet and shield in heavy ink
       F.cels((P) => {
         P.fill(rect(-200, -200, 1500, 900), { col: "#fff4d4" });
-        for (let i = 0; i < 40; i++) { const an = (i / 40) * 6.283 + 0.1 * hash(i), L = 470 + 200 * hash(i + 5); P.line([[640 + L * Math.cos(an), 360 + L * 0.62 * Math.sin(an)], [640 + 900 * Math.cos(an), 360 + 560 * Math.sin(an)]], [0, 10 + 26 * hash(i + 9)], "#e8621c", { wob: 0 }); }
-        burned(P, () => lead(P));
+        for (let i = 0; i < 40; i++) { const an = (i / 40) * 6.283 + 0.1 * hash(i), L = 470 + 200 * hash(i + 5); P.line([[640 + L * Math.cos(an), 360 + L * 0.62 * Math.sin(an)], [640 + 900 * Math.cos(an), 360 + 560 * Math.sin(an)]], [0, 14 + 40 * hash(i + 9)], i % 3 ? "#1a0410" : "#e8621c", { wob: 0 }); }
+        burned(P, () => lead(P), "#1a0410", "#fff4d4", 0.36, "#e8621c");
       }, cam);
       return { bloom: 0, grain: 0.05, vig: 0.15, bars: 0.06 };
     }
@@ -629,7 +693,7 @@ const SHOTS = [
       // the front runners, spreading past the lens on both sides
       [[-250, 0.6, 3.6, 4, 1], [262, 0.62, 3.8, 9, 2], [-420, 0.5, 2.7, 17, 2], [430, 0.52, 2.9, 23, 0], [-165, 0.45, 2.3, 31, 0], [178, 0.46, 2.4, 37, 1]]
         .map(([X, s0, s1, id, kind]) => ({ X, s: grown(s0, s1), id, kind })).sort((p, q) => p.s - q.s)
-        .forEach(({ X, s, id, kind }) => runner(P, 640 + X * s, 250 + 340 * s, s, id, step + id, { kind, side: Math.sign(X) }));
+        .forEach(({ X, s, id, kind }) => stride(P, 640 + X * s, 250 + 340 * s, s, id, () => runner(P, 640 + X * s, 250 + 340 * s, s, id, step + id, { kind, side: Math.sign(X), up: id % 3 === 1 })));
     }, cam);
     F.cels((P) => { // the dust closes in from both sides and from below, and never opens again
       const x = mix(170, 360, k), y = mix(670, 500, k ** 1.4);
@@ -640,12 +704,15 @@ const SHOTS = [
       // two break ahead of the leader and go past the lens edges, each at its own speed
       for (const [X, s1, p, id, kind] of [[175, 10, 1.25, 43, 2], [-160, 15, 1.05, 41, 1]]) {
         const s = 0.55 * (s1 / 0.55) ** (k ** p);
-        runner(P, 640 + X * s, 300 + 300 * s, s, id, step + id, { kind, side: Math.sign(X) });
+        stride(P, 640 + X * s, 300 + 300 * s, s, id, () => runner(P, 640 + X * s, 300 + 300 * s, s, id, step + id, { kind, side: Math.sign(X) }));
       }
       bank(P, { ...haze, y: mix(728, 640, ramp(14.9, 15.2, t)), r: mix(32, 58, k), seed: 47, t: t * 2, col: "#ffb45e", shade: "#e47c40", lip: "#fff8dc" });
       // his sword comes down at the lens: the order to charge
       const f = Math.floor(a * 24 + 1e-6);
-      if (f < 3) cutArm(P, t, [[860, 200], [640, 430], [480, 720]][f], [-0.9, -1.8, -2.5][f]);
+      if (f < 3) P.with((x, y) => [1310 + (x - 1310) * 0.6, y * 0.6, 0.6], () => {
+        if (f === 1) crescent(P, [960, 400], 560, -1.2, -3.5, 210);
+        cutArm(P, t, [[860, 200], [640, 430], [520, 640]][f], [0.37, -0.13, -3.45][f], true);
+      });
     }, cam);
     F.cels((P) => motes(P, t, 70, 73, 1900, 1.8));
     F.sky("SPEED", { t, a: "#fff1c8", aa: 0.35 + 0.3 * k, b: [640, 290, 0.5, 0], blend: "over" });
@@ -667,7 +734,11 @@ const SHOTS = [
         P.fill(oval(x, PUP[1] + 12, 116, 98, 22), { col: [2.0, 1.55, 0.7], soft: 8, wob: 0 });
       }
       halo(P, -1);
-      if (a < 0.38) figure(P, { t: d, pose: "rest", expression: "calm", x, y, k: 0.4, glow: 1, wind: mix(1.6, 0.4, a * 2.6) });
+      if (a < 0.38) {
+        P.fill(oval(x + 26, y + 3, 190, 30, 22), { col: "#22123c", a1: 0.7, soft: 14, wob: 0 });
+        P.fill(oval(x + 4, y + 1, 112, 13, 20), { col: "#120822", a1: 0.92, soft: 3, wob: 0 });
+        P.with(act(t, { x, foot: y, top: y - 360, snap: 4, keys: [[0, 0, 0, 0], [15.36, 0, 0.07, 0], [15.52, -0.03, -0.025, -0.02]] }), () => figure(P, { t: d, pose: "rest", expression: "calm", pitch: 0.1 * smooth(0.1, 0.25, a), x, y, k: 0.4, glow: 1, wind: mix(1.6, 0.4, a * 2.6) }));
+      }
       else if (a < swap) lightForm(P, d, x, mix(y, PUP[1] + 76, k), mix(0.4, 0.15, k));
       else if (solid) for (const q of [oval(x, PUP[1] + 2, 88, 80), oval(689, 616, 46, 66), oval(548, 628, 36, 18), oval(704, 668, 40, 24)]) P.fill(q, { col: [2.3, 1.9, 1.0], wob: 0 });
       if (a >= 0.38) {

@@ -106,8 +106,10 @@ export function hairFront(P, o = {}) {
 
 // ---- face ------------------------------------------------------------------------------------------------------------------------
 function eye(P, m, o) {
-  const { expr, open, look, glow, t } = o, wide = expr === "calm" ? 1 : 1.07;
-  const cx = EX, cy = EY, k = (pts) => m(pts.map(([x, y, c]) => [cx + x * wide, cy + y * wide * Math.max(0.08, open), c]));
+  const { expr, open, look, glow, t, grin = 0 } = o, wide = expr === "calm" ? 1 : 1.07;
+  // grinning, the upper lid comes down on a slant toward the nose
+  const lidded = (x, y) => (y < 0 ? y * (1 - 0.4 * grin) + grin * Math.max(0, x + 30) * 0.17 : y);
+  const cx = EX, cy = EY, k = (pts) => m(pts.map(([x, y, c]) => [cx + x * wide, cy + lidded(x, y * wide * Math.max(0.08, open)), c]));
   const mx = (x) => (m === flip ? 1280 - x : x);
   if (open < 0.14) { // shut in delight
     P.line(m([[cx - 32, cy + 9], [cx - 14, cy - 7], [cx + 4, cy - 11], [cx + 22, cy - 4], [cx + 31, cy + 8]]), [0, 7, 7.5, 6, 0], INK, { z: 16 });
@@ -119,16 +121,17 @@ function eye(P, m, o) {
   const x = mx(cx + 0.5 * wide) + look[0], y = cy + 2 * open + look[1], sq = Math.max(0.08, open);
   const c = (rx, ry, dx = 0, dy = 0, n = 14) => ring(x + dx, y + dy * sq, rx, ry * sq, n);
   const C = { z: 16, clip: white, wob: 0 };
-  P.fill(c(26.5, 30), { ...C, col: "#4a0e38", col2: "#ff9d8c", grad: [x, y - 17 * sq, x, y + 27 * sq], hard: 0.15, ink: "#3a0a2a", inkW: 3.2 });
+  P.fill(c(26.5 + 3 * grin, 30 + 2 * grin), { ...C, col: "#4a0e38", col2: "#ff9d8c", grad: [x, y - 17 * sq, x, y + 27 * sq], hard: 0.15, ink: "#3a0a2a", inkW: 3.2 });
   P.fill(c(20, 23, 0, 4), { ...C, col: "#c0305f", col2: "#ffcda6", grad: [x, y - 10 * sq, x, y + 24 * sq], a1: 0.75 });
   // the spokes of the iris
   for (let i = 0; i < 16; i++) { const a = 0.15 + (i / 15) * 2.85; P.line([[x + 12 * Math.cos(a), y + 2 + 13 * Math.sin(a) * sq], [x + 23 * Math.cos(a), y + 2 + 27 * Math.sin(a) * sq]], [0, 2.4], i % 2 ? "#ffe9a8" : "#ff8a6e", { ...C, z: 16, a1: 0.85 }); }
-  const pr = expr === "power" ? 4.6 : expr === "shout" ? 7.5 : 12.5;
-  if (expr === "power") for (const [i, r] of [10, 16.5, 22.5].entries()) { const w = 1 + 0.06 * Math.sin(t * 6 - i * 1.5); P.line([...ring(x, y + 1, r * w, r * 1.1 * w * sq, 20), [x + r * w, y + 1]], [2.2, 2.2], ["#fff6cf", "#ffd36b", "#ff9a7a"][i], { ...C, z: 16 }); }
+  const pr = (expr === "power" ? 10.5 : expr === "shout" ? 11 : 12.5) - 2.5 * Math.min(1, grin);
+  if (expr === "power") for (const [i, r] of [17].entries()) { const w = 1 + 0.06 * Math.sin(t * 6 - i * 1.5); P.line([...ring(x, y + 1, r * w, r * 1.1 * w * sq, 20), [x + r * w, y + 1]], [2.2, 2.2], ["#fff6cf", "#ffd36b", "#ff9a7a"][i], { ...C, z: 16 }); }
   P.fill(c(pr, pr * 1.18, 0, 1), { ...C, col: "#26051e", ink: "#ffcf78", inkW: expr === "power" ? 1.8 : 0 });
   P.fill(c(30, 17, 0, -30), { ...C, col: "#2a0626", a1: 0.62, soft: 4 }); // the lid's shade
   P.fill(c(17, 8, 0, 21), { ...C, col: "#fff0b8", a1: 0.85, soft: 3.5 });
   P.fill(c(9.5, 11, -10, -12), { ...C, col: "#ffffff" });
+  if (grin > 0.5) for (const [r, col] of [[14, "#fff6cf"], [21, "#ffd36b"]]) P.line([...ring(x, y + 1, r, r * 1.1 * sq, 20), [x + r, y + 1]], [2.6, 2.6], col, { ...C, z: 16 });
   P.fill(c(4.4, 4.4, 11, 11, 8), { ...C, col: "#ffffff" });
   P.fill(c(2, 2, 15, 2, 6), { ...C, col: "#ffffff" });
   // lids and lashes
@@ -139,34 +142,32 @@ function eye(P, m, o) {
   if (glow > 1) P.fill(ring(x, y, 60, 48, 14), { z: 16, col: "#ff9a5a", a1: 0.5 * (glow - 1), add: 1, soft: 34, wob: 0 });
 }
 
-function mouth(P, expr, talk, far) {
-  if (far && expr !== "calm") {
+function mouth(P, expr, talk, far, grin = 0) {
+  if (grin > 0.05) { // wide and sure of itself, one fang
+    const w = 40 + 26 * grin, h = 12 + 34 * grin, up = 14 * grin;
+    const q = [[640 - w, 297 - up * 0.7, 1], [640 - 0.55 * w, 300], [620, 301], [640, 295, 1], [660, 301], [640 + 0.55 * w, 299], [640 + w, 297 - up, 1], [640 + 0.74 * w, 298 + 0.55 * h], [640 + 0.38 * w, 298 + 0.93 * h], [640, 298 + h], [640 - 0.4 * w, 298 + 0.9 * h], [640 - 0.76 * w, 298 + 0.5 * h]];
+    P.fill(q, { z: 28, col: "#4a0c30", col2: "#8c1c48", grad: [640, 298, 640, 298 + h], ink: INK, inkW: 4 });
+    P.fill(ring(640, 298 + h, 0.46 * w, 0.42 * h, 14), { z: 28, clip: q, col: "#ff7596", ink: "#8c1c48", inkW: 2 });
+    P.fill([[640 + 0.36 * w, 296, 1], [640 + 0.5 * w, 300 + 0.52 * h, 1], [640 + 0.66 * w, 294, 1]], { z: 28, col: "#ffffff", ink: INK, inkW: 2 });
+    for (const [s, y] of [[-1, 297 - up * 0.7], [1, 297 - up]]) P.line([[640 + s * w, y], [640 + s * (w + 9), y - 4], [640 + s * (w + 13), y - 12]], [4, 3, 0], INK, { z: 28 });
+  } else if (far && expr !== "calm") {
     const deep = expr === "shout" ? 1.35 : 1;
-    const q = [[584, 291, 1], [612, 300], [640, 296], [668, 300], [696, 291, 1], [682, 317], [662, 332], [640, 336], [618, 332], [598, 317]].map(([x, y, c]) => [x, 296 + (y - 296) * deep, c]);
+    const q = [[598, 292, 1], [620, 299], [640, 296], [660, 299], [682, 292, 1], [670, 314], [654, 326], [640, 329], [626, 326], [610, 314]].map(([x, y, c]) => [x, 296 + (y - 296) * deep, c]);
     P.fill(q, { z: 28, col: "#6a1440", ink: INK, inkW: 7 });
-    P.fill(ring(640, 296 + 36 * deep, 30, 15, 12), { z: 28, clip: q, col: "#ff7596" });
-    for (const s of [-1, 1]) P.fill([[640 + s * 41, 295, 1], [640 + s * 30, 320, 1], [640 + s * 17, 297, 1]], { z: 28, clip: q, col: "#ffffff" });
+    P.fill(ring(640, 296 + 30 * deep, 24, 12, 12), { z: 28, clip: q, col: "#ff7596" });
+    for (const s of [-1, 1]) P.fill([[640 + s * 28, 295, 1], [640 + s * 21, 312, 1], [640 + s * 13, 297, 1]], { z: 28, clip: q, col: "#ffffff" });
   } else if (expr === "shout") {
-    const q = [[588, 293, 1], [614, 299], [640, 291, 1], [666, 299], [692, 293, 1], [687, 315], [672, 337], [640, 347], [608, 337], [593, 315]];
-    P.fill(q, { z: 28, col: "#4a0c30", col2: "#8c1c48", grad: [640, 300, 640, 356], ink: INK, inkW: 3.6 });
-    P.fill([[596, 354], [612, 328], [640, 334], [668, 328], [684, 354]], { z: 28, clip: q, col: "#ff7596", ink: "#8c1c48", inkW: 2 });
-    P.line([[640, 336], [640, 347]], [2.4, 0], "#c43a64", { z: 28, clip: q });
-    for (const s of [-1, 1]) {
-      P.fill([[640 + s * 41, 292, 1], [640 + s * 33, 316, 1], [640 + s * 23, 296, 1]], { z: 28, clip: q, col: "#ffffff", ink: INK, inkW: 1.8 });
-      P.fill([[640 + s * 30, 346, 1], [640 + s * 24, 329, 1], [640 + s * 16, 348, 1]], { z: 28, clip: q, col: "#ffffff", ink: INK, inkW: 1.6 });
-    }
-    P.line([[600, 342], [620, 352], [640, 355], [660, 352], [680, 342]], [0, 2.4, 3, 2.4, 0], INK, { z: 22 });
+    const q = [[604, 294, 1], [622, 299], [640, 292, 1], [658, 299], [676, 294, 1], [670, 316], [658, 332], [640, 338], [622, 332], [610, 316]];
+    P.fill(q, { z: 28, col: "#4a0c30", col2: "#8c1c48", grad: [640, 300, 640, 346], ink: INK, inkW: 3.4 });
+    P.fill([[606, 346], [620, 322], [640, 328], [660, 322], [674, 346]], { z: 28, clip: q, col: "#ff7596", ink: "#8c1c48", inkW: 2 });
+    for (const s of [-1, 1]) P.fill([[640 + s * 29, 293, 1], [640 + s * 23, 311, 1], [640 + s * 16, 296, 1]], { z: 28, clip: q, col: "#ffffff", ink: INK, inkW: 1.6 });
   } else if (expr === "power") {
-    // a grin far too wide: a deep mouth, and every tooth its own
-    const lip = [[552, 274], [582, 290], [612, 293], [640, 287], [668, 293], [698, 290], [728, 274]], low = [[552, 274], [576, 308], [608, 326], [640, 333], [672, 326], [704, 308], [728, 274]];
-    const q = [...lip, ...low.slice(1, -1).reverse()].map(([x, y]) => [x, y, x === 552 || x === 728 ? 1 : 0]);
-    const on = (e, x) => { const i = Math.max(1, e.findIndex(([ex]) => ex >= x)), [ax, ay] = e[i - 1], [bx, by] = e[i]; return mix(ay, by, (x - ax) / (bx - ax)); };
-    P.fill(q, { z: 28, col: "#2c0520", col2: "#9c2250", grad: [640, 292, 640, 334], ink: INK, inkW: 3.6 });
-    P.fill([[598, 330], [612, 312], [636, 316], [640, 320], [644, 316], [668, 312], [682, 330], [640, 344]], { z: 28, clip: q, col: "#ff7596", ink: "#8c1c48", inkW: 2 });
-    const tooth = (x, w, len, e, up) => { const y = (u) => on(e, x + u) + (up ? 3 : -3); P.fill([[x - w, y(-w), 1], [x, on(e, x) + (up ? -len : len), 1], [x + w, y(w), 1]], { z: 28, clip: q, col: "#fffdf8", col2: "#d8bfe0", grad: [x - w, on(e, x), x + w, on(e, x)], hard: 0.9, ink: INK, inkW: 1.7 }); };
-    [568, 586, 604, 622, 640, 658, 676, 694, 712].forEach((x, i) => tooth(x, 8, i === 2 || i === 6 ? 25 : 13, lip, false));
-    [590, 607, 624, 640, 656, 673, 690].forEach((x, i) => tooth(x, 7, i === 1 || i === 5 ? 19 : 9, low, true));
-    for (const s of [-1, 1]) P.line([[640 + s * 90, 270], [640 + s * 96, 278], [640 + s * 92, 288]], [0, 3, 0], INK, { z: 22 });
+    // the pup's own small mouth, one corner up and one fang showing: talk opens it
+    const d = 26 * talk, q = [[611, 299, 1], [628, 301], [640, 294, 1], [653, 299], [675, 288, 1], [668, 303 + d * 0.5], [650, 309 + d], [628, 306 + d * 0.8]];
+    P.fill(q, { z: 28, col: "#4a0c30", ink: INK, inkW: 3 });
+    P.fill(ring(646, 312 + d * 0.95, 17, 4 + d * 0.3, 10), { z: 28, clip: q, col: "#ff7596" });
+    P.fill([[666, 293, 1], [660, 309, 1], [654, 298, 1]], { z: 28, col: "#ffffff", ink: INK, inkW: 1.6 });
+    P.line([[675, 288], [684, 284], [688, 276]], [3, 2.4, 0], INK, { z: 28 });
   } else {
     const d = 24 * talk;
     const q = [[614, 297, 1], [628, 298], [640, 292.5, 1], [652, 298], [666, 297, 1], [660, 302 + d * 0.62], [640, 307 + d], [620, 302 + d * 0.62]];
@@ -178,7 +179,7 @@ function mouth(P, expr, talk, far) {
 
 export function face(P, o = {}) {
   const { t = 0, expr = "calm", glow = 1, rim = "#ffd98a", look = [0, 0] } = o;
-  const open = o.open ?? 1, talk = o.talk ?? 0.75;
+  const open = o.open ?? 1, talk = o.talk ?? 0.75, grin = o.grin ?? 0;
   // the shared head brings paper grain and chin hatching, which read as a mask on this smooth cel face
   const base = P;
   P = Object.create(base);
@@ -202,14 +203,14 @@ export function face(P, o = {}) {
   }
   P.fill([[500, 110], [500, 236], [522, 196], [540, 168], [552, 198], [566, 160], [588, 152], [604, 170], [622, 150], [642, 204], [654, 190], [662, 156], [692, 150], [712, 178], [728, 154], [752, 176], [764, 232], [782, 190], [780, 110]].map(([x, y]) => [x, y + 15, 1]), { z: 15, clip: SKULL, col: "#9a72bc", a1: 0.3, wob: 0 });
   for (const m of BOTH) {
-    eye(P, m, { expr, open, look, glow, t });
+    eye(P, m, { expr, open, look, glow, t, grin });
     const brow = { calm: [[546, 156], [566, 145], [590, 147]], power: [[546, 154], [574, 158], [608, 170]], shout: [[542, 144], [574, 157], [610, 176]] }[expr];
-    P.line(m(brow), [0, expr === "calm" ? 5 : 8, 1.5], INK, { z: 18 });
+    P.line(m(brow.map(([x, y], i) => [x, y + grin * 4 * i])), [0, expr === "calm" ? 5 : 8, 1.5], INK, { z: 18 });
     if (expr === "shout") P.line(m([[624, 176], [618, 188], [622, 198]]), [0, 3, 0], INK, { z: 18 });
   }
   // the muzzle stays round on a pale face
   for (const m of BOTH) P.line(m([[603, 236], [582, 249], [571, 267], [575, 284], [592, 295], [614, 298]]), [0, 3, 3.6, 2.4, 0], "#8d77a8", { z: 27 });
-  mouth(base, expr, talk, o.k < 0.5);
+  mouth(base, expr, talk, o.k < 0.5, grin);
 }
 
 // ---- assembled -------------------------------------------------------------------------------------------------------------------

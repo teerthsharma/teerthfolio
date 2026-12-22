@@ -5,6 +5,7 @@ import { hash, lantern, ring, sway, talisman } from "./wick-kit.js";
 
 const INK = "#010302";
 const LIMEPAPER = "#9be022";
+const HOT_PAPER = "#f0ff9c";
 
 // billowing smoke in two hard tones with a lit lip. uB = centre and radii, uA = the lip's colour, uK = how much of it there is
 export const SMOKE = /* glsl */ `
@@ -107,13 +108,31 @@ export function pupShape(P, x, y, k, { eyes = 0, stretch = 1, rear = 0, t = 0 } 
   }
 }
 
-// a drawn puff of smoke over (x, y): full at age 0, its balls then thrown outward and shrunk, never faded
+// a drawn burst of smoke over (x, y): inked billows in two tones with a curl in each, full at age 0, then thrown outward and shrunk
 export function puff(P, age, x, y, r = 92) {
-  if (age < 0 || age > 0.26) return;
-  const u = age / 0.26;
-  const balls = Array.from({ length: 9 }, (_, i) => { const a = (i / 8) * 6.283 + hash(i) * 0.5, d = i === 8 ? 0 : r * (0.55 + (0.5 + hash(i + 3)) * u); return [x + Math.cos(a) * d, y + Math.sin(a) * d * 0.62 - 30 * u * hash(i + 7), r * (i === 8 ? 0.92 * Math.max(0, Math.min(1, 3 - 4 * u)) : 0.4 + 0.34 * hash(i + 11)) * (1 - u * u * 0.9)]; });
-  for (const [X, Y, R] of balls) if (R > 0) P.fill(ring(X, Y, R, R * 0.86, 14), { col: "#f4f8d8", ink: "#1c3008", inkW: 3.4, wob: 3 });
-  for (const [X, Y, R] of balls) if (R > 0) P.fill(ring(X, Y - R * 0.1, R * 0.82, R * 0.66, 12), { col: "#f4f8d8", shade: "#c4dc80", shadeW: R * 0.34, light: [-0.3, -1], wob: 3 });
+  if (age < 0 || age > 0.3) return;
+  const u = age / 0.3, balls = [];
+  for (let i = 0; i < 11; i++) {
+    const a = (i / 11) * 6.283 + hash(i) * 0.7, d = r * (0.45 + (0.4 + 1.1 * hash(i + 3)) * u), R = r * (0.16 + 0.5 * hash(i + 11) ** 1.5) * (1 - u * u * 0.8);
+    const X = x + Math.cos(a) * d, Y = y + Math.sin(a) * d * 0.66 - 56 * u * hash(i + 7), split = Math.max(0, u - 0.5) * 2;
+    balls.push([X, Y, R * (1 - 0.45 * split), a, i]);
+    if (split > 0) balls.push([X + Math.cos(a + 0.8) * R * 2 * split, Y + Math.sin(a + 0.8) * R * 1.4 * split, R * 0.4 * (1 - 0.5 * split), a, i + 20]);
+  }
+  // one great billow hides the change of shape and is gone as the pup shows
+  const mid = r * 0.95 * Math.max(0, Math.min(1, (0.62 - u) * 16));
+  if (mid > 0) balls.push([x, y, mid, 1.2, 5]);
+  // a cloud's outline: lobes that bulge between sharp cusps, a different number and stretch for each
+  const cloud = (X, Y, R, a, i) => {
+    const n = 4 + (i % 3), sq = 0.65 + 0.3 * hash(i + 17);
+    return Array.from({ length: n * 3 }, (_, j) => { const th = a + (j / (n * 3)) * 6.283, q = R * (j % 3 ? 1.04 + 0.2 * hash(i + Math.floor(j / 3)) : 0.86); return [X + q * Math.cos(th), Y + q * sq * Math.sin(th), j % 3 ? 0 : 1]; });
+  };
+  for (const [X, Y, R, a, i] of balls) P.fill(cloud(X, Y, R, a, i), { col: "#1c3008", ink: "#1c3008", inkW: 7, wob: 5 });
+  for (const [X, Y, R, a, i] of balls) {
+    P.fill(cloud(X, Y, R, a, i), { col: i % 3 ? "#eef4cc" : "#f8fbe4", ink: "#4d6a14", inkW: 2.4, shade: "#9cbc4a", shadeW: R * 0.42, light: [-0.35, -1], tex: 0.2, wob: 5 });
+    if (R < r * 0.35) continue;
+    const s = Math.cos(a) < 0 ? -1 : 1;
+    P.line(Array.from({ length: 8 }, (_, j) => { const th = -2.4 + j * 0.55, q = R * (0.62 - j * 0.055); return [X + s * q * Math.cos(th), Y + q * Math.sin(th)]; }), [0, 5, 4, 0], "#6f9424", { wob: 1 });
+  }
 }
 
 // brush numerals, each in a box 0.6 wide and 1 tall; a third value of 1 is a corner
@@ -140,6 +159,39 @@ export function tally(P, x, y, n, h = 90, { t = 0, stamp = false } = {}) {
     P.line(DIGITS[+d].map(([u, v, c]) => [x0 + u * h * 0.94, y - h / 2 + v * h, c]), [h * 0.15, h * 0.19, h * 0.11], INK, { wob: 1.2 });
   });
   P.line([[x - W / 2 + 12, y + H / 2 - 12], [x + W / 2 - 12, y + H / 2 - 14]], [3, 6], "#5f8a0c");
+}
+
+/** The last talisman, tied to the pin's head at (x, y) by a red-black cord, the number brushed on it in digits h px tall. */
+export function ofuda(P, x, y, n, h, { ang = 0, t = 0 } = {}) {
+  const txt = String(n), w = h * 0.72, W = txt.length * w + h * 0.44, top = h * 0.55, co = Math.cos(ang), s = Math.sin(ang);
+  P.with((px, py) => [x + (px - x) * co - (py - y) * s, y + (px - x) * s + (py - y) * co, 1], () => {
+    P.line([[x, y], [x - h * 0.06, y + top * 0.5], [x, y + top + h * 0.2]], [h * 0.07, h * 0.06, h * 0.05], INK);
+    const q = [[x - W * 0.4, y + top, 1], [x + W * 0.4, y + top, 1], [x + W / 2, y + top + h * 0.3, 1], [x + W / 2 - 4 + sway(t, 2, 0.8), y + top + h * 1.8, 1], [x + W * 0.24, y + top + h * 1.7, 1], [x + sway(t, 5, 0.8), y + top + h * 1.92, 1], [x - W * 0.24, y + top + h * 1.72, 1], [x - W / 2 + sway(t, 7, 0.8), y + top + h * 1.86, 1], [x - W / 2, y + top + h * 0.3, 1]];
+    P.fill(q.map(([a, b, c]) => [a + h * 0.08, b + h * 0.1, c]), { col: INK, a1: 0.7 });
+    P.fill(q, { col: "#f2efd2", col2: "#cfd49a", grad: [x, y + top, x, y + top + h * 1.7], hard: 0.7, ink: INK, inkW: Math.max(2.4, h * 0.06), rim: LIMEPAPER, rimW: h * 0.1, rimDir: [-0.5, -0.8], tex: 0.22 });
+    P.fill(ring(x, y + top + h * 0.15, h * 0.06, h * 0.06, 8), { col: INK });
+    [...txt].forEach((d, i) => {
+      const x0 = x - (txt.length * w) / 2 + i * w + h * 0.07;
+      P.line(DIGITS[+d].map(([u, v, c]) => [x0 + u * h * 0.94, y + top + h * 0.52 + v * h, c]), [h * 0.14, h * 0.19, h * 0.1], INK, { wob: 1.2 });
+    });
+  });
+}
+
+/** 208 small lanterns strung in eight swags behind the fight, one for every link; the first `lit` of them burn. */
+export function lamps(P, t, lit, { y = 46, a = 1 } = {}) {
+  for (let r = 0; r < 8; r++) {
+    const left = r % 2 === 0, row = r >> 1, x0 = left ? -70 : 610, x1 = left ? 670 : 1350, y0 = y + 52 * row + (left ? 0 : 16), sag = 34 + 6 * row;
+    const at = (u) => [mix(x0, x1, u), y0 + sag * 4 * u * (1 - u) + sway(t, r, 0.3) * 4 * u * (1 - u)];
+    P.line(Array.from({ length: 9 }, (_, i) => at(i / 8)), [2.2, 2.2], "#1c3008", { a1: a });
+    // drawn as two strokes each, so that 208 of them cost what one figure does
+    for (let i = 0; i < 26; i++) {
+      const [X, Y] = at((i + 0.5) / 26), n = r * 26 + i, on = n < lit, w = 5.4 + 0.9 * row, x = X + 1.4 * sway(t, n, 1);
+      P.line([[X, Y], [x, Y + 5]], [1.6, 1.6], "#1c3008", { a1: a });
+      P.line([[x, Y + 4], [x, Y + 5 + w * 1.9]], [w * 0.9, w * 2, w * 0.9], on ? "#9fd41c" : "#04100a", { a1: a, wob: 0 });
+      if (on) P.line([[x, Y + 5 + w * 0.5], [x, Y + 5 + w * 1.4]], [w * 0.4, w * 0.9, w * 0.4], HOT_PAPER, { a1: a, wob: 0 });
+      else P.line([[x - w * 0.6, Y + 6], [x - w * 0.8, Y + 4 + w * 1.6]], [1.4, 1.4], "#4f7a14", { a1: a, wob: 0 });
+    }
+  }
 }
 
 // papers circling a point: side "back" or "front" so that the body can stand between

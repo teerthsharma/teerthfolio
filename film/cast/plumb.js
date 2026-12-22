@@ -13,8 +13,9 @@ export const POSES = Object.keys(ARMS);
 export const framing = (x, y, h) => { const zoom = h / 1400; return { x: 640 - (x - 640) / zoom, y: FOOT - (y - 360) / zoom, zoom }; };
 
 // ---- the figure ------------------------------------------------------------------------------------------------------------------
-const LEAN = { rest: 0, drop: -0.045, point: -0.07, finger: 0.06, barrage: 0.11, wind: -0.1, after: 0.02, flick: 0.1 };
-const HEADSET = { rest: {}, drop: { view: "quarter" }, point: { view: "quarter" }, finger: { yaw: -0.1, pitch: -0.02 }, barrage: { yaw: -0.04 }, wind: { view: "quarter", expression: "shout", jaw: 0.6 }, after: { view: "side", flip: true }, flick: { yaw: -0.1, expression: "shout", jaw: 0.5 } };
+const LEAN = { rest: 0, drop: -0.045, point: -0.07, finger: 0.06, barrage: 0.11, wind: -0.1, after: 0.02, flick: 0.1, cock: -0.05, follow: 0.12, release: -0.03 };
+const HEADSET = { rest: {}, drop: { view: "quarter" }, point: { view: "quarter" }, finger: { yaw: -0.1, pitch: -0.02 }, barrage: { yaw: -0.04 }, wind: { view: "quarter", expression: "shout", jaw: 0.6 }, after: { view: "side", flip: true }, flick: { yaw: -0.1, expression: "shout", jaw: 0.5 }, cock: { yaw: 0.22, expression: "power" }, follow: { yaw: -0.2, expression: "shout", jaw: 0.8 }, release: { view: "quarter" } };
+const FLICKS = ["finger", "flick", "cock", "follow"];
 // the head is big and sits straight on the shoulders, no neck: a seal
 export const HEAD_K = 1.38;
 export const place = (x, y) => [640 + (x - 640) * HEAD_K, 400 + DROP + (y - 400) * HEAD_K];
@@ -39,7 +40,7 @@ export function figure(P, o = {}) {
   const { pose = "drop", crop = "full", outline = 0, t = 0, glow = 1, noHead, line = pose === "drop" || pose === "wind", fly = 0.86, small, twist = 0, swing = 0, breath = 0 } = o, A = ARMS[pose];
   const full = crop === "full", breathe = 1.8 * Math.sin(t * 2.1), tip = lean(LEAN[pose] + 0.13 * twist), q = { ...o, fly };
   const body = (draw) => P.with(barrel, () => P.with(tip, draw)), trunk = (draw) => P.with(belly, () => P.with(tip, draw));
-  const rarm = () => body(() => arm(P, "R", A.R, pose === "finger" || pose === "flick" ? { ...q, heavy: true } : q));
+  const rarm = () => body(() => arm(P, "R", A.R, FLICKS.includes(pose) ? { ...q, heavy: true } : q));
   const face = () => {
     if (noHead) return;
     const k = small ? 1.1 : 1, turned = twist ? { yaw: 0.34 * twist, roll: -0.08 * twist } : {};
@@ -61,7 +62,7 @@ export function figure(P, o = {}) {
   else if (pose !== "barrage" && pose !== "after") rarm();
   // the epaulette lies over the root of a raised sleeve
   if (pose === "barrage") volley(P, t, { rim: o.rim ?? RIM, tip });
-  if (pose === "barrage" || pose === "finger" || pose === "flick") body(() => shoulders(P, o.sway));
+  if (pose === "barrage" || FLICKS.includes(pose)) body(() => shoulders(P, o.sway));
 }
 
 // the barrage, drawn on twos: each drawing two huge foreshortened fists coming at the lens, each on its own shoulder, and

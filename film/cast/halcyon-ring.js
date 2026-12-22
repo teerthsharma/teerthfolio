@@ -123,9 +123,10 @@ export function chips(P, x, y, s, t) {
 
 // pearl petals loose on the air
 export function petals(P, t, n, o = {}) {
-  const { x = 640, y = 360, rx = 700, ry = 420, rise = 60, s = 1, a1 = 1 } = o, Q = pen(P, { alpha: a1 });
+  const { x = 640, y = 360, rx = 700, ry = 420, rise = 60, s = 1, a1 = 1, avoid } = o, Q = pen(P, { alpha: a1 });
   for (let i = 0; i < n; i++) {
     const u = (hash(i + 7) + (t * rise * (0.5 + hash(i))) / (ry * 2)) % 1, px = x + (hash(i + 17) - 0.5) * 2 * rx + 30 * Math.sin(t * 1.7 + i), py = y + ry - u * ry * 2, r = (6 + 9 * hash(i + 27)) * s, a = t * 2 * (hash(i + 3) - 0.3) + i * 2;
+    if (avoid && Math.hypot(px - avoid[0], py - avoid[1]) < avoid[2] + r) continue;
     const c = Math.cos(a), sn = Math.sin(a), q = (dx, dy, k) => [px + dx * c - dy * sn, py + dx * sn + dy * c, k];
     Q.fill([q(0, -r * 1.3, 1), q(r * 0.65, 0), q(0, r, 0), q(-r * 0.65, 0)], { col: i % 3 ? "#ffc0e2" : "#fff5fb", ink: "#c2448c", inkW: 1.4 });
   }

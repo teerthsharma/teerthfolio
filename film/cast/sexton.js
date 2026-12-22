@@ -2,10 +2,10 @@
 // an ash-violet robe with brass clasps, a bell-shaped sleeve, a ring of keys on a staff. Head and bust are in sealHead's coordinates;
 // full() stands on its own with the hem at y 700.
 import { mix } from "../painter.js";
-import { CX, both, flip, hash, sealHead, turn } from "./seal-head.js";
-import { BRASS, INK, IRON, RIM, circ, key, pen, staff } from "./sexton-keys.js";
+import { CX, SKULL, both, flip, hash, sealHead, turn } from "./seal-head.js";
+import { BRASS, INK, IRON, RIM, circ, key, pen, rigid, staff } from "./sexton-keys.js";
 
-export { staff, turn };
+export { rigid, staff, turn };
 
 const BONE = { lit: "#f8efd8", base: "#e0d2b8", shade: "#a8939c", deep: "#6d5578" };
 const HAIR = { lit: "#6d568c", mid: "#47355f", dark: "#2b1f3f", deep: "#1b132a", hi: "#c3abe4" };
@@ -189,12 +189,41 @@ function maw(P, o) {
   }
 }
 
+// the lower face, over the shared head's soft fur: flat two-tone cel in the robe's line weight, a round pup muzzle and cream patch
+function muzzle(P, o) {
+  const { f, l } = pen(P), g = Math.min(0.6, o.grin) / 0.6;
+  f(both([[640, 226], [610, 232], [576, 252], [553, 278], [538, 312], [524, 340], [560, 376], [640, 396]]), { z: 14, clip: SKULL, col: PAL.fur, col2: PAL.light, grad: [640, 385, 600, 270], hard: 0.9, shade: PAL.dark, shadeW: 16, light: [-0.5, -0.86] });
+  f(both([[640, 246], [616, 240], [588, 250], [566, 272], [563, 298], [578, 318], [608, 326], [640, 318]]), { z: 26, col: "#fbf3df", col2: "#d9c6bc", grad: [650, 320, 615, 262], hard: 0.78, ink: PAL.ink, inkW: 3.4 });
+  if (o.fangs) { // the closed grin: teeth clenched from corner to corner, two fangs over the lower lip
+    const q = [[582, 288, 1], [612, 303], [640, 293], [668, 303], [698, 288, 1], [678, 316], [640, 325], [602, 316]];
+    f(q, { z: 28, col: "#fbf3df", ink: PAL.ink, inkW: 3.6 });
+    l([[588, 294], [600, 308], [608, 304], [620, 317], [630, 305], [640, 316], [650, 305], [660, 317], [672, 304], [680, 308], [692, 294]].map(([x, y]) => [x, y, 1]), Array(3).fill(2.2), PAL.ink, { z: 29, clip: q });
+    for (const x of [610, 670]) f([[x - 7, 301, 1], [x + 7, 301, 1], [x, 330, 1]], { z: 30, col: "#fbf3df", ink: PAL.ink, inkW: 2.4 });
+  } else if (g > 0.08) {
+    const maw = both([[640, 296], [620, 304], [592, 300], [600, 312 + 16 * g], [640, 318 + 22 * g]]);
+    f(maw, { z: 28, col: "#2a0b22", ink: PAL.ink, inkW: 3 });
+    for (const x of [606, 622, 658, 674]) f([[x - 6, 300, 1], [x + 6, 301, 1], [x, 301 + 12 * g + (x === 606 || x === 674 ? 7 * g : 0), 1]], { z: 28, clip: maw, col: "#fbf3df", ink: PAL.ink, inkW: 1.2 });
+  }
+  l([[590, 296], [614, 303], [640, 292], [666, 303], [690, 296]], [1, 4, 4.6, 4, 1], PAL.ink, { z: 30 });
+  l([[640, 272], [640, 292]], [3.4, 3], PAL.ink, { z: 30 });
+  const nose = both([[640, 235.5], [626, 236.5], [615, 242], [613, 250], [618, 258], [627, 261.5], [633, 268], [640, 273]]);
+  f(nose.map(([x, y]) => [x, y + 5]), { z: 39, col: "#6d5578", a1: 0.55, soft: 3 }); // its shadow on the pads
+  f(nose, { z: 40, col: PAL.nose, col2: "#5a5470", grad: [640, 256, 640, 240], hard: 0.7, jag: 5, ink: PAL.ink, inkW: 2.6, tex: 0.25 });
+  f(both([[640, 259], [626, 256], [616, 251], [620, 258], [627, 261], [633, 267], [640, 271]]), { z: 40, clip: nose, col: "#141019" });
+  M.forEach((m) => {
+    f(m([[621, 252, 1], [627, 250], [633, 254], [631, 260], [625, 258]]), { z: 40, col: "#08070b" });
+    l(m([[617, 246], [623, 241], [632, 239.5]]), [0, 2.2, 0], "#c4c2d4", { z: 40 });
+  });
+  M.forEach((m) => { for (const [x, y] of [[586, 272], [596, 286], [580, 290]]) f(circ(...m([[x, y]])[0], 2.2, 2.2, 8), { z: 30, col: PAL.ink }); });
+}
+
 // seal head, mask, crown, flames: everything that turns, except the long hair
 export function face(P, o0 = {}) {
   const o = opts(o0), { l } = pen(P);
   P.with(turn(o), () => {
     crownBack(P, o);
     sealHead(P, { t: o.t, pal: PAL, open: 0, low: 0, four: false, grin: Math.min(1, o.grin), rim: o.rim });
+    muzzle(P, o);
     if (o.grin > 0.6) maw(P, o);
     l([[507, 262], [508, 298], [524, 338], [562, 373], [640, 393], [718, 373], [756, 338], [772, 298], [773, 262]], [2, 5, 6, 7, 7, 7, 6, 5, 2], PAL.ink, { z: 24 });
     mask(P, o);
@@ -235,7 +264,7 @@ export function palm(P, at, ang = 0, s = 1, mir = 1) {
       l([p(len * 0.45, -w * 0.5), p(len * 0.47, w * 0.4)], [0, 1.8, 0], INK, { a1: 0.6 });
     };
     finger(18, -34, 1.15, 40, 11);
-    finger(13, -58, 0.4, 52, 9.5); finger(0, -64, 0.06, 60, 9.5); finger(-13, -61, -0.25, 54, 9.5); finger(-23, -50, -0.62, 42, 8.5);
+    finger(17, -58, 0.52, 56, 8); finger(2, -65, 0.1, 66, 8); finger(-13, -62, -0.32, 60, 8); finger(-24, -50, -0.82, 46, 7.5);
     f([[-20, 8], [-30, -22], [-30, -52], [-14, -66], [0, -68], [15, -63], [24, -44], [22, -20], [18, 8]], flesh);
     l([[14, -16], [4, -34], [-16, -42]], [0, 2, 0], INK, { a1: 0.75 }); l([[18, -30], [2, -50], [-18, -54]], [0, 1.6, 0], INK, { a1: 0.55 });
   });
@@ -379,10 +408,12 @@ function armBust(P, o) {
   brassEdge(P, [[978, 640], [950, 614], [924, 654]], 7); brassEdge(P, [[920, 652], [894, 608], [860, 628]], 7);
   l([[830, 470], [900, 512], [950, 590]], [0, 2.6, 0], BRASS.dark, { clip: cap });
   clasp(P, 892, 502, 22);
-  staff(P, { grip, ang, above: mix(182, 140, lift), below: 460, R: 128, n: 11, t: o.t, rim: o.rim, swing: 1 + o.burst * 2 });
-  wrist(P, bell.mouth, [grip[0] + 12, grip[1] + 8], 27);
+  rigid(P, grip, () => {
+    staff(P, { grip, ang, above: mix(182, 140, lift), below: 460, R: 128, n: 11, t: o.t, rim: o.rim, swing: 1 + o.burst * 2 });
+    wrist(P, bell.mouth, [grip[0] + 12, grip[1] + 8], 27);
+  });
   bell.front();
-  fist(P, grip, ang, 1.4, 1);
+  rigid(P, grip, () => fist(P, grip, ang, 1.4, 1));
 }
 
 // opts: t, expression ("calm" | "power" | "shout"), yaw, pitch, roll, grin, flame (0 = dark sockets), glow, rim, wind, burst, staff (show the ring), lift
@@ -469,11 +500,14 @@ export function full(P, o0 = {}) {
   capeFull(P, o);
   const E1 = [mix(530, 492, free), mix(352, 326, free)], w1 = p.hand;
   const freeArm = () => {
-    const b1 = sleeve(P, [566, 262], p.elbow1 ?? E1, [w1[0] + mix(-6, 16, free), w1[1] + mix(0, 6, free)], { w: 23, flare: mix(56, 90, free), droop: mix(48, 112, free), open: 0.2, rim: o.rim, t: o.t + 2 });
-    if (p.both) { b1.front(); fist(P, w1, p.ang, 0.7, -1); }
-    else if (o.clench) { wrist(P, [w1[0] + 40, w1[1] + 8], w1, 11); b1.front(); fist(P, [w1[0], w1[1] - 4], -0.5, 0.82, -1); }
-    else if (free > 0.5) { wrist(P, [w1[0] + 42, w1[1] + 9], w1, 11); b1.front(); palm(P, w1, -1.05, 0.8, -1); }
-    else { wrist(P, [w1[0] - 30, w1[1] - 4], w1, 9); b1.front(); key(P, [w1[0] + 5, w1[1] + 6], 0.12, 72, { tip: "bit", base: true, w: 7, r: 14, rim: o.rim, mat: { lit: BRASS.lit, dark: BRASS.dark } }); fist(P, [w1[0] + 3, w1[1] - 8], 0.12, 0.54, -1); }
+    // a clenched fist on a posed elbow: the bell is run down the forearm so that its cuff sits on the wrist
+    const seat = o.clench && p.elbow1, gap = Math.hypot(w1[0] - (p.elbow1 ?? E1)[0], w1[1] - (p.elbow1 ?? E1)[1]) || 1, fa = [(w1[0] - (p.elbow1 ?? E1)[0]) / gap, (w1[1] - (p.elbow1 ?? E1)[1]) / gap];
+    const H1 = seat ? [w1[0] + fa[0] * 10, w1[1] + fa[1] * 10] : [w1[0] + mix(-6, 16, free), w1[1] + mix(0, 6, free)];
+    const b1 = sleeve(P, [566, 262], p.elbow1 ?? E1, H1, { w: 23, flare: mix(56, 90, free), droop: mix(48, 112, free), open: 0.2, rim: o.rim, t: o.t + 2 });
+    if (p.both) { b1.front(); rigid(P, p.grip, () => fist(P, w1, p.ang, 0.7, -1)); }
+    else if (o.clench) { rigid(P, w1, () => wrist(P, seat ? [w1[0] - fa[0] * 40, w1[1] - fa[1] * 40] : [w1[0] + 40, w1[1] + 8], w1, 11)); b1.front(); rigid(P, w1, () => fist(P, [w1[0], w1[1] - 4], -0.5, 0.82, -1)); }
+    else if (free > 0.5) { rigid(P, w1, () => wrist(P, [w1[0] + 42, w1[1] + 9], w1, 13)); b1.front(); rigid(P, w1, () => palm(P, w1, -0.8, 0.9, -1)); }
+    else { wrist(P, [w1[0] - 30, w1[1] - 4], w1, 9); b1.front(); rigid(P, w1, () => { key(P, [w1[0] + 5, w1[1] + 6], 0.12, 72, { tip: "bit", base: true, w: 7, r: 14, rim: o.rim, mat: { lit: BRASS.lit, dark: BRASS.dark } }); fist(P, [w1[0] + 3, w1[1] - 8], 0.12, 0.54, -1); }); }
   };
   if (!p.both) freeArm();
   P.with(onBody, () => { face(P, h); });
@@ -483,12 +517,15 @@ export function full(P, o0 = {}) {
   const E = p.elbow ?? [mix(770, 772, lift), mix(390, 354, lift)];
   const aL = Math.hypot(p.grip[0] - E[0], p.grip[1] - E[1]) || 1, au = [(p.grip[0] - E[0]) / aL, (p.grip[1] - E[1]) / aL];
   if (p.both) freeArm(); // both flippers on the staff: that arm crosses in front of him
-  const H = p.elbow ? [p.grip[0] - au[0] * 22, p.grip[1] - au[1] * 22] : [p.grip[0] - mix(12, 22, lift), p.grip[1] + mix(10, 12, lift)];
-  const b2 = sleeve(P, [708, 260], E, H, { w: p.elbow ? 34 : 28, flare: p.elbow ? 130 : 110, droop: p.elbow ? 110 : mix(60, 92, lift), open: 0.24, rim: o.rim, t: o.t });
-  staff(P, { grip: p.grip, ang: p.ang, above: p.above, below: p.below, R: p.R, n: 11, t: o.t, rim: o.rim, swing: 1 + o.burst * 2 });
-  wrist(P, p.elbow ? [p.grip[0] - au[0] * 46, p.grip[1] - au[1] * 46] : [p.grip[0] - 46, p.grip[1] + mix(3, 28, lift)], p.grip, 14);
+  const cuff = (p.flare ?? 130) * 0.3 - 16; // the bell's mouth lands on the wrist, just behind the fist
+  const H = p.elbow ? [p.grip[0] + au[0] * cuff, p.grip[1] + au[1] * cuff] : [p.grip[0] - mix(12, 22, lift), p.grip[1] + mix(10, 12, lift)];
+  const b2 = sleeve(P, [708, 260], E, H, { w: p.elbow ? 34 : 28, flare: p.flare ?? (p.elbow ? 130 : 110), droop: p.droop ?? (p.elbow ? 110 : mix(60, 92, lift)), open: 0.24, rim: o.rim, t: o.t });
+  rigid(P, p.grip, () => {
+    staff(P, { grip: p.grip, ang: p.ang, above: p.above, below: p.below, R: p.R, n: 11, t: o.t, rim: o.rim, swing: 1 + o.burst * 2 });
+    wrist(P, p.elbow ? [p.grip[0] - au[0] * 46, p.grip[1] - au[1] * 46] : [p.grip[0] - 46, p.grip[1] + mix(3, 28, lift)], p.grip, 14);
+  });
   b2.front();
-  fist(P, p.grip, p.ang, 0.7, 1);
+  rigid(P, p.grip, () => fist(P, p.grip, p.ang, 0.7, 1));
   if (pen(P).k < 0.27) speck(P, o, p);
 }
 
@@ -504,7 +541,7 @@ function speck(P, o, p) {
     f(circ(640, 262, 26, 18), { z: 34, col: "#2a2634" });
   }));
   const { l } = pen(P), hoop = circ(p.ring[0], p.ring[1], p.R * 0.92, p.R * 0.92, 24);
-  l([...hoop, hoop[0]], [30, 30], INK); l([...hoop, hoop[0]], [19, 19], BRASS.base);
+  rigid(P, p.grip, () => { l([...hoop, hoop[0]], [30, 30], INK); l([...hoop, hoop[0]], [19, 19], BRASS.base); });
 }
 
 // flat shapes of the standing figure (lift 0), in full()'s coordinates

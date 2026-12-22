@@ -7,8 +7,8 @@ const both = (half) => [...half, ...flip(half).reverse().filter((p) => Math.abs(
 const RIM = "#ffc94a";
 
 // drawn on the sheet with the neck at (640, 420); t drives the gale
-export function back(P, { t = 0 } = {}) {
-  const w = (i, a) => a * (Math.sin(t * 6 + i * 1.9) + 0.4 * Math.sin(t * 11 + i * 3.1));
+export function back(P, { t = 0, turn = 0 } = {}) {
+  const w = (i, a) => 2.2 * a * (Math.sin(t * 9 + i * 1.9) + 0.4 * Math.sin(t * 17 + i * 3.1));
   const cape = [[640, 396], [500, 416], [400, 470], [356, 620], [300 + w(1, 12), 850], [190 + w(2, 30), 1120 + w(3, 24), 1], [330, 1070], [420 + w(4, 26), 1190, 1], [520, 1100], [640 + w(5, 20), 1200], [760, 1100], [900 + w(6, 30), 1210, 1], [980, 1080],
     [1180 + w(7, 44), 1130 + w(8, 40), 1], [1080 + w(9, 30), 920], [1190 + w(10, 50), 760 + w(11, 40), 1], [990, 650], [880, 470], [780, 416]];
   P.fill(cape, { col: NAVY.dark, col2: NAVY.deep, grad: [640, 420, 640, 1100], hard: 0.5, jag: 26, ink: INK, inkW: 9, rim: RIM, rimW: 16, rimDir: [0.95, -0.3], tex: 0.35 });
@@ -30,6 +30,8 @@ export function back(P, { t = 0 } = {}) {
     P.fill(yoke, { col: NAVY.base, ink: INK, inkW: 9, shade: NAVY.dark, shadeW: 40, ...rim });
     P.line(m([[560, 420], [430, 460], [340, 560]]), [0, 8, 0], INK, { clip: yoke });
   }
+  // the hat alone swings round with the look: no face shows from behind
+  P.with((x, y) => [x + 52 * turn, y + (x - 640) * 0.09 * turn], () => {
   // the hat from behind: round crown, the long brim down over the collar
   const brim = both([[640, 232], [530, 246], [480, 310], [410, 390], [290, 458, 1], [370, 490], [500, 486], [640, 516]]);
   P.fill(brim, { col: "#b88400", ink: INK, inkW: 8, shade: "#6a4400", shadeW: 40, rim: "#ffe08a", rimW: 12, rimDir: [0.9, -0.45] });
@@ -40,4 +42,5 @@ export function back(P, { t = 0 } = {}) {
   // stitched rows round the long back brim, and its lit lip
   for (const d of [0, 26]) P.line(both([[640, 470 - d], [500, 446 - d], [390 + d, 460 - d * 0.9]]).sort((p, q) => p[0] - q[0]), [1, 5, 1], "#5c3a00", { clip: brim });
   P.line([[312, 462], [480, 478], [640, 500], [800, 478], [968, 462]], [2, 9, 10, 9, 2], "#ffd860", { clip: brim });
+  });
 }

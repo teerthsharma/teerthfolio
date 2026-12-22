@@ -7,7 +7,7 @@ const SKIN = "#d89c74";
 const oval = (x, y, rx, ry, n = 14, a0 = 0, a1 = 6.283) => Array.from({ length: n }, (_, i) => { const a = a0 + (i / (a1 - a0 < 6 ? n - 1 : n)) * (a1 - a0); return [x + rx * Math.cos(a), y + ry * Math.sin(a)]; });
 
 // one standing soldier. (x, y): between his feet. s: 1 = 300 px tall. haze: 0 near .. 1 lost in the heat
-function man(P, x, y, s, i, t, haze) {
+function man(P, x, y, s, i, t, haze, up = 0) {
   const c = (near, far = "#f08a42") => mixc(near, far, haze);
   const kind = Math.floor(hash(i + 31) * 4);
   const sx = hash(i + 2) > 0.5 ? 1 : -1, tall = 0.9 + 0.22 * hash(i + 21);
@@ -23,7 +23,7 @@ function man(P, x, y, s, i, t, haze) {
   }
   // the spear, upright at rest
   const hx = sx * 70, L = 340 + 60 * hash(i), tilt = (hash(i + 13) - 0.5) * 70;
-  const butt = [hx - tilt * 0.4, -20], head = [hx + tilt, -L - 20];
+  const butt = [hx - tilt * 0.4, -20 - 130 * up], head = [hx + tilt * (1 + up), -L - 20 - 150 * up];
   limb([butt, head], [7, 6], c("#2a0a12", "#b04c22"));
   const dx = head[0] - butt[0], dy = head[1] - butt[1], l = Math.hypot(dx, dy), ax = dx / l, ay = dy / l;
   const tip = (u, v) => [head[0] + (ax * u - ay * v), head[1] + (ay * u + ax * v), 1];
@@ -196,13 +196,13 @@ export function runner(P, x, y, s, i, phase, { haze = 0, kind = Math.floor(hash(
 }
 
 // the ink drawing of whatever `draw` queues, on white: dark stays ink, everything else burns out to paper
-export function burned(P, draw, ink = "#4a0a12", paper = "#fff4d4") {
+export function burned(P, draw, ink = "#4a0a12", paper = "#fff4d4", cut = 0.13, edge = ink) {
   const n = P.queue.length;
   draw();
   for (const d of P.queue.slice(n)) {
     const v = rgb(d.col ?? "#000000");
-    d.col = !d.line && 0.3 * v[0] + 0.59 * v[1] + 0.11 * v[2] > 0.13 ? paper : ink;
-    d.ink = ink;
+    d.col = !d.line && 0.3 * v[0] + 0.59 * v[1] + 0.11 * v[2] > cut ? paper : ink;
+    d.ink = d.col === ink ? edge : ink; // so plates still read inside a solid black
     d.col2 = d.shade = d.rim = undefined;
     d.add = 0;
   }
@@ -232,18 +232,27 @@ export function banner(P, x, y, h, t, seed, haze) {
 
 // the host, from the horizon down. z: depth (1 = the nearest rank). rush: how far it has run at the lens (depth shrinks by
 // exp(-rush)). flags: banners among the men
-export function host(P, t, { hz = 300, floor = 430, unit = 1, run = 0, near = 1.25, mist = 0, rush = 0, flags = true } = {}) {
+// hail: the time the front rank answers with its spears; the wave runs back into the distance
+export function host(P, t, { hz = 300, floor = 430, unit = 1, run = 0, near = 1.25, mist = 0, rush = 0, flags = true, hail = 0 } = {}) {
+  const T = Math.floor(t * 12 + 1e-6) / 12, cheer = (z, id) => { const a = T - hail - (z - near) * 0.055 - 0.12 * hash(id + 6); return hail && a > 0 ? Math.min(1, a * 6) * (0.75 + 0.25 * Math.sin(a * 13 + id)) : 0; };
   const k = Math.exp(-rush), rows = [];
   for (let z = near, r = 0; z * k < 28; z *= 1.27, r++) rows.push({ z: z * k, r });
   for (const { z, r } of rows.reverse()) {
     const s = unit / z, y = hz + floor / z, haze = Math.min(0.92, Math.max(mist, (z - 1.4) / 9));
-    if (s < (run ? 0.13 : 0.085)) { rank(P, y, s, r * 31, mixc("#4a0f18", "#f79a50", haze), run ? t : 0); continue; }
+    if (s < (run ? 0.13 : 0.085)) { rank(P, y - 150 * s * cheer(z, r), s, r * 31, mixc("#4a0f18", "#f79a50", haze), run ? t : 0); continue; }
     const gap = (run ? 186 : 158) * s, off = ((r % 2) * 0.5 + 0.2 * hash(r * 7)) * gap;
     for (let j = -1; j * gap < 1360; j++) {
       const id = r * 97 + j + 5, x = j * gap + off + (hash(id) - 0.5) * gap * 0.24, Y = y + (hash(id + 1) - 0.5) * 26 * s;
-      if (flags && hash(id + 2) > 0.93) banner(P, x, Y, 620 * s, t, id, haze);
+      if (flags && hash(id + 2) > 0.93) banner(P, x, Y, 620 * s * (1 + 0.35 * cheer(z, id)), t, id, haze);
       else if (run) runner(P, x, Y, s * (0.88 + 0.24 * hash(id + 3)), id, Math.floor(t * 12 + 1e-6) + Math.floor(hash(id + 8) * 4), { haze });
-      else man(P, x, Y, s * (0.88 + 0.24 * hash(id + 3)), id, t, haze);
+      else {
+        const up = cheer(z, id), age = T - hail - (z - near) * 0.055;
+        man(P, x, Y - 44 * s * up, s * (0.88 + 0.24 * hash(id + 3)), id, t, haze, up);
+        if (hail && age > 0 && age < 0.3 && hash(id + 4) > 0.8) { // the sun catches the spears as they go up
+          const R = 90 * s * Math.sin((Math.PI * age) / 0.3), gy = Y - 600 * s;
+          if (R > 1) P.fill([[x - R, gy, 1], [x - R * 0.14, gy - R * 0.14, 1], [x, gy - R, 1], [x + R * 0.14, gy - R * 0.14, 1], [x + R, gy, 1], [x + R * 0.14, gy + R * 0.14, 1], [x, gy + R, 1], [x - R * 0.14, gy + R * 0.14, 1]], { col: [3, 2.7, 1.8], wob: 0 });
+        }
+      }
     }
   }
 }

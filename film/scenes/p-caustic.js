@@ -1,7 +1,7 @@
 // The Tidelight Regent. The pup sinks into a drowned palace and takes its throne; one finger lifts, the light of the sea bends to one
 // cusp of a curve, the false city of bright cells slides apart along it, and only the true lights stand where they stood.
 import * as S from "../cast/regent.js";
-import { burst, hash, inCubic, outBack, outCubic, ramp, shake, smooth, twos } from "../fx.js";
+import { act, burst, hash, inCubic, outBack, outCubic, ramp, shake, smooth, twos } from "../fx.js";
 import { mix, mixc } from "../painter.js";
 
 export const dur = 18;
@@ -48,6 +48,8 @@ void main() {
   float net = pow(1. - abs(noise(q * 2.) - noise(q * 2.7 + 4.)), 14.);
   vec3 sea = mix(vec3(.02, .004, .012), vec3(.3, .07, .06), l * l * .7) + vec3(.9, .6, .18) * net * (.25 + .6 * smoothstep(720., 0., p.y));
   sea += vec3(1.3, .8, .28) * smoothstep(7., 0., e) * step(0., e) * uK;
+  float R = length((p - uB.xy) * vec2(1., 1.35)) + 52. * fbm(p * .012 + uT);
+  sea += vec3(1.1, .72, .24) * pow(.5 + .5 * cos(R * .075 + uT * 11.), 18.) * smoothstep(60., 130., R) * smoothstep(620., 130., R);
   vec3 col = mix(c, sea, w) + vec3(1.3, 1.05, .6) * smoothstep(.05, 0., abs(front)) * step(.001, uK);
   o = vec4(col, 1);
 }`;
@@ -178,6 +180,7 @@ const CELLS = TOWERS.flatMap(([x, w, top], i) => {
   }
   return out;
 });
+const HAZED = { col: "#4a2220", col2: "#241012", inkW: 3.5, rimW: 4 };
 function tower(P, [x, w, top, crown], o) {
   const l = x - w / 2, r = x + w / 2;
   const head = crown === 0 ? [[l, top, 1], [l + w * 0.2, top - 16, 1], [x, top - 66, 1], [r - w * 0.2, top - 16, 1], [r, top, 1]] : crown === 1 ? [[l, top, 1], [l, top - 24, 1], [l + w * 0.24, top - 24, 1], [l + w * 0.24, top - 8, 1], [x - 9, top - 8, 1], [x, top - 86, 1], [x + 9, top - 8, 1], [r - w * 0.24, top - 8, 1], [r - w * 0.24, top - 24, 1], [r, top - 24, 1], [r, top, 1]] : [[l, top, 1], [l + w * 0.14, top - 34], [x, top - 52], [r - w * 0.14, top - 34], [r, top, 1]];
@@ -224,9 +227,17 @@ function cell(P, c, x, y, col, o = {}) {
   P.line([[x - 8 * c.kx, y + 2], [x + 8 * c.kx, y + 2]], [1.4, 1.4], INK, { a1: 0.45, step: 40 });
 }
 // a true tower: slim, standing among the others with a window like theirs. g 0..1 raises its gold frame and glow
+// five lights, five buildings: spire, dome, battlement, twin gable, needle
+const CROWNS = {
+  150: [1.0, [[-26, -34], [0, -92], [26, -34]]],
+  372: [1.3, [[-30, -34], [-24, -66], [0, -82], [24, -66], [30, -34]]],
+  604: [0.82, [[-26, -34], [-30, -74], [-12, -74], [-12, -58], [12, -58], [12, -74], [30, -74], [26, -34]]],
+  850: [1.18, [[-32, -34], [-18, -70], [0, -44], [18, -70], [32, -34]]],
+  1080: [0.74, [[-22, -34], [-9, -56], [0, -122], [9, -56], [22, -34]]],
+};
 const pierShape = (x, y) => {
-  const edge = (m) => Array.from({ length: 8 }, (_, i) => [x + m * (33 + i * 2.6 + 9 * hash(x + m * 7 + i)), y + 34 + i * 52, i % 7 ? 1 : 0]);
-  return [[x - 26, y - 34, 1], [x, y - 78, 1], [x + 26, y - 34, 1], [x + 36, y - 20, 1], ...edge(1), [x + 62, BASE + 130, 1], [x - 62, BASE + 130, 1], ...edge(-1).reverse(), [x - 36, y - 20, 1]];
+  const [wide, crown] = CROWNS[x] ?? CROWNS[x === 830 ? 372 : x === 990 ? 604 : 850], edge = (m) => Array.from({ length: 8 }, (_, i) => [x + m * wide * (33 + i * 2.6 + 9 * hash(x + m * 7 + i)), y + 34 + i * 52, i % 7 ? 1 : 0]);
+  return [...crown.map(([dx, dy]) => [x + dx, y + dy, 1]), [x + 36, y - 20, 1], ...edge(1), [x + 62 * wide, BASE + 130, 1], [x - 62 * wide, BASE + 130, 1], ...edge(-1).reverse(), [x - 36, y - 20, 1]];
 };
 function pier(P, [x, y], g, t, col = TRUE) {
   const face = mixc("#2a101a", "#5a2a2a", g), low = mixc("#10050b", "#1c0a10", g);
@@ -286,7 +297,14 @@ function city(P, t, { lit = 1, drain = 0, cut = -1, seam = 0, blank = null } = {
     });
   };
   farCity(P, 1 - smooth(0.02, 0.6, c_), 1 - smooth(0.02, 0.4, c_));
-  if (cut < 0) { for (const T of TOWERS) tower(P, T, {}); for (const c of CELLS) window_(c); piers(); nearStone(P); return; }
+  if (cut < 0) {
+    for (const odd of [1, 0]) {
+      TOWERS.forEach((T, i) => { if (i % 2 === odd) tower(P, T, odd ? HAZED : {}); });
+      for (const c of CELLS) if (c.i % 2 === odd) window_(c);
+      if (odd) for (const [y, a1] of [[430, 0.16], [540, 0.2]]) P.fill([[-300, y, 1], [1580, y, 1], [1580, 760, 1], [-300, 760, 1]], { col: "#a8601c", a1: a1 * (1 - 0.8 * drain), soft: 80, step: 80 });
+    }
+    piers(); nearStone(P); return;
+  }
   const fade = 1 - smooth(0.2, 0.45, cut), hot = 1 - smooth(0.08, 0.35, cut);
   for (const above of [false, true]) SLAB_X.forEach((_, g) => {
     const mine = TOWERS.map((T, i) => [T, i]).filter(([, i]) => SLAB[i] === g);
@@ -294,7 +312,7 @@ function city(P, t, { lit = 1, drain = 0, cut = -1, seam = 0, blank = null } = {
     const edge = [x0, ...[0.2, 0.4, 0.6, 0.8].map((u) => mix(x0, x1, u)), x1, ...(x0 < 700 && x1 > 700 ? [700] : [])].sort((p, q) => p - q).map((X) => (X === 700 ? [X, cutY(X), 1] : [X, cutY(X)]));
     P.with(shift(above, g), () => {
       for (const [T, i] of mine) {
-        tower(P, T, { clip: above ? ABOVE : BELOW });
+        tower(P, T, { ...(i % 2 ? HAZED : {}), clip: above ? ABOVE : BELOW });
         for (const c of CELLS) if (c.i === i && c.y < cutY(c.x) === above) window_(c);
       }
       if (fade <= 0 || !above) return; // the cut face rides off on the upper halves only, hot, then gone
@@ -381,18 +399,21 @@ function rings(P, x, y, age, col = S.GLOW) {
 }
 
 // the Regent from behind: broken ring, one round white head turned a little to the city, the locks swept left off the crown
-function behind(P, t, x, y, h) {
-  P.with(S.at({ x, y, h }), () => {
+function behind(P, t, x, y, h, keys, tilt = 0, cycle = false) {
+  const still = (px, py) => [px, py, 1], c = Math.cos(tilt), s = Math.sin(tilt);
+  const nod = (px, py) => [640 + (px - 640) * c - (py - 420) * s, 420 + (px - 640) * s + (py - 420) * c, 1];
+  P.with(S.at({ x, y, h }), () => P.with(keys ? act(t, { x: 640, foot: 1300, top: 0, snap: 4, body: 0.28, keys }) : still, () => {
     const arc = (r, a0, a1) => Array.from({ length: 33 }, (_, i) => { const a = mix(a0, a1, i / 32); return [640 + r * Math.cos(a), 240 + r * Math.sin(a)]; });
     P.line(arc(245, -0.55, 4.75), [6, 40, 40, 6], INK, { wob: 0 });
     P.line(arc(245, -0.53, 4.73), [2, 26, 26, 2], G.base, { wob: 0 });
     P.line(arc(252, -0.45, 4.65), [0, 8, 8, 0], G.lit, { wob: 0 });
     for (const [a, r, s] of [[-0.95, 262, 26], [-0.72, 292, 14]]) { const px = 640 + r * Math.cos(a), py = 240 + r * Math.sin(a) + 6 * Math.sin(t + s); P.fill([[px - s, py, 1], [px, py - s, 1], [px + s, py + 6, 1], [px - 4, py + s, 1]], { col: G.lit, ink: INK, inkW: 5 }); }
+    S.coral(P, 340, 500, -2.24, 190, 52, { t, seed: 5 }); S.coral(P, 290, 560, -2.99, 130, 38, { t, seed: 9, depth: 1 });
     const cloak = [[560, 392, 1], [720, 392, 1], [880, 440], [1010, 530], [1080, 720], [1150, 1000], [1190, 1300, 1], [90, 1300, 1], [130, 1000], [200, 720], [270, 530], [400, 440]];
     P.fill(cloak, { col: "#2c0e1a", col2: "#0a0307", grad: [560, 560, 760, 700], hard: 0.7, jag: 30, ink: INK, inkW: 10, rim: "#ff9a80", rimW: 20, rimDir: [0.8, -0.6], tex: 0.4 });
     for (const x of [-300, -190, -80, 90, 200, 310]) P.line([[640 + x * 0.45, 520], [640 + x * 0.8, 820], [640 + x * 1.25, 1290]], [0, 20, 30], INK, { clip: cloak });
     // the locks leave from the left of the crown only, and go behind the head
-    const sway = (k) => 12 * Math.sin(t * 2.4 + k);
+    const sway = (k) => (cycle ? 34 * Math.sin(k + 1.5708 * (Math.floor(t * 12 + 1e-3) % 4)) : 12 * Math.sin(t * 2.4 + k));
     [[[[610, 130], [520, 90], [400, 130], [270, 110], [130, 190]], 100], [[[590, 170], [470, 170], [400, 270], [280, 320], [130, 410]], 128], [[[580, 230], [490, 280], [450, 390], [360, 480], [230, 560]], 104], [[[610, 110], [540, 30], [420, 20], [300, 40], [200, -10]], 70]].forEach(([s, w], i) => {
       const q = S.lockShape(s.map(([px, py], j) => [px, py + (j > 2 ? sway(i + j) : 0)]), w);
       P.fill(q, { col: M.lit, col2: M.mid, grad: [s[1][0] - 10, s[1][1], s[1][0] + 30, s[1][1] + 40], hard: 0.95, ink: INK, inkW: 5.5, rim: "#ff9a80", rimW: 7, rimDir: [0.9, -0.2] });
@@ -400,24 +421,31 @@ function behind(P, t, x, y, h) {
       P.line(s.map(([px, py]) => [px - 4, py - 10]), [0, 4, 3, 0], INK, { clip: q });
     });
     // head and nape in one shape down into the ruff
-    const head = [[640, 90], [724, 106], [782, 164], [800, 236], [806, 300], [788, 358], [752, 452, 1], [528, 452, 1], [520, 370], [492, 278], [498, 188], [546, 116]];
+    P.with(nod, () => {
+    const head = [[640, 90], [724, 106], [782, 164], [800, 232], [830, 300], [788, 358], [752, 452, 1], [528, 452, 1], [520, 370], [492, 278], [498, 188], [546, 116]];
     P.fill(head, { col: "#eee6ea", ink: INK, inkW: 8, rim: "#ffc06a", rimW: 18, rimDir: [0.9, -0.4] });
     P.fill([[494, 150], [560, 190], [566, 270], [590, 340], [664, 392], [768, 376], [752, 460], [480, 460]], { col: "#aeb6cc", clip: head, soft: 2 });
     // the muzzle standing out past the cheek: a round white pad, a small nose, the corner of the mouth
-    const muzzle = [[786, 262], [826, 250], [870, 262], [894, 292], [884, 320], [850, 338], [808, 342], [780, 326]];
+    const muzzle = [[792, 268], [822, 258], [850, 268], [866, 292], [858, 318], [836, 334], [806, 338], [784, 322]];
     P.fill(muzzle, { col: "#fbf6f4", ink: INK, inkW: 5, rim: "#ffc06a", rimW: 8, rimDir: [0.9, -0.3] });
     P.fill([[790, 268, 1], [806, 300], [800, 340], [770, 340], [770, 268]], { col: "#eee6ea", soft: 3 });
-    P.fill([[862, 262], [886, 266], [896, 280], [884, 290], [868, 280]], { col: "#2a1c28", ink: INK, inkW: 3 });
-    P.line([[834, 318], [856, 322], [876, 310]], [0, 5, 2], INK);
-    P.line([[870, 292], [868, 308], [856, 322]], [2, 3, 0], INK);
-    for (const [px, py] of [[836, 296], [848, 302], [838, 310]]) P.fill(S_ring(px, py, 3), { col: INK });
-    // one eye, just this side of the curve: coral, lidded, lashed
-    P.fill([[752, 232, 1], [772, 222], [794, 230, 1], [790, 248], [770, 252]], { col: C.base, col2: C.deep, grad: [772, 252, 772, 226], ink: INK, inkW: 3 });
-    P.fill(S_ring(782, 236, 5), { col: "#14101c" });
-    P.line([[746, 236], [768, 220], [798, 229]], [3, 13, 5], INK);
-    for (const [px, py, qx, qy] of [[794, 228, 808, 218], [786, 222, 794, 210]]) P.line([[px, py], [qx, qy]], [6, 0], INK);
-    P.line([[778, 266], [764, 298], [776, 338]], [0, 5, 0], INK);
-    for (const [y0, x1, y1] of [[298, 950, 276], [310, 956, 318], [322, 936, 356]]) { const w = [[846, y0], [900, y0 - 6], [x1, y1]]; P.line(w, [7, 5, 0], INK); P.line(w, [3.5, 2.5, 0], "#fff7ee"); }
+    const nose = [[830, 259], [866, 255], [889, 273], [875, 294], [844, 290]];
+    P.line([...nose, nose[0]], Array(6).fill(17), "#fff7ee", { wob: 0 });
+    P.fill(nose, { col: "#2a1c28", ink: INK, inkW: 2 });
+    P.fill(S_ring(866, 270, 4), { col: "#fff7ee" });
+    P.line([[818, 314], [834, 322], [852, 310]], [0, 5, 2], INK);
+    P.line([[848, 290], [846, 306], [834, 322]], [2, 3, 0], INK);
+    // the round cheek and its blush, so it is the same animal as from the front
+    P.fill(S_ring(754, 304, 30).map(([px, py]) => [px, 304 + (py - 304) * 0.6]), { col: C.lit, a1: 0.8, soft: 9 });
+    P.line([[786, 252], [800, 300], [774, 350], [724, 372]], [0, 6, 5, 0], INK);
+    // one eye, just this side of the curve: half shut under a heavy lid that falls toward the nose, as from the front
+    const eye = [[732, 234, 1], [790, 247, 1], [780, 259], [762, 263], [742, 254]];
+    P.fill(eye, { col: "#ffe08a", col2: C.deep, grad: [760, 262, 760, 238], ink: INK, inkW: 2.5 });
+    P.fill(S_ring(768, 248, 6).map(([px, py]) => [px, 248 + (py - 248) * 1.8]), { col: "#14101c", clip: eye });
+    P.fill(S_ring(761, 247, 3.5), { col: "#ffffff" });
+    P.line([[720, 229], [758, 237], [796, 249]], [3, 15, 6], INK);
+    P.line([[730, 218], [760, 221], [788, 233]], [0, 4.5, 0], INK);
+    for (const w of [[[842, 292], [900, 264], [970, 262]], [[860, 312], [914, 316], [968, 346]], [[830, 330], [864, 368], [902, 408]]]) { P.line(w, [8, 5, 0], INK); P.line(w, [4, 2.5, 0], "#fff7ee"); }
     // short locks falling from the crown over the back of the skull
     [[[[668, 94], [596, 108], [526, 180], [478, 300]], 68], [[[680, 100], [620, 148], [580, 224], [568, 326]], 46], [[[694, 100], [712, 128], [704, 176]], 30]].forEach(([s, w], i) => {
       const q = S.lockShape(s.map(([px, py], j) => [px, py + (j > 1 ? sway(i + j) * 0.6 : 0)]), w);
@@ -427,16 +455,38 @@ function behind(P, t, x, y, h) {
     const band = [[500, 196], [566, 222], [650, 228], [730, 206], [786, 164]];
     P.line(band, [20, 30, 34, 28, 14], INK); P.line(band, [11, 20, 23, 18, 7], G.base); P.line(band.map(([px, py]) => [px, py - 6]), [0, 6, 7, 5, 0], G.lit);
     for (const [px, py, r] of [[566, 222, 9], [650, 228, 14], [724, 208, 9]]) P.fill(S_ring(px, py, r), { col: C.base, ink: INK, inkW: 4, rim: M.lit, rimW: 5, rimDir: [-0.6, -0.8] });
+    });
     const ruff = [[486, 388, 1], [560, 420], [640, 432], [720, 420], [794, 388, 1], [800, 446], [640, 490], [480, 446]];
     P.fill(ruff, { col: "#150b11", ink: INK, inkW: 8, rim: "#ff9a80", rimW: 12, rimDir: [0.8, -0.6] });
     P.line([[488, 394], [560, 424], [640, 436], [720, 424], [792, 394]], [6, 14, 16, 14, 6], G.base);
-    S.coral(P, 940, 500, -0.9, 190, 52, { t, seed: 5 }); S.coral(P, 990, 540, -0.15, 130, 38, { t, seed: 9, depth: 1 });
     for (const m of [-1, 1]) for (let i = 2; i >= 0; i--) { // the gold lames of both shoulders
       const q = [[150, 420], [260, 404], [350, 452], [394, 540, 1], [340, 522], [312, 566, 1], [272, 524], [232, 556, 1], [196, 496], [150, 468]].map(([x, y, c]) => [640 + m * (x + 26 * i), y + 58 * i, c]);
       P.fill(q, { col: G.base, col2: G.dark, grad: [640 + m * 220, 440 + 58 * i, 640 + m * 330, 530 + 58 * i], hard: 0.95, ink: INK, inkW: 8, rim: G.lit, rimW: 10, rimDir: [m * 0.6, -0.8] });
     }
-  });
+  }));
 }
+// the broken balcony it stands at while the city goes
+function parapet(P, top) {
+  P.fill([[-300, top, 1], [446, top, 1], [462, top + 26, 1], [442, top + 44, 1], [478, 900, 1], [-300, 900, 1]], { col: "#4a1c26", col2: "#14060c", grad: [0, top, 0, top + 90], hard: 0.6, ink: INK, inkW: 7, tex: 0.5, rim: G.base, rimW: 8, rimDir: [0.9, -0.4], step: 40 });
+  for (let x = 30; x < 440; x += 82) { P.line([[x, top + 30], [x, top + 130]], [30, 30], INK, { step: 40 }); P.line([[x - 4, top + 34], [x - 4, top + 130]], [9, 9], "#2a0c14", { step: 40 }); }
+  P.line([[-300, top + 4], [452, top + 4]], [20, 20], INK, { step: 40 });
+  P.line([[-300, top + 1], [450, top + 1]], [9, 9], G.base, { step: 40 });
+}
+// over its shoulder as the city slides: a camera of its own, so the push-in cannot take the locks out of frame
+function witness(P, t) {
+  const a = twos(t - 12.1);
+  // wrist x, y and the hand's angle: the flick that cuts, held, then lowered to the rail as the slabs go
+  const [, hx, hy, ang] = held(a, [[0, 432, 590, -0.35], [0.083, 414, 615, -0.5], [0.167, 455, 540, 0.1], [0.25, 492, 506, 0.55], [0.333, 476, 516, 0.45], [0.583, 470, 524, 0.42], [0.917, 478, 540, 0.62], [1, 462, 590, 1.05], [1.083, 436, 624, 1.42], [1.333, 434, 620, 1.38]]);
+  const tilt = held(a, [[0, 0.06], [0.2, -0.08], [0.833, -0.02], [1, 0.1], [1.083, 0.15], [1.25, 0.13]])[1];
+  behind(P, t, 196, 985, 760, [[12.1, -0.03, 0.04, 0], [12.28, 0.11, -0.015, 0.03], [12.7, -0.075, 0.07, -0.02], [12.95, 0.04, 0, 0], [13.45, 0.01, 0.025, 0]], tilt, true);
+  parapet(P, 620);
+  S.raised(P, hx, hy, 0.66, { t, shoulder: [292, 596], ang });
+}
+const NEAR = { x: 640, y: 360, zoom: 1.02 };
+// a band of light laid along the cut, h tall
+const band = (h) => [...CUT.map(([x, y, c]) => [x, y - h / 2, c]), ...CUT.map(([x, y, c]) => [x, y + h / 2, c]).reverse()];
+// drawings on twos: keys [[time, value...]], the last one that has started is held
+const held = (a, keys) => keys.findLast((k) => k[0] <= a + 1e-3) ?? keys[0];
 
 // ---- the shots, in order: [start, draw]
 const sea = (F, t, k = 1, light_ = [660, -40], glow = 1, cam = {}) => F.sky("PALACE", { t, k, b: [...light_, 0, glow], ...cam });
@@ -444,7 +494,7 @@ const sea = (F, t, k = 1, light_ = [660, -40], glow = 1, cam = {}) => F.sky("PAL
 const SHOTS = [
   // the island; the water comes down on it
   [0, (F, t) => {
-    const k = smooth(0.7, 1.35, t), z = mix(1, 1.9, inCubic(ramp(0.6, 1.3, t)));
+    const k = smooth(0.7, 1.18, t), z = mix(1, 1.9, inCubic(ramp(0.6, 1.3, t)));
     F.sky("SINK", { t, tex: F.plate(Math.min(t, 0.7)), k, b: [PUP[0], PUP[1], 0, 0], x: mix(640, PUP[0], k), y: mix(360, PUP[1], k), zoom: z });
     return { bloom: 0.5 * k, vig: 0.45 * k, grain: 0.035 * k, sat: 1 + 0.05 * k, fringe: 0.012 * k };
   }],
@@ -481,7 +531,8 @@ const SHOTS = [
     F.cels((P) => { rings(P, 640, 300, a); burst(P, a - 0.1, 640, 300, 40, 760, M.lit, 7); }, cam);
     const e = smooth(0.62, 0.8, a);
     F.cels((P) => {
-      if (born) S.bust(P, { t: d, expr: "calm", open: Math.max(0.03, e * 0.8), glow: 1 + Math.max(0, 1 - Math.abs(a - 0.75) * 5), wind: 1 + 2 * (1 - smooth(0.1, 1, a)) });
+      if (born) P.with(act(t, { x: 640, foot: 880, top: 40, snap: 3.5, keys: [[2.25, 0, 0.08, 0], [2.48, -0.012, -0.03, 0], [2.78, 0.02, 0.035, 0], [3.02, -0.015, -0.025, 0]] }), () =>
+        S.bust(P, { t: d, expr: "calm", open: Math.max(0.03, e * 0.8), glow: 1 + Math.max(0, 1 - Math.abs(a - 0.75) * 5), wind: 1.5 + 2 * (1 - smooth(0.1, 1, a)), pitch: held(d - 2.25, [[0, 0.2], [0.25, 0.16], [0.42, 0.06], [0.5, -0.08], [0.58, -0.15], [0.75, -0.09], [0.92, -0.05]])[1] }));
       else {
         const k = a < 0.04 ? 0.75 : 1;
         blaze(P, [...S.BUST_SILHOUETTE, [[400, 420, 1], [880, 420, 1], [1140, 1200, 1], [140, 1200, 1]]], k, 640, 300);
@@ -496,7 +547,9 @@ const SHOTS = [
     const a = t - 3.35, u = smooth(0, 2.0, a), cam = { x: 640, y: mix(230, 368, u), zoom: mix(1.16, 1.02, u), roll: mix(0.035, 0, u) };
     sea(F, t, 0.3, [660, -30], 1, { y: cam.y, zoom: 1 });
     F.cels((P) => { hall(P, t); stair(P); dark(P); shaft(P, 640, 500, 0.8); }, cam);
-    F.cels((P) => S.figure(P, { t: twos(t), x: 640, y: 494, h: 440, expr: "calm", glow: 1.4 }), cam);
+    const [, lift, sm] = held(twos(a), [[0, 0], [0.75, 0.16], [0.833, 0.62, 0.16], [0.917, 1.14], [1.0, 1.05], [1.083, 1]]);
+    const acting = act(t, { x: 640, foot: 1326, top: -290, snap: 3.5, keys: [[3.35, 0, 0.035, 0], [3.65, 0, -0.012, 0], [3.95, 0.035, 0.04, 0.01], [4.17, -0.06, -0.02, -0.015], [4.8, -0.02, 0.01, 0]] });
+    F.cels((P) => S.figure(P, { t: twos(t), x: 640, y: 494, h: 440, expr: "calm", glow: 1.4, pose: "finger", lift, smear: sm, acting, wind: 1.4, pitch: a > 0.9 ? -0.08 : 0.04 }), cam);
     F.cels((P) => {
       for (const [x, y, k, ang] of [[196, 668, 1, -0.5], [1090, 700, 1.3, 0.6]]) { // fallen stone, near the lens
         P.with((px, py) => [x + (px * Math.cos(ang) - py * Math.sin(ang)) * k, y + (px * Math.sin(ang) + py * Math.cos(ang)) * k, k], () => {
@@ -514,7 +567,7 @@ const SHOTS = [
     const a = t - 5.4, k = outBack(ramp(0.3, 0.46, twos(a, 24))), cam = { x: 642 - 6 * a, y: 204, zoom: mix(3.55, 4.15, outCubic(a)), roll: -0.07 };
     sea(F, t, 0.7, [640, -60], 1, { zoom: 1.6 });
     const f = S.mixFace("calm", "power", k);
-    F.cels((P) => S.bust(P, { t: twos(t), ...f, open: mix(0.22, 0.98, k), glow: mix(0.7, 1.15, k) + 1.3 * Math.exp(-Math.max(0, a - 0.36) * 7) * (a > 0.34) }), cam);
+    F.cels((P) => P.with(act(t, { x: 640, foot: 880, top: 40, snap: 4, keys: [[5.4, 0, 0.012, 0], [5.72, 0, -0.022, 0], [6.1, 0.008, 0, 0]] }), () => S.bust(P, { t: twos(t), ...f, open: mix(0.22, 0.98, k), pitch: mix(0.07, -0.02, k), glow: mix(0.7, 1.15, k) + 1.3 * Math.exp(-Math.max(0, a - 0.36) * 7) * (a > 0.34) })), cam);
     if (a > 0.35 - 1e-3 && a < 0.39) F.cels((P) => S.glint(P, 640, 140, 70), cam);
     if (a > 0.34) F.sky("SPEED", { t, a: "#ffe3b0", aa: 0.6 * (1 - ramp(0.34, 0.9, a)), b: [640, 340, 0.5, 0], blend: "over" });
     return { bars: 0.13, bloom: 1.1 };
@@ -524,14 +577,15 @@ const SHOTS = [
     const a = t - 6.5, cam = { x: mix(690, 630, a / 1.7), y: mix(372, 338, a / 1.7), zoom: mix(1.1, 1.02, outCubic(a / 1.7)), roll: -0.025 };
     sea(F, t, 0.8, [760, -80], 0.5);
     F.cels((P) => city(P, t, { lit: ramp(0.0, 1.05, a) }), { ...cam, zoom: cam.zoom * 0.98 });
-    F.cels((P) => { stair(P, 610); behind(P, t, 278, 1035, 990); bubbles(P, t, 20, 90); }, cam);
+    F.cels((P) => { stair(P, 610); behind(P, t, 278, 1035, 990, [[6.5, 0, 0.05, 0], [6.8, 0.01, -0.02, 0], [7.35, -0.045, 0.035, 0], [7.65, 0.085, -0.015, 0.02]], held(twos(a), [[0, 0.07], [0.3, 0.02], [0.5, -0.05], [1.1, 0.03], [1.2, 0.11], [1.3, 0.085]])[1]); bubbles(P, t, 20, 90); }, cam);
     return { bloom: 0.9, bars: 0.07 };
   }],
   // one finger
   [8.2, (F, t) => {
-    const a = t - 8.2, lift = outBack(smooth(0.12, 0.55, twos(a))), cam = { x: mix(440, 425, smooth(0, 1.1, a)), y: mix(450, 274, smooth(0.1, 0.65, a)), zoom: mix(2.3, 2.15, outCubic(a / 1.1)), roll: 0.06 };
+    const a = t - 8.2, cam = { x: mix(548, 532, smooth(0, 1.1, a)), y: mix(392, 362, smooth(0.15, 0.65, a)), zoom: mix(1.32, 1.46, outCubic(a / 1.1)), roll: 0.05 };
+    const [, lift, sm, yaw, lx, ly, ex] = held(twos(a), [[0, 0.34, undefined, 0, 0, 2, "calm"], [0.083, 0.24, undefined, 0.02, 0, 3, "calm"], [0.167, 0.2, undefined, 0.04, -3, 3, "calm"], [0.25, 0.62, 0.2, -0.08, -6, 0, "calm"], [0.333, 1.17, 0.66, -0.2, -8, -3, "calm"], [0.417, 1.07, undefined, -0.22, -8, -4, "calm"], [0.5, 1, undefined, -0.18, -8, -3, "calm"], [0.833, 1, undefined, -0.04, 0, 0, "power"]]);
     sea(F, t, 0.75 - 0.3 * ramp(0.5, 1.1, a), [200, -60], 0.8, { zoom: 1.5 });
-    F.cels((P) => S.bust(P, { t: twos(t), pose: "finger", lift, expr: "power", glow: 1 + 0.6 * smooth(0.55, 0.9, a) }), cam);
+    F.cels((P) => P.with(act(t, { x: 640, foot: 880, top: 40, snap: 4.5, keys: [[8.2, 0, 0.012, 0], [8.33, 0.022, 0.05, 0], [8.48, -0.032, -0.028, 0], [9.02, 0.012, 0.01, 0]] }), () => S.bust(P, { t: twos(t), pose: "finger", lift, smear: sm, yaw, look: [lx, ly], expr: ex, glow: 1 + 0.6 * smooth(0.55, 0.9, a), wind: 1.3 })), cam);
     F.cels((P) => { // the light comes to it
       const [tx, ty] = S.TIP, g = smooth(0.45, 1.05, a);
       if (g <= 0) return;
@@ -550,7 +604,8 @@ const SHOTS = [
     sea(F, t, 1.15 * (1 - k) + 0.03, [760, -80], 0.5 * (1 - k));
     F.cels((P) => city(P, t, { drain: k }), cam);
     F.cels((P) => { P.fill(FULL, { col: "#08020a", a1: 0.5 * k }); strands(P, twos(t, 24), k, Math.round(mix(24, 28, k))); if (k > 0.75) S.beam(P, CUSP, 7 * ramp(0.75, 1, k), { k: ramp(0.75, 1, k) }); }, cam);
-    F.cels((P) => { behind(P, t, 170, 940, 700); S.raised(P, 372, 562, 0.68, { t, shoulder: [262, 604] }); }, cam);
+    const [, hx, hy, ang] = held(twos(a), [[0, 350, 576, -0.45], [0.083, 320, 608, -0.7], [0.167, 306, 628, -0.85], [0.25, 348, 552, -0.25], [0.333, 408, 486, 0.24], [0.417, 394, 502, 0.08], [0.5, 382, 516, -0.05], [0.833, 386, 506, 0], [0.917, 392, 494, 0.04]]);
+    F.cels((P) => { behind(P, t, 170, 940, 700, [[9.3, 0, 0.03, 0], [9.46, -0.07, 0.07, -0.02], [9.7, 0.11, -0.02, 0.03], [10.2, 0.05, 0.01, 0]], a < 0.25 ? 0.08 : -0.07); S.raised(P, hx + 50, hy + 45, 0.68, { t, shoulder: [258, 590], ang }); }, cam);
     return { bloom: 1.2, bars: 0.07 };
   }],
   // silence: the curve stands over the dark city, and the one who drew it is very small under it
@@ -565,13 +620,15 @@ const SHOTS = [
       P.fill(S_ring(640, 456, 130), { col: [1.4, 0.8, 0.3], add: 1, soft: 110, a1: 0.6 });
       P.with(S.at(at), () => { for (const q of S.SEATED_SILHOUETTE) P.line([...q, q[0]], [46, 46], "#fff0c4", { step: 30, wob: 0 }); });
     }, cam);
-    F.cels((P) => S.figure(P, { t: hold, ...at, pose: "finger", expr: "calm", glow: 1.6, wind: 0.3, rim: "#fff0c4" }), cam);
+    F.cels((P) => S.figure(P, { t: hold, ...at, pose: "finger", expr: "calm", glow: 1.6, wind: 0.3, rim: "#fff0c4", acting: act(t, { x: 640, foot: 1326, top: -290, snap: 4, keys: [[10.65, 0, 0, 0], [10.9, 0.02, 0.05, 0]] }) }), cam);
     return { bars: 0.14, bloom: 0.9, sat: 1 };
   }],
   [11.35, (F, t) => {
-    const a = t - 11.35, cam = { x: 455 + 24 * a, y: 316, zoom: 1.42 + 0.1 * a, roll: -0.13 }, hold = 10.65, wake = smooth(0.12, 0.3, a);
+    const a = t - 11.35, cam = { x: 470 + 24 * a, y: 338, zoom: 1.24 + 0.14 * a, roll: -0.13 }, hold = 10.65, wake = smooth(0.08, 0.25, a);
+    const [, swing, drawn, sm, lean] = held(twos(a), [[0, 0.1, 0, undefined, 0.02], [0.083, -0.05, 0, undefined, 0.04], [0.167, 0.55, 0.35, undefined, -0.01], [0.25, 1.13, 1, 0.74, -0.055], [0.333, 1.03, 1, undefined, -0.04]]);
     sea(F, hold, 0.06, [200, -100], 0.35, { zoom: 1.2 });
-    F.cels((P) => S.bust(P, { t: hold + 0.12 * a, pose: "draw", draw: 1, expr: "calm", open: 0.3 + 0.65 * wake, glow: 0.8 + 1.4 * wake, yaw: -0.3, pitch: 0.05, roll: -0.05, wind: 0.35 }), cam);
+    const lunge = (x, y) => { const h = Math.max(0, (880 - y) / 840); return [x + lean * 840 * h, y + Math.abs(lean) * 260 * h, 1]; };
+    F.cels((P) => P.with(lunge, () => S.bust(P, { t: hold + a, pose: "draw", draw: drawn, swing, smear: sm, smirk: drawn > 0.5, expr: "power", open: 0.3 + 0.65 * wake, glow: 0.8 + 1.4 * wake, yaw: swing < 0.5 ? 0.14 : -0.3, pitch: swing < 0.5 ? 0.12 : -0.02, roll: swing < 0.5 ? 0.06 : -0.07, wind: 0.35 + 1.6 * wake })), cam);
     return { bars: 0.14, bloom: 0.9 + 0.3 * wake, sat: 1 };
   }],
   // it passes
@@ -595,6 +652,7 @@ const SHOTS = [
     sea(F, t, 0.1, [760, -80], 0.3);
     F.cels((P) => city(P, t, { cut: 0, seam: 2 + 4 * held }), cam);
     F.cels((P) => { S.beam(P, CUT, 4 + 7 * gone, { k: 0.35 + 0.65 * gone }); P.line(CUT, [2, 4 + 26 * gone, 2], S.WHITE, { a1: 0.8 * gone, soft: 10, wob: 0 }); }, cam);
+    F.cels((P) => witness(P, t), NEAR);
     return { bloom: 1.3, flash: frame === 3 ? 0.9 : 0, flashC: [1, 0.94, 0.8] };
   }],
   // the false skyline slides apart along it, seen from below against the light of the surface
@@ -605,8 +663,8 @@ const SHOTS = [
     const lit = 1 - 0.55 * smooth(0.8, 1.7, a);
     sea(F, t, 0.9 * lit, [700, 40], 1.1 * lit);
     F.cels((P) => P.with(below, () => {
-      const open = outCubic(ramp(0, 0.45, a)) * (1 - smooth(0.9, 1.7, a));
-      if (open > 0) for (const [h, col, al] of [[230, [1.0, 0.55, 0.14], 0.55], [90, [1.4, 1.0, 0.4], 0.6]]) P.fill([...CUT.map(([x, y]) => [x, y - h]), ...[...CUT].reverse().map(([x, y]) => [x, y + h * 0.4])], { col, add: 1, soft: h * 0.5, a1: al * open, wob: 0, step: 40 });
+      const open = outCubic(ramp(0, 0.45, a)) * (1 - 0.35 * smooth(0.9, 1.7, a));
+      if (open > 0) for (const [h, col, a1] of [[230, [1.0, 0.55, 0.14], 0.55], [90, [1.4, 1.0, 0.4], 0.6]]) P.fill(band(h), { col, add: 1, soft: h * 0.3, a1: a1 * open, wob: 0, step: 40 });
       city(P, t, { cut: a, seam: 6 });
       const f = 1 - smooth(0.1, 0.4, a);
       if (f > 0) S.beam(P, CUT, 8 * f, { k: f });
@@ -616,6 +674,7 @@ const SHOTS = [
       burst(P, a - 0.55, 420, 640, 16, 520, C.base, 31); burst(P, a - 0.7, 960, 630, 16, 520, G.base, 61);
       bubbles(P, t * 2.4, 34, 120, 1.5);
     }, cam);
+    F.cels((P) => witness(P, t), NEAR);
     return { bloom: 1.1, zoomBlur: 0.07 * Math.exp(-a * 9), bars: 0.05 };
   }],
   // the true ones stay where they stand, and the Regent watches the rest go down
@@ -623,7 +682,7 @@ const SHOTS = [
     const a = t - 13.85, cam = { x: 660, y: 396 - 8 * a, zoom: 1.14 + 0.16 * ramp(0, 0.9, a), roll: -0.03 };
     sea(F, t, 0.35, [500, -60], 0.6);
     F.cels((P) => { city(P, t, { cut: 1.75 + 0.6 * a, seam: 6 }); bubbles(P, t, 22, 200, 0.6); }, cam);
-    F.cels((P) => behind(P, t, 990, 1130, 990), cam);
+    F.cels((P) => behind(P, t, 990, 1130, 990, [[13.85, 0.04, 0.01, 0], [14.12, -0.05, 0.05, -0.01], [14.45, -0.015, -0.02, 0]], held(twos(a), [[0, -0.06], [0.25, 0.02], [0.33, 0.11], [0.5, 0.08]])[1]), cam);
     return { bars: 0.09, bloom: 1.15 };
   }],
   // the Regent lowers its hand; what is left burns behind it
@@ -631,7 +690,9 @@ const SHOTS = [
     const a = t - 14.75, cam = { x: mix(610, 630, a), y: mix(372, 350, a), zoom: mix(1.1, 1.03, outCubic(a)), roll: 0.075 };
     sea(F, t, 0.3, [830, -40], 1.1);
     F.cels((P) => { P.with((x, y) => [x + 330, y + 90], () => hall(P, t, false)); column(P, 60, 790, 110, 0.5, 2, { broken: true }); stair(P, 660); for (const at of [[830, 330], [990, 270], [1130, 372]]) pier(P, at, 0.7, t); dark(P); shaft(P, 420, 700, 0.55); S.coral(P, 1150, 700, -1.9, 190, 44, { t, seed: 5, col: C.dark, lit: C.base }); mound(P, 1160, 704, 110); bubbles(P, t, 26, 300); }, cam);
-    F.cels((P) => S.figure(P, { t: twos(t), x: 420, y: 745, h: 740, expr: "calm", yaw: 0.26, pitch: 0.04, roll: 0.03, glow: 1.2 }), cam);
+    const [, lift, sm] = held(twos(a), [[0, 1], [0.25, 1.1], [0.333, 0.62, 1.1], [0.417, 0.14, 0.62], [0.5, 0]]);
+    const acting = act(t, { x: 640, foot: 1326, top: -290, snap: 3.5, keys: [[14.75, -0.02, -0.01, 0], [15.0, -0.035, -0.02, 0], [15.17, 0.045, 0.035, 0.01], [15.55, 0.01, -0.008, 0]] });
+    F.cels((P) => S.figure(P, { t: twos(t), x: 420, y: 745, h: 740, expr: "calm", pose: "finger", lift, smear: sm, acting, wind: 1.5, yaw: 0.26, pitch: held(twos(a), [[0, -0.05], [0.42, 0.04], [0.5, 0.11], [0.75, 0.05]])[1], roll: 0.03, open: a > 0.75 ? 0.62 : 0.9, glow: 1.2 }), cam);
     return { bloom: 1.05, bars: 0.05 };
   }],
   // daylight: the Regent turns to light on the pup's own spot, and the pup is there
@@ -642,9 +703,12 @@ const SHOTS = [
     F.sky(still ? "CLEAN" : "PLATE", { t, tex: F.plate(Math.max(0, a - 0.5)), aa: 0, ...cam });
     if (still) F.cels((P) => { // it stands on the sand where the pup lay
       P.fill(S_ring(PUP[0], 634, 100).map(([px, py]) => [px, 634 + (py - 634) * 0.14]), { col: "#3a4a5a", a1: 0.5, soft: 9 });
-      S.figure(P, { t: twos(t), x: PUP[0], y: PUP[1] + 70, h: 410, throne: false, expr: "calm" });
+      S.figure(P, { t: twos(t), x: PUP[0], y: PUP[1] + 70, h: 410, throne: false, expr: "calm", wind: 1.8, open: a > 0.25 ? 0.2 : 0.9, acting: act(t, { x: 640, foot: 1326, top: -290, snap: 4, keys: [[15.9, 0, 0.04, 0], [16.05, 0, -0.035, 0], [16.25, 0, 0.11, 0]] }) });
     }, cam);
-    else if (a < 0.54) F.cels((P) => P.with(S.at({ x: PUP[0], y: PUP[1] + 70, h: 410 }), () => blaze(P, S.SILHOUETTE, 1, 640, 330)), cam);
+    if (!still && a < 0.75) F.cels((P) => { // the shape of light rounds and draws down into the pup over three drawings
+      const [, k, wide] = held(twos(a - 0.5), [[0, 0.92, 1.05], [0.083, 0.6, 1.25], [0.167, 0.36, 1.35]]);
+      P.with((px, py) => [mx + (px - mx) * k * wide, my + 20 + (py - my - 20) * k, k], () => P.with(S.at({ x: PUP[0], y: PUP[1] + 70, h: 410 }), () => blaze(P, S.SILHOUETTE, 1, 640, 330)));
+    }, cam);
     if (!still && a < 1.3) F.cels((P) => {
       // the light over the whole pup thins away
       const fade = 1 - smooth(0.54, 0.9, a);

@@ -173,6 +173,12 @@ function cuirass(P, o) {
   });
 }
 
+// the sword arm on its own, for a view that lays it over the cloak
+export function swordArm(P, o = {}) {
+  const { t = 0, rim = RIM, pose = "raise", glow = 0, wind = 1 } = o, p = POSES[pose];
+  arm(P, ...p.r, o, p.blade, () => sword(P, p.r[2], p.blade, { k: p.k, glow, t, wind, rim }));
+}
+
 export function torso(P, o = {}) {
   const { t = 0, rim = RIM, pose = "raise", glow = 0, arms = true, wind = 1 } = o, p = POSES[pose];
   cuirass(P, o);

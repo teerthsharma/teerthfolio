@@ -147,12 +147,14 @@ export function quay(P, neg) {
   for (let i = 0; i < 14; i++) { const x = 620 + 620 * hash(i + 3), y = 606 - (x - 520) * 0.11 + 34 + 40 * hash(i + 9); P.line([[x - 40, y], [x + 40, y - 6]], [0, 4, 0], T.cap, { clip: q, a1: 0.7 }); }
 }
 
-// the whole figure as one shape: what is silver, red or the watch's face stays, the rest is one colour
+// the whole figure as one flat shape with its drawing left in: what is silver, red or the watch's face stays, what was
+// dark is inked and everything else is one colour
 const KEEP = new Set([...Object.values(RED), ...Object.values(SILVER), "#eef4ea"]);
-export const silhouette = (P, col) => {
+const DARK = new Set([INK, "#08130f", "#04100b", "#1c2425", "#140805", "#020c07"]);
+export const silhouette = (P, col, ink) => {
   const S = {
-    fill: (pts, o = {}) => { if (KEEP.has(o.col)) P.fill(pts, o); else if ((o.a1 ?? 1) >= 1 && !o.add && !o.soft) P.fill(pts, { col, ink: col, inkW: o.inkW ?? 0, wob: o.wob, step: o.step }); },
-    line: (pts, w, c, o = {}) => { if (KEEP.has(c)) P.line(pts, w, c, o); else if ((o.a1 ?? 1) >= 1 && !o.add && !o.soft) P.line(pts, w, col, { wob: o.wob, step: o.step }); },
+    fill: (pts, o = {}) => { if (KEEP.has(o.col)) P.fill(pts, o); else if ((o.a1 ?? 1) >= 1 && !o.add && !o.soft) P.fill(pts, { col: DARK.has(o.col) ? ink : col, ink, inkW: (o.inkW ?? 0) * 1.4, clip: o.clip, clipZ: o.clipZ, z: o.z, wob: o.wob, step: o.step }); },
+    line: (pts, w, c, o = {}) => { if (KEEP.has(c)) P.line(pts, w, c, o); else if ((o.a1 ?? 1) >= 1 && !o.add && !o.soft) P.line(pts, w, DARK.has(c) ? ink : col, { clip: o.clip, z: o.z, wob: o.wob, step: o.step }); },
     with: (fn, draw) => P.with(fn, draw),
   };
   return S;

@@ -219,6 +219,7 @@ export function head(P, o = {}) {
     restyle(P, (q) => ({ ...q, tex: 0 }), () => sealHead(P, { ...o, ...f, open: 0, four: false, pal: PAL, rim: o.rim ?? RIM }));
     faceLight(P, o, f);
     if (f.mouth) roar(P, f.mouth, o.t ?? 0);
+    if (o.smirk) P.line([[668, 297], [696, 294], [712, 284], [718, 272]], [2, 6, 5, 0], INK, { z: 30 });
     maneFront(P, o);
     prism(P, f, o.t ?? 0);
   });
@@ -252,6 +253,7 @@ export function figure(P, o = {}) {
     const t = o.t ?? 0, p = { ...o, small: h < 520, stand };
     P.boil = Math.floor(t * 8) % 3;
     if (!stand) throne(P, p);
+    P.with(o.acting ?? ((x, y) => [x, y, 1]), () => {
     if (o.halo !== false) halo(P, p);
     maneBack(P, p);
     collarBack(P, p);
@@ -262,6 +264,7 @@ export function figure(P, o = {}) {
     collar(P, p);
     collarSeams(P, p);
     hands(P, { ...p, seated: !stand });
+    });
   }));
 }
 // flat shapes in the figure's own space, for silhouettes: P.with(at({x, y, h}), () => SILHOUETTE.forEach((q) => P.fill(q, ...)))

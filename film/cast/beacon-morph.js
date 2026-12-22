@@ -5,7 +5,7 @@ import { GINGER, HIDE, NAVY, YEL, ring } from "./beacon-head.js";
 
 const LINE = "#b06a04";
 // u 0 covers the pup standing at `pup`, u 1 is the hero standing with his soles at (x, y), h high
-export function morph(P, { pup, x, y, h, u, col, rim, rimW = 7 }) {
+export function morph(P, { pup, x, y, h, u, col, rim, rimW = 7, solid = false }) {
   const k = h / 1278, H = (X, Y) => [x + (X - 640) * k, y + (Y - 1218) * k];
   const P0 = (dx, dy) => [pup[0] + dx, pup[1] + dy];
   const at = (a, b) => { const p = P0(...a), q = H(...b); return [mix(p[0], q[0], u), mix(p[1], q[1], u)]; };
@@ -23,7 +23,8 @@ export function morph(P, { pup, x, y, h, u, col, rim, rimW = 7 }) {
   for (const q of shapes) P.fill(q, { col: rim, ink: rim, inkW: rimW, wob: 0 });
   // the light drains off him into his own colours
   const own = [NAVY.base, NAVY.dark, NAVY.dark, YEL.base, YEL.base, YEL.base, YEL.shade, YEL.shade, HIDE.base, YEL.base, YEL.base], lit = Math.min(1, u * 1.3);
-  shapes.forEach((q, i) => { const c = mixc(col, own[i], lit); P.fill(q, { col: c, ink: c, inkW: 1.2, wob: 0 }); });
+  shapes.forEach((q, i) => { const c = solid ? col : mixc(col, own[i], lit); P.fill(q, { col: c, ink: c, inkW: 1.2, wob: 0 }); });
+  if (solid) return;
   const w = mix(2.2, 3.4, u), line = (pts, ws = [0, w, 0]) => P.line(pts, ws, LINE);
   for (const q of [arm, mirror(arm, at), foot, mirror(foot, at)]) line([...q.slice(0, -1)], [0, w, w, 0]);
   line([brim[0], brim[5], brim[4]], [0, w * 1.4, 0]); line([cape[9], cape[8]]); line([at([10, 10], [1010, 560]), at([28, 16], [1250, 700])]);

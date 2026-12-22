@@ -1,6 +1,6 @@
 // Beacon braced in three-quarter, punching left to right: the bust's own head, yoke, lamp and mitts on a wide seal's stance,
-// drawn for the punch close up, the impact card and the wide shots after it. Sheet units are the bust's: soles at (640, 1536).
-import { belt, clasp, collar, fist, limb, mantle, neck, punchArm, torso, lamp, mittShape } from "./beacon-body.js";
+// drawn for the punch close up and the wide shot after it. Sheet units are the bust's: soles at (640, 1536).
+import { belt, clasp, collar, fist, limb, mantle, neck, punchArm, torso, lamp } from "./beacon-body.js";
 import { HIDE, INK, NAVY, SUN, YEL, dots, head, inked, ring } from "./beacon-head.js";
 import { flip } from "./seal-head.js";
 
@@ -44,40 +44,17 @@ const SEAT = ring(650, 1040, 410, 300, 24);
 const BACK_UPPER = tube([[350, 540], [40, 690]], [260, 190]), BACK_FORE = tube([[40, 690], [260, 850]], [200, 160]);
 const HIP = { x: 350, y: 876, s: 1.1, ang: Math.PI / 2 };
 
-function arms({ fist: at, shoulder = SHOULDER, s = FIST_S }) {
+function arms({ fist: at, shoulder = SHOULDER, s = FIST_S, elbow }) {
+  if (elbow) return { x: at[0], y: at[1], s, a: Math.atan2(at[1] - elbow[1], at[0] - elbow[0]), shoulder, elbow };
   const [x, y] = at ?? FIST, a = Math.atan2(y - shoulder[1], x - shoulder[0]), L = Math.hypot(x - shoulder[0], y - shoulder[1]);
   return { x, y, s, a, shoulder, elbow: [shoulder[0] + Math.cos(a) * L * 0.45 - Math.sin(a) * 50, shoulder[1] + Math.sin(a) * L * 0.45 + Math.cos(a) * 50] };
 }
-function flat(Q, o, col, rim, rimW) {
-  const A = arms(o), wrist = [A.x - Math.cos(A.a) * 80 * A.s, A.y - Math.sin(A.a) * 80 * A.s], mitt = mittShape({ x: A.x, y: A.y, s: A.s, ang: A.a + Math.PI / 2 });
-  // hat first: a brim far wider than the head, a round crown, a round muzzle and two smooth wings of moustache
-  const hat = [
-    [[190, 250, 1], [330, 130], [540, 66], [770, 60], [950, 20], [1100, 10, 1], [990, 170], [790, 180], [560, 170], [390, 260]],
-    [[500, 110], [540, -10], [650, -60], [760, -20], [810, 100]],
-    [[560, 120], [420, 200], [350, 340], [200, 440, 1], [420, 460], [580, 350]],
-    ring(660, 240, 150, 150, 24), ring(800, 290, 84, 70, 20),
-    [[800, 290], [890, 262], [984, 250, 1], [950, 340], [800, 330]],
-    [[810, 300], [720, 320], [650, 404, 1], [750, 390], [810, 340]],
-  ].map((q) => q.map(([x, y, c]) => [...big(x, y), c]));
-  const shapes = [[[470, 300], [640, 250], [670, 480], [430, 480]], capeOf(o.t ?? 0), TAIL, REAR, FORE, boot(90), boot(1070), SEAT, BACK_UPPER, BACK_FORE, mittShape(HIP), [[360, 420], [900, 420], [1040, 560], [920, 760], [820, 920], [460, 920], [300, 640], [220, 540]], ...hat,
-    ring(...A.shoulder, 150, 150, 20), tube([A.shoulder, A.elbow], [260, 190]), tube([A.elbow, wrist], [190, 150]), mitt];
-  for (const q of shapes) Q.fill(q, { col: rim, ink: rim, inkW: rimW, wob: 0 });
-  for (const q of shapes) Q.fill(q, { col, ink: col, inkW: 1.2, wob: 0 });
-  // the face cut back out of the black, so it is him and not just a hat
-  const cut = (q) => Q.fill(q.map(([x, y, c]) => [...big(x, y), c]), { col: rim, wob: 0 });
-  cut([[786, 300], [850, 282], [910, 286], [968, 262, 1], [938, 318], [870, 326], [792, 318]]);
-  cut([[786, 308], [730, 318], [672, 376, 1], [752, 356], [794, 330]]);
-  cut([[716, 224, 1], [760, 200], [806, 214, 1], [762, 228]]);
-  for (const v of [-42, 6, 52]) { const p = (d) => [A.x + (Math.cos(A.a) * d - Math.sin(A.a) * v) * A.s, A.y + (Math.sin(A.a) * d + Math.cos(A.a) * v) * A.s]; Q.line([p(100), p(78), p(56)], [rimW * 1.6, rimW, 0], rim); }
-}
-
 // options: x, y, h (soles to hat crown), t, lean, expr, glow, rim, blow (hat and moustache thrown back), roll, fist and shoulder
-// (in bust units, or fistAt in sheet px), s (fist scale), stretch (the smear), col (flat silhouette)
+// (in bust units, or fistAt in sheet px), s (fist scale), stretch (the smear)
 export function lunge(P, o = {}) {
-  const { t = 0, col, rim = SUN, rimW = 8, glow = 1.4, stretch = 1, expr = "shout", blow = 0, roll = 0.04 } = o, F = frame(o), Q = inked(P, F.k);
-  const opt = { ...o, fist: o.fistAt ? F.from(o.fistAt) : o.fist };
+  const { t = 0, rim = SUN, glow = 1.4, stretch = 1, expr = "shout", blow = 0, roll = 0.04 } = o, F = frame(o), Q = inked(P, F.k);
+  const opt = { ...o, fist: o.fistAt ? F.from(o.fistAt) : o.fist, elbow: o.elbowAt && F.from(o.elbowAt) };
   Q.with(F.to, () => {
-    if (col) return flat(Q, opt, col, rim, rimW / F.k ** 0.75);
     const A = arms(opt), ink = { ink: INK, inkW: 9, rim, rimW: 14 };
     const cape = capeOf(t);
     Q.fill(cape, { col: NAVY.base, col2: NAVY.dark, grad: [640, 400, 300, 1300], hard: 0.55, jag: 26, tex: 0.3, ...ink });
@@ -104,7 +81,7 @@ export function lunge(P, o = {}) {
     punchArm(Q, { sx: A.elbow[0], sy: A.elbow[1], x: A.x, y: A.y, s: A.s, stretch, t, rim, lines: stretch > 1 });
     // the mantle carried on over the near shoulder, its hem torn along the arm
     const on = (d, v) => [sx + Math.cos(A.a) * d - Math.sin(A.a) * v, sy + Math.sin(A.a) * d + Math.cos(A.a) * v];
-    const cap = [on(-200, -70), on(-60, -148), on(80, -132), [...on(260, -92), 1], on(150, -70), [...on(190, -30), 1], on(70, -58), [...on(56, -8), 1], on(-30, -66), [...on(-110, -10), 1], on(-160, -50)];
+    const cap = [on(-200, -70), on(-60, -148), on(20, -150), [...on(130, -196), 1], on(40, -118), [...on(30, -96), 1], on(-30, -100), [...on(-70, -40), 1], on(-120, -74), [...on(-160, -30), 1], on(-180, -60)];
     Q.fill(cap, { col: NAVY.base, shade: NAVY.dark, shadeW: 30, ...ink });
     Q.line([on(-190, -74), on(-50, -128), on(150, -108)], [0, 12, 0], NAVY.lit, { clip: cap });
     dots(Q, cap, { from: on(0, -130), to: on(0, -20), pitch: 18, r: 7, col: NAVY.deep });

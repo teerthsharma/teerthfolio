@@ -7,13 +7,13 @@ import { side } from "../cast/halcyon-side.js";
 import { SKY, chips, cracks, hoop, petals, pillar, ringFloor, rock } from "../cast/halcyon-ring.js";
 import { comet, stone } from "../cast/halcyon-stones.js";
 import { oval, INK } from "../cast/halcyon-rig.js";
-import { burst, clamp, hash, inCubic, outCubic, ramp, shake, smooth, twos } from "../fx.js";
+import { act, burst, clamp, hash, inCubic, outCubic, ramp, shake, smooth, twos } from "../fx.js";
 import { mix } from "../painter.js";
 
 export const dur = 18.6;
 export const fps = 24;
 const PUP = [640, 598]; // the pup in the plates
-const HITS = [[1.12, 7], [2.45, 30, 0.22], [7.65, 10], [8.55, 5], [9.15, 5], [9.65, 5], [12.45, 8], [13.6, 12], [14.17, 36, 0.35]];
+const HITS = [[1.12, 7], [2.45, 30, 0.22], [7.65, 10], [8.55, 5], [9.15, 5], [9.65, 5], [12.45, 22, 0.3], [13.6, 12], [14.17, 36, 0.35]];
 
 const sky = (F, t, { k = 1, hz = 430, sun = [930, 200], run = 0, clear = 0, cam = {} } = {}) => F.sky("LSKY", { t, k, aa: hz, b: [sun[0], sun[1], run, clear], ...cam });
 const full = (P, col, a1 = 1) => P.fill([[-200, -200, 1], [1480, -200, 1], [1480, 920, 1], [-200, 920, 1]], { col, wob: 0, a1 });
@@ -107,14 +107,21 @@ const spark = (P, x, y, age, s) => {
 };
 
 // the walk's drawings, and the dark that leaves only her and the comet cores lit
-const step = (s) => H.walk((s * 1.15) % 1);
+const gait = (s) => Math.round(twos(s) * 12) / 8;
+const step = (s) => H.walk(gait(s) % 1);
 const night = (P) => full(P, [0.07, 0.02, 0.17], 0.6);
-// the drawing she just left, head and knot and all, washed pink, for four frames; the last is pulled after her
+// the step before the one she left, thinning as it is dragged after her, then only its shreds: three drawings
 function afterImage(P, t, td, { x, y, k, s0, dir, yaw = 0.26, profile = false }) {
-  const f = Math.floor((t - td + 0.12) * 24 + 1e-6);
-  if (f < 0 || f > 3) return;
-  const thin = f < 3 ? 1 : 0.7, shift = dir * (f < 3 ? 0 : 40);
-  P.with((px, py) => [x + shift + (px - x) * thin, py, thin], () => (profile ? side(P, { x, y, k, t: s0, phase: (s0 * 1.15) % 1, tint: "#f08ad0" }) : H.figure(P, { x, y, k, t: s0, pose: step(s0), tint: "#f08ad0", wind: 1.4, yaw })));
+  const n = Math.floor((t - td + 0.12) * 12 + 1e-6);
+  if (n < 0 || n > 2) return;
+  if (n < 2) {
+    const thin = [0.82, 0.48][n], drag = dir * [0.1, 0.34][n], old = s0 - 0.25, o = { x, y, k, t: old, tint: "#f08ad0", alpha: [0.75, 0.5][n] };
+    P.with((px, py) => [x + (px - x) * thin + drag * (y - py) + dir * 34 * n, py, thin], () => (profile ? side(P, { ...o, phase: gait(old) }) : H.figure(P, { ...o, pose: step(old), wind: 2.4, yaw })));
+  }
+  for (let i = 0; i < 9; i++) {
+    const h = y - k * (80 + 82 * i), from = x + k * 230 * (hash(i + 3) - 0.5) + dir * (30 + 70 * n + 50 * hash(i)), len = k * (130 + 200 * hash(i + 8)) * [0.6, 1, 0.55][n];
+    if (i % 3 !== n) P.line([[from - dir * len, h], [from, h - 3]], [0, k * (26 - 7 * n)], i % 2 ? "#ff9ccb" : "#fff0fa", { a1: 0.85, wob: 0 });
+  }
 }
 
 // after letting go: sunk under the force of it, then up through it, then held wide. [seconds after the release, pose]
@@ -122,12 +129,18 @@ const P_ = H.POSES;
 const SINK = { ...P_.over, neck: [628, 596], hip: [646, 940], eL: [392, 640], hL: [262, 690], aL: -1.9, eR: [894, 640], hR: [1026, 690], aR: 1.9 };
 const RISE = { ...P_.stand, neck: [640, 404], hip: [640, 772], eL: [380, 520], hL: [236, 452], aL: -1.4, eR: [872, 646], hR: [736, 612], aR: -0.16, gR: "touch", kL: [530, 928], fL: [486, 1088], kR: [756, 928], fR: [802, 1088] };
 const WIDE = { ...RISE, neck: [640, 440], hip: [638, 806], eL: [388, 566], hL: [250, 616], aL: -2.0, kL: [496, 932], fL: [432, 1088], kR: [786, 932], fR: [842, 1088] };
-const FOLLOW = [[0, P_.power], [0.1, SINK], [0.46, SINK], [0.68, RISE], [0.86, RISE], [1.14, WIDE]];
+// both fists chambered at the hips, elbows out, the knees loaded
+const GATHER = { ...P_.power, neck: [640, 500], hip: [640, 872], eL: [414, 690], hL: [508, 792], aL: 2.4, gL: "fist", eR: [866, 690], hR: [772, 792], aR: -2.4, gR: "fist" };
+const FOLLOW = [[0, P_.sweep], [0.09, SINK], [0.46, SINK], [0.68, RISE], [0.86, RISE], [1.14, WIDE]];
 const follow = (a) => {
   const i = Math.max(1, FOLLOW.findIndex(([at]) => at > a)), j = a >= FOLLOW.at(-1)[0] ? FOLLOW.length - 1 : i;
   const [a0, p0] = FOLLOW[j - 1], [a1, p1] = FOLLOW[j];
   return H.mixPose(p0, p1, outCubic(ramp(a0, a1, a)));
 };
+// a smear: the path a hand has just swung through, fat where it is now
+const swing = (P, q, w) => { P.line(q, [0, w * 0.5, w], "#c4d3f2", { a1: 0.6, soft: 4, wob: 0 }); for (const [d, k] of [[-0.42, 0.14], [0, 0.22], [0.42, 0.12]]) P.line(q.map(([x, y], i) => [x + d * w * (i / 2), y + d * w * (i / 2)]), [0, w * k * 0.6, w * k], "#fff6fb", { wob: 0 }); };
+// the twenty-three thrown up into one arch over the sky; i 0..22
+const arch = (i, cx = 640, cy = 600, rx = 590, ry = 520) => { const a = (i / 22) * Math.PI; return [cx - rx * Math.cos(a), cy - ry * Math.sin(a)]; };
 
 // ---- the shots, in order: [start, draw]
 const SHOTS = [
@@ -140,7 +153,7 @@ const SHOTS = [
       H.aura(P, { x: PUP[0], y: 690, k: mix(0.08, 0.3, ramp(1.05, 1.45, t)), t, calm: 1, power: g, alpha: 0.75 * ramp(0.95, 1.2, t) });
       P.fill(oval(PUP[0], PUP[1], 110 * g, 96 * g, 16), { col: "#fff0fa", soft: 40, a1: 0.5 * g });
       if (t < 1.5) { contact(P, PUP[0], 668, 70); morph(P, u, { t: d }); }
-      else { contact(P, PUP[0], 668, 92); H.figure(P, { x: PUP[0], y: 668, k: 0.3, t: d, wind: 2 - 1.2 * ramp(1.46, 1.8, t) }); }
+      else { contact(P, PUP[0], 668, 92); P.with(act(t, { x: PUP[0], foot: 668, top: 310, snap: 4, keys: [[1.5, 0, 0, 0], [1.5, 0, 0.11, 0], [1.66, 0, -0.02, 0]] }), () => H.figure(P, { x: PUP[0], y: 668, k: 0.3, t: d, wind: 2 - 1.2 * ramp(1.46, 1.8, t) })); }
       hoop(P, PUP[0], 668, 60 + 420 * ramp(1.3, 1.75, t), 16 + 110 * ramp(1.3, 1.75, t), 9 * (1 - ramp(1.3, 1.75, t)), "#fff2fa", { a1: ramp(1.44, 1.5, t), front: true });
       petals(P, t, 46, { x: PUP[0], y: 520, rx: 110 + 330 * ramp(0.9, 1.7, t), ry: 260, rise: 340, a1: g });
     }, cam);
@@ -170,7 +183,7 @@ const SHOTS = [
     F.cels((P) => {
       arena(P, t);
       for (const [x, y, r, s] of [[370, 170, 13, 1], [770, 90, 17, 4], [1110, 300, 11, 6], [170, 90, 10, 2]]) { const u = t - 1.8; comet(P, { x: x - 130 * u, y: y + 120 * u, r, ang: 2.35, len: r * 9, seed: s, t }); }
-      if (t < hit) { const u = hit - t; contact(P, at[0], at[1], 46); H.aura(P, { x: at[0], y: at[1], k: 0.2, t, thin: true, power: 0.5 }); H.figure(P, { x: at[0], y: at[1], k: 0.2, t: twos(t), wind: 2 }); comet(P, { x: at[0] + 40 + 600 * u, y: at[1] - 250 - 560 * u, r: 26 + 22 * (1 - u), ang: 2.4, len: 300, seed: 9, t }); }
+      if (t < hit) { const u = hit - t; contact(P, at[0], at[1], 46); H.aura(P, { x: at[0], y: at[1], k: 0.2, t, thin: true, power: 0.5 }); P.with(act(t, { x: at[0], foot: at[1], top: at[1] - 230, snap: 4, keys: [[1.8, 0, 0, 0], [1.95, 0.03, 0.08, 0], [2.22, -0.13, -0.02, -0.03]] }), () => H.figure(P, { x: at[0], y: at[1], k: 0.2, t: twos(t), wind: 2, pose: H.mixPose(H.POSES.stand, H.POSES.back, smooth(2.1, 2.3, twos(t))), pitch: -0.34 * smooth(2.0, 2.2, twos(t)), yaw: 0.3 * smooth(2.0, 2.2, twos(t)) })); comet(P, { x: at[0] + 40 + 600 * u, y: at[1] - 250 - 560 * u, r: 26 + 22 * (1 - u), ang: 2.4, len: 300, seed: 9, t }); }
       else {
         const a = t - hit - 0.083, n = Math.min(4, Math.floor(a * 12 + 1e-6));
         const x = at[0] - [16, 52, 92, 118, 130][n], lift = [20, 34, 4, 0, 0][n];
@@ -185,7 +198,7 @@ const SHOTS = [
         contact(P, x, at[1] + 10, 54);
         // a settle that dies away, on twos
         const bob = n === 4 ? 7 * Math.cos(twos(t) * 30) * Math.exp(-(a - 0.33) * 8) : 0;
-        H.figure(P, { x, y: at[1] + 8 - lift + bob, k: 0.2, t: twos(t), pose, hurt: 1, wind: 3.6 - 3 * Math.min(0.6, a) });
+        P.with(act(t, { x, foot: at[1] + 8 - lift, top: at[1] - 230, snap: 4, keys: [[2.5, -0.14, 0, 0], [2.68, 0.07, 0.09, 0], [2.82, 0.02, 0.01, 0]] }), () => H.figure(P, { x, y: at[1] + 8 - lift + bob, k: 0.2, t: twos(t), pose, hurt: 1, wind: 3.6 - 3 * Math.min(0.6, a) }));
       }
       foreground(P, t);
     }, cam);
@@ -208,7 +221,9 @@ const SHOTS = [
       contact(P, 450, 650, 200);
       // the whole body hangs forward over the planted fist
       const lean = (x, y) => [x + (650 - y) * (0.24 + 0.008 * breathe), y + (650 - y) * 0.05];
-      P.with(lean, () => H.figure(P, { x: 400, y: 646, k: 0.52, t: twos(t), pose: H.POSES.kneel, hurt: 1, droop: 1, pitch: 0.16 + 0.02 * breathe, roll: 0.08, rim: "#ff8fc8", wind: 1.8 }));
+      const d = twos(t), rise = smooth(3.15, 3.6, d) * (1 - smooth(3.8, 3.98, d)), fell = smooth(3.85, 4.0, d) * (1 - smooth(4.35, 4.75, d));
+      const pose = H.mixPose(H.mixPose(H.POSES.kneel, H.POSES.skid, 0.75 * rise), { ...H.POSES.kneel, neck: [600, 622], eR: [948, 850], hR: [1024, 1040] }, fell);
+      P.with(lean, () => P.with(act(t, { x: 420, foot: 646, top: 90, snap: 3.5, breath: 3, keys: [[2.9, 0, 0, 0], [3.2, -0.02, 0.05, 0], [3.4, -0.09, -0.06, -0.02], [3.95, 0.1, 0.09, 0.02], [4.45, 0, 0.01, 0]] }), () => H.figure(P, { x: 400, y: 646, k: 0.52, t: d, pose, hurt: 1, droop: 1, pitch: 0.16 + 0.02 * breathe - 0.5 * rise + 0.22 * fell, roll: 0.08 - 0.16 * rise, yaw: 0.3 * rise, rim: "#ff8fc8", wind: 1.8 })));
       chips(P, 460, 640, 1.3, t);
       pillar(P, 1270, 830, 200, 120, 13, { col: "#26103f", shade: "#12051f", rim: "#ff6fb8", tilt: -0.12 });
     }, cam);
@@ -217,20 +232,13 @@ const SHOTS = [
   // close on the bowed face: three beats, each slower than the last
   [4.8, (F, t) => {
     const BEATS = [4.86, 5.38, 6.2], u = ramp(4.8, 6.5, t), thump = BEATS.reduce((a, b) => (t >= b ? a + 0.05 * Math.exp(-(t - b) * 11) : a), 0);
-    const cam = { x: 700, y: 440, zoom: mix(2.2, 2.55, u) + thump, roll: 0.03 };
+    const cam = { x: 680, y: 524, zoom: mix(1.66, 1.92, u) + thump, roll: 0.03 };
     sky(F, t, { k: 0.1 + 0.3 * u, hz: 560, sun: [1010, 300], cam: { x: 690, y: 390, zoom: 1.25 } });
     F.cels((P) => {
       H.aura(P, { t, broken: true });
       BEATS.forEach((b, i) => { const a = t - b; if (a < 0 || a > 0.7) return; const r = 120 + 520 * outCubic(a * 1.4); hoop(P, 618, 440, r, r, 7 * (1 - a / 0.7), i === 2 ? "#fff6fb" : "#ff9ccb", { a1: 1 - a / 0.7 }); });
-      const pant = 7 * Math.sin(t * 7) * (1 - smooth(5.5, 6.2, t));
-      H.figure(P, { t: twos(t, 8), pose: H.POSES.kneel, hurt: 1, droop: 0.95, pitch: 0.16, rim: "#ff9fd0", wind: mix(1.6, 0.4, u) });
-      // the near shoulder is hunched up over the chin, and runs on out of the picture
-      const top = [[220, 700], [390, 620], [520, 560 + pant], [650, 548 + pant], [780, 506 + pant], [900, 500], [1060, 530], [1200, 600]];
-      const q = [...top, [1200, 900, 1], [220, 900, 1]];
-      P.fill(q, { col: "#722b63", ink: INK, inkW: 5, shade: "#3a1240", shadeW: 46, rim: "#ff9fd0", rimW: 8, tex: 0.3 });
-      P.line(top.map(([x, y]) => [x + 40, y + 46]), [18, 24, 24, 18], "#2b0b2e", { clip: q });
-      P.line(top.map(([x, y]) => [x + 40, y + 46]), [7, 10, 10, 7], "#d46cad", { clip: q });
-      P.line([[560, 660], [700, 610], [900, 600], [1010, 650]], [0, 12, 9, 0], "#4a1a49", { clip: q });
+      const d = twos(t), ease = smooth(6.2, 6.42, d), gasp = smooth(5.38, 5.46, d) * (1 - smooth(5.7, 6.0, d));
+      P.with(act(t, { x: 640, foot: 1130, top: 40, snap: 3.5, breath: 2.5, keys: [[4.8, 0, 0, 0], [4.86, 0.025, 0.04, 0], [5.38, -0.03, -0.015, 0], [5.8, 0.02, 0.035, 0], [6.2, -0.008, -0.02, 0]] }), () => H.figure(P, { t: d, pose: H.POSES.kneel, hurt: ease > 0.5 ? 0 : 1, droop: 0.95 - 0.5 * ease, pitch: 0.16 + 0.2 * gasp - 0.2 * ease, roll: -0.1 * gasp, brow: -4 - 3 * ease, rim: "#ff9fd0", wind: mix(1.6, 0.4, u) }));
     }, cam);
     return { bars: 0.11, vig: 0.6, bloom: 0.5, sat: mix(0.82, 1.04, u), tint: [mix(0.84, 1, u), mix(0.78, 1, u), 1] };
   }],
@@ -240,7 +248,7 @@ const SHOTS = [
     const cam = { x: mix(760, 880, u), y: mix(640, 580, smooth(6.6, 7.9, t)), zoom: z + (t > snap ? 0.02 * Math.exp(-(t - snap) * 6) : 0), roll: -0.07 };
     sky(F, t, { k: mix(0.05, 0.85, calm), hz: 600, sun: [950, 270], cam: { zoom: 1 } });
     // seen from below: what is low is near, and wide
-    const low = (x, y) => { const k = Math.max(0.5, 1 + 0.6 * (y - 700) / 700); return [640 + (x - 640) * k, y, k]; };
+    const low = (x, y) => { const k = Math.max(0.78, 1 + 0.34 * (y - 700) / 700); return [640 + (x - 640) * k, y, k]; };
     F.cels((P) => {
       for (const [x, y, h, w, s] of [[1420, 1060, 760, 74, 4], [1780, 1150, 620, 130, 5], [1180, 1000, 330, 40, 6]]) pillar(P, x, y, h, w, s, calm > 0.5 ? {} : dark);
       ringFloor(P, { cx: 700, cy: 1190, rx: 1300, ry: 210, thick: 90, dim: calm < 0.5, shadows: [[1420, 1060, 80, 900]] });
@@ -249,7 +257,7 @@ const SHOTS = [
         if (t < 7.2) H.aura(P, { t, broken: true });
         else H.aura(P, { t, calm: smooth(7.25, 7.65, t), power: t < snap ? 0.35 : 1 });
         contact(P, 640, 1178, 260);
-        H.figure(P, { t: twos(t), pose: H.mixPose(H.POSES.kneel, H.POSES.stand, u), hurt: 1 - u, wind: mix(2.2, 0.9, calm), rim: "#ffcbe8", brow: -4, yaw: 0.18 * u, pitch: -0.34 * u, under: u });
+        P.with(act(t, { x: 640, foot: 1130, top: 0, keys: [[6.5, 0, 0, 0], [6.7, 0.07, 0.07, 0], [7.25, -0.025, -0.02, 0], [7.55, 0, 0.055, 0], [7.68, 0, -0.035, 0]] }), () => H.figure(P, { t: twos(t), pose: H.mixPose(H.POSES.kneel, H.POSES.stand, u), hurt: 1 - u, wind: mix(2.2, 0.9, calm), rim: "#ffcbe8", brow: -4, yaw: 0.18 * u, pitch: -0.34 * u + 0.16 * (smooth(7.4, 7.55, t) - smooth(7.62, 7.75, t)), under: u }));
       });
       chips(P, 640, 1100, 2.4, t * (1 - calm * 0.8));
       if (t > snap) { const a = t - snap, r = 200 + 1600 * outCubic(a * 1.6); hoop(P, 640, 1130, r, r * 0.2, 26 * (1 - ramp(0.1, 0.55, a)), "#fff4fb", { front: true }); }
@@ -284,7 +292,7 @@ const SHOTS = [
       }
       contact(P, x, y + 6, 260 * k);
       const lean = DODGE.reduce((v, [td, from, to]) => v + Math.sign(to - from) * 0.2 * Math.exp(-((t - td + 0.07) ** 2) / 0.006), 0);
-      P.with((px, py) => [px + lean * (y - py), py], () => H.figure(P, { x, y, k, t: d, pose: step(d), roll: lean * 0.5, wind: 1.4, yaw: 0.26, brow: -4 }));
+      P.with((px, py) => [px + lean * (y - py), py], () => P.with(act(t, { x, foot: y, top: y - 1150 * k, snap: 4, keys: [[8.2, 0.02, 0, 0], [8.38, -0.09, 0.09, 0], [8.58, 0.04, -0.02, 0], [8.98, 0.09, 0.09, 0], [9.18, -0.04, -0.02, 0]] }), () => H.figure(P, { x, y, k, t: d, pose: step(d), roll: lean * 0.5, wind: 1.4, yaw: 0.26 + lean, brow: -4 })));
       rock(P, 130 + 14 * Math.sin(t), 690, 90, 7, { col: "#3c1a5c", shade: "#22093a", top: "#7c4a94" });
     }, cam);
     F.cels((P) => petals(P, t, 26, { x: 640, y: 360, rx: 760, ry: 420, rise: 70, s: 1.1 }));
@@ -292,9 +300,9 @@ const SHOTS = [
   }],
   // in profile, low, walking on as the next one comes down across the foreground
   [9.38, (F, t) => {
-    const td = 9.65, d = twos(t), from = 830, to = 390, u = ramp(9.38, 10.1, t);
-    const x = mix(from, to, outCubic(ramp(td - 0.17, td - 0.03, t))) - 40 * u, y = 650, k = 0.5;
-    const cam = { x: 640, y: 350, zoom: mix(1.03, 1.08, u), roll: -0.07 };
+    const td = 9.65, d = twos(t), from = 1000, to = 700, pace = 607, left = from - pace * (td - 0.17 - 9.38), u = ramp(9.38, 10.1, t);
+    const x = mix(from, to, outCubic(ramp(td - 0.17, td - 0.03, t))) - pace * (d - 9.38), y = 650, k = 0.46;
+    const cam = { x: 640, y: 366, zoom: mix(1.03, 1.08, u), roll: -0.03 };
     sky(F, t, { k: 0.25, hz: 560, sun: [960, 240], cam: { zoom: 1 } });
     F.cels((P) => {
       night(P);
@@ -302,15 +310,15 @@ const SHOTS = [
       ringFloor(P, { cx: 640, cy: 680, rx: 1100, ry: 160, dim: true });
       pillar(P, 1140, 760, 560, 80, 4, dark);
       pillar(P, 990, 690, 280, 40, 6, dark);
+      comet(P, { x: 1500 - 1900 * (t - 9.38), y: -330 + 640 * (t - 9.38), r: 70, ang: 2.82, len: 560, seed: 33, t });
       H.aura(P, { x: x + 20, y, k: k * 0.95, t, thin: true, power: 0.75 });
-      afterImage(P, t, td, { x: from, y, k, s0: td - 0.17, dir: -1, profile: true });
+      afterImage(P, t, td, { x: left, y, k, s0: td - 0.17, dir: -1, profile: true });
       contact(P, x, y + 6, 150);
-      side(P, { x, y, k, t: d, phase: (d * 1.15) % 1 });
+      P.with(act(t, { x, foot: y, top: y - 560, snap: 4, keys: [[9.38, 0, 0, 0], [9.46, 0.05, 0.05, 0], [9.56, -0.11, -0.01, -0.02], [9.8, -0.02, 0.02, 0]] }), () => side(P, { x, y, k, t: d, phase: gait(d) }));
       const a = t - td - 0.045, c = Math.cos(2.45), sn = Math.sin(2.45);
-      if (a >= 0) { cracks(P, from, y + 4, 1.6, outCubic(a * 6), 87); floorHit(P, from, y + 4, a, -1, 4.1); }
+      if (a >= 0) { cracks(P, left, y + 4, 1.6, outCubic(a * 6), 87); floorHit(P, left, y + 4, a, -1, 4.1); }
       // the one that misses passes close to the lens
-      else if (a > -0.6) comet(P, { x: from + c * 1400 * a, y: y - 20 + sn * 1400 * a, r: 62, ang: 2.45, len: 520, seed: 71, t });
-      comet(P, { x: 1500 - 1900 * (t - 9.38), y: -60 + 1000 * (t - 9.38), r: 74, ang: 2.66, len: 560, seed: 33, t });
+      else if (a > -0.6) comet(P, { x: left + c * 1400 * a, y: y - 20 + sn * 1400 * a, r: 62, ang: 2.45, len: 520, seed: 71, t });
       petals(P, t, 20, { x: 640, y: 360, rx: 700, ry: 420, rise: 60, s: 1.4 });
     }, cam);
     return { bloom: 0.45, bars: 0.04, vig: 0.4 };
@@ -319,10 +327,14 @@ const SHOTS = [
   [10.1, (F, t) => {
     const T = [10.32, 10.6, 10.84], STONES = [[905, 452, 66, 5], [925, 268, 54, 9], [800, 128, 46, 12]], fall = (i) => [STONES[i][0], STONES[i][1] + 42 * Math.min(t - T[i], 0)];
     const near = (i) => [STONES[i][0] - STONES[i][2] * 0.4, STONES[i][1] + STONES[i][2] * 0.1];
-    // the tips of the two fingers travel stone to stone
-    let tip = [720, 640];
-    T.forEach((tt, i) => { const g = outCubic(ramp(i ? T[i - 1] + 0.16 : 10.1, tt, twos(t, 24))); tip = [mix(tip[0], near(i)[0], g), mix(tip[1], near(i)[1], g)]; });
-    const x = 360, y = 1150, pose = H.reach(H.POSES.stand, "R", [640 + tip[0] - x, 1130 + tip[1] - y]);
+    // the tips of the two fingers travel stone to stone: drawn back, swung, touched, carried past
+    const at = (i, dx = 0, dy = 0) => [near(i)[0] + dx, near(i)[1] + dy];
+    const PATH = [[10.1, [720, 640]], [10.19, [590, 580]], [10.25, [680, 450]], [10.32, at(0)], [10.4, at(0, 66, -18)], [10.5, at(0, -50, 96)], [10.56, at(0, -20, -150)], [10.6, at(1)], [10.67, at(1, 56, -40)], [10.75, at(1, -70, 100)], [10.8, at(2, -30, 130)], [10.84, at(2)], [10.92, at(2, 30, -56)], [11.0, at(2, 6, -12)]];
+    const tipAt = (s) => { const j = PATH.findIndex(([w]) => w > s); if (j < 0) return PATH.at(-1)[1]; if (!j) return PATH[0][1]; const [a, p] = PATH[j - 1], [b, q] = PATH[j], g = smooth(a, b, s); return [mix(p[0], q[0], g), mix(p[1], q[1], g)]; };
+    const now = twos(t, 24), tip = tipAt(now), was = tipAt(now - 0.07), mid = tipAt(now - 0.035), x = 360, y = 1150;
+    const body = act(t, { x, foot: y, top: 30, snap: 5, keys: [[10.1, 0, 0, 0], [10.14, -0.06, 0.05, 0], [10.24, 0.06, -0.01, 0], [10.44, -0.04, 0.04, 0], [10.53, 0.05, -0.015, 0], [10.7, -0.05, 0.04, 0], [10.79, 0.04, -0.03, 0]] });
+    // the arm aims where the bend of the body will carry it back onto the stone
+    const off = body(tip[0], tip[1]), pose = H.reach(H.POSES.stand, "R", [640 + 2 * tip[0] - off[0] - x, 1130 + 2 * tip[1] - off[1] - y]);
     const cam = { x: 640 + 30 * ramp(10.1, 11, t), y: 352, zoom: mix(1.03, 1.13, ramp(10.1, 11, t)), roll: -0.07 };
     sky(F, t, { k: 0.85, hz: 600, sun: [1000, 250], cam: { x: cam.x, y: cam.y, zoom: 1.15 } });
     F.cels((P) => {
@@ -330,7 +342,8 @@ const SHOTS = [
       afar(P, t, [[1180, 110, 40], [110, 210, 30], [640, 60, 18]]);
       pillar(P, 1190, 800, 300, 70, 8, dark);
       H.aura(P, { x, y, t, thin: true, power: 0.7 });
-      H.figure(P, { x, y, t: twos(t), pose, yaw: 0.34, pitch: -0.04, brow: -4, wind: 1.4, rim: "#ffe0f0" });
+      if (Math.hypot(tip[0] - was[0], tip[1] - was[1]) > 80) swing(P, [was, [mid[0] - (tip[1] - was[1]) * 0.18, mid[1] + (tip[0] - was[0]) * 0.18], tip], 78);
+      P.with(body, () => H.figure(P, { x, y, t: twos(t), pose, yaw: 0.34 + (tip[0] - 760) / 900, pitch: -0.04 + (tip[1] - 320) / 1100, roll: (tip[0] - 760) / 2400, brow: -4, wind: 1.4, rim: "#ffe0f0" }));
       STONES.forEach((_, i) => { if (i && t > T[i - 1]) { const a = fall(i - 1), g = outCubic(ramp(T[i - 1], T[i], t)); P.line([a, [mix(a[0], fall(i)[0], g), mix(a[1], fall(i)[1], g)]], [9, 7], "#fff6fb", { wob: 0 }); } });
       STONES.forEach(([, , r, s], i) => { const q = fall(i); stone(P, { x: q[0], y: q[1], r, seed: s, rot: Math.min(t, T[i]) * 1.4 + i, touched: t < T[i] ? 0 : clamp((t - T[i]) / 0.35, 0.01, 1) }); });
       T.forEach((tt, i) => spark(P, near(i)[0], near(i)[1], t - tt, 40));
@@ -340,13 +353,13 @@ const SHOTS = [
   }],
   // one unbroken line, side on: the lens runs beside the walk, then draws back and all twenty-three are there to count
   [11.0, (F, t) => {
-    const k = 0.34, feet = 730, X = (i) => 220 + 84 * i, Y = (i) => feet - 630 * k - 1.4 * i, when = (i) => 11.14 + 1.28 * (i / 22);
-    const idx = (s) => 22 * ramp(11.14, 12.42, s), phase = (s) => (s - 11.14) / 0.32;
+    const k = 0.34, feet = 730, X = (i) => 220 + 84 * i, Y = (i) => feet - 630 * k - 1.4 * i, when = (i) => 11.14 + 0.82 * (i / 22);
+    const idx = (s) => 22 * ramp(11.14, 11.96, s), phase = (s) => (s - 11.14) / 0.25;
     // the step that reaches with the left hand walks closer, so the arm can cross the chest
     const behind = (s) => 164 + 12 * Math.sin(3.1416 * phase(s));
-    const wx = (s) => mix(X(idx(s)) - behind(s) - 260 * Math.max(0, 11.14 - s), X(22) + 70, smooth(12.42, 12.68, s));
-    const back2 = smooth(12.42, 12.72, t), cam = { x: mix(wx(t) + 215, (X(0) + X(22)) / 2 + 40, back2), y: mix(505, 455, back2), zoom: mix(1.36, 0.6, back2), roll: -0.02 };
-    sky(F, t, { k: 0.75, hz: 470, sun: [mix(470, 640, back2), 300], cam: { zoom: 1 } });
+    const wx = (s) => X(idx(s)) - behind(s) - 260 * Math.max(0, 11.14 - s);
+    const cam = { x: wx(t) + 215, y: 505, zoom: mix(1.36, 1.12, ramp(11.6, 12.0, t)), roll: -0.02 };
+    sky(F, t, { k: 0.75, hz: 470, sun: [470, 300], cam: { zoom: 1 } });
     // far stone, moving slower than the ground
     F.cels((P) => {
       farPillars(P, Array.from({ length: 11 }, (_, i) => [60 + 230 * i + 90 * hash(i), 600, 90 + 110 * hash(i + 4), 10 + 9 * hash(i + 8)]));
@@ -359,20 +372,55 @@ const SHOTS = [
       P.line([[-900, 744], [3400, 744]], [4, 4], "#6a3c8a", { wob: 0, step: 80 });
       for (let i = -4; i < 20; i++) { const x = 180 * i; P.line([[x, 672], [x - 60, 744]], [3, 4], "#6a3c8a", { wob: 0 }); P.line([[x - 100, 748], [x - 280, 1000]], [4, 7], "#4a2568", { wob: 0 }); }
       for (let i = 0; i < 23; i++) P.fill(oval(X(i) - 10, 690, 24, 6, 8), { col: t >= when(i) ? "#c4579c" : "#0e0420", a1: 0.8, step: 40 });
-      const x = wx(t), tip = [X(idx(t)), Y(idx(t))], reaching = t > 11.1 && t < 12.44;
-      let pose = { ...H.walk((twos(t, 24) * 1.3) % 1), sw: 84 };
-      if (reaching) pose = H.reach(pose, t > 11.14 && Math.floor(phase(t)) % 2 ? "L" : "R", [640 + (tip[0] - 12 - x) / k, 1130 + (tip[1] - feet) / k]);
-      else if (t >= 12.44) pose = H.mixPose(pose, H.POSES.stand, smooth(12.5, 12.68, t));
+      const x = wx(t), tip = [X(idx(t)), Y(idx(t))];
+      let pose = { ...H.walk(gait(t) % 1), sw: 84 };
+      if (t > 11.1) pose = H.reach(pose, t > 11.14 && Math.floor(phase(t)) % 2 ? "L" : "R", [640 + (tip[0] - 12 - x) / k, 1130 + (tip[1] - feet) / k]);
       H.aura(P, { x, y: feet, k, t, thin: true, power: 0.75 });
       contact(P, x, feet + 4, 100);
       P.line([[X(0), Y(0)], [X(22), Y(22)]], [3, 3], "#d9a8e8", { a1: 0.7, wob: 0 });
       if (t > 11.14) { const q = [[X(0), Y(0)], tip]; P.line(q, [22, 22], "#ff77bc", { a1: 0.6, soft: 12, wob: 0 }); P.line(q, [7, 7], "#fff6fb", { wob: 0 }); }
       for (let i = 0; i < 23; i++) { const age = t - when(i); stone(P, { x: X(i), y: Y(i) + (age > 0 ? 0 : 6 * Math.sin(t * 3 + i)), r: 28, seed: i + 4, rot: i * 0.9 + (age > 0 ? 0 : t * 0.8), touched: age > 0 ? clamp(age / 0.4, 0.01, 1) : 0 }); }
       H.figure(P, { x, y: feet, k, t: twos(t), pose, yaw: 0.3, brow: -4, wind: 2 });
-      if (t > 11.14 && t < 12.44) spark(P, tip[0] - 4, tip[1] - 3, 0.05, 11);
+      if (t > 11.14 && t < 11.98) spark(P, tip[0] - 4, tip[1] - 3, 0.05, 11);
       petals(P, t, 24, { x: cam.x, y: 420, rx: 900, ry: 460, rise: 50 });
     }, cam);
     return { bloom: 0.45, bars: 0.05 };
+  }],
+  // from low behind: one arm swung up, and the twenty-three leave their line for one arch over the whole sky. It locks
+  [12.0, (F, t) => {
+    const lock = 12.45, a = t - lock, d = twos(t), cam = { x: 640, y: mix(384, 360, outCubic(ramp(12.0, 12.45, t))), zoom: 1.07 - 0.05 * outCubic(ramp(12.15, 12.45, t)) + (a > 0 ? 0.03 * Math.exp(-a * 8) : 0), roll: -0.035 };
+    sky(F, t, { k: mix(0.2, 0.55, ramp(lock, 12.7, t)), hz: 600, sun: [640, 330], run: a > 0 ? 80 + 1300 * outCubic(a * 1.6) : 0, clear: a > 0 ? 0.45 * (1 - ramp(0.2, 0.45, a)) : 0, cam: { zoom: 1 } });
+    F.cels((P) => {
+      farPillars(P, [[150, 640, 210, 24], [330, 628, 110, 14], [960, 628, 120, 15], [1150, 645, 240, 28]]);
+      ringFloor(P, { cx: 640, cy: 730, rx: 900, ry: 140, dim: true });
+      // the far columns are sheared by the lock
+      for (const [px, h, s] of [[70, 300, -1], [1215, 360, 1]]) { const g = outCubic(ramp(lock + 0.03, lock + 0.4, t)); pillar(P, px, 700, h * 0.55, 44, 21 + s, dark); P.with((qx, qy) => { const c = Math.cos(0.5 * g * s), n = Math.sin(0.5 * g * s), ox = qx - px, oy = qy - (700 - h * 0.55); return [px + ox * c - oy * n + s * 90 * g, 700 - h * 0.55 + ox * n + oy * c + 60 * g * g]; }, () => pillar(P, px, 700 - h * 0.55 - 10, h * 0.5, 38, 31 + s, dark)); if (a > 0) burst(P, a, px, 700 - h * 0.55, 14, 420, "#ffd9ee", 80 + s); }
+      const spot = (i, s) => { const g = outCubic(ramp(12.14 + 0.16 * (i / 22), lock, s)), from = [110 + 48 * i, 500 - 1.5 * i], to = arch(i); return [mix(from[0], to[0], g), mix(from[1], to[1], g) - 90 * Math.sin(Math.PI * g), g]; };
+      if (a > 0) {
+        const q = Array.from({ length: 23 }, (_, i) => arch(i)), w = 1 + 1.4 * Math.exp(-a * 7);
+        P.line(q, [30 * w, 40 * w, 30 * w], "#ff77bc", { a1: 0.6, soft: 18, wob: 0 });
+        P.line(q, [8 * w, 12 * w, 8 * w], "#fff6fb", { wob: 0 });
+        for (const lag of [0, 0.1]) if (a > lag) { const r = 200 + 900 * outCubic((a - lag) * 2); hoop(P, 640, 600, r, r * 0.88, 30 * (1 - ramp(0.1, 0.45, a - lag)), "#fff4fb"); }
+      }
+      for (let i = 0; i < 23; i++) {
+        const [px, py, g] = spot(i, t), r = mix(22, (34 + 30 * Math.abs(Math.cos((i / 22) * Math.PI))) * (0.75 + 0.55 * hash(i + 2)), g) * (a > 0 ? 1 + 0.25 * Math.exp(-a * 10) : 1);
+        const fade = 1 - ramp(0.04, 0.16, t - 12.14 - 0.16 * (i / 22)), lag = 0.02 + 0.06 * hash(i + 11);
+        if (g > 0 && fade > 0 && hash(i + 7) > 0.3) P.line([spot(i, t - lag).slice(0, 2), spot(i, t - lag / 2).slice(0, 2), [px, py]], [0, r * 0.2, r * (0.3 + 0.4 * hash(i + 13))], "#ff9ccb", { a1: fade * (0.25 + 0.4 * hash(i + 17)), wob: 0 });
+        stone(P, { x: px, y: py, r, seed: i + 4, rot: i * 0.9 + (a > 0 ? 0 : t * 6), touched: 1 });
+        if (a > 0 && i % 4 === 1) spark(P, px, py - r * 0.5, a, 34);
+      }
+      // [the near arm, the far arm, lean, crouch]: held low, the fast drawing, past the top, settled
+      const n = d < 12.16 ? 0 : d < 12.24 ? 1 : d < 12.36 ? 2 : 3;
+      const armR = [[[905, 620], [905, 815], 3.4], [[935, 500], [1085, 440], 1.5], [[905, 345], [985, 160], 0.4], [[915, 365], [1015, 195], 0.55]][n];
+      const armL = [[[375, 620], [375, 815], 2.9], [[400, 600], [330, 720], 3.7], [[350, 530], [235, 600], 4.3], [[362, 545], [250, 625], 4.2]][n];
+      const x = 640, y = 712, k = 0.43, S = ([px, py]) => [x + (px - 640) * k, y + (py - 1130) * k];
+      H.aura(P, { x, y, k: 0.46, t, calm: 1, power: a > 0 ? 1.2 : 0.7 });
+      contact(P, x, y + 4, 170);
+      if (d >= 12.16 && d < 12.34) swing(P, [S([920, 840]), S([1200, 640]), S(armR[1])], 62);
+      P.with(act(t, { x, foot: y, top: y - 520, snap: 4, keys: [[12.0, 0, 0, 0], [12.01, -0.07, 0.11, 0], [12.17, 0.07, -0.05, 0], [12.45, 0.03, 0.03, 0], [12.6, 0, 0, 0]] }), () => back(P, { x, y, k, t: d, wind: a > 0 ? 3.2 - 3 * Math.min(0.6, a) : 1.2, armR, armL }));
+      petals(P, t, 34, { x: 640, y: 380, rx: 760, ry: 420, rise: 120, s: 1.3 });
+    }, cam);
+    return { bloom: 0.45 + 0.6 * (a > 0 ? Math.exp(-a * 7) : 0), flash: a >= 0 && a < 0.042 ? 0.5 : 0, flashC: [1, 0.93, 0.97], bars: 0.04, vig: 0.4 };
   }],
   // the feet, set. What the stones felt goes out along the floor
   [12.9, (F, t) => {
@@ -380,6 +428,9 @@ const SHOTS = [
     sky(F, t, { k: 0.45, hz: 330, sun: [640, 250], cam: { zoom: 1 } });
     F.cels((P) => {
       farPillars(P, [[110, 350, 130, 16], [260, 340, 70, 10], [1060, 345, 110, 13], [1200, 355, 170, 20]]);
+      const sweep = Array.from({ length: 23 }, (_, i) => arch(i, 640, 390, 600, 340));
+      P.line(sweep, [5, 7, 5], "#fff6fb", { wob: 0 });
+      sweep.forEach(([px, py], i) => stone(P, { x: px, y: py, r: 22 + 16 * hash(i + 2), seed: i + 4, rot: i * 0.9 + a, touched: 1 }));
       ringFloor(P, { cx: 640, cy: 600, rx: 1100, ry: 260, thick: 90 });
       for (const lag of [0, 0.12, 0.24]) { const g = a - lag; if (g > 0) { const r = 90 + 1900 * outCubic(g * 1.4); hoop(P, 480, 620, r, r * 0.2, 30 * (1 - ramp(0.1, 0.55, g)), "#fff6fb", { front: true }); } }
       // the floor breaks before the flame stands on it, so no crack shows between her feet
@@ -387,7 +438,7 @@ const SHOTS = [
       H.aura(P, { x: 480, y: 624, k: 0.42, t, thin: true, power: 0.8 });
       contact(P, 480, 626, 180);
       const low = (px, py) => { const g = 1 + 0.26 * (py - 420) / 700; return [480 + (px - 480) * g, py, g]; };
-      P.with(low, () => H.figure(P, { x: 480, y: 620, k: 0.43, t: twos(t), pose: H.mixPose(H.POSES.stand, H.POSES.power, outCubic(a * 4)), wind: 2.2 - 3 * a, rim: "#ffcbe8", pitch: -0.14 }));
+      P.with(low, () => P.with(act(t, { x: 480, foot: 620, top: 140, snap: 4, keys: [[12.9, 0, 0, 0], [12.91, 0.03, 0.11, 0], [13.1, -0.02, -0.02, 0]] }), () => H.figure(P, { x: 480, y: 620, k: 0.43, t: twos(t), pose: H.mixPose(H.POSES.stand, H.POSES.power, outCubic(a * 4)), wind: 2.2 - 3 * a, rim: "#ffcbe8", pitch: -0.14 })));
       for (const s of [-1, 1]) for (let i = 0; i < 3; i++) puff(P, 480 + s * (170 + 150 * i + 420 * outCubic(a * 2)), 668 + 8 * i, 60 - 12 * i, a - 0.06 * i, s * 5 + i);
       chips(P, 480, 660, 1.4, t);
       petals(P, 12.9, 30, { x: 640, y: 360, rx: 700, ry: 400, rise: 40, s: 1.5 });
@@ -396,11 +447,11 @@ const SHOTS = [
   }],
   // stillness. Then the eyes
   [13.3, (F, t) => {
-    const openAt = 13.56, open = ramp(openAt, openAt + 0.1, t), cam = { x: 644, y: 204 - 4 * open, zoom: mix(2.9, 3.25, smooth(12.9, 13.56, t)) + 0.55 * outCubic(ramp(openAt, 13.75, t)) };
+    const openAt = 13.56, open = ramp(openAt, openAt + 0.1, t), cam = { x: 644, y: 250 + 14 * open, zoom: mix(2.9, 3.25, smooth(12.9, 13.56, t)) + 0.55 * outCubic(ramp(openAt, 13.75, t)) };
     sky(F, Math.min(t, 13.0) + Math.max(0, t - openAt) * 3, { k: mix(0.75, 0.25, smooth(12.9, 13.45, t)) + 0.75 * open, hz: 640, sun: [640, 260], cam: { x: 640, y: 300, zoom: 1.3 } });
     F.cels((P) => {
       H.aura(P, { t: open > 0 ? t : 13, calm: 1, power: 1 + 0.4 * open });
-      H.figure(P, { t: open > 0 ? twos(t) : 0.5, open, brow: mix(-4, 5, open), glow: 1 + 0.25 * open + 0.7 * Math.exp(-Math.max(0, t - openAt - 0.1) * 5) * open, wind: open > 0 ? 2.6 : 0.15, rim: "#fff0f8" });
+      P.with(act(t, { x: 640, foot: 1130, top: 40, snap: 4, breath: 1.6, keys: [[13.3, 0, 0, 0], [13.34, 0.006, 0.022, 0]] }), () => H.figure(P, { t: open > 0 ? twos(t) : 0.5, open, brow: mix(-4, 5, open), pitch: -0.04 * open, glow: 1 + 0.25 * open + 0.7 * Math.exp(-Math.max(0, t - openAt - 0.1) * 5) * open, wind: open > 0 ? 2.6 : 0.15, rim: "#fff0f8" }));
     }, cam);
     if (open > 0) F.sky("SPEED", { t, a: "#fff2fa", aa: 0.85 * (1 - ramp(13.7, 13.95, t)), b: [640, 340, 0.42, 0], blend: "over" });
     return { bars: mix(0.11, 0.13, open), bloom: 0.6 + 0.8 * open, flash: t >= openAt + 0.04 && t < openAt + 0.085 ? 0.85 : 0, flashC: [1, 0.92, 0.97], vig: mix(0.55, 0.3, open), zoomBlur: 0.09 * Math.exp(-Math.max(0, t - openAt) * 9) * (t > openAt) };
@@ -409,7 +460,7 @@ const SHOTS = [
   [13.95, (F, t) => {
     const go = 14.17, at = [640, 712];
     if (t < 14.03) {
-      F.cels((P) => { full(P, "#2c0b45"); rays(P, 640, 420, "#ffe9f5", 330, 34); hoop(P, 640, 420, 300, 300, 40, "#ffe9f5"); H.figure(P, { x: 640, y: 660, k: 0.36, t: 14, pose: H.POSES.power, flat: "#ffe9f5", line: "#ff77bc" }); });
+      F.cels((P) => { full(P, "#2c0b45"); rays(P, 640, 420, "#ffe9f5", 330, 34); hoop(P, 640, 420, 300, 300, 40, "#ffe9f5"); H.figure(P, { x: 640, y: 660, k: 0.36, t: 14, pose: GATHER, flat: "#ffe9f5", line: "#ff77bc" }); });
       return { bloom: 0, vig: 0, grain: 0.04 };
     }
     // one held drawing of the full sky, then it goes. The lens is on the floor and close
@@ -446,10 +497,15 @@ const SHOTS = [
       H.aura(P, { x: at[0], y: at[1], k: 0.52, t, calm: 1, power: t < go ? 0.7 : 1.2 });
       contact(P, at[0], at[1] + 4, 190);
       const d = twos(t), since = Math.max(0, d - go), breathe = since > 1.14 ? 1 : 0;
-      const pose = t < go ? H.POSES.power : follow(since);
+      const pose = t < go ? H.mixPose(H.POSES.power, GATHER, outCubic(ramp(14.02, 14.09, t))) : follow(since);
       // wide lens from below: what is low is near
       const low = (x, y) => { const g = 1 + 0.34 * (y - 420) / 700; return [640 + (x - 640) * g, y, g]; };
-      P.with(low, () => H.figure(P, { x: at[0], y: at[1] + 6 * breathe * Math.sin(t * 9), k: 0.53, t: d, pose, open: 1, brow: 15, set: true, glow: 1.6, pitch: -0.12, wind: t < go ? 0.4 : 2 + 4.5 * Math.cos(since * 10) * Math.exp(-since * 0.9), rim: "#fff0f8" }));
+      const S = ([px, py]) => [at[0] + (px - 640) * 0.53, at[1] + (py - 1130) * 0.53];
+      P.with(low, () => {
+        // the two arcs the hands swung out of the gather
+        if (t >= go && since < 0.09) { swing(P, [S([668, 650]), S([520, 330]), S(P_.sweep.hL)], 74); swing(P, [S([606, 690]), S([880, 350]), S(P_.sweep.hR)], 74); }
+        P.with(act(t, { x: at[0], foot: at[1], top: at[1] - 640, snap: 4, keys: [[14.03, 0, 0, 0], [14.05, -0.02, 0.07, 0], [14.17, 0, -0.04, 0], [14.3, 0.02, 0.04, 0], [14.66, -0.03, -0.035, 0], [15.0, 0.015, 0.01, 0]] }), () => H.figure(P, { x: at[0], y: at[1] + 6 * breathe * Math.sin(t * 9), k: 0.53, t: d, pose, open: 1, brow: 15, set: true, glow: 1.6, pitch: t < go ? 0.08 : -0.12 - 0.15 * (since > 0.05 && since < 0.45 ? 1 : 0), wind: t < go ? 0.4 : 2 + 4.5 * Math.cos(since * 10) * Math.exp(-since * 0.9), rim: "#fff0f8" }));
+      });
       foreground(P, t, false);
       if (t >= go) {
         // broken stone going past the lens
@@ -457,10 +513,10 @@ const SHOTS = [
           const u = outCubic((a - 0.04) / 1.5), far = 200 + 700 * u;
           if (u > 0) stone(P, { x: O[0] + dx * far, y: O[1] + dy * far * 0.8, r: r * (0.6 + u), seed: s, rot: a * 3 + s });
         }
-        petals(P, t, 44, { x: 640, y: 380, rx: 200 + 700 * outCubic(a), ry: 200 + 260 * outCubic(a), rise: 120, s: 1.2 });
+        petals(P, t, 44, { x: 640, y: 380, rx: 200 + 700 * outCubic(a), ry: 200 + 260 * outCubic(a), rise: 120, s: 1.2, avoid: [640, 340, 120] });
       }
     }, cam);
-    return { bloom: t < go ? 0.35 : 0.45 + 0.6 * Math.exp(-a * 6), zoomBlur: t < go ? 0 : 0.035 * Math.exp(-a * 8), zoomAt: [0.5, 0.4], flash: t >= go && a < 0.042 ? 0.2 : 0, flashC: [1, 0.92, 0.97], vig: 0.2 };
+    return { bloom: t < go ? 0.35 : a < 0.083 ? 0.6 : 0.25, flash: t >= go && a < 0.042 ? 0.2 : 0, flashC: [1, 0.92, 0.97], vig: 0.2 };
   }],
   // after: an empty sky, one line of pearl across it, and the one who drew it
   [15.45, (F, t) => {
@@ -477,31 +533,44 @@ const SHOTS = [
       pillar(P, 1290, 790, 420, 74, 17, { col: "#2c1248", shade: "#160628", rim: "#ff9fd0" });
       H.aura(P, { x: 930, y: 668, k: 0.45, t, thin: true, power: 0.8 });
       contact(P, 930, 670, 140);
-      back(P, { x: 930, y: 668, k: 0.45, t: twos(t), wind: 1.1 });
+      const d = twos(t), n = d < 15.8 ? 0 : d < 15.9 ? 1 : d < 16.0 ? 2 : 3;
+      const armL = [[[362, 470], [246, 340], 5.3], [[352, 530], [236, 540], 4.6], [[392, 600], [316, 708], 3.8], [[414, 588], [384, 716], 3.48]][n];
+      P.with(act(t, { x: 930, foot: 668, top: 130, breath: 2, keys: [[15.45, -0.04, 0, 0], [15.75, -0.055, -0.01, 0], [15.95, 0.02, 0.05, 0], [16.3, 0, 0.012, 0]] }), () => back(P, { x: 930, y: 668, k: 0.45, t: d, wind: 1.1, armL }));
       petals(P, t, 30, { x: 640, y: 360, rx: 700, ry: 420, rise: 34, s: 1.3 });
     }, cam);
     return { bloom: 0.55, bars: 0.07 };
   }],
   // daylight. The figure stands on the ice, folds into light, and is the pup again
   [16.6, (F, t) => {
-    const a = t - 16.6, shrink = smooth(0.44, 0.96, a), back2 = smooth(0.5, 1.18, a), d = twos(t);
+    const a = t - 16.6, shrink = smooth(0.24, 0.98, a), back2 = smooth(0.5, 1.18, a), d = twos(t);
     const cam = { x: mix(PUP[0], 640, back2), y: mix(500, 360, back2), zoom: mix(1.75, 1, back2) };
     F.sky("PLATE", { t, tex: F.plate(Math.max(0, a - 0.6)), aa: 0, ...cam });
     if (a < 1.18) F.cels((P) => {
-      if (a < 0.34) { H.aura(P, { x: PUP[0], y: 690, k: 0.3, t, calm: 1, power: 1 }); contact(P, PUP[0], 668, 92); H.figure(P, { x: PUP[0], y: 668, k: 0.3, t: d, wind: 0.8 }); }
+      if (a < 0.22) { H.aura(P, { x: PUP[0], y: 690, k: 0.3, t, calm: 1, power: 1 }); contact(P, PUP[0], 668, 92); P.with(act(t, { x: PUP[0], foot: 668, top: 310, snap: 4, keys: [[16.6, 0, 0, 0], [16.66, 0, -0.04, 0], [16.76, 0, 0.1, 0]] }), () => H.figure(P, { x: PUP[0], y: 668, k: 0.3, t: d, wind: 0.8 })); }
       else {
-        const u = Math.max(0, 5 - Math.floor(ramp(0.34, 0.9, a) * 6)) / 6;
+        const u = Math.max(0, 8 - Math.floor(ramp(0.22, 0.98, a) * 9)) / 9;
         H.aura(P, { x: PUP[0], y: mix(690, 660, shrink), k: mix(0.3, 0.07, shrink), t, calm: 1, power: 1 - shrink, alpha: 0.75 });
         P.fill(oval(PUP[0], PUP[1], 110 * shrink, 96 * shrink, 16), { col: "#fff0fa", soft: 40, a1: 0.4 * (1 - shrink) });
         contact(P, PUP[0], 668, 70);
-        morph(P, u, { t: d });
+        // the last drawings before the pup shrink onto its footprint, so the change is not a swap of sizes
+        const q = u > 0.1 ? clamp((0.55 - u) / 0.44) : 0, sx = 1 - 0.3 * q, sy = 1 - 0.42 * q;
+        P.with((px, py) => [PUP[0] + (px - PUP[0]) * sx, 650 + (py - 650) * sy, sy], () => morph(P, u, { t: d }));
+      }
+      // strips of plum cloth, white rope and pearl hair lift off the body and blow away as petals
+      for (let i = 0; i < 16; i++) {
+        const g = a - 0.2 - 0.032 * i;
+        if (g < 0 || g > 0.4) continue;
+        const s = i % 2 ? 1 : -1, y0 = 650 - 9 * i - (i % 3 === 2 ? 120 : 0) * (i > 9), px = PUP[0] + s * (30 + 520 * g * g + 130 * g), py = y0 - 260 * g - 180 * g * g, L = (i % 3 === 2 ? 34 : 24) * (1 - g / 0.42), th = s * (0.6 + g * 6) + i;
+        const c = Math.cos(th), n = Math.sin(th), q = [[px - c * L, py - n * L, 1], [px - n * L * 0.6, py + c * L * 0.6], [px + c * L * 0.8 - n * L * 0.3, py + n * L * 0.8 + c * L * 0.3], [px + c * L * 0.6, py + n * L * 0.6, 1], [px + n * L * 0.35, py - c * L * 0.35]];
+        P.fill(q, { col: ["#c96aae", "#ff9fd0", "#fff6fb"][i % 3], ink: "#8c3a78", inkW: 1.8 });
+        P.line([[PUP[0] + s * 20, y0 - 20], [(PUP[0] + px) / 2, py + 24], [px, py]], [0, 4, 0], "#fff0fa", { a1: 0.9 * (1 - g / 0.42) });
       }
       const r = 40 + 520 * outCubic((a - 0.94) * 2.4);
       if (a > 0.94) hoop(P, PUP[0], 660, r, r * 0.26, 9 * (1 - ramp(0.94, 1.18, a)), "#fff2fa");
-      petals(P, t, 40, { x: PUP[0], y: 480, rx: 120 + 560 * ramp(0.2, 1.1, a), ry: 300, rise: 200, a1: 1 - ramp(0.8, 1.16, a) });
+      petals(P, t, 40, { x: PUP[0], y: 480, rx: 120 + 560 * ramp(0.2, 1.1, a), ry: 300, rise: 200, a1: 1 - ramp(0.8, 1.16, a), avoid: a < 0.45 ? [PUP[0], 425, 62] : undefined });
     }, cam);
     const gone = smooth(0.3, 1.18, a);
-    return { flash: 1 - smooth(0, 0.3, a), flashC: [1, 0.93, 0.97], bloom: 0.7 * (1 - gone), vig: 0.2 * (1 - gone), grain: 0.02 * (1 - gone), fringe: 0.006 * (1 - gone), sat: 1, knee: 1.05 };
+    return { flash: 0.85 * (1 - smooth(0, 0.12, a)), flashC: [1, 0.93, 0.97], bloom: 0.7 * (1 - gone), vig: 0.2 * (1 - gone), grain: 0.02 * (1 - gone), fringe: 0.006 * (1 - gone), sat: 1, knee: 1.05 };
   }],
 ];
 

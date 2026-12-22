@@ -8,6 +8,41 @@ const DEAD = { hot: [0.05, 0.06, 0.1], col: "#343a5e", deep: "#05060f" };
 export const WRECK_MOUTHS = { a: [392, 424], b: [888, 424] };
 const RIM = "#6f8fff";
 const sharp = (pts) => pts.map(([x, y]) => [x, y, 1]);
+// a jaw coming open: everything from y0 down drops with it
+const gape = (pts, y0, drop) => pts.map(([x, y]) => [x, y >= y0 ? y + drop : y]);
+// a head on its neck: dx, dy move it, rot and s turn and swell it about the neck
+const NECKS = { a: [410, 520], b: [868, 540] };
+const headFn = (kind, { dx = 0, dy = 0, rot = 0, s = 1 } = {}) => { const [cx, cy] = NECKS[kind], c = Math.cos(rot) * s, n = Math.sin(rot) * s; return (x, y) => [cx + dx + (x - cx) * c - (y - cy) * n, cy + dy + (x - cx) * n + (y - cy) * c]; };
+// where a head's open mouth is, in the wreck's design units
+export const mouthOf = (kind, h = {}) => { const [x, y] = WRECK_MOUTHS[kind]; return headFn(kind, h)(x, y + 16 + 0.55 * (h.jaw ?? 0) * 110); };
+
+// the neck it rears on: riveted drums under the iron face, a bundle of broken hull ribs under the other
+function neck(Q, kind, h) {
+  const [cx, cy] = NECKS[kind], side = kind === "a" ? -1 : 1, top = headFn(kind, h)(cx, cy - 70), base = [cx + side * 40, 800];
+  for (let i = 0; i < 8; i++) {
+    const u = i / 7, x = base[0] + (top[0] - base[0]) * u + side * 70 * Math.sin(Math.PI * u), y = base[1] + (top[1] - base[1]) * u, r = 112 - 36 * u, tilt = (h.rot ?? 0) * u + side * 0.25 * Math.cos(Math.PI * u);
+    const at = ([a, b]) => [x + a * Math.cos(tilt) - b * Math.sin(tilt), y + a * Math.sin(tilt) + b * Math.cos(tilt)];
+    const q = (kind === "a" ? [[-r, -34], [0, -46], [r, -34], [r * 1.05, 24], [0, 44], [-r * 1.05, 24]] : [[-r, -50], [-r * 0.3, -30], [r * 0.2, -56], [r, -26], [r * 0.8, 40], [0, 24], [-r * 0.9, 48]]).map(at);
+    Q.fill(sharp(q), { col: kind === "a" ? "#2e3154" : "#3a2640", ink: INK, inkW: 7, rim: RIM, rimW: 14, rimDir: [side * 0.9, -0.45], tex: 0.6, shade: "#0e0f22", shadeW: 30 });
+    if (kind === "a") for (const a of [-0.62, 0, 0.62]) Q.fill(ring(...at([r * a, -12]), 7, 7, 8), { col: "#5a629a", ink: INK, inkW: 2.4 });
+    else Q.line([at([-r * 0.5, -34]), at([-r * 0.3, 30])], [0, 8, 0], INK);
+  }
+}
+// the hole the light has been through: torn plate bent out round it, sky and broken ribs behind; hot: the lip still glowing
+function hole(Q, x, y, r, plate, hot = 0) {
+  if (r < 2) return;
+  const n = 19, at = (a, d) => [x + d * r * Math.cos(a), y + d * r * Math.sin(a), 1];
+  const edge = (s) => Array.from({ length: n }, (_, i) => at(((i + 0.8 * hash(i + 7)) / n) * 6.283, s * (0.55 + 0.6 * hash(i + 3) * hash(i + 11) + 0.25 * hash(i))));
+  for (let i = 0; i < 7; i++) { const a = i * 0.9 + 0.5 * hash(i), d = 1.3 + 0.7 * hash(i + 2); Q.line([at(a, 0.8), at(a + 0.16, 1.15), at(a + 0.02, d)], [8, 5, 0], INK); }
+  Q.fill(edge(1.14), { col: "#05060f", wob: 0 });
+  const gap = edge(0.95);
+  Q.fill(gap, { col: "#2b4a94", col2: "#cfe2ff", grad: [x, y - r, x, y + r], hard: 0.35, ink: hot > 0 ? [1.9, 1.0, 0.15] : INK, inkW: hot > 0 ? 4 + 6 * hot : 4 });
+  for (const [a, b, w] of [[2.6, 0.5, 15], [4.4, 1.3, 10]]) Q.line([at(a, 1.05), at((a + b) / 2 + 0.3, 0.2), at(b, 0.45)], [w, w * 0.6, 0], "#0a0b1c", { clip: gap });
+  for (let i = 0; i < 6; i++) { // flaps of plate curled back off the rim
+    const a = i * 1.05 + 0.7 * hash(i + 4), L = 1.25 + 0.6 * hash(i + 9);
+    Q.fill([at(a - 0.28, 0.9), at(a - 0.05, L), at(a + 0.14, L * 0.82), at(a + 0.3, 0.92), at(a, 0.72)], { col: plate, ink: INK, inkW: 5, rim: "#c8d4ff", rimW: 8, rimDir: [-0.7, -0.7] });
+  }
+}
 
 function beam(P, a, b, w, col, o = {}) {
   const dx = b[0] - a[0], dy = b[1] - a[1], L = Math.hypot(dx, dy) || 1, nx = (-dy / L) * w * 0.5, ny = (dx / L) * w * 0.5;
@@ -32,12 +67,12 @@ function sail(P, pts, t, seed) {
 }
 
 // the iron face: boiler plate, porthole eyes, a furnace grate for a mouth
-function ironFace(P, t, glow, dead) {
-  const g = dead ? DEAD : ANSWERS.a, q = [[266, 196], [318, 118], [430, 96], [540, 134], [588, 232], [566, 360], [536, 470], [446, 532], [330, 512], [266, 430], [244, 306]];
+function ironFace(P, t, glow, dead, jaw = 0) {
+  const drop = jaw * 110, g = dead ? DEAD : ANSWERS.a, q = gape([[266, 196], [318, 118], [430, 96], [540, 134], [588, 232], [566, 360], [536, 470], [446, 532], [330, 512], [266, 430], [244, 306]], 425, drop);
   P.fill(sharp(q), { col: "#2a2c4e", col2: "#141530", grad: [330, 160, 520, 480], hard: 0.6, jag: 30, ink: INK, inkW: 7, tex: 0.55, rim: RIM, rimW: 14, rimDir: [-0.9, -0.45] });
   const on = { clip: q };
   P.fill(sharp([[260, 190], [324, 122], [430, 100], [530, 136], [440, 150], [340, 190], [290, 280], [250, 300]]), { ...on, col: "#414672" });
-  P.fill(sharp([[590, 230], [566, 360], [536, 470], [446, 532], [330, 512], [420, 488], [500, 440], [528, 350], [530, 240]]), { ...on, col: "#0c0d20" });
+  P.fill(sharp(gape([[590, 230], [566, 360], [536, 470], [446, 532], [330, 512], [420, 488], [500, 440], [528, 350], [530, 240]], 425, drop)), { ...on, col: "#0c0d20" });
   for (const s of [[[260, 250], [420, 232], [590, 262]], [[270, 390], [400, 372], [560, 396]], [[430, 100], [418, 232], [430, 300]]]) { P.line(s, [5, 7, 5], INK, on); P.line(s.map(([x, y]) => [x, y + 8]), [2, 3, 2], "#525a90", on); }
   for (let i = 0; i < 30; i++) { const x = i < 14 ? 276 + i * 23 : 292 + (i % 2) * 250, y = i < 14 ? 242 + 8 * Math.sin(i) : 150 + (i - 14) * 22; P.fill(ring(x, y, 6, 6, 8), { ...on, col: "#5a629a", ink: INK, inkW: 2.4 }); }
   // a slab of brow, and the eyes under it
@@ -51,35 +86,38 @@ function ironFace(P, t, glow, dead) {
     for (let i = 0; i < 6; i++) { const a = i * 1.047; P.fill(ring(x + r * 0.83 * Math.cos(a), y + r * 0.83 * Math.sin(a), 3.5, 3.5, 7), { col: "#8a92c8" }); }
   }
   // grate
-  const m = [[304, 390], [366, 414], [430, 396], [506, 410], [488, 468], [430, 492], [358, 486], [314, 446]];
+  const m = gape([[304, 390], [366, 414], [430, 396], [506, 410], [488, 468], [430, 492], [358, 486], [314, 446]], 440, drop);
   P.fill(sharp(m), { col: g.deep, ink: INK, inkW: 7 });
-  P.fill(ring(396, 448, 78, 40), { clip: m, col: g.hot.map((v) => v * glow * 0.85), soft: 22 });
-  for (let x = 324; x < 500; x += 30) { P.line([[x, 384], [x - 3, 440], [x, 500]], [13, 11, 13], INK, { clip: m }); P.line([[x - 4, 390], [x - 6, 440], [x - 3, 494]], [3, 3, 3], g.col, { clip: m, a1: 0.8 }); }
+  P.fill(ring(396, 448 + drop * 0.6, 78, 40 + drop * 0.4), { clip: m, col: g.hot.map((v) => v * glow * 0.85), soft: 22 });
+  // shut, the grate is barred; open, the bars have parted into iron fangs above and below
+  if (jaw < 0.25) for (let x = 324; x < 500; x += 30) { P.line([[x, 384], [x - 3, 440], [x, 500]], [13, 11, 13], INK, { clip: m }); P.line([[x - 4, 390], [x - 6, 440], [x - 3, 494]], [3, 3, 3], g.col, { clip: m, a1: 0.8 }); }
+  else for (let i = 0; i < 6; i++) { const x = 324 + 31 * i, L = 34 + 20 * hash(i), up = 398 + 6 * Math.sin(i * 2.1), lo = 486 + drop - 26 * Math.abs(i - 2.5) * 0.5; for (const [y, d] of [[up, L], [lo, -L * 0.85]]) P.fill(sharp([[x - 14, y], [x + 16, y + 2], [x + 2, y + d]]), { col: "#9aa2d0", ink: INK, inkW: 4, shade: "#4a5080", shadeW: 9, clip: m }); }
   // a stovepipe horn
   beam(P, [320, 150], [246, 22], 62, "#24264a"); P.fill(ring(246, 22, 40, 17), { col: "#05060f", ink: "#525a90", inkW: 5 });
 }
 // the hull face: split planks, slit eyes, splinters for teeth
-function hullFace(P, t, glow, dead) {
-  const g = dead ? DEAD : ANSWERS.b, q = [[700, 150], [770, 70], [806, 130], [862, 58], [884, 128], [968, 106], [1010, 204], [1040, 312], [996, 420], [940, 528], [838, 560], [760, 486], [710, 366], [688, 244]];
+function hullFace(P, t, glow, dead, jaw = 0) {
+  const drop = jaw * 110, g = dead ? DEAD : ANSWERS.b, q = gape([[700, 150], [770, 70], [806, 130], [862, 58], [884, 128], [968, 106], [1010, 204], [1040, 312], [996, 420], [940, 528], [838, 560], [760, 486], [710, 366], [688, 244]], 450, drop);
   P.fill(sharp(q), { col: "#38243c", col2: "#1a1028", grad: [960, 160, 740, 500], hard: 0.6, jag: 34, ink: INK, inkW: 7, tex: 0.7, rim: RIM, rimW: 13, rimDir: [0.85, -0.5] });
   const on = { clip: q };
   for (let i = 0; i < 8; i++) { const x = 716 + i * 44; P.line([[x + 26, 40], [x - 6 + 10 * hash(i), 300], [x + 8, 600]], [7, 8, 6], INK, on); P.line([[x + 36, 40], [x + 4 + 10 * hash(i), 300], [x + 18, 600]], [2.6, 3, 2], "#6a4468", on); for (let k = 0; k < 3; k++) { const y = 130 + 130 * k + 60 * hash(i * 3 + k); P.line([[x + 20, y], [x + 10, y + 34], [x + 15, y + 62]], [0, 3.4, 0], INK, on); } }
-  P.fill(sharp([[700, 250], [712, 366], [760, 486], [838, 560], [800, 460], [760, 360], [760, 240]]), { ...on, col: "#0e0816" });
+  P.fill(sharp(gape([[700, 250], [712, 366], [760, 486], [838, 560], [800, 460], [760, 360], [760, 240]], 450, drop)), { ...on, col: "#0e0816" });
   P.fill(sharp([[690, 196], [816, 272], [852, 252], [900, 270], [1036, 190], [1046, 236], [906, 330], [850, 306], [800, 330], [684, 250]]), { col: "#4a3050", ink: INK, inkW: 6, rim: RIM, rimW: 8, rimDir: [0.4, -0.9], tex: 0.7 });
   for (const [a, b, c, d] of [[[716, 278], [756, 312], [812, 338], [744, 346]], [[1012, 268], [956, 320], [896, 336], [968, 354]]]) {
     P.fill(ring((a[0] + c[0]) / 2, (a[1] + c[1]) / 2, 90, 70), { col: g.hot, a1: 0.13 * glow, add: 1, soft: 52, wob: 0 });
     P.fill(sharp([a, b, c, d]), { col: g.hot.map((v) => v * glow), ink: INK, inkW: 6 });
     P.fill(ring((a[0] + c[0] + d[0]) / 3, (b[1] + d[1] + c[1]) / 3 - 4, 4, 17, 8), { col: INK });
   }
-  const m = [[764, 400], [820, 376], [880, 392], [948, 368], [1000, 392], [956, 470], [900, 520], [828, 510]];
+  const m = gape([[764, 400], [820, 376], [880, 392], [948, 368], [1000, 392], [956, 470], [900, 520], [828, 510]], 440, drop);
   P.fill(sharp(m), { col: g.deep, ink: INK, inkW: 7 });
-  P.fill(ring(884, 440, 70, 44), { clip: m, col: g.hot.map((v) => v * glow * 0.8), soft: 24 });
+  P.fill(ring(884, 440 + drop * 0.6, 70, 44 + drop * 0.4), { clip: m, col: g.hot.map((v) => v * glow * 0.8), soft: 24 });
   for (const [x, y, h] of [[776, 392, 52], [812, 376, 34], [850, 383, 66], [892, 388, 40], [936, 372, 70], [978, 383, 36]]) P.fill(sharp([[x - 15, y], [x + 17, y], [x + 3 + 8 * hash(x), y + h]]), { col: "#8d7a94", ink: INK, inkW: 4, shade: "#45324e", shadeW: 9 });
-  for (const [x, y, h] of [[800, 500, 58], [844, 518, 36], [884, 518, 64], [930, 496, 40], [962, 462, 46]]) P.fill(sharp([[x - 16, y + 6], [x + 16, y - 4], [x - 2 + 10 * hash(x), y - h]]), { col: "#7a6884", ink: INK, inkW: 4, shade: "#3a2a44", shadeW: 9 });
+  for (const [x, y, h] of [[800, 500, 58], [844, 518, 36], [884, 518, 64], [930, 496, 40], [962, 462, 46]]) P.fill(sharp([[x - 16, y + 6 + drop], [x + 16, y - 4 + drop], [x - 2 + 10 * hash(x), y - h + drop]]), { col: "#7a6884", ink: INK, inkW: 4, shade: "#3a2a44", shadeW: 9 });
 }
 
-// options: t, x, y (where design (640, 360) lands), k, glow 0..2, split 0..1 (the two faces torn apart by the blow)
-export function wreck(P, { t = 0, x = 640, y = 360, k = 1, glow = 1, split = 0, dead = false } = {}) {
+// options: t, x, y (where design (640, 360) lands), k, glow 0..2, split 0..1 (the two faces torn apart by the blow), and a, b for
+// each head: dx, dy, rot, s (how it rears on its neck), jaw 0..1, dead, glow, hole (radius torn through it), hot (0..1), act (a P.with function)
+export function wreck(P, { t = 0, x = 640, y = 360, k = 1, glow = 1, split = 0, dead = false, a = {}, b = {} } = {}) {
   const Q = inked(P, k), bob = 6 * Math.sin(t * 1.7);
   const at = (dx, dy, a) => { const c = Math.cos(a), s = Math.sin(a); return (px, py) => [x + (640 + (px - 640) * c - (py - 620) * s + dx - 640) * k, y + (620 + (px - 640) * s + (py - 620) * c + dy - 360) * k, k ** 0.75]; };
   Q.with(at(0, bob, 0), () => {
@@ -111,8 +149,15 @@ export function wreck(P, { t = 0, x = 640, y = 360, k = 1, glow = 1, split = 0, 
     Q.line([[1190, 452], [1204, 540], [1262, 614]], [4, 6, 4], RIM);
   });
   const part = split * split;
-  Q.with(at(-260 * part, bob - 60 * split + 4 * Math.sin(t * 2.6), -0.3 * split), () => ironFace(Q, t, glow, dead));
-  Q.with(at(260 * part, bob - 60 * split + 4 * Math.sin(t * 2.6 + 2), 0.3 * split), () => hullFace(Q, t, glow, dead));
+  for (const [kind, h, face, side, ph] of [["a", a, ironFace, -1, 0], ["b", b, hullFace, 1, 2]]) {
+    Q.with(at(side * 260 * part, bob - 60 * split + 4 * Math.sin(t * 2.6 + ph), side * 0.3 * split), () => {
+      const f = headFn(kind, h), draw = () => {
+        neck(Q, kind, h);
+        Q.with((px, py) => [...f(px, py), h.s ?? 1], () => { face(Q, t, h.glow ?? glow, h.dead ?? dead, h.jaw ?? 0); hole(Q, kind === "a" ? 420 : 868, 300, h.hole ?? 0, kind === "a" ? "#383c68" : "#4a3050", h.hot); });
+      };
+      if (h.act) Q.with(h.act, draw); else draw();
+    });
+  }
 }
 
 // one answer: a ball of its colour with its own sign in it. kind "a" (cross star), "b" (crescent), "sun" (the two made one)

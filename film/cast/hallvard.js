@@ -360,8 +360,24 @@ function fist(P, rim) {
   const q = [[-30, 8, 1], [-50, -22], [-60, -52], [-52, -68, 1], [-60, -86], [-46, -104, 1], [-34, -114], [2, -118], [36, -108], [56, -84], [58, -48], [46, -16], [30, 8, 1]];
   P.fill(q, { ...s, col: FUR.light, col2: FUR.fur, grad: [-30, -90, 30, -20], hard: 0.6, shade: FUR.dark, shadeW: 26 });
   for (const y of [-92, -66, -38]) { P.line([[-52, y], [-30, y + 5], [-6, y + 2]], [4.6, 2.6, 0], FUR.dark, { clip: q }); nail(P, -52, y - 4, -1.9, 0.8); }
-  P.fill(tube([[48, -30], [34, -68], [-2, -84]], [40, 34, 22]), { ...s, col: FUR.fur, shade: FUR.dark, shadeW: 14 });
-  nail(P, -4, -86, -1.4, 0.8);
+  const tip = [-2, -84];
+  P.fill(tube([[48, -30], [34, -68], tip], [40, 34, 22]), { ...s, col: FUR.fur, shade: FUR.dark, shadeW: 14 });
+  nail(P, tip[0] - 2, tip[1] - 2, -1.4, 0.8);
+}
+// the palm put out at the viewer, foreshortened: a broad short mitt, four blunt tips, a thick thumb with its own edge, the folds of a palm
+function palm(P, rim) {
+  const s = { ink: INK, inkW: 3.4, tex: 0.28, rim, rimW: 7 };
+  const q = [[-36, 24], [-50, -8], [-72, -48], [-78, -96], [-70, -130], [-52, -146], [-36, -142], [-28, -126, 1], [-18, -160], [2, -170], [16, -158], [20, -140, 1], [32, -164], [52, -162], [64, -148], [62, -128, 1], [72, -138], [86, -122], [88, -100], [78, -60], [56, -24], [40, 24], [0, 34]];
+  P.fill(q, { ...s, col: FUR.light, col2: FUR.fur, grad: [-20, -40, 30, -170], hard: 0.55 });
+  const C = { clip: q };
+  P.fill([[-140, -200], [-56, -140], [-58, -70], [-34, -10], [-20, 60], [-140, 60]], { ...C, col: FUR.dark, a1: 0.8 });
+  P.fill(ellipse(8, -74, 44, 38, 16), { ...C, col: FUR.pale, a1: 0.7, soft: 10 });
+  for (const [a, b, c] of [[[-28, -126], [-30, -108], [-26, -90]], [[20, -140], [16, -120], [14, -100]], [[62, -128], [54, -112], [48, -98]]]) P.line([a, b, c], [5.5, 3.4, 0], INK, C);
+  P.line([[-62, -84], [-18, -100], [30, -92], [66, -100]], [0, 4, 4, 0], FUR.dark, C);
+  P.line([[-42, -40], [-8, -56], [28, -46]], [0, 3.6, 0], FUR.dark, C);
+  P.fill(tube([[34, -2], [78, -30], [102, -70], [112, -96]], [48, 40, 30, 18]), { ...s, col: FUR.fur, col2: FUR.light, grad: [34, 0, 112, -96], shade: FUR.dark, shadeW: 16 });
+  P.line([[42, -30], [26, -54], [30, -84]], [3, 4.4, 0], INK);
+  for (const [x, y, a] of [[-56, -142, -0.5], [-4, -166, 0], [46, -162, 0.2], [80, -128, 0.7], [112, -96, 0.9]]) nail(P, x, y, a, 0.8);
 }
 
 function arm(P, o, side, [shoulder, elbow, wrist, kind, ang, k = 1], knife) {
@@ -382,34 +398,39 @@ function arm(P, o, side, [shoulder, elbow, wrist, kind, ang, k = 1], knife) {
   P.line([[ra[0] - ux * 18 - uy * 40, ra[1] - uy * 18 + ux * 40], [ra[0] - ux * 7, ra[1] - uy * 7], [ra[0] - ux * 18 + uy * 40, ra[1] - uy * 18 - ux * 40]], [0, 5, 0], BRONZE.lit, { clip: sleeve });
   // the hand, turned about the wrist; the right one is the left one mirrored
   const c = Math.cos(ang) * 1.12 * k, sn = Math.sin(ang) * 1.12 * k, m = side < 0 ? 1 : -1;
-  P.with((x, y) => [wrist[0] + m * x * c - y * sn, wrist[1] + m * x * sn + y * c, 1.1 * k], () => {
-    if (kind === "fist") { if (knife) seax(P, { x: -6, y: -56, ang: -ang * m, k: 0.9 }); fist(P, rim); } else openHand(P, rim, kind === "rest" ? 0.9 : curl);
+  const hand = () => P.with((x, y) => [wrist[0] + m * x * c - y * sn, wrist[1] + m * x * sn + y * c, 1.1 * k], () => {
+    if (kind === "fist") { if (knife) seax(P, { x: -6, y: -56, ang: -ang * m, k: 0.9 }); fist(P, rim); } else if (kind === "palm") palm(P, rim); else openHand(P, rim, kind === "rest" ? 0.9 : curl);
   });
+  if (kind !== "palm" && !knife) hand();
   if (k <= 1.3) {
-    const cuff = tube([at(0.84), at(0.96), at(1.08)], [70, 72, 68]);
+    const cuff = tube([at(0.74), at(0.86), at(0.98)], [70, 72, 68]);
     P.fill(cuff, { ...s, col: LEATHER.lit, shade: LEATHER.dark, shadeW: 18 });
-    P.line([at(0.86), at(0.96), at(1.06)].map(([x, y]) => [x, y]), [1, 1], BRONZE.dark, { clip: cuff });
-    for (const u of [0.86, 1.05]) { const [x, y] = at(u); P.line([[x - nx * 40, y - ny * 40], [x + (dx / L) * 6, y + (dy / L) * 6], [x + nx * 40, y + ny * 40]], [6, 9, 6], BRONZE.base, { clip: cuff }); }
+    P.line([at(0.76), at(0.86), at(0.96)], [1, 1], BRONZE.dark, { clip: cuff });
+    for (const u of [0.76, 0.95]) { const [x, y] = at(u); P.line([[x - nx * 40, y - ny * 40], [x + (dx / L) * 6, y + (dy / L) * 6], [x + nx * 40, y + ny * 40]], [6, 9, 6], BRONZE.base, { clip: cuff }); }
   } else {
     const cuff = tube([at(0.7), at(0.86), at(1.03)], [64 * k, 70 * k, 72 * k]);
     P.fill(cuff, { ...s, col: LEATHER.base, shade: LEATHER.dark, shadeW: 26 });
     for (const u of [0.76, 0.96]) { const [x, y] = at(u); P.line([[x - nx * 70, y - ny * 70], [x + (dx / L) * 10, y + (dy / L) * 10], [x + nx * 70, y + ny * 70]], [11, 15, 11], BRONZE.base, { clip: cuff }); P.line([[x - nx * 70 - 4, y - ny * 70 - 5], [x + (dx / L) * 6, y + (dy / L) * 6 - 5], [x + nx * 70 - 4, y + ny * 70 - 5]], [0, 4, 0], BRONZE.lit, { clip: cuff }); }
   }
+  if (kind === "palm" || knife) hand();
 }
 
 // shoulder, elbow, wrist, hand, angle of the fingers (0 is up, clockwise)
 const SHL = [452, 500], SHR = [828, 500];
+// the other arm while the palm is out: elbow clear of the body, a fist at the chest
+const FIST = [SHL, [306, 600], [446, 626], "fist", 1.25];
 const POSES = {
   rest: [[SHL, [392, 700], [404, 868], "rest", Math.PI - 0.1], [SHR, [888, 700], [876, 868], "rest", Math.PI + 0.1]],
   knife: [[SHL, [336, 690], [446, 668], "fist", 0.42], [SHR, [888, 700], [876, 868], "rest", Math.PI + 0.1]],
-  drop: [[SHL, [318, 648], [268, 590], "open", -1.75], [SHR, [888, 700], [876, 868], "rest", Math.PI + 0.1]],
   // the palm put out to the viewer: the gesture that stops an army
-  still: [[SHL, [392, 700], [404, 868], "rest", Math.PI - 0.1], [SHR, [992, 566], [1138, 540], "open", 0.3, 1.7]],
-  uncurl: [[SHL, [330, 672], [386, 640], "open", -0.55], [SHR, [888, 700], [876, 868], "rest", Math.PI + 0.1]],
+  still: [FIST, [SHR, [990, 594], [1122, 506], "palm", 0.24, 1.38]],
+  // the hand drawn back to the shoulder before it goes out, and the drawing in between
+  gather: [FIST, [SHR, [1022, 700], [920, 596], "palm", -0.55, 1.0]],
+  swing: [FIST, [SHR, [1030, 610], [1070, 500], "palm", 0.5, 1.22]],
   open: [[SHL, [318, 690], [232, 836], "open", 3.55], [SHR, [962, 690], [1048, 836], "open", -3.55]],
 };
 
-// o: t, wind, yaw, pitch, roll, expr (calm | closed | power | shout), glow, rim, pose (rest | knife | drop | open | still), fall 0..1 (the knife's)
+// o: t, wind, yaw, pitch, roll, expr (calm | closed | power | shout), glow, rim, pose (rest | knife | let | open | still | gather | swing), locks
 // the pup of the plates, drawn in the head's space: it is what the hero grows out of and folds back into
 const NAVY = "#1e1a44";
 function pupBody(P) {
@@ -465,7 +486,9 @@ function growing(P, o) {
 
 export function hallvard(P, o = {}) {
   if (o.grow != null && o.grow < 1) return growing(P, o);
-  const e = { ...EXPR[o.expr ?? "calm"], ...o }, pose = o.pose ?? "rest", [L, R] = POSES[pose], light = P.light;
+  const e = { ...EXPR[o.expr ?? "calm"], ...o }, pose = o.pose ?? "rest", light = P.light;
+  // "let" is the hand giving up the knife: hand [elbow, wrist, angle], blade { x, y, ang, fall }
+  const [L, R] = pose === "let" ? [[SHL, o.hand[0], o.hand[1], "palm", o.hand[2], 0.8], POSES.rest[1]] : POSES[pose];
   P.light = o.light ?? [0.75, -0.66];
   // breathing, and a seat: the upper body sinks and the hips spread over the folded flippers
   const sit = o.sit ?? 0, air = 0.008 * Math.sin((o.t ?? 0) * 3.1);
@@ -475,17 +498,31 @@ export function hallvard(P, o = {}) {
   }, () => {
   cloakBack(P, o);
   legs(P, o);
-  P.with(turn({ ...o, yaw: (o.yaw ?? 0) * 0.5 }), () => hairBack(P, o));
+  P.with(turn({ ...o, yaw: (o.yaw ?? 0) * 0.5 }), () => {
+    hairBack(P, o);
+    // long tapered locks torn loose to the right
+    if (o.locks) [[[742, 120], [920, 70], [1110, 130], 96], [[790, 220], [950, 200], [1150, 300], 104], [[780, 330], [920, 360], [1060, 480], 88]].forEach(([a, b, c, w], i) => { const d = blow(o.t ?? 0, 1, i + 60); lock(P, a, [b[0] + d[0], b[1] + d[1]], [c[0] + d[0] * 2, c[1] + d[1] * 3], w, { z: -15, col: HAIR.mid, col2: HAIR.dark, ink: 3.4, rim: o.rim }); });
+  });
   body(P, o);
-  if (pose !== "still") arm(P, o, 1, R);
+  const struck = pose === "still" || pose === "gather" || pose === "swing";
+  if (!struck) arm(P, o, 1, R);
   mantle(P, o);
   head(P, o);
   P.with(turn(o), () => { beard(P, { ...o, drop: e.drop }); hairFront(P, o); });
   if (!o.close) P.with(turn({ ...o, yaw: (o.yaw ?? 0) * 0.55 }), () => braids(P, o));
   arm(P, o, -1, L, pose === "knife");
-  if (pose === "still") arm(P, { ...o, curl: 0 }, 1, R);
-  if (pose === "uncurl") seax(P, { x: 290, y: 632, ang: 0.14, k: 0.95 });
-  if (pose === "drop") { const f = o.fall ?? 0.25; seax(P, { x: 190 - 70 * f, y: 650 + 650 * f * f, ang: 0.3 + 2.65 * f, k: 0.95, glint: Math.max(0, 1 - f * 3) }); }
+  // the drawing between: a see-through sweep that runs out of nothing into the paw
+  if (pose === "swing") {
+    P.line([[850, 560], [870, 370], [990, 300], [1090, 420]], [0, 46, 100, 124], "#fff4dc", { a1: 0.56, wob: 1 });
+    P.line([[880, 500], [930, 380], [1020, 350], [1090, 400]], [0, 10, 22, 28], "#ffffff", { a1: 0.7, wob: 1 });
+  }
+  if (struck) arm(P, o, 1, R);
+  if (pose === "let") {
+    const { x, y, ang, fall = 0 } = o.blade, px = x + 80 * Math.sin(ang), py = y - 80 * Math.cos(ang);
+    // strokes torn off the pommel, pointed at both ends, longer the faster it drops
+    if (fall > 0) for (const [dx, len, w, col] of [[-26, 250, 10, "#fff6dd"], [0, 340, 14, "#fff6dd"], [24, 200, 8, INK]]) P.line([[px + dx * 1.5, py - len * fall], [px + dx, py - len * fall * 0.45], [px + dx * 0.4, py]], [0, w * fall, 0], col, { a1: 0.85, wob: 1 });
+    seax(P, { x, y, ang, k: 1, glint: Math.max(0, 1 - Math.abs(fall - 0.3) / 0.2) });
+  }
   });
   P.light = light;
 }

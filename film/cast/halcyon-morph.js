@@ -34,7 +34,7 @@ function pup(P) {
 export function morph(P, u, { x = 640, y = 668, k = 0.3, t = 0 } = {}) {
   if (u < 0.1) return pup(P);
   const v = smooth(0, 1, u), up = 1 - (1 - u) ** 2;
-  const cx = mix(667, 640, up), cy = mix(842, 244, up), hs = mix(1.14, 1, up), neck = [cx, cy + 156 * hs], hip = [640, mix(1085, 768, up)];
+  const cx = mix(667, 640, up), cy = mix(842, 302, up), hs = mix(1.14, 1, up), neck = [cx, cy + mix(156, 98, up) * hs], hip = [640, mix(1085, 768, up)];
   const Q = pen(P, { k });
   const fur = mixc("#e9eefb", FUR.base, v), limb = mixc(BLUE, FUR.base, smooth(0.15, 0.6, u));
   const skin = { col: fur, ink: INK, inkW: 4.6, shade: FUR.shade, shadeW: 46, rim: RIM, rimW: 10 };

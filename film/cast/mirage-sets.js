@@ -23,37 +23,32 @@ export function platePup(P) {
   P.fill(ring(642, 620, 5, 4), { col: "#1b1a2e", wob: 0 });
   P.line([[630, 629], [636, 635], [642, 628], [648, 636], [654, 630]], [2, 3.4, 2.4, 3.4, 2], line);
 }
-// her first signs on the pup's own head: grey half-lidded eyes and straight black hair falling from the crown to y = end
-function herSigns(P, end) {
-  const skin = "#f6ead9";
-  for (const [x, y] of [[622, 616], [661, 620]]) {
-    P.fill(ring(x, y + 1, 11, 8), { col: skin, wob: 0 });
-    P.fill(ring(x, y + 2, 8, 5), { col: "#ffffff", ink: INK, inkW: 1.2, wob: 0 });
-    P.fill(ring(x, y + 2.6, 4, 4.4), { col: "#8d91a0", wob: 0 });
-    P.fill(ring(x - 1.4, y + 1.4, 1.3, 1.3), { col: "#ffffff", wob: 0 });
-    P.line([[x - 11, y + 1], [x, y - 2.6], [x + 11, y + 1]], [1.6, 4.6, 1.6], INK);
+// the fold that hides the swap: two paper leaves wrapped round whoever is changing, a vermilion seam, then her hair tied round
+export function parcel(P, w, h, wraps = 0) {
+  const x = 637, y = 708, top = y - h, o = { ink: INK, inkW: 4, wob: 0.3 };
+  P.fill(q([[x - w, y - h * 0.16], [x - w * 0.66, top + h * 0.12], [x + w * 0.12, top], [x + w * 0.4, y], [x - w * 0.62, y + 8]]), { ...o, col: "#f6f4f8" });
+  P.fill(q([[x + w, y - h * 0.22], [x + w * 0.66, top + h * 0.07], [x - w * 0.16, top + h * 0.2], [x - w * 0.34, y], [x + w * 0.64, y + 8]]), { ...o, col: "#c4c1cc" });
+  P.fill(q([[x + w, y - h * 0.22], [x + w * 0.34, y - h * 0.34], [x + w * 0.1, y], [x + w * 0.64, y + 8]]), { ...o, col: "#8f8b99" });
+  P.line(q([[x - w * 0.16, top + h * 0.2], [x - w * 0.34, y]]), [8, 8], M.VERMILION, { wob: 0.3 });
+  for (let i = 0; i < wraps; i++) {
+    const v = y - h * (0.3 + 0.32 * i), s = i % 2 ? -1 : 1, band = [[x - s * w * 1.08, v + 24], [x, v + 8], [x + s * w * 1.02, v - 26]];
+    P.line(band, [20, 27, 17], INK, { wob: 0.3 });
+    P.line(band, [3, 4, 2], "#cfd0dc", { wob: 0.3 });
+    P.line([band[2], [x + s * w * 1.4, v - 34], [x + s * w * 1.55, v - 4]], [15, 9, 0], INK, { wob: 0.3 });
   }
-  for (const s of [-1, 1]) {
-    const X = (d) => 640 + s * d, mid = (586 + end) / 2;
-    const q = [[X(0), 584], [X(-4 * s), 590], [X(17), 598], [X(27), 614], [X(31), mid], [X(27), end - 8, 1], [X(34), end - 18], [X(39), end, 1], [X(46), end - 14], [X(51), end - 4, 1], [X(52), mid], [X(44), 610], [X(34), 590], [X(18), 581]];
-    P.fill(q, { col: "#0d0b12", ink: INK, inkW: 2.6, rim: "#cfd0dc", rimW: 2.6, rimDir: [s, -0.4], wob: 0.3 });
-    P.line([[X(12), 588], [X(38), 616], [X(42), mid], [X(40), end - 14]], [0, 2, 1.6, 0], "#4a4658", { clip: q });
+}
+// the leaves peeled open and falling flat behind what was inside; u 0 standing .. 1 down
+export function petals(P, u) {
+  const x = 637, y = 708, o = { ink: INK, inkW: 4, wob: 0.3 };
+  for (const [s, a, b] of [[-1, "#f6f4f8", "#c4c1cc"], [1, "#c4c1cc", "#8f8b99"]]) {
+    const at = (dx, dy) => [x + s * dx, y + dy];
+    P.fill(q([at(20, 6), at(150 + 70 * u, -250 + 210 * u), at(230 + 80 * u, -110 + 100 * u), at(120, 14)]), { ...o, col: a });
+    P.fill(q([at(20, 6), at(230 + 80 * u, -110 + 100 * u), at(120, 14)]), { ...o, col: b });
+    P.line(q([at(24, 2), at(150 + 70 * u, -250 + 210 * u)]), [7, 2], M.VERMILION, { wob: 0.3 });
   }
-  P.line([[628, 586], [640, 582], [652, 586]], [3, 5, 3], "#f6f4f0");
 }
-// the robe begins: white over the pup's body, crossed, with the one vermilion edge
-function firstRobe(P) {
-  const o = { col: "#f4f2ee", ink: INK, inkW: 2.8, shade: "#a3a1ae", shadeW: 12, wob: 0.3 };
-  P.fill([[616, 648], [664, 648], [682, 674], [696, 704, 1], [640, 696], [586, 704, 1], [600, 672]], o);
-  P.line([[616, 649], [634, 668], [652, 692]], [3, 5, 2.4], M.VERMILION);
-  P.line([[664, 649], [652, 662], [641, 674]], [3, 5, 2.4], M.VERMILION);
-}
-// stage 0: her signs on the pup; 1: longer hair and the robe; 2 and 3: standing, the body and robe stretching; 4: nearly her
+// stages 2 and 3: standing, the body and robe stretching; 4: nearly her
 export function change(P, t, stage) {
-  if (stage < 2) {
-    if (stage === 1) firstRobe(P);
-    return herSigns(P, stage ? 702 : 650);
-  }
   const q = { t, x: 637, wind: 0.4, stream: 0, lift: 0, tie: false };
   const d = [{ y: 696, h: 350, headK: 0.92, squat: 0.56, wide: 1.22, length: 640, shut: 0.45 }, { y: 682, h: 470, headK: 0.68, squat: 0.76, wide: 1.12, length: 900, shut: 0.4 }, { y: 668, h: 565, headK: 0.5, squat: 0.92, wide: 1.04, length: 1200, shut: 0.3 }][stage - 2];
   M.figure(P, { ...q, ...d });
@@ -64,17 +59,24 @@ export const snap = (P, age, draw) => {
   P.with((x, y) => [637 + (x - 637) * (1 - 0.22 * u), 696 + (y - 696) * (1 + 0.14 * u)], draw);
 };
 
-// drawn over the plate, at the pup: its eyes open, the crease runs through it, and it unfolds in three drawings
+// drawn over the plate, at the pup: the leaves close round it, the parcel stretches, and she unfolds out of it
+export const STAGES = [1.18, 1.26, 1.34, 1.42, 1.5, 1.64, 1.78];
 export function pupWakes(P, t) {
-  const STAGES = [1.18, 1.34, 1.5, 1.64, 1.78];
   let stage = -1;
   while (stage < STAGES.length - 1 && t >= STAGES[stage + 1] - 1e-6) stage++;
-  if (stage >= 2) snap(P, t - STAGES[stage], () => change(P, t, stage));
-  else if (stage >= 0) change(P, t, stage);
-  // the crease runs up the body, never over the face, and flashes again at every unfolding
-  const since = stage < 0 ? 9 : t - STAGES[stage], run = stage < 0 ? outCubic(ramp(1.02, 1.16, t)) : since < 0.083 ? 1 : 0;
+  const drawing = [
+    () => { for (const s of [-1, 1]) P.fill(q([[637 + s * 112, 690], [637 + s * 84, 560], [637 + s * 40, 588], [637 + s * 30, 716], [637 + s * 80, 718]]), { col: s < 0 ? "#f6f4f8" : "#c4c1cc", ink: INK, inkW: 4, wob: 0.3 }); },
+    () => parcel(P, 96, 158),
+    () => parcel(P, 86, 250, 1),
+    () => parcel(P, 90, 350, 2),
+    () => { petals(P, 0); change(P, t, 2); },
+    () => { petals(P, 0.8); change(P, t, 3); },
+  ][stage];
+  if (drawing) snap(P, t - STAGES[stage], drawing);
+  // the crease runs up the body before anything moves
+  const run = stage < 0 ? outCubic(ramp(1.02, 1.16, t)) : 0;
   if (run > 0) {
-    const top = [648, 648, 560, 520, 500][Math.max(0, stage)], line = [[643, 0], [634, 0.35], [645, 0.65], [637, 1]].map(([x, u]) => [x, 700 - (700 - top) * run * (1 - u), 1]);
+    const line = [[643, 0], [634, 0.35], [645, 0.65], [637, 1]].map(([x, u]) => [x, 700 - 52 * run * (1 - u), 1]);
     P.line(line, [2, 7, 7, 2], "#ffffff", { wob: 0.2 });
     P.line(line, [1, 3.4, 3.4, 1], M.VERMILION, { wob: 0.2 });
   }
@@ -86,6 +88,7 @@ export function inverted(P) {
   // outlines stay ink: a black cabinet turned to paper must keep its shape
   const tone = (o) => ({ ...o, col: flip(o.col ?? "#000000"), col2: undefined, ink: o.ink && "#08070b", inkW: o.ink ? Math.max(5, o.inkW ?? 0) : o.inkW, rim: undefined, shade: undefined, soft: 0, tex: 0, add: 0 });
   return {
+    base: P,
     with: (f, draw) => P.with(f, draw),
     fill: (pts, o = {}) => { if (!o.add && !o.soft) P.fill(pts, tone(o)); },
     line: (pts, w, col, o = {}) => P.line(pts, w, flip(col), { ...o, soft: 0, add: 0 }),

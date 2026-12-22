@@ -42,21 +42,20 @@ export const partnerHead = (P, o = {}) => head(P, { pal: PARTNER, ...o, hair: HA
 // same options as the Knotter's figure()
 export const partner = (P, o = {}) => figure(P, { pal: PARTNER, expr: "calm", ...o, hair: HAIR });
 
-// the two hands joined, side on: two mittens locked like the halves of a knot, hers reaching over the top, the other's under,
-// thumbs crossed above. a, b: the two wrists, the keeper's first
+// the two hands joined, side on: two mittens, her fingers across the keeper's hand and the keeper's thumb over hers. a, b: the two wrists, the keeper's first
 export function clasp(P, a, b, k = 1) {
   const c = Math.cos(Math.atan2(b[1] - a[1], b[0] - a[0])), n = Math.sin(Math.atan2(b[1] - a[1], b[0] - a[0]));
-  const half = Math.hypot(b[0] - a[0], b[1] - a[1]) / 2, mx = (a[0] + b[0]) / 2, my = (a[1] + b[1]) / 2, ku = half / 56;
+  const half = Math.hypot(b[0] - a[0], b[1] - a[1]) / 2, mx = (a[0] + b[0]) / 2, my = (a[1] + b[1]) / 2, ku = Math.max(half / 56, k); // never narrower than the mitts are tall
   // u runs -56 (her wrist) to 56 (the other's), v down
   const m = (q) => q.map(([u, v, w]) => [mx + u * ku * c - v * k * n, my + u * ku * n + v * k * c, w]);
-  const cool = { col: "#dfe4ff", ink: INK, inkW: 4.2, shade: "#8f9bd8", shadeW: 18 };
+  const cool = { col: "#c3cdfa", ink: INK, inkW: 4.2, shade: "#7a86cc", shadeW: 18 };
   const warm = { col: "#fff1da", ink: INK, inkW: 4.2, shade: "#e0969c", shadeW: 18 };
-  P.fill(m([[-58, -23, 1], [-30, -31], [2, -35], [32, -31], [47, -17], [43, -3], [24, -1], [2, 6], [-18, 20], [-32, 32], [-58, 24, 1]]), cool);
-  P.fill(m([[58, -23, 1], [34, -8], [8, -1], [-22, -5], [-44, 5], [-46, 22], [-30, 37], [2, 43], [30, 35], [58, 26, 1]]), warm);
-  P.line(m([[-42, 12], [-30, 12], [-20, 15]]), [0, 3.4, 0], INK);
-  P.line(m([[-40, 24], [-28, 24], [-18, 28]]), [0, 3.4, 0], INK);
-  P.line(m([[42, -18], [32, -16], [22, -16]]), [0, 3.4, 0], INK);
-  P.fill(m([[-34, -26], [-16, -43], [10, -51], [24, -46], [20, -36], [0, -34], [-14, -22]]), cool);
-  P.fill(m([[36, -24], [20, -43], [-6, -55], [-20, -51], [-17, -40], [3, -36], [16, -20]]), warm);
+  P.fill(m([[-58, -23, 1], [-30, -31], [4, -30], [24, -16], [22, 16], [-4, 30], [-30, 32], [-58, 24, 1]]), cool);
+  // one digit: a round-ended stroke with its own ink round it, so each can be counted
+  const digit = (q, w, hand) => { const d = m(q); P.line(d, [w * k + 9, w * k + 9, w * k + 7], INK); P.line(d, [w * k, w * k, w * k - 2], hand.col); };
+  P.fill(m([[58, -23, 1], [34, -30], [6, -24], [-8, -8], [-8, 26], [10, 36], [34, 32], [58, 26, 1]]), warm);
+  // one hand each: hers closes three fingers across the back of the keeper's, the keeper's thumb closes over hers
+  for (const [v, len] of [[-6, 30], [9, 34], [24, 27]]) digit([[2, v], [-len * 0.6, v + 1], [-len, v + 7]], 10.5, warm);
+  digit([[-34, -24], [-8, -44], [26, -30]], 15, cool);
   for (const [u, pal] of [[-48, PAL], [48, PARTNER]]) for (const d of [-7, 7]) braid(P, m([[u + d - 2, -27], [u + d + 3, 0], [u + d - 2, 28]]), 10, pal.cord, { glow: 0.5 });
 }
