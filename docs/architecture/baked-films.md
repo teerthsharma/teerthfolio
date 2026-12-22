@@ -16,7 +16,7 @@ From the message of commit `73e9099`, on an RTX 4060 laptop:
 | Its playback, headless Chrome | median frame 6.1 ms, longest 121 ms |
 | The same on Intel UHD (`0cfbebc`) | median frame 6.1 ms, 8 video frames dropped; 24.1 ms and 35 dropped while the island was still drawn underneath |
 
-The 25 films are 128 MB in `public/film/`: 1.5 to 3.8 MB AV1 and 1.3 to 3.4 MB HEVC each. A visitor fetches one file per dock, while the seal walks up to it. At AV1 crf 44 and H.264 crf 28 the first six averaged 8.4 MB a pair; crf 56 and HEVC crf 35 average 4.8 MB, and crops of `pr-anyps5-12609` at crf 57 show no difference from the painted frame at 1:1. AV1's grain synthesis saved 1 % and is not used. `vercel deploy` from a Hobby account refuses more than 100 MB of source files, so this tree deploys through the Git connection.
+The 25 films are 130 MB in `public/film/`: 1.5 to 3.8 MB AV1 and 1.3 to 3.4 MB HEVC each. A visitor fetches one file per dock, while the seal walks up to it. At AV1 crf 44 and H.264 crf 28 the first six averaged 8.4 MB a pair; crf 56 and HEVC crf 35 average 4.8 MB, and crops of `pr-anyps5-12609` at crf 57 show no difference from the painted frame at 1:1. AV1's grain synthesis saved 1 % and is not used. `vercel deploy` from a Hobby account refuses more than 100 MB of source files, so this tree deploys through the Git connection.
 
 ## 2. The path of a film
 
