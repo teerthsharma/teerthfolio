@@ -2654,3 +2654,10 @@ html[data-cutscene="still"] .awake-card {
 .comic .bubble { animation: bubble-in 0.18s ease-out; }
 @keyframes bubble-in { from { opacity: 0; } to { opacity: 1; } }
 @media (prefers-reduced-motion: reduce) { .comic .bubble { animation: none; } }
+
+/* a baked film over the island. A tall screen shows three quarters of its width on black, not the middle quarter */
+.film { position: fixed; inset: 0; z-index: 1; overflow: hidden; pointer-events: none; }
+.film video { display: block; width: 100%; height: 100%; object-fit: cover; }
+@media (max-aspect-ratio: 1) {
+  .film video { box-sizing: border-box; padding-block: calc((100dvh - 75vw) / 2); background: #000; }
+}

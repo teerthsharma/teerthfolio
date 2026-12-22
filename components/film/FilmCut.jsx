@@ -97,8 +97,8 @@ function Run({ dock, done }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [dock]);
   return (
-    <div ref={host} style={{ position: "fixed", inset: 0, zIndex: 1, overflow: "hidden", pointerEvents: "none" }}>
-      <video ref={video} muted playsInline preload="auto" style={{ width: "100%", height: "100%", objectFit: "cover", display: "block", opacity: 0 }} />
+    <div ref={host} className="film">
+      <video ref={video} muted playsInline preload="auto" style={{ opacity: 0 }} />
     </div>
   );
 }

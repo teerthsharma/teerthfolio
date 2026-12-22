@@ -1,7 +1,7 @@
 // Paints film stills and whole films on a machine with many cores, for scripts/film-remote.mjs.
 //   CHROME=<chrome> node film-server.mjs <base dir> [port]     base holds film/ (with plates), lib/film/, scripts/ and node_modules
 // POST /stills {dock, files, still, w, h, cols}  ->  {log, sheet, stills: {name: base64}}
-// POST /film   {dock, files, crf}                ->  {log, webm, mp4}
+// POST /film   {dock, files, crf, home}                ->  {log, webm, mp4}
 import { spawn } from "node:child_process";
 import { cpSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { createServer } from "node:http";
@@ -63,7 +63,7 @@ async function film(q, dir) {
   const got = readdirSync(join(dir, "in", q.dock)).length;
   if (got !== n) return { log: `${text(rs)}\n${got} of ${n} frames`, failed: true };
   mkdirSync(join(dir, "out"));
-  const e = await run("env", [`CRF=${+(q.crf ?? 40)}`, "bash", "scripts/film-encode.sh", "in", "out", q.dock], dir, 60 * 60e3);
+  const e = await run("env", [`CRF=${+(q.crf ?? 56)}`, "bash", "scripts/film-encode.sh", "in", "out", q.dock, String(+(q.home ?? 0))], dir, 60 * 60e3);
   return { log: `${n} frames\n${e.log.slice(-800)}`, failed: e.code !== 0, webm: b64(join(dir, "out", `${q.dock}.webm`)), mp4: b64(join(dir, "out", `${q.dock}.mp4`)) };
 }
 

@@ -1,6 +1,6 @@
 // film-bake on another machine: sends the film's source to scripts/film-server.mjs, writes back the pictures. Opens no browser here.
 //   node scripts/film-remote.mjs <dock> --still 0.5,2,3.5 --out <dir> [--sheet <file.jpg> --cols 3 --w 1280 --h 720]
-//   node scripts/film-remote.mjs <dock> --film <dir> [--crf 40]        the whole film, painted and encoded: <dock>.webm and <dock>.mp4
+//   node scripts/film-remote.mjs <dock> --film <dir> [--crf 56]        the whole film, painted and encoded: <dock>.webm and <dock>.mp4
 // FILM_SERVER (default http://127.0.0.1:3130) is usually an ssh tunnel.
 import { mkdirSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
 import { request } from "node:http";
@@ -14,7 +14,7 @@ for (const d of ["film", "film/cast", "film/scenes", "lib/film"]) {
   for (const f of readdirSync(join(root, d))) if (f.endsWith(".js") && (d !== "film/scenes" || f === `${dock}.js`)) files[`${d}/${f}`] = readFileSync(join(root, d, f), "utf8");
 }
 const whole = opt("film"), out = whole ?? opt("out", ".");
-const body = JSON.stringify({ dock, files, still: opt("still"), w: opt("w"), h: opt("h"), cols: opt("cols"), crf: opt("crf") });
+const body = JSON.stringify({ dock, files, still: opt("still"), w: opt("w"), h: opt("h"), cols: opt("cols"), crf: opt("crf"), home: whole && (await import(`../lib/film/${dock}.js`)).default.home });
 const t0 = performance.now();
 const post = () => new Promise((done, fail) => {
   const q = request(new URL(whole ? "/film" : "/stills", process.env.FILM_SERVER ?? "http://127.0.0.1:3130"), { method: "POST" }, (res) => {

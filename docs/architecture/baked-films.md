@@ -1,10 +1,10 @@
 # Baked films
 
-A cutscene that plays as a video. Every frame is painted once, offline, by hand-written GLSL, and the site plays the result over the live island. This file describes the code at commit `2721ca2`.
+A cutscene that plays as a video. Every frame is painted once, offline, by hand-written GLSL, and the site plays the result over the live island. Every dock's first arrival plays one: 25 films, 17.5 to 20.4 s each.
 
 ## 1. Problem and measurement
 
-A live cutscene on the anime engine ([anime-engine.md](anime-engine.md)) builds a second WebGL engine at the dock and tears it down afterwards. A film creates no WebGL context in the site: nothing to build, compile or tear down. A dock listed in `lib/film/films.js` starts no engine work; every other dock keeps its present cutscene.
+A live cutscene on the anime engine ([anime-engine.md](anime-engine.md)) builds a second WebGL engine at the dock and tears it down afterwards. A film creates no WebGL context in the site: nothing to build, compile or tear down. A dock listed in `lib/film/films.js` starts no engine work and builds no R3F move. `pr-mujoco-3450` and `pr-mujoco-warp-1541` play the film of `pr-mujoco-3396`.
 
 From the message of commit `73e9099`, on an RTX 4060 laptop:
 
@@ -13,8 +13,10 @@ From the message of commit `73e9099`, on an RTX 4060 laptop:
 | Live cutscene: engine set-up task | 7.7 s |
 | Live cutscene: teardown frame | 10.7 s |
 | First film (`pr-triton-kernels-22`) | 17.5 s, 420 frames painted at 4K and reduced to 1080p |
-| Its files | 3.3 MB AV1, 4.0 MB H.264 |
 | Its playback, headless Chrome | median frame 6.1 ms, longest 121 ms |
+| The same on Intel UHD (`0cfbebc`) | median frame 6.1 ms, 8 video frames dropped; 24.1 ms and 35 dropped while the island was still drawn underneath |
+
+The 25 films are 107 MB in `public/film/`: 1.4 to 3.5 MB AV1 and 1.2 to 2.9 MB HEVC each. A visitor fetches one file per dock, while the seal walks up to it. At AV1 crf 44 and H.264 crf 28 the first six averaged 8.4 MB a pair; crf 56 and HEVC crf 35 average 4.3 MB, and crops of `pr-anyps5-12609` at crf 57 show no difference from the painted frame at 1:1. AV1's grain synthesis saved 1 % and is not used. `vercel deploy` from a Hobby account refuses more than 100 MB of source files, so this tree deploys through the Git connection.
 
 ## 2. The path of a film
 
@@ -24,7 +26,7 @@ From the message of commit `73e9099`, on an RTX 4060 laptop:
 | Scene: shots, timing, camera, characters | `film/scenes/`, `film/cast/` | code |
 | Stage: paint target, painter, full-frame air, post | `film/film.js`, `film/painter.js`, `film/sky.js`, `film/post.js`, `film/gl.js` | one canvas per time `t` |
 | Bake: `film/index.html` in real Chrome, frame by frame | `scripts/film-bake.mjs` | PNG frames |
-| Encode | `scripts/film-encode.sh` | `public/film/<dock>.webm` (AV1 10-bit, frame size), `.mp4` (H.264, 1280 x 720) |
+| Encode | `scripts/film-encode.sh` | `public/film/<dock>.webm` (AV1 10-bit, frame size), `.mp4` (HEVC 10-bit, 1280 x 720) |
 | Play | `lib/film/films.js`, `components/film/FilmCut.jsx` | `<video>` over the island |
 
 `film/fx.js` holds easing, camera shake, slashes and debris. `twos(t)` there quantises time to 12 drawings a second; plates step at 8 a second.
@@ -144,9 +146,9 @@ followed by a rotation by `roll` about the neck `(640, 350)` and a shift by `(dx
 
 ## 4. The player
 
-`components/film/FilmCut.jsx` renders one muted `<video>` and the DOM bubble overlay (`lib/anime/cutscenes/framework/overlay.js`). It takes the `.webm` when the browser reports it can play AV1, else the `.mp4`, and fetches the whole file as a blob through the prewarm queue while the seal walks up.
+`components/film/FilmCut.jsx` renders one muted `<video>` and the DOM bubble overlay (`lib/anime/cutscenes/framework/overlay.js`). It takes the `.webm` when the browser reports it can play AV1, else the `.mp4` (Safari on hardware without AV1), and fetches the whole file as a blob through the prewarm queue while the seal walks up.
 
-The join to the island: the first shot draws the plates, and the video fades in over 0.25 s. From `home` to `dur` it fades out over the live island, whose picture the last shot is painted to match. Opacity is `min(1, t/0.25, max(0, (dur − t)/(dur − home)))`. The video's own time is the clock while it runs, until Skip; `live.film = {id, t}` drives the sound cues from it, and `live.arrival.len = Infinity` holds the arrival until the film ends. Skip jumps to `home`. If the arrival ends early (the visitor walks on), the video stops and only the credit finishes. With reduced motion, the frame at `still` is shown unmoving under the credit.
+The join to the island: the first shot draws the plates, and the video fades in over 0.25 s. From `home` to `dur` it fades out over the live island, whose picture the last shot is painted to match. Opacity is `min(1, t/0.25, max(0, (dur − t)/(dur − home)))`. The video's own time is the clock while it runs, until Skip; `live.film = {id, t}` drives the sound cues from it, and `live.arrival.len = Infinity` holds the arrival until the film ends. While the video is fully opaque `live.engineCover` is set and `components/world/Look.jsx` skips the island's draw. Skip jumps to `home`. If the arrival ends early (the visitor walks on), the video stops and only the credit finishes. With reduced motion, the frame at `still` is shown unmoving under the credit.
 
 Manifest, `lib/film/<dock>.js`, listed in `FILMS`; all times are seconds of film:
 
@@ -163,16 +165,16 @@ Manifest, `lib/film/<dock>.js`, listed in `FILMS`; all times are seconds of film
 
 ## 5. Adding a film
 
-Prerequisites: the dock already has a first-arrival cutscene (it is in `APPROVED` in `lib/world/cutscene/timeline.js` and has a card, or the arrival never fires); Chrome at the default Windows path or in `CHROME`; an NVIDIA adapter (`film-plates.mjs` requires one; `film-bake.mjs` takes `--gpu`, and `--gpu cpu` paints in software); `ffmpeg` with `libaom-av1` and `libx264`. `<work>` is any directory outside the repository.
+Prerequisites: the dock already has a first-arrival cutscene (it is in `APPROVED` in `lib/world/cutscene/timeline.js` and has a card, or the arrival never fires); Chrome at the default Windows path or in `CHROME`; an NVIDIA adapter (`film-plates.mjs` requires one; `film-bake.mjs` takes `--gpu`, and `--gpu cpu` paints in software); `ffmpeg` with `libaom-av1` and `libx265`. `<work>` is any directory outside the repository.
 
 1. Serve the site: `npm run build`, then `npx next start -p 3114`.
 2. Capture the plates: `node scripts/film-plates.mjs <dock>`. Keep the default 24 (a 3 s loop); `loadPlates` reads exactly 24.
 3. Write `film/scenes/<dock>.js`, with `export const load = (F) => F.loadPlates("<dock>");`, and any characters in `film/cast/`. Make `draw(F, t)` depend on `t` only, so stills and frame ranges match a full bake.
 4. Look at stills (`--out` is a directory): `node scripts/film-bake.mjs <dock> --still 1,6.5,12 --out <work>/stills --sheet <work>/sheet.jpg`. `node scripts/film-bake.mjs --serve`, left running in another terminal, keeps one Chrome open for later bakes: two stills fell from 9.7 s to 2.9 s (`2721ca2`; RTX 4060 laptop, 1280 x 720, 2x oversampling). Passing `--gpu` bypasses it; the default adapter is `nvidia`.
 5. Bake every frame: `node scripts/film-bake.mjs <dock> --frames <work>/<dock>`. `--from` and `--to` (frame numbers) bake a part. The last path segment must be the dock id.
-6. Encode: `bash scripts/film-encode.sh <work> public/film <dock>`. `CRF` (default 40) and `CRF264` (default 25) set quality.
+6. Encode: `bash scripts/film-encode.sh <work> public/film <dock> <home>`. `CRF` (default 56) and `CRF265` (default 35) set quality; `<home>`, the manifest's value, puts a keyframe where Skip lands.
 7. Write `lib/film/<dock>.js` and add it to `FILMS` in `lib/film/films.js`.
-8. Rebuild and restart the server, open `http://localhost:3114/?play&spawn=<dock>&debug`, and run `__replay("<dock>")` in the console. Check the dissolve at both ends, Skip, and reduced motion.
+8. Rebuild and restart the server, open `http://localhost:3114/?play&spawn=<dock>&debug`, and run `__replay("<dock>")` in the console. Check the dissolve at both ends, Skip, reduced motion, and a tall screen: there the film is a 4:3 picture on black with its bubbles beneath (`.film` in `app/globals.css`), so keep what matters in the middle three quarters.
 
 ## 6. Failure
 

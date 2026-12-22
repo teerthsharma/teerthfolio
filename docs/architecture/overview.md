@@ -253,7 +253,7 @@ Limits: headless Chrome on one hybrid laptop; the harness shows 24.2 ms frames o
 
 ### 3.8 List trips and the engine (2026-12-22)
 
-Production build of the working tree on top of `84f8cd0`, headless Chrome at 1280x720 on an RTX 4060 Laptop, one run per arm. The page opens at `/?play`; the project list sends the seal to TensorFlow #128930, MuJoCo #3396 and AnyPS5 #12609 in turn, and every frame longer than 50 ms is counted.
+Production build of the working tree on top of `84f8cd0` (the last two rows: of `db355b5`), headless Chrome at 1280x720 on an RTX 4060 Laptop, one run per arm. The page opens at `/?play`; the project list sends the seal to TensorFlow #128930, MuJoCo #3396 and AnyPS5 #12609 in turn, and every frame longer than 50 ms is counted.
 
 | Arm | Frames over 50 ms | Their sum | Longest | Frames over 1 s |
 |---|---|---|---|---|
@@ -261,8 +261,10 @@ Production build of the working tree on top of `84f8cd0`, headless Chrome at 128
 | `?engine=none`, same build | 56 | 6.4 s | 0.47 s | 0 |
 | `ENGINE_LIVE` empty | 57 | 6.9 s | 0.72 s | 0 |
 | `ENGINE_LIVE` empty, Intel UHD | 105 | 11.0 s | 1.0 s | 1 |
+| Every dock on film, no island draw under a film (`db355b5` and the 25 films) | 14 | 1.7 s | 0.24 s | 0 |
+| The same, Intel UHD | 33 | 5.7 s | 0.72 s | 0 |
 
-The profile puts the stalls in `forceContextLoss` at the end of an arrival and in the engine's build steps while the seal walks up to a dock. A dock plays its film, or its R3F move where it has none; `?engine=<id>` still previews the engine.
+The profile puts the stalls in `forceContextLoss` at the end of an arrival and in the engine's build steps while the seal walks up to a dock. Every dock now plays a film ([baked films](baked-films.md)); its R3F move is the fallback when the video fails; `?engine=<id>` still previews the engine.
 
 A list trip, a minimap click and a building click follow a route from `lib/world/path.js` (A* on a 1 m grid; parked and passing cars near the seal are walls at the moment of planning). `scripts/check-world.mjs` drives every pair of docks through it.
 
