@@ -6,7 +6,7 @@ import { side } from "../cast/kite-side.js";
 import { between, cel, flat, homing } from "../cast/kite-morph.js";
 import { CITY, RAIN, ROOFS, STREET } from "../cast/kite-air.js";
 import { antenna, blast, crossarm, facade, lamp, parapet, pole, shard, shock, tank, wetLedge, wire } from "../cast/kite-set.js";
-import { burst, clamp, hash, inCubic, outBack, outCubic, ramp, shake, smooth, twos } from "../fx.js";
+import { act, burst, clamp, hash, inCubic, outBack, outCubic, ramp, shake, smooth, twos } from "../fx.js";
 import { mix } from "../painter.js";
 
 export const dur = 18;
@@ -333,7 +333,7 @@ function fire(F, t) {
   F.cels((P) => {
     P.boil = Math.floor(t * 12) % 3;
     glowAt(P, 227, 520, 110 + 120 * inCubic(u), 110 + 120 * inCubic(u), 0.3 * u);
-    thrust(P, t, u);
+    P.with(act(t, { x: 812, foot: 860, top: 130, snap: 4, keys: [[10, 0.1, 0.02, 0], [10.17, 0.2, 0.09, 0.03], [10.4, -0.16, -0.03, -0.04]] }), () => thrust(P, t, u));
     for (let i = 0; i < 6; i++) { const a = i * 1.047 + 0.5 + Math.floor(t * 12); zap(P, [227 + Math.cos(a) * 110, 520 + Math.sin(a) * 92], [227 + Math.cos(a) * (210 + 200 * u), 520 + Math.sin(a) * (170 + 140 * u)], t, i + 80, 1.6 + 2 * u, 0.25); }
   }, cam);
   rain(F, t, 0.6);

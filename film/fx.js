@@ -30,3 +30,21 @@ export function burst(P, age, x, y, n, speed, col, seed = 0) {
     P.fill([[X + r * Math.cos(th), Y + r * Math.sin(th), 1], [X + r * 0.5 * Math.cos(th + 2.2), Y + r * 0.5 * Math.sin(th + 2.2), 1], [X + r * 0.7 * Math.cos(th + 4), Y + r * 0.7 * Math.sin(th + 4), 1]], { col, wob: 0 });
   }
 }
+
+// acting: a figure bends into its poses instead of being slid. Give P.with() what this returns, in the figure's own coordinates:
+//   P.with(act(t, { x: 640, foot: 700, top: 120, keys: [[0, 0, 0, 0], [2.1, -0.06, 0.05, 0.03], [2.5, 0.12, 0, -0.02]] }), () => figure(...))
+// key: [time, lean, crouch, hips], in figure heights (lean and hips to the right, crouch down). Each change winds up the other way for a
+// quarter second, overshoots and settles; what is far from the body (hair, cape, hands) arrives late. foot may be off the sheet for a bust.
+const settle = (u, f, z) => { if (u <= 0) return 0; const w = 6.283 * f, r = Math.sqrt(1 - z * z); return 1 - Math.exp(-z * w * u) * (Math.cos(w * r * u) + (z / r) * Math.sin(w * r * u)); };
+export function act(t, { x: ax = 640, foot, top, keys = [[0, 0, 0, 0]], breath = 1, wind = 1, body = 0.2, lag = 0.3, coil = 0.18, snap = 2.2, damp = 0.45 }) {
+  const T = twos(t), H = foot - top;
+  const pose = (k, u) => keys.reduce((v, q, i) => { if (!i) return q[k]; const s = u - q[0]; return v + (q[k] - keys[i - 1][k]) * (settle(s, snap, damp) - coil * smooth(-0.3, -0.1, s) * (1 - smooth(-0.05, 0.03, s))); }, 0);
+  return (x, y) => {
+    const h = clamp((foot - y) / H, 0, 1.3), off = Math.abs(x - ax) / H, far = clamp((off - body) / 0.35), u = T - 0.05 * h - lag * far * 0.5;
+    const L = pose(1, u), C = pose(2, u), W = pose(3, u), hip = Math.sin(Math.PI * Math.min(1, h)), flap = wind * far * 0.014 * H * Math.sin(T * 8.5 - off * 13 + h * 5);
+    const tilt = Math.atan(1.5 * L * Math.sqrt(h) + 1.2 * W * Math.cos(Math.PI * Math.min(1, h)) * Math.min(1, h * 4)); // across the spine, so that a face turns with the lean and is not sheared
+    return [
+      x + H * (L * h ** 1.5 + W * hip) + (x - ax) * (Math.cos(tilt) - 1) + (x - ax) * hip * (0.5 * C + 0.006 * breath * Math.sin(T * 2.1)) + 0.4 * flap,
+      y + H * (C * h + 0.4 * L * L * h * h) - 0.006 * breath * H * h * Math.sin(T * 2.1) + (x - ax) * Math.sin(tilt) + flap, 1];
+  };
+}
