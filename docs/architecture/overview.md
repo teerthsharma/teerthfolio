@@ -270,7 +270,21 @@ A list trip, a minimap click and a building click follow a route from `lib/world
 
 The curtain shows `public/poster/island-{wide,tall}.avif`, a still of the opening overview baked by `scripts/island-poster.mjs`; re-bake it when the island changes. With an empty cache the picture is on screen at 1.7 s on the RTX and 0.2 s on the Intel adapter, against 4.3 s and 4.1 s for the same build without the file. The time to ready does not change with it (four runs per arm).
 
-The two adapters differ in load time because of the laptop, not the tier. On the afternoon of 2026-12-22, with the RTX at 86 to 88 °C and the app code of `c92ed5b`, ready came at 9.0 to 12.2 s on the RTX (seven runs) and 4.0 to 4.9 s on the Intel adapter (four runs; a fifth took 7.8 s). `?look=1` on the RTX gave 11.6 and 12.1 s, `?look=3` on Intel 4.6 s. Creating a first WebGL context on an empty page takes 0.2 to 2.4 s on the RTX and 6 to 11 ms on Intel, and a plain integer loop in the same page then runs about 1.5 times slower. The load is processor work spread over module evaluation, mounting and the compile pass; the ray index ends within 135 ms of the shader links, so moving it out gains nothing.
+A load probe that starts a new browser overstates the RTX. On the afternoon of 2026-12-22, with the RTX at 86 to 88 °C and the app code of `c92ed5b`, a new browser reached ready at 9.0 to 12.2 s on the RTX (seven runs) and 4.0 to 4.9 s on Intel (four runs; a fifth took 7.8 s). A trace shows part of the RTX wait in Chrome's own graphics process, which creates its device and compiles its pipelines for the first pages it draws. With the browser already open on another page that draws, and an empty HTTP cache:
+
+| Warm browser | First paint | Ready, first visit | Ready, later visit |
+|---|---|---|---|
+| RTX 4060 Laptop | 0.6 to 0.9 s (two runs) | 6.0 to 8.1 s (four runs) | 3.8 to 5.6 s (six runs) |
+| Intel UHD | 0.5 to 1.0 s (two runs) | 4.5 to 6.0 s (four runs) | 3.2 to 4.2 s (six runs) |
+
+First visits in a warm browser, `a88da91` (the commit this work started from) against `c92ed5b` with the films, alternated, medians of four runs per cell, same laptop and hour. The picture is the first screencast frame that is not a flat colour.
+
+| | Picture, `a88da91` | Picture, now | Ready, `a88da91` | Ready, now |
+|---|---|---|---|---|
+| RTX 4060 Laptop | 26.9 s | 0.9 s | 26.8 s | 8.5 s |
+| Intel UHD | 21.1 s | 0.4 s | 21.0 s | 4.8 s |
+
+The tier is not the cause: from a new browser `?look=1` on the RTX gave 11.6 and 12.1 s, `?look=3` on Intel 4.6 s. The ray index ends within 135 ms of the shader links, so moving it out of the boot gains nothing.
 
 ## 4. The render modes
 
