@@ -153,19 +153,17 @@ function brows(P, { knit, lift }) {
 // the war cry: a tall maw over the closed muzzle; j: how far the jaw has dropped, above 1 is the overshoot
 function roar(P, t, j) {
   const q = 2 * Math.sin(t * 31), drop = (pts) => pts.map(([x, y, c]) => [x, 290 + (y - 290) * (y > 290 ? j : 1), c]);
-  const top = [[562, 283, 1], [588, 295], [614, 297], [640, 290, 1], [666, 297], [692, 295], [718, 283, 1]];
+  const top = [[562, 283, 1], [586, 299], [614, 301], [640, 289, 1], [666, 301], [694, 299], [718, 283, 1]]; // the pup's :3
   const maw = drop([...top, [722, 314], [708, 354 + q], [680, 380 + q], [640, 390 + q], [600, 380 + q], [572, 354 + q], [558, 314]]);
   const chin = drop([[548, 300], [552, 354], [580, 392 + q], [640, 410 + q], [700, 392 + q], [728, 354], [732, 300], [704, 342], [640, 360], [576, 342]]);
   P.fill(chin, { z: 16, col: "#cbbfb8", col2: "#8d7c88", grad: [640, 352, 640, 402], ink: INK, inkW: 3, tex: 0.3 });
   P.fill(maw, { z: 22, col: "#2a0410", col2: "#8a1626", grad: [640, 300, 640, 382], hard: 0.4, ink: INK, inkW: 5, inkV: 0.3 });
   P.fill(drop([[590, 372], [608, 350], [630, 345], [640, 354], [650, 345], [672, 350], [690, 372], [662, 388], [618, 388]]), { z: 23, clip: maw, col: "#e2505c", col2: "#96233b", grad: [640, 350, 640, 388], hard: 0.6, ink: INK, inkW: 2.2 });
   P.line(drop([[640, 356], [640, 368], [640, 382]]), [0, 3.4, 0], "#7a1430", { z: 23 });
-  // the pup's teeth: small, blunt pegs, none longer than the rest
-  const tooth = (x, y, h) => P.fill([[x - 6.5, y, 1], [x + 6.5, y, 1], [x + 5.5, y + h * 0.7], [x, y + h], [x - 5.5, y + h * 0.7]], { z: 24, clip: maw, col: "#fff8ea", col2: "#d9b3a4", grad: [x - 4, y, x + 4, y + h], hard: 0.6, ink: INK, inkW: 1.6, inkV: 0.3, wob: 0.3 });
-  const low = (y) => 290 + (y + q - 290) * j;
+  // the pup's teeth: two blunt pegs on top, never a row of points
   for (const s of [-1, 1]) {
-    [[9, 290], [23, 293], [37, 293], [51, 290]].forEach(([dx, y], i) => tooth(CX + s * dx, y, 15 - i));
-    [[9, 388], [23, 385], [37, 379]].forEach(([dx, y]) => tooth(CX + s * dx, low(y), -11));
+    const x = CX + s * 24;
+    P.fill([[x - 11, 294, 1], [x + 11, 294, 1], [x + 10, 312], [x, 317], [x - 10, 312]], { z: 24, clip: maw, col: "#fff8ea", col2: "#d9b3a4", grad: [x - 6, 294, x + 6, 316], hard: 0.6, ink: INK, inkW: 2, inkV: 0.3, wob: 0.3 });
   }
 }
 

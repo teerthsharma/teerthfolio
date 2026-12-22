@@ -100,7 +100,7 @@ export function lantern(P, { x = 640, y = 360, s = 1, lit = 0, t = 0, seed = 0, 
 /** n links in one chain laid by arc length along path [[x, y, z]]; z >= 0 is the near side. Draws links from..to-1 (to = how many are
     closed so far), size = link width in px (default from the spacing), hot = how many of the newest burn white, side "back" | "front" |
     undefined (both). Returns the place and angle of link i for every i, so that the last can be pinned. */
-export function chain(P, path, { n = 208, from = 0, to = n, size, hot = 6, side, glowK = 1, t = 0, dim = "#3f6a0e" } = {}) {
+export function chain(P, path, { n = 208, from = 0, to = n, size, hot = 6, side, glowK = 1, t = 0, dim = "#3f6a0e", col: paintCol } = {}) {
   const len = [0];
   for (let i = 1; i < path.length; i++) len.push(len[i - 1] + Math.hypot(path[i][0] - path[i - 1][0], path[i][1] - path[i - 1][1]));
   const total = len[len.length - 1] || 1, step = total / n, w = size ?? Math.max(5, step * 0.85), links = [];
@@ -116,7 +116,7 @@ export function chain(P, path, { n = 208, from = 0, to = n, size, hot = 6, side,
   const paint = (i) => {
     const L = links[i], near = L.z >= 0, c = Math.cos(L.ang), s = Math.sin(L.ang), k = near ? 1 : 0.8, fresh = to < n || hot ? Math.max(0, 1 - (to - 1 - i) / (hot || 1)) : 0;
     const at = (u, q) => [L.x + c * u - s * q * k, L.y + s * u + c * q * k];
-    const col = fresh > 0 ? [mix(0.72, 2.2, fresh), mix(1, 2.5, fresh), mix(0.16, 1.4, fresh)] : near ? "#b4ee24" : dim;
+    const col = paintCol ? paintCol : fresh > 0 ? [mix(0.72, 2.2, fresh), mix(1, 2.5, fresh), mix(0.16, 1.4, fresh)] : near ? "#b4ee24" : dim;
     return { L, at, col, near, fresh };
   };
   const loop = (at) => [at(h, 0), at(h * 0.55, v), at(-h * 0.55, v), at(-h, 0), at(-h * 0.55, -v), at(h * 0.55, -v), at(h, 0)];

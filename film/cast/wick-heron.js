@@ -156,14 +156,29 @@ const air = (P, a) => {
     a shot that puts something between the two calls this first and passes mist: 0. */
 export const heronAir = (P, { x = 640, y = 700, h = 640, a = 1 } = {}) => P.with(place(x, y, h / 1000), () => scaled(P, h / 1000, () => air(P, a)));
 
-/** Head and neck alone, as one flat shape with its beak open: what thrashes inside the lantern. The eye is on (0, 0), k native to px. */
+/** Head and neck alone, as a shadow on a lantern's paper: drawn bolder than the bird, so that bill, eye and neck read at a
+    glance. (x, y) is the middle of the paper, k its sheet px per unit (the paper is about 108 x 122 units). */
 export function bust(P, x, y, k, { ang = 0, col = "#04100a", clip } = {}) {
-  const c = Math.cos(ang), s = Math.sin(ang), at = ([u, v]) => { const dx = (u + 243) * k, dy = (v + 935) * k; return [x + dx * c - dy * s, y + dx * s + dy * c]; };
-  const big = ([u, v, corner]) => [-128 + (u + 128) * 1.34, -915 + (v + 915) * 1.34, corner];
-  const hang = (q) => q.map((p) => { const [X, Y] = at(p); return [X, Y, p[2]]; });
-  const run = neckRun(0, 0).filter((p) => p.u > 0.36);
-  for (const q of [neckOutline(run), SKULL.map(big), UPPER.map(big), LOWER.map(lowered(0.9)).map(big)]) P.fill(hang(q), { col, clip, wob: 0.4 });
-  P.fill(hang([[-246, -934, 1], [-206, -958], [-170, -948, 1], [-204, -926]].map(big)), { col: GLOW, clip, wob: 0 });
+  const co = Math.cos(ang), s = Math.sin(ang), at = ([u, v, c]) => [x + (u * co - (v - 20) * s) * k, y + (u * s + (v - 20) * co + 20) * k, c];
+  const fill = (q) => P.fill(q.map(at), { col, clip, wob: 0.4 });
+  const line = (q, w) => P.line(q.map(at), w.map((v) => v * k), col, { clip, wob: 0.4 });
+  line([[16, 74], [38, 40], [12, 20], [-2, 4], [14, -18]], [44, 27, 17, 16, 19]);
+  fill([[-6, -30], [2, -42], [18, -44], [30, -34], [28, -20], [16, -12], [2, -16]]);
+  fill([[2, -41, 1], [-22, -38], [-52, -27, 1], [-24, -28], [4, -26, 1]]);
+  fill([[0, -22, 1], [-22, -16], [-46, -6, 1], [-18, -10], [8, -12, 1]]);
+  line([[22, -40], [36, -52], [52, -50]], [8, 5, 0]);
+  line([[26, -34], [40, -38], [54, -28]], [7, 4, 0]);
+  P.fill([[0, -33, 1], [9, -39], [17, -34, 1], [8, -29]].map(at), { col: GLOW, clip, wob: 0 });
+  P.fill(ring(9, -34, 2.2, 3.4, 8).map(at), { col, clip, wob: 0 });
+}
+
+// ragged curls that peel off the wing tips and the tail, rise and thin to nothing: it is smoke, and it does not stay whole
+const SHEDS = [[640, -930], [790, -880], [712, -736], [610, -620], [520, -310], [430, -370], [200, -1120], [330, -1040], [486, -520]];
+function shreds(P, t, a) {
+  SHEDS.forEach(([x, y], i) => {
+    const life = (t * (0.55 + 0.25 * hash(i)) + hash(i + 17)) % 1;
+    tendril(P, x + 190 * life, y - 150 * life + sway(t, i, 4), -0.5 + 0.9 * (hash(i + 5) - 0.5), (100 + 110 * hash(i + 9)) * (0.5 + life), 62 * (1 - life), t, i + 90, a * Math.min(1, 4 * (1 - life)));
+  });
 }
 
 /** The heron standing with its feet at (x, y), h sheet px tall. Options: t (the smoke drifts), flip (beak to the right), wing
@@ -187,6 +202,7 @@ export function heron(P, { x = 640, y = 700, h = 640, t = 0, flip = false, wing:
       for (let i = 0; i < 4; i++) { const q = [[-190 + 46 * i, -520 + 18 * i], [-214 + 52 * i + sway(t, i), -440 + 26 * i], [-196 + 58 * i + sway(t, i + 2, 2), -370 + 30 * i]]; P.line(q, [30, 17, 0], INK); P.line(q.map(([px, py]) => [px - 6, py]), [0, 6, 0], rim, { a1: 0.75 }); }
       wing(P, "near", o);
       P.with((px, py) => [-128 + (px + 128) * 1.34, -915 + (py + 915) * 1.34, 1.34], () => head(P, o));
+      if (smoke > 0) shreds(P, o.t, o.a);
       // smoke rising off the feet
       for (let i = 0; i < 6; i++) tendril(P, -40 + 46 * i, -6, -1.9 + 0.22 * i, 90 + 90 * hash(i + 60), 40, t, i + 70, o.a * 0.85);
     } finally { P.fill = own; }
@@ -204,33 +220,40 @@ function span(shapes, y) {
   }
   return lo > hi ? [-80, 80] : [lo, hi];
 }
-const TURNS = 6, LOW = -340, HIGH = -830;
-// centre and radius of each half turn, taken from the outline and smoothed so that the run never kinks
-function turns(raise, squeeze) {
-  const shapes = outline(raise), raw = Array.from({ length: TURNS + 1 }, (_, n) => {
-    const y = mix(LOW, HIGH, n / TURNS), [a, b] = span(shapes, y), [c, d] = span(shapes, y - 36), [e, f] = span(shapes, y + 36), lo = Math.min(a, c, e), hi = Math.max(b, d, f);
-    return [(lo + hi) / 2, ((hi - lo) / 2) * 1.14 * squeeze + 36];
+// the turns: height and tilt of each. They lie askew, alternately, so that they cross like a lashing and not like hoops
+const RINGS = [[-350, 0.2], [-452, -0.3], [-556, 0.32], [-684, -0.3], [-792, 0.24]];
+// centre, radius, height and lean of each turn. The radius is the width of body and neck alone there, so the wings bulge out between
+function turns(squeeze, snap) {
+  const shapes = outline(1).slice(0, 5);
+  return RINGS.map(([y, tilt], n) => {
+    const spans = [-24, 0, 24].map((d) => span(shapes, y + d)), lo = Math.min(...spans.map((q) => q[0])), hi = Math.max(...spans.map((q) => q[1]));
+    const open = n === RINGS.length - 1 ? 1 + 1.2 * (1 - snap) : 1;
+    return [(lo + hi) / 2, Math.max(92, (hi - lo) / 2 + 26) * squeeze * open, y, Math.tan(tilt)];
   });
-  return raw.map((r, i) => [0, 1].map((j) => (r[j] * 2 + (raw[i - 1] ?? r)[j] + (raw[i + 1] ?? r)[j]) / 4));
 }
-const at = (list, s) => { const k = Math.min(list.length - 2, Math.floor(s)), f = s - k; return [mix(list[k][0], list[k + 1][0], f), mix(list[k][1], list[k + 1][1], f)]; };
-/** The path that winds the heron, in sheet px, for chain(): one run climbing in turns that follow the width of the outline at each
-    height, [[x, y, z]] with z >= 0 in front of it. It begins behind the bird, so the only end to be seen is the running one. */
-export function coil(x, y, h, { squeeze = 1, raise = 1 } = {}) {
-  const k = h / 1000, list = turns(raise, squeeze), out = [];
-  for (let i = 0; i <= TURNS * 40; i++) {
-    const s = i / 40, th = s * 6.2832 - 1.5708, [c, r] = at(list, s);
-    out.push([x + (c + r * Math.cos(th)) * k, y + (mix(LOW, HIGH, s / TURNS) + r * 0.23 * Math.sin(th) + r * 0.11 * Math.cos(th) * (Math.floor(s) % 2 ? 1 : -1) * Math.sin(Math.PI * (s % 1))) * k, Math.sin(th) || 0.01]);
+/** The path that winds the heron, in sheet px, for chain(): one run climbing in leaning turns that follow the width of the bird at
+    each height, [[x, y, z]] with z >= 0 in front of it. It begins behind the bird, so the only end to be seen is the running one.
+    snap 0..1 draws the last ring tight. */
+export function coil(x, y, h, { squeeze = 1, snap = 1 } = {}) {
+  const k = h / 1000, list = turns(squeeze, snap), out = [];
+  for (let i = -20; i <= RINGS.length * 40; i++) {
+    const s = i / 40, n = Math.floor(s), f = s - n, th = f * 6.2832;
+    // the change to the next turn is made behind the bird
+    const u = f < 0.5 ? 0 : (f - 0.5) * 2, w = u * u * (3 - 2 * u), a = list[Math.max(0, Math.min(list.length - 1, n))], b = list[Math.max(0, Math.min(list.length - 1, n + 1))];
+    const [c, r, Y, m] = a.map((v, j) => mix(v, b[j], w));
+    out.push([x + (c + r * Math.cos(th)) * k, y + (Y + r * Math.cos(th) * m + r * 0.2 * Math.sin(th)) * k, Math.sin(th) || 0.01]);
   }
   return out;
 }
-/** A warp for P.with: pulls the outline in where the turns cross it, by `bite` 0..1. */
-export const pinch = (x, y, h, bite = 1, { squeeze = 1, raise = 1 } = {}) => {
-  const k = h / 1000, list = turns(raise, squeeze);
-  const bands = Array.from({ length: TURNS }, (_, n) => { const [c, r] = at(list, n + 0.5); return [y + (mix(LOW, HIGH, (n + 0.5) / TURNS) + r * 0.23) * k, x + c * k]; });
+/** A warp for P.with: pulls the outline in where the turns cross it, by `bite` 0..2.4. */
+export const pinch = (x, y, h, bite = 1, { squeeze = 1 } = {}) => {
+  const k = h / 1000, list = turns(squeeze, 1);
   return (px, py) => {
     let X = px;
-    for (const [by, cx] of bands) { const d = (py - by) / (30 * k); if (Math.abs(d) < 1) X = cx + (X - cx) * (1 - 0.14 * bite * (1 - d * d)); }
+    for (const [c, r, Y, m] of list) {
+      const cx = x + c * k, d = (py - (y + (Y + r * 0.2) * k + (X - cx) * m * 0.6)) / (38 * k);
+      if (Math.abs(d) < 1) X = cx + (X - cx) * (1 - 0.14 * bite * (1 - d * d));
+    }
     return [X, py];
   };
 };

@@ -133,9 +133,9 @@ function arm(P, S, E, H, o, grip = 0, held = null) {
 
 // pose: [shoulder, elbow, hand] for screen-left and screen-right. blade: the sword's angle (the right hand holds it), k: its size
 export const POSES = {
-  raise: { l: [[388, 488], [262, 590], [350, 668]], r: [[898, 480], [1046, 436], [1052, 292]], blade: 0.46, k: 0.86 },
+  raise: { l: [[388, 488], [262, 590], [350, 668]], r: [[898, 480], [1072, 380], [1120, 226]], blade: 0.3, k: 0.95 },
   rest: { l: [[388, 488], [296, 606], [336, 700]], r: [[896, 488], [986, 610], [948, 704]], blade: 1.94, k: 0.74 },
-  rally: { l: [[388, 488], [250, 566], [232, 448]], r: [[900, 488], [1006, 604], [998, 500]], blade: 0.45, k: 0.94 },
+  rally: { l: [[388, 488], [296, 620], [330, 720]], r: [[900, 488], [1062, 590], [1100, 420]], blade: 0.42, k: 0.94 },
   slice: { l: [[388, 488], [285, 590], [345, 680]], r: [[900, 488], [888, 630], [764, 634]], blade: -1.62, k: 0.82 },
 };
 
@@ -182,11 +182,14 @@ export function torso(P, o = {}) {
   P.line([[428, 738], [530, 768], [650, 776], [852, 738]], [0, 10, 9, 0], CRIMSON.lit, { clip: belt });
   P.line([[430, 764], [560, 796], [720, 790], [850, 760]], [0, 8, 8, 0], CRIMSON.deep, { clip: belt });
   const flap = 10 * wind * Math.sin(t * 4);
-  for (const [dx, len] of [[-30, 96], [24, 128]]) P.fill(sharp([[506 + dx * 0.4, 780], [544 + dx * 0.4, 786], [538 + dx + flap, 780 + len], [516 + dx + flap, 764 + len], [492 + dx + flap, 782 + len]]), { ...ink, col: dx < 0 ? CRIMSON.dark : CRIMSON.base, inkW: 4, rim, rimW: 5 });
+  for (const [dx, len] of [[-30, 58], [24, 80]]) P.fill(sharp([[506 + dx * 0.4, 780], [544 + dx * 0.4, 786], [538 + dx + flap, 780 + len], [516 + dx + flap, 764 + len], [492 + dx + flap, 782 + len]]), { ...ink, col: dx < 0 ? CRIMSON.dark : CRIMSON.base, inkW: 4, rim, rimW: 5 });
   P.fill(circle(522, 776, 30, 24, 10), { ...ink, col: CRIMSON.lit, shade: CRIMSON.dark, shadeW: 14, inkW: 4 });
+  const swordArm = () => arm(P, ...p.r, o, p.blade, () => sword(P, p.r[2], p.blade, { k: p.k, glow, t, wind, rim }));
+  // a lifted sword arm comes in front of its pauldron, so the fist never hides behind it
+  const lifted = p.r[2][1] < 520;
   if (arms) {
     arm(P, ...p.l, o);
-    arm(P, ...p.r, o, p.blade, () => sword(P, p.r[2], p.blade, { k: p.k, glow, t, wind, rim }));
+    if (!lifted) swordArm();
   }
 
   // right shoulder: three lapped lames
@@ -216,6 +219,7 @@ export function torso(P, o = {}) {
   P.fill(circle(362, 481, 5), { col: [2.3, 2.2, 1.9], wob: 0 });
   P.line([[236, 552], [300, 548], [370, 525], [440, 509], [512, 503]], [12, 14, 14, 12, 10], BRONZE.deep);
   P.line([[246, 546], [320, 535], [440, 502], [504, 497]], [0, 4, 4, 0], BRONZE.lit);
+  if (arms && lifted) swordArm();
 }
 
 // the high crimson wrap and bronze gorget round the neck: drawn by head() between face and beard
@@ -240,11 +244,11 @@ export function legs(P, o = {}) {
   const { t = 0, rim = RIM, wind = 1 } = o;
   for (const [hip, ankle, side] of LEGS) {
     const [ax, ay] = ankle, leg = bone(hip, ankle);
-    const flipper = [[-58, ay - 14], [16, ay - 22], [86, ay - 6], [142, FEET - 36], [186, FEET - 28], [200, FEET - 12], [182, FEET], [160, FEET - 9, 1], [138, FEET + 3], [108, FEET - 8, 1], [82, FEET + 3], [46, FEET - 3], [-42, FEET + 1], [-66, FEET - 16]].map(([x, y, c]) => [ax + side * x, y, c]);
-    P.fill(circle(ax + side * 68, FEET + 2, 176, 17, 18), { col: "#2a0512", a1: 0.8, soft: 8, wob: 0 });
-    P.fill(flipper, { ...ink, col: FUR.lit, col2: FUR.base, grad: [ax, ay, ax + side * 60, FEET], hard: 0.85, shade: FUR.dark, shadeW: 14, inkW: 6, rim, rimW: 8 });
-    P.fill([[ax - side * 76, FEET - 13], [ax + side * 70, FEET - 17], [ax + side * 214, FEET - 13], [ax + side * 214, FEET + 20], [ax - side * 76, FEET + 20]], { clip: flipper, col: FUR.dark, a1: 0.7 });
-    for (const [x, y] of [[160, -9], [108, -8]]) P.line([[ax + side * (x - 82), FEET - 34], [ax + side * (x - 36), FEET - 22], [ax + side * x, FEET + y]], [0, 4, 4], INK, { clip: flipper, a1: 0.8 });
+    const flipper = [[-44, ay - 6], [22, ay - 8], [86, ay + 6], [150, FEET - 30], [196, FEET - 12], [184, FEET + 8], [150, FEET - 8, 1], [132, FEET + 12], [104, FEET + 9], [82, FEET - 8, 1], [60, FEET + 10], [14, FEET + 8], [-38, FEET + 2], [-54, FEET - 16]].map(([x, y, c]) => [ax + side * x, y, c]);
+    P.fill(circle(ax + side * 50, FEET + 6, 146, 17, 18), { col: "#22030e", a1: 0.9, soft: 4, wob: 0 });
+    P.fill(flipper, { ...ink, col: FUR.lit, col2: FUR.base, grad: [ax, ay, ax + side * 40, FEET], hard: 0.85, shade: FUR.dark, shadeW: 14, inkW: 6.5, rim, rimW: 8 });
+    P.fill([[ax - side * 76, FEET - 10], [ax + side * 60, FEET - 16], [ax + side * 180, FEET - 8], [ax + side * 180, FEET + 24], [ax - side * 76, FEET + 24]], { clip: flipper, col: FUR.dark, a1: 0.75 });
+    for (const x of [150, 82]) P.line([[ax + side * (x - 34), FEET - 24], [ax + side * x, FEET - 8]], [0, 5], INK, { clip: flipper });
     P.fill(tube(leg, [[-0.1, 84, 84], [0.4, 82, 82], [1, 52, 52]]), { ...ink, col: "#4a2030", col2: "#1d0a14", grad: [...leg(0.5, 30 * side), ...leg(0.5, -30 * side)], hard: 0.9, rim, rimW: 9, rimDir: [side * 0.95, -0.3], inkW: 5 });
     const greave = [[...leg(0.3, 0), 1], leg(0.36, 66), leg(0.7, 70), [...leg(1.06, 56), 1], leg(1.1, 0), [...leg(1.06, -56), 1], leg(0.7, -70), leg(0.36, -66)];
     P.fill(greave, { ...bronze(...leg(0.7, 50 * side), ...leg(0.7, -20 * side)), rim, rimW: 9, inkW: 4.5 });
@@ -256,9 +260,6 @@ export function legs(P, o = {}) {
     P.fill(cop, { ...bronze(kx + 30, ky + 30, kx - 24, ky - 30), inkW: 4.5, rim, rimW: 7 });
     P.line([[kx - 48, ky - 8], [kx, ky - 22], [kx + 48, ky - 8]], [0, 8, 0], GLINT, { clip: cop });
     P.fill(circle(kx, ky + 2, 13), { col: CRIMSON.base, col2: CRIMSON.lit, grad: [kx + 6, ky + 8, kx - 6, ky - 8], hard: 0.8, ink: INK, inkW: 2.4 });
-    // a soft ruff of fur where the flipper leaves the greave
-    const ruff = [[-64, -12, 1], [0, -22], [64, -12, 1], [56, 8], [40, 6, 1], [20, 16], [0, 8, 1], [-20, 16], [-40, 6, 1], [-56, 8]].map(([x, y, c]) => [ax + x, ay + y, c]);
-    P.fill(ruff, { ...ink, col: FUR.lit, col2: FUR.base, grad: [ax, ay - 14, ax, ay + 14], hard: 0.6, inkW: 4 });
   }
   // hip tassets
   for (const m of [(p) => p, flip]) for (let i = 1; i >= 0; i--) {

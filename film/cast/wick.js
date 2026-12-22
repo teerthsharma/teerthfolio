@@ -20,8 +20,8 @@ const same = (p) => p, both = [same, flip];
 // Short hair swept to the viewer's right: each tuft is a tip and the notch after it, so that the dye can follow the tuft
 const ROOT = [506, 292];
 const TUFTS = [
-  [[478, 250], [502, 220]], [[466, 178], [506, 160]], [[478, 108], [526, 116]], [[532, 62], [566, 82]], [[622, 38], [628, 68]], [[718, 30], [700, 68]],
-  [[804, 52], [758, 86]], [[866, 108], [790, 122]], [[884, 182], [800, 174]], [[882, 254], [794, 226]], [[838, 326], [782, 274]],
+  [[478, 250], [502, 220]], [[470, 200], [508, 176]], [[496, 146], [528, 130]], [[540, 96], [574, 84]], [[626, 46], [634, 70]], [[730, 32], [706, 70]],
+  [[790, 74], [762, 90]], [[846, 144], [794, 134]], [[888, 208], [802, 184]], [[882, 266], [794, 232]], [[838, 326], [782, 274]],
 ];
 const bulge = (a, b, k) => [(a[0] + b[0]) / 2 + (b[1] - a[1]) * k, (a[1] + b[1]) / 2 - (b[0] - a[0]) * k];
 const lerp = (a, b, u) => [mix(a[0], b[0], u), mix(a[1], b[1], u)];
@@ -40,7 +40,7 @@ const FLOW = [
   [[590, 56], [524, 90], [498, 136]], [[600, 56], [660, 40], [712, 42]], [[624, 70], [736, 62], [800, 66]], [[650, 88], [768, 102], [850, 118]],
   [[700, 118], [792, 148], [866, 180]], [[730, 160], [790, 204], [864, 248]], [[750, 210], [784, 260], [826, 314]], [[532, 130], [500, 174], [482, 180]],
 ];
-function hairBack(P, o) {
+export function hairBack(P, o) {
   const { t = 0, wind = 1 } = o;
   const move = (x, y, z) => { const d = Math.max(0, Math.hypot(x - CX, y - 200) - 140) / 200; return [x + sway(t, y * 0.02, wind * d * 2.2), y + sway(t, x * 0.025, wind * d * 2.2), z]; };
   P.with((x, y) => move(x, y, 1), () => {
@@ -86,9 +86,9 @@ function hairFront(P, o) {
 }
 
 // ---- mask and eyes ---------------------------------------------------------------------------------------------------------------
-const MASK = [[648, 128, 1], [600, 118], [552, 124], [516, 136], [478, 142], [418, 130, 1], [462, 164], [426, 184, 1], [480, 192], [496, 230], [508, 256, 1], [540, 236], [572, 236], [598, 242, 1], [618, 226], [632, 228], [648, 236, 1]];
-const HOLE = [[522, 180, 1], [546, 163], [578, 163], [606, 180], [624, 214, 1], [600, 226], [568, 229], [540, 214]];
-const EYE = [[534, 186, 1], [552, 173], [576, 175], [596, 188], [612, 211, 1], [594, 218], [570, 219], [548, 206]];
+const MASK = [[648, 128, 1], [600, 118], [552, 124], [516, 138], [486, 148], [452, 150, 1], [470, 172], [462, 196, 1], [486, 206], [500, 236], [512, 260, 1], [540, 248], [574, 248], [600, 248, 1], [620, 230], [634, 230], [648, 238, 1]];
+const AT = [572, 198], R = 35; // the left eye: its middle and its radius
+const HOLE = ring(AT[0], AT[1], R + 6, R + 5, 16); // the mask is cut close round it
 
 function mask(P, e) {
   const z = 18, edge = [...MASK.slice(0, -1), MASK[MASK.length - 1]];
@@ -97,20 +97,19 @@ function mask(P, e) {
     P.fill(m(MASK.map(([x, y, c]) => [x, y + 13, c])), { z: 14, col: "#0b1310", a1: 0.55, clip: SKULL, cut: m(HOLE), soft: 1 });
     P.fill(m(MASK), { z, col: "#07090b", cut: m(HOLE), tex: 0.1 });
     // lacquer: hard reflections that follow the form
-    P.fill(m([[440, 132, 1], [484, 146], [526, 144], [566, 134], [596, 138, 1], [560, 147], [522, 156], [486, 158]]), { z, col: "#2b3d40", clip: m(MASK), cut: m(HOLE), wob: 0.3 });
+    P.fill(m([[458, 150, 1], [486, 150], [526, 144], [566, 134], [596, 138, 1], [560, 147], [522, 156], [486, 158]]), { z, col: "#2b3d40", clip: m(MASK), cut: m(HOLE), wob: 0.3 });
     P.fill(m([[492, 172, 1], [504, 196], [510, 226], [514, 246, 1], [502, 232], [494, 204]]), { z, col: "#2b3d40", clip: m(MASK), wob: 0.3 });
-    P.line(m([[436, 138], [478, 150], [520, 146], [552, 136]]), [0, 4.2, 3.2, 0], m === same ? [0.75, 1.1, 0.35] : "#53706a", { z, wob: 0.3 });
+    P.line(m([[458, 153], [486, 154], [520, 146], [552, 136]]), [0, 4.2, 3.2, 0], m === same ? [0.75, 1.1, 0.35] : "#53706a", { z, wob: 0.3 });
     P.line(m([[618, 216], [630, 224], [640, 232]]), [0, 3.4, 0], "#53706a", { z });
     // outline: heavy along the bottom, lighter over the top
     P.line(m(edge.slice(0, 8)), [3, 3.4, 3.4, 3], INK, { z, wob: 0.3 });
     P.line(m(edge.slice(7)), [3, 5.5, 4.6, 3.4], INK, { z, wob: 0.3 });
     // lime inlay just inside the edge
-    P.line(m([[640, 128], [592, 126], [546, 133], [508, 144], [472, 149], [436, 139]]), [2.4, 2.8, 0], LIME, { z });
-    P.line(m([[436, 177], [480, 186], [498, 226], [510, 246], [540, 228], [572, 229], [598, 234], [616, 220]]), [0, 2.6, 2.6, 0], LIME, { z });
+    P.line(m([[640, 128], [592, 126], [546, 133], [508, 144], [482, 154], [458, 155]]), [2.4, 2.8, 0], LIME, { z });
+    P.line(m([[468, 193], [486, 201], [500, 230], [514, 250], [540, 240], [572, 241], [598, 240], [616, 224]]), [0, 2.6, 2.6, 0], LIME, { z });
     const h = [...HOLE, HOLE[0]];
-    P.line(m(h.slice(0, 5)), [3, 6, 5.4, 3], INK, { z });
-    P.line(m(h.slice(4)), [3, 3.2, 3], INK, { z });
-    P.line(m([[618, 219], [598, 231], [568, 234], [540, 219], [524, 190]]), [0, 2, 2, 0], "#7d9a8e", { z, a1: 0.8 });
+    P.line(m(h), [6, 7, 6, 4, 4, 6], INK, { z });
+    P.line(m([[610, 222], [590, 238], [564, 241], [540, 232]]), [0, 2, 2, 0], "#7d9a8e", { z, a1: 0.8 });
     // the painted brows are the mask's expression
     const b = e.brow;
     const brow = m([[512, 162 + b * 0.5], [536, 148 + b * 0.2], [572, 150], [604, 165 - b * 0.7], [626, 190 - b * 1.3]]);
@@ -137,36 +136,31 @@ function mask(P, e) {
   for (const m of both) P.line(m([[636, 188], [627, 196], [624, 208]]), [3.6, 2.6, 0], LIME, { z: 20 });
 }
 
+// the pup's own eyes under the mask: big, round, dark and wet, a ring of lime in them and two sparks
 function eyes(P, e) {
-  const { look = [0, 0], glow: g } = e, fierce = Math.min(1, Math.max(0, -e.brow / 8)), k = e.open;
+  const { look = [0, 0], glow: g } = e, fierce = Math.min(1, Math.max(0, -e.brow / 10)), k = Math.min(1, e.open);
   for (const m of both) {
-    P.fill(m(HOLE), { z: 14, col: "#2a322f" });
-    P.fill(m([[522, 180], [546, 163], [578, 163], [606, 180], [624, 214], [600, 196], [576, 184], [548, 186]]), { z: 14, col: "#121816", clip: m(HOLE) });
-    P.fill(m([[540, 214], [568, 229], [600, 226], [624, 214], [600, 236], [556, 236]]), { z: 14, col: FUR.dark, clip: m(HOLE), soft: 3 });
-    if (k < 0.08) { P.line(m([[534, 192], [560, 208], [590, 210], [612, 212]]), [2, 8, 6, 2], INK, { z: 16 }); continue; }
-    // the upper lid comes down with k and tilts hard when fierce
-    const top = (x) => 199 + (x - 534) * 0.3;
-    const lid = EYE.map(([x, y, c], i) => (i >= 1 && i <= 3 ? [x, mix(top(x), y + fierce * [0, -2, 6, 8][i], k), c] : [x, y, c]));
-    const q = m(lid), c0 = m([[575, 198]])[0], x = c0[0] + look[0], y = c0[1] + look[1];
-    P.fill(q, { z: 16, col: "#f4ffd0", col2: "#a9c47a", grad: [c0[0], 188, c0[0], 176], hard: 0.7, ink: INK, inkW: 2.4 });
-    const r = 19 - 2.5 * fierce, on = { z: 16, clip: q, wob: 0 };
-    P.fill(ring(x, y, r + 1, r * 1.14, 18), { ...on, col: GLOW, col2: "#1e3a04", grad: [x, y + r * 0.55, x, y - r * 0.85], hard: 0.55, ink: "#12200a", inkW: 3 });
-    P.fill(ring(x, y + r * 0.55, r * 0.72, r * 0.46), { ...on, col: [1.2 + 0.35 * g, 1.6 + 0.4 * g, 0.5], soft: 3 });
-    // the pupil is a flame: round at the foot, pointed at the crown, thinner when fierce
-    const pw = r * (0.36 - 0.16 * fierce), ph = r * (0.72 - 0.08 * fierce);
-    P.fill([[x, y - ph, 1], [x + pw * 0.7, y - ph * 0.3], [x + pw, y + ph * 0.25], [x, y + ph * 0.66], [x - pw, y + ph * 0.25], [x - pw * 0.7, y - ph * 0.3]], { ...on, col: "#071002" });
-    P.fill(ring(x, y + ph * 0.18, pw * 0.36, pw * 0.5, 8), { ...on, col: HOT, a1: Math.min(1, 0.35 * g) });
-    P.fill(ring(x - r * 0.45, y - r * 0.3, r * 0.3, r * 0.25, 10), { ...on, col: [2.2, 2.3, 2.1] });
-    P.fill(ring(x + r * 0.4, y + r * 0.36, r * 0.13, r * 0.13, 8), { ...on, col: [2, 2.2, 1.8] });
-    P.fill(m([[530, 170], [580, 166], [616, 200], ...lid.slice(1, 4).reverse().map(([a, b]) => [a, b + 7])]), { z: 16, clip: q, col: "#0a1a02", a1: 0.45 });
-    // lashes: one heavy wedge with a flick past the outer corner
-    P.line(m([[521, 176], [lid[0][0], lid[0][1]], [lid[1][0], lid[1][1]], [lid[2][0], lid[2][1]], [lid[3][0], lid[3][1]], [lid[4][0], lid[4][1]]]), [0, 9, 10, 8.5, 7, 2.5], INK, { z: 16 });
-    P.line(m([[528, 190], [520, 186], [513, 178]]), [5, 3, 0], INK, { z: 16 });
-    P.line(m([[548, 209], [568, 222], [592, 221]]), [0, 3.4, 0], INK, { z: 16 });
-    glow(P, x, y, 44, 0.1 * g, GLOW, { z: 16, ry: 30 });
+    P.fill(m(HOLE), { z: 14, col: "#101a14" });
+    const [cx, cy] = m([AT])[0], x = cx + look[0] * 0.6, y = cy + look[1] * 0.6;
+    if (k < 0.08) { P.line(m([[540, 196], [556, 210], [574, 214], [592, 210], [606, 196]]), [3, 8, 9, 8, 3], INK, { z: 16 }); continue; }
+    // the lid: it comes down with k, and its inner end drops when fierce
+    const top = (u) => AT[1] + 8 - (R + 14) * k + fierce * 9 * u;
+    const open = m([[AT[0] - R - 8, top(-1), 1], [AT[0], top(0) - 5], [AT[0] + R + 8, top(1), 1], [AT[0] + R + 8, AT[1] + R + 12, 1], [AT[0] - R - 8, AT[1] + R + 12, 1]]);
+    const on = { z: 16, clip: open, wob: 0 }, ball = ring(x, y, R, R * 1.04, 22);
+    P.fill(ball, { ...on, col: "#061004", ink: INK, inkW: 5 });
+    P.fill(ring(x, y + 1, R * 0.74, R * 0.77, 20), { ...on, col: "#a6e824", col2: "#2c5204", grad: [x, y + R * 0.6, x, y - R * 0.6], hard: 0.5 });
+    P.fill(ring(x, y - 1, R * 0.62, R * 0.66, 20), { ...on, col: "#061004" });
+    P.fill(ring(x, y + R * 0.5, R * 0.4, R * 0.2), { ...on, col: [1.1 + 0.3 * g, 1.5 + 0.35 * g, 0.45], soft: 5 });
+    P.fill(ring(x - R * 0.34, y - R * 0.32, R * 0.31, R * 0.29, 12), { ...on, col: [2.3, 2.4, 2.3] });
+    P.fill(ring(x + R * 0.36, y + R * 0.22, R * 0.14, R * 0.14, 8), { ...on, col: [2.1, 2.3, 1.9] });
+    P.fill(ring(x + R * 0.1, y - R * 0.55, R * 0.07, R * 0.07, 6), { ...on, col: [2, 2.2, 1.8] });
+    const lid = m([[AT[0] - R - 2, Math.max(top(-1), AT[1] - 8)], [AT[0] - R * 0.6, Math.max(top(-0.6), AT[1] - R * 0.82)], [AT[0], Math.max(top(0) - 4, AT[1] - R - 3)], [AT[0] + R * 0.6, Math.max(top(0.6), AT[1] - R * 0.82)], [AT[0] + R + 2, Math.max(top(1), AT[1] - 8)]]);
+    P.line(lid, [3, 8, 10, 8, 3], INK, { z: 16 });
+    P.line(m([[AT[0] - R, AT[1] - 9], [AT[0] - R - 9, AT[1] - 13], [AT[0] - R - 14, AT[1] - 22]]), [7, 4, 0], INK, { z: 16 });
+    glow(P, x, y, 44, 0.07 * g, GLOW, { z: 16, ry: 34 });
     // at full power the eye trails light past the mask
     if (g > 1.3) {
-      const tail = m([[532, 186], [498, 178], [462, 160 + sway(e.t ?? 0, 3)], [416, 160 + sway(e.t ?? 0, 4, 2)]]);
+      const tail = m([[532, 190], [498, 180], [462, 162 + sway(e.t ?? 0, 3)], [416, 162 + sway(e.t ?? 0, 4, 2)]]);
       P.line(tail, [8, 6, 3, 0], GLOW, { z: 20, add: 1, soft: 5, a1: 0.5 * (g - 1.1) });
       P.line(tail, [2.6, 2, 1, 0], HOT, { z: 20, a1: Math.min(1, g - 1.1) });
     }
@@ -182,12 +176,12 @@ function pupFace(P, { grin, t = 0, rim = "#c8ff4a" }) {
     P.fill(m(ring(526, 298, 27, 17)), { z: 20, col: "#ff8f86", a1: 0.62, soft: 13, wob: 0 });
     for (const x of [512, 525, 538]) P.line(m([[x + 5, 290], [x - 3, 305]]), [0, 3, 0], "#c9585c", { z: 20 });
     // muzzle pads, their lower lip drawn
-    P.fill(m(ring(611, 291, 37, 29, 18)), { z: 26, col: FUR.pale, shade: FUR.light, shadeW: 15, light: [0.1, -1], tex: 0.12 });
-    P.line(m([[576, 301], [592, 318], [613, 322], [631, 314], [640, 300]]), [0, 4.4, 4.8, 4, 3], INK, { z: 28 });
-    for (const [x, y] of [[596, 284], [608, 295], [590, 298]]) P.fill(m(ring(x, y, 2.6, 2.6, 7)), { z: 30, col: INK, wob: 0.3 });
+    P.fill(m(ring(603, 296, 46, 25, 20)), { z: 26, col: FUR.pale, shade: FUR.light, shadeW: 15, light: [0.1, -1], tex: 0.12 });
+    P.line(m([[560, 302], [580, 318], [610, 322], [631, 314], [640, 301]]), [0, 4.4, 4.8, 4, 3], INK, { z: 28 });
+    for (const [x, y] of [[588, 289], [604, 298], [580, 301]]) P.fill(m(ring(x, y, 2.6, 2.6, 7)), { z: 30, col: INK, wob: 0.3 });
     for (let i = 0; i < 3; i++) {
       const w = 2 * Math.sin(t * 3 + i * 1.4);
-      P.line(m([[584, 290 + i * 8], [534, 284 + i * 17 + w], [462 - 8 * hash(i), 284 + i * 27 + 3 * w]]), [3, 2.4, 0], INK, { z: 34 });
+      P.line(m([[570, 290 + i * 8], [540, 288 + i * 13 + w], [508 - 8 * hash(i), 289 + i * 19 + 3 * w]]), [3, 2.2, 0], INK, { z: 34 });
     }
   }
   P.fill(mirrored([[640, 246], [625, 247], [619, 255], [628, 267], [640, 272]]), { z: 40, col: "#23262d", ink: INK, inkW: 2.6 });
@@ -205,15 +199,13 @@ function faceShade(P, { rim2 }) {
   P.fill([[810, 200], [752, 236], [764, 268], [730, 286], [738, 322], [704, 350], [680, 386], [640, 410], [810, 410]], { ...on, z: 6, a1: 0.5 });
   if (rim2) P.line([[772, 250], [784, 300], [766, 346], [724, 378]], [0, 9, 8, 0], rim2, { z: 4, clip: CHEEKS });
 }
-// the shout: the jaw drops, two fangs show
+// the shout: the jaw drops into one round open mouth
 function jawDrop(P, k) {
-  const y = (v) => 292 + (v - 300) * k, Q = (pts) => pts.map(([a, b, c]) => [a, y(b), c]);
-  const maw = Q([[578, 306, 1], [606, 320], [640, 306], [674, 320], [702, 306, 1], [698, 342], [678, 374], [640, 390], [602, 374], [582, 342]]);
+  const y = (v) => 300 + (v - 300) * k, Q = (pts) => pts.map(([a, b, c]) => [a, y(b), c]);
+  const maw = Q([[594, 316], [614, 308], [640, 306], [666, 308], [686, 316], [690, 340], [670, 368], [640, 378], [610, 368], [590, 340]]);
   const z = 30, on = { z, clip: maw };
-  P.fill(maw, { z, col: "#20060c", col2: "#4a0c18", grad: [640, y(310), 640, y(390)], ink: INK, inkW: 5 });
-  P.fill(Q([[600, 386], [612, 356], [630, 346], [640, 354], [652, 346], [670, 356], [682, 386], [640, 404]]), { ...on, col: "#d8566a", shade: "#7e1c30", shadeW: 14, ink: INK, inkW: 2 });
-  for (const s of [-1, 1]) P.fill(Q([[640 + s * 36, 312, 1], [640 + s * 27, 340, 1], [640 + s * 17, 316, 1]]), { ...on, col: "#f6f8ea", ink: INK, inkW: 2 });
-  P.line(maw.slice(5).concat([maw[0]]), [3, 5, 5, 3], INK, { z });
+  P.fill(maw, { z, col: "#20060c", col2: "#4a0c18", grad: [640, y(310), 640, y(376)], ink: INK, inkW: 5 });
+  P.fill(Q([[604, 378], [614, 352], [630, 342], [640, 350], [650, 342], [666, 352], [676, 378], [640, 396]]), { ...on, col: "#e8677a", shade: "#9a2a40", shadeW: 12, ink: INK, inkW: 2 });
 }
 
 /** The head with hair and mask. Native sheet: centre x 640, crown 105, chin 400; hair out to x 900, up to y -5.
