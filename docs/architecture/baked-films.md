@@ -163,7 +163,7 @@ Manifest, `lib/film/<dock>.js`, listed in `FILMS`; all times are seconds of film
 
 ## 5. Adding a film
 
-Prerequisites: the dock already has a first-arrival cutscene (it is in `APPROVED` in `lib/world/cutscene/timeline.js` and has a card, or the arrival never fires); Chrome at the default Windows path or in `CHROME`; an NVIDIA adapter (`film-plates.mjs` requires one; `film-bake.mjs` takes `--gpu`); `ffmpeg` with `libaom-av1` and `libx264`. `<work>` is any directory outside the repository.
+Prerequisites: the dock already has a first-arrival cutscene (it is in `APPROVED` in `lib/world/cutscene/timeline.js` and has a card, or the arrival never fires); Chrome at the default Windows path or in `CHROME`; an NVIDIA adapter (`film-plates.mjs` requires one; `film-bake.mjs` takes `--gpu`, and `--gpu cpu` paints in software); `ffmpeg` with `libaom-av1` and `libx264`. `<work>` is any directory outside the repository.
 
 1. Serve the site: `npm run build`, then `npx next start -p 3114`.
 2. Capture the plates: `node scripts/film-plates.mjs <dock>`. Keep the default 24 (a 3 s loop); `loadPlates` reads exactly 24.
@@ -179,3 +179,14 @@ Prerequisites: the dock already has a first-arrival cutscene (it is in `APPROVED
 The dock falls back to its live R3F move when the video raises an error, `play()` is rejected, or no frame has loaded 8 s after the player starts. A failed download is retried as a plain URL on the video element first. The player logs `[film <dock>]`, sets `ui.engineFail[dock]`, clears its hold on the arrival and unmounts; `engineActive` then answers false and `components/world/cutscene/Cutscene.jsx` mounts the move; a dock with no move ends the arrival. It does not fall back to the live engine. The arrival clock is not restarted, so the move begins at the time already elapsed.
 
 An error after playback has started ends the film the way Skip does: the clock leaves the video, jumps to `home` and runs on by itself, so the film fades out and the hold ends even if the picture has stalled.
+
+## 7. Painting on another machine
+
+`scripts/film-server.mjs` paints and encodes on a machine with many cores and no display adapter; `scripts/film-remote.mjs` sends it the film's source and writes the pictures back, so nothing is rendered where it is called.
+
+- The server needs a base directory with `film/` (including the plates), `scripts/`, `package.json` and `node_modules` with `playwright` and `sharp`, a Chrome in `CHROME`, and `ffmpeg`. Start it with `node scripts/film-server.mjs <base> 3130`. It listens on 127.0.0.1 only; reach it through `ssh -N -L 3130:127.0.0.1:3130 <host>`.
+- Each request gets its own workspace, overlaid with the files sent: `film/`, `film/cast/`, `lib/film/` and the one scene. Stills are split three to a painter; a film is split into runs of 12 frames. One pool of painters, 16 threads each, serves every request and leaves a tenth of the cores free.
+- Painting is Mesa's software rasteriser through ANGLE. Three stills took 5.1 s with it and 18.0 s with SwiftShader (1280 x 720, 2x oversampling, 180-thread AMD EPYC 9B14).
+- A still of the triton film differs from the RTX 4060's by 0.5 to 0.7 of 255 per channel on average. The whole film, 420 frames at 1920 x 1080 with 2x oversampling, was painted, encoded twice and returned in 669 s while other stills were being painted.
+
+`node scripts/film-remote.mjs <dock> --still 1,6.5,12 --out <dir> --sheet <file.jpg>` previews; `node scripts/film-remote.mjs <dock> --film public/film` replaces steps 5 and 6 of section 5.

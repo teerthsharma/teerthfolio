@@ -10,4 +10,4 @@ Belongs here: the painter and its shaders, the drawn characters (`cast/`), the s
 - `cast/`: one file per character, drawn on a 1280 x 720 sheet. `seal-head.js` is the head they share.
 - `scenes/`: one file per dock: shots, timing, camera.
 
-Preview a frame: `node scripts/film-bake.mjs <dock> --still 6.5 --out <dir>`.
+Preview a frame: `node scripts/film-bake.mjs <dock> --still 6.5 --out <dir>`. On another machine, without a browser here: `scripts/film-remote.mjs`, same options ([how](../docs/architecture/baked-films.md#7-painting-on-another-machine)).

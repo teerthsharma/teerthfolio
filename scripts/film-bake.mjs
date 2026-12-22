@@ -1,6 +1,6 @@
 /* global window, document */
 // Bakes a cutscene film: film/scenes/<dock>.js, frame by frame, in real Chrome.
-//   node scripts/film-bake.mjs <dock> --still 6.5[,7,8] --out <dir> [--w 1280 --h 720 --ss 2] [--gpu nvidia|intel]
+//   node scripts/film-bake.mjs <dock> --still 6.5[,7,8] --out <dir> [--w 1280 --h 720 --ss 2] [--gpu nvidia|intel|cpu]
 //        [--sheet <file.jpg> --cols 3]                    and those stills on one contact sheet, in the order given
 //   node scripts/film-bake.mjs --serve                      keeps one Chrome open; every bake started meanwhile paints in it, without the start-up or the lock
 //   node scripts/film-bake.mjs <dock> --frames <dir>        every frame as PNG, for the encoder
@@ -16,7 +16,9 @@ import { adapterFlags, BASE_FLAGS } from "./gpu-adapter.mjs";
 
 const args = process.argv.slice(2), dock = args[0], opt = (k, d) => { const i = args.indexOf(`--${k}`); return i < 0 ? d : args[i + 1]; };
 const exe = process.env.CHROME ?? "C:/Program Files/Google/Chrome/Application/chrome.exe", SHARED = join(tmpdir(), "film-browser.txt");
-const launchArgs = async () => ({ executablePath: exe, headless: true, args: [...BASE_FLAGS, ...(await adapterFlags(chromium, exe, opt("gpu", "nvidia")))] });
+// cpu paints in software, for a machine with many cores and no display adapter; CHROME_ARGS replaces its flags
+const CPU = opt("gpu") === "cpu", CPU_ARGS = process.env.CHROME_ARGS?.split(" ") ?? ["--use-angle=swiftshader", "--enable-unsafe-swiftshader"];
+const launchArgs = async () => ({ executablePath: exe, headless: true, args: CPU ? CPU_ARGS : [...BASE_FLAGS, ...(await adapterFlags(chromium, exe, opt("gpu", "nvidia")))] });
 if (dock === "--serve") {
   const s = await chromium.launchServer(await launchArgs());
   writeFileSync(SHARED, s.wsEndpoint());
@@ -34,7 +36,7 @@ const server = createServer((req, res) => {
 }).listen(0, "127.0.0.1");
 await new Promise((r) => server.once("listening", r));
 
-await (shared ? (_, fn) => fn() : withGpuLock)(`film-bake ${dock}`, async () => {
+await (shared || CPU ? (_, fn) => fn() : withGpuLock)(`film-bake ${dock}`, async () => {
 const W = +opt("w", 1920), H = +opt("h", 1080);
 const browser = shared ?? await chromium.launch(await launchArgs());
 const page = await browser.newPage({ viewport: { width: W, height: H } });
