@@ -2,17 +2,19 @@
 import { mix } from "../painter.js";
 
 const INK = "#0a080d";
-const SKIN = { base: "#dedadb", shade: "#96919f" };
+const SKIN = { base: "#efe9e5", shade: "#b4acb4" };
 
 // pivot at (x, y); dir: where the middle of the fan points (-PI/2 is up); open 0 (shut) .. 1
-export function fan(P, { x = 640, y = 360, r = 200, dir = -Math.PI / 2, open = 1, glow = 0, edge = "#f2f0ee" } = {}) {
+export function fan(P, { x = 640, y = 360, r = 200, dir = -Math.PI / 2, open = 1, glow = 0, edge = "#f2f0ee", thick = 1 } = {}) {
   const k = r / 200, at = (a, d) => [x + Math.cos(a) * d, y + Math.sin(a) * d];
   const corner = (a, d) => [...at(a, d), 1];
   if (open < 0.08) {
-    const n = dir + Math.PI / 2, w = (d, s) => [at(dir, d)[0] + Math.cos(n) * s, at(dir, d)[1] + Math.sin(n) * s, 1];
+    const n = dir + Math.PI / 2, w = (d, s) => [at(dir, d)[0] + Math.cos(n) * s * thick, at(dir, d)[1] + Math.sin(n) * s * thick, 1];
     const q = [w(-0.12 * r, -5 * k), w(r, -11 * k), w(r, 11 * k), w(-0.12 * r, 5 * k)];
     P.fill(q, { col: INK, ink: INK, inkW: 4 * k, wob: 0.3 });
     for (const s of [-6, 0, 5]) P.line([w(0, s * 0.4 * k), w(0.98 * r, s * k)], [0, (s ? 1.6 : 2.6) * k, 1.6 * k], edge, { a1: s ? 0.6 : 0.95, wob: 0.2 });
+    // held large, the far end of the folded paper catches the light
+    if (thick > 2) P.line([w(r * 0.99, -11 * k), w(r * 1.04, 0), w(r * 0.99, 11 * k)], [5 * k, 5 * k], edge, { wob: 0.2 });
     P.fill(Array.from({ length: 8 }, (_, i) => at((i / 8) * 6.283, 5 * k)), { col: edge, ink: INK, inkW: 2 * k });
     return;
   }
@@ -46,34 +48,28 @@ export function fan(P, { x = 640, y = 360, r = 200, dir = -Math.PI / 2, open = 1
   P.fill(Array.from({ length: 10 }, (_, i) => at((i / 10) * 6.283, 8 * k)), { col: edge, ink: INK, inkW: 2.4 * k });
 }
 
-// local shapes: the pivot the fingers close on is (0, 0), the wrist runs down +y
-const BACK = [[-28, 6], [-12, -12], [14, -10], [30, 6], [36, 34], [24, 62], [20, 112, 1], [-30, 112, 1], [-30, 66], [-38, 36]];
-const FINGER = [[-8, -10], [10, -20], [34, -15], [44, -3], [34, 5], [16, 0], [-6, 4]];
-const THUMB = [[-36, 46], [-36, 16], [-22, -8], [-4, -22], [8, -21], [7, -8], [-9, 3], [-15, 20], [-13, 48]];
+// A flipper mitt, round and in one piece. The pivot it closes on is (0, 0), the wrist runs down +y
+const MITT = [[-30, -6], [-12, -22], [12, -26], [32, -18], [44, -2], [43, 20], [32, 38], [23, 58], [21, 112, 1], [-29, 112, 1], [-31, 60], [-40, 36], [-40, 10]];
+const THUMB = [[-36, 36], [-37, 16], [-25, 1], [-6, -10], [10, -10], [17, 0], [8, 9], [-8, 11], [-15, 22], [-19, 38]];
 
-// k: size (1 suits a bust); a: roll in radians; flip: mirror for the other hand
-export function fanHand(P, { x = 640, y = 360, k = 1, a = 0, flip = false } = {}) {
+// k: size (1 suits a bust); a: roll in radians; flip: mirror for the other hand; bend: the wrist leaves sideways; skin: fur tones
+export function fanHand(P, { x = 640, y = 360, k = 1, a = 0, flip = false, bend = 0, skin = SKIN } = {}) {
   const c = Math.cos(a), s = Math.sin(a), m = flip ? -1 : 1;
-  const q = (pts, dx = 0, dy = 0) => pts.map(([u, v, h]) => { const U = (u + dx) * m * k, V = (v + dy) * k; return [x + U * c - V * s, y + U * s + V * c, h]; });
-  const o = { col: SKIN.base, shade: SKIN.shade, shadeW: 12 * k, ink: INK, inkW: 3.4 * Math.sqrt(k), inkV: 0.7, tex: 0.15, wob: 0.4 };
-  P.fill(q(BACK), o);
-  P.line(q([[8, 18], [20, 40], [16, 62]]), [0, 1.8 * k, 0], INK, { a1: 0.6 });
-  [[0, 0, 1], [3, 16, 1], [2, 31, 0.96], [-2, 45, 0.86]].forEach(([dx, dy, w]) => P.fill(q(FINGER.map(([u, v]) => [u * w, v * w]), dx, dy), o));
-  P.fill(q(THUMB), o);
-  P.fill(q([[-7, -19], [3, -19], [3, -11], [-8, -7]]), { col: "#f4f1f2", ink: INK, inkW: 1.4 * Math.sqrt(k), wob: 0.2 });
-  P.line(q([[-30, 30], [-22, 12], [-14, 6]]), [0, 1.8 * k, 0], INK, { a1: 0.7 });
+  const q = (pts) => pts.map(([u, v, h]) => { const U = (u + bend * Math.max(0, v - 40)) * m * k, V = v * k; return [x + U * c - V * s, y + U * s + V * c, h]; });
+  const o = { col: skin.base, shade: skin.shade, shadeW: 14 * k, ink: INK, inkW: 3.8 * Math.sqrt(k), inkV: 0.6, tex: 0.12, wob: 0.3 };
+  P.fill(q(MITT), o);
+  // the curled toes of the flipper, wrapped round what it holds
+  for (const [dy, x0] of [[0, 18], [15, 16], [29, 13]]) P.line(q([[x0, -8 + dy], [x0 + 14, -7 + dy], [42 - dy * 0.3, 3 + dy]]), [0, 2.4 * k, 1.4 * k], INK, { a1: 0.9 });
+  P.fill(q(THUMB), { ...o, shadeW: 8 * k });
 }
 
-// two fingers held straight, the rest folded: the gesture that creases the air. The fingers run along -y, the wrist along +y
-const PALM = [[-20, 10], [-18, -16], [4, -22], [22, -12], [26, 14], [18, 40], [14, 64, 1], [-20, 64, 1], [-20, 36]];
-const UP = [[-18, -10], [-18, -46], [-14, -74], [-8, -78], [-4, -72], [-4, -44], [-2, -14]];
-export function swordFingers(P, { x = 640, y = 360, k = 1, a = 0, flip = false } = {}) {
-  const c = Math.cos(a), s = Math.sin(a), m = flip ? -1 : 1;
-  const q = (pts, dx = 0, dy = 0) => pts.map(([u, v, h]) => { const U = (u + dx) * m * k, V = (v + dy) * k; return [x + U * c - V * s, y + U * s + V * c, h]; });
+// a hand at rest, palm down: the fingers as one mass and the thumb apart. The fingers run along +y from the wrist
+const MASS = [[-15, -4], [15, -4], [21, 18], [19, 40], [12, 58], [3, 66], [-3, 58], [-10, 64], [-18, 56], [-21, 36], [-20, 14]];
+const APART = [[12, 2], [27, 14], [35, 34], [33, 45], [26, 43], [19, 29], [11, 22]];
+export function relaxedHand(P, { x = 640, y = 360, k = 1, a = 0 } = {}) {
+  const c = Math.cos(a), s = Math.sin(a), q = (pts) => pts.map(([u, v]) => [x + (u * c - v * s) * k, y + (u * s + v * c) * k]);
   const o = { col: SKIN.base, shade: SKIN.shade, shadeW: 9 * k, ink: INK, inkW: 3.2 * Math.sqrt(k), inkV: 0.7, wob: 0.4 };
-  P.fill(q(UP, 1, 0), o);
-  P.fill(q(UP, 15, 2), o);
-  P.fill(q(PALM), o);
-  for (const dy of [0, 13]) P.fill(q([[4, -14], [20, -16], [27, -7], [18, -1], [3, -2]], 0, dy), o);
-  P.fill(q([[-24, 30], [-24, 6], [-12, -8], [6, -4], [8, 6], [-6, 8], [-10, 22], [-10, 36]]), o);
+  P.fill(q(APART), o);
+  P.fill(q(MASS), o);
+  for (const f of [[[-9, 34], [-10, 52]], [[1, 32], [2, 52]], [[10, 30], [11, 46]]]) P.line(q(f), [0, 2.2 * k], INK);
 }

@@ -1,13 +1,13 @@
 // What every part of HALCYON is built from: the palette, ribbons with a width along a spine, and a pen that keeps the ink readable
 // when a figure is drawn small or prints it as one flat colour for an after-image.
-import { curve, mix } from "../painter.js";
+import { curve, mix, mixc } from "../painter.js";
 
 export const INK = "#2b0f31";
 export const HAIR = { lit: "#f9f3f7", mid: "#d3c1e0", dark: "#a78fc0", deep: "#77609a", pink: "#ffc2df", ink: "#452050" };
 export const GI = { base: "#722b63", lit: "#a2478a", dark: "#4a1a49", deep: "#2b0b2e", edge: "#d46cad" };
 export const ROPE = { base: "#f6f0ee", shade: "#bfaec6" };
 export const WRAP = { base: "#efe6e3", shade: "#b6a2b8", line: "#83688a" };
-export const FUR = { base: "#8b8494", lit: "#b4adbb", shade: "#5b5269", pale: "#ddd2da" };
+export const FUR = { base: "#f4ebe6", lit: "#fffaf6", shade: "#ab9bbb", pale: "#fffaf7" };
 
 // a ribbon along a spine, its width spread evenly along it (0 is a sharp tip)
 // round: close the far end with a half circle (a fingertip)
@@ -39,9 +39,10 @@ export function along(spine, u, s = 0) {
 export const oval = (x, y, rx, ry = rx, n = 10, a = 0) => Array.from({ length: n }, (_, i) => { const t = (i / n) * 6.2832, u = rx * Math.cos(t), v = ry * Math.sin(t); return [x + u * Math.cos(a) - v * Math.sin(a), y + u * Math.sin(a) + v * Math.cos(a)]; });
 
 // k: the drawing's scale. Ink shrinks as its square root, so a small figure keeps its outline; flat: print everything in one colour
-export function pen(P, { k = 1, flat, alpha = 1, ring = 0 } = {}) {
+export function pen(P, { k = 1, flat, tint, alpha = 1, ring = 0 } = {}) {
   const s = k < 1 ? Math.sqrt(k) : k;
-  const sized = (o) => ({ ...o, step: k < 0.5 ? Math.max(o.step ?? 4, 3 / k) : o.step, inkW: o.inkW && o.inkW * s, rimW: (o.rimW ?? 4) * k, shadeW: (o.shadeW ?? 10) * k, soft: o.soft && o.soft * k, jag: o.jag && o.jag * k, clipSoft: o.clipSoft && o.clipSoft * k });
+  const wash = (c) => (c && tint ? mixc(c, tint, 0.62) : c);
+  const sized = (o) => ({ ...o, ...(tint && { col: wash(o.col), col2: wash(o.col2), ink: wash(o.ink ?? INK), shade: wash(o.shade), rim: wash(o.rim) }), step: k < 0.5 ? Math.max(o.step ?? 4, 3 / k) : o.step, inkW: o.inkW && o.inkW * s, rimW: (o.rimW ?? 4) * k, shadeW: (o.shadeW ?? 10) * k, soft: o.soft && o.soft * k, jag: o.jag && o.jag * k, clipSoft: o.clipSoft && o.clipSoft * k });
   return {
     with: (fn, draw) => P.with(fn, draw),
     fill(pts, o = {}) {
@@ -54,7 +55,7 @@ export function pen(P, { k = 1, flat, alpha = 1, ring = 0 } = {}) {
       const W = Array.isArray(w) ? w : [0, w, 0];
       // hair-fine detail cannot be seen on a small figure and is most of its cost
       if (k < 0.5 && Math.max(...W) * k < 0.9) return;
-      P.line(pts, W.map((v) => (v * s) / k), col, { ...o, a1: (o.a1 ?? 1) * alpha, soft: o.soft && o.soft * k, step: k < 0.5 ? Math.max(o.step ?? 4, 3 / k) : o.step });
+      P.line(pts, W.map((v) => (v * s) / k), wash(col), { ...o, a1: (o.a1 ?? 1) * alpha, soft: o.soft && o.soft * k, step: k < 0.5 ? Math.max(o.step ?? 4, 3 / k) : o.step });
     },
   };
 }

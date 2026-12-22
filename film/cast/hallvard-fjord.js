@@ -1,6 +1,6 @@
 // The places of Hallvard's film: the fjord at dawn, the water under it and the war paper (shaders), then the longship,
 // the skerry and the beacons (painted).
-import { hash, outBack, ramp, twos } from "../fx.js";
+import { clamp, hash, outBack, ramp, twos } from "../fx.js";
 import { mix } from "../painter.js";
 
 const INK = "#1a1128";
@@ -22,13 +22,14 @@ vec3 land(vec2 p, float h, float sx, float night) {
   vec3 c = mix(mix(vec3(.31, .31, .53), vec3(.055, .05, .19), night), mix(vec3(.94, .66, .50), vec3(.30, .19, .42), night), smoothstep(.08, .68, y));
   c = mix(c, mix(vec3(1., .88, .52), vec3(.96, .55, .28), night), smoothstep(.62, 1., y));
   vec2 sun = p - vec2(sx, h - 62.); float d = length(sun);
-  c += vec3(.55, .36, .07) * exp(-d / 170.) * (1. - .75 * night) + vec3(.5, .46, .3) * smoothstep(50., 46., d) * (1. - night);
+  c += vec3(.55, .36, .07) * exp(-d / 170.) * (1. - .75 * night) ;
   c += vec3(.24, .16, .02) * smoothstep(.46, .82, noise(vec2(atan(sun.y, sun.x) * 15., uT * .3))) * exp(-d / 430.) * (1. - night);
   vec2 q = p * vec2(.42, 1.9) + vec2(uT * 7., 0.);
   float w = wash(q, 3.), cl = smoothstep(.5, .57, w) * smoothstep(1.02, .45, y);
   c = mix(c, mix(vec3(.56, .41, .62), vec3(.14, .11, .30), night), cl * .8);
   c += mix(vec3(.55, .32, .04), vec3(.25, .09, .05), night) * clamp(cl - smoothstep(.5, .57, wash(q + vec2(0., 22.), 3.)) * smoothstep(1.02, .45, y), 0., 1.);
   c -= .09 * smoothstep(.016, 0., abs(w - .505)) * smoothstep(1., .3, y);
+  c = mix(c, mix(vec3(1., .96, .74), vec3(1., .74, .38), night), smoothstep(50., 46., d));
   for (int i = 0; i < 4 + Z(); i++) {
     float f = float(i), ht = height(p.x, f, sx), top = h - ht, dep = p.y - top;
     if (dep < -3. || p.y > h) continue;
@@ -46,7 +47,8 @@ vec3 land(vec2 p, float h, float sx, float night) {
       float tree = (9. + 24. * hash(vec2(cell, f))) * smoothstep(20., 80., ht) * (.35 + .65 * noise(vec2(p.x * .012, f)));
       m = mix(m, base * .48, step(h - tree * (1. - fr * .9), p.y));
     }
-    float line = smoothstep(2.6, .4, abs(dep - 1.2)) * (.35 + .9 * noise(vec2(p.x * .05, f)));
+    float press = noise(vec2(p.x * .017, f * 9. + 2.)), wd = .5 + 6. * press * press;
+    float line = smoothstep(wd + .8, wd * .4, abs(dep - wd * .6)) * (.55 + .7 * noise(vec2(p.x * .05, f)));
     m = mix(m, vec3(.10, .06, .17), clamp(line, 0., 1.) * (.45 + .18 * f));
     c = mix(c, m, smoothstep(-1.2, .4, dep));
   }
@@ -73,6 +75,13 @@ void main() {
     c = mix(c, vec3(.11, .07, .16), smoothstep(3.5, 0., d) * .7);
   }
   c *= .93 + .12 * fb(p * .45, 5) + .07 * (wash(p, 11.) - .5);
+  // watercolour: pigment pools with a dried dark edge, blooms lift it, the paper's tooth shows through
+  float pool = wash(p * vec2(.9, 1.4), 17.), lift = wash(p * vec2(.8, 1.1), 29.);
+  // the lights of the picture stay clean paper
+  float wet = 1. - smoothstep(.72, .93, dot(c, vec3(.3, .59, .11)));
+  c *= 1. - wet * (.09 * smoothstep(.05, .0, abs(pool - .47)) + .05 * smoothstep(.04, .0, abs(pool - .57)) + .09 * smoothstep(.45, .66, pool));
+  c = mix(c, vec3(.97, .88, .78) * (1. - .5 * night), smoothstep(.54, .76, lift) * .13 * wet);
+  c *= 1. + wet * (.2 * fb(p * vec2(.09, .14), 4) * (.7 + .6 * noise(p * .9)) - .1);
   float a = 1.;
   if (uB.z >= 0.) { // wet watercolour bleeding outward from the pup: a dark dried edge inside a pale bloom
     float r = length((p - vec2(633, 590)) * vec2(1, 1.15)) + 190. * (fb(p * .011, 9) - .5) + 36. * (fb(p * .06, 5) - .5);
@@ -135,7 +144,12 @@ const ring = (x, y, rx, ry, n = 12) => Array.from({ length: n }, (_, i) => [x + 
 
 // a longship, waterline at (x, y), 560 px long at k = 1, dragon head to the right. col: a flat ink silhouette
 export function longship(P, x, y, k, o = {}) {
-  const { t = 0, col, sail = true, rim = "#ffd27a", dir = 1 } = o, c = (v) => col ?? v;
+  const { t = 0, col, sail = true, rim = "#ffd27a", dir = 1, afloat } = o, c = (v) => col ?? v, wl = y + 16 * k;
+  if (afloat) { // its own image, thin and broken, under the keel
+    const f = P.fill, l = P.line;
+    P.fill = (q, p) => f.call(P, q, { ...p, a1: 0.42 * (p.a1 ?? 1), inkW: 0 }); P.line = (q, w, v, p = {}) => l.call(P, q, w, v, { ...p, a1: 0.3 });
+    try { P.with((px, py) => [px + 7 * k * Math.sin(py * 0.9 / k * 0.2 + t * 3), 2 * wl - py], () => longship(P, x, y, k, { ...o, afloat: false })); } finally { P.fill = f; P.line = l; }
+  }
   P.with((px, py) => [x + dir * px * k, y + py * k, k], () => {
     const S = { ink: INK, inkW: 3 * Math.min(1, k + 0.35), wob: 1, rim: col ? undefined : rim, rimW: 6 * k, rimDir: [dir * 0.6, -0.8], tex: col ? 0 : 0.4 };
     // mast, yard, the bellied sail
@@ -165,6 +179,10 @@ export function longship(P, x, y, k, o = {}) {
       P.fill(ring(sx, sy, 7, 7, 8), { col: c("#e9c06a"), ink: INK, inkW: 1.6 * k });
     }
   });
+  if (afloat) {
+    for (const [dy, half, w, col2, a1] of [[0, 330, 26, "#171030", 0.95], [-6, 390, 7, "#ffd9a0", 0.85], [22, 250, 7, "#ffd9a0", 0.55]]) P.line([[x - half * k, wl + dy * k], [x, wl + (dy + 4) * k], [x + half * k, wl + dy * k]], [0, Math.max(1.6, w * k), 0], col2, { a1, wob: 1 });
+    P.line([[x - dir * 260 * k, wl], [x - dir * 520 * k, wl + 8 * k], [x - dir * 780 * k, wl + 14 * k]], [Math.max(1.4, 9 * k), Math.max(1, 5 * k), 0], "#ffd9a0", { a1: 0.6 });
+  }
 }
 
 // the rock he stands on: top at y, wet and lit along the dawn side
@@ -180,13 +198,34 @@ export function skerry(P, x, y, w, h, o = {}) {
   }
 }
 
+// a standing rock: a lit top plane at y, three faces down to the water at y + h
+export function standing(P, x, y, w, h, o = {}) {
+  const p = (u, v, c) => [x + u * w, y + v, c ?? 1], I = { ink: INK, inkW: 3.2, tex: 0.6, wob: 2.4 };
+  const lip = [p(-0.52, 2), p(-0.22, 20), p(0.3, 17), p(0.55, 3)];
+  P.fill([lip[0], lip[1], p(-0.25, h), p(-0.64, h), p(-0.6, h * 0.55)], { ...I, col: "#35234a", col2: "#160d28", grad: [x, y, x, y + h], hard: 0.5 });
+  P.fill([lip[1], lip[2], p(0.34, h * 0.6), p(0.38, h), p(-0.25, h)], { ...I, col: "#4a3058", col2: "#241636", grad: [x, y + 16, x, y + h], hard: 0.55 });
+  P.fill([lip[2], lip[3], p(0.58, h * 0.45), p(0.68, h), p(0.38, h), p(0.34, h * 0.6)], { ...I, col: "#b9736a", col2: "#5c344c", grad: [x + w * 0.3, y, x + w * 0.66, y + h], hard: 0.45, rim: "#ffd27a", rimW: 8, rimDir: [1, -0.3] });
+  P.fill([p(-0.52, 2), p(-0.34, -13), p(-0.02, -17), p(0.3, -14), p(0.55, 3), p(0.3, 17), p(-0.22, 20)], { ...I, col: "#8c6282", col2: "#54385e", grad: [x + w * 0.5, y - 14, x - w * 0.4, y + 16], hard: 0.55, rim: "#ffdc96", rimW: 8, rimDir: [0.2, -1] });
+  if (o.bare) return;
+  for (const [a, b, c] of [[[-0.42, 16], [-0.38, h * 0.5], [-0.45, h * 0.86]], [[-0.04, 24], [0.02, h * 0.45], [-0.02, h * 0.62]], [[0.16, 20], [0.12, h * 0.56], [0.2, h * 0.9]], [[0.46, 14], [0.48, h * 0.5], [0.45, h * 0.72]], [[-0.2, -6], [-0.05, 3], [0.12, 0]]]) P.line([p(...a), p(...b), p(...c)], [0, 4.5, 0], INK);
+  P.line([p(-0.72, h), p(-0.2, h + 5), p(0.3, h + 2), p(0.76, h)], [0, 9, 9, 0], "#120b24");
+  P.line([p(-0.66, h - 4), p(-0.25, h - 1), p(0.1, h - 5)], [0, 4, 0], "#e8d4e8", { a1: 0.85 });
+  P.line([p(0.28, h - 4), p(0.5, h - 2), p(0.74, h - 3)], [0, 4.5, 0], "#ffe6b0");
+}
+
 // one beacon on its own headland; s = 1 is a near one. age < 0: not yet lit
-export function beacon(P, x, y, s, age, t, i) {
-  const lit = age >= 0, f = Math.floor(t * 12) + i * 7, up = lit ? outBack(ramp(0, 0.22, age)) : 0;
+export function beacon(P, x, y, s, age, t, i, surge = 0) {
+  // far fires keep a size that reads; all of them answer together with surge
+  const lit = age >= 0, f = Math.floor(t * 12) + i * 7, fs = Math.max(s, 0.46), up = lit ? outBack(ramp(0, 0.22, age)) * (1 + surge * (0.55 + 0.9 * s)) : 0;
   const rock = [[-78, 16], [-52, -4], [-30, -8], [-18, -22], [20, -24], [34, -8], [58, -2], [82, 16, 1], [-78, 16, 1]].map(([u, v, c]) => [x + u * s, y + v * s, c]);
   if (lit) { // the light on the water, broken by the last movement of it
     for (let k = 0; k < 9; k++) { const Y = y + (22 + k * 12) * s, w = (34 - k * 2.6) * s * Math.min(1, age * 4), j = 6 * s * (hash(f + k) - 0.5); P.line([[x - w + j, Y], [x + j, Y], [x + w + j, Y]], [0, Math.max(1.4, (5.4 - k * 0.4) * s), 0], k < 3 ? "#ffd98a" : "#ff9a3c", { a1: 0.9 - k * 0.07, wob: 0 }); }
-    P.fill(ring(x, y - 46 * s, 96 * s, 74 * s), { col: [1, 0.46, 0.1], add: 1, a1: 0.36 * up + 0.5 * Math.exp(-age * 7), soft: 70 * s + 6, wob: 0 });
+    const hot = Math.exp(-age * 7) + surge;
+    P.fill(ring(x, y - 46 * s, 96 * fs, 74 * fs), { col: [1, 0.46, 0.1], add: 1, a1: clamp(0.36 + 0.4 * hot), soft: 70 * fs + 6, wob: 0 });
+    // a column of light over it and its long streak in the water
+    const tall = (60 + 90 * s) * ramp(0, 0.3, age) * (1 + 0.7 * surge);
+    P.line([[x, y - 40 * s], [x, y - 40 * s - tall * 0.5], [x, y - 40 * s - tall]], [24 * fs, 12 * fs, 0], [1.5, 0.85, 0.3], { add: 0.8, a1: clamp(0.18 + 0.55 * hot), soft: 9 * fs, wob: 0 });
+    P.line([[x, y + 20 * s], [x + 3 * (hash(f) - 0.5), y + (60 + 140 * s) * (1 + 0.4 * surge)]], [13 * fs, 0], [1.3, 0.7, 0.22], { add: 0.6, a1: clamp(0.45 + 0.4 * hot), soft: 5 * fs, wob: 3 });
   }
   P.fill(rock, { col: "#171028", ink: "#0c0718", inkW: 2.4 * s + 0.6, rim: lit ? "#ffae4a" : "#6a4c7c", rimW: 6 * s + 1, rimDir: [0, -1], wob: s * 1.5 });
   // the pyre: crossed logs on a stone footing
@@ -195,20 +234,114 @@ export function beacon(P, x, y, s, age, t, i) {
   if (!lit) return;
   for (const [w, h, col, a] of [[30, 92, [1.25, 0.34, 0.06], 1], [20, 66, [1.7, 0.85, 0.16], 1], [10, 38, [2.2, 1.9, 1], 1]]) {
     const sway = (hash(f + w) - 0.5) * 16, H = h * up * (0.85 + 0.3 * hash(f + h));
-    P.fill([[-w, -30], [-w * 1.06, -30 - H * 0.28], [-w * 0.4 + sway * 0.3, -30 - H * 0.56], [-w * 0.72 + sway * 0.4, -30 - H * 0.8, 1], [-w * 0.14 + sway * 0.6, -30 - H * 0.62], [sway, -30 - H, 1], [w * 0.34 + sway * 0.5, -30 - H * 0.6], [w * 0.82 + sway * 0.4, -30 - H * 0.74, 1], [w * 0.9, -30 - H * 0.3], [w, -30], [0, -20]].map(([u, v, c]) => [x + u * s, y + v * s, c]), { col, a1: a, wob: 2 * s });
+    P.fill([[-w, -30], [-w * 1.06, -30 - H * 0.28], [-w * 0.4 + sway * 0.3, -30 - H * 0.56], [-w * 0.72 + sway * 0.4, -30 - H * 0.8, 1], [-w * 0.14 + sway * 0.6, -30 - H * 0.62], [sway, -30 - H, 1], [w * 0.34 + sway * 0.5, -30 - H * 0.6], [w * 0.82 + sway * 0.4, -30 - H * 0.74, 1], [w * 0.9, -30 - H * 0.3], [w, -30], [0, -20]].map(([u, v, c]) => [x + u * fs, y - 30 * s + (v + 30) * fs, c]), { col, a1: a, wob: 2 * fs });
   }
   // sparks and a leaning column of smoke
   for (let k = 0; k < 6; k++) { const u = (age * 0.9 + hash(i * 9 + k)) % 1; P.fill(ring(x + (-30 * u + 26 * (hash(k + i) - 0.5)) * s, y - (60 + 130 * u) * s, (3.4 - 2.4 * u) * s + 0.5, (3.4 - 2.4 * u) * s + 0.5, 6), { col: [2.2, 1.1, 0.3], add: 0.5, wob: 0 }); }
-  const g = ramp(0.1, 1.2, age);
-  if (g > 0) P.line([[x, y - 100 * s], [x - 16 * s * g, y - (100 + 60 * g) * s], [x - 54 * s * g, y - (100 + 120 * g) * s], [x - 120 * s * g, y - (100 + 150 * g) * s]], [8 * s, 24 * s, 34 * s, 10 * s], "#2a1a40", { a1: 0.55, soft: 9 * s + 1 });
+  // the answering roar: embers thrown up by the size of the fire, smoke leaning over
+  const g = ramp(0.1, 1.2, age), thrown = Math.round((6 + 16 * s) * Math.min(1, surge * 1.6 + Math.exp(-age * 4)));
+  for (let k = 0; k < thrown; k++) {
+    const u = (age * (1.1 + hash(k + i)) + hash(i * 5 + k * 3)) % 1, X = x + (hash(k * 7 + i) - 0.5) * (50 + 190 * u) * fs - 30 * u * s, Y = y - (50 + (150 + 260 * hash(k + 2)) * u * (0.5 + surge)) * fs;
+    P.line([[X, Y], [X + 2 * fs, Y + (9 + 12 * hash(k)) * fs]], [(5.4 - 3.6 * u) * fs + 0.6, 0], k % 3 ? [2.2, 1.0, 0.25] : [2.4, 1.9, 0.8], { add: 0.4, wob: 0 });
+  }
+  if (g > 0) for (const [dx, a1, w] of [[0, 0.5, 1], [34, 0.32, 0.7]]) P.line([[x + dx * s, y - 100 * s], [x + (dx - 16 * g) * s, y - (110 + 70 * g) * s], [x + (dx - 60 * g) * s, y - (120 + 140 * g) * s], [x + (dx - 140 * g) * s, y - (130 + 175 * g) * s]], [8 * s * w, (26 + 20 * surge) * s * w, (40 + 26 * surge) * s * w, 10 * s * w], "#2a1a40", { a1, soft: 9 * s + 1 });
 }
 
-// white water thrown up: a fan of pointed tongues from (x, y)
-export function spray(P, x, y, w, h, t, seed, a1 = 1) {
+// white water thrown up: unequal curling tongues leaning away from the middle, on a low dark swell
+export function spray(P, x, y, w, h, t, seed, a1 = 1, rate = 12) {
   if (h < 2 || a1 <= 0.01) return;
-  const f = Math.floor(twos(t) * 12) + seed * 3, q = [[x - w / 2, y, 1]];
-  for (let i = 0; i < 5; i++) { const u = (i + 0.5) / 5, X = x + (u - 0.5) * w, H = h * Math.sin(u * 3.14) * (0.6 + 0.8 * hash(f + i * 5)); q.push([X - w * 0.07, y - H * 0.45], [X + (u - 0.5) * w * 0.3, y - H, 1], [X + w * 0.05, y - H * 0.35]); }
-  q.push([x + w / 2, y, 1], [x, y + h * 0.12]);
-  P.fill(q, { col: "#fff1cf", col2: "#c9a0b4", grad: [x, y - h * 0.7, x, y], hard: 0.6, jag: 14, a1, ink: "#4a2c50", inkA: a1, inkW: 2 });
-  for (let i = 0; i < 6; i++) { const X = x + (hash(f + i + 40) - 0.5) * w * 1.5, Y = y - h * (0.6 + 0.8 * hash(f + i + 60)), r = 1.6 + 3.4 * hash(i + seed); P.fill(ring(X, Y, r, r * mix(1, 1.6, hash(i)), 6), { col: "#fff1cf", a1, wob: 0 }); }
+  const f = Math.floor(twos(t, rate) * rate) + seed * 3, lean = x < 640 ? -1 : 1, q = [[x - w * 0.6, y + h * 0.04, 1]];
+  for (let i = 0; i < 4; i++) {
+    const u = (i + 0.5 + 0.5 * (hash(seed + i * 7) - 0.5)) / 4, X = x + (u - 0.5) * w, H = h * Math.sin(u * 3.14) * (0.25 + 1.0 * hash(f + i * 5) ** 2), L = lean * H * 0.45;
+    q.push([X - w * 0.1, y - H * 0.16], [X + L * 0.2, y - H * 0.7], [X + L * 0.75, y - H], [X + L, y - H * 0.74, 1], [X + L * 0.4, y - H * 0.62], [X + w * 0.07, y - H * 0.18]);
+  }
+  q.push([x + w * 0.6, y + h * 0.04, 1], [x + w * 0.2, y + h * 0.13], [x - w * 0.25, y + h * 0.1]);
+  P.line([[x - w * 0.75, y + h * 0.1], [x, y + h * 0.2], [x + w * 0.75, y + h * 0.1]], [0, h * 0.09 + 2, 0], "#24163c", { a1: a1 * 0.6 });
+  P.fill(q, { col: "#f3dfd2", col2: "#77609a", grad: [x, y - h * 0.55, x, y + h * 0.1], hard: 0.55, jag: 16, a1, ink: "#33204a", inkA: a1, inkW: 2.2, wob: 2.4 });
+  for (let i = 0; i < 7; i++) { const X = x + (hash(f + i + 40) - 0.5) * w * 1.6 + lean * h * 0.3, Y = y - h * (0.3 + hash(f + i + 60)), r = 1 + 3.6 * hash(i + seed) ** 2; P.fill(ring(X, Y, r, r * mix(1, 1.7, hash(i)), 6), { col: "#fff1cf", a1, wob: 0 }); }
+}
+
+const WATER = { ink: "#130b30", rim: "#ffdc96", tex: 0.35, wob: 3 };
+// a hooked claw of foam, pointing along a
+function foam(P, x, y, a, s) {
+  if (s < 0.07) return;
+  const c = Math.cos(a) * s, n = Math.sin(a) * s, p = ([u, v, k]) => [x + u * c - v * n, y + u * n + v * c, k];
+  P.fill([[-26, 16], [-14, -12], [12, -24], [40, -16], [56, 4], [50, 30, 1], [40, 12], [22, 4], [14, 14], [24, 28, 1], [2, 22]].map(p), { col: "#fdf0dc", col2: "#b4a0d4", grad: [x, y - 22 * s, x, y + 26 * s], hard: 0.6, ink: "#2a1a52", inkW: 1.2 + 2 * Math.min(1, s), wob: 1.4 });
+}
+const drops = (P, x, y, R, n, seed, s) => { for (let j = 0; j < n; j++) { const r = (2 + 9 * hash(seed + j) ** 2) * s; P.fill(ring(x + (hash(seed + j * 3) - 0.5) * R, y + (hash(seed + j * 7) - 0.7) * R * 0.7, r, r * 1.25, 6), { col: "#fff1cf", wob: 0 }); } };
+
+// one wall of the parted water, from (x0, y0) far off to (x1, y1) near: breakers rolling away from the road, smaller with distance
+export function wall(P, x0, y0, x1, y1, side, h, t, run = 0) {
+  if (h < 4) return;
+  const N = 7, at = (u) => [mix(x0, x1, u * u * 0.45 + u * 0.55), mix(y0, y1, u * u * 0.45 + u * 0.55)];
+  for (let n = 0; n < N; n++) {
+    // i names the wave, z is where it has run to
+    const i = n - Math.floor(run), z = n + (run - Math.floor(run)), uc = (z + 0.3) / N, roll = twos(t, 24) * 13 - i * 1.9, H = h * (0.06 + 0.94 * uc ** 1.3) * (0.4 + 1.0 * hash(i * 3 + side * 9) + 0.14 * Math.sin(roll));
+    const A = at((z - 0.4) / N), B = at((z + 1.2) / N), [mx, my] = at(uc), p = (u, v, c) => [mx + side * u * H, my - v * H, c];
+    const q = [[A[0] - side * H * 0.1, A[1] + 8, 1], p(-0.06, 0.55), p(0.14, 0.93), p(0.46, 1.05), p(0.74, 0.92), p(0.86, 0.64), p(0.74, 0.46, 1), p(0.66, 0.68), p(0.46, 0.73), [B[0] + side * H * 0.34, B[1] - H * 0.28], [B[0] + side * H * 0.6, B[1] + H * 0.12 + 20, 1], [B[0] - side * H * 0.04, B[1] + 12, 1]];
+    P.fill(q, { ...WATER, col: "#8a6cb8", col2: "#1c1250", grad: [mx, my - H * 0.75, mx, my - H * 0.15], hard: 0.35, jag: 34, inkW: 2.5 + 4 * uc, rimW: 5 + 13 * uc, rimDir: [-side * 0.5, -0.85] });
+    // water running up the face and over into the lip
+    for (let k = 0; k < 5; k++) {
+      if (hash(i * 5 + k + side) < 0.24) continue;
+      const v = k / 4 + 0.16 * (hash(i * 7 + k) - 0.5), F = [mix(A[0], B[0], 0.12 + 0.75 * v), mix(A[1], B[1], 0.12 + 0.75 * v)];
+      P.line([[F[0] + side * H * 0.1 * v, F[1]], p(0.02 + 0.22 * v, 0.5 - 0.12 * v), p(0.26 + 0.24 * v, 0.88 - 0.14 * v), p(0.68, 0.84 - 0.1 * v)], [0, (3 + H * 0.035) * (k % 2 ? 0.6 : 1), H * 0.018, 0], k % 2 ? "#cdb8f0" : "#24186a", { clip: q });
+    }
+    P.line([p(0.0, 0.62), p(0.2, 0.9), p(0.46, 0.99), p(0.7, 0.86)], [0, H * 0.1, H * 0.11, 0], "#ffd39a", { clip: q, a1: 0.9 });
+    // the trough at its foot
+    P.line([[A[0], A[1] + 6], [mx, my + 10], [B[0], B[1] + 18]], [0, H * 0.15 + 3, 0], "#0d0730");
+    P.line([[A[0], A[1] - 4], [mx + side * H * 0.04, my - H * 0.02], [B[0], B[1]]], [0, H * 0.04 + 1.5, 0], "#e6d6f4", { a1: 0.9 });
+    // the crest breaks: claws along the lip, biggest at the fall
+    for (const [u, v, an, s] of [[0.2, 0.99, -0.5, 0.7], [0.42, 1.06, 0.05, 1], [0.66, 0.98, 0.55, 1.1], [0.83, 0.78, 1.25, 1], [0.81, 0.55, 1.9, 0.75]]) { const [fx, fy] = p(u, v); foam(P, fx, fy, side > 0 ? an : Math.PI - an, (s * H) / 270 * (1 + 0.2 * Math.sin(roll + u * 9))); }
+    drops(P, mx + side * H * 0.8, my - H * 0.9, H * 0.9, 9, i * 11 + Math.floor(t * 12), 0.35 + uc);
+  }
+}
+
+// the army's wave as one standing breaker coming from the right, its lip at (x, y)
+export function crest(P, x, y, t) {
+  const p = (u, v, c) => [x + u, y + v, c];
+  const q = [p(0, 24, 1), p(44, -96), p(170, -200), p(360, -250), p(560, -200), p(760, -250), p(1000, -330, 1), p(1000, 700, 1), p(60, 700, 1), p(250, 300), p(240, 130), p(170, 40), p(96, 44), p(78, 110, 1), p(42, 52)];
+  P.fill(q, { ...WATER, col: "#8a6cb8", col2: "#160f44", grad: [x + 300, y - 180, x + 300, y + 260], hard: 0.35, jag: 40, inkW: 7, rimW: 18, rimDir: [-0.55, -0.83] });
+  for (let k = 0; k < 8; k++) P.line([p(150 + k * 110, 420), p(96 + k * 74, 130 - k * 14), p(120 + k * 70, -90 - k * 22), p(330 + k * 90, -190 - k * 10)], [0, 22 - k, 12, 0], k % 2 ? "#cdb8f0" : "#24186a", { clip: q });
+  P.line([p(24, -30), p(90, -130), p(230, -206), p(420, -222)], [0, 30, 26, 0], "#ffd39a", { clip: q, a1: 0.9 });
+  const roll = twos(t, 24) * 14;
+  [[6, 10, 1.9, 1], [22, -50, 2.5, 1.35], [72, -122, 3.6, 1.5], [176, -198, 3.9, 1.35], [300, -238, 4.2, 1.15], [440, -234, 4.5, 1], [620, -214, 4.2, 1.2], [800, -260, 4.1, 1.3]].forEach(([u, v, an, s], i) => foam(P, x + u, y + v, an + 0.12 * Math.sin(roll + i), s * 1.5));
+  drops(P, x + 120, y - 160, 380, 26, 5 + Math.floor(t * 24), 1.3);
+}
+
+// the ball of spray where the water breaks on the flipper
+export function smash(P, x, y, R, t) {
+  if (R < 4) return;
+  const f = Math.floor(t * 24);
+  P.fill(ring(x, y, R * 1.25, R * 1.25, 18), { col: [1.3, 1.15, 0.85], add: 0.5, a1: 0.75, soft: R * 0.6, wob: 0 });
+  for (let i = 0; i < 14; i++) { const a = i * 2.4 + hash(i + f) * 0.6, d = R * (0.3 + 0.6 * hash(i * 3 + 1)); foam(P, x + Math.cos(a) * d, y + Math.sin(a) * d, a + 1.2, (R / 100) * (0.45 + 0.8 * hash(i * 5 + f))); }
+  drops(P, x, y + R * 0.3, R * 3.4, 26, 61 + f, 1.1);
+  // streaks fan the way the water is thrown, never back over him
+  for (let i = 0; i < 11; i++) { const a = -1.7 + i * 0.3 + 0.3 * (hash(i + f) - 0.5), L = R * (1.2 + 2 * hash(i + f + 7)); P.line([[x + Math.cos(a) * R * 0.5, y + Math.sin(a) * R * 0.5], [x + Math.cos(a) * L, y + Math.sin(a) * L]], [R * 0.24, 0], "#fff8e8", { wob: 2 }); }
+  P.fill(ring(x, y, R * 0.55, R * 0.55, 12), { col: "#fffaf0", soft: R * 0.25, wob: 3 });
+}
+
+// one half of the burst: a sheet of water thrown from the flipper along a curve, widening, foam on its upper edge
+export function sheet(P, from, ctrl, end, w, grow, t, seed) {
+  const N = 9, at = (u) => [0, 1].map((k) => (1 - u) ** 2 * from[k] + 2 * u * (1 - u) * ctrl[k] + u * u * end[k]);
+  const up = [], down = [], edge = [];
+  for (let i = 0; i <= N; i++) {
+    const u = (i / N) * grow, [x, y] = at(u), [x2, y2] = at(u + 0.02), L = Math.hypot(x2 - x, y2 - y) || 1, nx = (y2 - y) / L, ny = -(x2 - x) / L;
+    const r = (14 + w * (i / N) ** 0.8 * grow) * (0.75 + 0.5 * hash(seed + i + Math.floor(t * 12) * 7));
+    // a swollen lobe then a torn notch, never a straight edge
+    const lobe = 0.75 + 0.75 * hash(seed + i * 5 + 1), tx = (x2 - x) / L, ty = (y2 - y) / L, step = r * 0.34;
+    up.push([x + nx * r * 0.55 * lobe - tx * step, y + ny * r * 0.55 * lobe - ty * step], [x + nx * r * 0.36 + tx * step, y + ny * r * 0.36 + ty * step]);
+    down.push([x - nx * r * 0.45 * lobe - tx * step, y - ny * r * 0.45 * lobe - ty * step], [x - nx * r * 0.3 + tx * step, y - ny * r * 0.3 + ty * step]);
+    edge.push([x + nx * r * 0.55, y + ny * r * 0.55, Math.atan2(ny, nx) + 0.9, r]);
+  }
+  const q = [[...from, 1], ...up.slice(1), ...down.slice(1).reverse()];
+  // torn fingers of water leaving both edges, behind the body
+  for (let i = 2; i <= N; i++) for (const [e, side] of [[up[2 * i], 1], [down[2 * i], -1]]) {
+    const [x, y, a, r] = edge[i], v = hash(seed * 3 + i + side), an = a - 0.9 + side * 0.0 - (side > 0 ? 0.55 : 2.9 - 0.55), L = r * (0.5 + 1.3 * v);
+    P.line([[e[0] - (x - e[0]) * 0.1, e[1] - (y - e[1]) * 0.1], [e[0] + Math.cos(an) * L * 0.6, e[1] + Math.sin(an) * L * 0.6], [e[0] + Math.cos(an + 0.35) * L, e[1] + Math.sin(an + 0.35) * L]], [r * 0.34, r * 0.18, 0], v > 0.5 ? "#f6ead8" : "#9a82c8", { wob: 4 });
+  }
+  P.fill(q, { ...WATER, col: "#c9b0e4", col2: "#2c1c6a", grad: [from[0], from[1], ...at(grow)], hard: 0.45, jag: 70, inkW: 4.5, rimW: 16, rimDir: [-0.4, -0.9] });
+  for (const k of [-0.3, -0.12, 0.08, 0.26]) P.line([0.08, 0.4, 0.7, 1].map((u) => { const [x, y] = at(u * grow); return [x + k * w * u * 0.6, y + k * w * u]; }), [0, 13 * grow, 8 * grow, 0], k < 0 ? "#e4d2f0" : "#1a1054", { clip: q });
+  for (let i = 2; i <= N; i++) { const [x, y, a, r] = edge[i]; for (let j = 0; j < 4; j++) { const d = r * (0.25 + 0.6 * hash(seed + i * 9 + j)), an = a - 0.9 + (hash(seed + j * 7 + i + Math.floor(t * 24)) - 0.5) * 1.3, rr = 3 + 10 * hash(seed + i + j * 3) ** 2; P.fill(ring(x + Math.cos(an) * d, y + Math.sin(an) * d, rr, rr, 7), { col: "#fdf0dc", ink: "#2a1a52", inkW: 1.4, wob: 0 }); } foam(P, x, y, a + 0.5 * (hash(seed + i + Math.floor(t * 12)) - 0.5), (r / 150) * (0.4 + 1.2 * hash(seed + i))); drops(P, x, y - r * 0.4, r * 1.6, 5, seed + i * 13 + Math.floor(t * 24), 1); }
+  const [ex, ey] = at(grow);
+  drops(P, ex, ey, w * 1.5, 30, seed + Math.floor(t * 24), 1.4);
 }

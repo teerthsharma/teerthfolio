@@ -5,7 +5,7 @@ import { hash } from "./seal-head.js";
 const INK = "#1a0f16";
 const TONE = {
   ivory: { col: "#f2dfbb", shade: "#b4744f", rim: "#fff3cf" },
-  ebony: { col: "#35213a", shade: "#160d1f", rim: "#ff9a3c" },
+  ebony: { col: "#2a0a10", shade: "#130306", rim: "#ff9a3c" },
   gold: { col: "#e7b24a", shade: "#8a4f1e", rim: "#fff0b8" },
 };
 
@@ -74,7 +74,7 @@ export function word(P, text, x, y, size, w, col, o = {}) {
 }
 // (x, y) is the sheet's centre, w its width. score: the red 50. stamp: "exact" | "refused" | null. press: 0..1 the stamp landing
 export function paper(P, x, y, w, o = {}) {
-  const { rot = 0, score = true, stamp = null, press = 1, a1 = 1 } = o;
+  const { rot = 0, score = true, stamp = null, press = 1, a1 = 1, mark = 1 } = o; // mark: the stamp's size and weight, for sheets seen far off
   const h = w * 1.38, c = Math.cos(rot), s = Math.sin(rot), k = w / 300;
   P.with((X, Y) => [x + (X - x) * c - (Y - y) * s, y + (X - x) * s + (Y - y) * c, 1], () => {
     const q = [[x - w / 2, y - h / 2, 1], [x + w / 2, y - h / 2, 1], [x + w / 2, y + h / 2, 1], [x - w / 2, y + h / 2, 1]];
@@ -88,11 +88,11 @@ export function paper(P, x, y, w, o = {}) {
       for (const d of [0, 1]) P.line([[x - w * 0.02, y - h * 0.15 + d * 12 * k], [x + w * 0.2, y - h * 0.175 + d * 12 * k], [x + w * 0.42, y - h * 0.21 + d * 12 * k]], [0, 6 * k, 0], "#d6182a", { a1 });
     }
     if (stamp) {
-      const col = stamp === "exact" ? "#c8102e" : "#2b3f8c", big = 1 + (1 - press) * 0.8, sw = w * 0.86 * big, sh = w * 0.3 * big, yy = y + h * 0.22;
+      const col = stamp === "exact" ? "#c8102e" : "#1c090d", big = (1 + (1 - press) * 0.8) * mark, sw = w * 0.86 * big, sh = w * 0.3 * mark * big, yy = y + h * 0.22;
       const box = [[x - sw / 2, yy - sh / 2 + 12 * k, 1], [x + sw / 2, yy - sh / 2 - 12 * k, 1], [x + sw / 2, yy + sh / 2 - 12 * k, 1], [x - sw / 2, yy + sh / 2 + 12 * k, 1]];
-      P.line([...box, box[0]], [9 * k, 9 * k], col, { a1: 0.92 * a1 });
+      P.line([...box, box[0]], [9 * k * mark, 9 * k * mark], col, { a1: 0.92 * a1 });
       const text = stamp.toUpperCase(), size = (sw * 0.86) / (text.length * 0.72);
-      P.with((X, Y) => [X, Y - (X - x) * (24 * k) / sw, 1], () => word(P, text, x - sw * 0.43, yy - size / 2, size, 10 * k * big, col, { a1: 0.92 * a1 }));
+      P.with((X, Y) => [X, Y - (X - x) * (24 * k) / sw, 1], () => word(P, text, x - sw * 0.43, yy - size / 2, size, 10 * k * big * (mark > 1 ? 1.35 : 1), col, { a1: 0.92 * a1 }));
     }
   });
 }

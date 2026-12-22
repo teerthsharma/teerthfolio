@@ -1,8 +1,9 @@
 // The Tide Knotter, an original form of the seal for the tangle dock: a harbour knot-keeper whose teal hair is one breaking wave,
 // a marigold storm coat lined in indigo with a shoulder cape, and two linked cords (aqua and pink) that pull and cannot part.
 // Head coordinates: face as in seal-head.js, the crest up to about y = -110; on the figure the soles are at y = 1310, centre x = 640.
-import { curve, mix } from "../painter.js";
-import { CX, flip, hash, sealHead, turn } from "./seal-head.js";
+import { curve } from "../painter.js";
+import { CX, flip, hash, turn } from "./seal-head.js";
+import { brows, face, FUR } from "./tide-knotter-face.js";
 
 const INK = "#1a1020";
 export const ROPE = { a: "#2fe6f2", b: "#ff3f93" };
@@ -11,7 +12,8 @@ export const PAL = {
   lining: { base: "#262d6b", lit: "#4957a6", dark: "#12153a" },
   hair: { base: "#137480", lit: "#25a9a8", dark: "#093f51", deep: "#06222f", hi: "#cdfbee" },
   leg: { base: "#232955", lit: "#3d4788", dark: "#11132e" },
-  skin: { base: "#c39a8e", dark: "#845d5c", lit: "#dfbcae" },
+  skin: { base: FUR.base, dark: FUR.shade, lit: FUR.lit },
+  cord: ROPE.a,
   eyes: { eye: "#14c3ad", eyeDark: "#05323c", eyeHot: [0.55, 1.75, 1.45] },
 };
 // whoever holds the other end of the cord
@@ -21,6 +23,7 @@ export const PARTNER = {
   hair: { base: "#d9c49c", lit: "#f4e4bd", dark: "#99775e", deep: "#54393a", hi: "#fffbe8" },
   eyes: { eye: "#d94fa8", eyeDark: "#3a0830", eyeHot: [1.9, 0.75, 1.5] },
   lock: [ROPE.b],
+  cord: ROPE.b,
 };
 
 // line weights, rims and soft edges are in sheet px, so a small figure has to shrink them with it; side = -1 keeps the rim
@@ -66,38 +69,8 @@ export function tail(P, pts, w, col, o = {}) {
   }
   P.with((a, b) => [a, b], () => knot(P, x, y, w * 0.85, col));
 }
-const star = (P, x, y, r, col = [1.9, 1.9, 1.8]) => P.fill([[x - r, y, 1], [x - r * 0.12, y - r * 0.12], [x, y - r, 1], [x + r * 0.12, y - r * 0.12], [x + r, y, 1], [x + r * 0.12, y + r * 0.12], [x, y + r, 1], [x - r * 0.12, y + r * 0.12]], { col, add: 0.8, wob: 0, soft: 1.2 });
-// The proof: two loops, linked, each drawn out to a point where it is gripped. A passes over B above and under it below.
-// Returns the two grip points [left, right]. glow above 0.6 adds the strain: popped fibres, spray and stars at the crossings.
-export function loops(P, { x = 640, y = 620, rx = 150, ry = 82, gap = 82, tilt = -0.1, w = 17, glow = 1, t = 0, cols = [ROPE.a, ROPE.b] } = {}) {
-  const c = Math.cos(tilt), s = Math.sin(tilt), tremble = w * 0.07 * Math.sin(t * 31) * glow;
-  const world = (u, v) => [x + u * c - v * s, y + u * s + v * c];
-  const at = (side, a) => {
-    const pull = Math.max(0, side * Math.cos(a)) ** 4;
-    return world(side * gap + rx * Math.cos(a) + side * rx * 0.36 * pull, ry * Math.sin(a) * (1 - 0.72 * pull) + tremble * Math.sin(3 * a));
-  };
-  const arc = (side, a0, a1, n) => Array.from({ length: n + 1 }, (_, i) => at(side, mix(a0, a1, i / n)));
-  if (glow > 0) for (const side of [1, -1]) P.line(arc(side, 0, 6.2832, 30), [w * 3.8, w * 3.8], "#2a0a34", { soft: w * 1.7, a1: 0.45, wob: 0 });
-  braid(P, arc(1, 0, 6.2832, 44), w, cols[1], { glow });
-  braid(P, arc(-1, 0, 6.2832, 44), w, cols[0], { glow });
-  const cross = Math.acos(-Math.min(0.99, gap / rx));
-  braid(P, arc(1, cross - 0.34, cross + 0.34, 10), w, cols[1], { glow: 0 });
-  if (glow > 0.6) for (const v of [-1, 1]) {
-    const q = world(0, v * ry * Math.sqrt(Math.max(0, 1 - (gap / rx) ** 2)));
-    for (let i = 0; i < 9; i++) {
-      // fibres giving way, and the sea flung off the cord
-      const a = v * 1.5708 + (hash(i + v * 9) - 0.5) * 2.6, len = w * (1.4 + 2.4 * hash(i + 4)), e = [q[0] + Math.cos(a) * len, q[1] + Math.sin(a) * len];
-      P.line([[q[0] + Math.cos(a) * w * 0.5, q[1] + Math.sin(a) * w * 0.5], [(q[0] + e[0]) / 2 + 3 * Math.sin(t * 19 + i), (q[1] + e[1]) / 2], e], [w * 0.16, w * 0.1, 0], i % 2 ? cols[0] : cols[1], { wob: 0 });
-      const u = (t * 1.7 + hash(i * 3 + v)) % 1, d = w * (1.5 + 6 * u), r = w * 0.26 * (1 - u);
-      P.fill(disc(q[0] + Math.cos(a) * d, q[1] + Math.sin(a) * d + 30 * u * u, r, r * 1.5, 7), { col: "#d9fbff", ink: cols[0], inkW: w * 0.08, wob: 0 });
-    }
-    star(P, q[0], q[1], w * (1.8 + 0.6 * Math.sin(t * 9 + v)));
-  }
-  return [at(-1, Math.PI), at(1, 0)];
-}
-
 // ---- hair: the crest is one breaking wave. It rises on the right, throws over to the left and curls down beside the face --------
-const WAVE = [[776, 262, 1], [792, 204], [812, 150], [862, 112, 1], [842, 90], [894, 40, 1], [838, 22], [846, -40, 1], [786, -46], [720, -92], [620, -108], [528, -92], [452, -52], [400, 8], [378, 82], [388, 146], [424, 196, 1], [420, 140], [438, 94], [478, 62], [530, 52], [578, 68], [598, 96], [570, 112], [530, 108], [504, 140], [496, 190], [506, 252, 1], [520, 196], [530, 160], [548, 138], [568, 158, 1], [580, 128], [610, 124], [632, 156, 1], [640, 122], [668, 126], [696, 160, 1], [700, 122], [724, 128], [752, 168, 1], [752, 142], [768, 180]];
+const WAVE = [[776, 262, 1], [792, 204], [812, 150], [862, 112, 1], [842, 90], [894, 40, 1], [838, 22], [846, -40, 1], [786, -46], [720, -92], [620, -108], [528, -92], [452, -52], [400, 8], [378, 82], [388, 146], [424, 196, 1], [420, 140], [438, 94], [478, 62], [530, 52], [578, 68], [598, 96], [570, 112], [530, 108], [504, 140], [496, 190], [506, 252, 1], [514, 200], [532, 156], [552, 160], [560, 196, 1], [574, 146], [612, 120], [662, 122], [654, 140], [670, 158, 1], [684, 132], [722, 128], [752, 150], [764, 184, 1], [764, 150], [772, 190]];
 const BACK = [[640, 40], [570, 130], [522, 222], [440, 236], [286, 232, 1], [404, 278], [306, 340, 1], [436, 328], [398, 412, 1], [486, 366], [528, 384, 1], [548, 290], [750, 260], [792, 330, 1], [806, 262], [872, 282, 1], [834, 210], [880, 176, 1], [812, 140], [780, 60]];
 // hair moves more the further it is from the skull
 const blow = (q, t, wind) => q.map(([x, y, c]) => { const d = Math.max(0, Math.hypot(x - 640, y - 170) - 120) / 160, ph = x * 0.013 + y * 0.009; return [x - d * wind * (6 + 8 * Math.sin(t * 5.3 + ph * 2)), y + d * wind * 7 * Math.sin(t * 4.1 + ph * 3), c]; });
@@ -180,89 +153,55 @@ function lock(P, { t, wind, pal }) {
   for (const [dx, col] of [[-12, ROPE.a], [14, ROPE.b]]) tail(P, [end, [end[0] - 4 + dx - 12 * wind, 392], [end[0] - 14 + dx * 2 - 38 * wind + s * 0.6, 416]], 6, col, { z: 24 });
 }
 
-// ---- the face -------------------------------------------------------------------------------------------------------------------
-const FACE = {
-  calm: { open: 0.84, brow: -3, glow: 0.8, inner: [166, 156, 160] },
-  power: { open: 1, brow: 1, glow: 1.6, inner: [188, 170, 152] },
-  shout: { open: 0.9, brow: 4, glow: 1.4, inner: [194, 170, 146] },
-};
-function brows(P, pal, [yi, ym, yo]) {
-  for (const m of [(p) => p, flip]) {
-    const q = m([[624, yi + 4, 1], [604, ym + 1], [574, yo + 2], [542, yo + 6, 1], [566, yo - 8], [598, ym - 12], [626, yi - 8, 1]]);
-    P.fill(q, { z: 16, col: pal.hair.dark, ink: INK, inkW: 2.2, tex: 0.3 });
-    P.line(m([[554, yo - 2], [590, ym - 6], [618, yi - 4]]), [0, 3, 0], pal.hair.lit, { z: 16, clip: q });
-  }
-}
-function shoutMouth(P, t) {
-  const j = 2 * Math.sin(t * 37), q = [[590, 293, 1], [612, 299], [640, 292], [668, 299], [690, 293, 1], [688, 320], [668, 350 + j], [640, 360 + j], [612, 350 + j], [592, 320]];
-  P.fill(q, { z: 24, col: "#3d0c1c", col2: "#1a040c", grad: [640, 310, 640, 350], ink: INK, inkW: 4 });
-  P.fill([[608, 346], [624, 328], [640, 334], [656, 328], [672, 346], [640, 372]], { z: 24, clip: q, col: "#d9566a", ink: "#7a1f36", inkW: 2 });
-  P.line([[640, 336], [640, 356]], [2.6, 0], "#8c2440", { z: 24, clip: q });
-  P.fill([[588, 290], [692, 290], [690, 300], [672, 306], [664, 320, 1], [656, 306], [640, 304], [624, 306], [616, 320, 1], [608, 306], [590, 300]], { z: 25, clip: q, col: "#efe7e0", ink: INK, inkW: 1.8 });
-  for (const x of [624, 640, 656]) P.line([[x, 292], [x, 306]], [1.2, 1.2], INK, { z: 25, clip: q, a1: 0.6 });
-  for (const m of [(p) => p, flip]) P.fill(m([[606, 352, 1], [616, 336, 1], [622, 358, 1]]), { z: 25, clip: q, col: "#efe7e0", ink: INK, inkW: 1.6 });
-}
-
 const CREST = { back: hairBack, front: hairFront, extra: lock };
 
-// o: t, wind, expr ("calm" | "power" | "shout"), yaw, pitch, roll, dx, dy, look [x, y], shut 0..1, glow, rim, pal, k (ink weight),
+// o: t, wind, expr ("calm" | "call" | "power" | "grit"), yaw, pitch, roll, dx, dy, look [x, y], shut 0..1, glow, rim, pal, k (ink weight),
 // hair { back, front, extra } (the crest if left out), side -1 when the caller has mirrored the sheet
 export function head(Q, o = {}) {
-  const P = weigh(Q, o.k ?? 1, o.side), { t = 0, wind = 1, expr = "calm", pal = PAL, rim = "#ff9a5c", shut = 0, hair = CREST } = o;
-  const f = FACE[expr], glow = o.glow ?? f.glow, open = Math.max(0.02, f.open * (1 - shut));
+  const P = weigh(Q, o.k ?? 1, o.side), { t = 0, wind = 1, expr = "calm", pal = PAL, rim = "#ff9a5c", hair = CREST } = o;
   P.with(turn(o), () => {
     const h = { t, wind, pal, rim };
     hair.back(P, h);
-    sealHead(P, { t, open, four: false, grin: 0, glow, brow: f.brow, look: o.look, rim, pal: pal.eyes });
-    // two tiny linked rings caught in each eye
-    if (open > 0.5) for (const x of [580, 700]) for (const [dx, col] of [[-2.6, [1.2, 2.2, 2.3]], [2.6, [2.3, 1.1, 1.7]]]) {
-      const [lx, ly] = o.look ?? [0, 0];
-      P.line(Array.from({ length: 13 }, (_, i) => [x + lx + dx + 4.2 * Math.cos(i * 0.5236), 195 + ly + 3.6 * Math.sin(i * 0.5236)]), [1.5, 1.5], col, { z: 16, a1: Math.min(1, glow * 0.7), wob: 0 });
-    }
-    if (expr === "shout") shoutMouth(P, t);
-    else if (expr === "power") P.line([[606, 306], [622, 300], [640, 301], [658, 300], [674, 306]], [0, 3.4, 2.6, 3.4, 0], INK, { z: 24 });
+    face(P, { ...o, t, expr, pal: pal.eyes, rim, lash: pal === PARTNER });
     hair.front(P, h);
-    brows(P, pal, f.inner);
+    brows(P, pal, expr);
     hair.extra?.(P, h);
   });
 }
 
 // ---- hands and arms --------------------------------------------------------------------------------------------------------------
-// a fist seen from the knuckles, the forearm arriving from angle a; s = -1 mirrors it
+// a flipper-mitten seen from the back, the forearm arriving from angle a; s = -1 mirrors it
 export function fist(P, x, y, a = 0, s = 1, k = 1, pal = PAL) {
   const c = Math.cos(a), sn = Math.sin(a), S = pal.skin;
   const m = (q) => q.map(([u, v, w]) => [x + k * (u * c - v * s * sn), y + k * (u * sn + v * s * c), w]);
-  const palm = m([[-52, -30], [-20, -46], [14, -50], [36, -40], [46, -14], [48, 16], [36, 40], [8, 48], [-28, 40], [-52, 24]]);
-  const on = { col: S.base, ink: INK, inkW: 2.8, shade: S.dark, shadeW: 16 };
-  P.fill(palm, on);
-  for (let i = 0; i < 4; i++) {
-    const v = -40 + i * 23, r = i === 3 ? 10 : 12;
-    const q = m([[2, v - r + 3], [30, v - r], [50, v - r * 0.6], [55, v + 2], [46, v + r], [20, v + r + 1], [0, v + r - 2]]);
-    P.fill(q, on);
-    P.fill(m([[30, v - r], [52, v - r], [54, v - 2], [36, v]]), { clip: q, col: S.lit });
-    P.line(m([[27, v - r + 3], [31, v + 1], [27, v + r - 2]]), [0, 2, 0], INK, { a1: 0.8 });
-  }
-  const thumb = m([[-40, 14], [-20, 4], [6, 8], [26, 18], [28, 30], [14, 34], [-4, 28], [-22, 40], [-40, 36]]);
+  const on = { col: S.base, ink: INK, inkW: 3.4, shade: S.dark, shadeW: 18 };
+  const paw = m([[-54, -30], [-16, -48], [24, -46], [46, -34, 1], [52, -20], [47, -10, 1], [60, 0], [58, 13], [46, 16, 1], [54, 28], [42, 40], [10, 48], [-28, 40], [-54, 24]]);
+  P.fill(paw, on);
+  for (const q of [[[47, -10], [28, -8], [14, -12]], [[46, 16], [28, 17], [16, 13]]]) P.line(m(q), [3.4, 2.4, 0], INK);
+  const thumb = m([[-42, 16], [-20, 6], [8, 14], [28, 28], [26, 42], [10, 46], [-8, 36], [-34, 36]]);
   P.fill(thumb, on);
-  P.line(m([[12, 14], [22, 20], [22, 28]]), [0, 1.8, 0], INK, { clip: thumb });
 }
-// an open hand reaching along angle a, fingers spread; s = -1 mirrors it
-export function openHand(P, x, y, a = 0, s = 1, k = 1, pal = PAL) {
+// a flipper-mitten reaching along angle a: one low thumb set well apart, three tapered digits of different lengths. curl 0..1
+// folds them in; held(map) draws what runs through the crotch of the thumb, which closes over it
+export function openHand(P, x, y, a = 0, s = 1, k = 1, pal = PAL, { curl = 0, held } = {}) {
   const c = Math.cos(a), sn = Math.sin(a), S = pal.skin;
   const m = (q) => q.map(([u, v, w]) => [x + k * (u * c - v * s * sn), y + k * (u * sn + v * s * c), w]);
-  const on = { col: S.base, ink: INK, inkW: 2.8, shade: S.dark, shadeW: 12 };
-  const finger = (bx, by, ang, len, r) => {
-    const d = [Math.cos(ang), Math.sin(ang)], p = (u, v) => [bx + d[0] * u - d[1] * v, by + d[1] * u + d[0] * v];
-    const q = m([p(-8, -r), p(len * 0.55, -r * 0.92), p(len - 6, -r * 0.8), p(len + 3, 0), p(len - 6, r * 0.8), p(len * 0.55, r), p(-8, r)]);
-    P.fill(q, on);
-    P.line(m([p(len * 0.5, -r * 0.7), p(len * 0.54, 0), p(len * 0.5, r * 0.7)]), [0, 1.6, 0], INK, { a1: 0.8 });
-    P.line(m([p(len * 0.5, -r * 0.4), p(len * 0.85, -r * 0.35)]), [0, 3, 0], S.lit, { clip: q });
+  const on = { col: S.base, ink: INK, inkW: 3.4, shade: S.dark, shadeW: 14 };
+  const digit = (bx, by, ang, len, r, bend) => {
+    const p = (u, v, g) => [bx + Math.cos(g) * u - Math.sin(g) * v, by + Math.sin(g) * u + Math.cos(g) * v];
+    const mid = p(len * 0.55, 0, ang), end = ang + bend, q = (u, v) => { const [X, Y] = p(u, v, end); return [X + mid[0] - bx, Y + mid[1] - by]; };
+    const shape = m([p(-10, -r, ang), p(len * 0.5, -r * 0.84, ang), q(len * 0.36, -r * 0.6), q(len * 0.52, 0), q(len * 0.36, r * 0.6), p(len * 0.5, r * 0.84, ang), p(-10, r, ang)]);
+    P.fill(shape, on);
+    // flipper tips, as the pup's are
+    const tipped = [q(len * 0.3, -r * 1.4), q(len * 0.9, -r * 1.4), q(len * 0.9, r * 1.4), q(len * 0.3, r * 1.4)];
+    P.fill(m(tipped), { clip: shape, col: "#7fa0d8" });
   };
-  finger(-14, 28, 1.05, 52, 13);
-  for (const [u, v, g, l] of [[18, -30, -0.36, 58], [28, -10, -0.08, 68], [28, 11, 0.18, 64], [18, 29, 0.48, 50]]) finger(u, v, g, l, 11.5);
-  const palm = m([[-46, -26], [-14, -42], [26, -40], [40, -12], [40, 18], [24, 40], [-10, 36], [-46, 22]]);
+  for (const [u, v, g, l, r, i] of [[18, -22, -0.42, 48, 16, 2], [30, -2, -0.06, 76, 18, 1], [22, 19, 0.28, 56, 17, 0]]) digit(u, v, g, l * (1 - 0.22 * curl), r, curl * (0.9 + 0.25 * i));
+  const palm = m([[-48, -26], [-16, -40], [26, -38], [40, -14], [40, 18], [24, 38], [-12, 38], [-48, 22]]);
   P.fill(palm, on);
-  P.line(m([[24, -18], [-4, -4], [-8, 26]]), [0, 2.2, 0], INK, { clip: palm, a1: 0.8 });
+  P.line(m([[22, -20], [-2, -6], [-10, 22]]), [0, 3, 0], S.dark, { clip: palm });
+  held?.(m);
+  digit(-16, 27, 1.04 - 0.34 * curl, 70, 19, -0.2 - curl * 0.6);
 }
 function sleeve(P, [sx, sy], [ex, ey], [wx, wy], pal, rim) {
   const C = pal.coat, unit = (ax, ay) => { const l = Math.hypot(ax, ay) || 1; return [ax / l, ay / l]; };
@@ -277,7 +216,7 @@ function sleeve(P, [sx, sy], [ex, ey], [wx, wy], pal, rim) {
   for (const [u, w] of [[-34, 7], [4, 9], [38, 6]]) P.line([o([ex, ey], nm, turnS * 40), o([ex + m[0] * u, ey + m[1] * u], nm, -turnS * 6), o([ex + m[0] * u * 2, ey + m[1] * u * 2], nm, -turnS * 30)], [w * 1.6, w * 0.6, 0], C.deep, on);
   // turned-back cuff, its button, the wrist wrap
   const p = (u, v) => [wx + b[0] * u + nb[0] * v, wy + b[1] * u + nb[1] * v];
-  P.fill([p(-4, 36), p(30, 32), p(30, -32), p(-4, -36)], { col: pal.skin.dark, ink: INK, inkW: 2.6 });
+  P.fill([p(-4, 36), p(30, 32), p(30, -32), p(-4, -36)], { col: "#6b2440", ink: INK, inkW: 2.6 });
   P.fill([[...p(-66, 56), 1], p(-30, 56), [...p(4, 54), 1], p(10, 0), [...p(4, -54), 1], p(-30, -56), [...p(-66, -56), 1], p(-60, 0)], { col: pal.lining.base, ink: INK, inkW: 3.4, shade: pal.lining.dark, shadeW: 22, rim, rimW: 5, rimDir: [Math.sign(ex - CX) * 0.8, -0.6] });
   P.line([p(-52, -52), p(-48, 0), p(-52, 52)], [3, 3.4, 3], "#f1e3bd");
   const btn = p(-22, -30);
@@ -290,6 +229,10 @@ const ARMS = {
   reach: [[[392, 668], [360, 822]], [[958, 498], [1112, 420]]],
   rest: [[[436, 668], [430, 846]], [[850, 662], [858, 840]]],
   run: [[[356, 556], [262, 672]], [[952, 548], [1096, 486]]],
+  haul: [[[650, 668], [916, 640]], [[902, 548], [994, 598]]],
+  meet: [[[470, 640], [610, 560]], [[906, 566], [1032, 548]]],
+  // the other one's: the same reach, its free hand trailing back
+  trail: [[[404, 640], [286, 690]], [[906, 566], [1032, 548]]],
 };
 
 // ---- the coat, the legs ---------------------------------------------------------------------------------------------------------
@@ -401,27 +344,49 @@ function collar(P, { pal, rim, t, wind }) {
     P.line(m([[478 + f, 320], [504, 374], [544, 414], [618, 446]]), [2, 4, 4, 2], "#f1e3bd", { clip: turned });
     P.line(m([[470, 382], [506, 440], [580, 464]]), [0, 6, 0], C.lit, { clip: wing });
   }
+  // the storm throat: buttoned up to the chin
+  const band = [[512, 344, 1], [552, 378], [640, 394], [728, 378], [768, 344, 1], [758, 424], [706, 462], [640, 474], [574, 462], [522, 424]];
+  P.fill(band, { col: C.base, ink: INK, inkW: 4, inkV: 0.5, shade: C.dark, shadeW: 30, rim, rimW: 7, rimDir: [0.9, -0.3], tex: 0.3 });
+  P.line([[526, 372], [566, 398], [640, 412], [714, 398], [754, 372]], [5, 5, 5], "#f1e3bd", { clip: band });
+  P.line([[640, 396], [640, 472]], [4, 4], C.deep, { clip: band });
 }
 
 // a mascot's head: larger than a man's, so the face still reads at a third of the frame
 const HEAD = 1.14, big = (x, y) => [640 + (x - 640) * HEAD, 390 + (y - 390) * HEAD, HEAD];
-// The whole seal. o: everything head() takes, plus pose ("pull" | "reach" | "rest" | "run"), dir (1 runs right, -1 left), phase
-// (run cycle in radians, from t if left out), link (false hides the cords), flex 0..1 (the strain of the pull), cape false to
-// leave it off. Draw inside P.with(place(x, y, h), ...) with k: inkFor(h) to put it in a scene.
+// where the "haul" pose closes on its cord, in figure coordinates
+export const HOLD = [1052, 606];
+// the fist that closes over a cord's end: draw it after the cord, under the same place() as the figure
+export function grip(P, col, pal = PAL, k = 1.25) {
+  const [x, y] = HOLD;
+  fist(P, x - 14, y, -0.05, 1, k, pal);
+  for (const d of [-26, -4]) braid(P, [[x + d - 10, y - 60], [x + d + 8, y], [x + d - 8, y + 56]], 13, col, { glow: 0.3 });
+}
+// The whole seal. o: everything head() takes, plus pose ("pull" | "haul" | "meet" | "reach" | "rest" | "run"), dir (1 runs right,
+// -1 left), phase (run cycle in radians, from t if left out), link (false hides the cords), flex 0..1 (the strain of the pull), cape
+// false to leave it off. Draw inside P.with(place(x, y, h), ...) with k: inkFor(h) to put it in a scene. It only ever holds its own cord.
 export function figure(Q, o = {}) {
   const { t = 0, pose = "pull", pal = PAL, rim = "#ff9a5c", link = true, flex = 0 } = o, run = pose === "run";
   const dir = run ? o.dir ?? 1 : 1, wind = o.wind ?? (run ? 2 : 1), ph = o.phase ?? t * 9.4;
   const P = weigh(Q, o.k ?? 1, dir), s = { t, wind, pal, rim }, strain = flex * 14 + (pose === "pull" ? 1.6 * Math.sin(t * 23) : 0);
-  const swing = run ? Math.sin(ph) : 0;
-  const arms = ARMS[pose].map(([e, w], i) => [[e[0] + (i ? strain : -strain) + 22 * swing, e[1] + (i ? 14 : -14) * swing], [w[0] + (i ? strain : -strain) + 30 * swing, w[1] + (i ? 30 : -30) * swing]]);
+  // a runner pumps each arm against the leg on its side: the upper arm swings from the shoulder, the forearm stays cocked
+  const pump = (i) => {
+    const th = (i ? -1.05 : 1.05) * Math.sin(ph), [sx, sy] = SHOULDERS[i], e = [sx + 170 * Math.sin(th), sy + 170 * Math.cos(th)], f = th + 1.6;
+    return [e, [e[0] + 140 * Math.sin(f), e[1] + 140 * Math.cos(f)]];
+  };
+  const arms = run ? [pump(0), pump(1)] : ARMS[pose].map(([e, w], i) => [[e[0] + (i ? strain : -strain), e[1]], [w[0] + (i ? strain : -strain), w[1]]]);
   // a runner leans into it and bobs; the legs stay under the hips
-  const c = Math.cos(run ? 0.22 : 0), sn = Math.sin(run ? 0.22 : 0), bob = run ? -26 * Math.abs(Math.cos(ph)) : 0;
+  const c = Math.cos(run ? 0.36 : 0), sn = Math.sin(run ? 0.36 : 0), bob = run ? -52 * Math.abs(Math.cos(ph)) : 0;
   const lean = (x, y) => [640 + c * (x - 640) - sn * (y - 770), 770 + bob + sn * (x - 640) + c * (y - 770)];
-  // the cord takes two turns round each pulling fist and its end flies loose
-  const gripped = (a, b) => {
-    for (const [p, dx, ang, side, i] of [[a, -8, -0.1, 1, 0], [b, 8, Math.PI - 0.14, -1, 1]]) {
-      const X = p[0] + dx, Y = p[1], col = i ? ROPE.b : ROPE.a, f = Math.sin(t * 6 + i * 2) * 22 * wind;
-      if (link) tail(P, i ? [[X + 10, Y + 30], [X + 76, Y + 110 + f * 0.5], [X + 40 - 20 * wind, Y + 196], [X + 104 - 40 * wind + f, Y + 262]] : [[X - 20, Y + 30], [X - 100, Y + 84 + f * 0.5], [X - 176 - 30 * wind, Y + 40 + f], [X - 272 - 50 * wind, Y + 84]], 11, col);
+  // the one cord: stretched between both fists, its end loose on the left, its lead running off toward whoever holds the other
+  const solo = () => {
+    const [a, b] = [arms[0][1], arms[1][1]], col = pal.cord, f = Math.sin(t * 6) * 22 * wind;
+    const A = [a[0] - 8, a[1]], B = [b[0] + 8, b[1]];
+    if (link) {
+      braid(P, [B, [B[0] + 300, B[1] - 66], [B[0] + 1500, B[1] - 260]], 17, col, { glow: 0.9 });
+      braid(P, [A, [644, 600 + 4 * Math.sin(t * 31)], B], 19, col, { glow: 0.9 });
+      tail(P, [[A[0] - 20, A[1] + 30], [A[0] - 100, A[1] + 84 + f * 0.5], [A[0] - 176 - 30 * wind, A[1] + 40 + f], [A[0] - 272 - 50 * wind, A[1] + 84]], 11, col);
+    }
+    for (const [[X, Y], ang, side] of [[A, -0.1, 1], [B, Math.PI - 0.14, -1]]) {
       fist(P, X, Y, ang, side, 1.16, pal);
       if (link) for (const d of [-18, 6]) braid(P, [[X + d - 14, Y - 58], [X + d + 4, Y], [X + d - 6, Y + 54]], 12, col, { glow: 0.3 });
     }
@@ -434,26 +399,32 @@ export function figure(Q, o = {}) {
     collar(P, s);
     arms.forEach(([e, w], i) => { if (!run || i) sleeve(P, SHOULDERS[i], e, w, pal, rim); });
     if (o.cape !== false) cape(P, s);
-    if (pose === "pull") {
-      const [a, b] = link ? loops(P, { x: 644, y: 584, rx: 158, ry: 90, gap: 90 + strain, tilt: -0.17, w: 19, t, glow: o.cordGlow ?? 1 }) : [arms[0][1], arms[1][1]];
-      return gripped(a, b);
+    if (pose === "pull") return solo();
+    if (pose === "haul") return fist(P, arms[0][1][0] + 40, arms[0][1][1] + 4, 0.05, 1, 1.12, pal);
+    if (pose === "meet" || pose === "trail") {
+      if (pose === "trail") openHand(P, arms[0][1][0] - 36, arms[0][1][1] + 14, 2.75, 1, 1.1, pal, { curl: 0.35 });
+      else fist(P, arms[0][1][0] + 34, arms[0][1][1] - 16, -0.5, 1, 1.05, pal);
+      // o.clasp: the scene draws the joined hands itself
+      if (o.clasp) return;
+      const [e, w] = arms[1], ang = Math.atan2(w[1] - e[1], w[0] - e[0]);
+      return openHand(P, w[0] + 44 * Math.cos(ang), w[1] + 44 * Math.sin(ang), ang - 0.16, -1, 1.25, pal);
     }
     arms.forEach(([e, w], i) => {
       const ang = Math.atan2(w[1] - e[1], w[0] - e[0]), X = w[0] + 40 * Math.cos(ang), Y = w[1] + 40 * Math.sin(ang);
       if (run && !i) return;
       if (i && pose !== "rest") openHand(P, X, Y, ang - 0.1, -1, 1.15, pal); else fist(P, X, Y, ang, i ? -1 : 1, 1.05, pal);
     });
-    // one cord still knotted round the wrist, streaming back
+    // its cord still knotted round the wrist, streaming back
     if (link) {
       const [x, y] = arms[1][1], f = Math.sin(t * 5) * 20;
-      braid(P, [[x - 26, y - 34], [x + 2, y + 4], [x + 8, y + 40]], 13, ROPE.b, { glow: 0.7 });
-      tail(P, [[x, y + 20], [x - 90 - 30 * wind, y + 90 + f], [x - 220 - 80 * wind, y + 50 - f], [x - 340 - 120 * wind, y + 100 + f]], 11, ROPE.b);
+      braid(P, [[x - 26, y - 34], [x + 2, y + 4], [x + 8, y + 40]], 13, pal.cord, { glow: 0.7 });
+      tail(P, [[x, y + 20], [x - 90 - 30 * wind, y + 90 + f], [x - 220 - 80 * wind, y + 50 - f], [x - 340 - 120 * wind, y + 100 + f]], 11, pal.cord);
     }
   };
   const body = () => {
     if (!run) { legs(P, s); return Q.with((x, y) => [x, y], upper); }
     // the far arm goes behind everything
-    Q.with(lean, () => { sleeve(P, SHOULDERS[0], ...arms[0], pal, rim); fist(P, arms[0][1][0] - 30, arms[0][1][1] + 30, 2.3, 1, 1.05, pal); });
+    Q.with(lean, () => { const [e, w] = arms[0], ang = Math.atan2(w[1] - e[1], w[0] - e[0]); sleeve(P, SHOULDERS[0], e, w, pal, rim); fist(P, w[0] + 40 * Math.cos(ang), w[1] + 40 * Math.sin(ang), ang, -1, 1.05, pal); });
     Q.with((x, y) => [x, y + bob], () => { stride(P, s, ph + Math.PI, true); stride(P, s, ph, false); });
     Q.with(lean, upper);
   };
@@ -471,4 +442,4 @@ export const SILHOUETTE = [
   [[780, 414], [1000, 470], [1000, 580], [870, 590], [760, 510]],
   [[598, 420], [448, 418], [120, 386, 1], [266, 458], [196, 512, 1], [446, 530], [590, 446]],
 ];
-export { turn };
+export { turn, legs, weigh, foam, blow, WAVE };

@@ -116,6 +116,7 @@ export function legs(P, o = {}) {
   P.fill(SKIRT, { col: ROBE.base, col2: ROBE.dark, grad: [420, 880, 640, 1160], hard: 0.5, ink: INK, inkW: 7, tex: 0.35, rim, rimW: 13, rimDir: [-0.75, -0.65] });
   for (const m of [-1, 1]) {
     const X = (x) => 640 + m * x;
+    if (o.stand) continue; // the knees and their plates belong to the seated pose
     P.fill([[X(-250), 830], [X(-340), 850], [X(-372), 900], [X(-356), 956], [X(-330), 900], [X(-290), 872], [X(-200), 862]], { ...C, col: ROBE.lit }); // the knee under the cloth
     for (const [s, w] of [[[[-290, 920], [-320, 1060], [-396, 1220]], 66], [[[-240, 880], [-222, 1050], [-270, 1220]], 54], [[[-170, 850], [-132, 1020], [-150, 1220]], 40]])
       P.fill(ribbon(s.map(([x, y]) => [X(x), y]), [0, w * 0.7, w]), { ...C, col: ROBE.dark });

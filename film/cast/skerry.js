@@ -1,7 +1,7 @@
 // The arena duel's champion, an original: the seal as Skerry, the breakwater fighter. Ink-black tied hair, tally ticks round the
 // eyes, a vermilion scarf and sash, rope-wrapped hands, one bronze scale on the shoulder. The head is in skerry-head.js.
 import { CX, flip, hash, turn } from "./seal-head.js";
-import { fist, hatch, local, oval, palm, rope, segment } from "./skerry-parts.js";
+import { fist, hatch, local, oval, palm, rope, segment, solve } from "./skerry-parts.js";
 import { EXPRESSIONS, HAIR, INK, RED, flyaways, hairBack, hairFront, head } from "./skerry-head.js";
 export { EXPRESSIONS, HAIR, RED, fist, palm, rope, head, hairBack, hairFront, flyaways, turn };
 
@@ -11,7 +11,15 @@ const DARK = { base: "#2a1f3d", lit: "#4d3a66", dark: "#140e22" };
 const BRONZE = { base: "#b98232", lit: "#f1c86a", dark: "#6d4416" };
 
 // ---- the body, standing 1100 tall from the crest to the soles at (640, 1100)
-const TORSO = [[566, 356], [552, 396], [498, 416], [446, 444], [452, 500], [498, 548], [520, 610], [556, 668], [548, 724], [640, 736], [732, 724], [724, 668], [760, 610], [782, 548], [828, 500], [834, 444], [782, 416], [728, 396], [714, 356]];
+// one round seal body, shoulders running straight into the head
+const TORSO = [[530, 330], [478, 386], [440, 464], [430, 560], [446, 652], [494, 722], [562, 752], [640, 760], [718, 752], [786, 722], [834, 652], [850, 560], [840, 464], [802, 386], [750, 330]];
+// short legs: everything below the hips is pressed toward the soles, and the body sits down onto them
+const LEGK = 0.72, SQUAT = (1100 - 716) * (1 - LEGK);
+const short = (px, py) => [640 + (px - 640) * 1.08, py > 716 ? 1100 - (1100 - py) * LEGK : py];
+// the head is bigger than a man's and sunk between the shoulders
+const seat = (px, py) => [640 + (px - 640) * 1.1, 394 + (py - 360) * 1.1];
+// where the leading knuckle of the strike lands, in the rig's own px
+export const KNUCKLE = [1190, 225 + SQUAT];
 const LEG = [[552, 716, 1], [640, 728], [642, 806], [590, 850], [556, 900], [536, 964], [508, 1030, 1], [424, 1036, 1], [432, 962], [452, 902], [440, 860], [492, 806], [520, 760]];
 
 function scarf(P, t, wind, rim) {
@@ -27,9 +35,6 @@ function scarf(P, t, wind, rim) {
 function legs(P, rim, sides = [(p) => p, flip]) {
   for (const m of sides) {
     // the flipper feet
-    const foot = m([[436, 1032], [498, 1028], [502, 1064], [488, 1094], [468, 1082], [448, 1100], [430, 1084], [402, 1100], [388, 1082], [360, 1086], [384, 1056]]);
-    P.fill(foot, { col: SKIN.skin, shade: SKIN.deep, shadeW: 20, ink: INK, inkW: 3.2, tex: 0.25, rim, rimW: 5 });
-    for (const a of [[[470, 1052], [468, 1080]], [[444, 1054], [430, 1082]], [[418, 1056], [390, 1080]]]) P.line(m(a), [3, 0], INK, {});
     const leg = m(LEG);
     P.fill(leg, { col: DARK.base, col2: DARK.dark, grad: [640, 880, 640, 1040], ink: INK, inkW: 3.4, tex: 0.35, shade: DARK.dark, shadeW: 34, rim, rimW: 6 });
     P.fill(m([[548, 756], [590, 770], [530, 830], [480, 872], [470, 852], [510, 800]]), { col: DARK.lit, clip: leg, tex: 0.35 });
@@ -39,26 +44,25 @@ function legs(P, rim, sides = [(p) => p, flip]) {
     const cuff = m([[422, 1004, 1], [515, 998, 1], [506, 1040, 1], [424, 1046, 1]]);
     P.fill(cuff, { col: BRONZE.base, shade: BRONZE.dark, shadeW: 20, ink: INK, inkW: 3, rim, rimW: 4 });
     P.line(m([[426, 1020], [468, 1018], [510, 1014]]), [2.6, 2.6], BRONZE.lit, {});
+    // a broad webbed flipper, round at every tip
+    const foot = m([[436, 1024], [508, 1022], [526, 1062], [508, 1098], [474, 1100], [452, 1086], [424, 1108], [392, 1104], [376, 1090], [340, 1106], [296, 1100], [284, 1074], [334, 1052], [384, 1030]]);
+    P.fill(foot, { col: SKIN.skin, shade: SKIN.deep, shadeW: 26, ink: INK, inkW: 4, tex: 0.25, rim, rimW: 7 });
+    for (const a of [[[478, 1046], [472, 1072], [462, 1088]], [[438, 1046], [408, 1074], [380, 1088]], [[404, 1042], [360, 1058], [318, 1072]]]) P.line(m(a), [1, 5, 0], INK, { clip: foot });
   }
 }
 function torso(P, t, rim) {
   P.fill(TORSO, { col: SKIN.skin, col2: SKIN.shade, grad: [640, 560, 640, 720], hard: 0.5, ink: INK, inkW: 3.4, tex: 0.3, shade: SKIN.shade, shadeW: 26, rim, rimW: 9 });
   const c = { clip: TORSO };
-  // the cream belly, then the planes of the chest and stomach
-  P.fill([[640, 430], [690, 452], [704, 520], [690, 610], [666, 700], [640, 720], [614, 700], [590, 610], [576, 520], [590, 452]], { ...c, col: CREAM, col2: "#b7a59e", grad: [640, 520, 640, 700], hard: 0.6, jag: 12, soft: 3, tex: 0.3 });
-  P.fill([[566, 380], [640, 404], [714, 380], [712, 340], [566, 340]], { ...c, col: SKIN.deep, soft: 3 });
+  // the cream belly, soft as a pup's
+  P.fill([[640, 350], [712, 420], [752, 520], [748, 640], [708, 724], [640, 746], [572, 724], [532, 640], [528, 520], [568, 420]], { ...c, col: CREAM, col2: "#bfae9f", grad: [640, 560, 640, 730], hard: 0.6, jag: 16, soft: 2, tex: 0.35 });
   for (const m of [(p) => p, flip]) {
-    P.fill(m([[638, 500], [606, 514], [560, 512], [516, 486], [526, 524], [570, 544], [612, 540], [638, 524]]), { ...c, col: SKIN.shade, a1: 0.85 });
-    P.line(m([[500, 480], [542, 510], [596, 516], [636, 500]]), [0, 4.4, 3.6, 2], INK, c);
-    P.line(m([[566, 390], [592, 424], [636, 436]]), [0, 3.2, 1], INK, c);
-    P.line(m([[470, 448], [500, 470], [506, 500]]), [0, 3, 0], INK, c);
-    for (const [y, a] of [[560, 40], [602, 36], [642, 30]]) { P.fill(m([[636, y + 14], [636 - a, y + 22], [636 - a * 0.9, y + 30], [636, y + 24]]), { ...c, col: SKIN.shade, a1: 0.7, soft: 1.5 }); P.line(m([[636, y + 14], [636 - a * 0.6, y + 24], [636 - a - 8, y + 16]]), [1, 3, 0], INK, { ...c, a1: 0.8 }); }
-    for (const q of [[[520, 560], [544, 580], [566, 586]], [[532, 592], [550, 610], [570, 614]], [[560, 660], [584, 692], [604, 712]]]) P.line(m(q), [0, 3, 0], INK, { ...c, a1: 0.7 });
-    for (let i = 0; i < 26; i++) { const x = 470 + 140 * hash(i), y = 440 + 260 * hash(i + 30); P.line(m([[x, y], [x + 3, y + 7], [x + 4, y + 13]]), [0, 1.6, 0], INK, { ...c, a1: 0.4 }); }
+    P.line(m([[470, 470], [500, 500], [536, 508]]), [0, 4, 0], INK, c);
+    P.line(m([[520, 640], [556, 700], [604, 726]]), [0, 3.4, 0], INK, { ...c, a1: 0.7 });
+    for (let i = 0; i < 40; i++) { const x = 452 + 176 * hash(i), y = 420 + 300 * hash(i + 30); P.line(m([[x, y], [x + 3, y + 7], [x + 4, y + 13]]), [0, 1.8, 0], INK, { ...c, a1: 0.4 }); }
   }
-  P.line([[640, 514], [640, 600], [640, 690]], [0, 3.4, 0], INK, c);
+  P.line([[626, 640], [640, 648], [654, 640]], [0, 3, 0], "#7a675f", c);
   // one flat shadow down the side away from the light, and the head's cast shadow on the chest
-  P.fill([[736, 398, 1], [860, 440], [820, 760], [668, 760, 1], [726, 660], [736, 588, 1], [700, 540], [776, 500, 1], [760, 440]], { ...c, col: "#160d2c", a1: 0.45 });
+  P.fill([[764, 360, 1], [900, 440], [860, 780], [668, 780, 1], [758, 700], [796, 590, 1], [772, 520], [808, 470, 1], [790, 420]], { ...c, col: "#160d2c", a1: 0.42 });
   hatch(P, 540, 536, { ang: 2.3, len: 34, n: 8, gap: 9, ...c });
   hatch(P, 752, 530, { ang: 1.0, len: 34, n: 8, gap: -9, ...c });
   hatch(P, 556, 650, { ang: 2.0, len: 30, n: 6, gap: 8, ...c });
@@ -105,15 +109,6 @@ function sash(P, t, wind, rim) {
   for (const x of [622, 636]) P.line([[x, 706], [x + 7, 716], [x + 2, 726]], [0, 2, 0], INK, { clip: fish });
 }
 
-function deltoids(P, rim) {
-  for (const m of [(p) => p, flip]) {
-    const q = m([[540, 404], [492, 414], [450, 440], [434, 488], [440, 532], [470, 520], [490, 488], [520, 462], [556, 440]]);
-    P.fill(q, { col: SKIN.skin, shade: SKIN.shade, shadeW: 24, ink: INK, inkW: 3, tex: 0.25, rim, rimW: 8 });
-    P.line(m([[478, 428], [458, 468], [460, 500]]), [0, 3.4, 0], INK, {});
-    hatch(P, ...m([[446, 500]])[0], { ang: m === flip ? 2.1 : 1.05, len: 30, n: 5, gap: m === flip ? 8 : -8, clip: q });
-  }
-}
-
 // arms: shoulder, elbow, wrist on the left of the picture; mirrored for the right
 const flesh = (rim) => ({ col: SKIN.skin, shade: SKIN.shade, shadeW: 30, ink: INK, inkW: 3.4, tex: 0.25, rim, rimW: 8 });
 function coils(P, a, b, rim) {
@@ -142,30 +137,69 @@ const POSES = {
   power: [[[476, 466], [352, 556], [362, 650], { x: 362, y: 706, s: 0.8, ang: 2.95 }], [[476, 466], [352, 556], [362, 650], { x: 362, y: 706, s: 0.8, ang: 2.95 }]],
   // the one counter, straight down the lens
   counter: [[[476, 466], [356, 530], [420, 640], { x: 446, y: 640, s: 0.52, ang: 1.9 }], [[478, 470], [372, 626], [480, 650], { x: 552, y: 596, s: 1.45, ang: 0.8 }]],
+  strike: [[[476, 466], [380, 590], [470, 620], { x: 500, y: 610, s: 0.6, ang: 1.6 }], [[500, 470], [330, 372], [190, 282], { x: 130, y: 240, s: 1.1, ang: -0.94 }]],
 };
 
-// o: x, y (where the soles stand), s (scale), t, wind, yaw/pitch/roll, expression, pose (idle|guard|power|counter), lean, rim
+// where his right-of-picture shoulder lands on the sheet
+export const shoulder = ({ x, y, s, lean = 0 }) => {
+  const c = Math.cos(lean), n = Math.sin(lean);
+  return [x + s * (c * 164 - n * -254), y + s * (SQUAT + 720 + n * 164 + c * -254 - 1100)];
+};
+// a sheet point back into the trunk's own px
+function inTrunk({ x, y, s, lean = 0 }, [X, Y]) {
+  const u = (X - x) / s, v = (Y - y) / s + 1100 - SQUAT - 720, c = Math.cos(lean), n = Math.sin(lean);
+  return [640 + c * u + n * v, 720 - n * u + c * v];
+}
+// the arm thrown toward the lens, in sheet px: a round shoulder, the elbow, a forearm that flares into the fist (s wide)
+export function throwArm(P, sh, el, wr, s, w = 1, rim = "#ffd36a", look = { ...SKIN, cord: true }) {
+  const style = { col: look.skin, shade: look.shade, shadeW: 36 * w, ink: INK, inkW: 4.6, tex: 0.25, rim, rimW: 9 };
+  segment(P, sh, el, [118 * w, 132 * w, 88 * w], style);
+  P.fill(oval(sh[0], sh[1], 54 * w, 52 * w), { col: look.skin, wob: 0 });
+  P.line([[sh[0] - 46 * w, sh[1] + 12 * w], [sh[0] - 8 * w, sh[1] + 34 * w], [sh[0] + 40 * w, sh[1] + 10 * w]], [0, 6 * w, 0], INK);
+  segment(P, el, wr, [92 * w, 82 * w + 52 * s, 128 * s], style);
+  const dx = wr[0] - el[0], dy = wr[1] - el[1], L = Math.hypot(dx, dy) || 1;
+  if (!look.cord) return void segment(P, [el[0] + dx * 0.68, el[1] + dy * 0.68], [el[0] + dx * 0.95, el[1] + dy * 0.95], [62 * w + 70 * s, 62 * w + 80 * s, 64 * w + 84 * s], { ...style, col: "#b27a2e", shade: "#62391a" });
+  for (const u of [0.66, 0.78, 0.9]) {
+    const half = (43 * w + 26 * s) * (1 - u) * 1.2 + 62 * s * u, at = (a, k) => [el[0] + dx * a - (dy / L) * k, el[1] + dy * a + (dx / L) * k];
+    rope(P, [at(u - 0.05, -half), at(u + 0.03, 0), at(u - 0.02, half)], Math.min(30, 13 * s), { rim });
+  }
+}
+
+// o: x, y (where the soles stand), s (scale), t, wind, yaw/pitch/roll, expression, pose (idle|guard|power|counter|strike), lean, rim,
+// noArm (the scene draws his right-of-picture arm itself), reach {to, s, glow} (that arm thrown, knuckles on the sheet point `to`)
 export function champion(P, o = {}) {
   const { x = 640, y = 1100, s = 1, t = 0, wind = 1, pose = "guard", lean = 0 } = o;
   const rim = o.rim ?? "#ffd36a", breathe = 2.4 * Math.sin(t * 2.1);
   local(P, { x, y, s, from: [640, 1100] }, (p) => {
-    const [L, R] = POSES[pose];
-    scarf(p, t, wind, rim);
-    legs(p, rim);
+    let [L, R] = POSES[pose];
+    const front = pose === "counter" || pose === "strike" || !!o.reach;
+    if (o.reach) {
+      const k = o.reach.s / s, a = solve([804, 466], inTrunk({ x, y, s, lean }, o.reach.to), k, 140, o.reach.bend ?? 1), m = ([px, py]) => [1280 - px, py];
+      R = [R[0], m(a.el), m(a.wr), { x: 1280 - a.x, y: a.y, s: k, ang: -a.ang, glow: o.reach.glow }];
+    }
+    p.with((px, py) => [px, py + SQUAT], () => scarf(p, t, wind, rim));
+    p.with(short, () => legs(p, rim));
     // the trunk breathes and leans about the hips
     const c = Math.cos(lean), n = Math.sin(lean);
-    p.with((px, py) => [640 + c * (px - 640) - n * (py - 720), 720 + n * (px - 640) + c * (py - 720) + breathe * Math.max(0, Math.min(1, (760 - py) / 200))], () => {
+    p.with((px, py) => [640 + c * (px - 640) - n * (py - 720), SQUAT + 720 + n * (px - 640) + c * (py - 720) + breathe * Math.max(0, Math.min(1, (760 - py) / 200))], () => {
       torso(p, t, rim);
       sash(p, t, wind, rim);
       arm(p, -1, L, L[3], rim);
-      if (pose !== "counter") arm(p, 1, R, R[3], rim);
-      deltoids(p, rim);
+      if (!front && !o.noArm) arm(p, 1, R, R[3], rim);
       pauldron(p, rim);
-      head(p, { ...o, t, rim });
-      collar(p, rim);
-      if (pose === "counter") arm(p, 1, R, R[3], rim);
+      p.with(seat, () => head(p, { ...o, t, rim }));
+      p.with((px, py) => [px, py + 46], () => collar(p, rim));
+      if (front && !o.noArm) arm(p, 1, R, R[3], rim);
     });
   });
+}
+
+// the hind flippers, out from under the sash
+function tail(P, sway, rim) {
+  const q = [[600, 700], [680, 700], [672, 790], [716, 846], [790, 872], [800, 908], [762, 918], [726, 906], [700, 920], [662, 884], [640, 852], [618, 884], [580, 920], [554, 906], [518, 918], [480, 908], [490, 872], [564, 846], [608, 790]].map(([x, y]) => [x + sway * Math.max(0, (y - 700) / 200), y]);
+  P.fill(q, { col: SKIN.shade, shade: SKIN.deep, shadeW: 44, ink: INK, inkW: 4.4, tex: 0.3, rim, rimW: 7 });
+  P.fill([[590, 700, 1], [690, 700, 1], [676, 796], [640, 822], [604, 796]], { clip: q, col: "#160d2c", a1: 0.6 });
+  for (const m of [(p) => p, flip]) for (const a of [[[624, 790], [590, 850], [502, 896]], [[628, 804], [610, 860], [568, 902]]]) P.line(m(a).map(([x, y]) => [x + sway * Math.max(0, (y - 700) / 200), y]), [0, 5, 0], INK, { clip: q });
 }
 
 // seen from behind, walking away: same soles and height as champion. step is the walk phase in radians.
@@ -173,54 +207,76 @@ export function back(P, o = {}) {
   const { x = 640, y = 1100, s = 1, t = 0, wind = 1, step = 0 } = o;
   const rim = o.rim ?? "#ffd36a", mirror = (px, py) => [1280 - px, py];
   local(P, { x, y, s, from: [640, 1100] }, (p) => {
+    const hips = Math.sin(step), bob = -46 * Math.abs(Math.cos(step));
+    // the tail hangs behind, between the legs
+    p.with((px, py) => [640 + (px - 640) * 0.66 + 22 * hips, py + SQUAT + bob], () => tail(p, 40 * hips, rim));
     for (const [i, m] of [(q) => q, flip].entries()) {
-      const lift = 70 * Math.max(0, Math.sin(step + i * Math.PI));
-      p.with((px, py) => [px, py - lift * Math.max(0, (py - 740) / 360)], () => legs(p, rim, [m]));
+      // one foot planted while the other comes up, its knee out
+      const lift = Math.max(0, Math.sin(step + i * Math.PI)), side = i ? 1 : -1;
+      p.with((px, py) => { const k = Math.max(0, (py - 780) / 320); return [px + side * 46 * lift * Math.sin(Math.PI * Math.min(1, k)), py - 185 * lift * k]; }, () => p.with(short, () => legs(p, rim, [m])));
     }
-    p.with((px, py) => [px + 8 * Math.sin(step), py - 9 * Math.abs(Math.cos(step))], () => {
-      p.fill(TORSO, { col: SKIN.skin, col2: SKIN.shade, grad: [640, 520, 640, 730], hard: 0.5, ink: INK, inkW: 3.4, tex: 0.3, shade: SKIN.shade, shadeW: 30, rim, rimW: 10 });
-      const c = { clip: TORSO };
-      p.fill([[748, 400, 1], [870, 460], [820, 760], [684, 760, 1], [740, 640], [700, 520, 1]], { ...c, col: "#160d2c", a1: 0.45 });
-      p.line([[640, 400], [636, 480], [642, 570], [640, 660]], [0, 6, 5, 0], INK, c);
-      for (const m of [(q) => q, flip]) {
-        p.line(m([[628, 416], [580, 436], [540, 486], [552, 540], [596, 552], [626, 520]]), [0, 4.4, 4, 0], INK, c);
-        p.line(m([[470, 452], [520, 462], [552, 444]]), [0, 3.6, 0], INK, c);
-        p.line(m([[524, 560], [560, 620], [620, 656]]), [0, 4, 0], INK, c);
-        p.fill(m([[548, 480], [600, 462], [620, 500], [572, 528]]), { ...c, col: SKIN.shade, a1: 0.6, soft: 4 });
-        hatch(p, ...m([[540, 590]])[0], { ang: m === flip ? 2.2 : 0.95, len: 40, n: 8, gap: m === flip ? 8 : -8, ...c });
+    p.with((px, py) => [px + 22 * hips, py + SQUAT + bob], () => {
+      // the shoulders turn against the hips
+      p.with((px, py) => { const k = Math.max(0, (700 - py) / 300); return [px - 40 * hips * k, py + 0.09 * hips * k * (px - 640)]; }, () => {
+        p.fill(TORSO, { col: SKIN.skin, col2: SKIN.shade, grad: [640, 520, 640, 730], hard: 0.5, ink: INK, inkW: 3.4, tex: 0.3, shade: SKIN.shade, shadeW: 30, rim, rimW: 10 });
+        const c = { clip: TORSO };
+        p.fill([[764, 360, 1], [900, 440], [850, 780], [690, 780, 1], [770, 640], [730, 520, 1]], { ...c, col: "#160d2c", a1: 0.45 });
+        p.line([[640, 420], [636, 500], [642, 580], [640, 660]], [0, 5, 4, 0], INK, c);
+        for (const m of [(q) => q, flip]) {
+          p.line(m([[470, 462], [528, 500], [582, 496]]), [0, 4, 0], INK, c);
+          p.line(m([[500, 590], [540, 628], [590, 646]]), [0, 3.4, 0], INK, c);
+          for (let i = 0; i < 24; i++) { const X = 450 + 180 * hash(i + 7), Y = 420 + 220 * hash(i + 70); p.line(m([[X, Y], [X + 2, Y + 8], [X + 3, Y + 15]]), [0, 2, 0], INK, { ...c, a1: 0.45 }); }
+          hatch(p, ...m([[520, 560]])[0], { ang: m === flip ? 2.2 : 0.95, len: 40, n: 8, gap: m === flip ? 8 : -8, ...c });
+        }
+      });
+      for (const [dx, seed] of [[-104, 0], [70, 2]]) {
+        const sw = 22 * Math.sin(t * 4 + seed) - 34 * hips, end = [[622 + dx, 712], [664 + dx, 716], [690 + dx + sw * 0.5, 830], [700 + dx + sw, 906, 1], [670 + dx + sw, 876, 1], [642 + dx + sw, 910, 1], [636 + dx + sw * 0.4, 820]];
+        p.fill(end, { col: RED.base, col2: RED.dark, grad: [640, 720, 700, 920], hard: 0.6, jag: 14, ink: INK, inkW: 3, rim, rimW: 5 });
       }
-      const belt = [[546, 660, 1], [640, 676], [734, 660, 1], [748, 732, 1], [640, 750], [532, 732, 1]];
+      const belt = [[506, 660, 1], [640, 690], [774, 660, 1], [792, 726, 1], [640, 764], [488, 726, 1]];
       p.fill(belt, { col: RED.base, shade: RED.dark, shadeW: 24, light: [0, -1], ink: INK, inkW: 3.4, tex: 0.35, rim, rimW: 6 });
-      for (const l of [[[540, 684], [640, 704], [740, 682]], [[536, 712], [640, 732], [744, 708]]]) p.line(l, [2, 4, 2], INK, { clip: belt, a1: 0.8 });
-      for (const [dx, seed] of [[-34, 0], [20, 2]]) {
-        const sw = 22 * Math.sin(t * 4 + seed) + 30 * Math.sin(step), tail = [[622 + dx, 712], [664 + dx, 716], [690 + dx + sw * 0.5, 830], [700 + dx + sw, 926, 1], [670 + dx + sw, 896, 1], [642 + dx + sw, 930, 1], [636 + dx + sw * 0.4, 820]];
-        p.fill(tail, { col: RED.base, col2: RED.dark, grad: [640, 720, 700, 920], hard: 0.6, jag: 14, ink: INK, inkW: 3, rim, rimW: 5 });
-      }
-      p.fill(oval(640, 708, 34, 22), { col: RED.lit, shade: RED.dark, shadeW: 16, ink: INK, inkW: 3 });
+      for (const l of [[[500, 690], [640, 720], [780, 690]], [[494, 718], [640, 748], [786, 716]]]) p.line(l, [2, 4, 2], INK, { clip: belt, a1: 0.8 });
+      p.fill(oval(640, 718, 34, 24), { col: RED.lit, shade: RED.dark, shadeW: 16, ink: INK, inkW: 3 });
       for (const [k, side] of [[0, -1], [1, 1]]) {
-        const swing = 26 * Math.sin(step + k * Math.PI);
-        const L = [[476, 466], [424, 590 - swing * 0.4], [424, 694 - swing], { x: 424, y: 742 - swing, s: 0.42, ang: 3.14 }];
+        // each hand swings against the foot on its side
+        const swing = -105 * Math.sin(step + k * Math.PI);
+        const L = [[476, 466], [420 - swing * 0.3, 590 - swing * 0.4], [412 - swing * 0.2, 692 - swing], { x: 412 - swing * 0.2, y: 742 - swing * 1.05, s: 0.46 - swing * 0.0006, ang: 3.14 }];
         arm(p, side, L, L[3], rim);
       }
-      deltoids(p, rim);
       p.with(mirror, () => pauldron(p, rim));
-      p.with(mirror, () => hairBack(p, { t, wind, rim }));
-      const skull = [[640, 96], [700, 104], [750, 140], [774, 200], [778, 270], [764, 320], [792, 356, 1], [730, 348], [736, 396, 1], [686, 372], [662, 420, 1], [640, 378], [610, 418, 1], [592, 372], [540, 394, 1], [550, 346], [486, 356, 1], [516, 316], [502, 270], [506, 200], [530, 140], [580, 104]];
-      for (const m of [(q) => q, flip]) for (const [a, b] of [[284, 8], [304, 2], [324, -10]]) p.line(m([[520, a], [486, a + b * 0.4], [452, a + b]]), [2, 1.6, 0], "#f2e9e6", {});
-      p.fill(skull, { col: HAIR.base, col2: HAIR.dark, grad: [640, 150, 640, 380], hard: 0.6, jag: 26, ink: INK, inkW: 3.6, tex: 0.25, rim, rimW: 10 });
-      for (const [a, b, c2] of [[[520, 300], [530, 160], [628, 84]], [[560, 370], [560, 210], [632, 90]], [[620, 390], [612, 230], [638, 92]], [[700, 370], [712, 210], [648, 90]], [[756, 300], [744, 160], [652, 84]], [[660, 390], [672, 240], [642, 94]]]) p.line([a, b, c2], [0, 6, 2], HAIR.lit, { clip: skull });
-      p.line([[530, 190, 1], [566, 140], [590, 160, 1], [622, 120], [646, 150, 1], [684, 122], [702, 150, 1], [748, 176]], [0, 9, 9, 9, 0], HAIR.shine, { clip: skull, a1: 0.85 });
-      collar(p, rim);
-      for (const [i, v] of [72, 86, 100].entries()) { const q = [[610, v + 6], [640, v - 4 + i], [668, v + 4]]; p.line(q, [15, 17, 15], INK, {}); p.line(q, [10, 12, 10], i === 1 ? RED.lit : RED.base, {}); }
+      p.with(seat, () => nape(p, t, wind, rim));
+      p.with((px, py) => [px, py + 46], () => collar(p, rim));
     });
   });
 }
 
-// the whole figure as flat shapes (guard stance), for silhouettes
-export const SILHOUETTE = [
-  TORSO, LEG, flip(LEG),
-  [[505, 290], [492, 170], [520, 110], [424, 190], [416, 284], [318, 296], [340, 200], [270, 222], [330, 134], [358, 40], [352, -8], [420, -38], [506, -36], [590, 40], [640, 52], [724, -6], [690, 60], [772, 116], [790, 170], [782, 300], [775, 330], [700, 392], [580, 392], [505, 330]],
-  [[446, 444], [370, 560], [350, 600], [420, 610], [462, 560], [520, 500]],
-  [[834, 444], [920, 590], [900, 620], [830, 690], [790, 640], [840, 590], [782, 520]],
-  [[700, 372], [884, 362], [1050, 286], [1190, 214], [1060, 356], [906, 428], [780, 450]],
-];
+// the back of the seal's head: a round grey crown, cheeks wider than the hair, whiskers past them, a topknot
+function nape(P, t, wind, rim) {
+  const skull = [[640, 112], [726, 126], [780, 178], [794, 236], [782, 270, 1], [826, 300], [832, 346], [796, 386], [710, 404], [640, 408], [570, 404], [484, 386], [448, 346], [454, 300], [498, 270, 1], [486, 236], [500, 178], [554, 126]];
+  P.fill(skull, { col: SKIN.skin, col2: SKIN.shade, grad: [640, 240, 640, 390], hard: 0.6, jag: 18, ink: INK, inkW: 4, tex: 0.35, rim, rimW: 12 });
+  const c = { clip: skull };
+  P.fill([[440, 344, 1], [520, 382], [640, 390], [760, 382], [840, 344, 1], [840, 430, 1], [440, 430, 1]], { ...c, col: CREAM, ink: INK, inkW: 2.4 });
+  for (const m of [(q) => q, flip]) {
+    P.line(m([[512, 186], [500, 204], [502, 222], [512, 232]]), [0, 6, 4, 0], INK, c);
+    for (const [i, a] of [322, 342, 362].entries()) {
+      const w = 3 * Math.sin(t * 5 + i), q = m([[478, a], [444, a - 8 + i * 6 + w], [418, a - 2 + i * 14 + w * 2]]);
+      P.line(q, [9, 7, 0], INK, {});
+      P.line(q, [5, 3.6, 0], "#fff4e8", {});
+    }
+  }
+  P.fill([[744, 120, 1], [860, 200], [860, 420], [640, 430, 1], [724, 376], [752, 290], [742, 196]], { ...c, col: "#160d2c", a1: 0.4 });
+  for (let i = 0; i < 46; i++) { const X = 500 + 280 * hash(i + 3), Y = 160 + 220 * hash(i + 33), d = (X - 640) * 0.05; P.line([[X, Y], [X + d * 0.5, Y + 8], [X + d, Y + 17]], [0, 2.2, 0], INK, { ...c, a1: 0.45 }); }
+  P.line([[560, 376], [640, 388], [720, 376]], [0, 4, 0], INK, c);
+  // the fold where each full cheek meets the skull
+  for (const m of [(q) => q, flip]) P.line(m([[516, 270], [478, 310], [474, 352], [500, 376]]), [0, 6, 4, 0], INK, c);
+  // the topknot: a short tail off the tie, thrown by the wind
+  const w = (i) => 10 * wind * Math.sin(t * 5 + i);
+  const lock = [[616, 90], [628, 44], [668, 18, 1], [724, 14 + w(1) * 0.5], [782, 44 + w(2)], [806, 100 + w(3), 1], [764, 76 + w(2)], [748, 112 + w(3), 1], [718, 66 + w(1)], [666, 72], [662, 100]];
+  P.fill(lock, { col: HAIR.base, col2: HAIR.dark, grad: [640, 40, 640, 110], hard: 0.9, jag: 20, ink: INK, inkW: 3.4, rim, rimW: 7 });
+  for (const q of [[[636, 80], [680, 34], [744, 44 + w(1)], [790, 90 + w(3)]], [[646, 80], [686, 52], [728, 62 + w(1)], [746, 100 + w(3)]]]) P.line(q, [0, 5, 3, 0], HAIR.lit, { clip: lock });
+  P.fill([[610, 86, 1], [670, 86, 1], [666, 122, 1], [614, 122, 1]], { col: HAIR.dark, ink: INK, inkW: 3 });
+  for (const [i, v] of [88, 100, 112].entries()) { const q = [[608, v + 4], [640, v - 4 + i], [672, v + 3]]; P.line(q, [15, 17, 15], INK, {}); P.line(q, [10, 12, 10], i === 1 ? RED.lit : RED.base, {}); }
+}
+
+// the whole figure as one outline (front, arms low), for the change
+export const FIGURE = [[640, 150], [722, 160], [778, 214], [796, 300], [826, 380], [808, 452], [836, 500], [884, 570], [900, 680], [904, 790], [888, 852], [846, 850], [826, 760], [836, 680], [818, 640], [826, 720], [806, 800], [766, 852], [778, 940], [800, 1010], [834, 1050], [936, 1076], [968, 1100], [880, 1106], [810, 1100], [760, 1096], [740, 1040], [690, 940], [640, 900], [590, 940], [540, 1040], [520, 1096], [470, 1100], [400, 1106], [312, 1100], [344, 1076], [446, 1050], [480, 1010], [502, 940], [514, 852], [474, 800], [454, 720], [462, 640], [444, 680], [454, 760], [434, 850], [392, 852], [376, 790], [380, 680], [396, 570], [444, 500], [472, 452], [454, 380], [484, 300], [502, 214], [558, 160]];

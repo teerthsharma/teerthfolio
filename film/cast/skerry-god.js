@@ -1,6 +1,6 @@
 // The arena duel's opponent, an original: Brontor, the storm tyrant. A bronze war mask with swept horns, a mane of thundercloud, a
 // broken iron ring behind the shoulders, slate skin split by live veins, fists bigger than the challenger's head.
-import { flipX, hatch, local, oval, segment, fist } from "./skerry-parts.js";
+import { flipX, hatch, local, oval, segment, fist, solve } from "./skerry-parts.js";
 import { hash } from "./seal-head.js";
 
 const INK = "#120c1c";
@@ -42,19 +42,19 @@ function ring(P, rim) {
     bolt(P, at(a, 466), at(a + 0.24, 420), i * 13 + 3, 2.4);
   }
 }
-function mane(P, t, rim) {
+export function mane(P, t, rim) {
   const q = billow(640, 232, 196, 164, 15, t, 3);
   P.fill(q, { col: CLOUD.shade, col2: CLOUD.base, grad: [640, 300, 640, 150], hard: 0.8, jag: 24, shade: CLOUD.deep, shadeW: 40, ink: INK, inkW: 4, tex: 0.3, rim, rimW: 11 });
   for (const [i, [a, b]] of [[[470, 190], [560, 120]], [[806, 180], [730, 108]], [[478, 320], [540, 270]]].entries()) bolt(P, a, b, 40 + i * 7 + Math.floor(t * 10), 2.6);
   for (const m of m2) for (const [x, y, r] of [[520, 160, 40], [486, 250, 34], [530, 330, 38], [576, 112, 26]]) { const c = Array.from({ length: 9 }, (_, i) => { const a = 2.2 + i * 0.52, k = r * (1 - i * 0.07); return [x + k * Math.cos(a), y + k * Math.sin(a)]; }); P.line(m(c), [0, 6, 4, 0], CLOUD.deep, { clip: q }); }
 }
-function beard(P, t, rim) {
+export function beard(P, t, rim) {
   const q = [[566, 232, 1], [556, 300], [520, 330, 1], [566, 344], [550, 404, 1], [600, 386], [604, 452, 1], [640, 416], [686, 470, 1], [682, 396], [736, 420, 1], [714, 360], [764, 340, 1], [724, 302], [714, 232, 1], [640, 290]];
   const w = q.map(([x, y, c], i) => [x + (c ? 7 * Math.sin(t * 4 + i) : 0), y, c ?? 0]);
   P.fill(w, { col: CLOUD.base, col2: CLOUD.shade, grad: [640, 300, 640, 440], hard: 0.85, jag: 30, shade: CLOUD.deep, shadeW: 24, ink: INK, inkW: 3.6, tex: 0.3, rim, rimW: 6 });
   for (const s of [[[596, 300], [588, 350], [558, 398]], [[622, 318], [618, 380], [604, 440]], [[656, 320], [666, 390], [682, 452]], [[688, 300], [702, 356], [728, 410]], [[640, 330], [644, 370], [640, 406]]]) P.line(s, [0, 5, 3, 0], CLOUD.deep, { clip: w });
 }
-function mask(P, t, o) {
+export function mask(P, t, o) {
   const { rim, roar = 0 } = o;
   for (const m of m2) {
     // horns: swept out and up, ringed
@@ -148,29 +148,33 @@ const POSES = {
   punch: [[[410, 390], [262, 476], [290, 620], { x: 320, y: 640, s: 0.85, ang: 2.4 }], [[420, 396], [300, 590], [430, 640], { x: 520, y: 580, s: 2.0, ang: 0.65 }]],
 };
 
-// o: x, y (where the soles stand), s, t, roar 0..1, pose (stand|wind|punch), rim
+// o: x, y (where the soles stand), s, t, roar 0..1, pose (stand|wind|punch), rim, noArm, raise 0..1 (from stand toward wind),
+// heave (breathing size), reach {to, s, bend, skin...} (his left-of-picture arm thrown, knuckles on the sheet point `to`)
+export const titanShoulder = ({ x, y, s }) => [x - 230 * s, y - 710 * s];
+const lerp = (a, b, u) => (Array.isArray(a) ? a.map((v, i) => lerp(v, b[i], u)) : typeof a === "number" ? a + (b - a) * u : Object.fromEntries(Object.keys(a).map((k) => [k, lerp(a[k], b[k], u)])));
 export function titan(P, o = {}) {
   const { x = 640, y = 1100, s = 1, t = 0, pose = "stand" } = o;
   const rim = o.rim ?? "#ffd36a";
   local(P, { x, y, s, from: [640, 1100] }, (p) => {
-    const [L, R] = POSES[pose];
-    ring(p, rim);
+    let [L, R] = o.raise ? lerp(POSES.stand, POSES.wind, o.raise) : POSES[pose];
+    if (o.reach) {
+      const { to, s: fs, bend, ...look } = o.reach, k = fs / s, a = solve([410, 390], [(to[0] - x) / s + 640, (to[1] - y) / s + 1100], k, 190, bend ?? -1);
+      L = [[410, 390], a.el, a.wr, { ...look, x: a.x, y: a.y, s: k, ang: a.ang }];
+    }
+    // the chest rises and falls over planted legs
+    const b = Math.sin(t * 2.8) * (o.heave ?? 1), heave = (px, py) => [640 + (px - 640) * (1 + 0.022 * b), 740 + (py - 740) * (1 + 0.035 * b)];
+    p.with(heave, () => ring(p, rim));
     legs(p, rim);
-    mane(p, t, rim);
-    torso(p, t, rim);
-    skirt(p, t, rim);
-    mask(p, t, { ...o, rim });
-    beard(p, t, rim);
-    // the grille and teeth stay clear of the beard
-    if (o.roar) mask(p, t, { ...o, rim });
-    arm(p, -1, L, t, rim);
-    arm(p, 1, R, t, rim);
+    p.with(heave, () => {
+      mane(p, t, rim);
+      torso(p, t, rim);
+      skirt(p, t, rim);
+      mask(p, t, { ...o, rim });
+      beard(p, t, rim);
+      // the grille and teeth stay clear of the beard
+      if (o.roar) mask(p, t, { ...o, rim });
+      arm(p, 1, R, t, rim);
+      if (!o.noArm) arm(p, -1, L, t, rim);
+    });
   });
 }
-export const SILHOUETTE = [
-  TORSO,
-  billow(640, 232, 196, 164, 15, 0, 3),
-  [[410, 320], [300, 500], [250, 700], [290, 830], [390, 800], [400, 650], [470, 480]],
-  [[870, 320], [980, 500], [1030, 700], [990, 830], [890, 800], [880, 650], [810, 480]],
-  [[510, 690], [770, 690], [834, 900], [860, 1100], [760, 1100], [640, 860], [520, 1100], [420, 1100], [446, 900]],
-];

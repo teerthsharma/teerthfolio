@@ -1,5 +1,6 @@
 // Vell's props: the great quill, the writ of four hypotheses, the single writs he strikes through, and the stroke of ink light.
 import { slash } from "../fx.js";
+import { mixc } from "../painter.js";
 import { COAT, INK, MAGENTA, RED, SILVER, place, ring, scaled, sway } from "./vell-kit.js";
 import { hash } from "./seal-head.js";
 
@@ -24,14 +25,27 @@ function script(P, x0, y, len, n, seed, w = 4.4) {
   for (let i = 0; i < steps; i++) q.push([x0 + i * 5.8 + 5 * Math.sin(i * 2.4), y + (hash(i + seed * 61) - 0.5) * (i % 7 === 3 ? 52 : 24), i % 3 ? 0 : 1]);
   if (q.length > 1) P.line(q, [w, w * 0.78, w], INK, { wob: 0.4 });
 }
-// the stroke through a claim, left to right, with its spatter
-function strike(P, x0, x1, y, n, seed) {
+// the stroke through a claim: a loaded black brush with a crimson heart, dry streaks and spatter
+function strike(P, x0, y0, x1, y1, n, seed, w) {
   if (n <= 0) return;
-  const L = x1 - x0, q = [[x0, y + 16], [x0 + L * 0.5 * n, y - 2], [x0 + L * n, y - 20]];
-  P.line(q, [0, 44, 0], [2.2, 0.15, 1.1], { add: 1, soft: 22, a1: 0.5, wob: 0 });
-  P.line(q, [6, 32, 3], RED.lit, { wob: 2 });
-  P.line(q, [0, 9, 0], [2.6, 2.2, 2.3], { wob: 0 });
-  for (let j = 0; j < 9 * n; j++) P.fill(ring(x0 + 20 + (L - 40) * hash(j + seed * 9), y + (hash(j + seed * 17) - 0.5) * 74, 2 + 6 * hash(j + seed)), { col: j % 2 ? RED.base : "#d8249a" });
+  const L = Math.hypot(x1 - x0, y1 - y0), nx = -(y1 - y0) / L, ny = (x1 - x0) / L, at = (u, v = 0) => [x0 + (x1 - x0) * u * n + nx * v, y0 + (y1 - y0) * u * n + ny * v];
+  const q = [at(0), at(0.3, -w * 0.12), at(0.7, -w * 0.08), at(1, w * 0.1)];
+  P.line(q, [w * 0.35, w * 1.15, w * 0.8, w * 0.12], "#0c0512", { wob: 5 });
+  for (const v of [-0.72, 0.66]) P.line([at(0.08, w * v), at(0.6, w * v * 0.8), at(1.06, w * v * 1.1)], [0, w * 0.13, 0], "#0c0512", { wob: 3 });
+  P.line([at(0.04, w * 0.06), at(0.4, -w * 0.06), at(0.92, w * 0.05)], [0, w * 0.46, w * 0.3, 0], RED.lit, { wob: 3 });
+  for (let j = 0; j < 14 * n; j++) {
+    const u = hash(j + seed * 9), v = (hash(j + seed * 17) - 0.5) * w * 2.9, r = w * (0.04 + 0.15 * hash(j + seed) ** 2);
+    P.fill(ring(x0 + (x1 - x0) * u + nx * v, y0 + (y1 - y0) * u + ny * v, r * 1.3, r, 8), { col: j % 3 ? "#0c0512" : RED.base, wob: 0 });
+  }
+}
+// the mark only the survivor gets: a cobalt court stamp with the bell in it
+function stamp(P, x, y, r, k) {
+  if (k <= 0) return;
+  const s = r * (1.5 - 0.5 * Math.min(1, k * 1.6)), a1 = Math.min(1, k * 1.8), c = [0.08, 0.28, 1.25];
+  P.fill(ring(x, y, s, s, 30), { col: "#cfe0ff", a1: 0.8 * a1, wob: 2 });
+  for (const [R, wd] of [[s, 0.17], [s * 0.74, 0.06]]) P.line([...ring(x, y, R, R, 30), [x + R, y]], [s * wd, s * wd], c, { a1, wob: 2 });
+  P.fill([[x - s * 0.12, y - s * 0.44], [x + s * 0.12, y - s * 0.44], [x + s * 0.27, y - s * 0.22], [x + s * 0.32, y + s * 0.14], [x + s * 0.54, y + s * 0.34, 1], [x - s * 0.54, y + s * 0.34, 1], [x - s * 0.32, y + s * 0.14], [x - s * 0.27, y - s * 0.22]], { col: c, a1, ink: "#06103a", inkW: 3 });
+  P.fill(ring(x, y + s * 0.45, s * 0.11), { col: c, a1 });
 }
 // I, II, III, IV in brush strokes, left edge at x
 function numeral(P, x, y, n, h = 18, w = 5, col = RED.dark) {
@@ -57,7 +71,7 @@ export function writ(P, { x = 640, y = 360, k = 1, written = 4, struck = 3, t = 
       script(P, -104, ry, 266, n, r);
       P.line([[-108, ry + 28], [-108 + 270 * n, ry + 27]], [1.6, 1.6], "#9a7c74");
     });
-    for (let r = 0; r < 3; r++) strike(P, -182, 184, ROWS[r], Math.min(1, struck - r), r);
+    for (let r = 0; r < 3; r++) strike(P, -182, ROWS[r] + 20, 184, ROWS[r] - 24, Math.min(1, struck - r), r, 44);
   }));
 }
 
@@ -68,7 +82,9 @@ export function decree(P, { x = 640, y = 360, k = 1, n = 4, written = 1, struck 
     const w = (i) => sway(t, i + n * 3, 1.6);
     const sheet = [[-140, -190, 1], [0, -182], [140, -190, 1], [132, -40], [148 + w(1), 90], [136 + w(2), 206, 1], [60, 182], [34, 224 + w(3), 1], [-30, 190], [-136 + w(4), 212, 1], [-146, 60], [-132, -60]];
     if (stands > 0) P.fill(ring(0, 0, 210, 270, 24), { col: "#4a7cff", add: 1, soft: 110, a1: 0.6 * stands, wob: 0 });
-    P.fill(sheet, { ...paper, grad: [-60, -160, 130, 220], rim: stands > 0 ? "#bcd4ff" : undefined, rimW: 9 * stands });
+    const dead = Math.min(1, struck);
+    // a struck sheet loses its warmth and tears from the foot
+    P.fill(sheet, { ...paper, col: mixc(paper.col, "#9b93ae", dead), col2: mixc(paper.col2, "#5d5474", dead), grad: [-60, -160, 130, 220], rim: stands > 0 ? "#bcd4ff" : undefined, rimW: 9 * stands, cut: dead > 0.5 ? [[14, 260, 1], [40, 176, 1], [34, 140, 1], [62, 186, 1], [58, 214, 1], [88, 260, 1]] : undefined });
     P.fill([[-160, -212, 1], [160, -212, 1], [160, -178, 1], [-160, -178, 1]], { col: "#e8d8bc", shade: "#8a6a68", shadeW: 16, light: [0, -1], ink: INK, inkW: 3 });
     for (const a of [-166, 166]) P.fill(ring(a, -195, 16, 24), { col: SILVER.base, shade: SILVER.dark, shadeW: 12, ink: INK, inkW: 3 });
     numeral(P, [-4, -20, -36, -46][n - 1], -122, n, 38, 14, INK);
@@ -76,7 +92,8 @@ export function decree(P, { x = 640, y = 360, k = 1, n = 4, written = 1, struck 
     for (let i = 0; i < 4; i++) script(P, -108, -28 + i * 44, i === 3 ? 120 : 216, written * 4 - i, i + n * 7, 4);
     P.fill(ring(78, 150, 30, 30, 18), { col: RED.lit, shade: RED.dark, shadeW: 14, ink: INK, inkW: 3, wob: 3 });
     P.line([[64, 150], [78, 136], [92, 150], [78, 164], [64, 150]], [4, 4], RED.dark);
-    strike(P, -172, 172, 6, Math.min(1, struck), n);
+    strike(P, -186, 150, 186, -130, Math.min(1, struck), n, 74);
+    stamp(P, 0, 40, 96, stands);
   }));
 }
 

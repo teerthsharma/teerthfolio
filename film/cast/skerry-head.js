@@ -1,6 +1,7 @@
 // Skerry's head, an original: ink-black hair tied high in a vermilion cord, one bone-white forelock, silver eyes ringed with
 // tally ticks. Drawn on the 1280 x 720 sheet over the shared seal head.
 import { CX, SKULL, flip, hash, sealHead, turn } from "./seal-head.js";
+import { oval } from "./skerry-parts.js";
 
 export const INK = "#140f18";
 export const HAIR = { base: "#1c1730", lit: "#38305c", dark: "#0d0a18", shine: "#8b82d6", white: "#f4eee2", whiteShade: "#b9adc4" };
@@ -31,10 +32,11 @@ const TAIL_UP = [[622, 72, 1], [578, 6], [506, -36], [420, -38], [352, -8, 1], [
 const TAIL = [[624, 78, 1], [586, 22], [510, -8], [424, 4], [358, 58], [330, 134], [270, 222, 1], [348, 176], [340, 226], [318, 296, 1], [392, 222], [422, 190], [424, 240, 1], [456, 172], [510, 120], [574, 104], [626, 112, 1]];
 const TAIL_LOW = [[604, 96, 1], [532, 102], [478, 146], [460, 214], [416, 284, 1], [480, 246], [486, 296, 1], [526, 214], [546, 156], [628, 112, 1]];
 
-export function hairBack(P, { t = 0, wind = 1, rim } = {}) {
+// the tail hangs from a topknot, drawn in toward its tie so that the round head still reads
+const knot = (x, y) => [636 + (x - 636) * 0.8, 80 + (y - 80) * 0.74];
+export const hairBack = (P, o = {}) => P.with(knot, () => sheaf(P, o));
+function sheaf(P, { t = 0, wind = 1, rim }) {
   const z = -22;
-  // the nape, behind the cheeks
-  P.fill([[516, 150, 1], [486, 232], [492, 292], [466, 352, 1], [520, 318], [526, 362, 1], [556, 290], [724, 290], [754, 362, 1], [760, 318], [814, 352, 1], [788, 292], [794, 232], [764, 150, 1], [640, 110]], { z: -16, col: HAIR.dark, ink: INK, inkW: 3, tex: 0.2, rim, rimW: 6 });
   const up = lock(P, TAIL_UP, t, wind, 1, { rim, z });
   strands(P, up, [[[608, 76], [546, 14], [466, -20], [384, -12]]], t, wind, 1, HAIR.shine, 4, z);
   const tail = lock(P, TAIL, t, wind, 2, { rim, z, col: HAIR.lit, col2: HAIR.base, grad: [470, 30, 390, 210], hard: 0.95 });
@@ -49,14 +51,9 @@ const CAP = [[506, 236, 1], [492, 170], [510, 116], [556, 80], [640, 66], [724, 
 const BANG = [[712, 88, 1], [640, 90], [578, 118], [540, 156], [522, 214, 1], [556, 182], [566, 160], [562, 196, 1], [604, 156], [648, 136], [700, 130, 1]];
 const WHITE = [[690, 90, 1], [658, 102], [640, 126], [636, 172, 1], [658, 138], [674, 130], [674, 150, 1], [696, 116], [708, 94, 1]];
 const BANG_R = [[700, 88, 1], [738, 108], [760, 142], [760, 204, 1], [738, 166], [724, 152], [718, 178, 1], [702, 136], [686, 108, 1]];
-const SIDE = [[528, 130, 1], [502, 180], [500, 236], [478, 330, 1], [508, 292], [512, 344, 1], [536, 268], [532, 208], [548, 160, 1]];
 
 export function hairFront(P, { t = 0, wind = 1, rim } = {}) {
   const z = 16;
-  for (const [m, seed] of [[(p) => p, 5], [flip, 9]]) {
-    const q = lock(P, m(SIDE), t, wind * 0.7, seed, { rim, z: 4, rimDir: [m === flip ? 0.8 : -0.8, -0.5] });
-    strands(P, q, [m([[526, 146], [512, 200], [510, 262], [490, 316]])], t, wind * 0.7, seed, HAIR.lit, 4, 4);
-  }
   const cap = lock(P, CAP, t, wind * 0.15, 3, { rim, z });
   // every strand runs up into the tie
   strands(P, cap, [[[524, 196], [532, 122], [586, 82], [628, 74]], [[548, 160], [560, 112], [604, 86], [632, 78]], [[590, 146], [596, 112], [636, 80]], [[690, 130], [676, 100], [648, 78]], [[740, 164], [726, 108], [684, 82], [652, 74]], [[764, 196], [760, 120], [706, 80], [656, 70]]], t, wind * 0.15, 3, INK, 4.5, z);
@@ -84,55 +81,79 @@ export function hairFront(P, { t = 0, wind = 1, rim } = {}) {
 
 // the count round each eye: a tally under it and one at its outer corner, four strokes struck through; count 0..1 cuts them in turn
 const TALLIES = [[573, 233, 0.16], [529, 209, 1.22]];
-function tally(P, count, glow) {
+function tally(P, { count, glow, ticks }) {
   const lit = Math.round(count * 10);
-  for (const m of [(p) => p, flip]) TALLIES.forEach(([x, y, a], g) => {
+  [(p) => p, flip].forEach((m, side) => TALLIES.forEach(([x, y, a], g) => {
     const c = Math.cos(a), n = Math.sin(a), at = (u, v) => [x + u * c - v * n, y + u * n + v * c];
-    const stroke = (q, w, on) => {
-      P.line(m(q), [w + 3.2, w + 3.2], INK, { z: 17 });
-      P.line(m(q), [w, w * 0.7], on ? RED.base : RED.dark, { z: 17 });
-      if (on && glow > 0.9) P.line(m(q), [w + 3, w + 3], HOT, { z: 17, add: 1, soft: 8, a1: 0.09 * glow, wob: 0 });
+    const stroke = (q, w, i) => {
+      // the close-up's order: under one eye, under the other, then the outer corners
+      const rank = g * 10 + side * 5 + i, on = ticks ? rank < ticks.n : g * 5 + i < lit;
+      const pop = ticks && rank === ticks.n - 1 && ticks.age < 0.09 ? 1 : 0;
+      const flash = ticks && Math.floor((ticks.n - 1) / 5) === g * 2 + side && ticks.age < 0.09 ? 1 : 0;
+      const k = 1 + (i === 4 ? 0.1 : 0.5) * pop + 0.18 * flash, mx = (q[0][0] + q[1][0]) / 2, my = (q[0][1] + q[1][1]) / 2, p = q.map(([px, py]) => [mx + (px - mx) * k, my + (py - my) * k]);
+      P.line(m(p), [w * k + 3.2, w * k + 3.2], INK, { z: 17 });
+      P.line(m(p), [w * k, w * 0.7 * k], on ? RED.base : ticks ? "#4a3a48" : RED.dark, { z: 17 });
+      if (on && glow > 0.9) P.line(m(p), [w + 3, w + 3], HOT, { z: 17, add: 1, soft: 8, a1: 0.09 * glow, wob: 0 });
+      if (flash) P.line(m(p), [w * (i === 4 ? 0.3 : 0.7), w * (i === 4 ? 0.25 : 0.5)], [3, 2.2, 1], { z: 17, wob: 0 });
+      if (pop) {
+        const [cx, cy] = [(p[0][0] + p[1][0]) / 2, (p[0][1] + p[1][1]) / 2];
+        P.fill(m(Array.from({ length: 8 }, (_, j) => { const r = j % 2 ? 2.4 : 13, th = (j * Math.PI) / 4; return [cx + r * Math.cos(th), cy + r * Math.sin(th), 1]; })), { z: 19, col: [3, 2.7, 1.8], wob: 0 });
+      }
     };
-    for (let i = 0; i < 4; i++) stroke([at(i * 8 - 12, -9), at(i * 8 - 13.5, 9 + (i % 2))], 3.8, g * 5 + i < lit);
-    stroke([at(-20, 6), at(19, -7)], 3.4, g * 5 + 4 < lit);
-  });
+    for (let i = 0; i < 4; i++) stroke([at(i * 8 - 12, -9), at(i * 8 - 13.5, 9 + (i % 2))], 3.8, i);
+    stroke([at(-20, 6), at(19, -7)], 3.4, 4);
+  }));
 }
 
-// the kiai: the jaw thrown open below the muzzle pads
-function roar(P, k) {
-  const y = (v) => 290 + (v - 290) * k;
-  const lip = [[558, 280, 1], [584, 297], [614, 299], [640, 290, 1], [666, 299], [696, 297], [722, 280, 1]];
-  const maw = [...lip, [712, y(326)], [690, y(362)], [640, y(378)], [590, y(362)], [568, y(326)]];
-  P.fill(maw, { z: 30, col: "#3a0c14", col2: "#14040a", grad: [640, 290, 640, 370], hard: 0.3, ink: INK, inkW: 5 });
-  const c = { z: 30, clip: maw, ink: INK, inkW: 2 };
-  P.fill([[592, y(372)], [604, y(338)], [640, y(330)], [676, y(338)], [690, y(374)]], { ...c, col: "#b8333a", col2: "#7a1a28", grad: [640, 330, 640, 370], hard: 0.6 });
-  P.line([[640, y(336)], [640, y(350)], [641, y(362)]], [0, 3, 0], "#5c101c", { z: 30, clip: maw });
-  // upper teeth: a clean band with two fangs
-  P.fill([[556, 276, 1], [584, 302], [591, 327, 1], [603, 305, 1], [616, 314, 1], [628, 302, 1], [640, 310, 1], [652, 302, 1], [664, 314, 1], [677, 305, 1], [689, 327, 1], [696, 302], [724, 276, 1], [640, 270]], { ...c, col: "#f6f0e8" });
-  P.fill([[570, y(348), 1], [596, y(346)], [604, y(330), 1], [616, y(350), 1], [640, y(352)], [664, y(350), 1], [676, y(330), 1], [684, y(346)], [710, y(348), 1], [690, y(384)], [640, y(398)], [590, y(384)]], { ...c, col: "#d9ccc4" });
-  P.line(lip.map(([x, v]) => [x, v]), [1, 5, 3, 5, 3, 5, 1], INK, { z: 30 });
-  P.line([[566, y(330)], [592, y(368)], [640, y(384)], [688, y(368)], [714, y(330)]], [0, 5, 4, 5, 0], INK, { z: 24 });
-  for (const m of [(p) => p, flip]) for (const q of [[[548, 270], [556, 290], [556, 312]], [[536, 286], [545, 312], [560, 336]]]) P.line(m(q), [0, 3, 0], INK, { z: 16, a1: 0.85 });
+// one mouth hinged under the muzzle, closed below by a cream chin; two small blunt canines
+function mouth(P, k, w = 1) {
+  const y = (v) => 290 + (v - 290) * k, x = (v) => CX + (v - CX) * w;
+  const lip = [[x(588), 286, 1], [x(614), 300], [CX, 292, 1], [x(666), 300], [x(692), 286, 1]];
+  const maw = [...lip, [x(686), y(318)], [x(668), y(346)], [CX, y(358)], [x(612), y(346)], [x(594), y(318)]];
+  P.fill([[x(578), 290, 1], [x(596), 300], [x(684), 300], [x(702), 290, 1], [x(700), y(330)], [x(676), y(366)], [CX, y(378)], [x(604), y(366)], [x(580), y(330)]], { z: 24, col: "#e6dacb", shade: "#b4a0a4", shadeW: 16, ink: INK, inkW: 4, tex: 0.25 });
+  P.fill(maw, { z: 30, col: "#3a0c14", col2: "#14040a", grad: [640, 290, 640, 356], hard: 0.3, ink: INK, inkW: 4.6 });
+  P.fill([[x(604), y(352)], [x(614), y(330)], [CX, y(324)], [x(666), y(330)], [x(676), y(352)], [CX, y(366)]], { z: 30, clip: maw, col: "#c8454c", col2: "#8a2230", grad: [640, 324, 640, 364], hard: 0.6, ink: INK, inkW: 2 });
+  P.line([[CX, y(330)], [CX + 1, y(346)]], [3, 0], "#5c101c", { z: 30, clip: maw });
+  for (const v of [x(615), x(665)]) P.fill([[v - 7, 291, 1], [v + 7, 291, 1], [v + 4, 291 + 13 * k], [v, 291 + 16 * k], [v - 4, 291 + 13 * k]], { z: 30, col: "#f6f0e8", ink: INK, inkW: 1.8 });
+  P.line(lip, [1, 4.6, 3, 4.6, 1], INK, { z: 30 });
+  for (const m of [(p) => p, flip]) P.line(m([[x(578), 278], [x(580), 292], [x(587), 302]]), [0, 3, 0], INK, { z: 24, a1: 0.85 });
+}
+
+// the pup's round face on the shared head: full cheeks, a wide muzzle, a short chin, and none of the shared pointed tufts
+function pup(x, y, z) {
+  if (z === -14 || z === -6) return [x, y - 3000];
+  if (z >= 22 && z <= 40) { x = CX + (x - CX) * 1.22; y = 262 + (y - 262) * 1.14; }
+  return [CX + (x - CX) * (1 + 0.22 * Math.exp(-(((y - 300) / 84) ** 2))), y > 330 ? 330 + (y - 330) * 0.7 : y];
 }
 
 export function head(P, o = {}) {
   const e = { ...EXPRESSIONS[o.expression ?? "calm"], ...o };
   const rim = e.rim ?? "#ffd36a";
-  P.with(turn(e), () => {
+  P.with(turn(e), () => P.with(pup, () => {
     hairBack(P, { ...e, rim });
-    sealHead(P, { ...e, rim, four: false, pal: { eye: "#cfd6ff", eyeDark: "#2b2058", eyeHot: [1.05, 1.15, 1.75] } });
+    sealHead(P, { ...e, rim, grin: 0, four: false, pal: { fur: "#8b848a", dark: "#655d6c", light: "#b4a9a8", pale: "#e6dacb", eye: "#cfd6ff", eyeDark: "#2b2058", eyeHot: [1.05, 1.15, 1.75] } });
+    // the cream that runs from the muzzle down to the belly
+    P.fill([[586, 312], [640, 322], [694, 312], [724, 420], [556, 420]], { z: 6, clip: SKULL, col: "#e6dacb", soft: 3, tex: 0.3 });
     // the hard side shadow: one flat shape on the face away from the light, and the hair's cast shadow on the brow
-    const shadow = { clip: SKULL, clipZ: 0, col: "#160d2c", a1: 0.36 };
-    P.fill([[724, 218, 1], [800, 190], [800, 420], [616, 420], [652, 366, 1], [706, 340], [728, 298, 1], [714, 262]], { ...shadow, z: 24 });
+    const shadow = { clip: SKULL, clipZ: 0, col: "#160d2c", a1: 0.3 };
+    P.fill([[738, 218, 1], [820, 190], [820, 420], [650, 420], [690, 366, 1], [730, 340], [748, 298, 1], [730, 262]], { ...shadow, z: 10 });
     P.fill([[500, 90], [780, 90], [780, 206, 1], [736, 196, 1], [712, 158, 1], [676, 144], [650, 184, 1], [626, 158], [590, 168], [566, 192, 1], [544, 196, 1]], { ...shadow, z: 12 });
-    tally(P, e.count, e.glow);
+    tally(P, e);
+    if (e.flare > 0.02) for (const m of [(p) => p, flip]) {
+      P.fill(m(oval(627, 257, 3 + 4 * e.flare, 2 + 4 * e.flare, 8).map(([x, y]) => [x, y])), { z: 34, col: "#0a0610" });
+      P.line(m([[618, 244], [607, 251], [608, 262]]), [0, 3.4 * e.flare, 0], INK, { z: 34 });
+    }
+    // wet sparkle in the eyes, and the blush under the count
+    if ((e.open ?? 1) > 0.5) for (const [x, y, r] of [[573, 193, 4.6], [587, 204, 2.4], [693, 193, 4.6], [707, 204, 2.4]]) P.fill(oval(x + (e.look?.[0] ?? 0), y + (e.look?.[1] ?? 0), r, r, 8), { z: 14, col: [2, 2, 2.2], wob: 0 });
+    for (const x of [540, 740]) P.fill(oval(x, 264, 30, 16), { z: 8, col: "#e86a5c", a1: 0.4, soft: 12, clip: SKULL, clipZ: 0 });
     // heavy straight brows, one cut through
     for (const m of [(p) => p, flip]) P.fill(m([[524, 158, 1], [558, 160], [590, 170 + e.brow * 0.5], [622, 192 + e.brow, 1], [608, 198 + e.brow, 1], [580, 185 + e.brow * 0.7], [550, 174], [530, 176, 1]]), { z: 16, col: HAIR.dark, ink: INK, inkW: 2.4 });
     P.line([[716, 152], [705, 170], [697, 198]], [0, 4, 0], "#d9c3c0", { z: 18 });
     for (const m of [(p) => p, flip]) for (const [x, y] of [[626, 188], [630, 200]]) P.line(m([[x, y], [x + 5, y + 8], [x + 3, y + 18]]), [0, 2.6, 0], INK, { z: 18 });
-    if (e.roar > 0.02) roar(P, e.roar);
+    if (e.roar > 0.02) mouth(P, e.roar);
+    else if (e.grin > 0.3) mouth(P, 0.55 * e.grin, 0.86);
     hairFront(P, { ...e, rim });
-  });
+  }));
 }
 
 // loose fur-fine flyaways, for the extreme close-up only

@@ -6,12 +6,16 @@ const INK = "#0d0614";
 const ROBE = { base: "#3a1438", dark: "#220a27", deep: "#130517", lit: "#6b2450" };
 const BONE = { lit: "#f4e3c4", dark: "#a88a7c" };
 
-// o: t, at [x, y of the hem, height], rim, glow (eyes), bow 0..1 (it gives way), split 0..1 (the mask breaks)
+// o: t, at [x, y of the hem, height], rim, glow (eyes), bow 0..1 (it gives way), split 0..1 (the mask breaks),
+// blow 0..1 (her light streams its cloth away to the right)
 export function claimant(P, o = {}) {
-  const { t = 0, at = [640, 700, 620], rim = "#ff8a4a", glow = 1, bow = 0, split = 0 } = o;
+  const { t = 0, at = [640, 700, 620], rim = "#ff8a4a", glow = 1, bow = 0, split = 0, blow = 0 } = o;
   const [x, y, h] = at, k = h / 700, ink = Math.max(1.2, 3.4 * Math.min(1.3, k));
   // local: hem at (0, 0), crown near (0, -700); bowing bends everything above the waist forward and down
-  P.with((u, v) => { const w = Math.max(0, -v - 160) / 540, a = bow * 0.7 * w; return [x + (u + Math.sin(a) * -v * 0.55) * k, y + (v * (1 - 0.22 * bow * w)) * k, k]; }, () => {
+  P.with((u, v) => { const w = Math.max(0, -v - 160) / 540, a = bow * 0.7 * w; // the cloth has its own slow cycle, strongest at the hem
+    const low = Math.max(0, Math.min(1, (v + 540) / 420)), wave = Math.sin(t * (3 + 6 * blow) + v * 0.018 + u * 0.006);
+    const su = (10 + 30 * blow) * wave * low + 170 * blow * low ** 1.5, sv = -blow * 0.55 * Math.max(0, u + 60) * low + 12 * wave * low * Math.min(1, Math.abs(u) / 180);
+    return [x + (u + su + Math.sin(a) * -v * 0.55) * k, y + (v * (1 - 0.22 * bow * w) + sv) * k, k]; }, () => {
     const hem = Array.from({ length: 13 }, (_, i) => { const u = 250 - i * (500 / 12); return [u + 12 * Math.sin(t * 3 + i), (i % 2 ? -56 - 30 * hash(i) : 6 * hash(i)), 1]; });
     const robe = [[-62, -520], [-118, -488], [-160, -400], [-150, -300], [-182, -170], [-262, -40, 1], ...hem.reverse(), [262, -40, 1], [182, -170], [150, -300], [160, -400], [118, -488], [62, -520]];
     const s = { ink: INK, inkW: ink, rim, rimW: 8 * k, rimDir: [-0.85, -0.5], tex: 0.45 };

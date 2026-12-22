@@ -5,7 +5,9 @@ export const INK = "#0a0407";
 export const GOLD = { base: "#d99a22", lit: "#ffe08a", dark: "#7a430a", deep: "#3a1c05" };
 export const CORAL = { lit: "#ff9a80", base: "#ee4f4c", dark: "#9c1f38", deep: "#4a0a1e" };
 export const ROBE = { base: "#150b11", lit: "#3a1a26", dark: "#060205" };
-export const MANE = { lit: "#fffaf0", mid: "#f6c3ae", dark: "#c4566a", deep: "#571a30" };
+export const MANE = { lit: "#fffaf0", mid: "#f5e2d0", dark: "#d9a795", deep: "#7a3040" };
+// the pup's own white and its blue-grey shadow: the Regent is the same animal
+export const FUR = { base: "#ded6de", dark: "#939dba" };
 export const RIM = CORAL.lit;
 export const GLOW = [2.4, 1.55, 0.45];
 export const WHITE = [2.6, 2.4, 2.0];

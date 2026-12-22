@@ -1,7 +1,9 @@
 // Where PLUMB stands and what stands behind: the hatched sky, the ruined arena, and the Nought Colossus, a gilded balance-keeper
 // with the same level crown, inside a ring shaped like the zero that time runs back to. All original drawing.
+import { mix } from "../painter.js";
 import { flip, hash } from "./seal-head.js";
-import { GOLD, INK } from "./plumb-body.js";
+import { GOLD, hand, INK, tube } from "./plumb-body.js";
+import { eye } from "./plumb-head.js";
 
 // F.shader("NOUGHT", SKY_GLSL); F.sky("NOUGHT", { t, a: centre colour, b: edge colour, k: rays })
 export const SKY_GLSL = `
@@ -21,6 +23,8 @@ void main() {
 
 export const STONE = {
   violet: { stone: "#6b35c4", lit: "#9b62f0", shade: "#35127a", hole: "#160636", sand: "#ffc42e", sand2: "#d9542a" },
+  // one flat dark value, to stand behind an impact
+  dim: { stone: "#2c1566", lit: "#40238a", shade: "#220e54", hole: "#180940", sand: "#2a1361", sand2: "#1e0c4c" },
   gold: { stone: "#f3a81e", lit: "#ffd84a", shade: "#b4431f", hole: "#3a0d3a", sand: "#7a3fd0", sand2: "#2c0d66" },
 };
 // a ruined ring of arches on a shallow curve, three tiers high on the left, broken down to one on the right; y is the ground line
@@ -49,7 +53,7 @@ export function arena(P, o = {}) {
   }
   for (let i = 0; i < 70; i++) { const x = 1340 * hash(i + 2), v = top(x) + 24 + hash(i + 40) * 300; P.line([[x, v], [x + 14 + 26 * hash(i), v + 16 + 30 * hash(i + 9)]], [3.4, 0], INK, { clip: wall, a1: 0.7 }); }
   // the sand, and what has fallen on it
-  const sand = [[-100, y + 4], [640, y - 16], [1380, y + 4], [1380, 900, 1], [-100, 900, 1]];
+  const sand = [[-100, y + 4, 1], [640, y - 16], [1380, y + 4, 1], [1380, 900, 1], [-100, 900, 1]];
   P.fill(sand, { col: S.sand, col2: S.sand2, grad: [640, y - 10, 640, y + 160], hard: 0.55, jag: 60, ink: INK, inkW: 4, tex: 0.7 });
   for (let i = 0; i < 40; i++) { const x = 1340 * hash(i + 70), v = y + 14 + 90 * hash(i + 90); P.line([[x, v], [x + 40 + 90 * hash(i), v + 2]], [0, 4, 0], S.shade, { clip: sand }); }
   for (const [x, v, r] of [[90, y + 40, 62], [170, y + 58, 30], [1150, y + 30, 48], [1235, y + 62, 70], [960, y + 12, 22]]) {
@@ -96,7 +100,7 @@ export function colossus(P, o = {}) {
     }
     // the neck and the mask, split by the line
     metal(P, [[566, 340], [714, 340], [736, 430, 1], [640, 456], [544, 430, 1]], [640, 340, 640, 450], { shadeW: 16 });
-    const mask = [[532, 76, 1], [748, 76, 1], [788, 134], [792, 222], [760, 326], [700, 408, 1], [640, 442], [580, 408, 1], [520, 326], [488, 222], [492, 134]];
+    const mask = [[552, 80], [640, 72], [728, 80], [792, 132], [820, 212], [828, 296], [806, 368], [746, 420], [640, 444], [534, 420], [474, 368], [452, 296], [460, 212], [488, 132]];
     metal(P, mask, [520, 90, 700, 420], { inkW: 6, shadeW: 50 });
     P.fill([[640, 60], [800, 90], [800, 330], [640, 460]], { clip: mask, col: "#c23a6a", a1: 0.6 });
     // the level crown, indigo, as the wearer's own
@@ -105,19 +109,48 @@ export function colossus(P, o = {}) {
     P.fill([[484, -72, 1], [524, -112, 1], [772, -134, 1], [800, -98, 1]], { col: "#6f5cff", ink: INK, inkW: 5, rim: GOLD.lit, rimW: 5, rimDir: [0, -1] });
     for (let i = 0; i < 9; i++) { const bx = 556 + i * 21; P.line([[bx, 86], [640 + (bx - 640) * 1.6, -40 + 40 * hash(i)]], [12, 0], "#110a42", { clip: crown }); P.line([[bx - 9, 60], [640 + (bx - 649) * 1.7, -76]], [0, 5, 0], "#6f5cff", { clip: crown }); }
     metal(P, [[494, 60, 1], [786, 60, 1], [782, 92, 1], [640, 112], [498, 92, 1]], [640, 60, 640, 112], { shadeW: 8 });
+    // the pup's own face, giant: great round eyes, level brows, two full whisker pads and the button nose between them
+    for (const s of [-1, 1]) eye(P, 640 + s * 90, 228, 56, 50, { open: 0.82, tilt: 16, side: -s, glow: 1.5 * glow, clip: mask });
     for (const m of [(p) => p, flip]) {
-      P.fill(m([[510, 176, 1], [566, 166], [626, 198, 1], [576, 208], [522, 200]]), { col: INK, clip: mask });
-      P.fill(m([[526, 182, 1], [570, 178], [614, 199, 1], [568, 198]]), { col: [1.8, 1.1, 2.8], wob: 0 });
-      P.fill(m([[526, 188], [572, 172], [614, 196], [570, 210]]), { col: [0.5, 0.2, 0.9], add: 1, soft: 26, a1: 0.9 * glow, wob: 0 });
-      P.line(m([[500, 152], [562, 140], [630, 178]]), [3, 15, 4], INK, { clip: mask });
-      P.line(m([[522, 232], [556, 300], [604, 344]]), [0, 9, 0], "#a01a62", { clip: mask });
-      P.line(m([[500, 250], [530, 320], [576, 380]]), [0, 6, 0], INK, { clip: mask });
-      P.line(m([[580, 376], [612, 364], [636, 372]]), [2, 11, 4], INK, { clip: mask });
-      for (let i = 0; i < 8; i++) P.line(m([[532 + i * 4, 224 + i * 13], [570 + i * 5, 212 + i * 13]]), [4, 0], "#a01a62", { clip: mask });
+      P.fill(m([[492, 150, 1], [560, 140], [628, 176, 1], [620, 194, 1], [558, 166], [498, 172, 1]]), { col: "#3d2bc4", col2: "#110a42", grad: [520, 140, 620, 190], ink: INK, inkW: 5 });
+      P.line(m([[488, 270], [492, 334], [536, 390]]), [0, 9, 0], "#a01a62", { clip: mask });
+      const pad = m([[640, 310], [606, 292], [556, 300], [532, 338], [548, 382], [598, 394], [640, 374, 1]]);
+      metal(P, pad, [540, 300, 620, 392], { col: "#fff0c8", col2: "#f0b12a", shadeW: 14 });
+      for (let i = 0; i < 6; i++) P.fill(m(ring(5, 564 + (i % 3) * 21, 336 + (i > 2 ? 22 : 0) + (i % 3) * 3, 8)), { col: INK });
+      for (let i = 0; i < 3; i++) { const q = m([[584, 340 + i * 14], [470, 332 + i * 30], [376 - i * 8, 350 + i * 52]]); P.line(q, [9, 7, 0], INK); P.line(q, [4.5, 3.4, 0], "#fff6d8"); }
     }
-    P.line([[642, 208], [634, 300], [620, 314], [642, 320]], [2, 4, 6, 3], INK, { clip: mask });
+    metal(P, [[602, 278], [640, 268], [678, 278], [670, 302], [640, 320, 1], [610, 302]], [620, 270, 660, 318], { col: "#3d2bc4", col2: "#110a42", shadeW: 8 });
+    P.line([[620, 282], [640, 278], [660, 283]], [0, 6, 0], GOLD.lit);
+    P.line([[640, 320], [640, 376]], [6, 6], INK);
+    P.line([[592, 388], [616, 404], [640, 378], [664, 404], [688, 388]], [3, 10, 6, 10, 3], INK);
     P.line([[640, 100], [640, 444]], [46, 46], [0.7, 0.6, 0.3], { add: 1, soft: 26, a1: 0.5 * glow, wob: 0 });
     P.line([[640, 100], [640, 178], [640, 442]], [3, 12, 3], [2.6, 2.4, 1.8], { wob: 0 });
     metal(P, [[640, 118, 1], [668, 144], [640, 190, 1], [612, 144]], [620, 122, 660, 180], { shadeW: 10 });
   });
+}
+
+// its two arms rise from shoulders behind the wall and take hold of it, fingers over the edge, in the arena's own sheet.
+// slam 0..1: brought down hard. back: shoulders and upper arms, painted before the wall
+export function colossusHands(P, o = {}) {
+  const { rise = 1, slam = 1, back } = o;
+  for (const [s, x, y] of [[-1, 392, 450], [1, 934, 414]]) {
+    const up = (1 - rise) * 520, Y = y - 190 * (1 - slam) + up, ex = x + s * 140, ey = y - 262 - 80 * (1 - slam) + up, sx = 700 + s * 234, sy = 420 + up;
+    if (back) {
+      const upper = tube([[sx, sy, 66], [mix(sx, ex, 0.5) + s * 14, mix(sy, ey, 0.5) - 22, 56], [ex, ey, 50]]);
+      P.fill(upper, { ...METAL, inkW: 9, grad: [sx, sy, ex, ey] });
+      P.line([[sx, sy - 30], [mix(sx, ex, 0.5), mix(sy, ey, 0.5) - 46], [ex, ey - 12]], [0, 26, 0], "#f2167f", { clip: upper });
+      // the pauldron, a dome under a level plate like the wearer's own
+      metal(P, [[sx - 72, sy - 40, 1], [sx + 72, sy - 40, 1], [sx + 64, sy + 16], [sx, sy + 66], [sx - 64, sy + 16]], [sx, sy - 40, sx, sy + 66], { inkW: 9, shadeW: 22 });
+      metal(P, [[sx - 90, sy - 62, 1], [sx + 90, sy - 62, 1], [sx + 78, sy - 36, 1], [sx - 78, sy - 36, 1]], [sx, sy - 62, sx, sy - 36], { inkW: 7, shadeW: 8 });
+      continue;
+    }
+    if (rise < 0.92) continue; // the hands come over the wall once the shoulders are up
+    const fore = tube([[ex, ey, 56], [mix(ex, x, 0.45) + s * 20, mix(ey, Y - 40, 0.45) - 10, 52], [x, Y - 36, 42]]);
+    P.fill(fore, { ...METAL, grad: [ex, ey, x, Y] });
+    P.line([[ex, ey], [mix(ex, x, 0.5) + s * 16, mix(ey, Y, 0.5) - 34], [x + s * 10, Y - 50]], [0, 18, 0], "#f2167f", { clip: fore });
+    metal(P, ring(34, ex, ey, 16), [ex - 30, ey - 30, ex + 30, ey + 30], { shadeW: 10 });
+    // the shadow the fingers throw on the stone they grip
+    P.fill(ring(62, x + 14, Y + 70, 16), { col: "#5a1420", a1: 0.55 * slam, soft: 24 });
+    hand(P, "open", x, Y - 40, Math.PI - s * 0.16, 1.02, { mirror: s > 0, col: GOLD.lit, col2: GOLD.base, rim: "#fffbe0", heavy: false });
+  }
 }

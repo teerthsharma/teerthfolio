@@ -1,11 +1,10 @@
 // The giant form: a walking cliff of basalt with the seal's head, basalt columns on its shoulders, a mane of rusted iron,
 // iron bands and knuckles, and ember in every seam.
 import { sealHead, hash } from "./seal-head.js";
-import { BACK, HOT, INK, IRON, UNDER, at, mane, ring, scaled, seam, turn } from "./breakwater-head.js";
+import { BACK, FRONT, HOT, INK, IRON, RUST, UNDER, at, lock, mane, mouth, pads, ring, scaled, seam, turn } from "./breakwater-head.js";
 
 const ROCK = { lit: "#6e5650", base: "#3f3237", side: "#2b2129", dark: "#1a1218", top: "#8a6a5a" };
-const RUSTED = { hi: "#e07a3c", lit: "#a4421f", base: "#6c2616", dark: "#36130f" };
-const PAL = { fur: "#54464a", dark: "#2d2329", light: "#75625e", pale: "#94807a", ink: INK, eye: "#ff4a08", eyeDark: "#6a1200", eyeHot: [2.4, 0.9, 0.16], nose: "#211a20" };
+const PAL = { fur: "#6c5e62", dark: "#3c3038", light: "#99867f", pale: "#c0aca0", ink: INK, eye: "#ff4a08", eyeDark: "#6a1200", eyeHot: [2.4, 0.9, 0.16], nose: "#211a20" };
 const EMBER = "#ff7a1e";
 
 const c1 = (q) => q.map(([x, y]) => [x, y, 1]);
@@ -40,19 +39,19 @@ function steam(Q, t, x, y, seed, k = 1) {
 // ---- the arms: shoulder to fist by two-bone reach, so the film can put a hand anywhere -----------------------------------------------
 const L1 = 260, L2 = 270, SHOULDER = [278, -708];
 export const POSES = { hang: [446, -262], raise: [420, -1150], grab: [150, -520], reach: [560, -640], brace: [430, -80] };
-function solve(s, hand) {
+function solve(s, hand, up) {
   const S = [s * SHOULDER[0], SHOULDER[1]], dx = hand[0] - S[0], dy = hand[1] - S[1], d = Math.hypot(dx, dy) || 1, D = Math.min(d, L1 + L2 - 1);
   const H = [S[0] + (dx / d) * D, S[1] + (dy / d) * D], a = (L1 * L1 - L2 * L2 + D * D) / (2 * D), h = Math.sqrt(Math.max(0, L1 * L1 - a * a));
-  // two elbows fit; the one that sticks out (and down) from the body
+  // two elbows fit; the one that sticks out from the body, down unless the blow comes from above
   const mx = S[0] + (dx / d) * a, my = S[1] + (dy / d) * a, e = [[mx - (dy / d) * h, my + (dx / d) * h], [mx + (dy / d) * h, my - (dx / d) * h]];
-  const score = (p) => s * p[0] + 0.5 * p[1];
+  const score = (p) => s * p[0] + (up ? -1.4 : 0.5) * p[1];
   return { S, H, E: score(e[0]) > score(e[1]) ? e[0] : e[1] };
 }
 const handsOf = (o) => [-1, 1].map((s) => { const v = o[s < 0 ? "handL" : "handR"] ?? (s > 0 && o.raise ? "raise" : "hang"); return typeof v === "string" ? [s * POSES[v][0], POSES[v][1]] : v; });
-// where the two fists are on the sheet, [left, right], for a block held or struck; takes colossus()'s options
+// where the two wrists are on the sheet and which way each fist points, [[x, y, ux, uy] left, right]; takes colossus()'s options
 export function colossusHands(o = {}) {
   const { x = 640, y = 710, h = 640 } = o, k = h / 1000;
-  return handsOf(o).map((hand, i) => { const { H } = solve(i ? 1 : -1, hand); return [x + H[0] * k, y + H[1] * k]; });
+  return handsOf(o).map((hand, i) => { const { E, H } = solve(i ? 1 : -1, hand, o.elbowsUp), l = Math.hypot(H[0] - E[0], H[1] - E[1]) || 1; return [x + H[0] * k, y + H[1] * k, (H[0] - E[0]) / l, (H[1] - E[1]) / l]; });
 }
 
 // a piece of a limb: a ragged boulder stretched from a to b
@@ -88,8 +87,8 @@ function fist(Q, E, H, s, rim, glow) {
   });
 }
 
-function arm(Q, t, s, hand, rim, glow) {
-  const { S, E, H } = solve(s, hand);
+function arm(Q, t, s, hand, rim, glow, up_, open) {
+  const { S, E, H } = solve(s, hand, up_);
   const up = boulder(Q, S, E, 84, 66, 30 + s, rim);
   seam(Q, [up.p(0.15, 0), up.p(0.45, s * 26), up.p(0.66, -s * 8), up.p(0.9, s * 12)], 9, glow);
   const dir = Math.atan2(H[1] - E[1], H[0] - E[0]), wrist = [H[0] - 40 * Math.cos(dir), H[1] - 40 * Math.sin(dir)];
@@ -101,7 +100,7 @@ function arm(Q, t, s, hand, rim, glow) {
     iron(Q, [fore.p(u - 0.08, w), fore.p(u + 0.07, w * 1.04), fore.p(u + 0.09, -w * 1.04), fore.p(u - 0.06, -w)], rim);
     for (const k of [-0.62, 0, 0.62]) { const [x, y] = fore.p(u, w * k); bolt(Q, x, y, 10, rim); }
   }
-  fist(Q, E, H, s, rim, glow);
+  if (!open) fist(Q, E, H, s, rim, glow);
 }
 
 // ---- the body ----------------------------------------------------------------------------------------------------------------------
@@ -116,42 +115,45 @@ const FACETS = [
 const SEAMS = [[[0, -740], [10, -668], [-8, -590], [8, -508], [-4, -424]], [[-270, -668], [-160, -606], [-104, -576], [-10, -606]], [[272, -664], [168, -604], [104, -576], [8, -606]], [[-184, -550], [-120, -490], [-8, -500]], [[188, -546], [118, -488], [8, -500]], [[-86, -420], [-40, -380], [0, -356]]];
 const SHOULDERS = [[136, -792], [214, -852], [330, -834], [420, -756], [414, -668], [344, -626], [268, -648], [204, -700]];
 
-// the mane: the same outline as his, hammered out of rusted iron, ember glowing at the roots
+// the mane: his own clumps in rust iron, ember glowing at the roots
 function ironMane(P, H, t, rim, glow) {
-  const sway = mane(t, 1.2, 0.35), q = sway(BACK.map(([x, y]) => [640 + (x - 640) * 1.02, y, 1]));
-  H.fill(q, { z: -16, col: RUSTED.base, col2: RUSTED.dark, grad: [760, 80, 600, 420], hard: 0.9, jag: 34, ink: INK, inkW: 9, rim, rimW: 20, rimDir: [0.9, -0.3], tex: 0.75 });
-  // plates of iron lapped along the same flow as his hair, each one broken at its bend and riveted
-  UNDER.forEach(([r, m, tip, w], i) => {
-    const dx = tip[0] - r[0], dy = tip[1] - r[1], L = Math.hypot(dx, dy) || 1, n = [(-dy / L) * w * 0.5, (dx / L) * w * 0.5];
-    const plate = sway([[r[0] - n[0], r[1] - n[1], 1], [m[0] - n[0], m[1] - n[1], 1], [tip[0], tip[1], 1], [m[0] + n[0] * 0.7, m[1] + n[1] * 0.7, 1], [r[0] + n[0], r[1] + n[1], 1]]);
-    H.fill(plate, { z: -16, col: i % 2 ? RUSTED.lit : RUSTED.base, col2: RUSTED.dark, grad: [...m, ...r], hard: 0.7, jag: 24, ink: INK, inkW: 7, shade: RUSTED.dark, shadeW: 18, tex: 0.75, rim, rimW: 10 });
-    H.line(sway([r, m, [tip[0] - (dx / L) * 20, tip[1] - (dy / L) * 20]]), [2, 4, 0], RUSTED.hi, { z: -16, clip: plate });
-    if (i % 2) H.fill(ring(m[0], m[1], 8), { z: -16, col: IRON.lit, ink: INK, inkW: 3, shade: IRON.dark, shadeW: 7 });
-  });
-  H.fill(ring(640, 230, 190, 1, 24), { z: -16, clip: q, col: [1, 0.36, 0.04], add: 1, soft: 90, a1: 0.22 * glow });
+  const sway = mane(t, 1.2, 0.35), q = sway(BACK.map(([x, y, c]) => [640 + (x - 640) * 1.04, y, c]));
+  H.fill(q, { z: -16, col: RUST.shade, col2: RUST.deep, grad: [760, 80, 600, 420], hard: 0.9, jag: 34, ink: INK, inkW: 9, rim, rimW: 20, rimDir: [0.9, -0.3], tex: 0.5 });
+  UNDER.forEach((l, i) => lock(H, l, i % 2 ? [RUST.lit, RUST.mid, RUST.shade] : [RUST.mid, RUST.shade, RUST.deep], { sway, rim, z: -16, inkW: 7, hi: i % 2 ? RUST.hi : null }));
+  H.fill(ring(640, 230, 190, 1, 24), { z: -16, clip: q, col: [1, 0.36, 0.04], add: 1, soft: 90, a1: 0.18 * glow });
 }
 
+// wider still than his: the giant's whisker pads
+const jowls = (x, y) => { const dx = x - 640, dy = y - 285, w = Math.max(0, 1 - (dx / 150) ** 2 - (dy / 62) ** 2); return [x + dx * 0.22 * w, y + dy * 0.14 * w]; };
+
+// a seal's head in stone: the round smooth dome, broad pads, round eyes, long whiskers, two small fangs
 function head(P, k, t, o) {
-  const { rim, glow, shout, yaw, pitch } = o, hk = 0.82, H = scaled(P, k * hk, 0.5);
+  const { rim, glow, shout, yaw, pitch } = o, hk = 0.86, H = scaled(P, k * hk, 0.5);
   P.with(at(0, -734, hk, 640, 360), () => P.with(turn({ yaw, pitch }), () => {
     ironMane(P, H, t, rim, glow);
-    sealHead(H, { t, pal: PAL, four: false, open: 1, grin: shout ? 1.5 : 0, glow: 1.6 * glow, brow: 3, rim });
-    if (shout) H.fill(ring(640, 316, 62, 0.55), { z: 27, col: [1.8, 0.6, 0.06], add: 0.7, soft: 26, a1: 0.8 });
+    H.with(jowls, () => H.with(pads, () => {
+      sealHead(H, { t, pal: PAL, four: false, open: 1, grin: 0, glow: 1.6 * glow, brow: 0, rim });
+      if (shout) mouth(H, 1.3, 0.95, [2.0, 1.55, 0.8], 0.55);
+    }));
+    if (shout) H.fill(ring(640, 314, 70, 0.55), { z: 27, col: [1.8, 0.6, 0.06], add: 0.7, soft: 28, a1: 0.55 });
+    // the gleam that makes the dome read round and bare
+    H.fill(ring(676, 134, 36, 0.5, 14), { z: 20, col: "#c9b4a8", a1: 0.6, soft: 14 });
     for (const s of [-1, 1]) {
-      const q = (pts) => pts.map(([px, py]) => [640 + s * px, py, 1]);
-      // brow slab, cheek plate, a riveted iron crown
-      H.fill(q([[8, 176], [34, 138], [112, 130], [142, 178], [118, 184], [78, 166], [42, 176], [20, 194]]), { z: 18, col: ROCK.base, col2: ROCK.top, grad: [640, 190, 640, 136], hard: 0.9, ink: INK, inkW: 6, shade: ROCK.dark, shadeW: 22, rim, rimW: 9, tex: 0.75 });
-      H.fill(q([[96, 236], [140, 208], [142, 318], [96, 366], [72, 344], [112, 298]]), { z: 6, col: ROCK.base, col2: ROCK.lit, grad: [640, 340, 640, 220], ink: INK, inkW: 5, shade: ROCK.dark, shadeW: 24, rim, rimW: 8, tex: 0.75 });
-      H.fill(q([[0, 92], [52, 84], [118, 118], [112, 140], [40, 118], [0, 130]]), { z: 16, col: IRON.base, col2: IRON.lit, grad: [640, 130, 640, 88], hard: 0.9, ink: INK, inkW: 6, shade: IRON.dark, shadeW: 14, rim, rimW: 7, tex: 0.5 });
-      for (const [px, py] of [[24, 106], [66, 108], [100, 124]]) H.fill(ring(640 + s * px, py, 7), { z: 16, col: IRON.lit, ink: INK, inkW: 3, shade: IRON.dark, shadeW: 6 });
-      seam(H, q([[62, 232], [96, 262], [88, 300], [116, 330]]), 6, glow, { z: 14 });
+      for (const [y0, x1, y1] of [[264, 160, 246], [276, 150, 296], [288, 168, 344]]) {
+        const q = [[640 + s * 52, y0], [640 + s * 108, (y0 + y1) / 2 - 14], [640 + s * x1, y1]];
+        H.line(q, [8, 5, 0], INK, { z: 36 });
+        H.line(q, [4.4, 2.6, 0], "#ffd9a0", { z: 36 });
+      }
+      seam(H, [[640 + s * 66, 244], [640 + s * 100, 268], [640 + s * 92, 304], [640 + s * 118, 330]], 6, glow, { z: 14 });
     }
-    seam(H, [[640, 132], [632, 156], [648, 176], [640, 198]], 6, glow, { z: 20 });
+    seam(H, [[640, 108], [632, 134], [648, 156], [640, 180]], 6, glow, { z: 20 });
+    FRONT.forEach((l, i) => lock(H, l, [RUST.lit, RUST.mid, RUST.shade], { sway: mane(t, 1.2, 0.35), rim, z: 24, inkW: 7, hi: i ? null : RUST.hi }));
   }));
 }
 
 // o: x, y (feet, sheet px), h, t, glow, rim, expression (calm | shout), yaw, pitch, stride (walk phase), raise (right fist high),
-// handL, handR (a POSES name or [x, y] in the giant's units: feet at 0, 0, 1000 tall), flat (a colour: silhouette only)
+// handL, handR (a POSES name or [x, y] in the giant's units: feet at 0, 0, 1000 tall), flat (a colour: silhouette only), elbowsUp, fistsOnly,
+// open: [left, right] leaves a fist off for gripPalm() and gripThumb()
 export function colossus(P, t, o = {}) {
   const { x = 640, y = 710, h = 640, stride = 0, glow = 1, rim = EMBER, flat, yaw = 0, pitch = 0 } = o, k = h / 1000, hands = handsOf(o);
   const lift = (s) => (stride ? Math.max(0, Math.sin(stride + (s > 0 ? Math.PI : 0))) * 50 : 0);
@@ -170,6 +172,8 @@ export function colossus(P, t, o = {}) {
       return;
     }
     const Q = scaled(P, k, 0.5);
+    // just the two fists, to lay over something they are pressing on
+    if (o.fistsOnly) { for (const s of [-1, 1]) { const { E, H } = solve(s, hands[s < 0 ? 0 : 1], o.elbowsUp); fist(Q, E, H, s, rim, glow); } return; }
     for (const s of [-1, 1]) steam(Q, t, s * 300, -900, 20 + s);
     for (const s of [-1, 1]) Q.fill(ring(s * 300, -800, 150, 0.8, 20), { col: [1, 0.35, 0.04], add: 1, soft: 110, a1: 0.3 * glow });
     for (const s of [-1, 1]) for (const [cx, cy, w, ch, lean] of COLS[0]) column(Q, s * cx, cy, w, s > 0 ? ch * 0.86 : ch, s * lean, rim);
@@ -207,7 +211,43 @@ export function colossus(P, t, o = {}) {
       seam(Q, m([[170, -756], [256, -744], [292, -784], [366, -766], [400, -716]]), 9, glow);
       Q.line(m([[214, -704], [288, -690], [352, -636]]), [4, 10, 0], INK);
     }
-    for (const s of [-1, 1]) arm(Q, t, s, hands[s < 0 ? 0 : 1], rim, glow);
+    for (const s of [-1, 1]) arm(Q, t, s, hands[s < 0 ? 0 : 1], rim, glow, o.elbowsUp, o.open?.[s < 0 ? 0 : 1]);
     for (const s of [-1, 1]) steam(Q, t + 0.4, s * 150, -800, 50 + s, 0.7);
+  });
+}
+
+// ---- the gripping hand, one cel in two halves: palm and fingers go behind the stone, the thumb over its near face.
+// (x, y) is the wrist and (ux, uy) the forearm's direction, as colossusHands gives them; side mirrors the thumb
+const hand = (P, x, y, ux, uy, side, draw) => P.with((px, py) => [x + px * side * -uy + py * ux, y + px * side * ux + py * uy], draw);
+const finger = (P, a, b, c, w, rim) => { boulder(P, a, b, w, w * 0.9, a[0], rim); boulder(P, b, c, w * 0.86, w * 0.62, b[0] + 3, rim); };
+export function gripPalm(P, x, y, ux, uy, side = 1) {
+  hand(P, x, y, ux, uy, side, () => {
+    [[-76, 250, -34], [-20, 278, -6], [40, 274, 28], [92, 240, 66]].forEach(([bx, ly, tx]) => finger(P, [bx, 44], [bx * 1.5, 176], [tx * 1.7, ly], 30, EMBER));
+    stone(P, [[-112, -30], [104, -34], [124, 54], [84, 104], [-90, 100], [-126, 46]], EMBER, { grad: [0, 90, 0, -40] });
+    iron(P, [[-118, -8], [116, -12], [118, 26], [-118, 30]], EMBER);
+    for (const bx of [-78, -26, 28, 82]) bolt(P, bx, 9, 10, EMBER);
+  });
+}
+export function gripThumb(P, x, y, ux, uy, side = 1) {
+  hand(P, x, y, ux, uy, side, () => {
+    finger(P, [-106, 40], [-84, 140], [6, 138], 40, EMBER);
+    iron(P, [[-132, 84], [-62, 70], [-52, 100], [-126, 118]], EMBER);
+  });
+}
+
+// what is left of it in the shallows: its own stones fallen in a heap, the chest iron still warm on top. Sheet px, about 300 wide at k 1
+export function wreck(P, x, y, k, glow) {
+  P.with(at(x, y, k), () => {
+    const Q = scaled(P, k, 0.5);
+    for (const [cx, cy, w, h, lean] of [[-92, -10, 24, 132, -44], [44, -20, 30, 168, 30], [104, -6, 20, 96, 58]]) column(Q, cx, cy, w, h, lean, EMBER);
+    [[[-170, 6], [-132, -54], [-64, -62], [-30, 8]], [[20, 8], [52, -70], [126, -58], [176, 6]], [[-96, 4], [-70, -82], [6, -108], [70, -72], [86, 6]], [[-190, 10], [-176, -18], [-138, -22], [-122, 10]], [[150, 10], [170, -26], [206, -18], [214, 10]]].forEach((q, i) => {
+      stone(Q, q, EMBER, { grad: [q[0][0], 10, q[1][0], -90] });
+      seam(Q, [[q[0][0] + 20, -8], [(q[0][0] + q[2][0]) / 2, -34], [q[2][0], -30]], 7, glow * (i % 2 ? 0.7 : 1));
+    });
+    Q.fill(ring(-8, -112, 120, 1, 20), { col: [1, 0.35, 0.04], add: 1, soft: 80, a1: 0.4 * glow });
+    iron(Q, [[-8, -176], [50, -148], [60, -90], [20, -50], [-42, -54], [-72, -96], [-62, -148]], EMBER);
+    Q.fill(ring(-8, -112, 36, 1, 18), { col: IRON.dark, ink: INK, inkW: 7 });
+    Q.fill(ring(-8, -112, 23, 1, 16), { col: [0.4 + 2 * glow, 0.14 + 0.6 * glow, 0.05], ink: INK, inkW: 4 });
+    for (let i = 0; i < 6; i++) bolt(Q, -8 + 48 * Math.cos(i * 1.047), -112 + 48 * Math.sin(i * 1.047), 8, EMBER);
   });
 }

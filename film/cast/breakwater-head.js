@@ -1,5 +1,5 @@
 // Breakwater's head: the shaggy rust-red mane, ember eyes, scarred brow and ember cracks over the shared seal head.
-import { CX, flip, hash, sealHead, turn } from "./seal-head.js";
+import { CX, flip, sealHead, turn } from "./seal-head.js";
 
 export const INK = "#130a0a";
 export const RIM = "#ff7a1e";
@@ -10,10 +10,10 @@ const PAL = { fur: "#857b7a", dark: "#5a5156", light: "#aa9e99", pale: "#d6c8bc"
 
 // grin drops the jaw, frown is how far the inner brow falls
 export const FACE = {
-  calm: { open: 0.82, grin: 0, glow: 0.8, frown: 2 },
+  calm: { open: 0.86, grin: 0, glow: 0.8, frown: 0 },
   soft: { open: 1, grin: 0, glow: 0.55, frown: -9 },
-  power: { open: 1, grin: 0, glow: 1.8, frown: 14 },
-  shout: { open: 1, grin: 1.5, glow: 1.5, frown: 18 },
+  power: { open: 1, grin: 0, glow: 1.8, frown: 8 },
+  shout: { open: 1, grin: 1.5, glow: 1.5, frown: 11 },
 };
 
 // Scales what the painter does not: ink, rim and soft widths of fills follow a figure drawn small. Lines follow the transform.
@@ -44,40 +44,40 @@ export const mane = (t = 0, wind = 1, lift = 0) => (q) => q.map(([x, y, c]) => {
 });
 
 // ---- the mane ---------------------------------------------------------------------------------------------------------------------
-// the outline: heavy clumps that hang and flick outward, longer to the viewer's right where the wind takes them
-export const BACK = [[646, 70], [712, 24, 1], [716, 68], [804, 38, 1], [788, 84], [874, 74, 1], [834, 112], [870, 146], [908, 214, 1], [858, 194], [874, 250], [928, 318, 1], [862, 300], [868, 352], [906, 436, 1], [842, 396], [842, 444], [850, 512, 1], [800, 448], [778, 462], [754, 522, 1], [724, 448], [640, 430], [566, 446], [524, 508, 1], [510, 448], [472, 440], [424, 478, 1], [436, 416], [424, 396], [370, 392, 1], [418, 342], [430, 312], [376, 286, 1], [430, 238], [436, 224], [392, 178, 1], [452, 142], [468, 130], [456, 70, 1], [514, 92], [552, 76], [592, 30, 1], [608, 70]];
-// root, bend, tip, width
+// windblown to one side and short on the other: an even ring of locks reads as a lion
+export const BACK = [[600, 96], [660, 70], [704, 80], [762, 46, 1], [752, 90], [842, 84, 1], [812, 128], [894, 170, 1], [838, 188], [904, 276, 1], [846, 282], [884, 384, 1], [824, 362], [842, 456, 1], [782, 418], [762, 492, 1], [728, 438], [640, 420], [556, 430], [522, 468, 1], [508, 418], [462, 420, 1], [486, 374], [448, 318, 1], [492, 302], [460, 234, 1], [502, 222], [478, 156, 1], [520, 154], [530, 108, 1], [566, 116]];
+// root, bend, tips (the longest first), width
 export const UNDER = [
-  [[610, 110], [580, 70], [592, 34], 46], [[640, 112], [660, 52], [712, 28], 66], [[680, 116], [722, 58], [800, 40], 58], [[710, 122], [796, 66], [872, 76], 74],
-  [[726, 140], [850, 112], [906, 212], 96], [[738, 184], [874, 206], [924, 316], 96], [[744, 232], [868, 300], [902, 432], 100], [[740, 282], [836, 396], [848, 508], 92], [[716, 310], [772, 420], [756, 518], 80],
-  [[580, 114], [524, 60], [458, 74], 56], [[562, 130], [452, 104], [394, 178], 84], [[548, 176], [420, 190], [378, 284], 92], [[540, 230], [416, 272], [372, 390], 96], [[546, 286], [442, 362], [426, 474], 94], [[568, 312], [520, 404], [526, 504], 76],
+  [[612, 116], [590, 70], [[650, 40], [606, 34]], 42], [[650, 108], [724, 48], [[838, 46], [792, 22], [830, 100]], 64],
+  [[716, 130], [820, 102], [[942, 162], [884, 90], [906, 204]], 82], [[736, 196], [850, 200], [[948, 322], [960, 246], [900, 330]], 92],
+  [[742, 266], [842, 310], [[906, 456], [938, 392], [854, 426]], 84], [[718, 310], [786, 388], [[804, 502], [860, 470], [762, 462]], 70],
+  [[600, 112], [524, 108], [[450, 152], [482, 106], [470, 186]], 58], [[548, 172], [470, 202], [[422, 298], [438, 232], [468, 322]], 70],
+  [[542, 262], [476, 322], [[438, 420], [412, 366], [488, 408]], 62],
 ];
-const CAP = [[508, 236, 1], [506, 178], [524, 126], [566, 90], [640, 74], [718, 86], [760, 122], [780, 176], [778, 236, 1], [760, 190], [738, 150], [700, 132], [640, 128], [588, 136], [550, 154], [528, 186]];
-const FRONT = [
-  [[668, 92], [566, 70], [500, 164], 92], [[700, 94], [786, 104], [806, 226], 80],
-  [[684, 90], [740, 120], [704, 172], 48], [[712, 92], [650, 98], [618, 200], 80], [[650, 90], [714, 36], [792, 62], 50], [[634, 92], [590, 54], [528, 66], 46],
+// the forelock grows out of the crown's back hair and is swept across the dome
+export const FRONT = [
+  [[704, 92], [640, 92], [[576, 144], [588, 106], [622, 150]], 46], [[698, 94], [726, 104], [[730, 152], [750, 128]], 24],
 ];
+// outside the eyes and the cheeks
 const SIDES = [
-  [[532, 138], [466, 212], [464, 350], 60], [[520, 206], [470, 312], [508, 414], 42], [[750, 138], [826, 208], [828, 358], 64], [[762, 204], [816, 308], [772, 420], 44],
+  [[546, 134], [500, 174], [[490, 274], [468, 226], [512, 232]], 36], [[728, 120], [794, 166], [[810, 334], [836, 262], [786, 278]], 46],
+  [[506, 254], [482, 306], [[488, 374], [460, 340]], 26], [[780, 232], [808, 292], [[798, 378], [834, 342]], 30],
 ];
 
-// one shaggy clump: broad where it grows, ragged and split at the end, no line at the root; the under side in shade
-export function lock(P, [r, m, tip, w], cols, o = {}) {
+// one shaggy clump: broad at the root, bowed through the bend, split into pointed tips of uneven length
+export function lock(P, [r, m, tips, w], cols, o = {}) {
   const { sway = (q) => q, rim = RIM, z = 0, inkW = 2.8, hi = null } = o;
-  const dx = tip[0] - r[0], dy = tip[1] - r[1], L = Math.hypot(dx, dy) || 1, nx = -dy / L, ny = dx / L, s = ny >= 0 ? 1 : -1;
-  const at = (p, k) => [p[0] + nx * k * w * s, p[1] + ny * k * w * s];
-  const on = (u) => [m[0] + (tip[0] - m[0]) * u, m[1] + (tip[1] - m[1]) * u];
-  const q = sway([at(r, -0.56), at(m, -0.5), at(on(0.55), -0.26), [...tip, 1], [...at(on(0.52), 0.04), 1], [...at(on(0.86), 0.34), 1], at(on(0.2), 0.36), at(m, 0.44), at(r, 0.56)]);
-  const g = sway([r, tip]);
-  P.fill(q, { z, col: cols[0], col2: cols[1], grad: [...g[0].slice(0, 2), ...g[1].slice(0, 2)], hard: 0.7, jag: 34, ink: INK, inkW, inkFade: 0.72, tex: 0.3, rim, rimW: 6, rimDir: [0.9, -0.3] });
-  P.fill(sway([at(r, 0.2), at(m, 0.08), at(on(0.62), 0.05), [...at(on(0.86), 0.34), 1], at(on(0.2), 0.5), at(m, 0.6), at(r, 0.7)]), { z, clip: q, col: cols[2] });
-  // many thin strands with the flow, each its own length, so a clump reads as hair and not as a leaf
-  for (const [i, k] of [-0.34, -0.16, 0.02, 0.2, 0.38].entries()) {
-    const h = hash(r[0] * 3 + tip[1] + i * 17);
-    P.line(sway([at(r, k * 1.1), at(m, k + (h - 0.5) * 0.14), at(on(0.2 + 0.55 * h), k * 0.3)]), [0, 1 + 1.3 * h, 0], i % 2 ? cols[2] : INK, { z, clip: q, a1: 0.75 });
-    if (i % 2 === 0) P.line(sway([at(r, k + 0.09), at(m, k + 0.07), at(on(0.1 + 0.4 * h), k * 0.3 + 0.05)]), [0, 2.2, 0], cols[1], { z, clip: q, a1: 0.9 });
-  }
-  if (hi) P.line(sway([at([(r[0] + m[0]) / 2, (r[1] + m[1]) / 2], -0.3), at(m, -0.34), at(on(0.45), -0.17)]), [0, 7, 0], hi, { z, clip: q });
+  const [end] = tips, dx = end[0] - r[0], dy = end[1] - r[1], L = Math.hypot(dx, dy) || 1, n = [-dy / L, dx / L], s = n[1] >= 0 ? 1 : -1;
+  const at = (p, k) => [p[0] + n[0] * k * w, p[1] + n[1] * k * w], side = (p) => p[0] * n[0] + p[1] * n[1];
+  const to = (a, b, u) => [a[0] + (b[0] - a[0]) * u, a[1] + (b[1] - a[1]) * u];
+  const T = [...tips].sort((a, b) => side(b) - side(a)), notches = T.slice(1).map((tp, i) => to(to(T[i], tp, 0.5), m, 0.55));
+  const q = sway([at(r, 0.5), at(m, 0.5), ...T.flatMap((tp, i) => [...(i ? [[...notches[i - 1], 1]] : []), [...tp, 1]]), at(m, -0.5), at(r, -0.5)]);
+  const g = sway([r, end]);
+  P.fill(q, { z, col: cols[0], col2: cols[1], grad: [...g[0].slice(0, 2), ...g[1].slice(0, 2)], hard: 0.7, jag: 30, ink: INK, inkW, inkFade: 0.72, tex: 0.12, rim, rimW: 6, rimDir: [0.9, -0.3] });
+  // one hard shadow along the under side, a cut running in from each notch, one gleam: never a grain
+  P.fill(sway([at(r, 0.2 * s), at(m, 0.04 * s), [...to(m, end, 0.7), 1], [...end, 1], at(end, 1.4 * s), at(m, 1.5 * s), at(r, s)]), { z, clip: q, col: cols[2] });
+  for (const k of notches) P.line(sway([k, to(k, m, 0.55), to(k, r, 0.62)]), [w * 0.09, w * 0.05, 0], INK, { z, clip: q });
+  if (hi) P.line(sway([at(to(r, m, 0.55), -0.24 * s), at(m, -0.27 * s), at(to(m, end, 0.55), -0.1 * s)]), [0, w * 0.13, 0], hi, { z, clip: q });
 }
 
 const maneOpts = (o) => ({ sway: mane(o.t, o.wind ?? 1, o.lift ?? (o.expression === "shout" ? 0.8 : o.expression === "power" ? 0.45 : 0)), rim: o.rim ?? RIM });
@@ -86,42 +86,17 @@ const maneOpts = (o) => ({ sway: mane(o.t, o.wind ?? 1, o.lift ?? (o.expression 
 export function hairBack(P, o = {}) {
   const { sway, rim } = maneOpts(o), q = sway(BACK);
   P.fill(q, { z: -16, col: RUST.shade, col2: RUST.deep, grad: [700, 60, 620, 440], hard: 0.6, jag: 26, ink: INK, inkW: 4, rim, rimW: 11, rimDir: [0.9, -0.3], tex: 0.3 });
-  BACK.forEach((p, i) => {
-    const n = BACK[(i + 1) % BACK.length];
-    for (const u of [0.3, 0.68]) {
-      const x = p[0] + (n[0] - p[0]) * u, y = p[1] + (n[1] - p[1]) * u, h = hash(i * 7 + u * 10), dx = x - CX, dy = y - 215, d = Math.hypot(dx, dy) || 1;
-      if (y > 420) continue;
-      const q = sway([[x - (dx / d) * 16, y - (dy / d) * 16], [x + (dx / d) * 4, y + (dy / d) * 6], [x + (dx / d) * (8 + 18 * h), y + (dy / d) * (8 + 14 * h) + 12 * h]]);
-      P.line(q, [11, 7, 0], INK, { z: -16 });
-      P.line(q, [7, 4, 0], h > 0.5 ? RUST.mid : RUST.shade, { z: -16 });
-    }
-  });
-  UNDER.forEach((l, i) => lock(P, l, i % 2 ? [RUST.mid, RUST.shade, RUST.deep] : [RUST.shade, RUST.mid, RUST.deep], { sway, rim, z: -16, hi: i % 3 === 1 ? RUST.mid : null }));
+  UNDER.forEach((l, i) => lock(P, l, i % 2 ? [RUST.mid, RUST.shade, RUST.deep] : [RUST.shade, RUST.mid, RUST.deep], { sway, rim, z: -16, hi: i % 3 === 1 ? RUST.lit : null }));
 }
 // over the head
 export function hair(P, o = {}) {
-  const { sway, rim } = maneOpts(o), t = o.t ?? 0;
-  SIDES.forEach((l, i) => lock(P, l, i % 2 ? [RUST.mid, RUST.shade, RUST.deep] : [RUST.lit, RUST.mid, RUST.shade], { sway, rim, z: 2, hi: i % 2 ? null : RUST.hi }));
-  const cap = sway(CAP);
-  P.fill(cap, { z: 8, col: RUST.mid, col2: RUST.lit, grad: [640, 140, 640, 80], hard: 0.8, jag: 20, ink: INK, inkW: 3, tex: 0.3, rim, rimW: 6 });
-  FRONT.forEach((l, i) => lock(P, l, i % 3 === 2 ? [RUST.mid, RUST.shade, RUST.deep] : [RUST.lit, RUST.mid, RUST.shade], { sway, rim, z: 10, hi: i % 3 === 2 ? null : RUST.hi }));
-  // a few hairs loose from the mass
-  for (const q of [[[716, 60], [770, 14], [846, 22]], [[824, 130], [902, 120], [944, 160]], [[456, 130], [404, 112], [356, 132]], [[850, 440], [900, 470], [944, 458]], [[624, 96], [588, 130], [586, 170]], [[428, 300], [374, 310], [346, 340]]]) {
-    const s = sway(q.map(([x, y], i) => [x + i * 3 * Math.sin(t * 6 + x), y + i * 3 * Math.cos(t * 5 + y)]));
-    P.line(s, [6, 4, 0], INK, { z: 10 });
-    P.line(s, [3, 2, 0], RUST.lit, { z: 10 });
-  }
-}
-// the short beard under the jaw, one ragged mass with strands in it
-const BEARD = [[598, 358, 1], [612, 372], [624, 362, 1], [640, 376], [656, 362, 1], [668, 372], [684, 358, 1], [706, 386, 1], [684, 384], [674, 414, 1], [658, 398], [648, 440, 1], [632, 402], [610, 420, 1], [604, 390], [574, 392, 1]];
-function beard(P, o) {
-  const { sway, rim } = maneOpts(o), q = sway(BEARD);
-  P.fill(q, { z: 16, col: RUST.shade, col2: RUST.mid, grad: [640, 372, 650, 420], hard: 0.6, jag: 20, ink: INK, inkW: 2.4, inkFade: 0.4, tex: 0.35, rim, rimW: 4 });
-  for (let i = 0; i < 16; i++) { const u = i / 15, x = 592 + 96 * u, k = hash(i + 4); P.line(sway([[x, 362], [x + 6 * (u - 0.5), 384 + 10 * k], [x + 16 * (u - 0.5) + 6, 398 + 28 * k]]), [0, 2.4, 0], i % 3 ? RUST.deep : RUST.lit, { z: 16, clip: q }); }
+  const { sway, rim } = maneOpts(o);
+  SIDES.forEach((l, i) => lock(P, l, i % 2 ? [RUST.mid, RUST.shade, RUST.deep] : [RUST.lit, RUST.mid, RUST.shade], { sway, rim, z: 2, hi: i < 2 ? RUST.hi : null }));
+  FRONT.forEach((l, i) => lock(P, l, [RUST.lit, RUST.mid, RUST.shade], { sway, rim, z: 24, hi: i ? null : RUST.hi }));
 }
 
 // ---- brow, scar, soot, cracks ----------------------------------------------------------------------------------------------------
-const BROW = [[524, 166, 1], [538, 146, 1], [552, 156], [566, 148, 1], [588, 162], [612, 172], [630, 190, 1], [606, 180], [596, 190, 1], [582, 175], [566, 182, 1], [552, 170], [536, 178, 1]];
+const BROW = [[530, 165, 1], [543, 155], [564, 154], [590, 163], [610, 173], [626, 184, 1], [606, 178], [582, 169], [556, 165], [542, 169]];
 const fall = (x, frown) => frown * (Math.max(0, x - 550) / 68) - frown * 0.3;
 const CRACKS = [[[552, 244], [534, 262], [540, 284], [520, 304], [522, 330]], [[534, 262], [514, 268], [506, 288]], [[540, 284], [558, 300], [556, 322]]];
 
@@ -130,13 +105,18 @@ function face(P, o) {
   for (const [i, m] of [(p) => p, flip].entries()) {
     const shape = (q) => m(q.map(([x, y, c]) => [x, y + fall(x, frown), c]));
     const b = shape(BROW);
-    P.fill(b, { z: 18, col: RUST.mid, col2: RUST.lit, grad: [640, 186, 640, 154], hard: 0.8, jag: 8, ink: INK, inkW: 3.2, rim, rimW: 3 });
-    P.line(shape([[540, 160], [566, 166], [600, 178]]), [0, 2.2, 0], RUST.deep, { z: 18, clip: b });
-    P.line(shape([[552, 154], [574, 158], [604, 170]]), [0, 2.6, 0], RUST.hi, { z: 18, clip: b });
-    // the old break through one brow, an ash-pale seam that runs on into the cheek
+    P.fill(b, { z: 18, col: RUST.mid, col2: RUST.lit, grad: [640, 180, 640, 150], hard: 0.8, jag: 8, ink: INK, inkW: 2.2, rim, rimW: 3 });
+    P.line(shape([[548, 156], [574, 157], [604, 171]]), [0, 2.6, 0], RUST.hi, { z: 18, clip: b });
+    // the old break: one ink cut through the brow and the lid, running on into the cheek
     if (i) {
-      P.fill(shape([[566, 146, 1], [573, 148, 1], [561, 186, 1], [556, 184, 1]]), { z: 19, clip: b, col: PAL.dark });
-      P.line(m([[560, 186], [552, 204], [548, 222]]).map(([x, y]) => [x, y + fall(2 * CX - x, frown) * 0.5]), [0, 2.4, 0], PAL.pale, { z: 16 });
+      P.line(m([[566, 140], [561, 162], [563, 176]]), [0, 3.4, 1.2], INK, { z: 19 });
+      P.line(m([[558, 214], [554, 228], [549, 242]]), [1.6, 3, 0], PAL.pale, { z: 16 });
+    }
+    // the long drooping whiskers
+    for (const [y0, x1, y1] of [[263, 476, 250], [272, 462, 284], [282, 474, 320], [290, 512, 348]]) {
+      const w = m([[592, y0], [540, (y0 + y1) / 2 - 12], [x1, y1]]);
+      P.line(w, [4.6, 3.2, 0], INK, { z: 36 });
+      P.line(w, [2.4, 1.6, 0], "#f6eee8", { z: 36 });
     }
     CRACKS.forEach((q, k) => {
       if (hot) seam(P, m(q), k ? 3.2 : 4.2, glow * 0.8, { z: 15 });
@@ -148,21 +128,36 @@ function face(P, o) {
   P.line([[718, 268], [744, 258], [766, 256]], [2, 13, 2], "#2a1f22", { z: 12, a1: 0.4, soft: 4 });
 }
 
+// the whisker pads spread wide and each eye is opened round about its middle and levelled: a seal's look, not a cat's
+export const pads = (x, y) => {
+  const dx = x - CX, dy = y - 280, w = Math.max(0, 1 - (dx / 132) ** 2 - (dy / 48) ** 2), s = x < CX ? 1 : -1, ex = x - (CX - 62 * s), ey = y - 198, e = Math.max(0, 1 - (ex / 58) ** 2 - (ey / 44) ** 2);
+  return [x + dx * 0.34 * w, y + dy * 0.12 * w + e * (ey * 0.45 - s * ex * 0.22)];
+};
+// a seal has no neck: hide runs from the cheeks straight into the shoulders, and takes the jaw's line with it
+const NAPE = [[516, 236, 1], [498, 320], [478, 396], [470, 444], [540, 466], [640, 476], [740, 466], [810, 444], [802, 396], [782, 320], [764, 236, 1]];
+const JOWL = [[511, 318, 1], [532, 346], [562, 366], [600, 380], [640, 386], [680, 380], [718, 366], [748, 346], [769, 318, 1], [786, 390], [794, 436], [640, 466], [486, 436], [494, 390]];
+// the open mouth: a seal's two small fangs, never a row of teeth; fire at the back of the throat
+export function mouth(P, grin, fire = 0.55, fang = "#f2e6d6", big = 1) {
+  const g = grin / 1.5, maw = [[574, 290, 1], [590, 297], [612, 298], [640, 291, 1], [668, 298], [690, 297], [706, 290, 1], [692, 296 + 22 * g], [668, 298 + 32 * g], [640, 298 + 36 * g], [612, 298 + 32 * g], [588, 296 + 22 * g]];
+  P.fill(maw, { z: 22, col: "#1a0a0f", ink: INK, inkW: 3.2 });
+  P.fill(ring(640, 300 + 18 * g, 44, 0.6), { z: 22, clip: maw, col: [1.6, 0.5, 0.05], a1: fire, soft: 16 });
+  P.fill([[608, 340, 1], [614, 318], [640, 312], [666, 318], [672, 340, 1], [640, 352]], { z: 22, clip: maw, col: "#b23c34", shade: "#6a161c", shadeW: 10, ink: INK, inkW: 2 });
+  for (const x of [610, 670]) P.fill([[x - 8, 295, 1], [x + 8, 296, 1], [x + (640 - x) * 0.06, 296 + 19 * big * g + 4, 1]], { z: 24, col: fang, ink: INK, inkW: 2 });
+}
+
 // o: t, wind, lift, yaw, pitch, roll, dx, dy, expression (calm | soft | power | shout), glow, rim, open, noBack
 export function head(P, o = {}) {
   const e = FACE[o.expression ?? "calm"], glow = o.glow ?? e.glow, open = o.open ?? e.open, rim = o.rim ?? RIM;
   const hot = o.expression === "power" || o.expression === "shout";
   P.with(turn(o), () => {
     if (!o.noBack) hairBack(P, o);
-    sealHead(P, { t: o.t ?? 0, pal: PAL, four: false, open, grin: e.grin, glow, brow: hot ? 3 : 0, rim });
-    if (e.grin > 1) {
-      // the shout: a tongue and the furnace at the back of the throat
-      const maw = [[574, 300], [640, 296], [706, 300], [672, 334], [640, 340], [608, 334]];
-      P.fill(ring(640, 314, 40, 0.6), { z: 22, clip: maw, col: [1.3, 0.4, 0.05], a1: 0.55, soft: 16 });
-      P.fill([[600, 340], [608, 322], [640, 314], [672, 322], [680, 340], [640, 350]], { z: 22, clip: maw, col: "#b23c34", shade: "#6a161c", shadeW: 12, ink: INK, inkW: 2 });
-      P.line([[640, 318], [640, 340]], [2.5, 0], "#6a161c", { z: 22, clip: maw });
-    }
-    beard(P, o);
+    P.fill(NAPE, { z: -15, col: PAL.fur, col2: PAL.dark, grad: [640, 300, 640, 470], hard: 0.6, ink: INK, inkW: 3, rim, rimW: 14, rimDir: [0.85, -0.3], tex: 0.3 });
+    P.with(pads, () => {
+      sealHead(P, { t: o.t ?? 0, pal: PAL, four: false, open, grin: 0, glow, brow: hot ? 3 : 0, rim });
+      if (e.grin) mouth(P, e.grin);
+    });
+    P.fill(JOWL, { z: -2, col: PAL.dark, tex: 0.3 });
+    P.line([[566, 372], [640, 392], [714, 372]], [0, 3, 0], INK, { a1: 0.5 });
     face(P, { frown: e.frown, rim, glow, hot });
     hair(P, o);
   });

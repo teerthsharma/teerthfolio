@@ -6,15 +6,25 @@ import { CX, both, flip, hash, sealHead, turn } from "./seal-head.js";
 export const INK = "#170a14";
 export const RIM = "#fff0c4";
 export const MANE = { lit: "#3f5fae", mid: "#27387c", dark: "#171f4e", deep: "#0b0d28", hi: "#8ec2ff" };
-export const BRONZE = { hot: [1.55, 1.3, 0.85], lit: "#f6bb66", base: "#b56e32", dark: "#71351b", deep: "#3b1810" };
+export const BRONZE = { hot: [1.3, 0.95, 0.6], lit: "#c4864c", base: "#83482a", dark: "#4f2519", deep: "#2a100d" };
 export const CRIMSON = { lit: "#ee3f34", base: "#b21620", dark: "#6f0a1f", deep: "#380414" };
 export const HORN = { lit: "#ffe9ba", base: "#d3a064", dark: "#7c4326", deep: "#47231a" };
 
 const FACE = {
   calm: { open: 0.82, grin: 0, roar: 0, lift: 0, knit: 2, glow: 0.9 },
-  power: { open: 1, grin: 0.85, roar: 0, lift: -2, knit: 13, glow: 1.5 },
+  power: { open: 1, grin: 0, roar: 0, lift: -2, knit: 13, glow: 1.5 },
   shout: { open: 0.74, grin: 0, roar: 1, lift: -6, knit: 21, glow: 1.3 },
 };
+
+// the pup's head is round and wide
+export const wide = (x, y) => [CX + (x - CX) * 1.1, y];
+// and big on a small body: head, horns and hair grow about the neck
+export const BIG = 1.24;
+const NECK = 400;
+export const big = (x, y) => [CX + (x - CX) * BIG, NECK + (y - NECK) * BIG, BIG];
+export const unbig = (x, y) => [CX + (x - CX) / BIG, NECK + (y - NECK) / BIG, 1 / BIG];
+// a camera set for the unscaled head, moved so the big head lands on the same pixels
+export const bigCam = ({ x, y, zoom, ...rest }) => ({ ...rest, x: CX + (x - CX) * BIG, y: NECK + (y - NECK) * BIG, zoom: zoom / BIG });
 
 const lerp = (a, b, s) => [mix(a[0], b[0], s), mix(a[1], b[1], s)];
 const add = (p, n, k) => [p[0] + n[0] * k, p[1] + n[1] * k];
@@ -61,7 +71,7 @@ export const maneOutline = (o = {}) => tongues(MANE_OUT, [[566, 462, 1]], o);
 // the storm mane behind head and shoulders, streaming to the screen's right
 export function maneBack(P, o = {}) {
   const { t = 0, wind = 1, rim = RIM } = o;
-  P.with(turn(o), () => {
+  P.with(big, () => P.with(wide, () => P.with(turn(o), () => {
     const outer = maneOutline(o), inner = tongues(MANE_IN, [[MANE_IN[0][0], MANE_IN[0][1], 1]], { t, wind, sway: 0.6, seed: 4 });
     // loose strands tearing off in the wind
     [[[780, 120], [960, 20], [1120, 34], 20], [[800, 210], [1010, 130], [1224, 160], 24], [[760, 360], [900, 468], [1110, 466], 18]].forEach(([a, b, c, w], i) => {
@@ -78,7 +88,7 @@ export function maneBack(P, o = {}) {
     for (let i = 0; i <= 14; i++) { const a = -1.25 + i * 0.19, r = 170; ring.push([CX + r * Math.sin(a), 216 - r * 0.92 * Math.cos(a) - (i % 2 ? 15 : 0), 1]); }
     for (let i = 14; i >= 0; i--) { const a = -1.25 + i * 0.19, r = 156 - (i % 3 === 0 ? 14 : 0); ring.push([CX + r * Math.sin(a), 222 - r * 0.92 * Math.cos(a), 1]); }
     P.fill(ring, { z: -26, clip: outer.pts, col: MANE.hi, a1: 0.8, wob: 0.4 });
-  });
+  })));
 }
 
 // one ram's horn, curling from the brow over, out, down and back in toward the cheek
@@ -140,18 +150,23 @@ function brows(P, { knit, lift }) {
   }
 }
 
-// the war cry: a tall maw over the closed muzzle, the jaw dropped
-function roar(P, t) {
-  const q = 2 * Math.sin(t * 31), top = [[562, 283, 1], [588, 295], [614, 297], [640, 290, 1], [666, 297], [692, 295], [718, 283, 1]];
-  const maw = [...top, [722, 314], [708, 354 + q], [680, 380 + q], [640, 390 + q], [600, 380 + q], [572, 354 + q], [558, 314]];
-  const chin = [[548, 300], [552, 354], [580, 392 + q], [640, 410 + q], [700, 392 + q], [728, 354], [732, 300], [704, 342], [640, 360], [576, 342]];
-  P.fill(chin, { z: 16, col: "#8c8388", col2: "#5f5460", grad: [640, 352, 640, 402], ink: INK, inkW: 3, tex: 0.3 });
+// the war cry: a tall maw over the closed muzzle; j: how far the jaw has dropped, above 1 is the overshoot
+function roar(P, t, j) {
+  const q = 2 * Math.sin(t * 31), drop = (pts) => pts.map(([x, y, c]) => [x, 290 + (y - 290) * (y > 290 ? j : 1), c]);
+  const top = [[562, 283, 1], [588, 295], [614, 297], [640, 290, 1], [666, 297], [692, 295], [718, 283, 1]];
+  const maw = drop([...top, [722, 314], [708, 354 + q], [680, 380 + q], [640, 390 + q], [600, 380 + q], [572, 354 + q], [558, 314]]);
+  const chin = drop([[548, 300], [552, 354], [580, 392 + q], [640, 410 + q], [700, 392 + q], [728, 354], [732, 300], [704, 342], [640, 360], [576, 342]]);
+  P.fill(chin, { z: 16, col: "#cbbfb8", col2: "#8d7c88", grad: [640, 352, 640, 402], ink: INK, inkW: 3, tex: 0.3 });
   P.fill(maw, { z: 22, col: "#2a0410", col2: "#8a1626", grad: [640, 300, 640, 382], hard: 0.4, ink: INK, inkW: 5, inkV: 0.3 });
-  P.fill([[590, 372], [608, 350], [630, 345], [640, 354], [650, 345], [672, 350], [690, 372], [662, 388], [618, 388]], { z: 23, clip: maw, col: "#e2505c", col2: "#96233b", grad: [640, 350, 640, 388], hard: 0.6, ink: INK, inkW: 2.2 });
-  P.line([[640, 356], [640, 368], [640, 382]], [0, 3.4, 0], "#7a1430", { z: 23 });
-  const tooth = (x0, x1, y0, y1) => P.fill([[x0, y0, 1], [x1, y0, 1], [mix(x0, x1, 0.56), y1, 1]], { z: 24, clip: maw, col: "#fdf3df", col2: "#c59a8c", grad: [x0, y0, x1, y1], hard: 0.6, ink: INK, inkW: 1.8, inkV: 0.3, wob: 0.3 });
-  [[566, 582, 286, 320], [582, 602, 290, 340], [602, 614, 292, 314], [614, 627, 293, 315], [627, 640, 290, 313]].forEach(([a, b, y, z]) => { tooth(a, b, y, z); tooth(1280 - b, 1280 - a, y, z); });
-  [[576, 592, 366, 342], [592, 608, 382, 354], [612, 626, 392, 372], [626, 640, 394, 374]].forEach(([a, b, y, z]) => { tooth(a, b, y + q, z + q); tooth(1280 - b, 1280 - a, y + q, z + q); });
+  P.fill(drop([[590, 372], [608, 350], [630, 345], [640, 354], [650, 345], [672, 350], [690, 372], [662, 388], [618, 388]]), { z: 23, clip: maw, col: "#e2505c", col2: "#96233b", grad: [640, 350, 640, 388], hard: 0.6, ink: INK, inkW: 2.2 });
+  P.line(drop([[640, 356], [640, 368], [640, 382]]), [0, 3.4, 0], "#7a1430", { z: 23 });
+  // the pup's teeth: small, blunt pegs, none longer than the rest
+  const tooth = (x, y, h) => P.fill([[x - 6.5, y, 1], [x + 6.5, y, 1], [x + 5.5, y + h * 0.7], [x, y + h], [x - 5.5, y + h * 0.7]], { z: 24, clip: maw, col: "#fff8ea", col2: "#d9b3a4", grad: [x - 4, y, x + 4, y + h], hard: 0.6, ink: INK, inkW: 1.6, inkV: 0.3, wob: 0.3 });
+  const low = (y) => 290 + (y + q - 290) * j;
+  for (const s of [-1, 1]) {
+    [[9, 290], [23, 293], [37, 293], [51, 290]].forEach(([dx, y], i) => tooth(CX + s * dx, y, 15 - i));
+    [[9, 388], [23, 385], [37, 379]].forEach(([dx, y]) => tooth(CX + s * dx, low(y), -11));
+  }
 }
 
 // jaw beard, moustache and three bronze-ringed braids. drop: 0..1, the jaw open
@@ -202,22 +217,36 @@ function beard(P, { t = 0, wind = 1, rim, drop = 0 }) {
   }
 }
 
-// o: t, wind, yaw, pitch, roll, dx, dy, expression "calm" | "power" | "shout", open, glow, rim, look [x, y], collar(P)
+// o: t, wind, yaw, pitch, roll, dx, dy, expression "calm" | "power" | "shout", jaw, open, glow, rim, look [x, y], collar(P)
 export function head(P, o = {}) {
   const f = FACE[o.expression ?? "calm"], glow = o.glow ?? f.glow, rim = o.rim ?? RIM, t = o.t ?? 0, wind = o.wind ?? 1;
-  P.with(turn(o), () => {
-    sealHead(P, { t, open: o.open ?? f.open, grin: f.grin, glow, four: false, brow: f.knit * 0.3, look: o.look, rim, pal: { fur: "#8a8084", dark: "#655866", light: "#bbadaa", pale: "#e8d6c8", ink: INK, eye: "#ffa20e", eyeDark: "#571a00", eyeHot: [2.2, 1.55, 0.4] } });
+  const jaw = f.roar * (o.jaw ?? 1);
+  P.with(big, () => P.with(wide, () => P.with(turn(o), () => {
+    const n = P.queue.length;
+    sealHead(P, { t, open: o.open ?? f.open, grin: f.grin, glow, four: false, brow: f.knit * 0.3, look: o.look, rim, pal: { fur: "#f4ecdf", dark: "#dcc6ba", light: "#faf3e8", pale: "#fffaf0", ink: INK, eye: "#ffa20e", eyeDark: "#571a00", eyeHot: [2.2, 1.55, 0.4] } });
+    // the pup's smooth round outline: no cheek tufts, one heavy line
+    const own = P.queue.splice(n).filter((d) => d.z !== -14 && d.z !== -6);
+    for (const d of own) if (d.z === undefined && d.inkW === 2.4) d.inkW = 6.5;
+    P.queue.push(...own);
+    // clean cream under the eyes, where the shared folds read as tired bags
+    for (const m of [(p) => p, flip]) P.fill(m([[520, 206], [552, 208], [582, 219], [610, 219], [608, 234], [590, 252], [552, 258], [522, 238]]), { z: 13, col: "#fbf4e8", soft: 5 });
     const skull = [[640, 96], [742, 140], [775, 250], [768, 322], [720, 372], [640, 392], [560, 372], [512, 322], [505, 250], [538, 140]];
     // the sun stands high on the left: one hard shadow under the diadem and down the far side of the face
-    P.fill(both([[640, 120], [520, 130], [514, 196], [546, 168], [590, 158], [622, 170], [640, 192]]), { z: 6, clip: skull, col: "#43163a", a1: 0.5 });
-    P.fill([[724, 224], [800, 150], [800, 400], [640, 400], [662, 372], [704, 352], [736, 318], [746, 280], [726, 254]], { z: 25, clip: skull, col: "#43163a", a1: 0.46 });
+    P.fill(both([[640, 120], [520, 130], [514, 196], [546, 168], [590, 158], [622, 170], [640, 192]]), { z: 6, clip: skull, col: "#43163a", a1: 0.36 });
+    P.fill([[724, 224], [800, 150], [800, 400], [640, 400], [662, 372], [704, 352], [736, 318], [746, 280], [726, 254]], { z: 25, clip: skull, col: "#43163a", a1: 0.32 });
     P.line([[760, 236], [771, 274], [764, 318], [736, 352]], [0, 8, 6, 0], "#ff9a4a", { z: 25, clip: skull, a1: 0.95 });
-    if (f.roar) roar(P, t);
+    // the pup's tan whisker pads and blush
+    for (const x of [606, 674]) P.fill([[x - 26, 266], [x - 6, 246], [x + 20, 252], [x + 28, 270], [x + 8, 290], [x - 18, 286]], { z: 27, col: "#e9bd8c", a1: 0.5, soft: 7 });
+    for (const x of [534, 746]) {
+      P.fill([[x - 24, 272], [x, 260], [x + 24, 272], [x, 284]], { z: 28, clip: skull, col: "#f0707a", a1: 0.55, soft: 9 });
+      for (const k of [-10, 2, 14]) P.line([[x + k - 3, 278], [x + k + 4, 265]], [0, 1.6, 0], "#b83c56", { z: 29, clip: skull, a1: 0.7 });
+    }
+    if (jaw) roar(P, t, jaw);
     brows(P, f);
     for (const m of [(p) => p, flip]) horn(P, m, rim);
     crown(P, { t, wind, rim, glow });
     o.collar?.(P);
-    beard(P, { t, wind, rim, drop: f.roar });
-  });
+    beard(P, { t, wind, rim, drop: jaw });
+  })));
 }
 export { turn, flip, hash, CX };

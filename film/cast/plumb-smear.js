@@ -13,6 +13,7 @@ const slip = (y, t, blur) => blur * (hash(Math.floor((y - 40) / 62) + 3) * 2 - 1
 
 // strokes dragged off sideways: the blur itself
 function streaks(P, t, blur, n, seed, y0, y1, reach) {
+  if (blur <= 0) return;
   for (let i = 0; i < n; i++) {
     const k = hash(i + seed), y = mix(y0, y1, hash(i + seed + 40)), dir = hash(i + seed + 80) < 0.7 ? -1 : 1, x = 640 + dir * (200 + 200 * hash(i + seed + 120));
     const L = reach * blur * (0.35 + k) * (1 + 0.14 * Math.sin(t * 7 + i)), w = 6 + 24 * hash(i + seed + 160) ** 2;
@@ -41,11 +42,29 @@ function eye(P, t, x, y, r, tilt, blur) {
   P.fill(q, { col: [1.9, 1.6, 0.6], ink: INK, inkW: 7 });
   P.fill(rect(x - 6 + 4 * Math.sin(t * 8 + x), y - r * 0.45, x + 6 + 4 * Math.sin(t * 8 + x), y + r * 0.45), { col: INK, clip: q });
 }
+// an eye that has been hit: squeezed to a chevron pointing inward, or crossed out
+function shut(P, x, y, r, way) {
+  const lines = way ? [[[x - way * r, y - r * 0.8, 1], [x + way * r, y, 1], [x - way * r, y + r * 0.8, 1]]] : [[[x - r, y - r, 1], [x + r, y + r, 1]], [[x - r, y + r, 1], [x + r, y - r, 1]]];
+  for (const q of lines) { P.line(q, [24, 24], INK); P.line(q, [11, 11], BONE); }
+}
 // 1280 x 720 sheet, the face centred on (640, 320). blur 0..1: how far out of register it is (0 is pinned to one shape);
-// arms: draw them
+// arms: draw them; edge: a heavy outline all round; hurt: 1 eyes squeezed, 2 eyes crossed; pose: loom, rear (hands up), lunge (at the line), recoil (thrown back)
+const POSE = {
+  loom: { w: 1, h: 1, lean: 0, lift: 0, gape: 1 },
+  rear: { w: 0.9, h: 1.12, lean: 0.16, lift: 1.5, gape: 1.3 },
+  lunge: { w: 1.08, h: 0.92, lean: -0.26, lift: 0.55, gape: 1.4 },
+  recoil: { w: 1.16, h: 0.84, lean: 0.3, lift: 1.1, gape: 0.7 },
+};
+// a point a fraction u along a polyline
+const along = (q, u) => { const i = Math.min(q.length - 2, Math.floor(u * (q.length - 1))), k = u * (q.length - 1) - i; return [mix(q[i][0], q[i + 1][0], k), mix(q[i][1], q[i + 1][1], k)]; };
 export function smear(P, o = {}) {
-  const { t = 0, blur = 1, arms = true } = o;
+  const A = POSE[o.pose ?? "loom"];
+  P.with((x, y) => [640 + (x - 640) * A.w + (700 - y) * A.lean, 700 + (y - 700) * A.h], () => body(P, o, A));
+}
+function body(P, o, A) {
+  const { t = 0, blur = 1, arms = true, edge, hurt } = o;
   streaks(P, t, blur, 30, 3, 130, 700, 440);
+  if (edge) P.fill(SHELL, { col: INK, ink: INK, inkW: 24 });
   for (const [d, col, a] of [[-78, "#f2167f", 0.4], [70, "#c4f21c", 0.32]]) P.fill(SHELL.map(([x, y, c]) => [x + d * blur, y - 8 * blur, c]), { col, a1: a * blur, wob: 5 });
   for (let y = 40; y < 780; y += 62) {
     const dx = slip(y, t, blur), band = rect(0, y - 0.5, 1280, y + 62.5);
@@ -54,17 +73,51 @@ export function smear(P, o = {}) {
     for (let i = 0; i < 5; i++) { const k = y + i * 7, x = 260 + 700 * hash(k + 9) + dx, v = y + 6 + 50 * hash(k + 77), L = 50 + 170 * hash(k + 5); P.line([[x, v], [x + L * 0.5, v + 2], [x + L, v]], [0, 5 + 11 * hash(k), 0], [RUST.dark, RUST.lit, KHAKI, RUST.deep][i % 4], { clip: q }); }
     if (blur > 0) P.line([[Math.max(300, 330 + dx), y], [Math.min(980, 950 + dx), y]], [0, 6 * blur, 0], INK, { clip: q });
   }
-  if (arms) for (const s of [-1, 1]) arm(P, s, t);
-  // the maw: teeth in steps, every one rounded to the same grid
-  const maw = [[470, 410, 1], [560, 440], [730, 436], [822, 396, 1], [794, 520], [700, 576], [580, 572], [494, 510]];
+  // the arms swing up about the shoulders
+  if (arms) for (const s of [-1, 1]) P.with((x, y) => { const c = Math.cos(A.lift), n = -s * Math.sin(A.lift), u = x - (640 + s * 230), v = y - 360; return [640 + s * 230 + u * c - v * n, 360 + u * n + v * c]; }, () => arm(P, s, t));
+  // the maw: the teeth stand on the two lips, longest at the corners' inner side
+  const low = (y) => 410 + (y - 410) * A.gape;
+  const up = [[474, 412], [560, 440], [730, 436], [818, 398]], dn = [[496, 508], [580, low(572)], [700, low(576)], [792, 520]];
+  const maw = [[470, 410, 1], [560, 440], [730, 436], [822, 396, 1], [794, 520], [700, low(576)], [580, low(572)], [494, 510]];
   P.fill(maw, { col: "#1a0408", ink: INK, inkW: 8 });
-  for (let i = 0; i < 11; i++) {
-    const x = 478 + i * 31, top = 420 + 16 * Math.round(2 * Math.sin((i / 10) * Math.PI)), h = 24 + 16 * ((i * 7) % 3), base = 572 - 20 * Math.round(Math.abs(i - 5) / 2);
-    P.fill(rect(x, top - 30, x + 26, top + h), { clip: maw, col: BONE, col2: KHAKI, grad: [x, top, x + 26, top + h], hard: 0.9, ink: INK, inkW: 4 });
-    if (i % 2) P.fill(rect(x + 8, base - h, x + 34, 600), { clip: maw, col: BONE, col2: KHAKI, grad: [x, base, x + 26, base - h], hard: 0.9, ink: INK, inkW: 4 });
-  }
+  const tooth = (q, u, w, len) => { const a = along(q, u - w), c = along(q, u + w), m = along(q, u + w * 0.15 * Math.sin(u * 40)); P.fill([[a[0], a[1] - 6 * Math.sign(len), 1], [c[0], c[1] - 6 * Math.sign(len), 1], [m[0], m[1] + len, 1]], { clip: maw, col: BONE, col2: KHAKI, grad: [a[0], a[1], c[0], m[1] + len], hard: 0.9, ink: INK, inkW: 3.4 }); };
+  for (let i = 0; i < 9; i++) tooth(up, 0.07 + i * 0.108, 0.05, (30 + 30 * hash(i)) * (i === 1 || i === 7 ? 1.7 : 1) * A.gape);
+  for (let i = 0; i < 8; i++) tooth(dn, 0.12 + i * 0.108, 0.048, -(24 + 26 * hash(i + 9)) * (i === 1 || i === 6 ? 1.7 : 1) * A.gape);
   P.line([...maw.map(([x, y]) => [x, y]), [470, 410]], [7, 7], INK);
-  eye(P, t, 540, 312, 36, -20, blur); eye(P, t, 748, 286, 46, 22, blur); eye(P, t, 650, 228, 20, 4, blur);
+  if (hurt) { shut(P, 540, 312, 40, hurt === 1 ? 1 : 0); shut(P, 748, 286, 50, hurt === 1 ? -1 : 0); shut(P, 650, 228, 20, 0); }
+  else { eye(P, t, 540, 312, 36, -20, blur); eye(P, t, 748, 286, 46, 22, blur); eye(P, t, 650, 228, 20, 4, blur); }
   for (const q of [[[462, 262], [540, 268], [604, 300]], [[826, 214], [750, 236], [690, 272]]]) { P.line(q, [6, 34, 4], INK); P.line(q, [0, 16, 0], RUST.dark); }
   streaks(P, t, blur, 10, 200, 190, 620, 250);
+}
+
+// ---- cut in two -------------------------------------------------------------------------------------------------------------------
+// the part of a polygon on the (nx, ny) side of the line through (640, 420)
+function side(q, nx, ny) {
+  const at = ([x, y]) => (x - 640) * nx + (y - 420) * ny, out = [], cuts = [];
+  q.forEach((p, i) => {
+    const r = q[(i + 1) % q.length], a = at(p), b = at(r);
+    if (a >= 0) out.push([p[0], p[1], 1]);
+    if (a >= 0 !== b >= 0) { const u = a / (a - b), c = [mix(p[0], r[0], u), mix(p[1], r[1], u), 1]; out.push(c); cuts.push(c); }
+  });
+  return { out, cuts };
+}
+// one clean half of the SMEAR, opaque and inked, its torn face bright along the cut, the eyes on its side knocked out.
+// (nx, ny): unit vector from the cut toward this half
+export function smearHalf(P, nx, ny) {
+  const { out, cuts } = side(SHELL, nx, ny);
+  P.fill(out, { col: INK, ink: INK, inkW: 24 });
+  P.fill(out, { col: RUST.base, col2: RUST.deep, grad: [640, 180, 640, 700], hard: 0.6, jag: 30, ink: INK, inkW: 7, rim: RUST.lit, rimW: 24, rimDir: [-0.7, -0.7], shade: RUST.deep, shadeW: 60, light: [-0.7, -0.7], tex: 0.5 });
+  for (let i = 0; i < 34; i++) { const x = 300 + 660 * hash(i + 9), y = 180 + 540 * hash(i + 77), L = 50 + 130 * hash(i + 5); P.line([[x, y], [x + L, y]], [0, 6 + 11 * hash(i), 0], [RUST.dark, RUST.lit, KHAKI, RUST.deep][i % 4], { clip: out }); }
+  const mouth = side([[470, 440], [560, 466], [730, 462], [822, 426], [794, 548], [700, 598], [580, 594], [494, 540]], nx, ny).out;
+  if (mouth.length > 2) {
+    P.fill(mouth, { col: "#1a0408", ink: INK, inkW: 8 });
+    for (let i = 0; i < 9; i++) for (const [y, len] of [[444 + 16 * Math.sin((i / 8) * 3.14), 56], [584 - 18 * Math.abs(i - 4) * 0.6, -48]]) { const x = 506 + i * 34; if (mouth.length) P.fill([[x - 17, y, 1], [x + 17, y, 1], [x, y + len, 1]], { clip: mouth, col: BONE, col2: KHAKI, grad: [x - 10, y, x + 10, y + len], hard: 0.9, ink: INK, inkW: 3.4 }); }
+  }
+  for (const [x, y, r, way] of [[540, 312, 42, 1], [748, 286, 52, -1], [650, 228, 22, 0]]) if ((x - 640) * nx + (y - 420) * ny > 20) shut(P, x, y, r, way);
+  // the cut face, zigzag, from the first crossing to the last
+  if (cuts.length > 1) {
+    const along = ([x, y]) => (x - 640) * -ny + (y - 420) * nx, sorted = [...cuts].sort((a, b) => along(a) - along(b)), a = sorted[0], b = sorted[sorted.length - 1];
+    const tear = Array.from({ length: 13 }, (_, i) => { const u = i / 12, k = i % 2 ? 26 : 4; return [mix(a[0], b[0], u) + nx * k, mix(a[1], b[1], u) + ny * k, 1]; });
+    P.line(tear, [8, 34, 30, 34, 8], INK); P.line(tear, [2, 18, 14, 18, 2], BONE);
+  }
 }

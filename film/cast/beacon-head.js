@@ -1,4 +1,4 @@
-// Beacon's head (the shared seal under a sou'wester pushed back, a swept ginger forelock, heavy brows, a clipped moustache), and
+// Beacon's head (the shared seal in the pup's white coat and dark eyes, under a sou'wester pushed back, a clipped moustache), and
 // first what every Beacon drawing shares: the palette, a painter whose ink follows the drawing's scale, Ben-Day dots.
 import { CX, both, flip, hash, sealHead, turn } from "./seal-head.js";
 
@@ -6,7 +6,8 @@ export const INK = "#0b0d22";
 export const NAVY = { lit: "#3f5cb8", base: "#22347c", dark: "#141d4c", deep: "#0b1030" };
 export const YEL = { hi: "#fff48a", base: "#ffcf12", shade: "#e08a00", deep: "#9a5200" };
 export const GINGER = { hi: "#ffb04a", base: "#e06618", shade: "#9a3608", deep: "#5c1c06" };
-export const HIDE = { lit: "#b3adae", base: "#8b858a", shade: "#5c5760", deep: "#3a3642" };
+// the pup's own white coat, lavender in shade, so the hero is visibly the same animal
+export const HIDE = { lit: "#ffffff", base: "#eeebf2", shade: "#bfbfdc", deep: "#8c89b2" };
 export const BRASS = { hi: "#ffe9a0", base: "#d89c28", shade: "#8a5a10", deep: "#4a2e08" };
 export const SUN = "#fff3b0";
 
@@ -38,9 +39,12 @@ export const ring = (x, y, rx, ry = rx, n = 16, a0 = 0) => Array.from({ length: 
 
 // ---- the head ----
 export const EXPRESSIONS = {
-  calm: { open: 0.9, grin: 0.35, lift: -13, glow: 0.45, squint: 0.8, shout: 0 },
-  power: { open: 1, grin: 1, lift: -2, glow: 1.3, squint: 0.3, shout: 0 },
-  shout: { open: 1, grin: 1, lift: 5, glow: 1.7, squint: 0, shout: 1 },
+  calm: { open: 0.85, lift: -8, glow: 0.45, squint: 0.8, fierce: 0, mouth: "grin" },
+  power: { open: 1, lift: -4, glow: 1.3, squint: 0.35, fierce: 0, mouth: "grin" },
+  warm: { open: 1, lift: -10, glow: 1.4, squint: 0.75, fierce: 0, mouth: "grin" },
+  cheer: { open: 1, lift: -12, glow: 1.6, squint: 0.5, fierce: 0, mouth: "open" },
+  fierce: { open: 1, lift: 10, glow: 1.6, squint: 0, fierce: 1, mouth: "grit" },
+  shout: { open: 1, lift: 10, glow: 1.7, squint: 0, fierce: 1, mouth: "shout" },
 };
 const same = (p) => p;
 
@@ -78,95 +82,150 @@ function straps(P, { t }) {
   }
 }
 
-// ---- the forelock: one mass, swept by the gale to the right, not a row of beads
-function forelock(P, { t, wind }) {
-  const s = (i, k) => k * wind * (6 * Math.sin(t * 7 + i * 1.7) + 3 * Math.sin(t * 13 + i));
-  const q = [[552, 112, 1], [556, 86], [600, 72], [680, 70], [756, 80], [812, 76], [886 + s(1, 1.2), 52 + s(2, 0.8), 1], [850, 94], [930 + s(3, 1.6), 106 + s(4, 1), 1], [858, 122], [890 + s(5, 1.2), 166 + s(6, 0.8), 1], [820, 138], [772, 122], [750 + s(7, 0.4), 156, 1], [716, 118], [682, 124], [652 + s(8, 0.4), 158, 1], [636, 118], [604, 112], [568, 146, 1]];
-  P.fill(q, { z: 12, col: GINGER.base, ink: INK, inkW: 4, inkV: 0.6, shade: GINGER.shade, shadeW: 20, light: [-0.3, -0.95], tex: 0.3 });
-  const on = { z: 12, clip: q };
-  P.fill([[590, 118], [660, 102], [740, 100], [800, 106], [930, 108], [856, 122], [890, 166], [812, 130], [760, 118], [750, 156], [716, 110], [672, 118], [652, 158], [634, 110]], { ...on, col: GINGER.shade });
-  P.fill([[566, 96], [610, 78], [690, 76], [770, 84], [886, 56], [812, 92], [720, 90], [640, 90], [590, 102]], { ...on, col: GINGER.hi });
-  for (const [a, b, c] of [[[580, 122], [586, 92], [634, 82]], [[640, 130], [640, 96], [700, 84]], [[690, 108], [748, 98], [850, 96]], [[724, 106], [810, 110], [880, 156]], [[700, 106], [736, 118], [750, 146]]]) P.line([a, b, c], [0, 3.6, 0], GINGER.deep, on);
-  for (const [a, b, c] of [[[600, 108], [632, 84], [690, 82]], [[716, 92], [790, 94], [900, 104]]]) P.line([a, b, c], [0, 2.8, 0], GINGER.hi, on);
-  for (let i = 0; i < 4; i++) { const y = 58 + i * 30, x = 828 + 30 * hash(i) + (i % 2) * 20; P.line([[x - 40, y + 18], [x, y + 4], [x + 40 + s(i, 1.4), y + 8 + s(i + 4, 0.8)]], [4, 2.8, 0], GINGER.shade, { z: 12 }); }
+// the pup's eyes grown up: big, dark, no white at all; the lower lid curves up to smile, the upper one comes down to fight
+const EYE = [578, 203];
+const oval = (x, y, rx, ry, n = 24) => ring(x, y, rx, ry, n);
+function eyes(P, { open, glow, fierce, squint, look = [0, 0], reflect }) {
+  for (const [m, d] of [[same, 1], [flip, -1]]) {
+    // fur over the shared slit eyes and their angry folds, then the soft shade of a socket
+    P.fill(m([[520, 166], [552, 148], [596, 156], [626, 188], [632, 220], [610, 248], [560, 252], [528, 232]]), { z: 14, col: HIDE.base, soft: 7, tex: 0.25 });
+    P.fill(m(oval(EYE[0], EYE[1], 40, 41, 16)), { z: 14, col: HIDE.shade, a1: 0.45, soft: 10 });
+    const cx = m([EYE])[0][0] + look[0], cy = EYE[1] + look[1];
+    if (open < 0.12) { P.line(m([[546, 214], [562, 196], [579, 190], [596, 196], [610, 214]]), [1, 9, 11, 9, 1], INK, { z: 16 }); continue; }
+    const ry = 33 * Math.min(1, open), q = oval(cx, cy, 28, ry), on = { z: 16, clip: q, wob: 0 };
+    P.fill(q, { z: 16, col: "#1a1026", ink: INK, inkW: 5, inkV: 0.3, wob: 0.3 });
+    P.fill(oval(cx, cy + ry * 0.45, 24, ry * 0.55), { ...on, col: "#4a2c52", soft: 6 });
+    // the lamp's warm light caught low in the eye
+    P.fill(oval(cx + 3, cy + ry * 0.66, 17, ry * 0.2), { ...on, col: [1.15 * glow, 0.72 * glow, 0.22 * glow], soft: 4 });
+    if (reflect) sign(P, cx + d * 9, cy + 6, d > 0 ? "a" : "b", q);
+    P.fill(oval(cx - 9, cy - ry * 0.34, 10, 11), { ...on, col: [2.3, 2.3, 2.2] });
+    P.fill(oval(cx + 11, cy + ry * 0.24, 4.5, 5), { ...on, col: [2.2, 2.0, 1.6] });
+    if (fierce > 0.02) {
+      const lid = m([[540, 148], [624, 148], [620, 172 + 30 * fierce], [592, 178 + 16 * fierce], [546, 168 + 2 * fierce]]);
+      P.fill(lid, { z: 16, clip: q, col: HIDE.base });
+      P.line(m([[546, 170 + 2 * fierce], [590, 178 + 17 * fierce], [612, 172 + 30 * fierce]]), [4, 10, 7], INK, { z: 17 });
+    } else P.line(m([[548, 190], [560, 172], [580, 166], [600, 173], [609, 188]]), [0, 6, 7, 6, 0], INK, { z: 17 });
+    if (squint > 0.02) {
+      const y = 246 - 34 * squint, lid = m([[536, y + 10], [556, y], [578, y - 6], [600, y], [620, y + 10], [620, 262], [536, 262]]);
+      P.fill(lid, { z: 16, col: HIDE.base });
+      P.line(m([[546, y + 4], [562, y - 3], [578, y - 7], [595, y - 3], [611, y + 5]]), [1, 6, 7, 6, 1], INK, { z: 17 });
+    }
+    if (glow > 1) P.fill(oval(cx, cy, 44, 40), { z: 17, col: [1.2, 0.75, 0.2], a1: 0.1 * (glow - 1), add: 1, soft: 24, wob: 0 });
+    P.fill(m(oval(538, 250, 24, 12, 16)), { z: 18, col: "#ff8fae", a1: 0.45, soft: 8 });
+  }
 }
-
+// the answer mirrored in the eye, squashed to the ball of it
+function sign(P, x, y, kind, clip) {
+  const c = kind === "a" ? "#ff2f8e" : "#9cff2a", o = { z: 16, clip, wob: 0 };
+  P.fill(ring(x, y, 11, 13, 20), { ...o, col: c, a1: 0.85 });
+  const q = kind === "a" ? [[x, y - 9, 1], [x + 2, y - 2, 1], [x + 7, y, 1], [x + 2, y + 2, 1], [x, y + 9, 1], [x - 2, y + 2, 1], [x - 7, y, 1], [x - 2, y - 2, 1]] : [[x, y - 8, 1], [x + 7, y + 5, 1], [x - 7, y + 5, 1]];
+  P.fill(q, { ...o, col: "#ffffff", a1: 0.85 });
+}
+// short pale tufts: high and round at rest, the inner ends come down to fight
 function brows(P, lift) {
   for (const m of [same, flip]) {
-    const L = lift, o = -L * 0.5;
-    const q = [[522, 158 + o, 1], [534, 148 + o], [544, 153 + o, 1], [556, 145 + o], [566, 156 + o, 1], [582, 155], [603, 169 + L], [630, 191 + L, 1], [608, 191 + L], [586, 181 + L * 0.7], [560, 170 + o * 0.3], [538, 167 + o]];
-    const pts = m(q);
-    P.fill(pts, { z: 18, col: GINGER.base, ink: INK, inkW: 3.4, shade: GINGER.shade, shadeW: 11, light: [0, -1] });
-    for (const [a, b] of [[[534, 160 + o], [550, 151 + o]], [[550, 164 + o], [570, 157 + o]], [[572, 170 + L * 0.4], [590, 164 + L * 0.5]], [[592, 181 + L], [608, 176 + L]]]) P.line(m([a, b]), [2.6, 0], GINGER.deep, { z: 18, clip: pts });
-    P.line(m([[530, 156 + o], [566, 158], [600, 175 + L]]), [0, 3, 0], GINGER.hi, { z: 18, clip: pts });
+    const o = -Math.max(0, lift) * 0.4, q = m([[538, 158 + o, 1], [556, 142 + o], [582, 138 + o * 0.3 + lift * 0.3], [606, 150 + lift], [612, 162 + lift, 1], [586, 154 + lift * 0.6], [560, 154 + o * 0.6]]);
+    P.fill(q, { z: 18, col: HIDE.lit, ink: INK, inkW: 4, shade: HIDE.shade, shadeW: 9, light: [0, -1] });
   }
 }
 
-// ---- mouths: blunt square teeth and turned-up corners, because the seal's own fangs read as a villain's
-const teeth = { z: 25, col: "#fffaec", ink: INK, inkW: 2.6, shade: "#c3bbcc", shadeW: 9, light: [0, -1] };
-function grinMouth(P, k) {
-  const d = (y) => 288 + (y - 288) * (0.55 + 0.45 * k);
-  const lip = [[536, 270, 1], [568, 291], [604, 298], [640, 293]];
-  const maw = [...lip, ...flip(lip).reverse().slice(1), ...[[724, 302], [700, 328], [672, 345], [640, 350], [608, 345], [580, 328], [556, 302]].map(([x, y]) => [x, d(y)])];
-  P.fill(maw, { z: 24, col: "#3a0a1e", ink: INK, inkW: 5.5, inkV: 0.4 });
-  P.fill([[590, 360], [596, d(330)], [620, d(322)], [640, d(328)], [660, d(322)], [684, d(330)], [690, 360]], { z: 24, clip: maw, col: "#e4586c", shade: "#a32448", shadeW: 10 });
-  P.fill([[556, 262], [724, 262], [716, 290], [692, d(314)], [640, d(318)], [588, d(314)], [564, 290]], { ...teeth, clip: maw });
-  P.fill([[562, d(322)], [600, d(336)], [640, d(339)], [680, d(336)], [718, d(322)], [700, 370], [580, 370]], { ...teeth, z: 24, clip: maw });
-  for (const x of [574, 596, 619, 640, 661, 684, 706]) P.line([[x, 285], [x, d(317)]], [0.8, 2, 0.8], "#8a7290", { z: 25, clip: maw });
-  for (const x of [596, 618, 640, 662, 684]) P.line([[x, d(330)], [x, d(346)]], [1.8, 0.8], "#8a7290", { z: 25, clip: maw });
-  for (const m of [same, flip]) P.line(m([[540, 259], [532, 267], [532, 277]]), [0, 3.4, 0], INK, { z: 14 });
-}
-function shoutMouth(P) {
-  const lip = [[550, 276, 1], [584, 296], [614, 300], [640, 293]];
-  const maw = [...lip, ...flip(lip).reverse().slice(1), [718, 316], [700, 350], [670, 372], [640, 378], [610, 372], [580, 350], [562, 316]];
-  P.fill(maw, { z: 24, col: "#33071a", ink: INK, inkW: 6, inkV: 0.4 });
-  P.fill([[598, 384], [590, 352], [610, 336], [632, 340], [640, 346], [648, 340], [670, 336], [690, 352], [682, 384]], { z: 24, clip: maw, col: "#e4586c", shade: "#a32448", shadeW: 12, ink: INK, inkW: 2.4 });
-  P.line([[640, 346], [640, 366]], [2.4, 0], "#8a1a38", { z: 24, clip: maw });
-  P.fill([[540, 265], [740, 265], [712, 299], [680, 308], [640, 312], [600, 308], [568, 299]], { ...teeth, clip: maw });
-  for (const x of [580, 600, 620, 640, 660, 680, 700]) P.line([[x, 285], [x, 310]], [0.8, 2, 0.8], "#8a7290", { z: 25, clip: maw });
-  P.fill([[576, 348], [604, 360], [640, 364], [676, 360], [704, 348], [696, 384], [584, 384]], { ...teeth, z: 24, clip: maw });
-  for (const x of [620, 640, 660]) P.line([[x, 364], [x, 380]], [1.8, 0.8], "#8a7290", { z: 25, clip: maw });
-  P.line([[606, 390], [640, 394], [674, 390]], [0, 3.6, 0], INK, { z: 16 });
-}
-// the cheeks push up under the eyes: what makes the grin reach them
-function smileLids(P, k) {
-  if (k <= 0) return;
+// a broad white muzzle, wider than the shared one, and its own nose on top
+function muzzle(P) {
   for (const m of [same, flip]) {
-    const top = 228 - 30 * k, q = m([[536, top - 14], [560, top - 7], [586, top + 3], [608, 214], [604, 228], [570, 232], [538, 214]]);
-    P.fill(q, { z: 15, col: "#827d81", tex: 0.3 });
-    P.line(m([[534, top - 16], [560, top - 8], [586, top + 2], [611, 214]]), [0, 4.6, 4, 0], INK, { z: 15 });
+    const q = m([[642, 252], [612, 244], [578, 252], [552, 272], [546, 296], [562, 316], [594, 324], [626, 316], [642, 300]]);
+    P.fill(q, { z: 26, col: "#ffffff", ink: INK, inkW: 3.4, inkV: 0.6, shade: HIDE.shade, shadeW: 18, light: [0, -1] });
+    for (const [x, y] of [[566, 280], [582, 272], [600, 270], [572, 296], [590, 290], [610, 288]]) P.fill(m(ring(x, y, 2.6, 2.6, 8)), { z: 30, col: HIDE.deep, wob: 0 });
   }
+  P.line([[640, 266], [640, 302]], [4, 3], INK, { z: 30 });
+  const nose = [[614, 240], [640, 232], [666, 240], [662, 254], [648, 266], [640, 270], [632, 266], [618, 254]];
+  P.fill(nose, { z: 40, col: "#23202e", ink: INK, inkW: 3.4 });
+  P.fill(ring(628, 243, 9, 4.5, 14), { z: 40, col: "#c9c8e0", wob: 0 });
 }
+const teeth = { z: 25, col: "#fffdf6", ink: INK, inkW: 4, shade: "#cfc8e0", shadeW: 9, light: [0, -1] };
+const MOUTH = {
+  // closed teeth, corners right up
+  grin(P) {
+    const q = [[550, 296, 1], [590, 312], [640, 316], [690, 312], [730, 296, 1], [712, 334], [678, 356], [640, 362], [602, 356], [568, 334]];
+    P.fill(q, { ...teeth, z: 22, inkW: 6 });
+    P.line([[560, 312], [598, 334], [640, 338], [682, 334], [720, 312]], [1, 4, 4.5, 4, 1], INK, { z: 23, clip: q });
+    for (const x of [608, 640, 672]) P.line([[x, 318], [x, 358]], [1.6, 1.6], "#8a84a8", { z: 23, clip: q });
+    for (const m of [same, flip]) P.line(m([[554, 288], [545, 298], [546, 309]]), [0, 4.6, 0], INK, { z: 22 });
+  },
+  open(P) {
+    const q = [[554, 298, 1], [596, 312], [640, 314], [684, 312], [726, 298, 1], [712, 342], [680, 374], [640, 384], [600, 374], [568, 342]];
+    P.fill(q, { z: 22, col: "#3a0a1e", ink: INK, inkW: 6 });
+    P.fill([[596, 390], [606, 352], [640, 346], [674, 352], [684, 390]], { z: 22, clip: q, col: "#ff6c86", shade: "#b82c54", shadeW: 10 });
+    for (const m of [same, flip]) P.fill(m([[584, 302, 1], [608, 306, 1], [595, 332, 1]]), { ...teeth, z: 23, clip: q });
+  },
+  shout(P) {
+    const q = [[560, 296, 1], [600, 310], [640, 306], [680, 310], [720, 296, 1], [714, 356], [682, 392], [640, 402], [598, 392], [566, 356]];
+    P.fill(q, { z: 22, col: "#2e0618", ink: INK, inkW: 7 });
+    P.fill([[590, 410], [604, 362], [640, 356], [676, 362], [690, 410]], { z: 22, clip: q, col: "#ff6c86", shade: "#b82c54", shadeW: 12 });
+    for (const m of [same, flip]) { P.fill(m([[580, 298, 1], [606, 306, 1], [593, 340, 1]]), { ...teeth, z: 23, clip: q }); P.fill(m([[592, 396, 1], [616, 398, 1], [604, 368, 1]]), { ...teeth, z: 23, clip: q }); }
+  },
+  grit(P) {
+    const q = [[556, 322, 1], [592, 306], [640, 312], [688, 306], [724, 322, 1], [704, 346], [640, 340], [576, 346]];
+    P.fill(q, { ...teeth, z: 22, inkW: 6 });
+    P.line([[560, 324], [640, 326], [720, 324]], [3, 4, 3], INK, { z: 23, clip: q });
+    for (let x = 584; x <= 700; x += 28) P.line([[x, 300], [x, 350]], [3, 3], INK, { z: 23, clip: q });
+  },
+};
 
 // clipped short and square: a brush, not handlebars
-function moustache(P, { t, shout }) {
-  const lift = shout * 6;
+function moustache(P, { t, shout, blow = 0 }) {
+  const lift = shout * 6 + blow * (22 + 8 * Math.sin(t * 30));
   for (const m of [same, flip]) {
-    const q = m([[642, 272, 1], [624, 265], [600, 264], [574, 270], [550, 280 - lift], [532, 292 - lift, 1], [536, 309 - lift, 1], [549, 304 - lift], [556, 310 - lift, 1], [568, 300 - lift * 0.6], [580, 305 - lift * 0.5, 1], [592, 297], [606, 302, 1], [618, 294], [630, 298, 1], [642, 288, 1]]);
-    P.fill(q, { z: 33, col: GINGER.base, ink: INK, inkW: 3, inkV: 0.5, shade: GINGER.shade, shadeW: 14, light: [0, -1], tex: 0.25 });
+    const q = m([[642, 272, 1], [624, 265], [600, 264], [574, 270], [550, 280 - lift], [524, 290 - lift, 1], [534, 310 - lift, 1], [548, 304 - lift], [556, 311 - lift, 1], [568, 300 - lift * 0.6], [580, 306 - lift * 0.5, 1], [592, 297], [606, 302, 1], [618, 294], [630, 298, 1], [642, 288, 1]]);
+    P.fill(q, { z: 33, col: GINGER.base, ink: INK, inkW: 3.6, inkV: 0.5, shade: GINGER.shade, shadeW: 14, light: [0, -1], tex: 0.25 });
     for (let i = 0; i < 17; i++) { const u = i / 16, x = 636 - 96 * u, y = 270 + 16 * u * u - lift * u * u, sw = 0.8 * Math.sin(t * 5 + i); P.line(m([[x, y], [x - 7 - 3 * u + sw, y + 12], [x - 13 - 6 * u + sw, y + 24 + 2 * hash(i)]]), [0, 2.4, 0], i % 3 ? GINGER.deep : GINGER.hi, { z: 34, clip: q }); }
     P.line(m([[632, 270], [600, 268], [568, 277 - lift * 0.4]]), [0, 3.6, 0], GINGER.hi, { z: 34, clip: q });
   }
 }
 
-// options: t, yaw, pitch, roll, dx, dy, expr ("calm" | "power" | "shout"), glow, rim, wind, look
+// the same head for a figure a few dozen pixels high: round, two big glossy eyes, the moustache and one mouth line
+function small(P, e, { rim }) {
+  hat(P, { rim });
+  P.fill(ring(640, 244, 148, 146, 28), { col: HIDE.base, shade: HIDE.shade, shadeW: 40, rim, rimW: 14 });
+  brim(P, { rim });
+  const loud = e.mouth === "shout" || e.mouth === "open";
+  for (const m of [same, flip]) {
+    if (e.squint > 0.6 || e.open < 0.5) P.line(m([[532, 218], [552, 186], [578, 176], [604, 186], [622, 218]]), [6, 22, 28, 22, 6], INK);
+    else { const [x] = m([[576, 0]])[0]; P.fill(ring(x, 204, 42, 50, 20), { col: "#140c1c", wob: 0 }); P.fill(ring(x - 13, 186, 17, 18, 12), { col: [2.3, 2.3, 2.2], wob: 0 }); P.fill(ring(x + 14, 224, 8, 9, 10), { col: [2.2, 2.0, 1.6], wob: 0 }); }
+    if (e.fierce > 0.5) P.line(m([[524, 136], [616, 166]]), [14, 26], INK);
+    P.fill(m([[642, 250], [590, 244], [546, 276], [552, 318], [600, 334], [642, 316]]), { col: "#ffffff" });
+  }
+  if (loud) P.fill(ring(640, 346, 48, 38, 18), { col: "#3a0a1e", ink: INK, inkW: 9 });
+  else P.line([[572, 326], [606, 350], [640, 356], [674, 350], [708, 326]], [3, 13, 15, 13, 3], INK);
+  for (const m of [same, flip]) P.fill(m([[642, 272], [604, 262], [558, 276], [520, 310, 1], [574, 312], [642, 298]]), { col: GINGER.base, ink: INK, inkW: 5 });
+  P.fill([[608, 236], [640, 226], [672, 236], [660, 258], [640, 270], [620, 258]], { col: "#23202e" });
+}
+
+// options: t, yaw, pitch, roll, dx, dy, expr, glow, rim, wind, look, reflect (the answers in the eyes), small (distant figure), blow
 export function head(P, o = {}) {
-  const e = EXPRESSIONS[o.expr ?? "power"], { t = 0, wind = 1, rim } = o, glow = o.glow ?? e.glow;
+  const e = { ...EXPRESSIONS[o.expr ?? "power"] }, { t = 0, rim } = o, glow = o.glow ?? e.glow;
+  if (o.open !== undefined) e.open = o.open;
+  if (o.small) {
+    const at = turn(o);
+    P.with((x, y, z) => at(640 + (x - 640) * 1.45, 400 + (y - 390) * 1.45, z), () => small(P, e, { rim }));
+    return;
+  }
   P.with(turn(o), () => {
     hat(P, { rim });
     straps(P, { t });
-    sealHead(P, { t, open: o.open ?? e.open, grin: 0, glow, four: false, look: o.look, brow: e.lift * 0.5 - 3, rim, pal: { eye: "#2b8cf0", eyeDark: "#061648", eyeHot: [0.55, 1.35, 2.1], nose: "#2e2c3c" } });
+    sealHead(P, { t, open: 0, grin: 0, glow, four: false, brow: -8, rim, pal: { fur: HIDE.base, dark: "#d4d1e6", light: "#fbfaff", pale: "#ffffff", eye: "#1a1026", eyeDark: "#0a0610", eyeHot: [0.8, 0.5, 0.2], nose: "#23202e" } });
     for (const m of [same, flip]) P.line(m([[528, 118], [510, 160], [503, 205]]), [0, 4, 0], INK, { z: -2 });
-    for (const m of [same, flip]) P.fill(m(ring(562, 238, 34, 17)), { z: 12, col: "#b3adae", a1: 0.55, soft: 11 });
+    // the jaw has no edge of its own: head runs into neck as one body
+    P.fill(both([[640, 356], [580, 350], [522, 326], [516, 390], [560, 418], [640, 428]]), { z: 6, col: HIDE.base, tex: 0.3, wob: 0 });
+    // one hard shade down the side away from the lamp, and the light along the other
+    P.fill([[508, 190], [540, 176], [530, 240], [544, 300], [580, 350], [620, 372], [640, 420], [540, 412], [512, 330], [500, 260]], { z: 6, col: HIDE.shade, a1: 0.8, clip: ring(640, 270, 137, 170, 32), wob: 0 });
+    P.line([[762, 176], [774, 240], [770, 300], [752, 346]], [0, 9, 8, 0], rim ?? "#ffffff", { z: 6 });
+    eyes(P, { open: e.open, glow, fierce: o.fierce ?? e.fierce, squint: o.fierce > 0.5 ? 0 : e.squint, look: o.look, reflect: o.reflect });
     brim(P, { rim });
-    forelock(P, { t, wind });
-    smileLids(P, e.squint);
     brows(P, e.lift);
-    if (e.shout) shoutMouth(P); else grinMouth(P, o.grin ?? e.grin);
-    moustache(P, { t, shout: e.shout });
-    if (glow > 1) { glint(P, 684, 300, 18 * Math.min(1, glow - 0.6), undefined, 36); glint(P, 589, 192, 6, undefined, 20); }
+    MOUTH[e.mouth](P);
+    muzzle(P);
+    moustache(P, { t, shout: e.mouth === "shout" ? 1 : 0, blow: o.blow });
+    if (glow > 1) glint(P, 684, 318, 16 * Math.min(1, glow - 0.6), undefined, 36);
   });
 }
-// hat, forelock and jaw as flat shapes
-export const HEAD_SHAPES = [BACK, CROWN, FLIP, both([[640, 90], [550, 110], [505, 210], [505, 320], [470, 470], [640, 480]]), [[552, 112], [640, 60], [812, 76], [886, 52], [850, 94], [930, 106], [858, 122], [890, 166], [772, 122]]];
 export { turn };

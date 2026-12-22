@@ -29,6 +29,14 @@ export function hatch(P, x, y, { ang = 2.2, len = 40, n = 7, gap = 9, w = 2.6, c
   }
 }
 
+// shoulder to a fist whose knuckles land on k (fist 200 * s wide): the arm points there and never quite locks
+export function solve(sh, k, s, len, bend = 1) {
+  const L = Math.hypot(k[0] - sh[0], k[1] - sh[1]) || 1, u = [(k[0] - sh[0]) / L, (k[1] - sh[1]) / L], back = (d) => [k[0] - u[0] * d * s, k[1] - u[1] * d * s];
+  const wr = back(200), vx = wr[0] - sh[0], vy = wr[1] - sh[1], v = Math.hypot(vx, vy) || 1, h = Math.max(0.14 * v, Math.sqrt(Math.max(0, len * len - (v * v) / 4))) * bend;
+  const el = [sh[0] + vx / 2 - (vy / v) * h, sh[1] + vy / 2 + (vx / v) * h], c = back(80);
+  return { el, wr, x: c[0], y: c[1], ang: Math.atan2(u[0], -u[1]) };
+}
+
 // a muscle from a to b: widths at the start, the belly and the end; bands are wraps wound round its far end
 export function segment(P, a, b, [wa, wm, wb], style, bands) {
   const dx = b[0] - a[0], dy = b[1] - a[1], L = Math.hypot(dx, dy) || 1, ux = dx / L, uy = dy / L, nx = -uy, ny = ux;
@@ -83,13 +91,15 @@ export function fist(P, { x, y, s = 1, ang = 0, mirror = false, skin, shade, dee
       p.line([[cx - h * 0.5, cy - 26], [cx, cy - 31], [cx + h * 0.5, cy - 26]], [0, 3, 0], "#f1e2cf", { a1: 0.6 });
       for (let k = 0; k < 3; k++) p.line([[cx - 9 + 8 * k, cy + 14 + i], [cx - 12 + 8 * k, cy + 26 + i]], [0, 2.2, 0], ink, { a1: 0.55 });
     });
-    if (cord) for (const v of [-8, 10]) rope(p, [[-99, v + 8], [-50, v - 6], [0, v], [50, v - 6], [99, v + 4]], 13, { rim });
+    // the wraps stop at the hand's own outline
+    const hand = [[-100, -44], [-62, -76], [0, -86], [64, -76], [99, -44], [101, 22], [74, 70], [72, 112], [63, 170], [-63, 170], [-73, 112], [-103, 28]];
+    if (cord) for (const v of [16, 36]) rope(p, [[-99, v - 8], [-56, v + 12], [0, v + 22], [56, v + 10], [99, v - 14]], 13, { rim, clip: hand });
     // the thumb lies across the lower joints
     p.fill([[-104, 4], [-74, -2], [-40, 18], [4, 34], [34, 40], [44, 56], [30, 72], [-8, 70], [-52, 62], [-92, 44]], { ...line, col: skin, shade, shadeW: 24 });
     p.fill([[14, 46], [34, 44], [40, 55], [30, 64], [14, 62]], { col: "#e7d3c3", ink, inkW: 2 });
     p.line([[-70, 20], [-44, 40], [-12, 46]], [0, 3, 0], ink, { a1: 0.7 });
     if (cord) {
-      for (const v of [80, 100]) rope(p, [[-68, v + 6], [0, v - 2], [68, v - 6]], 14, { rim });
+      for (const v of [84, 106]) rope(p, [[-72, v - 8], [-36, v + 8], [0, v + 12], [36, v + 6], [72, v - 12]], 14, { rim, clip: hand });
       rope(p, [[60, 104], [92, 126], [96, 158], [120, 178]], 8);
     }
   });

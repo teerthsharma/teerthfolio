@@ -29,21 +29,21 @@ export const glint = (P, x, y, r, k = 1, col = [2.6, 2.4, 1.6]) => {
 
 // ---- a key: bow centre at (x, y), the shaft points down (ang 0) and ang turns it clockwise. len: bow to tip ----------------------
 const BOWS = [[3, 0.3], [4, 0.24], [0, 0], [5, 0.34]];
-export function key(P, { x, y, len = 100, ang = 0, kind = 0, glow = 0, ink, flat = 1 }) {
+export function key(P, { x, y, len = 100, ang = 0, kind = 0, glow = 0, ink, flat = 1, sink = 103 }) {
   const s = len / 100, step = Math.max(0.5, 4 / s), w = (ink ?? Math.max(0.9, Math.min(3, len / 55)));
   const o = { col: GOLD.base, col2: GOLD.dark, grad: null, ink: INK, inkW: w, inkV: 0.6, step, wob: Math.min(0.8, s) };
   const part = (pts, extra = {}) => P.fill(pts, { ...o, grad: [-10, -10, 12, 30], hard: 0.9, rim: GOLD.lit, rimW: 2.4 * s, rimDir: [-0.7, -0.7], ...extra });
   P.with(xf(x, y, s, ang), () => P.with((u, v) => [u * flat, v], () => {
-    if (glow > 0) P.line([[0, -16], [0, 40], [0, 102]], [34, 26, 14], [1.5 * glow, 1.0 * glow, 0.25 * glow], { add: 1, soft: 14 * s, a1: 0.55, wob: 0, step });
+    if (glow > 0) P.line([[0, -16], [0, Math.min(40, sink)], [0, Math.min(102, sink)]], [34, 26, 14], [1.5 * glow, 1.0 * glow, 0.25 * glow], { add: 1, soft: 14 * s, a1: 0.55, wob: 0, step });
     const [n, amp] = BOWS[kind % 4];
     const ring = Array.from({ length: 30 }, (_, i) => { const a = (i / 30) * TAU, r = 17 * (1 + amp * Math.cos(n * a)); return [r * Math.sin(a), -r * Math.cos(a)]; });
     part(ring, { cut: ell(0, 0, 9, 9) });
     if (kind % 4 === 2) for (const a of [0, Math.PI / 2]) P.line([[-10 * Math.cos(a), -10 * Math.sin(a)], [10 * Math.cos(a), 10 * Math.sin(a)]], [3.4, 3.4], GOLD.base, { step });
     else P.fill(ell(0, 0, 4.2), { col: GEM.base, ink: INK, inkW: w * 0.6, step });
-    part(sharp([[-4, 17], [4, 17], [4, 97], [0, 103], [-4, 97]]));
-    part(sharp([[3, 68], [23, 68], [23, 76], [13, 76], [13, 83], [23, 83], [23, 95], [3, 95]]));
+    part(sharp(sink < 103 ? [[-4, 17], [4, 17], [4, sink], [-4, sink]] : [[-4, 17], [4, 17], [4, 97], [0, 103], [-4, 97]]));
+    if (sink >= 103) part(sharp([[3, 68], [23, 68], [23, 76], [13, 76], [13, 83], [23, 83], [23, 95], [3, 95]]));
     for (const v of [21, 29]) part(sharp([[-8, v - 2.5], [8, v - 2.5], [8, v + 2.5], [-8, v + 2.5]]));
-    P.line([[-1.6, 34], [-1.6, 90]], [0, 2, 0], GOLD.hi, { step, a1: 0.9 });
+    P.line([[-1.6, 34], [-1.6, Math.min(90, sink - 2)]], [0, 2, 0], GOLD.hi, { step, a1: 0.9 });
     P.line([[-12, -8], [-6, -14.5], [2, -15]], [0, 2.4, 0], GOLD.hi, { step, a1: 0.9 });
   }));
   if (glow > 0.6) glint(P, x - 14 * s * Math.cos(ang), y - 14 * s * Math.sin(ang), 11 * s, glow - 0.4);
@@ -94,27 +94,41 @@ export function greatKey(P, { x, y, h = 900, ang = 0, spin = 0, t = 0, glow = 1 
   });
 }
 
-// ---- a golden drawer in the sky: w wide at rest, open 0..1 slides the tray out toward the lens with a key bow standing in it -----
-export function drawer(P, { x, y, w = 90, open = 1, kind = 0, glow = 1 }) {
-  const s = w / 100, step = Math.max(0.6, 4 / s), ink = { ink: INK, inkW: Math.max(0.8, Math.min(2.4, w / 45)), step, wob: Math.min(0.6, s) };
-  const k = 1 + 0.22 * open, dy = 34 * open;
-  const front = (u, v) => [u * k, v * k + dy];
+// ---- a golden drawer in the sky: w wide at rest, open 0..1 slides the tray out along the vault's radius, keys standing inside it.
+// (x, y) picks the lean: every drawer points at the vault's centre under the frame. face draws on the front, in its own coordinates
+export function drawer(P, { x, y, w = 90, open = 1, kind = 0, glow = 1 }, face) {
+  const s = w / 100, step = Math.max(0.6, 4 / s), ink = { ink: INK, inkW: Math.max(0.8, Math.min(2.6, w / 45)), step, wob: Math.min(0.6, s) };
+  const pull = open * (0.35 + 1.3 * hash(x * 0.37 + y)), k = 1 + 0.22 * pull, deep = 56 * pull, side = (hash(x + y * 0.7) - 0.5) * 52 * pull;
+  const front = (u, v) => [u * k + side, v * k + deep];
   const q = (pts, o) => P.fill(sharp(pts), { ...ink, ...o });
-  P.with(xf(x, y, s), () => {
+  // each leans its own way and foreshortens by its own amount: no two boxes alike
+  const tall = 0.72 + 0.5 * hash(x * 0.11 + y * 0.29);
+  P.with(xf(x, y, s, Math.atan2(x - 640, 940 - y) * 0.75 + (hash(x * 0.53 + y) - 0.5) * 0.5), () => P.with((u, v) => [u, v * tall], () => {
     q([[-54, -34], [54, -34], [54, 34], [-54, 34]], { col: GOLD.dark, col2: GOLD.deep, grad: [0, -34, 0, 34] });
-    q([[-46, -27], [46, -27], [46, 27], [-46, 27]], { col: "#05150e" });
-    if (open > 0.05) {
-      P.fill(ell(0, 0, 44, 24), { col: [0.55 * glow, 0.46 * glow, 0.12 * glow], add: 1, soft: 20 * s, step, wob: 0 });
-      q([[-46, -27], front(-46, -27), front(-46, 27), [-46, 27]], { col: GOLD.dark });
-      q([[46, -27], front(46, -27), front(46, 27), [46, 27]], { col: GOLD.deep });
-      q([[-46, -27], [46, -27], front(46, -27), front(-46, -27)], { col: "#1c1204" });
-      key(P, { x: 2, y: -62 * open - 8 + dy, len: 84, ang: 0.14, kind, glow: 0.8 * glow, ink: ink.inkW * 0.8 });
+    q([[-46, -27], [46, -27], [46, 27], [-46, 27]], { col: "#020a06" });
+    if (pull > 0.05) {
+      // the floor of the tray and its two walls, running out to the front
+      q([[-46, 27], [46, 27], front(46, 27), front(-46, 27)], { col: "#2a1a05" });
+      q([[-46, -27], front(-46, -34), front(-46, 27), [-46, 27]], { col: GOLD.dark, col2: GOLD.deep, grad: [-50, -20, -40, 30] });
+      q([[46, -27], front(46, -34), front(46, 27), [46, 27]], { col: GOLD.deep });
+      P.fill(ell(side, deep - 30, 46, 22), { col: [0.6 * glow, 0.46 * glow, 0.1 * glow], add: 1, soft: 18 * s, step, wob: 0 });
+      for (let i = 0; i < 3; i++) {
+        const h = hash(kind * 7 + i + x), top = front(0, -34)[1];
+        key(P, { x: side - 27 + 27 * i + 8 * (h - 0.5), y: top - 4 - 24 * h * open, len: 56 + 16 * h, ang: (h - 0.5) * 0.7 + (i - 1) * 0.22, kind: kind + i, glow: 0.3 * glow, ink: ink.inkW * 0.8 });
+      }
     }
-    q([front(-46, -27), front(46, -27), front(46, 27), front(-46, 27)], { col: GOLD.base, col2: GOLD.dark, grad: [...front(-10, -27), ...front(20, 27)], hard: 0.85, jag: 8, rim: GOLD.lit, rimW: 3 * s, rimDir: [-0.5, -0.86] });
-    q([front(-37, -19), front(37, -19), front(37, 19), front(-37, 19)], { col: GOLD.base, a1: 0.5, inkW: ink.inkW * 0.6 });
-    P.fill(ell(...front(0, 0), 7 * k, 7 * k), { ...ink, col: GOLD.lit, cut: ell(...front(0, 0), 3 * k, 3 * k) });
-    P.line([front(-40, -23), front(0, -23), front(30, -23)], [0, 2.6, 0], GOLD.hi, { step, a1: 0.8 });
-  });
+    q([front(-48, -34), front(48, -34), front(48, 32), front(-48, 32)], { col: GOLD.base, col2: GOLD.dark, grad: [...front(-10, -30), ...front(20, 30)], hard: 0.85, jag: 8, rim: GOLD.lit, rimW: 3 * s, rimDir: [-0.5, -0.86] });
+    if (face) face((pts, o) => P.fill(sharp(pts.map(([u, v]) => front(u, v))), { ...ink, ...o }), front);
+    else {
+      q([front(-39, -26), front(39, -26), front(39, 24), front(-39, 24)], { col: kind % 3 === 1 ? "#0c5236" : GOLD.base, a1: kind % 3 === 1 ? 1 : 0.5, inkW: ink.inkW * 0.6 });
+      for (const u of [-31, 31]) for (const v of [-18, 16]) P.fill(ell(...front(u, v), 2.6, 2.6, 0, 7), { col: GOLD.deep, step, wob: 0 });
+      P.fill(ell(...front(0, -5), 8, 10), { ...ink, col: GOLD.lit, col2: GOLD.base, grad: [...front(-4, -12), ...front(4, 4)] });
+      P.fill(sharp([front(-2, -7), front(2, -7), front(3.5, 2), front(-3.5, 2)]), { col: INK, step, wob: 0 });
+      P.fill(ell(...front(0, -8), 3, 3, 0, 8), { col: INK, step, wob: 0 });
+      if (kind % 2) P.fill(ell(...front(0, 13), 7, 7, 0, 9), { ...ink, col: GOLD.lit, col2: GOLD.dark, grad: [...front(-3, 9), ...front(4, 18)] });
+    }
+    P.line([front(-44, -31), front(0, -31), front(36, -31)], [0, 3, 0], GOLD.hi, { step, a1: 0.8 });
+  }));
 }
 
 // ---- a lock in the dark: s is its height; open 0..1 throws the shackle -----------------------------------------------------------

@@ -1,51 +1,52 @@
 // Meridian's clothes, in head space (bust): the moth-wing collar, the bottle-green tailcoat, the white waistcoat and cravat.
-import { CX, both, flip, hash } from "./seal-head.js";
+import { both, flip, hash } from "./seal-head.js";
 import { INK, SILVER, WHITE, chain, tube } from "./meridian-hands.js";
 
-export const GREEN = { hi: "#57b183", lit: "#2b7a54", base: "#11482f", dark: "#09291c", deep: "#04130d", satin: "#1b5f42" };
+export const GREEN = { hi: "#55b585", lit: "#21704a", base: "#0d3b27", dark: "#051e14", deep: "#020c07", satin: "#155037" };
 export const RIM = "#c8f7dc";
 const SIDES = [(p) => p, flip];
 const ring = (x, y, rx, ry = rx, k = 18) => Array.from({ length: k }, (_, i) => { const a = (i / k) * 6.2832; return [x + rx * Math.cos(a), y + ry * Math.sin(a)]; });
 
-// ---- the collar is a pair of luna moth wings; each carries an eye-spot that is a clock at noon
-export const WING_UP = [[606, 384, 1], [574, 312], [528, 236], [462, 158], [386, 96], [298, 60], [204, 62, 1], [238, 96], [240, 132], [262, 164], [258, 196], [296, 222], [306, 256], [348, 274], [378, 306], [436, 318], [506, 352], [566, 400]];
-export const WING_LO = [[600, 398, 1], [524, 356], [446, 326], [384, 334], [346, 372], [340, 418], [356, 458], [342, 506], [306, 556], [262, 596], [240, 646], [252, 700, 1], [270, 652], [306, 622], [354, 590], [386, 540], [414, 500], [458, 494], [500, 466], [556, 438]];
+// ---- the collar is a luna moth: the fore wings stand up round the head, the hind wings lie on the shoulders and trail two tails
+export const WING_UP = [[604, 392, 1], [552, 318], [494, 232], [420, 170], [318, 118, 1], [348, 176], [334, 214, 1], [368, 244], [358, 296, 1], [396, 318], [394, 368, 1], [448, 388], [524, 410], [592, 424]];
+export const WING_LO = [[598, 404, 1], [528, 396], [450, 406], [386, 428], [336, 468], [310, 522, 1], [344, 544], [332, 586, 1], [356, 604], [334, 662], [298, 704], [270, 760, 1], [318, 732], [356, 678], [386, 618, 1], [424, 590], [462, 580, 1], [504, 532], [552, 478], [592, 430]];
 
 function eyeSpot(P, m, x, y, r, clip, t) {
-  const at = (pts) => m(pts);
-  P.fill(at(ring(x, y, r * 1.5, r * 1.36)), { clip, col: "#7f9a6c", a1: 0.8 });
-  P.fill(at(ring(x, y, r * 1.24, r * 1.16)), { clip, col: GREEN.deep });
-  P.fill(at(ring(x, y, r)), { clip, col: SILVER.hi, col2: SILVER.mid, grad: [x - r, y - r, x + r, y + r], hard: 0.8, ink: INK, inkW: 3 });
-  P.fill(at(ring(x, y, r * 0.72)), { clip, col: GREEN.lit, col2: GREEN.deep, grad: [x, y + r * 0.7, x, y - r * 0.5], hard: 0.5, ink: INK, inkW: 2.4 });
-  P.fill(at(ring(x + 2, y + 3, r * 0.4)), { clip, col: "#020806" });
-  for (let i = 0; i < 12; i++) { const a = (i / 12) * 6.2832, c = Math.cos(a), s = Math.sin(a); P.line(at([[x + c * r * 0.76, y + s * r * 0.76], [x + c * r * 0.94, y + s * r * 0.94]]), [3.2, 2], INK, { clip }); }
-  P.line(at([[x, y], [x, y - r * 0.62]]), [4, 1], SILVER.hi, { clip });
-  P.line(at([[x, y], [x + 1 + Math.sin(t * 0.7), y - r * 0.44]]), [6, 2], SILVER.hi, { clip });
-  P.fill(at(ring(x - r * 0.3, y - r * 0.34, r * 0.14)), { clip, col: [1.7, 1.9, 1.8], wob: 0 });
+  const at = (pts) => m(pts), b = 1 + 0.04 * Math.sin(t * 2);
+  P.fill(at(ring(x, y, r * 1.55, r * 1.4)), { clip, col: "#d9dfb4" });
+  P.fill(at(ring(x, y, r * 1.22, r * 1.12)), { clip, col: GREEN.deep });
+  P.fill(at(ring(x + 2, y + 2, r * 0.9 * b, r * 0.86)), { clip, col: "#c9b35a", col2: "#6f8f4a", grad: [x, y - r, x, y + r], hard: 0.9, ink: INK, inkW: 2.4 });
+  P.fill(at(ring(x + 5, y + 5, r * 0.55, r * 0.6)), { clip, col: "#06120c" });
+  P.line(at([[x - r * 0.55, y + r * 0.1], [x - r * 0.45, y - r * 0.45], [x + r * 0.05, y - r * 0.64]]), [0, r * 0.22, 0], "#f4fbe8", { clip, wob: 0 });
+  P.fill(at(ring(x + r * 0.28, y + r * 0.22, r * 0.11)), { clip, col: "#f4fbe8", wob: 0 });
 }
 
+// the wings lie low and broad, springing from under the lapels: nothing of them stands beside the face
+const LIE = { up: (x, y) => [640 + (x - 640) * 1.14, 436 + (y - 392) * 0.46, 1], low: (x, y) => [640 + (x - 640) * 1.06, y + 36, 1] };
 export function wings(P, o = {}) {
-  const { t = 0, rim = RIM, open = 1 } = o;
+  const { t = 0, rim = RIM, spread = 1, part = "both", wind = 1 } = o;
   SIDES.forEach((side, k) => {
-    const s = k ? -1 : 1, flap = 0.018 * Math.sin(t * 1.9 + k * 0.6) + (open - 1) * 0.5;
+    const s = k ? -1 : 1, flap = 0.018 * wind * Math.sin(t * (1.9 + wind) + k * 0.6) + (spread - 1) * 0.5;
     const rot = (x, y) => { const dx = x - (640 - s * 40), dy = y - 385, a = s * flap * Math.min(1, Math.abs(dx) / 200); return [640 - s * 40 + dx * Math.cos(a) - dy * Math.sin(a), 385 + dx * Math.sin(a) + dy * Math.cos(a)]; };
     const m = (p) => side(p);
     P.with(rot, () => {
-      for (const [wing, root, edge, spot, band] of [
-        [WING_LO, [588, 410], [[524, 356], [446, 326], [384, 334], [346, 372], [340, 418], [356, 458], [342, 506], [306, 556], [262, 596], [240, 646], [252, 696]], [420, 412, 27], [[500, 362], [432, 372], [452, 414], [392, 436], [418, 472], [372, 500], [356, 546], [300, 596]]],
-        [WING_UP, [592, 378], [[528, 236], [462, 158], [386, 96], [298, 60], [212, 62], [240, 132], [262, 164], [258, 196], [296, 222], [306, 256], [348, 274], [436, 318]], [366, 172, 40], [[470, 188], [430, 224], [446, 252], [394, 262], [412, 290], [360, 296]]],
+      for (const [name, wing, root, edge, spot, band] of [
+        ["up", WING_UP, [592, 396], [[552, 318], [494, 232], [420, 170], [322, 122], [348, 176], [334, 214], [368, 244], [358, 296], [396, 318], [394, 368], [448, 388]], [398, 226, 33], [[530, 366], [478, 350], [488, 318], [436, 318], [446, 282], [398, 278]]],
+        ["low", WING_LO, [590, 414], [[528, 396], [450, 406], [386, 428], [336, 468], [312, 522], [344, 544], [332, 586], [356, 604], [334, 662], [298, 704], [272, 756], [356, 678], [386, 618]], [394, 488, 26], [[526, 424], [470, 438], [476, 470], [430, 486], [434, 526], [384, 544], [382, 582], [348, 600]]],
       ]) {
+        if (part !== "both" && part !== name) continue;
         const W = m(wing);
-        P.fill(W, { col: "#1d5c3c", col2: GREEN.deep, grad: side([[300, 110], [540, 380]]).flat(), hard: 0.55, jag: 70, ink: INK, inkW: 6, inkV: 0.5, tex: 0.7, rim, rimW: 8, rimDir: [s * -0.7, -0.7] });
+        P.with(LIE[name], () => {
+        P.fill(W, { col: "#8fb58e", col2: "#235139", grad: side([[330, 160], [560, 420]]).flat(), hard: 0.55, jag: 70, ink: INK, inkW: 6, inkV: 0.5, tex: 0.7, rim, rimW: 8, rimDir: [s * -0.7, -0.7] });
         // the leading edge is a moth's: thick, pale olive, furred
-        P.line(m(edge.slice(0, 5)), [6, 34, 30, 18, 2], "#93a57c", { clip: W });
-        P.line(m(edge.slice(0, 5)), [2, 13, 11, 7, 1], "#d5dcc4", { clip: W });
+        P.line(m(edge.slice(0, 5)), [6, 34, 30, 18, 2], "#c3cfa2", { clip: W });
+        P.line(m(edge.slice(0, 5)), [2, 13, 11, 7, 1], "#eef0d8", { clip: W });
         P.line(m(edge.slice(4)), [3, 14, 16, 14, 4], "#5f8a68", { clip: W, a1: 0.9 });
         P.line(m(edge.slice(4).map(([x, y]) => [x + (root[0] - x) * 0.1, y + (root[1] - y) * 0.1])), [1, 4, 5, 4, 1], INK, { clip: W });
         // the torn pale band across the middle
-        const zig = m(band.map(([x, y]) => [x, y, 1]));
+        const zig = m(band);
         P.line(zig, [2, 13, 12, 11, 2], GREEN.deep, { clip: W });
-        P.line(m(band.map(([x, y]) => [x - 6, y - 7, 1])), [1, 6, 5, 4, 1], "#a9bd92", { clip: W, a1: 0.85 });
+        P.line(m(band.map(([x, y]) => [x - 7, y - 9])), [1, 6, 5, 4, 1], "#a9bd92", { clip: W, a1: 0.85 });
         for (let i = 0; i < edge.length; i += 1) {
           const [x, y] = edge[i];
           const mx = mix2(root[0], x, 0.55) + (y - root[1]) * 0.06, my = mix2(root[1], y, 0.55) - (x - root[0]) * 0.06;
@@ -56,11 +57,14 @@ export function wings(P, o = {}) {
         for (let i = 0; i < wing.length - 1; i++) {
           const [ax, ay] = wing[i], [bx, by] = wing[i + 1], L = Math.hypot(bx - ax, by - ay), n = Math.round(L / 9);
           for (let j = 0; j < n; j++) {
-            const u = j / n, x = mix2(ax, bx, u), y = mix2(ay, by, u), dx = x - root[0], dy = y - root[1], d = Math.hypot(dx, dy) || 1, len = 7 + 10 * hash(i * 13 + j);
-            if (d > 90) P.line(m([[x - (dx / d) * 5, y - (dy / d) * 5], [x + (dx / d) * len, y + (dy / d) * len + 3]]), [4, 0.4], j % 3 ? INK : "#93a57c");
+            const u = j / n, x = mix2(ax, bx, u), y = mix2(ay, by, u), dx = x - root[0], dy = y - root[1], d = Math.hypot(dx, dy) || 1, len = 4 + 12 * hash(i * 13 + j);
+            if (d > 90) P.line(m([[x - (dx / d) * 5, y - (dy / d) * 5], [x + (dx / d) * len, y + (dy / d) * len + 3]]), [3.4, 0.3], j % 4 ? "#a9c29a" : INK);
           }
         }
+        // veins: fine and dark from the root to every point of the edge
+        for (let i = 1; i < edge.length; i += 2) { const [x, y] = edge[i]; P.line(m([root, [mix2(root[0], x, 0.5) + (y - root[1]) * 0.05, mix2(root[1], y, 0.5) - (x - root[0]) * 0.05], [x, y]]), [4, 2, 0.4], GREEN.deep, { clip: W }); }
         for (let i = 0; i < 60; i++) { const u = hash(i + wing.length), v = hash(i * 3 + 7), [x, y] = edge[Math.floor(u * (edge.length - 1))], X = mix2(root[0], x, 0.3 + 0.6 * v) + 30 * (hash(i + 2) - 0.5), Y = mix2(root[1], y, 0.3 + 0.6 * v) + 30 * (hash(i + 9) - 0.5); P.line(m([[X, Y], [X - 3 - 4 * u, Y - 3]]), [3, 0.4], i % 3 ? GREEN.deep : "#c4d4b4", { a1: 0.75 }); }
+        });
       }
     });
   });
@@ -69,10 +73,15 @@ const mix2 = (a, b, k) => a + (b - a) * k;
 
 // ---- the coat of the bust
 export const TORSO = both([[640, 386], [592, 392], [520, 410], [446, 428], [398, 452], [368, 498], [352, 570], [336, 660], [318, 780]]);
+// the neck is a seal's: one shape, wide, tucked down into the collar
+export const NECK = both([[640, 290], [556, 296], [540, 350], [544, 410], [570, 450], [640, 478]]);
+export function neck(P, o = {}) {
+  const { rim = RIM } = o;
+  P.fill(NECK, { col: "#5a5862", ink: INK, inkW: 5, rim, rimW: 9, rimDir: [0.95, -0.2] });
+}
 export function coatBack(P, o = {}) {
   const { rim = RIM } = o;
-  // the neck, and the shadow the head throws into the collar
-  P.fill(both([[640, 300], [560, 312], [552, 372], [566, 430], [640, 450]]), { col: "#2c2b33", ink: INK, inkW: 3 });
+  neck(P, o);
   P.fill(TORSO, { col: GREEN.base, col2: GREEN.dark, grad: [600, 470, 660, 700], hard: 0.4, ink: INK, inkW: 5, inkV: 0.4, tex: 0.3, rim, rimW: 11, rimDir: [0.8, -0.55] });
   P.fill(TORSO, { col: GREEN.base, a1: 0, rim: GREEN.hi, rimW: 7, rimDir: [-0.85, -0.5] });
   // the standing collar the wings grow from, its two points beside the jaw
@@ -103,7 +112,7 @@ export function chest(P, o = {}) {
   }
   for (const y of [590, 640, 690]) { P.fill(ring(652, y, 9.5), { col: SILVER.lit, col2: SILVER.dark, grad: [648, y - 6, 658, y + 7], hard: 0.9, ink: INK, inkW: 2.8 }); P.fill(ring(649, y - 3, 3), { col: "#ffffff", wob: 0 }); }
   // the cravat: knot, two folds, silver moth pin
-  const sway = 4 * Math.sin(t * 2.4);
+  const sway = 4 * Math.sin(t * 2.4) * (o.wind ?? 1);
   const FALL = [[626, 420], [604, 452], [590 + sway, 512], [616 + sway, 500], [630 + sway, 540], [648, 496], [674 + sway, 520], [672, 462], [656, 420]];
   P.fill(FALL, { col: GREEN.satin, col2: GREEN.dark, grad: [620, 440, 660, 500], hard: 0.9, jag: 8, ink: INK, inkW: 3.6, rim, rimW: 4 });
   for (const q of [[[632, 428], [614, 462], [600 + sway, 502]], [[646, 430], [662, 466], [668 + sway, 508]], [[640, 434], [634, 470], [630 + sway, 524]]]) P.line(q, [0, 4, 0], GREEN.deep, { clip: FALL });
@@ -127,7 +136,7 @@ export function chest(P, o = {}) {
     P.line(m([[484, 452], [524, 474], [540, 478]]), [2, 4, 0], INK);
   });
   // the chain: from the second button across to the pocket on his left, with a little silver moth drop
-  chain(P, [[652, 640], [678, 668], [708, 676], [742, 660], [768, 628]], 11);
+  chain(P, [[652, 640], [678 + sway, 668 + sway], [708 + sway * 1.6, 676 + sway], [742 + sway, 660], [768, 628]], 11);
   if (!o.noFob) chain(P, [[652, 640], [650 + sway * 0.6, 668], [646 + sway, 690]], 9);
 }
 
@@ -157,4 +166,3 @@ export function sleeve(P, spine, widths, o = {}) {
   P.fill(c, { col: GREEN.satin, col2: GREEN.dark, grad: [...at(e, w, 0.8, -widths[2] * 0.4), ...at(e, w, 0.8, widths[2] * 0.5)], hard: 0.9, ink: INK, inkW: 4 });
   for (const u of [0.79, 0.9]) { const p = at(e, w, u, widths[2] * 0.3); P.fill(ring(p[0], p[1], 6.5 * k), { col: SILVER.lit, ink: INK, inkW: 2.4, shade: SILVER.dark, shadeW: 4 * k }); }
 }
-export const CXX = CX;

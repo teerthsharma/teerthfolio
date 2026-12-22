@@ -3,67 +3,72 @@
 import { mix } from "../painter.js";
 import { flip, hash } from "./seal-head.js";
 import { FUR, GI, INK, ROPE, WRAP, along, oval, pen, tube } from "./halcyon-rig.js";
-import { head, headShapes, tail } from "./halcyon-head.js";
+import { head, neckBack, neckFront, tail } from "./halcyon-head.js";
 
 export { head };
 
-// ---- poses, on the head's sheet: neck (640, 400), the ground at y 1130. L and R are screen sides.
-const P0 = { neck: [640, 400], hip: [640, 705], eL: [436, 592], hL: [420, 720], eR: [844, 592], hR: [860, 720], kL: [566, 900], fL: [540, 1088], kR: [714, 900], fR: [740, 1088], gL: "open", gR: "open", aL: 3.3, aR: 2.98, roll: 0, pitch: 0, droop: 0 };
+// ---- poses, on the head's sheet: neck (640, 400), the ground at y 1130. L and R are screen sides, sw the half width of the shoulders.
+const P0 = { neck: [640, 400], hip: [640, 768], eL: [430, 590], hL: [412, 728], eR: [850, 590], hR: [868, 728], kL: [558, 930], fL: [528, 1088], kR: [722, 930], fR: [752, 1088], gL: "open", gR: "open", aL: 3.3, aR: 2.98, roll: 0, pitch: 0, droop: 0, sw: 132, lead: "", front: "" };
 export const POSES = {
   stand: P0,
   // the still palm: two fingers raised before the chest, the other hand held wide and low
-  power: { ...P0, neck: [646, 420], hip: [636, 738], eL: [382, 564], hL: [284, 636], aL: -2.05, gL: "open", eR: [870, 648], hR: [736, 608], aR: -0.16, gR: "touch", kL: [492, 906], fL: [436, 1086], kR: [792, 904], fR: [834, 1086], roll: -0.04 },
-  // beaten, on one knee
-  kneel: { ...P0, neck: [618, 568], hip: [650, 846], eL: [404, 714], hL: [486, 866], aL: 2.5, gL: "open", eR: [860, 768], hR: [856, 1040], aR: Math.PI, gR: "fist", kL: [498, 896], fL: [484, 1086], kR: [742, 1078], fR: [868, 1062], roll: 0.17, pitch: 0.3, droop: 0.9 },
+  power: { ...P0, neck: [646, 424], hip: [636, 800], eL: [382, 570], hL: [284, 640], aL: -2.05, eR: [870, 650], hR: [736, 612], aR: -0.16, gR: "touch", kL: [488, 932], fL: [430, 1086], kR: [796, 930], fR: [840, 1086], roll: -0.04 },
+  // beaten, on one knee; `lead` is the leg that stands in front of the body
+  kneel: { ...P0, neck: [618, 566], hip: [652, 880], eL: [410, 728], hL: [462, 838], aL: 2.75, eR: [926, 796], hR: [988, 1006], aR: Math.PI, gR: "fist", kL: [476, 892], fL: [492, 1090], kR: [720, 1096], fR: [886, 1074], roll: 0.17, pitch: 0.42, droop: 0.9, lead: "L" },
+  // thrown: arms flung, one foot off the stone
+  recoil: { ...P0, neck: [556, 440], hip: [648, 780], eL: [344, 470], hL: [262, 340], aL: -0.8, eR: [770, 450], hR: [908, 350], aR: 0.9, kL: [512, 880], fL: [430, 1000], kR: [744, 936], fR: [800, 1086], roll: -0.22, pitch: -0.2 },
+  // sliding on it, low, a hand trailing on the floor
+  skid: { ...P0, neck: [574, 560], hip: [668, 876], eL: [384, 720], hL: [350, 940], aL: 3.3, eR: [800, 620], hR: [944, 556], aR: 1.3, kL: [456, 900], fL: [370, 1086], kR: [790, 1000], fR: [912, 1084], roll: -0.05, pitch: 0.18 },
+  // the release: both arms swept out, the stance dropped
+  release: { ...P0, neck: [622, 486], hip: [644, 850], eL: [384, 520], hL: [210, 440], aL: -1.25, eR: [896, 604], hR: [1070, 640], aR: 1.85, kL: [424, 920], fL: [330, 1086], kR: [866, 934], fR: [956, 1086], roll: -0.1 },
+  // the arms mid-sweep, past their mark, and recoiling off it
+  sweep: { ...P0, neck: [630, 460], hip: [642, 826], eL: [396, 610], hL: [280, 650], aL: -1.95, eR: [886, 640], hR: [1012, 690], aR: 2.1, kL: [450, 926], fL: [350, 1086], kR: [842, 934], fR: [938, 1086], roll: -0.06 },
+  over: { ...P0, neck: [620, 528], hip: [646, 896], eL: [392, 470], hL: [252, 300], aL: -0.7, eR: [900, 570], hR: [1076, 520], aR: 1.25, kL: [396, 946], fL: [322, 1090], kR: [894, 950], fR: [966, 1090], roll: -0.17, pitch: -0.12 },
+  back: { ...P0, neck: [626, 458], hip: [640, 818], eL: [398, 570], hL: [252, 572], aL: -1.7, eR: [884, 646], hR: [1028, 728], aR: 2.25, kL: [440, 920], fL: [334, 1086], kR: [848, 934], fR: [952, 1086], roll: -0.04, pitch: 0.06 },
   // a touch: the right arm long, two fingers on what falls
-  touch: { ...P0, neck: [668, 412], hip: [628, 716], eL: [424, 540], hL: [320, 628], aL: -2.2, eR: [928, 452], hR: [1038, 394], aR: 1.08, gR: "touch", kL: [520, 896], fL: [452, 1084], kR: [738, 900], fR: [770, 1090], roll: 0.07 },
+  touch: { ...P0, neck: [668, 412], hip: [628, 778], eL: [424, 540], hL: [320, 628], aL: -2.2, eR: [928, 452], hR: [1038, 394], aR: 1.08, gR: "touch", kL: [516, 930], fL: [452, 1084], kR: [738, 930], fR: [770, 1090], roll: 0.07 },
 };
 export const mixPose = (a, b, u) => Object.fromEntries(Object.keys(a).map((k) => [k, typeof a[k] === "string" ? (u < 0.5 ? a[k] : b[k]) : Array.isArray(a[k]) ? [mix(a[k][0], b[k][0], u), mix(a[k][1], b[k][1], u)] : mix(a[k], b[k], u)]));
-// a pose with one hand (side "L" or "R") put on a point, two fingers leading
+// shoulders sit inside the vest, below the neck
+const shoulder = ({ neck, sw }, s) => [neck[0] + s * (sw - 16), neck[1] + 92];
+// a pose with the long fingertip of one hand (side "L" or "R") put on a point; that arm is drawn last, so it can cross the chest
 export function reach(pose, side, [x, y]) {
-  const sx = pose.neck[0] + (side === "L" ? -140 : 140), sy = pose.neck[1] + 64, dx = x - sx, dy = y - sy, d = Math.hypot(dx, dy) || 1;
-  const ux = dx / d, uy = dy / d, w = Math.min(d - 70, 280), wx = sx + ux * w, wy = sy + uy * w, bend = Math.sqrt(Math.max(0, 150 ** 2 - (w / 2) ** 2)) * (side === "L" ? -1 : 1);
-  return { ...pose, ["e" + side]: [sx + ux * w * 0.5 - uy * bend, sy + uy * w * 0.5 + ux * bend], ["h" + side]: [wx, wy], ["a" + side]: Math.atan2(ux, -uy), ["g" + side]: "touch" };
+  const s = side === "L" ? -1 : 1, [sx, sy] = shoulder(pose, s), a = Math.atan2(x - sx, sy - y), u = Math.sin(a), v = -Math.cos(a);
+  // the tip sits 156 along the hand's axis and a little to its thumb side
+  const wx = x - 156 * u + s * 10 * v, wy = y - 156 * v - s * 10 * u, d = Math.hypot(wx - sx, wy - sy) || 1;
+  const bend = Math.sqrt(Math.max(0, 150 ** 2 - (d / 2) ** 2)) * (wx >= sx ? 1 : -1);
+  return { ...pose, front: side, ["e" + side]: [(sx + wx) / 2 - ((wy - sy) / d) * bend, (sy + wy) / 2 + ((wx - sx) / d) * bend], ["h" + side]: [wx, wy], ["a" + side]: a, ["g" + side]: "touch" };
 }
-// the walk, toward the lens: phase 0..1 is two steps
+// the walk, three-quarter toward screen right: phase 0..1 is two steps. Each foot plants and travels back, then swings through high.
 export function walk(phase) {
-  const a = Math.sin(phase * 6.2832), c = Math.cos(phase * 6.2832), bob = -12 * Math.abs(c);
-  const leg = (s, sw, lift) => ({ k: [640 + s * 68, 898 + 16 * sw - lift * 0.8 + bob * 0.5], f: [640 + s * 72, 1078 + 24 * sw - lift] });
-  const L = leg(-1, a, 44 * Math.max(0, -c)), R = leg(1, -a, 44 * Math.max(0, c));
-  return { ...P0, neck: [640 - 7 * c, 400 + bob], hip: [640 + 9 * c, 705 + bob], eL: [442 - 10 * a, 590 + bob], hL: [434 - 16 * a, 710 - 22 * a], eR: [838 - 10 * a, 590 + bob], hR: [846 - 16 * a, 710 + 22 * a], kL: L.k, fL: L.f, kR: R.k, fR: R.f, roll: 0.02 * c };
+  const c = Math.cos(phase * 6.2832), bob = -40 * Math.abs(Math.sin(phase * 6.2832));
+  const leg = (s, at) => {
+    const u = ((at % 1) + 1) % 1, v = (u % 0.5) * 2, swing = u >= 0.5, hx = 640 + s * 56;
+    const lift = swing ? 150 * Math.sin(Math.PI * v) : 0, x = hx + (swing ? mix(-240, 240, v * v * (3 - 2 * v)) : mix(240, -240, v));
+    return { k: [(hx + x) / 2 + 36 + lift * 0.7, 932 - lift * 0.7 + bob * 0.4], f: [x, 1088 + s * 16 - lift] };
+  };
+  const L = leg(-1, phase), R = leg(1, phase + 0.5), sx = 112, nx = 668;
+  return { ...P0, sw: sx, neck: [nx, 406 + bob], hip: [640 + 26 * c, 766 + bob], eL: [nx - sx - 20 - 74 * c, 590 + bob], hL: [nx - sx - 70 - 96 * c, 700 - 56 * c + bob], eR: [nx + sx + 20 + 74 * c, 590 + bob], hR: [nx + sx + 70 + 96 * c, 700 + 56 * c + bob], aL: 3.14 + 0.7 * c, aR: 3.14 - 0.7 * c, kL: L.k, fL: L.f, kR: R.k, fR: R.f, roll: 0.07 * c };
 }
 
-// ---- hands: wrist at the origin, pointing up; thumb on the left
+// ---- hands: flippers with short digits. Wrist at the origin, pointing up; thumb on the left
 function handShape(P, grip, o) {
-  const skin = { col: FUR.base, ink: INK, inkW: 3, shade: FUR.shade, shadeW: 17, rim: o.rim, rimW: 5, wob: 0.4, tex: 0.25 };
-  const finger = (spine, W) => {
-    const q = tube(spine, W, 9, true);
-    P.fill(q, skin);
-    // a small dark claw lying on the tip, two creases at the joints, a light down the lit side
-    P.line([along(spine, 0.9), along(spine, 1)], [2, 7, 0], INK, { clip: q });
-    for (const u of [0.42, 0.66]) P.line([along(spine, u - 0.03, -8), along(spine, u + 0.02, 0), along(spine, u - 0.02, 7)], [0, 2.2, 0], INK, { a1: 0.6 });
-    P.line([along(spine, 0.2, 6), along(spine, 0.55, 7), along(spine, 0.84, 5)], [0, 4, 0], FUR.lit, { clip: q });
-  };
-  const palm = [[-24, 8, 1], [-33, -22], [-34, -48], [-22, -64], [0, -69], [22, -64], [35, -50], [34, -24], [24, 8, 1]];
+  const skin = { col: FUR.base, ink: INK, inkW: 3.8, shade: FUR.shade, shadeW: 18, rim: o.rim, rimW: 4, wob: 0.4 };
   if (grip === "open") {
-    for (const [i, x, y] of [[0, -27, -108], [3, 32, -98], [1, -8, -122], [2, 13, -117]]) finger([[(i - 1.5) * 16, -48], [(i - 1.5) * 18 + x * 0.12, -80], [x, y]], [24, 22, 18]);
-    finger([[-22, -18], [-46, -36], [-54, -68]], [30, 23, 18]);
-    P.fill(palm, skin);
-    // the seal's pads
-    P.fill([[-14, -34], [0, -42], [15, -34], [12, -18], [0, -14], [-12, -18]], { col: "#6d5a7e", a1: 0.85, soft: 1.5 });
-    for (const [x, y] of [[-21, -54], [-6, -59], [10, -58], [24, -51]]) P.fill(oval(x, y, 5.5, 6), { col: "#6d5a7e", a1: 0.85 });
+    P.fill(tube([[-20, -20], [-42, -40], [-52, -68]], [30, 24, 12], 9, true), skin);
+    P.fill([[-24, 8, 1], [-36, -30], [-40, -70], [-32, -102], [-20, -108], [-12, -94, 1], [-3, -117], [10, -115], [14, -97, 1], [24, -107], [35, -96], [38, -70], [34, -34], [24, 8, 1]], skin);
+    for (const [x, y] of [[-12, -94], [14, -97]]) P.line([[x, y], [x * 0.9, y + 26]], [3.6, 0], INK);
   } else if (grip === "touch") {
-    finger([[-12, -50], [-15, -96], [-13, -138]], [28, 24, 19]);
-    finger([[12, -52], [11, -102], [8, -146]], [28, 24, 19]);
-    P.fill(palm, skin);
-    // ring and little finger folded into the palm
-    finger([[21, -62], [25, -44], [19, -31]], [22, 21, 17]);
-    finger([[33, -46], [33, -30], [25, -20]], [19, 18, 15]);
-    finger([[-27, -8], [-25, -40], [5, -46]], [30, 24, 18]);
+    // two tapered fingers, the middle one longer, rooted together under the palm
+    P.fill(tube([[-10, -40], [-25, -96], [-27, -140]], [32, 22, 12], 9, true), skin);
+    P.fill(tube([[14, -40], [20, -108], [11, -168]], [32, 22, 12], 9, true), skin);
+    P.fill([[-24, 8, 1], [-36, -26], [-28, -56], [-6, -64], [16, -66], [36, -56], [30, -44, 1], [42, -30], [32, -12], [24, 8, 1]], skin);
+    P.line([[30, -44], [4, -40]], [3.4, 0], INK);
+    P.fill(tube([[-30, -8], [-12, -34], [24, -38]], [30, 22, 12], 9, true), skin);
   } else {
-    P.fill([[-24, 8, 1], [-36, -28], [-33, -60], [-20, -73], [-5, -68], [6, -76], [20, -69], [30, -70], [39, -52], [36, -22], [24, 8, 1]], skin);
-    for (const x of [-13, 4, 21]) P.line([[x, -70], [x + 1.5, -56], [x - 1, -42]], [3.4, 2.6, 0], INK);
-    finger([[-28, -12], [-22, -38], [12, -36]], [30, 24, 19]);
+    P.fill([[-24, 8, 1], [-37, -30], [-32, -62], [-10, -76], [16, -74], [36, -58], [40, -30], [24, 8, 1]], skin);
+    for (const x of [-8, 10, 26]) P.line([[x, -74], [x + 1, -52]], [3.6, 0], INK);
+    P.fill(tube([[-30, -12], [-18, -38], [14, -36]], [30, 22, 14], 9, true), skin);
   }
 }
 // o: x, y (the wrist), ang (0 = fingers up, clockwise), s, grip ("open" | "touch" | "fist"), mirror (thumb to the right), rim
@@ -73,27 +78,36 @@ export function hand(P, o = {}) {
   Q.with((px, py) => [x + px * m * c - py * n, y + px * m * n + py * c, s], () => handShape(Q, grip, o));
 }
 
-// ---- arms: one unbroken outline, unless the elbow folds so far that the forearm crosses the upper arm
+// ---- arms: one tapered flipper, unless the elbow folds so far that the forearm crosses the upper arm
 function arm(P, sh, el, wr, s, rim) {
-  const up = along([sh, el], 0.45, -s * 8), root = [sh[0] - s * 30, sh[1] - 4], low = along([el, wr], 0.35, -s * 6);
-  const skin = { col: FUR.base, ink: INK, inkW: 3.6, shade: FUR.shade, rim, rimW: 7, step: 40, tex: 0.25 };
+  const up = along([sh, el], 0.45, -s * 4), root = [sh[0] - s * 22, sh[1] - 4], low = along([el, wr], 0.4, -s * 3);
+  const skin = { col: FUR.base, ink: INK, inkW: 4, shade: FUR.shade, rim, rimW: 7 };
   const fold = ((el[0] - sh[0]) * (wr[0] - el[0]) + (el[1] - sh[1]) * (wr[1] - el[1])) / (Math.hypot(el[0] - sh[0], el[1] - sh[1]) * Math.hypot(wr[0] - el[0], wr[1] - el[1]) || 1);
-  if (fold > 0.25) P.fill(tube([root, sh, up, el, low, wr], [20, 84, 92, 54, 66, 34]), { ...skin, shadeW: 30 });
+  if (fold > -0.3) P.fill(tube([root, sh, up, el, low, wr], [60, 90, 80, 62, 50, 40]), { ...skin, shadeW: 28 });
   else {
-    P.fill(tube([root, sh, up, el], [20, 90, 86, 56]), { ...skin, shadeW: 32 });
-    P.fill(tube([el, low, wr], [56, 68, 34]), { ...skin, shadeW: 24 });
+    P.fill(tube([root, sh, up, el], [60, 90, 80, 60]), { ...skin, shadeW: 30 });
+    P.fill(tube([el, low, wr], [60, 52, 40]), { ...skin, shadeW: 22 });
   }
-  const u = [sh, up, el], f = [el, low, wr];
-  P.line([along(u, 0.2, 14), along(u, 0.52, 26), along(u, 0.82, 8)], [0, 3.4, 0], INK, { a1: 0.75 });
-  P.line([along(u, 0.14, -24), along(u, 0.45, -27), along(u, 0.7, -16)], [0, 10, 0], FUR.lit);
-  P.line([along(f, 0.06, 6), along(f, 0.28, 16), along(f, 0.62, 3)], [0, 3, 0], INK, { a1: 0.7 });
-  P.line([along(f, 0.2, -18), along(f, 0.6, -13)], [0, 8], FUR.lit);
-  for (let i = 0; i < 8; i++) { const v = 0.08 + i * 0.07, d = i % 2 ? 27 : -27; P.line([along(f, v, d), along(f, v + 0.07, d * 1.25)], [4.4, 0], INK); }
+}
+// the vest's armhole, drawn over the joint so the arm comes out from inside the cloth: same plum, one bound edge
+function armhole(P, [nx, ny], sw, s) {
+  const X = (v) => nx + s * (v + sw - 132), edge = [[X(108), ny + 28], [X(134), ny + 56], [X(132), ny + 104], [X(108), ny + 146]];
+  P.fill([[X(56), ny + 32], ...edge, [X(76), ny + 108]], { col: GI.base, tex: 0.28 });
+  P.line(edge, [4, 9, 8, 3], INK);
+  P.line(edge.map(([x, y]) => [x - s * 4, y]), [1, 4, 4, 1], GI.edge);
+}
+// the two lapels, laid over the bottom of the neck
+function lapels(P, [nx, ny], rim) {
+  for (const s of [1, -1]) {
+    const X = (v) => nx + s * v, q = [[X(52), ny - 2, 1], [X(88), ny + 18, 1], [X(50), ny + 70], [X(-6), ny + 132, 1], [X(-18), ny + 106, 1], [X(26), ny + 60]];
+    P.fill(q, { col: GI.deep, ink: INK, inkW: 3.2, rim, rimW: 4, tex: 0.3 });
+    P.line([[X(56), ny + 4], [X(32), ny + 60], [X(-10), ny + 108]], [3, 6, 4], GI.edge, { clip: q });
+  }
 }
 
 // ---- legs: loose trousers gathered below the knee, shins and feet bandaged
-function leg(P, hx, hy, k, f, s, rim) {
-  const hip = [hx + s * 42, hy + 8], ankle = [mix(k[0], f[0], 0.66), mix(k[1], f[1], 0.66)], low = along([k, ankle], 0.45);
+export function leg(P, hx, hy, k, f, s, rim) {
+  const hip = [hx + s * 56, hy + 8], ankle = [mix(k[0], f[0], 0.66), mix(k[1], f[1], 0.66)], low = along([k, ankle], 0.45);
   // shin wrap and foot first, the trouser cuff falls over them
   const shin = tube([low, f], [64, 46, 44]);
   P.fill(shin, { col: WRAP.base, ink: INK, inkW: 3, shade: WRAP.shade, shadeW: 20, rim, step: 40 });
@@ -106,7 +120,7 @@ function leg(P, hx, hy, k, f, s, rim) {
   const spine = [hip, along([hip, k], 0.55, s * -10), k, along([k, ankle], 0.55, 0), ankle];
   const down = k[1] > 1020; // a knee on the ground has no slack cloth under it
   const q = tube(spine, down ? [118, 126, 108, 76, 52] : [118, 136, 116, 122, 70]);
-  P.fill(q, { col: GI.base, ink: INK, inkW: 3.6, shade: GI.dark, shadeW: 52, rim, rimW: 8, step: 40, tex: 0.28 });
+  P.fill(q, { col: GI.base, ink: INK, inkW: 3.6, shade: GI.dark, shadeW: 52, rim, rimW: 12, step: 40, tex: 0.28 });
   P.line([along(spine, 0.08, s * 30), along(spine, 0.3, s * 6), along(spine, 0.52, s * -34)], [0, 6, 0], GI.deep, { clip: q });
   P.line([along(spine, 0.42, s * 46), along(spine, 0.55, s * 8), along(spine, 0.6, s * -20)], [5, 3, 0], GI.deep, { clip: q });
   P.line([along(spine, 0.66, s * -42), along(spine, 0.8, s * -6), along(spine, 0.95, s * 4)], [0, 5, 0], GI.deep, { clip: q });
@@ -114,13 +128,13 @@ function leg(P, hx, hy, k, f, s, rim) {
   P.line([along(spine, 0.06, s * -20), along(spine, 0.3, s * -34), along(spine, 0.48, s * -24)], [0, 14, 0], GI.lit, { clip: q, a1: 0.85 });
   P.line([along(spine, 0.64, s * 16), along(spine, 0.78, s * 30), along(spine, 0.9, s * 18)], [0, 11, 0], GI.lit, { clip: q, a1: 0.85 });
   // the cuff tie
-  const a = along(spine, 0.965, 40), b = along(spine, 0.965, -40);
+  const w = down ? 23 : 31, a = along(spine, 0.965, w), b = along(spine, 0.965, -w);
   P.line([a, along(spine, 1, 0), b], [13, 16, 13], INK);
   P.line([a, along(spine, 1, 0), b], [8, 10, 8], ROPE.base);
 }
 
 // ---- the white rope: a twisted line, outline first
-function rope(P, spine, w, frayed) {
+export function rope(P, spine, w, frayed) {
   P.line(spine, [w + 6, w + 6], INK);
   P.line(spine, [w, w], ROPE.base);
   P.line(spine.map((p) => [p[0] + w * 0.18, p[1] + w * 0.2]), [w * 0.34, w * 0.34], ROPE.shade);
@@ -131,10 +145,10 @@ function rope(P, spine, w, frayed) {
   P.fill(oval(x, y, w * 0.66, w * 0.5, 8, a + 1.57), { col: GI.edge, ink: INK, inkW: 2.4 });
   for (let i = -3; i <= 3; i++) { const d = a + i * 0.16, q = [[x + Math.cos(a) * 5, y + Math.sin(a) * 5], [x + Math.cos(d) * w * 1.9, y + Math.sin(d) * w * 1.9]]; P.line(q, [6, 0], INK); P.line(q, [3, 0], ROPE.base); }
 }
-function belt(P, [hx, hy], { t = 0, wind = 1 }) {
+export function belt(P, [hx, hy], { t = 0, wind = 1 }) {
   const sway = (i) => wind * (14 * Math.sin(t * 2.8 + i) + 5 * Math.sin(t * 7 + i * 2));
-  rope(P, [[hx - 96, hy - 34], [hx - 40, hy - 16], [hx + 30, hy - 14], [hx + 96, hy - 36]], 24);
-  rope(P, [[hx - 94, hy - 12], [hx - 30, hy + 8], [hx + 40, hy + 4], [hx + 93, hy - 16]], 22);
+  rope(P, [[hx - 120, hy - 34], [hx - 50, hy - 16], [hx + 40, hy - 14], [hx + 120, hy - 36]], 24);
+  rope(P, [[hx - 118, hy - 12], [hx - 40, hy + 8], [hx + 50, hy + 4], [hx + 117, hy - 16]], 22);
   const x = hx + 26, y = hy - 4;
   rope(P, [[x - 6, y + 10], [x - 34 + sway(1) * 0.4, y + 70], [x - 40 + sway(1), y + 150]], 18, true);
   rope(P, [[x + 8, y + 8], [x + 40 + sway(2) * 0.4, y + 84], [x + 76 + sway(2), y + 190]], 18, true);
@@ -155,11 +169,11 @@ function chest(P, [nx, ny], rim) {
     for (let i = 0; i < 9; i++) { const x = nx + s * (8 + 30 * hash(i)), y = ny + 20 + 12 * i; P.line([[x, y], [x + s * 5, y + 13]], [2.4, 0], INK, { a1: 0.45 }); }
   }
 }
-function torso(P, [nx, ny], [hx, hy], rim) {
+export function torso(P, [nx, ny], [hx, hy], rim) {
   for (const s of [-1, 1]) {
     const X = (v) => nx + s * v, W = (v) => hx + s * v;
-    const half = [[X(46), ny + 4, 1], [X(122), ny + 20], [X(164), ny + 38, 1], [X(130), ny + 84], [X(122), ny + 140], [mix(X(108), W(82), 0.6), mix(ny + 140, hy - 20, 0.55)], [W(80), hy - 30], [W(92), hy + 14, 1], [hx - s * 6, hy + 22, 1], [nx - s * 6, ny + 182, 1], [X(20), ny + 108], [X(40), ny + 44]];
-    P.fill(half, { col: GI.base, ink: INK, inkW: 3.6, shade: GI.dark, shadeW: 46, rim, rimW: 8, rimDir: [s * 0.9, -0.45], tex: 0.28 });
+    const half = [[X(46), ny + 4, 1], [X(110), ny + 20], [X(150), ny + 38, 1], [X(124), ny + 84], [X(122), ny + 140], [mix(X(128), W(124), 0.6), mix(ny + 140, hy - 20, 0.55)], [W(122), hy - 40], [W(108), hy + 14, 1], [hx - s * 6, hy + 22, 1], [nx - s * 6, ny + 182, 1], [X(20), ny + 108], [X(40), ny + 44]];
+    P.fill(half, { col: GI.base, ink: INK, inkW: 3.6, shade: GI.dark, shadeW: 46, rim, rimW: 12, rimDir: [s * 0.9, -0.45], tex: 0.28 });
     const on = { clip: half };
     P.fill([[X(84), ny + 28], [X(148), ny + 40], [X(118), ny + 86], [X(84), ny + 112], [X(68), ny + 72]], { ...on, col: GI.lit, a1: s < 0 ? 1 : 0.55 });
     P.fill([[X(112), ny + 96], [X(72), ny + 150], [W(20), hy - 58], [W(70), hy - 50], [W(92), hy - 26], [X(120), ny + 150]], { ...on, col: GI.dark });
@@ -182,11 +196,11 @@ function torso(P, [nx, ny], [hx, hy], rim) {
   band([[nx - 54, ny - 2], [nx - 36, ny + 66], [nx + 2, ny + 160], [hx + 46, hy - 26]]);
   lotus(P, nx - 76, ny + 138, 34, "#ff9ccb");
 }
-function hips(P, [hx, hy], rim) {
-  P.fill([[hx - 100, hy - 14], [hx + 100, hy - 14], [hx + 112, hy + 44], [hx + 46, hy + 92], [hx, hy + 76], [hx - 46, hy + 92], [hx - 112, hy + 44]], { col: GI.base, ink: INK, inkW: 3.4, shade: GI.dark, shadeW: 40, rim, tex: 0.28 });
+export function hips(P, [hx, hy], rim) {
+  P.fill([[hx - 116, hy - 14], [hx + 116, hy - 14], [hx + 130, hy + 44], [hx + 56, hy + 92], [hx, hy + 76], [hx - 56, hy + 92], [hx - 130, hy + 44]], { col: GI.base, ink: INK, inkW: 3.4, shade: GI.dark, shadeW: 40, rim, tex: 0.28 });
   P.line([[hx, hy + 6], [hx - 4, hy + 48], [hx, hy + 76]], [0, 5, 0], GI.deep);
 }
-function flap(P, [hx, hy], rim, { t = 0, wind = 1 }) {
+export function flap(P, [hx, hy], rim, { t = 0, wind = 1 }) {
   const s = wind * 10 * Math.sin(t * 2.3), q = [[hx - 50, hy - 4], [hx + 14, hy - 4], [hx + 20 + s * 0.5, hy + 76], [hx + 8 + s, hy + 158, 1], [hx - 34 + s, hy + 138, 1], [hx - 74 + s, hy + 150, 1], [hx - 62 + s * 0.5, hy + 70]];
   P.fill(q, { col: GI.lit, ink: INK, inkW: 3.2, shade: GI.base, shadeW: 30, rim, tex: 0.3 });
   P.line([[hx - 70 + s, hy + 128], [hx - 33 + s, hy + 116], [hx + 6 + s, hy + 134]], [8, 8, 8], GI.deep, { clip: q });
@@ -198,53 +212,85 @@ function flap(P, [hx, hy], rim, { t = 0, wind = 1 }) {
 // open, grin, brow, glow, hurt, yaw, pitch, roll; flat (a colour: an after-image) and alpha
 export function figure(P, o = {}) {
   if (o.flat && o.edge !== false) figure(P, { ...o, edge: false, ring: o.line ?? "#d8559f" });
-  const { x = 640, y = 1130, k = 1, flip: mirrored = false, pose = POSES.stand, rim = "#ff9fd0", flat, alpha = 1 } = o;
+  // tint: an after-image keeps the whole drawing, washed toward one colour
+  const { x = 640, y = 1130, k = 1, flip: mirrored = false, pose = POSES.stand, rim = "#ffcbe8", flat, alpha = 1 } = o;
   const m = mirrored ? -1 : 1, place = (px, py) => [x + (px - 640) * k * m, y + (py - 1130) * k, k];
-  const Q = pen(P, { k, flat: o.ring ?? flat, alpha, ring: o.ring ? 9 : 0 }), n = pose.neck, h = pose.hip;
+  const Q = pen(P, { k, flat: o.ring ?? flat, tint: o.tint, alpha, ring: o.ring ? 9 : 0 }), n = pose.neck, h = pose.hip;
   const [dx, dy] = [n[0] - 640, n[1] - 400];
   const headO = { ...o, rim, droop: o.droop ?? pose.droop, roll: (o.roll ?? 0) + pose.roll, pitch: (o.pitch ?? 0) + pose.pitch };
-  const sL = [n[0] - 140, n[1] + 64], sR = [n[0] + 140, n[1] + 64];
+  const sw = pose.sw;
   Q.with(place, () => {
     // hair's tail behind the body
     Q.with((px, py) => [px + dx, py + dy], () => tail(Q, headO));
-    leg(Q, h[0], h[1], pose.kL, pose.fL, -1, rim);
-    leg(Q, h[0], h[1], pose.kR, pose.fR, 1, rim);
+    const legs = [["L", pose.kL, pose.fL, -1], ["R", pose.kR, pose.fR, 1]];
+    for (const [side, kn, f, s] of legs) if (pose.lead !== side) leg(Q, h[0], h[1], kn, f, s, rim);
     hips(Q, h, rim);
     chest(Q, n, rim);
+    Q.with((px, py) => [px + dx, py + dy], () => neckBack(Q, headO, rim));
     torso(Q, n, h, rim);
     flap(Q, h, rim, o);
     belt(Q, h, o);
-    Q.with((px, py) => [px + dx, py + dy], () => head(Q, { ...headO, noTail: true }));
-    for (const [sh, el, w, g, a, mirror, side] of [[sL, pose.eL, pose.hL, pose.gL, pose.aL, true, -1], [sR, pose.eR, pose.hR, pose.gR, pose.aR, false, 1]]) {
-      arm(Q, sh, el, w, side, rim);
-      hand(Q, { x: w[0] - Math.sin(a) * 4, y: w[1] + Math.cos(a) * 4, ang: a, grip: g, mirror, rim });
-    }
+    for (const [side, kn, f, s] of legs) if (pose.lead === side) leg(Q, h[0], h[1], kn, f, s, rim);
+    const arms = [["L", pose.eL, pose.hL, pose.gL, pose.aL, -1], ["R", pose.eR, pose.hR, pose.gR, pose.aR, 1]];
+    if (pose.front === "L") arms.reverse();
+    Q.with((px, py) => [px + dx, py + dy], () => { head(Q, { ...headO, noTail: true }); neckFront(Q, headO); });
+    lapels(Q, n, rim);
+    for (const [, el, w, , , s] of arms) { arm(Q, shoulder(pose, s), el, w, s, rim); armhole(Q, n, sw, s); }
+    for (const [, , w, g, a, s] of arms) hand(Q, { x: w[0] - Math.sin(a) * 4, y: w[1] + Math.cos(a) * 4, ang: a, grip: g, mirror: s < 0, rim, s: 0.95 });
   });
 }
 
 // ---- the flame. calm 0: ragged tongues tearing upward. calm 1: one perfectly smooth lotus bud
 const BUD = [[0, -300], [120, -170], [280, 70], [378, 360], [392, 640], [338, 880], [222, 1040], [0, 1150]];
 function flameShape(t, calm, s, seed) {
-  const right = BUD, left = [...BUD].slice(1, -1).reverse().map(([x, y]) => [-x, y]), pts = [...right, ...left];
-  const out = [], n = pts.length, ragged = 1 - calm;
+  const pts = [...BUD, ...BUD.slice(1, -1).reverse().map(([x, y]) => [-x, y])], n = pts.length, ring = [], ragged = 1 - calm, tw = Math.floor(t * 12);
   for (let i = 0; i < n; i++) {
     const a = pts[i], b = pts[(i + 1) % n], p = pts[(i + n - 1) % n], c = pts[(i + 2) % n];
-    for (let j = 0; j < 5; j++) {
-      const u = j / 5, u2 = u * u, u3 = u2 * u, H = (q) => 0.5 * (2 * a[q] + (b[q] - p[q]) * u + (2 * p[q] - 5 * a[q] + 4 * b[q] - c[q]) * u2 + (3 * a[q] - p[q] - 3 * b[q] + c[q]) * u3);
-      const bx = H(0), by = H(1), id = i * 5 + j, tw = Math.floor(t * 12);
-      const spike = id % 2 ? (50 + 190 * hash(id * 3 + seed + tw * 17)) * (by < 900 ? 1 : 0.2) : -30 * hash(id + tw);
-      const d = Math.hypot(bx, by - 620) || 1;
-      out.push([640 + bx * s + (bx / d) * spike * ragged * s, 640 + (by - 640) * s + (((by - 620) / d) * spike - spike * 0.6) * ragged * s, ragged > 0.3 && id % 2 ? 1 : 0]);
-    }
+    for (const u of [0, 0.2, 0.4, 0.6, 0.8]) ring.push([0, 1].map((q) => 0.5 * (2 * a[q] + (b[q] - p[q]) * u + (2 * p[q] - 5 * a[q] + 4 * b[q] - c[q]) * u * u + (3 * a[q] - p[q] - 3 * b[q] + c[q]) * u * u * u)));
   }
-  out[0][2] = 1;
+  const at = ([x, y], corner = 0) => [640 + x * s, 640 + (y - 640) * s, corner];
+  if (ragged < 0.02) return ring.map((q, i) => at(q, i ? 0 : 1));
+  const out = [];
+  for (let i = 0; i < n; i++) {
+    const v = ring[i * 5], m = ring[i * 5 + 2], w = ring[(i * 5 + 5) % ring.length], d = Math.hypot(m[0], m[1] - 620) || 1, side = m[0] < 0 ? -1 : 1;
+    const len = ragged * (80 + 240 * hash(i * 3 + seed + tw * 17)) * (m[1] < 900 ? 1 : 0.2), lick = [m[0] + (m[0] / d) * len * 0.55, m[1] + ((m[1] - 620) / d) * len * 0.35 - len * 0.75];
+    const bow = (a, b) => [(a[0] + b[0]) / 2 + side * len * 0.2, (a[1] + b[1]) / 2 + len * 0.06];
+    out.push(at(v, ragged > 0.25 ? 1 : 0), at(bow(v, lick)), at(lick, ragged > 0.25 ? 1 : 0), at(bow(lick, w)));
+  }
   return out;
+}
+// beaten: one broken mass of flame rooted round the body, curling tongues at its edge, redrawn on threes
+function torn(Q, t) {
+  const tw = Math.floor(t * 8), N = 11;
+  const tongues = Array.from({ length: N }, (_, i) => {
+    const u = i / (N - 1), a = Math.PI * (1 + 0.04 + 0.92 * u), x = 640 + 250 * Math.cos(a), y = 1080 + 620 * Math.sin(a), s = x < 640 ? -1 : 1;
+    const L = 150 + 210 * hash(i * 3 + tw * 11) ** 1.5, w = 90 + 60 * hash(i + tw * 5), bend = s * (30 + 90 * hash(i * 7 + tw));
+    return tube([[x - s * 20, y + 90], [x + bend, y - L * 0.25], [x + bend * 0.35, y - L * 0.65], [x + bend * 1.1, y - L]], [w * 1.2, w, w * 0.45, 0]);
+  });
+  const core = [[360, 1150, 1], [340, 800], [430, 470], [640, 330], [850, 470], [940, 800], [920, 1150, 1]];
+  // inked first and painted over after: one broken outline round the whole mass
+  for (const q of [core, ...tongues]) Q.fill(q, { col: "#8c2268", ink: "#ff5fae", inkW: 6, inkV: 0, wob: 1.4 });
+  for (const q of [core, ...tongues]) Q.fill(q, { col: "#8c2268", wob: 1.4 });
+  const inner = (q, k) => q.map(([x, y, c]) => [640 + (x - 640) * k, 1150 + (y - 1150) * k, c]);
+  for (const q of [core, ...tongues.filter((_, i) => i % 2)]) Q.fill(inner(q, 0.72), { col: "#4c1244", wob: 2 });
+}
+// calm, at the size of the walk: two low petals, then one smooth tongue, pink with a pearl line inside its edge, pointed at the tip
+function bud(Q, t) {
+  const q = flameShape(t, 1, 1, 1), breathe = 1 + 0.015 * Math.sin(t * 2.4);
+  // narrowed toward the top, the point leaning with a slow wave
+  const at = (k) => q.map(([x, y, c]) => { const h = Math.min(1, Math.max(0, (640 - y) / 940)); return [640 + (x - 640) * 0.74 * k * (1 - 0.34 * h) + 34 * h * h * Math.sin(t * 2.6), 1150 + (y - 1150) * k * breathe, c]; });
+  for (const m of [(p) => p, flip]) Q.fill(m([[560, 1120], [300, 1070], [150, 850], [170, 640, 1], [260, 800], [390, 880], [500, 990]]), { col: "#ff9fd0", ink: "#a82f76", inkW: 3, wob: 0 });
+  Q.fill(at(1.05), { col: "#ff8cc8", a1: 0.35, soft: 46, wob: 0, step: 60 });
+  Q.fill(at(1), { col: "#e862a8", col2: "#ffa9d4", grad: [640, 900, 640, -200], ink: "#8c1f66", inkW: 3.4, wob: 0, step: 60 });
+  Q.fill(at(0.92), { col: "#ffe9f5", wob: 0, step: 60 });
+  Q.fill(at(0.86), { col: "#b4468f", col2: "#f58cc4", grad: [640, 800, 640, -100], wob: 0, step: 60 });
 }
 // o: x, y (the ground), k, t, calm (0..1), power (size and light, 0..1.5), alpha
 export function aura(P, o = {}) {
   const { x = 640, y = 1130, k = 1, t = 0, calm = 1, power = 1, alpha = 1 } = o;
   if (power <= 0 || alpha <= 0) return;
-  const s = 0.55 + 0.45 * power, Q = pen(P, { k, alpha });
+  const s = o.thin ? 0.82 + 0.18 * power : 0.55 + 0.45 * power, Q = pen(P, { k, alpha });
+  if (o.broken || o.thin) return Q.with((px, py) => [x + (px - 640) * k, y + (py - 1130) * k, k], () => (o.broken ? torn(Q, t) : Q.with((px, py) => [px, 1150 + (py - 1150) * s], () => bud(Q, t))));
   Q.with((px, py) => [x + (px - 640) * k, y + (py - 1130) * k, k], () => {
     Q.with((px, py) => [px, 1150 + (py - 1150) * s], () => {
       Q.fill(flameShape(t, calm, 1.1, 5), { col: "#ff8cc8", a1: 0.35, soft: 60, wob: 0, step: 60 });
@@ -263,14 +309,3 @@ export function aura(P, o = {}) {
   });
 }
 
-// the standing figure as flat shapes, for silhouettes and after-images cut by hand
-export function silhouette(pose = POSES.stand) {
-  const n = pose.neck, h = pose.hip, sh = (s) => [n[0] + s * 140, n[1] + 64], [dx, dy] = [n[0] - 640, n[1] - 400];
-  return [
-    ...headShapes({ droop: pose.droop }).map((q) => q.map(([x, y, c]) => [x + dx, y + dy, c])),
-    [[n[0] - 56, n[1] - 30], [n[0] + 56, n[1] - 30], [n[0] + 164, n[1] + 38], [h[0] + 110, h[1] + 44], [h[0] - 110, h[1] + 44], [n[0] - 164, n[1] + 38]],
-    ...[[-1, pose.eL, pose.hL], [1, pose.eR, pose.hR]].flatMap(([s, e, w]) => [tube([sh(s), e], [88, 90, 56]), tube([e, w], [56, 68, 34]), oval(w[0], w[1], 34)]),
-    ...[[-1, pose.kL, pose.fL], [1, pose.kR, pose.fR]].flatMap(([s, k, f]) => [tube([[h[0] + s * 42, h[1] + 8], k, [mix(k[0], f[0], 0.66), mix(k[1], f[1], 0.66)]], [118, 130, 116, 110, 70]), tube([k, f], [50, 48, 42]), oval(f[0] + s * 10, f[1] + 24, 46, 28)]),
-  ];
-}
-export const SILHOUETTE = silhouette();

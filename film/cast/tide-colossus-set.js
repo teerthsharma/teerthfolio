@@ -1,8 +1,8 @@
-// What stands around the colossus: the oil rig (the same one the live island shows), helicopters, the ranked cargo column, and
-// the colossus as pure light for the two transformations.
+// What stands around the colossus: the oil rig (the same one the live island shows), helicopters, the ranked cargo column
+// and the water the colossus throws up.
 import { hash } from "./seal-head.js";
 import { GLOW, INK, RIM, circle, hdr } from "./tide-colossus.js";
-import { SILHOUETTE, anchors } from "./tide-colossus-body.js";
+import { foam } from "./tide-colossus-body.js";
 
 const box = (x, y, w, h) => [[x, y, 1], [x + w, y, 1], [x + w, y + h, 1], [x, y + h, 1]];
 const mixp = (a, b, u) => [a[0] + (b[0] - a[0]) * u, a[1] + (b[1] - a[1]) * u];
@@ -120,16 +120,76 @@ export function barge(P, x, y, w) {
   for (let i = 0; i < 9; i++) P.fill(circle(x - w / 2 + (i * w) / 8, y + 14, 5), { col: "#0b0e24", ink: "#6a78c0", inkW: 1.6 });
 }
 
-// the colossus as light, standing where figure() would stand. squash flattens it into the ground
-export function lightform(P, o = {}) {
-  const { x = 640, y = 712, s = 1, a = 1, squash = 0, eyes = 1 } = o, sx = s * (1 + 0.7 * squash), sy = s * (1 - 0.94 * squash);
-  if (a <= 0.01) return;
-  P.with((px, py) => [x + (px - 560) * sx, y + (py - 712) * sy], () => {
-    for (const q of SILHOUETTE) P.fill(q, { col: "#0a1650", a1: a, ink: "#0a1650", inkW: 2 + 9 * s, wob: 0 });
-    for (const q of SILHOUETTE) P.fill(q, { col: [1.3, 2.0, 2.6], col2: [0.16, 0.42, 1.2], grad: [560, 120, 560, 720], hard: 0.45, jag: 40, a1: a, wob: 5 });
-  });
-  if (eyes && squash < 0.3) for (const [ex, ey] of anchors({ x, y, s, yaw: 0.3 }).eyes) {
-    P.fill(circle(ex, ey, 22 * s + 1, 8 * s + 0.6), { col: "#04081c", a1: a, wob: 0 });
-    P.fill(circle(ex, ey, 13 * s + 0.6, 4 * s + 0.4), { col: [2.8, 3, 3.2], a1: a, wob: 0 });
+// opaque cel water thrown up as one lopsided sheet, tall on the side away from the middle of the frame, its torn top
+// breaking into drops
+export function splash(P, age, x, y, w, h, seed = 0) {
+  if (age < 0 || age > 1.7) return;
+  const fall = 1 - (age > 0.5 ? ((age - 0.5) / 1.2) ** 3 : 0), H = h * (1 - (1 - Math.min(1, age / 0.45)) ** 3) * fall, W = w * (0.65 + 0.35 * Math.min(1, age / 0.6)), dir = x < 640 ? -1 : 1;
+  if (H < 8) return;
+  const sheet = (tall, wide, lean, sd, o) => {
+    const q = [[x - dir * W * wide * 0.8, y + 26, 1]], tips = [];
+    let u = -0.8;
+    for (let i = 0; u < 0.95; i++) {
+      const step = 0.16 + 0.3 * hash(i + sd + 4), m = u + step * 0.55, rise = (0.18 + 0.82 * ((m + 0.8) / 1.8) ** 1.4) * (i % 2 ? 0.62 : 1) * (0.7 + 0.5 * hash(i + sd));
+      const L = H * tall * rise, at = (p, k) => [x + dir * (p * W * wide + lean * L * k * k), y - L * k];
+      // a hooked tongue: up its inner side, over the tip, back down to a torn notch
+      q.push([...at(u, 0.34 + 0.16 * hash(i + sd + 9)), 1], at(u + step * 0.24, 0.66), [...at(m + 0.08, 1), 1], at(m + 0.02, 0.76), at(u + step * 0.82, 0.55));
+      tips.push([...at(m + 0.08, 1), L, i]);
+      u += step;
+    }
+    q.push([x + dir * (W * wide * 1.05 + lean * H * tall * 0.3), y - H * tall * 0.3], [x + dir * W * wide * 1.25, y + 26, 1]);
+    P.fill(q, { ...o, ink: INK, inkW: 3, wob: 4, tex: 0.45 });
+    for (const [X, Y, L, i] of tips) {
+      P.line([[X - dir * lean * L * 0.6, Y + L * 0.55], [X - dir * lean * L * 0.22, Y + L * 0.2], [X - dir * 3, Y + 8]], [0, 8, 2], "#eef5ff", { clip: q, a1: fall });
+      // the drops it sheds, each smaller and further gone
+      let dx = X, dy = Y;
+      for (let j = 0; j < 3; j++) { const f = Math.min(1, age * 1.5), r = (9 - 2.5 * j) * (0.6 + 0.8 * hash(i + j + sd)) * Math.min(1, W / 120) * fall; dx += dir * (lean * 46 + 8) * f; dy += (-30 + 16 * j + 90 * Math.max(0, age - 0.4)) * f; P.fill([[dx - dir * r * 1.1, dy + r * 2, 1], [dx + r, dy], [dx + dir * r * 0.3, dy - r], [dx - r, dy]], { col: "#e8f1ff", col2: "#8fadee", grad: [dx - r, dy - r, dx + r, dy + r], ink: INK, inkW: 1.6, wob: 0 }); }
+    }
+    // gaps torn in the sheet, the night seen through
+    for (let j = 0; j < 4; j++) { const p = -0.2 + 0.3 * j, k = 0.2 + 0.18 * hash(j + sd), r = H * 0.035 * (0.6 + hash(j + sd + 2)) * Math.min(1, age * 3), X = x + dir * (p * W * wide + lean * H * k * k), Y = y - H * tall * k * 0.5; P.fill(circle(X, Y, r * 0.6, r * 1.6, 9), { clip: q, col: "#0b1244", ink: "#a9c2f4", inkW: 1.6, a1: 0.85 * fall }); }
+  };
+  sheet(1, 1, 0.34, seed, { col: "#4560bc", col2: "#15215a", grad: [x, y - H * 0.7, x, y], rim: "#a9c2f4", rimW: 7, rimDir: [-0.6, -0.8] });
+  sheet(0.46, 0.9, 0.16, seed + 17, { col: "#86a4e8", col2: "#1d2c72", grad: [x, y - H * 0.35, x, y], hard: 0.6, jag: 22, rim: "#f0f6ff", rimW: 9, rimDir: [-0.5, -0.85] });
+  for (let j = 0; j < 34; j++) {
+    const v = hash(j + seed + 70), f = (age * (0.7 + v) + v) % 1, u = hash(j + seed + 90) * 2 - 0.7, X = x + dir * u * W * (0.8 + 0.9 * f), Y = y - H * (0.3 + 0.95 * hash(j + seed + 20)) * Math.sin(2.5 * f), q = (1.5 + 7 * hash(j + seed + 40) ** 2) * (1 - 0.6 * f) * Math.min(1, W / 120);
+    P.fill(circle(X, Y, q, q * 1.35, 8), { col: j % 3 ? "#cfe0ff" : "#8fadee", ink: INK, inkW: 1.4, a1: fall, wob: 0 });
   }
+  foam(P, { x, y: y + 6, w: W * 1.2, t: age, n: 9, seed: seed + 3 });
+}
+
+// a wave curling over toward dir: deep body, lighter face, white lip, one ink line round the lot
+export function wave(P, x, y, w, h, dir = 1) {
+  if (h < 4) return;
+  const at = (pts) => pts.map(([a, b, c]) => [x + a * w * dir, y - b * h, c ?? 0]);
+  const q = at([[-1.3, -0.1, 1], [-0.86, 0.22], [-0.55, 0.68], [-0.14, 0.97], [0.3, 1], [0.66, 0.8], [0.76, 0.52, 1], [0.54, 0.64], [0.3, 0.66], [0.18, 0.46], [0.3, 0.2], [0.72, -0.1, 1], [0, -0.16]]);
+  P.fill(q, { col: "#1f3794", col2: "#0d1650", grad: [x, y - h, x, y], ink: INK, inkW: 5, wob: 1.4, tex: 0.3 });
+  P.fill(at([[-0.9, -0.05], [-0.5, 0.5], [-0.1, 0.82], [0.34, 0.86], [0.6, 0.7], [0.26, 0.72], [0.02, 0.5], [0.06, 0.2], [0.3, -0.05]]), { clip: q, col: "#4a74d8", wob: 1.4 });
+  P.fill(at([[-0.44, 0.7], [-0.1, 0.94], [0.32, 0.98], [0.68, 0.78], [0.76, 0.52, 1], [0.6, 0.7], [0.3, 0.84], [-0.05, 0.82]]), { clip: q, col: "#e8f3ff", wob: 2 });
+  for (const [a, b] of [[-0.62, 0.16], [-0.36, 0.34]]) P.line(at([[a, b - 0.1], [a + 0.24, b + 0.3], [a + 0.62, b + 0.44]]), [0, h * 0.035, 0], "#a9c2f4", { clip: q });
+  // drops torn off the lip, each drawn along its flight
+  for (let j = 0; j < 9; j++) { const r = Math.min(11, h * (0.012 + 0.018 * hash(j + w))), X = x + dir * w * (0.62 + 0.75 * hash(j + 3)), Y = y - h * (0.4 + 0.72 * hash(j + 7)); P.fill([[X - dir * r * 3, Y - r * 1.2, 1], [X, Y - r], [X + dir * r, Y], [X, Y + r]], { col: "#e8f3ff", col2: "#8fadee", grad: [X - r, Y - r, X + r, Y + r], ink: INK, inkW: 1.6, wob: 0 }); }
+}
+
+// a column of sea standing up under something, from the water at y0 to its cupped top at y1: torn edges on the run,
+// water falling off it, a collar thrown round its foot and another under the load
+export function spout(P, x, y0, y1, w, t, seed = 0) {
+  if (y0 - y1 < 6 || w < 8) return;
+  const h = y0 - y1, T = Math.floor(t * 12);
+  const side = (s) => Array.from({ length: 9 }, (_, i) => { const u = i / 8, wide = 0.24 + 0.2 * (1 - u) ** 3 + 0.16 * u ** 5, rag = (i % 2 ? 0.2 : -0.06) * (hash(i + T * 3 + seed + s) + 0.3) + 0.07 * Math.sin(t * 13 - i * 1.7 + seed + s * 2); return [x + s * w * (wide + rag) + w * 0.13 * Math.sin(u * 7 - t * 11 + seed) * Math.sin(u * 3.14), y0 - h * u, i % 2]; });
+  const q = [...side(-1), ...side(1).reverse()];
+  P.fill(q, { col: "#7392de", col2: "#22347c", grad: [x - w * 0.3, y0 - h * 0.5, x + w * 0.3, y0 - h * 0.5], hard: 0.8, jag: 16, ink: INK, inkW: 2.4, wob: 3, tex: 0.4, a1: 0.94 });
+  for (let i = 0; i < 6; i++) { const u = -0.2 + 0.08 * i, f = (t * 2.6 + hash(i + seed)) % 1, at = (v) => [x + u * w + 5 * Math.sin(v * 9 - t * 16 + i), y0 - h * v]; P.line([at(f * 0.7), at(f * 0.7 + 0.16), at(f * 0.7 + 0.3)], [0, 6, 0], i % 2 ? "#e8f1ff" : "#1c2c6c", { clip: q }); }
+  for (let i = 0; i < 16; i++) { const f = (t * 1.7 + hash(i + seed)) % 1, s = i % 2 ? 1 : -1, X = x + s * w * (0.34 + 0.55 * f * hash(i + 3)), Y = y1 + h * f * f + 6, r = 2 + 4.5 * hash(i + seed + 5); P.fill([[X, Y - r * 2.4, 1], [X + r, Y], [X, Y + r], [X - r, Y]], { col: "#d8e8ff", ink: INK, inkW: 1.4, a1: 1 - f * 0.7, wob: 0 }); }
+  for (const [Y, k, n] of [[y1 + 4, 0.62, 7], [y0, 1, 9]]) for (let i = 0; i < n; i++) {
+    const u = (i / (n - 1)) * 2 - 1, r = w * k * 0.16 * (0.5 + hash(i + T + seed)), X = x + u * w * k * 0.8, up = Y === y0 ? 1 : -0.6;
+    P.fill([[X - r, Y + 6, 1], [X + u * r, Y - up * r * 0.8], [X + u * r * 2.6, Y - up * r * 1.9, 1], [X + u * r * 1.4, Y - up * r * 0.2], [X + r, Y + 6, 1]], { col: "#dce8ff", col2: "#6f90dc", grad: [X, Y - r, X, Y + 6], ink: INK, inkW: 1.8, wob: 1.5 });
+  }
+  foam(P, { x, y: y0, w: w * 0.8, t, n: 6, seed: seed + 11 });
+}
+
+// a rank plate: a dark slab with its place cut in lamp light
+export function plate(P, x, y, n, k = 1, col = [1.8, 2.3, 2.6]) {
+  P.fill(box(x - 34 * k, y - 30 * k, 68 * k, 60 * k), { col: "#0c1030", ink: "#e8eeff", inkW: 3, wob: 0 });
+  const strokes = n === 1 ? [[[-11, -10], [3, -20], [3, 20]], [[-10, 20], [16, 20]]] : [[[-14, -10], [-8, -19], [7, -19], [14, -10], [10, 0], [-15, 20], [16, 20]]];
+  for (const q of strokes) P.line(q.map(([a, b]) => [x + a * k, y + b * k, 1]), Array(q.length).fill(8 * k), col, { wob: 0 });
 }

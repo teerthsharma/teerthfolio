@@ -1,79 +1,85 @@
-// HOARD's hands: wrist at the origin, fingers up (negative y), thumb toward +x in the palm view; a ring on every finger.
+// HOARD's flippers, wrist at the origin, tips up (negative y), thumb toward +x. A mitten for the figure, a webbed one for the close snap.
 import { ell, GEM, glint, GOLD, INK, limb, sharp, xf } from "./hoard-keys.js";
 
-export const SKIN = { lit: "#d2a48c", base: "#c29280", dark: "#8c6056", deep: "#5a3a38" };
+export const SKIN = { lit: "#d9dce5", base: "#bfc3d0", dark: "#878ca1", deep: "#4c5062" };
 
-// each finger: a spine of [x, y, width]
-const POSES = {
-  // middle finger pressed on the thumb, about to snap
-  ready: {
-    palm: true,
-    index: [[-30, -84, 29], [-40, -126, 26], [-34, -160, 22], [-18, -180, 17]],
-    ring: [[18, -92, 28], [27, -118, 25], [24, -94, 23], [12, -72, 20]],
-    pinky: [[34, -76, 24], [46, -94, 21], [44, -76, 19], [32, -58, 16]],
-    middle: [[-7, -94, 30], [-4, -144, 27], [14, -168, 23], [36, -168, 17]],
-    thumb: [[18, -12, 42], [56, -60, 32], [64, -116, 25], [42, -162, 19]],
-  },
-  // the snap has gone off: the middle finger down in the palm, the thumb flicked out
-  snap: {
-    palm: true,
-    index: [[-30, -84, 29], [-44, -126, 26], [-42, -164, 22], [-28, -188, 17]],
-    ring: [[18, -92, 28], [27, -116, 25], [23, -90, 23], [10, -68, 20]],
-    pinky: [[34, -76, 24], [46, -92, 21], [43, -72, 19], [30, -56, 16]],
-    middle: [[-7, -94, 30], [-9, -138, 27], [6, -108, 23], [20, -56, 18]],
-    thumb: [[18, -12, 42], [56, -54, 32], [74, -102, 24], [90, -146, 17]],
-  },
-  // back of the hand, hanging loose
-  rest: {
-    index: [[-27, -80, 30], [-38, -128, 26], [-40, -168, 22], [-36, -198, 17]],
-    middle: [[-6, -88, 31], [-9, -144, 27], [-6, -188, 23], [2, -216, 17]],
-    ring: [[15, -86, 29], [20, -138, 26], [27, -176, 22], [31, -202, 17]],
-    pinky: [[33, -72, 25], [47, -110, 22], [57, -138, 19], [62, -160, 14]],
-    thumb: [[-22, -16, 40], [-56, -62, 30], [-66, -102, 23], [-60, -128, 17]],
-  },
-  // back of a loose fist the cheek rests on
-  prop: {
-    curled: true,
-    pinky: [[30, -68, 25], [46, -96, 23], [62, -90, 20], [62, -68, 16]],
-    ring: [[16, -82, 29], [26, -118, 27], [48, -122, 23], [56, -100, 18]],
-    middle: [[-6, -86, 31], [-2, -132, 29], [24, -144, 25], [36, -124, 19]],
-    index: [[-28, -76, 31], [-34, -126, 28], [-12, -152, 24], [8, -144, 18]],
-    thumb: [[-22, -16, 40], [-48, -62, 31], [-40, -104, 24], [-18, -126, 18]],
-  },
+const band = (P, pts, w, clip) => {
+  P.line(pts, [w + 6, w + 7, w + 6], INK, { clip });
+  P.line(pts, [w, w + 1, w], GOLD.base, { clip });
+  P.line(pts.map(([x, y]) => [x - 1.5, y - w * 0.24]), [1, w * 0.3, 1], GOLD.hi, { clip });
 };
-const PALM = [[-29, 14], [-33, -18], [-46, -60], [-46, -90], [-26, -102], [2, -106], [30, -98], [46, -74], [48, -38], [34, 14]];
+const gem = (P, x, y, r, glow) => {
+  P.fill(ell(x, y, r, r * 1.15), { col: GEM.base, col2: GEM.dark, grad: [x, y - r, x, y + r], ink: INK, inkW: 1.8, wob: 0 });
+  P.fill(ell(x - r * 0.3, y - r * 0.4, r * 0.32, r * 0.36), { col: [1.3 * glow, 2.2 * glow, 1.7 * glow], wob: 0 });
+};
 
-export function hand(P, { pose = "rest", x, y, s = 1, ang = 0, mirror = false, glow = 1, rim = "#ffcf66" }) {
-  const H = POSES[pose], o = { ink: INK, inkW: 2.6 * Math.sqrt(s), inkV: 0.7, tex: 0.18, wob: 0.4 };
-  const finger = (name, i) => {
-    const sp = H[name], q = limb(sp);
-    P.fill(q, { ...o, col: SKIN.lit, shade: SKIN.dark, shadeW: 13, rim, rimW: 3.5, rimDir: [-0.9, -0.4] });
-    // knuckle creases, then the ring on the first bone
-    const across = (a, b, u, k) => { const dx = b[0] - a[0], dy = b[1] - a[1], l = Math.hypot(dx, dy) || 1, w = (a[2] + (b[2] - a[2]) * u) * k, mx = a[0] + dx * u, my = a[1] + dy * u, nx = (-dy / l) * w, ny = (dx / l) * w; return [[mx - nx, my - ny], [mx + (dx / l) * 3, my + (dy / l) * 3], [mx + nx, my + ny]]; };
-    P.line(across(sp[1], sp[2], 0.05, 0.34), [0, 1.7, 0], INK, { a1: 0.75 });
-    P.line(across(sp[2], sp[3], 0.02, 0.3), [0, 1.4, 0], INK, { a1: 0.65 });
-    const band = across(sp[0], sp[1], 0.62, 0.55), thick = name === "thumb" || i % 2 ? 13 : 10;
-    P.line(band, [thick + 4, thick + 5, thick + 4], INK);
-    P.line(band, [thick, thick + 1, thick], GOLD.base);
-    P.line(band.map(([u, v]) => [u - 1.5, v - 2.5]), [1, 3.2, 1], GOLD.hi);
-    const [gx, gy] = band[1];
-    if (i % 2 === 0) { P.fill(ell(gx, gy, 6.4, 7.4), { col: GEM.base, ink: INK, inkW: 1.6, wob: 0 }); P.fill(ell(gx - 2, gy - 2.6, 2, 2.4), { col: [1.3, 2.4, 1.8], wob: 0 }); }
-    else glint(P, gx - 3, gy - 4, 7, 0.8 * glow);
-    if (!H.palm && !H.curled) { const [p, e] = [sp[2], sp[3]], u = (k) => [p[0] + (e[0] - p[0]) * k, p[1] + (e[1] - p[1]) * k]; P.fill(limb([[...u(0.7), 7], [...u(0.9), 8], [...u(1.08), 4]]), { col: GEM.dark, col2: GEM.base, grad: [...u(0.6), ...u(1.1)], ink: INK, inkW: 1.4, wob: 0 }); }
+// ---- the mitten: three round digit tips and a thumb nub, a ring on each
+const MITT = [[-30, 14], [-46, -28], [-64, -74], [-64, -116], [-46, -140], [-24, -128, 1], [-14, -154], [12, -160], [26, -136, 1], [46, -146], [64, -126], [62, -90], [50, -62], [76, -60], [84, -36], [66, -18], [42, -20, 1], [32, 14]];
+export function mitten(P, { x, y, s = 1, ang = 0, flat = 1, mirror = false, glow = 1, rim = "#ffcf66", spark = 0 }) {
+  const at = xf(x, y, s, ang, mirror ? -1 : 1);
+  P.with(at, () => P.with((u, v) => [u * flat, v], () => {
+    P.fill(MITT, { col: SKIN.lit, col2: SKIN.base, grad: [-50, -130, 40, 0], hard: 0.85, ink: INK, inkW: 4, inkV: 0.7, tex: 0.2, shade: SKIN.dark, shadeW: 26, rim, rimW: 6, rimDir: [-0.9, -0.4] });
+    for (const q of [[[-24, -128], [-24, -100], [-19, -78]], [[26, -136], [22, -104], [15, -82]], [[42, -20], [46, -40], [50, -62]]]) P.line(q, [5, 3.4, 0], INK);
+    for (const q of [[[-58, -104], [-42, -98], [-26, -108]], [[-19, -122], [2, -114], [22, -122]], [[30, -112], [46, -106], [64, -112]], [[52, -44], [66, -40], [82, -46]]]) band(P, q, 8, MITT);
+    gem(P, 2, -115, 9, glow);
+    gem(P, -42, -100, 6, glow);
+    glint(P, 46, -108, 7, 0.8 * glow);
+    P.line([[-30, -52], [-6, -40], [20, -46]], [0, 2.2, 0], SKIN.deep);
+  }));
+  if (spark > 0) {
+    const [px, py] = at(60, -120);
+    glint(P, px, py, 30 * s, spark);
+    for (let i = 0; i < 7; i++) { const a = -2.3 + i * 0.5, r0 = (40 + (i % 2) * 10) * s, r1 = (74 + 14 * (i % 3)) * s; P.line(sharp([[px + r0 * Math.cos(a), py + r0 * Math.sin(a)], [px + r1 * Math.cos(a), py + r1 * Math.sin(a)]]), [7 * s, 0], [2.4, 2, 0.8], { wob: 0 }); }
+  }
+}
+
+// ---- the close snapping flipper, from the side. Each digit: a spine of [x, y, width]
+const CURLED = { ring: [[-30, -60, 34], [-80, -74, 32], [-84, -46, 27], [-52, -40, 22]], pinky: [[-28, -24, 30], [-68, -30, 28], [-70, -4, 23], [-40, 0, 19]] };
+const POSES = {
+  // the middle digit arches over and its pad sits on the thumb's, one clear hole under the pair
+  ready: { index: [[-34, -82, 42], [-72, -104, 35], [-82, -134, 29], [-64, -148, 24]], middle: [[-14, -94, 48], [-42, -172, 39], [-14, -214, 33], [30, -200, 28]], thumb: [[26, -4, 66], [84, -62, 50], [94, -130, 39], [54, -182, 33]] },
+  press: { index: [[-34, -82, 42], [-72, -100, 35], [-84, -128, 29], [-68, -144, 24]], middle: [[-14, -92, 56], [-34, -162, 46], [-6, -194, 39], [34, -180, 34]], thumb: [[26, -4, 74], [82, -60, 58], [88, -118, 47], [54, -166, 39]] },
+  // loosed: the middle digit slapped down onto the palm, the others folded
+  snap: { index: [[-34, -82, 42], [-60, -116, 35], [-50, -140, 29], [-28, -138, 24]], middle: [[-10, -92, 48], [2, -150, 40], [36, -118, 34], [26, -54, 31]], thumb: [[26, -4, 66], [80, -54, 48], [96, -102, 36], [88, -144, 28]] },
+};
+export const between = (a, b, u) => Object.fromEntries(Object.keys(POSES[a]).map((n) => [n, POSES[a][n].map((p, i) => p.map((v, j) => v + (POSES[b][n][i][j] - v) * u))]));
+const PALM = [[-36, 18], [-52, -24], [-56, -72], [-40, -104], [-8, -112], [22, -92], [50, -60], [52, -12], [40, 22]];
+
+// pose: "ready" | "snap" | a lerp from between(); smear 0..1 draws the middle digit caught half way down
+export function hand(P, { pose = "ready", x, y, s = 1, ang = 0, glow = 1, rim = "#ffcf66", smear = 0, spark = false }) {
+  const H = typeof pose === "string" ? POSES[pose] : pose, o = { ink: INK, inkW: 3 * Math.sqrt(s), inkV: 0.7, tex: 0.18, wob: 0.4 };
+  const digit = (sp, w = 11, jewel = 0) => {
+    const q = limb(sp);
+    P.fill(q, { ...o, col: SKIN.lit, col2: SKIN.base, grad: [sp[0][0] - 20, sp[0][1], sp[0][0] + 30, sp[0][1]], hard: 0.85, shade: SKIN.dark, shadeW: 14, rim, rimW: 4, rimDir: [-0.9, -0.4] });
+    const [a, b, c] = sp, dx = b[0] - a[0], dy = b[1] - a[1], l = Math.hypot(dx, dy) || 1, nx = -dy / l, ny = dx / l, u = 0.66, mx = a[0] + dx * u, my = a[1] + dy * u, h = a[2] * 0.8;
+    band(P, [[mx - nx * h, my - ny * h], [mx + (dx / l) * 6, my + (dy / l) * 6], [mx + nx * h, my + ny * h]], w, q);
+    if (jewel) gem(P, mx + (dx / l) * 5, my + (dy / l) * 5, jewel, glow);
+    P.line([[b[0] - b[2] * 0.2, b[1] + 6], [(b[0] + c[0]) / 2, (b[1] + c[1]) / 2 + 5], [c[0] + 4, c[1] + 6]], [0, 1.6, 0], SKIN.deep, { a1: 0.8 });
   };
-  const palm = () => {
-    P.fill(PALM, { ...o, col: SKIN.base, shade: SKIN.dark, shadeW: 24, rim, rimW: 4, rimDir: [-0.9, -0.3] });
-    if (H.palm) for (const q of [[[-36, -62], [-8, -76], [30, -70]], [[-34, -44], [-2, -50], [16, -30]], [[14, -8], [4, -38], [28, -66]]]) P.line(q, [0, 1.8, 0], SKIN.deep, { a1: 0.9 });
-    else for (const [u, v] of [[-28, -84], [-6, -92], [15, -90], [33, -76]]) P.line([[u - 9, v + 4], [u, v - 3], [u + 9, v + 3]], [0, 2, 0], INK, { a1: 0.8 });
-  };
-  P.with(xf(x, y, s, ang, mirror ? -1 : 1), () => {
-    if (H.palm) { palm(); ["index", "pinky", "ring", "middle", "thumb"].forEach(finger); }
-    else if (H.curled) { palm(); ["pinky", "ring", "middle", "index", "thumb"].forEach(finger); }
-    else { ["thumb", "pinky", "ring", "middle", "index"].forEach(finger); palm(); }
-    if (pose === "snap") {
-      glint(P, 44, -116, 22, glow);
-      for (let i = 0; i < 9; i++) { const a = -2.7 + i * 0.52, r0 = 44 + (i % 2) * 8, r1 = 70 + 34 * ((i * 7) % 3) / 2; P.line(sharp([[36 + r0 * Math.cos(a), -108 + r0 * Math.sin(a)], [36 + r1 * Math.cos(a), -108 + r1 * Math.sin(a)]]), [6, 0], [2.6, 2.2, 0.9], { wob: 0 }); }
-      P.line(Array.from({ length: 14 }, (_, i) => { const a = -3.4 + i * 0.33; return [36 + 82 * Math.cos(a), -108 + 82 * Math.sin(a)]; }), [0, 3.4, 0], [2.2, 1.8, 0.7], { wob: 0, a1: 0.8 });
+  P.with(xf(x, y, s, ang), () => {
+    const snapped = pose === "snap";
+    digit(H.index, 12, 7);
+    if (!snapped && smear <= 0) digit(H.middle, 13);
+    P.fill(PALM, { ...o, col: SKIN.lit, col2: SKIN.base, grad: [-30, -90, 50, 10], hard: 0.85, shade: SKIN.dark, shadeW: 22, rim, rimW: 4, rimDir: [-0.9, -0.3] });
+    P.line([[34, -10], [8, -40], [6, -72]], [0, 3, 0], SKIN.deep);
+    digit(CURLED.ring, 10, 7); digit(CURLED.pinky, 9);
+    digit(H.thumb, 15, 10);
+    if (snapped) {
+      digit(H.middle, 13);
+      for (const [a, b] of [[[50, -46], [82, -34]], [[42, -30], [64, -6]], [[24, -26], [26, 2]]]) P.line([a, b], [8, 0], "#ffe6a0", { wob: 0 });
+    }
+    if (smear > 0) {
+      // the two frames between: the digit solid half way down, speed arcs where it left
+      digit([[-14, -94, 54], [-16, -168, 44], [32, -164, 36], [50, -100, 30]], 13);
+      for (const k of [0, 18, 36]) P.line([[-20 + k, -220 + k * 0.6], [40 + k, -214 + k], [70 + k * 0.5, -160 + k]], [0, 8, 0], "#fff4c8", { wob: 0 });
+    } else if (!snapped) {
+      // the pads bite: short ticks off the point where they meet
+      const [x, y] = H.thumb[3];
+      for (const [a, r] of [[-2.1, 1], [-1.45, 1.4], [-0.8, 1]]) P.line([[x - 8 + 34 * Math.cos(a), y - 14 + 34 * Math.sin(a)], [x - 8 + (34 + 22 * r) * Math.cos(a), y - 14 + (34 + 22 * r) * Math.sin(a)]], [6, 0], "#ffe6a0", { wob: 0 });
+    }
+    if (spark) {
+      glint(P, 34, -52, 28, glow);
+      for (let i = 0; i < 7; i++) { const a = -0.9 + i * 0.34, r0 = 76 + (i % 2) * 8, r1 = 116 + 30 * ((i * 7) % 3) / 2; P.line(sharp([[34 + r0 * Math.cos(a), -60 + r0 * Math.sin(a)], [34 + r1 * Math.cos(a), -60 + r1 * Math.sin(a)]]), [7, 0], [2.6, 2.2, 0.9], { wob: 0 }); }
     }
   });
 }

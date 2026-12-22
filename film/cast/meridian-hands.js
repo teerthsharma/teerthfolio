@@ -49,7 +49,7 @@ export function watch(P, o = {}) {
     Q.fill(ring(0, 0, 62), { col: SILVER.lit, col2: SILVER.dark, grad: [-34, -44, 34, 46], hard: 0.55, jag: 14, ink: INK, inkW: 4, rim, rimW: 5, rimDir: [0.8, -0.6] });
     Q.fill(ring(0, 0, 53), { col: SILVER.deep, ink: INK, inkW: 2 });
     Q.fill(ring(0, 0, 49), { col: "#eef4ea", col2: "#b9ccc2", grad: [-20, -30, 30, 44], hard: 0.75, shade: "#8ea89e", shadeW: 9, light: [-0.6, -0.8] });
-    for (let i = 0; i < 60; i++) { const a = (i / 60) * 6.2832, big = i % 5 === 0, c = Math.sin(a), n = -Math.cos(a); Q.line([[c * (big ? 36 : 43), n * (big ? 36 : 43)], [c * 46, n * 46]], big ? [3.4, 2.2] : [1.1, 1.1], INK); }
+    for (let i = 6; i < 55; i++) { const a = (i / 60) * 6.2832, big = i % 5 === 0, c = Math.sin(a), n = -Math.cos(a); Q.line([[c * (big ? 36 : 43), n * (big ? 36 : 43)], [c * 46, n * 46]], big ? [3.4, 2.2] : [1.1, 1.1], INK); }
     // XII
     for (const q of [[[-11, -34], [-3, -23]], [[-3, -34], [-11, -23]], [[3, -34], [3, -23]], [[9, -34], [9, -23]]]) Q.line(q, [2.6, 2.6], INK);
     Q.line(ring(0, 17, 13).concat([ring(0, 17, 13)[0]]), [1.2, 1.2], SILVER.dark);
@@ -79,6 +79,7 @@ export function watch(P, o = {}) {
 
 // a chain of links along a curve, one seen flat and the next on edge
 export function chain(P, pts, size = 9, k = 1) {
+  if (pts.length < 2) return;
   const d = [0];
   for (let i = 1; i < pts.length; i++) d.push(d[i - 1] + Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]));
   const total = d[d.length - 1], n = Math.max(2, Math.round(total / (size * 0.95)));
@@ -93,13 +94,22 @@ export function chain(P, pts, size = 9, k = 1) {
 }
 
 // ---- gloved hands, drawn with the wrist at (0, 0) and the fingers up, thumb on the left
-const F = {
-  flick: { index: [[-18, -60], [-27, -104], [-33, -130], [-42, -156]], middle: [[-1, -66], [-8, -106], [-32, -112], [-51, -88]], ring: [[14, -62], [30, -98], [34, -122], [24, -138]], pinky: [[26, -50], [48, -76], [58, -96], [56, -116]], thumb: [[-14, -18], [-44, -40], [-57, -62], [-55, -86]] },
-  flicked: { index: [[-18, -60], [-12, -102], [-2, -128], [8, -150]], middle: [[-1, -66], [-15, -108], [-27, -142], [-40, -174]], ring: [[14, -62], [32, -96], [38, -120], [34, -140]], pinky: [[26, -50], [50, -72], [62, -90], [66, -110]], thumb: [[-14, -18], [-44, -36], [-62, -52], [-74, -68]] },
-  open: { index: [[-18, -62], [-30, -108], [-36, -136], [-40, -162]], middle: [[-1, -68], [-2, -116], [-1, -146], [1, -174]], ring: [[14, -64], [24, -108], [30, -136], [35, -160]], pinky: [[26, -50], [46, -84], [56, -108], [64, -130]], thumb: [[-14, -18], [-46, -44], [-60, -70], [-68, -94]] },
-  pinch: { index: [[-18, -62], [-32, -102], [-50, -114], [-68, -104]], middle: [[-1, -68], [-4, -112], [-12, -140], [-24, -158]], ring: [[14, -64], [26, -102], [28, -128], [22, -150]], pinky: [[26, -50], [48, -76], [56, -98], [56, -118]], thumb: [[-14, -18], [-46, -40], [-64, -64], [-70, -94]] },
+// one rig for every bare pose: five digits rooted on the knuckle arc, three bones each, the thumb alone on its side
+const BONES = {
+  thumb: { root: [-24, -20], len: [34, 28, 22], w: [38, 28, 22, 17] },
+  index: { root: [-20, -62], len: [40, 30, 24], w: [27, 22, 18, 15] },
+  middle: { root: [0, -70], len: [44, 33, 26], w: [28, 23, 19, 15] },
+  ring: { root: [19, -65], len: [40, 30, 24], w: [26, 21, 17, 14] },
+  pinky: { root: [33, -50], len: [32, 24, 20], w: [22, 17, 14, 12] },
 };
-const W = { index: [27, 22, 18, 15], middle: [28, 23, 19, 15], ring: [26, 21, 17, 14], pinky: [22, 17, 14, 12], thumb: [38, 27, 21, 16] };
+// a pose is only the bend: each bone's angle in degrees from straight up, negative toward the thumb
+const POSE = {
+  open: { thumb: [-62, -42, -28], index: [-16, -12, -8], middle: [-1, 0, 2], ring: [13, 14, 16], pinky: [28, 31, 34] },
+  flick: { thumb: [-46, -24, -4], index: [-20, -14, -8], middle: [-20, -62, -128], ring: [20, 30, 46], pinky: [36, 48, 68] },
+  flicked: { thumb: [-72, -58, -44], index: [-24, -20, -16], middle: [-6, -3, 0], ring: [18, 26, 38], pinky: [36, 50, 66] },
+  pinch: { thumb: [-52, -28, -2], index: [-22, -55, -108], middle: [1, 8, 18], ring: [17, 27, 40], pinky: [33, 46, 62] },
+};
+const digit = (name, angles) => angles.reduce((p, a, i) => { const [x, y] = p[i], L = BONES[name].len[i], r = (a * Math.PI) / 180; return [...p, [x + L * Math.sin(r), y - L * Math.cos(r)]]; }, [BONES[name].root]);
 
 const glove = (red, rim) => ({ ...(red ? RED : WHITE), r: rim });
 function finger(P, spine, w, g) {
@@ -116,29 +126,33 @@ function cuff(P, g) {
 }
 const PALM = [[-26, 4], [-38, -26], [-34, -52], [-22, -70], [4, -74], [26, -64], [38, -42], [30, -14], [28, 4]];
 
-// pose: "flick" (finger set against the thumb, flick 0..1 releases it), "open", "pinch", "hold" (the watch in the palm)
+// where a bare pose's fingertip is, in hand space
+export const tip = (pose, flick, name) => digit(name, pose === "flick" ? POSE.flick[name].map((a, i) => mix(a, POSE.flicked[name][i], flick)) : POSE[pose][name]).at(-1);
+
+// pose: "flick" (the middle finger set against the thumb, flick 0..1 releases it), "open", "pinch", "hold" (the watch in the palm)
 export function hand(P, o = {}) {
-  const { x = 640, y = 360, s = 1, rot = 0, mirror = 1, red = false, pose = "flick", flick = 0, rim = "#cfffe8" } = o;
+  const { x = 640, y = 360, s = 1, rot = 0, mirror = 1, red = false, pose = "flick", flick = 0, rim = "#cfffe8", back = false, load = 0 } = o;
   const g = glove(red, red ? RED.rim : rim), Q = inked(P, s);
   Q.with(place(x, y, s, rot, mirror), () => {
     cuff(Q, g);
     if (pose === "hold") {
       // fingers behind the case, their tips curling round its far side; the thumb lies over the front
       const wr = o.watchR ?? 56;
-      for (const [sp, w] of [[[[-18, -56], [-56, -80], [-72, -112], [-62, -138]], W.index], [[[-22, -40], [-68, -54], [-86, -84], [-80, -112]], W.middle], [[[-24, -24], [-66, -28], [-88, -52], [-86, -80]], W.ring], [[[-22, -8], [-58, -6], [-78, -22], [-82, -46]], W.pinky]]) finger(Q, sp, w, g);
+      for (const [sp, w] of [[[[-18, -56], [-56, -80], [-72, -112], [-62, -138]], BONES.index.w], [[[-22, -40], [-68, -54], [-86, -84], [-80, -112]], BONES.middle.w], [[[-24, -24], [-66, -28], [-88, -52], [-86, -80]], BONES.ring.w], [[[-22, -8], [-58, -6], [-78, -22], [-82, -46]], BONES.pinky.w]]) finger(Q, sp, w, g);
       Q.fill(PALM, { col: g.base, ink: INK, inkW: 3.2, shade: g.shade, shadeW: 22, light: [-0.7, -0.7] });
       watch(Q, { ...o, x: 0, y: -92, r: wr * 0.95, rim });
-      finger(Q, [[18, -10], [52, -34], [57, -68], [44, -92]], W.thumb, g);
+      finger(Q, [[18, -10], [52, -34], [57, -68], [44, -92]], BONES.thumb.w, g);
       Q.line([[24, -4], [34, -28], [48, -42]], [0, 2.4, 0], g.deep);
       return;
     }
-    const a = F[pose], at = (k) => (pose === "flick" ? a[k].map((p, i) => [mix(p[0], F.flicked[k][i][0], flick), mix(p[1], F.flicked[k][i][1], flick)]) : a[k]);
-    finger(Q, at("pinky"), W.pinky, g);
-    finger(Q, at("ring"), W.ring, g);
+    // load: the middle finger strains against the thumb before it lets go
+    const at = (k) => digit(k, pose === "flick" ? POSE.flick[k].map((a, i) => mix(a, POSE.flicked[k][i], flick) - (k === "middle" ? load * i * 7 : 0)) : POSE[pose][k]);
+    // seen from behind, the thumb is on the far side of the hand
+    if (back) finger(Q, at("thumb"), BONES.thumb.w, g);
+    for (const k of ["pinky", "ring", "middle", "index"]) finger(Q, at(k), BONES[k].w, g);
     Q.fill(PALM, { col: g.base, ink: INK, inkW: 3.2, shade: g.shade, shadeW: 24, light: [-0.7, -0.7], rim: g.r, rimW: 4, rimDir: [0.9, -0.2] });
-    finger(Q, at("index"), W.index, g);
-    finger(Q, at("middle"), W.middle, g);
-    finger(Q, at("thumb"), W.thumb, g);
+    if (back) for (const k of ["index", "middle", "ring", "pinky"]) { const [x, y] = BONES[k].root; Q.line([[x - 9, y + 2], [x, y - 5], [x + 9, y + 2]], [0, 3.4, 0], g.deep); }
+    else finger(Q, at("thumb"), BONES.thumb.w, g);
     // the three seams on the back of a dress glove
     for (const u of [-14, 0, 14]) Q.line([[u * 0.7, -16], [u, -38], [u * 1.15, -56]], [0, 2.2, 0], g.deep);
   });

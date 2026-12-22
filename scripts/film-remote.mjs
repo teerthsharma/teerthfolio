@@ -16,12 +16,15 @@ for (const d of ["film", "film/cast", "film/scenes", "lib/film"]) {
 const whole = opt("film"), out = whole ?? opt("out", ".");
 const body = JSON.stringify({ dock, files, still: opt("still"), w: opt("w"), h: opt("h"), cols: opt("cols"), crf: opt("crf") });
 const t0 = performance.now();
-const r = await new Promise((done, fail) => {
+const post = () => new Promise((done, fail) => {
   const q = request(new URL(whole ? "/film" : "/stills", process.env.FILM_SERVER ?? "http://127.0.0.1:3130"), { method: "POST" }, (res) => {
     const c = []; res.on("data", (d) => c.push(d)).on("end", () => done(JSON.parse(Buffer.concat(c)))).on("error", fail);
   });
   q.on("error", fail); q.end(body);
 });
+// a tunnel that drops comes back within seconds
+let r;
+for (let n = 0; !r; n++) r = await post().catch(async (e) => { if (n > 7) throw e; await new Promise((ok) => setTimeout(ok, 5000)); });
 mkdirSync(out, { recursive: true });
 const save = (f, b) => { mkdirSync(dirname(f), { recursive: true }); writeFileSync(f, Buffer.from(b, "base64")); };
 for (const [name, b] of Object.entries(r.stills ?? {})) save(join(out, name), b);

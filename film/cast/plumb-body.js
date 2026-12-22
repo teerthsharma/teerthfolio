@@ -35,72 +35,64 @@ export function gold(P, q, o = {}) {
 const rect = (x0, y0, x1, y1) => [[x0, y0, 1], [x1, y0, 1], [x1, y1, 1], [x0, y1, 1]];
 const cloth = (rim, o = {}) => ({ col: MAG.base, col2: MAG.dark, hard: 0.75, jag: 16, ink: INK, inkW: 4, shade: MAG.deep, shadeW: 34, light: [-0.5, -0.86], rim, rimW: 7, tex: 0.3, ...o });
 
-// ---- hands, in their own space: wrist at (0, 0), fingers toward -y, thumb on -x. The palm is gloved, the fingers bare
+// ---- flippers, in their own space: wrist at (0, 0), the tip toward -y, the thumb lobe on -x. Claws, not fingers
+const PALM = [[-30, 8, 1], [-48, -30], [-46, -80], [-24, -110], [10, -116], [40, -100], [52, -62], [44, -20], [30, 8, 1]];
 const HANDS = {
-  // one finger, held still
+  // one tip held up, the rest folded
   one: {
-    glove: [[-30, 6, 1], [-40, -34], [-36, -76], [-4, -90], [34, -80], [42, -50], [38, -22], [30, 6, 1]],
-    over: [
-      [[-30, -70], [-32, -128], [-28, -188], [-18, -204], [-6, -192], [-3, -130], [0, -74]],
-      [[-4, -76], [0, -108], [13, -114], [22, -102], [22, -76]], [[19, -74], [24, -100], [36, -100], [41, -86], [38, -64]], [[34, -62], [44, -82], [54, -70], [48, -44], [36, -40]],
-      [[-34, -26], [-50, -62], [-42, -88], [-20, -84], [2, -66], [16, -58], [8, -44], [-12, -52]],
-    ],
-    marks: [[[-27, -128], [-10, -130]], [[-28, -164], [-12, -166]], [[-24, -186], [-19, -198], [-11, -187]]],
+    body: [[-30, 8, 1], [-50, -38], [-44, -92], [-40, -150], [-28, -196], [-10, -206], [2, -186], [4, -140], [6, -104], [28, -108], [50, -84], [54, -50], [30, 8, 1]],
+    lines: [[[2, -102], [-8, -80], [-10, -62]], [[10, -84], [30, -90], [46, -76]], [[8, -62], [30, -68], [50, -54]]],
+    claws: [[-22, -198, -0.25], [40, -94, 0.7], [52, -68, 1.3]],
   },
-  // thumb and forefinger closed on the cord at (26, -128), the rest curled below
+  // the tip curls over from above, the thumb lobe comes up to meet it on the cord at (26, -128)
   pinch: {
-    glove: [[-30, 6, 1], [-40, -44], [-32, -80], [6, -90], [34, -68], [38, -28], [30, 6, 1]],
-    over: [
-      [[12, -66], [44, -76], [56, -56], [26, -44]], [[10, -48], [42, -52], [50, -32], [24, -24]], [[8, -30], [34, -32], [38, -14], [16, -8]],
-      [[-20, -76], [-24, -118], [-8, -144], [18, -146], [34, -128, 1], [16, -122], [2, -114], [6, -82]],
-      [[-32, -30], [-50, -76], [-32, -112], [-2, -124], [28, -126, 1], [10, -104], [-14, -92], [-12, -58]],
-    ],
-    marks: [[[-16, -112], [-4, -106]], [[-30, -92], [-18, -84]]],
+    body: [[-30, 8, 1], [-46, -44], [-44, -96], [-20, -142], [14, -156], [40, -140], [34, -124, 1], [14, -126], [2, -108], [22, -92], [46, -72], [48, -34], [30, 8, 1]],
+    lines: [[[8, -82], [26, -70], [42, -68]], [[2, -58], [22, -46], [40, -46]]],
+    claws: [[38, -134, 1.9], [46, -66, 1.4]],
+    thumb: [[-34, -36], [-40, -76], [-20, -104], [8, -122], [30, -128, 1], [26, -108], [8, -92], [-6, -66], [-10, -40]],
   },
-  fist: {
-    glove: [[-32, 6, 1], [-44, -36], [-40, -80], [36, -86], [46, -40], [32, 6, 1]],
-    over: [
-      [[-40, -76], [-40, -108], [-24, -118], [-17, -84]], [[-18, -82], [-17, -114], [0, -122], [5, -86]], [[4, -84], [7, -116], [24, -118], [27, -82]], [[26, -80], [30, -108], [46, -100], [46, -74]],
-      [[-40, -38], [-50, -70], [-30, -84], [16, -68], [10, -52], [-22, -50]],
-    ],
-    marks: [[[-34, -100], [-22, -101]], [[-12, -104], [1, -105]], [[10, -104], [22, -103]], [[31, -96], [41, -93]]],
-  },
+  fist: { body: PALM, lines: [[[-22, -104], [-18, -84], [-20, -70]], [[4, -112], [8, -90], [6, -74]], [[28, -102], [30, -82], [27, -68]], [[-44, -42], [-14, -58], [14, -48]]], claws: [[-33, -101, -0.6], [-8, -114, -0.1], [18, -114, 0.25], [41, -96, 0.8]] },
   open: {
-    glove: [[-30, 6, 1], [-40, -38], [-34, -78], [36, -82], [42, -40], [30, 6, 1]],
-    over: [
-      [[-34, -70], [-54, -132], [-62, -166], [-50, -174], [-40, -160], [-22, -110], [-12, -76]],
-      [[-14, -76], [-20, -150], [-17, -190], [-6, -198], [3, -186], [3, -140], [6, -80]],
-      [[5, -80], [12, -142], [19, -184], [31, -188], [37, -174], [30, -130], [24, -80]],
-      [[22, -78], [38, -122], [52, -152], [62, -150], [62, -136], [50, -104], [40, -64]],
-      [[-32, -16], [-66, -52], [-84, -84], [-72, -92], [-56, -82], [-36, -60], [-18, -46]],
-    ],
-    marks: [[[-44, -130], [-32, -136]], [[-16, -140], [-2, -141]], [[14, -134], [27, -130]], [[38, -112], [48, -108]]],
+    body: [[-28, 8, 1], [-52, -34], [-80, -96], [-74, -122], [-52, -104, 1], [-46, -168], [-22, -176], [-14, -128, 1], [6, -188], [28, -180], [24, -126, 1], [56, -160], [70, -138], [48, -92, 1], [62, -50], [28, 8, 1]],
+    lines: [[[-50, -100], [-28, -62]], [[-14, -124], [-8, -66]], [[22, -122], [12, -66]], [[46, -90], [28, -52]]],
+    claws: [[-76, -118, -0.8], [-34, -176, -0.1], [20, -186, 0.2], [66, -148, 0.8]],
   },
 };
 export function hand(P, kind, x, y, ang, s = 1, o = {}) {
-  const c = Math.cos(ang), n = Math.sin(ang), m = o.mirror ? -1 : 1, H = HANDS[kind], k = Math.max(1, Math.min(1.8, s * 0.75));
+  const c = Math.cos(ang), n = Math.sin(ang), m = o.mirror ? -1 : 1, H = HANDS[kind], k = Math.max(1, Math.min(1.8, s * 0.75)) * (o.heavy ? 1.6 : 1);
   P.with((px, py) => [x + s * (c * m * px - n * py), y + s * (n * m * px + c * py)], () => {
-    const ink = { ink: INK, inkW: 3 * k, inkV: 0.6, rim: o.rim ?? RIM, rimW: 3.5 * s, tex: 0.2, light: [-0.4, -0.9] };
-    const skin = { ...ink, col: o.col ?? SKIN.light, col2: SKIN.base, grad: [-20, -150, 20, -40], hard: 0.85, shade: SKIN.dark, shadeW: 13 * s };
-    P.fill(H.glove, { ...ink, col: NIGHT.base, shade: NIGHT.deep, shadeW: 18 * s });
-    H.over.forEach((q) => P.fill(q, skin));
-    // the glove's knuckle bar and its cuff
-    gold(P, [[-30, -74, 1], [30, -77, 1], [32, -62, 1], [-30, -58, 1]], { shadeW: 5 * s, inkW: 2 * k });
-    P.line([[-24, -44], [-8, -34], [14, -36]], [0, 3, 0], INK);
-    gold(P, [[-33, -6, 1], [33, -6, 1], [32, 8, 1], [-32, 8, 1]], { shadeW: 4 * s, inkW: 2 * k });
-    H.marks.forEach((q) => P.line(q, [0, 2.6, 0], INK, { a1: 0.8 }));
+    const skin = { col: o.col ?? SKIN.light, col2: o.col2 ?? SKIN.base, grad: [-20, -170, 26, -20], hard: 0.85, ink: INK, inkW: 4 * k, inkV: 0.6, rim: o.rim ?? RIM, rimW: 4 * s, shade: SKIN.dark, shadeW: 18 * s, light: [-0.4, -0.9], tex: 0.2 };
+    if (!o.thumb) {
+      P.fill(H.body, skin);
+      // held close to the lens: a second, flat value down the side turned from the light
+      if (o.heavy) P.fill([[-4, -220, 1], [4, -150], [2, -104], [-4, -66], [6, -30], [-2, 20, 1], [90, 20, 1], [90, -220, 1]], { clip: H.body, col: "#665d74" });
+      H.lines.forEach((q) => P.line(q, [0, 3.6 * k, 0], INK, { clip: H.body }));
+      for (const [cx, cy, a] of H.claws) { const u = Math.sin(a), v = -Math.cos(a); P.fill([[cx - v * 6, cy + u * 6, 1], [cx + u * 17, cy + v * 17, 1], [cx + v * 6, cy - u * 6, 1]], { col: INK, ink: INK, inkW: 2 }); }
+      // the wrist band, kept inside the flipper's outline
+      P.fill([[-90, -26, 1], [90, -30, 1], [90, -8, 1], [-90, -4, 1]], { clip: H.body, col: GOLD.lit, col2: GOLD.base, grad: [-20, -28, 20, -4], hard: 0.9, ink: INK, inkW: 2.4 * k });
+    }
+    if (H.thumb) { P.fill(H.thumb, { ...skin, shadeW: 10 * s }); P.line([[-28, -70], [-14, -92], [6, -108]], [0, 3, 0], INK, { clip: H.thumb }); }
   });
 }
 
 // ---- arms: [shoulder, elbow, wrist], the hand, its angle and size
-export const ARMS = {
+const LONG = {
   rest: { L: [[446, 452], [392, 610], [398, 760], "fist", 3.25, 1], R: [[834, 452], [890, 610], [884, 760], "fist", -3.25, 1] },
   drop: { L: [[446, 452], [296, 596], [482, 716], "fist", 1.9, 1.05], R: [[834, 452], [1046, 556], [1036, 338], "pinch", -0.25, 1.25] },
   point: { L: [[446, 452], [330, 610], [240, 740], "open", -2.35, 1.1], R: [[834, 452], [1000, 450], [1150, 372], "one", 1.12, 1.35] },
-  finger: { L: [[446, 452], [318, 566], [246, 712], "fist", -2.6, 1.1], R: [[834, 452], [1030, 680], [906, 656], "one", -0.06, 1.95] },
+  finger: { L: [[446, 452], [318, 566], [246, 712], "fist", -2.6, 1.1], R: [[834, 452], [1110, 440], [1005, 340], "one", -0.06, 1.45] },
+  // winding the cord back, low
+  wind: { L: [[446, 452], [262, 560], [126, 520], "one", -1.7, 1.25], R: [[834, 452], [1010, 650], [1150, 760], "fist", 2.3, 1.2] },
+  // the finger flicked through
+  flick: { L: [[446, 452], [318, 566], [246, 712], "fist", -2.6, 1.1], R: [[834, 452], [1090, 500], [1020, 360], "one", 0.62, 1.45] },
+  // the coat slung over one shoulder
+  after: { L: [[446, 452], [392, 610], [420, 770], "fist", 3.25, 1.1], R: [[834, 452], [1010, 570], [860, 430], "fist", -0.9, 1.15] },
   // the arms are the volley itself (see volley in plumb.js)
   barrage: { L: [[446, 452], [330, 560], [420, 620], "fist", 1.2, 1], R: [[834, 452], [950, 560], [860, 620], "fist", -1.2, 1] },
 };
+// stubby: elbows and wrists pulled in toward the shoulder
+const short = ([s, e, w, ...rest]) => [s, ...[e, w].map((p) => [s[0] + (p[0] - s[0]) * 0.86, s[1] + (p[1] - s[1]) * 0.86]), ...rest];
+export const ARMS = Object.fromEntries(Object.entries(LONG).map(([k, v]) => [k, { L: short(v.L), R: short(v.R) }]));
 const along = (a, b, u) => [mix(a[0], b[0], u), mix(a[1], b[1], u)];
 export function arm(P, side, a, o) {
   const [s, e, w, kind, ang, size] = a, rim = o.rim ?? RIM, back = along(e, s, 0.1);
@@ -118,7 +110,7 @@ export function arm(P, side, a, o) {
   P.fill(cuff, { col: LIME.base, col2: LIME.dark, grad: [...along(e, w, 0.4), ...along(e, w, 0.85)], hard: 0.6, jag: 8, ink: INK, inkW: 3.6, shade: LIME.deep, shadeW: 14, light: [-0.3, -0.95], rim, rimW: 4, tex: 0.25 });
   gold(P, tube([[...along(e, w, 0.66), 42], [...along(e, w, 0.72), 40]]), { shadeW: 5 });
   P.fill(tube([[...along(e, w, 0.82), 27], [...along(e, w, 1), 25]]), { col: NIGHT.base, ink: INK, inkW: 3, rim, rimW: 3 });
-  hand(P, kind, w[0], w[1], ang, size, { mirror: side === "L", rim });
+  hand(P, kind, w[0], w[1], ang, size * 1.12, { mirror: side === "L", rim, heavy: o.heavy && side === "R" });
 }
 // the flat epaulette: the crest's level top again, on each shoulder
 export function shoulders(P) {
@@ -150,8 +142,8 @@ export function coatBack(P, o = {}) {
 // the two front skirts, open down the middle, their edges folded back to show the lining
 export function skirts(P, o = {}) {
   const { t = 0, wind = 1, rim = RIM, fly = 1 } = o, p = flap(t, wind), X = (x) => 640 + (x - 640) * fly;
-  const right = [[668, 758, 1], [764, 742, 1], p(X(850), 850, 1, 0.5), p(X(960), 920, 2, 1), p(X(1130), 940, 3, 1.6, 1), p(X(1010), 1010, 4, 1), p(X(1070), 1120, 5, 1.3, 1), p(X(890), 1070, 6, 0.8), p(X(780), 1010, 7, 0.5, 1), [712, 900]];
-  const left = [[612, 758, 1], [516, 742, 1], p(X(470), 850, 8, 0.4), p(X(420), 980, 9, 0.8), p(X(330), 1090, 10, 1.2, 1), p(X(450), 1066, 11, 0.6), p(X(500), 1150, 12, 0.8, 1), p(X(552), 1030, 13, 0.4), [590, 900]];
+  const right = [[668, 758, 1], [794, 742, 1], p(X(850), 850, 1, 0.5), p(X(960), 920, 2, 1), p(X(1130), 940, 3, 1.6, 1), p(X(1010), 1010, 4, 1), p(X(1070), 1120, 5, 1.3, 1), p(X(890), 1070, 6, 0.8), p(X(780), 1010, 7, 0.5, 1), [712, 900]];
+  const left = [[612, 758, 1], [486, 742, 1], p(X(470), 850, 8, 0.4), p(X(420), 980, 9, 0.8), p(X(330), 1090, 10, 1.2, 1), p(X(450), 1066, 11, 0.6), p(X(500), 1150, 12, 0.8, 1), p(X(552), 1030, 13, 0.4), [590, 900]];
   for (const [q, lead] of [[right, [right[0], [712, 900], right[8]]], [left, [left[0], [590, 900], left[7], left[6]]]]) {
     P.fill(q, cloth(rim, { grad: [640, 780, 640, 1060], inkW: 4.6, shadeW: 26 }));
     const edge = lead.map((v) => [v[0], v[1]]);
@@ -162,9 +154,11 @@ export function skirts(P, o = {}) {
   hatch(P, right, 800, 860, 56, 60, 9, 20, 12, MAG.deep, 4);
   hatch(P, left, 440, 920, 30, 44, 7, 8, 18, MAG.deep, 4);
 }
-export const TORSO = [[566, 372], [520, 390, 1], [414, 398, 1], [398, 440], [420, 494], [470, 540], [498, 640], [522, 726], [516, 768, 1], [640, 790], [764, 768, 1], [758, 726], [782, 640], [810, 540], [860, 494], [882, 440], [866, 398, 1], [760, 390, 1], [714, 372]];
+export const TORSO = [[566, 372], [520, 390, 1], [414, 398, 1], [398, 440], [420, 494], [462, 552], [456, 644], [474, 726], [500, 768, 1], [640, 794], [780, 768, 1], [806, 726], [824, 644], [818, 552], [860, 494], [882, 440], [866, 398, 1], [760, 390, 1], [714, 372]];
 export function torso(P, o = {}) {
   const { rim = RIM, t = 0 } = o;
+  // gust 0..1: the lapels lift and settle on their own, for a shot where nothing else may move
+  const gust = o.gust ?? 0, lift = ([x, y, c]) => [x + gust * 11 * Math.sin(t * 9 + y * 0.03) * (y > 420 && y < 680 ? 1 : 0), y + gust * 5 * Math.cos(t * 7 + x * 0.04) * (y > 420 && y < 680 ? 1 : 0), c];
   const neck = [[548, 322], [536, 392], [522, 430], [640, 462], [758, 430], [744, 392], [732, 322]];
   P.fill(neck, { col: SKIN.base, ink: INK, inkW: 3, shade: SKIN.dark, shadeW: 30, light: [0, 1], tex: 0.3 });
   P.fill([[540, 340], [590, 392], [640, 412], [690, 392], [740, 340], [748, 380], [640, 440], [532, 380]], { clip: neck, col: "#372c52", a1: 0.9 });
@@ -185,7 +179,7 @@ export function torso(P, o = {}) {
   for (const m of SIDES) { P.fill(m([[588, 448], [636, 470], [630, 520], [592, 506]]), { ...S, col: NIGHT.lit, a1: 0.85 }); P.line(m([[590, 530], [618, 548], [640, 540]]), [0, 4, 3], NIGHT.deep, S); P.line(m([[598, 586], [622, 598], [640, 592]]), [0, 3, 2], NIGHT.deep, S); }
   // lapels: the lining again, cut square and flat
   for (const m of SIDES) {
-    const lap = m([[578, 384, 1], [526, 404], [492, 470, 1], [540, 476, 1], [522, 500, 1], [576, 590], [634, 712, 1], [606, 610], [590, 500]]);
+    const lap = m([[578, 384, 1], [526, 404], [492, 470, 1], [540, 476, 1], [522, 500, 1], [576, 590], [634, 712, 1], [606, 610], [590, 500]]).map(lift);
     P.fill(lap, { col: LIME.base, col2: LIME.dark, grad: [540, 400, 620, 700], hard: 0.7, jag: 10, ink: INK, inkW: 3.6, shade: LIME.deep, shadeW: 12, light: [-0.4, -0.9], tex: 0.3 });
     P.line(m([[566, 396], [536, 420], [512, 466]]), [0, 4, 0], LIME.lit, { clip: lap });
     P.line(m([[560, 500], [592, 570], [628, 690]]), [0, 3.4, 0], LIME.deep, { clip: lap });
@@ -202,19 +196,19 @@ export function collar(P, o = {}) {
   const { rim = RIM } = o;
   P.fill([[506, 352], [640, 318], [774, 352], [760, 420], [640, 444], [520, 420]], { col: LIME.dark, col2: LIME.deep, grad: [640, 340, 640, 430], ink: INK, inkW: 3 });
   for (const m of SIDES) {
-    const q = m([[584, 406], [530, 372], [424, 298, 1], [486, 290, 1], [470, 306], [448, 388, 1], [488, 428], [566, 440, 1]]);
+    const q = m([[640, 418], [530, 362], [392, 268, 1], [470, 262, 1], [442, 306], [404, 392, 1], [470, 446], [640, 470, 1]]);
     P.fill(q, cloth(rim, { grad: [450, 300, 540, 440], shadeW: 12, inkW: 4.4 }));
-    const lining = m([[580, 402], [534, 372], [446, 308, 1], [468, 302], [458, 380, 1], [500, 414], [562, 428]]);
+    const lining = m([[600, 414], [530, 368], [416, 280, 1], [456, 278], [424, 384, 1], [484, 430], [600, 444]]);
     P.fill(lining, { col: LIME.base, col2: LIME.dark, grad: [460, 310, 540, 424], hard: 0.7, ink: INK, inkW: 3, tex: 0.3 });
     P.line(m([[462, 318], [510, 372], [560, 414]]), [0, 5, 0], LIME.deep, { clip: lining });
-    P.line(m([[438, 300], [478, 295]]), [5, 5], GOLD.base);
+    P.line(m([[408, 271], [460, 268]]), [5, 5], GOLD.base);
   }
 }
 // the belt, its square buckle and the weights that hang from it
 export function belt(P, o = {}) {
-  const { t = 0 } = o, q = [[506, 722, 1], [640, 748], [774, 722, 1], [778, 776, 1], [640, 804], [502, 776, 1]];
+  const { t = 0 } = o, q = [[474, 722, 1], [640, 752], [806, 722, 1], [806, 776, 1], [640, 808], [474, 776, 1]];
   P.fill(q, { col: NIGHT.base, col2: NIGHT.dark, grad: [640, 730, 640, 800], ink: INK, inkW: 4, tex: 0.3 });
-  P.line([[506, 736], [640, 762], [774, 736]], [5, 5, 5], LIME.base, { clip: q });
+  P.line([[474, 736], [640, 766], [806, 736]], [5, 5, 5], LIME.base, { clip: q });
   for (let i = 0; i < 8; i++) if (i !== 3 && i !== 4) gold(P, rect(524 + i * 30, 758 + (i < 4 ? i : 7 - i) * 6, 538 + i * 30, 772 + (i < 4 ? i : 7 - i) * 6), { shadeW: 4, inkW: 2 });
   gold(P, rect(602, 742, 678, 806), { shadeW: 14 });
   P.fill(rect(618, 758, 662, 790), { col: "#8a3cff", col2: "#2b0a72", grad: [624, 762, 656, 788], hard: 0.95, ink: INK, inkW: 3 });
@@ -232,25 +226,40 @@ export const LEGS = {
   point: { L: [[584, 780, 72], [468, 1000, 50], [356, 1262, 30]], R: [[696, 780, 72], [812, 1000, 52], [852, 1262, 30]] },
   finger: { L: [[584, 780, 72], [516, 1018, 50], [412, 1262, 30]], R: [[696, 780, 72], [832, 966, 54], [872, 1262, 30]] },
   barrage: { L: [[584, 780, 72], [430, 990, 54], [300, 1262, 30]], R: [[696, 780, 72], [868, 940, 56], [900, 1262, 30]] },
+  wind: { L: [[584, 780, 80], [356, 976, 58], [236, 1262, 34]], R: [[696, 780, 80], [928, 1010, 58], [1016, 1262, 34]] },
+  flick: { L: [[584, 780, 72], [516, 1018, 50], [412, 1262, 30]], R: [[696, 780, 72], [832, 966, 54], [872, 1262, 30]] },
+  after: { L: [[584, 780, 72], [552, 1030, 48], [504, 1262, 30]], R: [[696, 780, 72], [760, 1016, 52], [800, 1262, 30]] },
 };
+// the barrel: the head's own width at the shoulders. Arms, hands and collar go through this
+export const DROP = 181;
+const along1 = (table, y) => { let i = 1; while (i < table.length - 1 && table[i][0] < y) i++; const [a, b] = [table[i - 1], table[i]]; return mix(a[1], b[1], Math.min(1, Math.max(0, (y - a[0]) / (b[0] - a[0])))); };
+const WIDE = [[300, 1.02], [440, 1.08], [560, 1.28], [700, 1.48], [820, 1.46], [1000, 1.34], [1345, 1.24]];
+export const barrel = (x, y) => [640 + (x - 640) * along1(WIDE, y), y <= 780 ? y + DROP : 780 + DROP + (y - 780) * 0.68];
+// the trunk and coat: a seal's belly wider than its head, sitting low on stubs. Only the core swells; the coat's tails keep their spread
+const GIRTH = [[440, 1.14], [580, 1.68], [720, 1.88], [860, 1.78], [1000, 1.5], [1345, 1.25]];
+export function belly(x, y) {
+  const dx = x - 640, X = 640 + dx * 1.2 + (along1(GIRTH, y) - 1.2) * Math.max(-160, Math.min(160, dx));
+  return [X, y <= 440 ? y + DROP : y <= 780 ? 621 + (y - 440) * 1.34 : 1077 + (y - 780) * (268 / 565)];
+}
+// a stub of a leg and the hind flipper it stands on, already in sheet space. s: -1 left, 1 right
+export function stub(pose, side) {
+  const s = side === "L" ? -1 : 1, [hip, , [ax, ay]] = LEGS[pose][side], [hx, hy] = belly(hip[0], hip[1]), fx = 640 + (belly(ax, ay)[0] - 640) * 0.82, m = (x) => fx + s * x;
+  return {
+    s, m,
+    leg: tube([[hx + s * 30, hy - 60, 100], [mix(hx, fx, 0.6), mix(hy, FOOT, 0.5), 78], [fx, FOOT - 52, 52]]),
+    foot: [[m(-46), FOOT - 72], [m(42), FOOT - 76], [m(104), FOOT - 46], [m(166), FOOT + 2, 1], [m(114), FOOT - 10, 1], [m(100), FOOT + 14, 1], [m(56), FOOT - 6, 1], [m(32), FOOT + 14, 1], [m(-8), FOOT - 2, 1], [m(-46), FOOT + 6, 1], [m(-64), FOOT - 34]],
+  };
+}
 export function legs(P, pose, o = {}) {
   const { rim = RIM } = o;
-  for (const [side, j] of Object.entries(LEGS[pose])) {
-    const s = side === "L" ? -1 : 1, [hip, knee, ankle] = j, [kx, ky] = knee, [ax, ay] = ankle;
-    const thigh = [hip, [mix(hip[0], kx, 0.45) + 6 * s, mix(hip[1], ky, 0.45), 62], knee];
-    const leg = tube([...thigh, [mix(kx, ax, 0.3), mix(ky, ay, 0.3), 50], ankle]);
-    P.fill(leg, { col: NIGHT.base, col2: NIGHT.dark, grad: [640, 800, 640, 1150], hard: 0.6, jag: 10, ink: INK, inkW: 4.4, shade: NIGHT.deep, shadeW: 40, light: [-0.6, -0.6], rim, rimW: 7, tex: 0.25 });
-    P.line([[hip[0] + 40 * s, hip[1] + 20], [mix(hip[0], kx, 0.5) + 34 * s, mix(hip[1], ky, 0.5)], [kx + 20 * s, ky - 20]], [0, 14, 4], MAG.base, { clip: leg });
-    P.line([[hip[0] - 20 * s, 850], [mix(hip[0], kx, 0.6) - 10 * s, mix(hip[1], ky, 0.6)], [kx - 6 * s, ky]], [0, 12, 0], NIGHT.lit, { clip: leg });
-    for (const d of [-60, -34]) P.line([[kx - 44 * s, ky + d - 14], [kx, ky + d], [kx + 34 * s, ky + d - 22]], [0, 6, 0], NIGHT.deep, { clip: leg });
-    hatch(P, leg, mix(hip[0], kx, 0.4) - 44 * s - 12, mix(hip[1], ky, 0.4), 30, 40, 7, 3 * s, 15, NIGHT.deep, 4);
-    // the boot: a flat-topped shaft to below the knee, a square toe
-    const top = [mix(kx, ax, 0.22), mix(ky, ay, 0.22)];
-    const boot = [[top[0] - 52, top[1] - 6, 1], [top[0] + 52, top[1] - 6, 1], [mix(top[0], ax, 0.5) + 44, mix(top[1], ay, 0.5)], [ax + 30, ay - 8], [ax + 36 + 40 * s, ay + 30], [ax + 52 + 46 * s, FOOT - 22, 1], [ax + 52 + 46 * s, FOOT, 1], [ax - 52 + 46 * s, FOOT, 1], [ax - 52 + 46 * s, FOOT - 26, 1], [ax - 32, ay - 8], [mix(top[0], ax, 0.5) - 44, mix(top[1], ay, 0.5)]];
-    P.fill(boot, { col: NIGHT.lit, col2: NIGHT.dark, grad: [top[0] - 40, top[1], ax + 40, ay], hard: 0.85, ink: INK, inkW: 4.4, shade: NIGHT.deep, shadeW: 26, light: [-0.5, -0.8], rim, rimW: 6, tex: 0.25 });
-    gold(P, [[top[0] - 58, top[1] - 14, 1], [top[0] + 58, top[1] - 14, 1], [top[0] + 54, top[1] + 14, 1], [top[0] - 54, top[1] + 14, 1]], { shadeW: 8 });
-    for (const u of [0.45, 0.7]) { const x = mix(top[0], ax, u), y = mix(top[1], ay, u); P.line([[x - 40, y - 4], [x, y + 6], [x + 40, y - 4]], [12, 12, 12], INK, { clip: boot }); P.line([[x - 40, y - 4], [x, y + 6], [x + 40, y - 4]], [7, 7, 7], GOLD.base, { clip: boot }); }
-    gold(P, [[ax - 52 + 46 * s, FOOT - 24, 1], [ax + 52 + 46 * s, FOOT - 22, 1], [ax + 52 + 46 * s, FOOT, 1], [ax - 52 + 46 * s, FOOT, 1]], { shadeW: 8 });
+  for (const side of ["L", "R"]) {
+    const { m, leg, foot } = stub(pose, side);
+    P.fill(leg, { col: NIGHT.base, col2: NIGHT.dark, grad: [640, 1080, 640, 1300], hard: 0.6, jag: 10, ink: INK, inkW: 4.4, shade: NIGHT.deep, shadeW: 40, light: [-0.6, -0.6], rim, rimW: 7, tex: 0.25 });
+    P.line([[m(-10), FOOT - 150], [m(4), FOOT - 110], [m(36), FOOT - 120]], [0, 8, 0], NIGHT.lit, { clip: leg });
+    P.fill(foot, { col: SKIN.light, col2: SKIN.base, grad: [640, FOOT - 70, 640, FOOT], hard: 0.7, ink: INK, inkW: 4.4, shade: SKIN.dark, shadeW: 22, light: [-0.3, -0.95], rim, rimW: 6, tex: 0.25 });
+    for (const [a, b] of [[[20, -50], [108, -10]], [[10, -40], [42, -4]], [[-8, -44], [-18, -6]]]) P.line([[m(a[0]), FOOT + a[1]], [m((a[0] + b[0]) / 2 + 8), FOOT + (a[1] + b[1]) / 2], [m(b[0]), FOOT + b[1]]], [0, 4.4, 0], INK, { clip: foot });
+    for (const x of [160, 98, 30, -44]) P.fill([[m(x - 12), FOOT - 6, 1], [m(x + 8), FOOT + 12, 1], [m(x - 2), FOOT - 14, 1]], { col: INK, ink: INK, inkW: 2 });
+    gold(P, tube([[m(-4), FOOT - 92, 58], [m(2), FOOT - 66, 54]]), { shadeW: 8 });
   }
 }
 // the dividing line: a taut cord and its bob, hanging from (x, y) down len
@@ -263,4 +272,16 @@ export function plumbLine(P, x, y, len, o = {}) {
   P.fill([[x, b + 26 * k], [x + 36 * k, b + 26 * k, 1], [x, b + 102 * k, 1]], { col: GOLD.dark, a1: 0.85 });
   P.line([[x - 34 * k, b + 27 * k], [x + 34 * k, b + 27 * k]], [3, 3], GOLD.deep);
   if (halo) P.fill(Array.from({ length: 8 }, (_, i) => [x + 70 * k * Math.cos(i * 0.785), b + 46 * k + 70 * k * Math.sin(i * 0.785)]), { col: [0.75, 0.6, 0.2], add: 1, soft: 60 * k, a1: 0.55 * glow, wob: 0 });
+}
+// the coat from behind: all magenta, one seam, a half belt, the lining only where the hem turns up
+export function cape(P, o = {}) {
+  const { t = 0, wind = 1, rim = RIM } = o, p = flap(t, wind);
+  const q = [[566, 372, 1], [414, 398, 1], [420, 494], [480, 660], [506, 760], p(400, 960, 1), p(280, 1110, 2, 1.2, 1), p(460, 1070, 3), p(540, 1130, 4, 1, 1), [636, 960, 1], p(760, 1140, 5, 1, 1), p(850, 1070, 6), p(1040, 1120, 7, 1.3, 1), p(890, 930, 8), [774, 760], [800, 660], [868, 494], [866, 398, 1], [714, 372, 1]];
+  P.fill(q, cloth(rim, { grad: [640, 440, 640, 1100], inkW: 5, shadeW: 46, rimDir: [-0.8, -0.5] }));
+  P.line([[640, 420], [634, 760], [636, 960]], [3, 6, 4], INK, { clip: q });
+  for (const c of [[[566, 420], [520, 640], [380, 1050]], [[730, 460], [760, 700], [900, 1040]], [[600, 800], [580, 940], [540, 1100]]]) { P.line(c, [0, 18, 0], MAG.deep, { clip: q }); P.line(c.map(([x, y]) => [x + 24, y]), [0, 7, 0], MAG.lit, { clip: q }); }
+  P.line(q.slice(5, 14).map(([x, y]) => [x, y]), [30, 30], LIME.base, { clip: q });
+  gold(P, [[508, 716, 1], [772, 716, 1], [770, 752, 1], [510, 752, 1]], { shadeW: 10 });
+  for (const x of [540, 724]) gold(P, rect(x, 722, x + 18, 744), { shadeW: 5, inkW: 2.4 });
+  hatch(P, q, 720, 800, 50, 70, 10, 18, 12, MAG.deep, 4);
 }

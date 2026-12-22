@@ -1,92 +1,371 @@
-// A temporary character sheet for Marel the Assayer (cast/marel.js): bust, eyes, full figure with her opponents, turned shout.
-// courtyard() is the painted background the shots stand on.
-import { armour } from "../cast/marel-armour.js";
+// The Resolvent: Marel the Assayer and the Claimant in a ruined courtyard at dusk. The Claimant says its two weights differ and its
+// empty army kneels. She lets go of what she hid, a sunrise larger than the sky stands up behind her, and the balance slams level.
+import { armour, armourBack, piece } from "../cast/marel-armour.js";
 import { claimant } from "../cast/marel-claimant.js";
+import { courtyard, greatBalance, cracks, chip, dustRing, fissures, DUSK } from "../cast/marel-court.js";
+import { lifted, palm } from "../cast/marel-hand.js";
+import { weight } from "../cast/marel-balance.js";
+import { light } from "../cast/marel-light.js";
 import * as M from "../cast/marel.js";
-import { hash } from "../fx.js";
+import { glsl } from "../gl.js";
+import { burst, clamp, hash, inCubic, outBack, outCubic, ramp, shake, smooth, twos } from "../fx.js";
+import { mix } from "../painter.js";
 
-export const dur = 4;
+export const dur = 17.5;
 export const fps = 24;
+const PUP = [636, 612]; // where the pup's belly meets the ground in the plates
+const HOME = 16.7;
+const OPEN = 8.92, SLAM = 11.92, BREAK = 12.75; // the three hits
+const HITS = [[2.14, 8], [4.62, 7], [4.95, 9], [5.28, 12], [OPEN, 16, 0.2], [9.45, 12, 0.5], [SLAM, 40, 0.3], [BREAK, 30, 0.4], [13.15, 10]];
 
-const box = (x0, y0, x1, y1) => [[x0, y0, 1], [x1, y0, 1], [x1, y1, 1], [x0, y1, 1]];
-const oval = (x, y, rx, ry, n = 20) => Array.from({ length: n }, (_, i) => [x + rx * Math.cos((i / n) * 6.283), y + ry * Math.sin((i / n) * 6.283)]);
-const WALL = { ink: "#141a0a", tex: 0.45, rim: "#ffc466", rimDir: [0, -1] };
+// the plate with the pup painted out of it (uK 1), for as long as the pup is her or light; uA and uB as PLATE takes them.
+// The patch is cut from the plate itself, in its own 1920 px: the dock's blocks are even across, and so is the floor beside them.
+const HIDE = glsl`
+uniform sampler2D uTex;
+vec3 at(vec2 q) { vec2 uv = q / vec2(1920, 1080); uv.y = 1. - uv.y; return texture(uTex, uv).rgb; }
+void main() {
+  vec2 p = sheet(), q = p * 1.5;
+  vec2 e = min(q - vec2(838, 708), vec2(1082, 972) - q);
+  vec2 src = vec2(q.y > 737. && q.y < 828. ? 836. : 750. + mod(q.x - 838., 70.), q.y);
+  vec3 c = mix(at(q), at(src), uK * smoothstep(-3., 3., min(e.x, e.y)));
+  float n = fbm9(p * .008 + vec2(0., uT * .5)), l = dot(c, vec3(.3, .59, .11));
+  float k = smoothstep(1.15 - uA.a * 1.5, 1.45 - uA.a * 1.5, length((p - uB.xy) / 700.) + .55 * n);
+  o = vec4(mix(c, uA.rgb * (.08 + .75 * l * l + .35 * n * n), k * step(.001, uA.a)), 1);
+}`;
 
-// a ruined courtyard at dusk: a low sun, moss-dark stone framing both sides
-export function courtyard(P) {
-  P.fill(box(-200, -200, 1480, 560), { col: "#2a2012", col2: "#d98a34", grad: [640, 0, 640, 500], wob: 0 });
-  P.fill(oval(650, 430, 600, 220), { col: "#ffc45c", soft: 190, a1: 0.8, wob: 0 });
-  P.fill(oval(650, 440, 170, 170, 36), { col: "#ffe7a8", ink: "#ffc45c", inkW: 7 });
-  for (let i = 0; i < 9; i++) {
-    const x = 1500 * hash(i) - 100, y = 60 + 300 * hash(i + 4), w = 180 + 260 * hash(i + 9);
-    P.fill([[x - w, y, 1], [x - w * 0.3, y - 16], [x + w * 0.2, y - 7], [x + w, y - 2, 1], [x + w * 0.3, y + 10], [x - w * 0.4, y + 8]], { col: y < 210 ? "#5a3e1c" : "#c4782e", a1: 0.85, rim: "#ffd478", rimW: 5, rimDir: [0, 1] });
-  }
-  const far = { ...WALL, col: "#6e5c2c", col2: "#40401c", grad: [640, 340, 640, 560], hard: 0.6, jag: 18, inkW: 2, rimW: 3.5 };
-  for (const [x, top, w] of [[40, 290, 150], [190, 370, 110], [300, 430, 90], [890, 440, 80], [970, 350, 130], [1100, 260, 170]]) {
-    P.fill([[x, 580, 1], [x, top + 26, 1], [x + w * 0.2, top + 34, 1], [x + w * 0.32, top, 1], [x + w * 0.56, top + 14, 1], [x + w * 0.7, top - 18, 1], [x + w, top + 30, 1], [x + w, 580, 1]], far);
-    P.fill([[x + w * 0.24, 580, 1], [x + w * 0.24, top + 90], [x + w * 0.5, top + 56, 1], [x + w * 0.76, top + 90], [x + w * 0.76, 580, 1]], { col: "#e8a042", col2: "#8a6426", grad: [x, top + 60, x, 540], ink: "#141a0a", inkW: 2 });
-  }
-  P.fill(box(-200, 540, 1480, 900), { col: "#8a6a38", col2: "#231d10", grad: [640, 545, 640, 720], tex: 0.5, ink: "#141a0a", inkW: 2 });
-  for (let i = 0; i < 9; i++) { const y = 548 + 2.4 * i * i; P.line([[-60, y + 6], [640, y - 3], [1340, y + 8]], [1 + i * 0.4, 1 + i * 0.4], "#32290f", { a1: 0.8 }); }
-  for (let i = -9; i <= 9; i++) P.line([[640 + i * 62, 546], [640 + i * 210, 760]], [1, 3.6], "#32290f", { a1: 0.7 });
-  for (const [x, w, top] of [[-30, 170, -40], [1150, 130, 170]]) {
-    const col = [[x, 760, 1], [x + 8, top + 40, 1], [x + w * 0.3, top + 70, 1], [x + w * 0.45, top, 1], [x + w * 0.7, top + 36, 1], [x + w - 6, top + 14, 1], [x + w, 760, 1]];
-    P.fill(col, { ...WALL, col: "#2e3418", col2: "#12150a", grad: [x, 200, x, 720], inkW: 3.4, tex: 0.6, rimW: 9, rimDir: [x < 640 ? 1 : -1, -0.2] });
-    for (const u of [0.26, 0.5, 0.74]) P.line([[x + w * u, top + 84], [x + w * u - 3, 420], [x + w * u, 760]], [3, 7, 7], "#0d1006", { clip: col, a1: 0.8 });
-    for (const y of [330, 560]) P.line([[x - 4, y], [x + w * 0.5, y + 9], [x + w + 4, y - 2]], [5, 6, 5], "#0d1006");
-    // moss hanging in tongues over the broken top and the drum joints
-    for (const y of [top + 40, 330, 560]) for (let i = 0; i < 7; i++) {
-      const mx = x + (w * (i + 0.5)) / 7, len = 16 + 46 * hash(i + y + x);
-      P.fill([[mx - 16, y - 4], [mx + 16, y - 2], [mx + 5, y + len * 0.5], [mx + 1, y + len, 1], [mx - 7, y + len * 0.4]], { clip: col, col: "#6c8530", col2: "#33461a", grad: [mx, y, mx, y + len], hard: 0.6 });
-    }
-  }
-  for (const [x, y, r] of [[190, 690, 58], [285, 712, 30], [1080, 680, 46], [990, 716, 26]]) {
-    P.fill([[x - r, y + r * 0.4, 1], [x - r * 0.7, y - r * 0.5, 1], [x + r * 0.2, y - r * 0.8, 1], [x + r, y - r * 0.1, 1], [x + r * 0.8, y + r * 0.5, 1]], { col: "#4a3f22", ink: "#0d1006", inkW: 3, shade: "#241e10", shadeW: r * 0.6, rim: "#ffc466", rimW: 6, rimDir: [x < 640 ? 0.6 : -0.6, -0.8] });
-    P.line([[x - r * 0.65, y - r * 0.5], [x + r * 0.15, y - r * 0.74], [x + r * 0.7, y - r * 0.3]], [0, r * 0.28, 0], "#6c8530");
-  }
+export async function load(F) {
+  M.loadSunrise(F);
+  F.shader("HIDE", HIDE);
+  F.shader("DUSK", DUSK);
+  await F.loadPlates("p-resolvent");
 }
 
-export const load = (F) => M.loadSunrise(F);
+// sun: [x, y, how hard it shoves the cloud]. hole: [x, y, radius] to open it over what is under
+const dusk = (F, t, gold, cam = {}, horizon = 500, sun = [0, 0, 0], hole = [0, 0, 0]) => F.sky("DUSK", { t, k: gold, a: hole, b: [horizon, ...sun], ...cam, ...(hole[2] && { blend: "over" }) });
+// a painter that only paints inside a ragged circle
+const within = (P, x, y, r) => {
+  const clip = Array.from({ length: 18 }, (_, i) => { const a = (i / 18) * 6.283, q = r * (i % 2 ? 1.05 : 0.94); return [x + q * Math.cos(a), y + q * Math.sin(a), 1]; });
+  return { fill: (q, o) => P.fill(q, { clip, ...o }), line: (q, w, c, o) => P.line(q, w, c, { clip, ...o }) };
+};
+const petals = (F, t, o, cam) => F.cels((P) => M.petals(P, { t, ...o }), cam);
 
+// petals wound round a point, going up
+function spiral(P, t, x, y, k, n = 40, R = 170) {
+  for (let i = 0; i < n; i++) {
+    const h = hash(i + 3), a = i * 2.4 + t * (5 + 3 * h), u = (h + t * 0.7) % 1, r = R * (0.35 + 0.65 * Math.sin(u * 3.1)) * k, s = (7 + 9 * hash(i)) * k;
+    const X = x + Math.cos(a) * r, Y = y - u * 340 + Math.sin(a) * r * 0.25, th = a * 1.7, q = (p, v, c) => [X + s * (p * Math.cos(th) - v * Math.sin(th)), Y + s * (p * Math.sin(th) + v * Math.cos(th)), c];
+    P.fill([q(-1.5, 0, 1), q(-0.3, -0.8), q(1.2, -0.5), q(0.9, 0, 1), q(1.2, 0.5), q(-0.3, 0.8)], { col: i % 3 ? "#fff0dc" : "#f2a28a", ink: "#7a3522", inkW: 1.2, wob: 0 });
+  }
+}
+// a weight drawn in gold ink, to be lifted off one pan and laid on the other
+function ghost(P, x, y, r, a) {
+  if (a <= 0) return;
+  const s = (o) => ({ ...o, col: [1.75, 1.25, 0.34], col2: undefined, a1: 0.62 * a, ink: "#5a2e04", inkW: 4, inkA: a, shade: [1.25, 0.76, 0.14], rim: [2.5, 2.25, 1.4] });
+  weight({ fill: (q, o) => P.fill(q, s(o)), line: (q, w) => P.line(q, w, [2.4, 2.0, 0.9], { a1: a }) }, x, y, r);
+}
+// the ground answers: light standing up out of the breaks in the floor, wide at the root and gone to a point
+function shafts(P, t, k, lines) {
+  if (k <= 0) return;
+  lines.forEach((q, i) => {
+    P.line(q.slice(0, 7), [9 * k, 6 * k, 0], "#2a1402", { step: 999 });
+    P.line(q.slice(0, 7), [4.5 * k, 3 * k, 0], [2.3, 1.7, 0.7], { step: 999 });
+    for (const j of [2 + (i % 4)]) {
+      const [x, y] = q[j], h = (70 + 250 * hash(i * 3 + j)) * k * (0.8 + 0.2 * Math.sin(t * 9 + i + j)), w = (9 + 12 * hash(i + j)) * k, lean = (hash(i + j + 7) - 0.5) * 40;
+      P.fill([[x - w, y, 1], [x - w * 0.3 + lean * 0.4, y - h * 0.45], [x + lean, y - h, 1], [x + w * 0.3 + lean * 0.4, y - h * 0.45], [x + w, y, 1]], { col: [1.9, 1.3, 0.35], add: 0.85, a1: 0.75, soft: 3, wob: 0 });
+      P.fill([[x - w * 0.3, y, 1], [x + lean * 0.4, y - h * 0.4, 1], [x + w * 0.3, y, 1]], { col: [2.0, 1.55, 0.55], add: 0.6, a1: 0.6, soft: 3, wob: 0 });
+    }
+  });
+}
+// a suit toppling about its heel
+const topple = (x, y, a, fn, P) => { const c = Math.cos(a), n = Math.sin(a); P.with((X, Y) => [x + (X - x) * c - (Y - y) * n, y + (X - x) * n + (Y - y) * c], fn); };
+// the plates of a suit: kind, where it sat (in heights from the middle of it)
+const PLATES = [[0, 0.02, -0.4], [1, 0, -0.1], [2, -0.2, -0.24], [2, 0.21, -0.23], [3, -0.27, 0.08], [3, 0.27, 0.06], [4, -0.11, 0.3], [4, 0.13, 0.32]];
+
+// ---- the shots, in order: [start, draw]
 const SHOTS = [
-  // a bust
-  (F, t) => {
-    F.cels((P) => courtyard(P), { x: 640, y: 380, zoom: 1.12 });
-    F.cels((P) => { M.marel(P, { t, expr: "calm", rim: "#ffc457", staff: false }); }, { x: 640, y: 292, zoom: 1.42 });
-    F.cels((P) => M.petals(P, { t, n: 22, seed: 5, size: 1.2 }));
-  },
-  // the eyes, very close
-  (F, t) => {
-    M.sunrise(F, { t, x: 640, y: 420, radius: 260, alpha: 0.9 });
-    F.cels((P) => M.marel(P, { t, expr: "power", rim: "#ffd05a", staff: false, raise: 0 }), { x: 640, y: 200, zoom: 4.1 });
-    return { bloom: 0.55, knee: 1 };
-  },
-  // the full figure in the power pose, her opponents, and one of her at a third of the frame
-  (F, t) => {
-    F.cels((P) => courtyard(P));
-    M.sunrise(F, { t, x: 420, y: 430, radius: 300, horizon: 548 });
+  // the pup on its dock. Petals come from nowhere and the evening creeps in from the edges
+  [0, (F, t) => {
+    const k = smooth(0.35, 1.0, t), cam = { x: mix(640, PUP[0], k), y: mix(360, 450, k), zoom: mix(1, 1.6, k) };
+    F.sky("PLATE", { t, tex: F.plate(t), a: "#e29c30", aa: 0.36 * smooth(0.4, 1.0, t), b: [PUP[0], PUP[1] - 60, 0, 0], ...cam });
+    if (t > 0.45) F.cels((P) => spiral(P, t, PUP[0], PUP[1] + 10, smooth(0.45, 1.15, t), 30, 150), cam);
+    const c = smooth(0.2, 0.9, t);
+    return { bloom: 0.5 * c, vig: 0.45 * c, grain: 0.035 * c, fringe: 0.012 * c, sat: mix(1, 1.05, c), knee: 0.95 };
+  }],
+  // the pup becomes a shape of light, the shape becomes hers while the courtyard opens behind it, and there she is
+  [1.0, (F, t) => {
+    const k = smooth(1.08, 1.68, t), shown = t >= 2.12, cam = { x: PUP[0], y: 450 - 22 * k, zoom: mix(1.6, 1.68, ramp(1.0, 2.6, t)) };
+    // the courtyard wipes the dock away from the pup outward, and is all there is by 1.3
+    const R = 1000 * ramp(1.02, 1.3, t) ** 1.3, C = [PUP[0], PUP[1] - 180];
+    F.sky("HIDE", { t, tex: F.plate(t), k: smooth(1.02, 1.1, t), a: "#e29c30", aa: 0.36, b: [PUP[0], PUP[1] - 120, 0, 0], ...cam });
+    if (R > 0) dusk(F, t, 0.15, cam, 520, [...C, 0.3], [...C, R]);
+    M.sunrise(F, { t, x: C[0], y: C[1], radius: 125, level: outBack(ramp(1.1, 1.9, t)), alpha: 0.55 - 0.3 * smooth(1.9, 2.3, t), cam });
     F.cels((P) => {
-      for (const [x, y, h, kneel, i] of [[720, 596, 190, 1, 1], [800, 570, 160, 0.6, 2], [1130, 576, 170, 0, 4], [1200, 620, 220, 1, 3]]) armour(P, { at: [x, y, h], kneel, face: x < 950 ? 1 : -1, seed: i });
-      claimant(P, { t, at: [950, 668, 440] });
-      armour(P, { at: [760, 708, 270], kneel: 1, face: 1, seed: 5 });
-      M.marel(P, { t, expr: "power", rim: "#ffd86a", tilt: 0, back: 0.75, at: [420, 704, 660] });
-      M.marel(P, { t, expr: "calm", rim: "#ffc457", at: [1040, 710, 240] });
-      M.petals(P, { t, n: 40, seed: 2 });
-    });
-    return { bloom: 0.6, knee: 0.95 };
-  },
-  // the head turned, shouting
-  (F, t) => {
-    M.sunrise(F, { t, x: 900, y: 380, radius: 280 });
-    F.cels((P) => M.marel(P, { t, expr: "shout", back: 0.35, yaw: -0.34, pitch: 0.05, roll: -0.07, wind: 2.2, rim: "#ffd05a", staff: false }), { x: 650, y: 262, zoom: 1.85, roll: 0.04 });
-    F.cels((P) => M.petals(P, { t, n: 24, seed: 9, size: 1.6, drift: 300 }));
-    F.sky("SPEED", { t, a: "#fff0c0", aa: 0.6, b: [640, 340, 0.66, 0], blend: "over" });
-    return { bloom: 0.5, knee: 1 };
-  },
+      if (R > 0) courtyard(R < 780 ? within(P, ...C, R) : P, { t, horizon: 520, cold: 0.35, open: 1 });
+      P.fill([[PUP[0] - 190, PUP[1]], [PUP[0], PUP[1] - 26], [PUP[0] + 190, PUP[1]], [PUP[0], PUP[1] + 26]], { col: [1.8, 1.2, 0.35], add: 0.7, soft: 40, wob: 0 });
+      if (shown) M.marel(P, { t: twos(t), expr: "calm", at: [PUP[0], PUP[1], 405], rim: "#ffd86a", wind: 2.4 * (1 - ramp(2.14, 2.7, t)) + 1 });
+      light(P, PUP[0], PUP[1], { t, k, a: smooth(1.02, 1.14, t) * (1 - smooth(2.13, 2.24, t)) });
+      if (shown) burst(P, t - 2.12, PUP[0], PUP[1] - 190, 34, 420, "#fff0c0", 5);
+      spiral(P, t, PUP[0], PUP[1] + 10, 1.25 - 0.5 * ramp(2.14, 2.6, t), shown ? 24 : 40, 180);
+    }, cam);
+    if (shown) petals(F, t, { n: 46, seed: 21, burst: [PUP[0], 400, t - 2.12], size: 1.3 });
+    return { bloom: 0.7 - 0.3 * smooth(2.14, 2.3, t), knee: 0.98, flash: t >= 2.12 && t < 2.15 ? 0.7 : 0, flashC: [1, 0.94, 0.72], fade: smooth(2.66, 2.75, t) * 0.9 };
+  }],
+  // the Claimant, from below, with the balance that leans its way
+  [2.75, (F, t) => {
+    const u = ramp(2.75, 4.1, t), d = twos(t), cam = { x: 640 + 24 * u, y: mix(420, 340, outCubic(u)), zoom: 1.12, roll: -0.085 };
+    dusk(F, t, 0, cam, 560);
+    F.cels((P) => courtyard(P, { t, horizon: 560, cold: 1 }), cam);
+    F.cels((P) => {
+      greatBalance(P, { x: 370, y: 190, s: 1.25, tilt: 0.3 + 0.012 * Math.sin(t * 3), ground: 640, t: d, rim: "#c98aff", shelled: true });
+      claimant(P, { t: d, at: [920 - 10 * u, 830, 800], rim: "#d9a0ff", glow: 1 + 0.5 * smooth(3.3, 3.6, t) });
+      for (const [x, y, h, i] of [[90, 860, 420, 3], [250, 900, 360, 8], [1240, 880, 430, 6]]) armour(P, { at: [x, y, h], face: x < 640 ? 1 : -1, seed: i, rim: "#8a62b8" });
+    }, cam);
+    petals(F, t, { n: 18, seed: 4, drift: 130, size: 1.1 });
+    return { tint: [0.9, 0.86, 1.04], bloom: 0.5, knee: 0.9, fade: 1 - smooth(2.75, 2.87, t) };
+  }],
+  // the army goes down on one knee to it, seen from behind the ranks: the far rank first, the nearest last and hardest
+  [4.1, (F, t) => {
+    const u = ramp(4.1, 5.7, t), d = twos(t), cam = { x: 668 + 26 * u, y: 376 - 22 * u, zoom: 1.03 + 0.1 * u, roll: 0.045 };
+    const CX = 720; // where it stands
+    dusk(F, t, 0.18, cam, 440);
+    F.cels((P) => {
+      courtyard(P, { t, horizon: 440, cold: 1, low: 1 });
+      // its dais: two steps in the middle of the court
+      for (const [w, y0, h] of [[250, 452, 34], [180, 420, 34]]) P.fill([[CX - w, y0 + h, 1], [CX - w * 0.86, y0, 1], [CX + w * 0.86, y0, 1], [CX + w, y0 + h, 1]], { col: "#35264a", col2: "#181022", grad: [CX, y0, CX, y0 + h], hard: 0.6, ink: "#0d0614", inkW: 3.5, rim: "#d9a0ff", rimW: 6, rimDir: [0, -1] });
+      P.fill([[CX, 80], [CX + 190, 424], [CX - 190, 424]], { col: [0.28, 0.08, 0.42], add: 1, soft: 90, a1: 0.7, wob: 0 });
+      claimant(P, { t: d, at: [CX, 430, 372], rim: "#d9a0ff", glow: 1.4 });
+    }, cam);
+    const down = (t0) => outCubic(ramp(t0 - 0.2, t0 + 0.08, d));
+    // [x, ground, height]: two wings with an aisle between, every one leaning in to him
+    const rank = (list, t0, rim) => F.cels((P) => list.forEach(([x, y, h], i) => {
+      const k = down(t0 + i * 0.045), lean = clamp((CX - x) / 380, -1, 1);
+      P.fill([[x - h * 0.34, y], [x, y - h * 0.05], [x + h * 0.4, y], [x, y + h * 0.05]], { col: "#07040c", a1: 0.75, soft: h * 0.04 });
+      armourBack(P, { at: [x, y, h], kneel: k, lean, rim });
+      if (k > 0.9 && d < t0 + 0.5) for (const s of [-1, 1]) P.fill([[x, y], [x + s * h * 0.3, y - h * 0.09], [x + s * h * 0.55, y - h * 0.02], [x + s * h * 0.3, y + h * 0.04]], { col: "#c9a8d8", a1: 0.7 * (1 - ramp(t0, t0 + 0.5, t)), soft: h * 0.05 });
+    }), cam);
+    const mist = (y, a) => F.sky("MIST", { t, a: "#6a3c72", aa: a, b: [0, 0, y, 1.4], ...cam, blend: "over" });
+    rank([[250, 468, 118], [352, 474, 122], [452, 480, 126], [994, 480, 126], [1096, 474, 122], [1196, 468, 118]], 4.55, "#ffb06a");
+    mist(488, 0.4);
+    rank([[150, 566, 214], [340, 578, 222], [1100, 580, 222], [1290, 570, 214]], 4.92, "#ffcf8a");
+    mist(610, 0.22);
+    rank([[262, 742, 372], [1180, 748, 380]], 5.28, "#e2b0ff");
+    petals(F, t, { n: 24, seed: 11, drift: 240, size: 1.2 });
+    return { tint: [0.95, 0.9, 1.02], bloom: 0.5, knee: 0.9 };
+  }],
+  // Marel, unmoved, three quarters to it; a breath, the wind, and the chin comes down
+  [5.7, (F, t) => {
+    const u = ramp(5.7, 7.4, t), d = twos(t), cam = { x: 806 - 46 * u, y: 296 - 16 * u, zoom: 1.36 + 0.22 * u, roll: -0.035 };
+    const bg = { x: 700 - 46 * u, y: 390, zoom: 1.2 + 0.09 * u, roll: -0.035 }, breath = Math.sin(d * 3.6), chin = smooth(6.4, 6.9, d);
+    dusk(F, t, 0.4, bg);
+    F.cels((P) => courtyard(P, { t, horizon: 500 }), bg);
+    F.cels((P) => { claimant(P, { t: d, at: [1010, 535, 250], rim: "#d9a0ff", blow: 0.12 }); for (const [x, h, i] of [[890, 110, 1], [950, 125, 4], [1110, 130, 2]]) armour(P, { at: [x, 548, h], kneel: 1, face: 1, seed: i }); }, bg);
+    F.cels((P) => P.with((x, y) => [x, y - 5 * breath * clamp((720 - y) / 320, 0, 1)], () => M.marel(P, { t: d, expr: "calm", staff: false, rim: "#ffc457", tq: 0.95 - 0.2 * chin, yaw: 0.3, roll: 0.06 - 0.09 * chin, pitch: -0.02 + 0.13 * chin, wind: 1.9 + 1.4 * Math.sin(d * 4.2), open: d > 6.55 && d < 6.72 ? 0.05 : 0.8 - 0.1 * chin, look: [5 + 2 * chin, -3 * chin], brow: -0.35 * chin })), cam);
+    petals(F, t, { n: 16, seed: 31, drift: 260, size: 1.8 });
+    return { bloom: 0.45, knee: 0.92 };
+  }],
+  // the hand opens: the two weights lift out of it
+  [7.4, (F, t) => {
+    const u = ramp(7.4, 8.4, t), open = outCubic(ramp(7.45, 7.95, twos(t))), rise = outCubic(ramp(7.65, 8.3, t));
+    const cam = { x: 690 + 40 * u, y: 420 - 34 * u, zoom: 1.08 + 0.14 * u, roll: -0.09 + 0.04 * u }, bg = { x: 800, y: 380, zoom: 1.9 };
+    dusk(F, t, 0.3 + 0.45 * u, { zoom: 1.5 }, 560);
+    F.cels((P) => courtyard(P, { t, horizon: 560, open: 1 }), bg);
+    M.sunrise(F, { t, x: 790, y: 240, radius: 50 + 190 * inCubic(u), alpha: 0.7 * u, cam });
+    F.cels((P) => { palm(P, { open }); lifted(P, { t, rise }); }, cam);
+    F.sky("SPEED", { t, a: "#ffe6a0", aa: 0.5 * rise, b: [770, 260, 0.5, 0], ...cam, blend: "over" });
+    petals(F, t, { n: 18, seed: 8, fall: -150 - 200 * u, drift: 40, size: 2.2 });
+    return { bloom: 0.4 + 0.2 * u, knee: 0.97 };
+  }],
+  // the eyes, shut. A held breath. They open gold
+  [8.4, (F, t) => {
+    const d = twos(t, 24), o = ramp(OPEN - 0.04, OPEN + 0.08, d), cam = { x: 620, y: 218 - 8 * o, roll: -0.05, zoom: t < OPEN ? mix(3.25, 3.45, ramp(8.4, OPEN, t)) : mix(3.95, 3.7, outCubic((t - OPEN) * 3)) };
+    dusk(F, t, 0.3 + 0.7 * o, { zoom: 1.6 }, 560);
+    if (o > 0) M.sunrise(F, { t, x: 640, y: 420, radius: 260, alpha: o });
+    F.cels((P) => M.marel(P, { t: d, expr: o > 0 ? "power" : "calm", raise: 0, staff: false, rim: "#ffd05a", open: o > 0 ? 1.08 * outBack(o) : 0, glow: o, hot: o, brow: -0.9 * o, wind: 0.4 + 3 * o, tq: -0.75, low: 1, yaw: -0.2, roll: 0.13 - 0.03 * o }), cam);
+    petals(F, t, { n: 8, seed: 15, size: 2.6, fall: 14 + 200 * o, drift: 20 + 300 * o });
+    const a = t - OPEN;
+    return { bars: 0.11, bloom: 0.4 + 0.3 * o, knee: 1, flash: a >= 0 && a < 0.08 ? 0.75 - 5 * a : 0, flashC: [1, 0.93, 0.66], sat: o > 0 ? 1.1 : 0.85, zoomBlur: a > 0.12 ? 0.08 * Math.exp(-(a - 0.12) * 8) : 0 };
+  }],
+  // she lets go: the sunrise comes up from behind the wall and climbs out of the picture; its light runs down the floor at them
+  [9.35, (F, t) => {
+    const a = t - 9.35, d = twos(t), go = outBack(ramp(0.02, 0.55, a)), rise = smooth(9.37, 10.68, t), push = smooth(10.25, 11.4, t);
+    const cam = { x: mix(520, 640, outCubic(a / 1.2)) - 14 * push, y: mix(400, 360, outCubic(a / 1.2)) + 14 * push, zoom: mix(1.22, 1, outCubic(a / 0.9)) + 0.13 * push };
+    const sun = [mix(575, 500, rise), mix(566, 195, rise)], blown = smooth(9.75, 10.75, t), breath = Math.sin(a * 5);
+    dusk(F, t, 0.3 + 0.7 * rise, cam, 545, [...sun, rise]);
+    M.sunrise(F, { t, x: sun[0], y: sun[1], radius: mix(128, 440, rise), rays: mix(0.15, 1, rise), corona: smooth(0.35, 1.3, a), horizon: 552, alpha: smooth(0, 0.12, a), cam });
+    F.cels((P) => courtyard(P, { t, horizon: 545, lit: rise, open: 1 }), cam);
+    F.cels((P) => {
+      // the light coming down the floor, and every shadow laid away from it, shortening as it climbs
+      const edge = 556 + 300 * outCubic(ramp(0.05, 1.0, a));
+      P.fill([[-500, 556, 1], [1800, 556, 1], [1800, edge, 1], [-500, edge, 1]], { col: [1.0, 0.62, 0.12], add: 0.75, a1: 0.55 * smooth(0, 0.3, a), soft: 26, wob: 0, step: 999 });
+      if (a < 1.15) P.line([[-200, edge + 12], [640, edge - 8], [1500, edge + 10]], [0, 16, 0], [2.2, 1.7, 0.7], { a1: 1 - ramp(0.8, 1.15, a), soft: 4 });
+      const from = [mix(240, 420, rise), mix(548, 320, rise)];
+      for (const [x, y, w] of [[355, 712, 130], [790, 590, 62], [1085 - 62 * blown, 610, 66 - 22 * blown], [905, 668, 46], [1045, 706, 54]]) {
+        const dx = x - from[0], dy = Math.max(46, y - from[1]), L = Math.hypot(dx, dy), len = mix(760, 210, rise), ux = dx / L, uy = dy / L;
+        P.fill([[x - w, y, 1], [x + w, y, 1], [x + ux * len + w * 1.9, y + uy * len, 1], [x + ux * len - w * 1.9, y + uy * len, 1]], { col: "#1c1002", a1: 0.66 * smooth(0.08, 0.35, a), soft: 7, wob: 0 });
+      }
+    }, cam);
+    F.cels((P) => {
+      // stones torn off the floor and thrown out from her
+      for (let i = 0; i < 30; i++) {
+        const th = -3.3 + 3.45 * hash(i), u = (hash(i + 5) + a * (0.4 + 0.5 * hash(i + 9))) % 1, r = 210 + 800 * u, X = 380 + Math.cos(th) * r * 1.2, Y = 520 + Math.sin(th) * r * 0.75, q = (4 + 30 * hash(i + 3) ** 2.4) * smooth(0.1, 0.8, a) * (1 - u * 0.45);
+        if (q < 2) continue;
+        P.line([[X - Math.cos(th) * q * 5, Y - Math.sin(th) * q * 3.6], [X, Y]], [0, q * 0.45], [2, 1.5, 0.6], { a1: 0.6, step: 999 });
+        chip(P, X, Y, q, i + 3, i + a * 6 * (hash(i + 7) - 0.5));
+      }
+      shafts(P, t, smooth(10.15, 11.0, t), fissures(372, 716, 0.75 * smooth(10.0, 11.2, t)));
+      greatBalance(P, { x: 790, y: 404, s: 0.56, tilt: 0.3 - 0.1 * smooth(10.3, 11.35, t) + 0.02 * Math.sin(t * 30) * ramp(10.6, 11.35, t), ground: 590, t: d, rim: "#ffd86a", shelled: true });
+      // the Claimant gives ground: its cloak streams away and it is less tall than it was
+      claimant(P, { t: d, at: [1085 - 62 * blown, 612 - 6 * blown, mix(350, 212, blown)], rim: "#ffd86a", bow: 0.55 * blown, blow: blown, glow: 1.2 - 0.7 * blown });
+      for (const [x, y, h, i, t0] of [[905, 668, 165, 1, 9.95], [1045, 708, 196, 7, 10.2]]) {
+        const fall = inCubic(ramp(t0, t0 + 0.42, d)), land = d - t0 - 0.42, hop = land > 0 ? 0.12 * Math.exp(-land * 9) * Math.abs(Math.sin(land * 20)) : 0;
+        P.fill([[x - h * 0.4, y], [x + h * 0.25, y - h * 0.06], [x + h * (0.5 + 0.5 * fall), y], [x + h * 0.2, y + h * 0.07]], { col: "#120a02", a1: 0.6, soft: 8 });
+        topple(x + h * 0.22, y, 1.45 * fall - hop, () => armour(P, { at: [x + 30 * rise, y, h], kneel: 0.55 * (1 - fall), face: -1, seed: i, rim: "#ffd86a", apart: 0.25 * fall }), P);
+        if (land > 0 && land < 0.5) for (const s of [-1, 1]) P.fill([[x + h * 0.5, y], [x + h * (0.5 + s * 0.4), y - h * 0.16 * (1 - land)], [x + h * (0.5 + s * 0.75), y - 4], [x + h * (0.5 + s * 0.4), y + 9]], { col: "#f0d490", a1: 0.8 * (1 - land * 2), soft: 6 });
+      }
+      P.fill([[190, 706], [360, 686], [620, 712], [420, 738]], { col: "#100c04", a1: 0.7, soft: 12 });
+      // from below: the hem and tail loom, the head draws away; she breathes, and the chin comes down on it
+      P.with((x, y) => [355 + (x - 355) * (1 + (y - 480) * 0.0005 - 0.008 * breath), 718 + (y - 718) * (1 + 0.016 * breath)], () => M.marel(P, { t: d, expr: "power", at: [355, 718, 530], rim: "#ffe08a", back: 0.5, wind: 3.4 + 2.2 * Math.sin(a * 6.5), tilt: 0.06 * Math.sin(a * 4), release: go * (0.92 + 0.08 * Math.sin(a * 7)), pitch: 0.13 * smooth(10.2, 10.9, d), tq: 0.5 * smooth(10.2, 10.9, d), roll: 0.03 * Math.sin(a * 3) }));
+    }, cam);
+    petals(F, t, { n: 60, seed: 2, burst: [380, 500, a * 0.8], size: 1.1, fall: 20 });
+    petals(F, t, { n: 24, seed: 40, fall: -130, drift: 90 });
+    return { bars: 0.11 * (1 - smooth(0.25, 0.9, a)), bloom: 0.62, knee: 0.93, flash: a < 0.04 ? 0.5 : 0, flashC: [1, 0.9, 0.6] };
+  }],
+  // the balance, close: it strains, swings through, rocks back and lies level; the floor splits from its plinth
+  [11.4, (F, t) => {
+    const a = t - SLAM, hit = a >= 0, f = Math.round(t * 24), b = t - 12.0, broke = t - 12.03, neg = f === 289;
+    // the swing frame by frame: down, through, past level, back, level
+    const KEY = { 285: 0.05, 286: -0.08, 287: 0.042, 288: -0.014 };
+    const tilt = KEY[f] ?? (f < 285 ? 0.27 + 0.035 * Math.sin(t * 46) * ramp(11.4, SLAM - 0.2, t) : 0);
+    const swing = f >= 285 && f <= 287 ? [KEY[f - 1] ?? 0.27, KEY[f]] : null;
+    const punch = hit ? 0.075 * Math.exp(-a * 5) : 0, cam = { x: 640, y: 360, zoom: 1.02 + punch + 0.025 * ramp(11.4, 12.7, t), roll: hit ? 0 : -0.045 };
+    const S = 1.65, PY = 178, GY = 572, H = 470, pan = (side, th) => [640 + side * 150 * S * Math.cos(th), PY + side * 150 * S * Math.sin(th) + 108 * S];
+    // the pans carry on up after the beam has stopped, and drop back onto slack cords
+    const hop = (p) => (p > 0 ? 44 * Math.exp(-p * 4.5) * Math.abs(Math.sin(p * 14)) : 0);
+    dusk(F, t, 1, cam, H);
+    M.sunrise(F, { t, x: 640, y: 330, radius: hit ? 390 + 60 * outCubic(a * 4) : 340, corona: hit ? 1 : 0.5, cam });
+    F.cels((P) => courtyard(P, { t, horizon: H, lit: 1, open: 1, low: 1 }), cam);
+    F.cels((P) => {
+      if (b >= 0) cracks(P, { x: 640, y: GY + 46, g: outCubic((b + 0.04) / 0.4), a: b });
+      dustRing(P, 640, GY + 40, b, false);
+    }, cam);
+    F.cels((P) => {
+      // smears: the shape of each pan dragged along the way it has just come
+      if (swing) for (const side of [-1, 1]) {
+        const [x, y] = pan(side, swing[1]), was = (pan(side, swing[0])[1] - y) * 2;
+        P.fill([[x - 122, y + 4, 1], [x - 80, y + was * 0.7], [x - 20, y + was], [x + 24, y + was * 0.92], [x + 90, y + was * 0.6], [x + 122, y + 4, 1], [x + 60, y + 52], [x - 60, y + 52]], { col: "#a8480c", col2: "#4a1c04", grad: [x, y + was, x, y + 30], a1: 0.78, soft: 5, wob: 0 });
+        for (const dx of [-86, -30, 40, 94]) P.line([[x + dx, y + was * 1.15], [x + dx, y + was * 0.2]], [0, 7, 1], [1.8, 1.4, 0.6], { a1: 0.8 });
+      }
+      greatBalance(P, { x: 640, y: PY, s: S, tilt, ground: GY, t: twos(t), rim: "#ffe08a", glow: hit ? 0.2 + 0.35 * Math.exp(-a * 4) : 0, shelled: broke < 0, broke, neg, lift: [hop(t - 12.02), hop(t - 12.08)] });
+      dustRing(P, 640, GY + 40, b, true);
+      if (hit) {
+        burst(P, a, 888, 390, 34, 500, "#3a1048", 9);
+        for (const side of [-1, 1]) {
+          const x = 640 + side * 250;
+          burst(P, a, x, 385, 12, 280, "#fff0b8", x);
+          if (a < 0.2) {
+            const g = 60 + 180 * outCubic(a * 5), w = 17 * (1 - a * 4);
+            P.line([[x + side * 0.5 * g, PY - 0.7 * g], [x + side * 0.75 * g, PY], [x + side * 0.5 * g, PY + 0.7 * g]], [0, w, 0], [2.6, 2.2, 1.2], { wob: 0 });
+            P.line([[x - 120, 392 + 0.2 * g], [x, 384 + 0.35 * g], [x + 120, 392 + 0.2 * g]], [0, w, 0], [2.4, 1.9, 0.9], { wob: 0 });
+          }
+        }
+      }
+    }, cam);
+    if (hit && !neg) F.sky("SPEED", { t, a: "#fff2c0", aa: 0.7 * (1 - ramp(0.1, 0.5, a)), b: [640, PY, 0.5, 0], blend: "over" });
+    petals(F, t, { n: 30, seed: 6, ...(hit ? { burst: [640, 250, a + 0.25], size: 1.5 } : { fall: -30, drift: 30 }) });
+    return { bloom: neg ? 0.2 : 0.5, knee: 0.97, neg: neg ? 1 : 0, flash: a >= 0 && a < 0.04 ? 0.5 : 0, flashC: [1, 0.95, 0.74], zoomBlur: a >= 0.125 ? 0.04 * Math.exp(-(a - 0.125) * 10) : 0, zoomAt: [0.5, 0.7] };
+  }],
+  // and the courtyard breaks under the weight of it
+  [12.7, (F, t) => {
+    const a = t - 12.7, g = 0.6 + 0.4 * outCubic(a / 0.5), d = twos(t), cam = { x: 650 - 16 * a, y: 420 - 10 * a, zoom: 1.2 - 0.07 * outCubic(a / 1.5), roll: 0.085 };
+    const wave = Math.exp(-Math.max(0, a - 0.08) * 5) * ramp(0, 0.08, a), back = outCubic(ramp(BREAK, BREAK + 0.2, d));
+    // her own shock: crushed down for two frames, thrown up and back, then she finds her feet
+    const b = t - BREAK, [sx, sy, mx, my] = b < 0 ? [1, 1, 0, 0] : b < 0.083 ? [1.13, 0.85, 0, 0] : b < 0.167 ? [0.92, 1.1, -46, -26] : [1, 1 + 0.025 * Math.exp(-(b - 0.167) * 5), -46 * (1 - smooth(0.25, 1.1, b)), -12 * (1 - smooth(0.167, 0.42, b))];
+    const shock = b < 0 ? 0 : Math.exp(-Math.max(0, b - 0.16) * 3.5);
+    dusk(F, t, 0.95, cam, 420, [330, 300, 0.7]);
+    M.sunrise(F, { t, x: 330, y: 300, radius: 330, corona: 0.8, cam });
+    F.cels((P) => courtyard(P, { t, horizon: 420, lit: 1, open: 1 }), cam);
+    F.cels((P) => cracks(P, { x: 620, y: 610, g, a }), cam);
+    F.cels((P) => {
+      shafts(P, t, g * (1 - 0.6 * ramp(0.6, 1.5, a)), fissures(620, 610, g).filter((_, i) => i % 3 !== 1));
+      // the army, taken off its feet, turning over and coming apart
+      for (const [x, y, h, i] of [[660, 470, 130, 1], [790, 520, 170, 4], [1180, 480, 150, 2], [700, 640, 190, 6], [1230, 640, 230, 3]]) {
+        const fly = outCubic(ramp(0.02 * i, 0.9, a)), dir = x < 760 ? 0.6 : 1, rot = dir * fly * (1.9 + hash(i)), px = x + 130 * dir * fly, py = y - (110 + 100 * hash(i + 3)) * Math.sin(fly * 2.3);
+        const mid = py - h * 0.55, open = 1 + 2.1 * fly;
+        if (fly < 0.04) armour(P, { at: [px, py, h], face: -1, seed: i, rim: "#ffe08a" });
+        else PLATES.forEach(([kind, u, v], j) => {
+          const s = i * 11 + j, spin = (hash(s) - 0.5) * 7 * fly + rot * 0.4;
+          piece(P, kind, px + (u * open + (hash(s + 1) - 0.5) * 0.5 * fly) * h * 1.1, mid + (v * open + (hash(s + 2) - 0.5) * 0.45 * fly) * h + 130 * fly * fly * hash(s + 3), h * 1.55, spin, "#ffe08a");
+        });
+      }
+      claimant(P, { t: d * (1 + 2 * wave), at: [940 + 90 * back, 660, 500], blow: 0.5 + 0.2 * wave, rim: "#ffe08a", bow: 0.45 * back + 0.55 * smooth(13.1, 13.9, d), split: smooth(12.85, 13.4, d), glow: 1 - smooth(13.3, 13.9, d) });
+      P.fill([[214, 700], [364, 680], [624, 708], [464, 732]], { col: "#100c04", a1: 0.7, soft: 12 });
+      P.with((x, y) => [384 + mx + (x - 384) * sx, 704 + my + (y - 704) * sy], () => M.marel(P, { t: d, expr: "power", at: [384, 704, 500], rim: "#ffe08a", back: 0.55, wind: 2.6 + 7 * shock, tilt: -0.12 * shock, release: (b < 0 ? 0.55 : b < 0.083 ? 0.25 : 1 + 0.5 * shock) - 0.55 * smooth(13.2, 14.0, d), roll: -0.09 * shock, pitch: b >= 0 && b < 0.083 ? 0.22 : -0.14 * shock, open: b >= 0 && b < 0.083 ? 0.05 : 1.04 + 0.16 * shock, mouth: b >= 0.083 ? 0.45 * shock : 0, tq: 0.55 * shock }));
+      burst(P, t - 13.15, 1000, 260, 26, 360, "#f4e3c4", 17);
+    }, cam);
+    petals(F, t, { n: 44, seed: 13, burst: [430, 500, a + 0.2], fall: 40, size: 1.2 });
+    return { bloom: 0.6, knee: 0.95, flash: t >= BREAK && t < BREAK + 0.04 ? 0.22 : 0, flashC: [1, 0.9, 0.6] };
+  }],
+  // quiet. Two weights on two pans: a gold ghost of one is lifted, laid on the other, and there is no difference
+  [14.2, (F, t) => {
+    const u = ramp(14.2, 15.0, t), d = twos(t), cam = { x: 640, y: 366 + 6 * u, zoom: 1.02 + 0.045 * u };
+    dusk(F, t * 0.4, 0.85, { zoom: 1.3, y: 320 }, 560);
+    M.sunrise(F, { t: t * 0.4, x: 640, y: 450, radius: 230, rays: 0.55 });
+    F.cels((P) => courtyard(P, { t, horizon: 560, lit: 0.8, open: 1, low: 1 }), { x: 640, y: 420, zoom: 1.15 });
+    F.cels((P) => {
+      greatBalance(P, { x: 640, y: 196, s: 1.72, tilt: 0, ground: 650, t: 0, rim: "#ffe08a" });
+      // where the two weights hang (the pans sit a hair off true)
+      const x0 = 640 - 258 - 4.3, x1 = 640 + 258 + 4.3, wy = 196 + 96 * 1.72, r = 24 * 1.72, go = smooth(14.38, 14.76, t), fit = t - 14.76;
+      if (fit >= 0) {
+        const k = Math.exp(-fit * 3);
+        for (const x of [x0, x1]) {
+          P.fill(Array.from({ length: 16 }, (_, i) => [x + Math.cos(i / 2.55) * r * 3, wy - 6 + Math.sin(i / 2.55) * r * 3]), { col: [1.3, 0.85, 0.22], add: 1, soft: r * 2.4, a1: 0.35 + 0.5 * k, wob: 0 });
+          ghost(P, x, wy, r, 0.55 + 0.45 * k);
+        }
+      } else ghost(P, mix(x0, x1, go), wy - 120 * Math.sin(go * 3.1416), r, smooth(14.24, 14.36, t));
+      // she watches it from the near corner, her face turned up to the pans
+      M.marel(P, { t: d, expr: "calm", at: [160, 1118, 735], rim: "#ffd86a", back: 0.2, staff: false, tq: 1, yaw: 0.42, pitch: -0.16, roll: -0.1, look: [8, -8], wind: 1.2 });
+    }, cam);
+    petals(F, t * 0.55, { n: 18, seed: 27, size: 1.5, drift: 30 });
+    return { bloom: 0.55, knee: 0.97 };
+  }],
+  // she shuts her eyes on a small smile
+  [15.0, (F, t) => {
+    const u = ramp(15.0, 15.6, t), d = twos(t), cam = { x: 575 + 10 * u, y: 268, zoom: 1.72 + 0.07 * u, roll: 0.05 };
+    const bg = { x: 640, y: 380, zoom: 1.3 };
+    dusk(F, t * 0.4, 0.9, bg);
+    M.sunrise(F, { t: t * 0.4, x: 840, y: 330, radius: 260, rays: 0.6 });
+    F.cels((P) => courtyard(P, { t, horizon: 500, lit: 0.9, open: 1 }), bg);
+    F.cels((P) => M.marel(P, { t: d, expr: "calm", staff: false, rim: "#ffd86a", back: 0.15, tq: -0.8, yaw: -0.3, pitch: 0.05, roll: -0.11, open: d < 15.2 ? 0.8 : 0, wind: 1.3 }), cam);
+    petals(F, t * 0.7, { n: 18, seed: 33, size: 2, drift: 90 });
+    const w = inCubic(ramp(15.4, 15.6, t));
+    return { bloom: 0.6 + 0.2 * w, knee: 0.97, flash: w * 0.68, flashC: [1, 0.95, 0.8] };
+  }],
+  // daylight. She stands on the pup's spot, becomes light, the light draws in to the pup's shape, and there is the pup
+  [15.6, (F, t) => {
+    const k = 1 - smooth(15.92, 16.32, t), back = smooth(16.05, 16.62, t), cam = { x: mix(PUP[0], 640, back), y: mix(440, 360, back), zoom: mix(1.62, 1, back) };
+    F.sky("HIDE", { t, tex: F.plate(t), k: t < 16.38 ? 1 : 0, aa: 0, ...cam });
+    if (t < 16.66) F.cels((P) => {
+      const white = smooth(15.78, 15.9, t);
+      if (white < 1) M.marel(P, { t: twos(t), expr: "calm", at: [PUP[0], PUP[1], 405], rim: "#ffd86a", open: 0, wind: 1.6 });
+      light(P, PUP[0], PUP[1], { t, k, a: white * (1 - smooth(16.37, 16.5, t)) });
+      burst(P, t - 16.36, PUP[0], PUP[1] - 58, 30, 280, "#ffe9b0", 23);
+      spiral(P, t, PUP[0], PUP[1] + 10, (1 - smooth(16.0, 16.5, t)) * 0.95, 30, 170);
+    }, cam);
+    petals(F, t, { n: t < 16.45 ? 34 : 0, seed: 50, burst: [PUP[0], PUP[1] - 130, t - 15.6 + 0.15], size: 1 - ramp(16.0, 16.45, t), fall: 90 });
+    const c = 1 - smooth(15.9, 16.55, t);
+    return { flash: 0.68 * (1 - smooth(15.6, 15.85, t)), flashC: [1, 0.95, 0.8], bloom: 0.7 * c, vig: 0, grain: 0.03 * c, fringe: 0.008 * c, sat: 1, knee: 1.05 };
+  }],
+  // the live world, untouched
+  [HOME, (F, t) => {
+    F.sky("PLATE", { t, tex: F.plate(t), aa: 0 });
+    return { bloom: 0, vig: 0, grain: 0, fringe: 0, sat: 1 };
+  }],
 ];
 
 export function draw(F, t) {
+  let i = SHOTS.length - 1;
+  while (i > 0 && SHOTS[i][0] > t + 1e-6) i--;
   F.begin();
-  const o = SHOTS[Math.min(SHOTS.length - 1, Math.floor(t))](F, t);
-  F.end({ t, bloom: 0.55, knee: 0.95, ...o });
+  F.jolt = t > 15.4 ? [0, 0] : shake(clamp(t, 0, dur), HITS);
+  F.end({ t, ...SHOTS[i][1](F, t) });
 }

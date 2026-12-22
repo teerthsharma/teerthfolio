@@ -1,14 +1,14 @@
 // Gyre, warden of the closed loop: an original storm-king seal made for this film (the file keeps the pipeline's name).
 // A persimmon mane whose crest curls back on itself, a one-edged halo, a violet storm cloak, silver, a forked staff, gold lightning.
-import { mix, mixc, scale } from "../painter.js";
+import { mix, mixc, rgb, scale } from "../painter.js";
 import { SKULL, flip, hash, sealHead, turn } from "./seal-head.js";
-import { HAIR, fringe, maneBack, maneFront, maneOutline, sway } from "./gyre-mane.js";
+import { HAIR, fringe, maneBack, maneFront, sway } from "./gyre-mane.js";
 import { FUR, GOLD, INK, METAL, bolt, fist, halo, openHand, ribbon, staff } from "./gyre-gear.js";
 
-export { bolt, halo, staff, turn };
+export { bolt, halo, staff, turn, cloak };
 const CLOTH = { out: "#43309c", far: "#1b1250", lit: "#6a50c8", line: "#0b0822", lining: "#b32e56", liningDark: "#611441" };
 const RIM = "#ffc457", COOL = "#8f7bff";
-const PAL = { ...FUR, dark: "#6b6582", ink: INK, eye: "#27e39a", eyeDark: "#033a2c", eyeHot: [0.55, 1.9, 1.15], nose: "#2b2740" };
+const PAL = { ...FUR, dark: "#6b6582", ink: INK, eye: "#9a6cff", eyeDark: "#1a0a44", eyeHot: [1.25, 0.85, 2.3], nose: "#2b2740" };
 const EXPR = {
   calm: { open: 0.7, grin: 0, glow: 0.9, brow: -1 },
   power: { open: 1, grin: 0.85, glow: 1.8, brow: 2 },
@@ -16,11 +16,48 @@ const EXPR = {
 };
 // camera framings: hand one to F.cels
 export const CAM = { close: { x: 640, y: 210, zoom: 3, roll: -0.04 }, bust: { x: 640, y: 262, zoom: 0.9 }, full: { x: 630, y: 572, zoom: 0.455 } };
-const HEIGHT = 1420, FEET = 1330;
+// the legs below the belt are pressed short, so he stands like a seal and not like a man
+const squat = (x, y) => [x, y > 800 ? 800 + (y - 800) * 0.8 : y];
+const HEIGHT = 1420;
+export const FEET = 800 + (1330 - 800) * 0.8;
+
+// the pup's proportions on the shared head: a round wide skull sunk into the collar, fat whisker pads
+export const headT = (x, y) => [640 + (x - 640) * (1.33 + 0.09 * Math.min(1, Math.max(0, (230 - y) / 110))), 300 + (y - 300) * 1.04 + 82];
+// the mane keeps its own, smaller measure, so it does not swallow the face
+const maneT = (x, y) => [640 + (x - 640) * 1.1, 300 + (y - 300) * 1.02 + 76];
+const muzzle = (x, y, z) => (z >= 22 && z <= 40 && y > 225 ? [640 + (x - 640) * 1.05, 250 + (y - 250) * 1.08, 1.05] : [x, y]);
+// the shared head's slit eyes and socket shadows read as a cat in goggles: they are left out and eyes() draws his own
+const noEyes = (P) => ({
+  fill: (q, o = {}) => { if (o.z !== 8 && o.z !== 14) P.fill(q, o); },
+  line: (q, w, c, o = {}) => { if (![10, 14, 16, 18].includes(o.z)) P.line(q, w, c, o); },
+});
+
+// round and big as the pup's: dark pupil, two catch lights, the gold loop between iris and pupil
+// s: -1 has the inner corner toward +x, 1 toward -x. wide foreshortens it
+function eye(P, cx, cy, s, o, wide = 1) {
+  const { open = 1, look = [0, 0], glow = 1 } = o, at = (u, v, c) => [cx - s * u * wide, cy + v, ...(c ? [1] : [])];
+  const lid = (u, v) => mix(6 + u * 0.18, v, Math.max(0, open));
+  const q = [[-34, -12, 1], [-17, -26], [8, -23], [31, -1, 1], [22, 17], [0, 27], [-24, 19]].map(([u, v, c]) => at(u, lid(u, v), c));
+  const upper = [[-42, -15], [-34, -12], [-17, -26], [8, -23], [31, -1]].map(([u, v]) => at(u, lid(u, v) - 1));
+  if (open < 0.12) return P.line([at(-34, -2), at(-4, 10), at(28, 6)], [2, 8, 2], INK, { z: 14 });
+  P.fill(q, { z: 14, col: "#efe6ff", col2: "#b9a2f2", grad: [cx, cy + 25, cx, cy - 21], ink: INK, inkW: 3.4 });
+  const e = [cx - s * 2 + look[0], cy + 2 + look[1]], disc = (r, dx = 0, dy = 0) => Array.from({ length: 14 }, (_, i) => [e[0] + (dx + r * Math.cos((i / 14) * 6.283)) * wide, e[1] + dy + r * 1.04 * Math.sin((i / 14) * 6.283)]);
+  const C = { z: 14, clip: q, wob: 0 };
+  P.fill(disc(40), { z: 14, col: scale(PAL.eyeHot, 0.1 * glow), add: 1, soft: 30, wob: 0, clip: q });
+  P.fill(disc(23), { ...C, col: PAL.eye, col2: PAL.eyeDark, grad: [e[0], e[1] + 14, e[0], e[1] - 18], ink: PAL.eyeDark, inkW: 2.4 });
+  P.fill(disc(12, 0, 11), { ...C, col: scale(PAL.eyeHot, 0.6 * Math.min(1.5, glow)), soft: 6 });
+  P.fill(disc(13), { ...C, col: "#0c0418" });
+  P.line(disc(16.5).concat([disc(16.5)[0]]), [2.2, 2.2], [1.5, 1.05, 0.3], C);
+  P.fill(disc(7, -8, -9), { ...C, col: [2, 1.9, 2] });
+  P.fill(disc(3.6, 9, 9), { ...C, col: [2, 1.9, 2] });
+  P.line(upper, [1, 7, 9, 7, 2], INK, { z: 14 });
+  P.line([at(-24, lid(-24, 19) + 6), at(0, lid(0, 27) + 7), at(18, lid(18, 22) + 4)], [0, 2.6, 0], INK, { z: 14, a1: 0.8 });
+}
+const eyes = (P, o) => { for (const s of [-1, 1]) eye(P, 640 + s * 63, 207, s, o); };
 
 // ---- the face over sealHead: circlet, brow tufts, earring, the mouths ----------------------------------------------------------------
 function face(P, o) {
-  const { brow = 0, shout = 0, grin = 0, t = 0 } = o;
+  const { brow = 0, shout = 0, grin = 0, t = 0, jaw = 1 } = o;
   // the circlet: a thin silver band under the mane, one ring stone
   const band = [[520, 170], [558, 144], [600, 132], [640, 136], [680, 132], [722, 144], [760, 170]];
   P.line(band, [9, 11, 11, 13, 11, 11, 9], INK, { z: 39 });
@@ -32,19 +69,17 @@ function face(P, o) {
     const b = m([[540, 160, 1], [570, 164], [598, 175 + brow * 0.6], [621, 194 + brow, 1], [599, 188 + brow * 0.8], [574, 178 + brow * 0.3], [556, 172]]);
     P.fill(b, { z: 30, col: HAIR.dark, col2: HAIR.deep, grad: [640, 165, 640, 190], hard: 0.7, ink: INK, inkW: 2.2 });
   }
+  const fang = (x, y, h, c = {}) => P.fill([[x - 7, y, 1], [x + 7, y, 1], [x + 1, y + h, 1]], { z: 28, col: "#efe8e4", ink: INK, inkW: 1.8, ...c });
   if (!shout && grin < 0.3) { // the closed smirk, one fang out
     P.line([[612, 298], [642, 303], [668, 297], [686, 282]], [1, 3.6, 3, 0], INK, { z: 28 });
-    P.fill([[658, 299, 1], [671, 296, 1], [665, 313, 1]], { z: 28, col: "#efe8e4", ink: INK, inkW: 1.6 });
-  }
-  if (shout) {
-    const maw = [[574, 286, 1], [608, 298], [640, 291, 1], [672, 298], [706, 286, 1], [700, 326], [676, 362], [640, 374], [604, 362], [580, 326]];
-    P.fill(maw, { z: 24, col: "#3a0a1c", col2: "#160410", grad: [640, 300, 640, 366], ink: INK, inkW: 3.6 });
-    const C = { z: 24, clip: maw };
-    P.fill([[606, 350], [622, 334], [640, 342], [658, 334], [674, 350], [662, 372], [618, 372]], { ...C, col: "#b8405a", col2: "#751a3a", grad: [640, 336, 640, 370], ink: INK, inkW: 2 });
-    P.line([[640, 344], [640, 362]], [2.6, 0], "#5a1030", C);
-    const tooth = (x, y, w, h) => P.fill([[x - w, y, 1], [x + w, y, 1], [x + w * 0.1, y + h, 1]], { ...C, col: "#efe8e4", ink: INK, inkW: 1.8 });
-    for (const sx of [-1, 1]) { tooth(640 + sx * 47, 291, 10, 33); tooth(640 + sx * 28, 296, 8, 15); tooth(640 + sx * 10, 292, 9, 12); tooth(640 + sx * 36, 366, 9, -25); tooth(640 + sx * 17, 374, 8, -14); }
-    P.line([[596, 376], [640, 388], [684, 376]], [0, 3, 0], INK, { z: 20 });
+    fang(664, 298, 13);
+  } else {
+    const open = shout ? (y) => 290 + (y - 290) * jaw : (y) => y;
+    const maw = (shout ? [[590, 290, 1], [616, 298], [640, 293, 1], [664, 298], [690, 290, 1], [682, 326], [664, 354], [640, 362], [616, 354], [598, 326]] : [[598, 296, 1], [620, 300], [640, 294, 1], [660, 300], [686, 288, 1], [672, 314], [644, 328], [614, 318]]).map(([x, y, c]) => [x, open(y), ...(c ? [1] : [])]);
+    P.fill(maw, { z: 24, col: "#3a0a1c", col2: "#160410", grad: [640, 300, 640, open(350)], ink: INK, inkW: 3.6 });
+    const C = { z: 24, clip: maw }, low = shout ? open(350) : 320;
+    P.fill([[614, low + 6], [626, low - 14], [640, low - 8], [656, low - 16], [670, low + 4], [658, low + 22], [626, low + 22]], { ...C, col: "#b8405a", col2: "#751a3a", grad: [640, low - 14, 640, low + 16], ink: INK, inkW: 2 });
+    for (const sx of [-1, 1]) fang(640 + sx * 28, shout ? 295 : 298, shout ? 19 : 13, C);
   }
   // one long ear-ring cord with a silver ring and a gold drop
   const d = 4 * Math.sin(t * 3.1);
@@ -55,27 +90,23 @@ function face(P, o) {
 
 // what the sealHead shading lacks for this light: the fringe's cast shadow, one hard shadow side, the warden's cheek loops
 function shade(P, o) {
-  const { t = 0, wind = 1, rim, open = 1, look = [0, 0], glow = 1 } = o, on = { clip: SKULL };
+  const { t = 0, wind = 1, rim } = o, on = { clip: SKULL };
   P.fill(fringe(t, wind).map(([x, y, c]) => [x - 5, y + 15, c]), { ...on, z: 14, col: "#35224f", a1: 0.62 });
   P.fill([[748, 140, 1], [810, 140], [810, 420], [640, 420, 1], [692, 372], [736, 332], [744, 276], [722, 230, 1], [750, 212]], { ...on, z: 8, col: "#3b2766", a1: 0.5 });
   P.line([[762, 176], [774, 224], [775, 278], [766, 330], [724, 372]], [0, 7, 9, 6, 0], rim, { ...on, z: 0 });
-  for (const m of [(p) => p, flip]) {
-    // one tapering blade of paint under each outer eye, apart from the whiskers
-    P.fill(m([[543, 240, 1], [556, 246], [547, 268], [522, 300, 1], [531, 270], [534, 252]]), { ...on, z: 14, col: HAIR.mid, col2: HAIR.dark, grad: [546, 244, 526, 296], ink: INK, inkW: 1.8 });
-  }
-  if (open < 0.5) return;
-  // the loop in each eye
-  for (const x of [580, 700]) P.line(Array.from({ length: 13 }, (_, i) => [x + look[0] + 6.6 * Math.cos(i / 1.91), 198.5 + look[1] + 6.6 * Math.sin(i / 1.91)]), [1.7, 1.7], [2.2 * glow, 1.5 * glow, 0.35], { z: 14, wob: 0 });
 }
 
 export function head(P, o = {}) {
   const e = { ...(EXPR[o.expr ?? "calm"]), ...o, rim: o.rim ?? RIM };
-  P.with(turn(o), () => {
-    sealHead(P, { t: o.t, open: e.open, grin: e.grin, brow: e.brow, glow: e.glow, look: o.look, four: false, pal: PAL, rim: e.rim });
-    shade(P, e);
-    face(P, e);
+  P.with(headT, () => P.with(turn(o), () => {
+    P.with(muzzle, () => {
+      sealHead(noEyes(P), { t: o.t, open: 1, grin: 0, brow: e.brow, four: false, pal: PAL, rim: e.rim });
+      shade(P, e);
+      eyes(P, e);
+      face(P, e);
+    });
     if (e.hair !== false) maneFront(P, { ...e, cool: o.cool ?? COOL });
-  });
+  }));
 }
 
 // ---- the body -----------------------------------------------------------------------------------------------------------------------
@@ -127,15 +158,12 @@ function leg(P, spine, w, o) {
   for (const [i, j] of [[0, 0.5], [1, 0.62]]) P.line([mixp(spine[i], spine[i + 1], j), [mixp(spine[i], spine[i + 1], j + 0.2)[0] - 20, mixp(spine[i], spine[i + 1], j + 0.25)[1]], mixp(spine[i], spine[i + 1], 0.98)], [0, 6, 0], INK, { clip: cloth.poly });
 }
 
-const NECK = [[548, 300], [538, 380], [500, 440], [520, 520], [640, 590], [760, 520], [780, 440], [742, 380], [732, 300]];
+const CHEST = [[560, 440], [640, 424], [720, 440], [688, 462], [640, 566], [592, 462]];
 const TORSO = [[452, 462, 1], [540, 430], [592, 448], [640, 560, 1], [688, 448], [740, 430], [830, 462, 1], [838, 540], [794, 640], [748, 720], [744, 790, 1], [536, 790, 1], [532, 720], [486, 640], [444, 540]];
 function torso(P, o) {
   const { t = 0, wind = 1, rim = RIM } = o, s = sway(t, wind);
-  P.fill(NECK, { col: FUR.light, col2: FUR.fur, grad: [640, 560, 640, 380], ink: INK, inkW: 2.8, tex: 0.35, rim, rimW: 7, rimDir: [0.9, -0.2] });
-  const N = { clip: NECK };
-  P.fill([[520, 300], [760, 300], [756, 390], [700, 418], [640, 432], [580, 418], [524, 390]], { ...N, col: FUR.dark, a1: 0.95, soft: 3 });
-  for (const m of [(p) => p, flip]) P.fill(m([[548, 400], [590, 440], [612, 500], [640, 570], [600, 530], [556, 500], [522, 450]]), { ...N, col: FUR.dark, a1: 0.7, soft: 2 });
-  for (let i = 0; i < 80; i++) { const x = 540 + 200 * hash(i + 11), y = 405 + 130 * hash(i + 47), d = (x - 640) * 0.08; P.line([[x, y], [x + d * 0.5, y + 9], [x + d, y + 17]], [0, 2, 0], i % 3 ? FUR.pale : INK, { ...N, a1: 0.65 }); }
+  P.fill(CHEST, { col: FUR.pale, col2: FUR.light, grad: [640, 560, 640, 460], ink: INK, inkW: 2.8, tex: 0.35, rim, rimW: 6, rimDir: [0.9, -0.2] });
+  for (let i = 0; i < 30; i++) { const x = 590 + 100 * hash(i + 11), y = 470 + 70 * hash(i + 47), d = (x - 640) * 0.08; P.line([[x, y], [x + d * 0.5, y + 9], [x + d, y + 17]], [0, 2.4, 0], FUR.fur, { clip: CHEST }); }
   // the wrap tunic
   P.fill(TORSO, { col: "#3b2a6e", col2: "#1d1442", grad: [560, 450, 720, 780], hard: 0.5, jag: 20, ink: INK, inkW: 3.4, tex: 0.3, shade: "#1b123c", shadeW: 36, rim, rimW: 9, rimDir: [0.9, -0.3] });
   const T = { clip: TORSO };
@@ -183,23 +211,22 @@ function limb(P, a, b, w, o) {
 }
 function bracer(P, a, b, o) {
   const rim = o.rim ?? RIM, dx = b[0] - a[0], dy = b[1] - a[1], l = Math.hypot(dx, dy) || 1, at = (u, v, c) => [a[0] + dx * u - (dy / l) * v, a[1] + dy * u + (dx / l) * v, ...(c ? [1] : [])];
-  const q = [at(0.2, -48, 1), at(0.42, -34), at(0.7, -29), at(0.92, -35, 1), at(0.86, 0), at(0.92, 35, 1), at(0.7, 29), at(0.42, 36), at(0.3, 50, 1), at(0.36, 6, 1)];
-  P.fill(q, { col: METAL.base, col2: METAL.shade, grad: [...at(0.5, -34), ...at(0.5, 36)], hard: 0.8, ink: INK, inkW: 3, shade: METAL.deep, shadeW: 14, rim, rimW: 5 });
-  P.line([at(0.34, -14), at(0.6, -10), at(0.88, -14)], [0, 8, 0], METAL.hi, { clip: q });
-  P.line([at(0.4, 14), at(0.64, 8), at(0.84, 16)], [0, 5, 0], METAL.deep, { clip: q });
-  for (const u of [0.52, 0.76]) P.line([at(u, -44), at(u + 0.07, 0), at(u, 44)], [7, 9, 7], HAIR.mid, { clip: q });
+  const q = [at(0.36, -41, 1), at(0.62, -34), at(0.93, -25, 1), at(0.97, 0), at(0.93, 25, 1), at(0.62, 36), at(0.36, 43, 1), at(0.42, 0)];
+  P.fill(q, { col: METAL.base, shade: METAL.shade, shadeW: 14, ink: INK, inkW: 3, rim, rimW: 5 });
+  P.fill([at(0.34, 8), at(0.62, 9), at(1, 4), at(1, 50), at(0.34, 56)], { clip: q, col: METAL.shade });
+  for (const u of [0.54, 0.8]) P.line([at(u, -44), at(u + 0.07, 0), at(u, 44)], [6, 8, 6], METAL.deep, { clip: q });
+  P.line([at(0.42, -18), at(0.66, -15), at(0.9, -12)], [0, 7, 0], METAL.hi, { clip: q });
 }
-function sleeve(P, a, b, o) {
-  const rim = o.rim ?? RIM, dx = b[0] - a[0], dy = b[1] - a[1], l = Math.hypot(dx, dy) || 1;
-  // n is the side of the arm that hangs, so the drape always falls under it
-  const k = dx < 0 ? -1 : 1, n = [(-dy / l) * k, (dx / l) * k], at = (u, v, x = 0, y = 0, c) => [a[0] + dx * u + n[0] * v + x, a[1] + dy * u + n[1] * v + y, ...(c ? [1] : [])];
-  const q = [at(-0.05, -54), at(0.35, -56), at(0.66, -58, 0, 0, 1), at(0.74, 42, 0, 0, 1), at(0.66, 70, 0, 22), at(0.52, 76, 0, 58, 1), at(0.36, 66, 0, 18), at(-0.05, 58)];
-  P.fill(q, { col: "#5840b0", col2: "#261a62", grad: [a[0], a[1] - 60, a[0], a[1] + 130], hard: 0.55, jag: 16, ink: INK, inkW: 3.4, tex: 0.25, shade: "#1d1450", shadeW: 26, rim, rimW: 7 });
-  const S = { clip: q };
-  P.line([at(0.02, -10), at(0.3, 16, 0, 10), at(0.52, 66, 0, 40)], [0, 16, 0], CLOTH.line, S);
-  P.line([at(0.14, -36), at(0.44, -18), at(0.66, 24, 0, 8)], [0, 8, 0], CLOTH.lit, S);
-  P.line([at(0.64, -62), at(0.69, -8), at(0.73, 46)], [15, 17, 15], INK);
-  P.line([at(0.64, -60), at(0.69, -8), at(0.73, 44)], [8, 10, 8], METAL.base);
+function sleeve(P, s, e, h, o) {
+  const rim = o.rim ?? RIM, m = [mix(e[0], h[0], 0.45), mix(e[1], h[1], 0.45)];
+  const r = ribbon([[s[0], s[1]], e, m], [120, 104, 92], 14);
+  P.fill(r.poly, { col: "#5840b0", col2: "#261a62", grad: [s[0], s[1] - 60, e[0], e[1] + 70], hard: 0.55, jag: 16, ink: INK, inkW: 3.4, tex: 0.25, shade: "#1d1450", shadeW: 26, rim, rimW: 7 });
+  const S = { clip: r.poly };
+  P.line([[mix(s[0], e[0], 0.3), mix(s[1], e[1], 0.3) + 24], [e[0], e[1] + 10], [m[0], m[1] + 22]], [0, 15, 0], CLOTH.line, S);
+  P.line([[mix(s[0], e[0], 0.2), mix(s[1], e[1], 0.2) - 22], [e[0], e[1] - 20], [mix(e[0], m[0], 0.6), mix(e[1], m[1], 0.6) - 18]], [0, 9, 0], CLOTH.lit, S);
+  const dx = m[0] - e[0], dy = m[1] - e[1], l = Math.hypot(dx, dy) || 1, band = (back) => [[m[0] - (dx / l) * back - (dy / l) * 70, m[1] - (dy / l) * back + (dx / l) * 70], [m[0] - (dx / l) * (back - 8), m[1] - (dy / l) * (back - 8)], [m[0] - (dx / l) * back + (dy / l) * 70, m[1] - (dy / l) * back - (dx / l) * 70]];
+  P.line(band(9), [20, 20, 20], INK, S);
+  P.line(band(9), [12, 12, 12], METAL.base, S);
 }
 
 // the staff arm: arm 0 holds the staff across the body, 1 thrusts it at the sky
@@ -209,13 +236,37 @@ export function staffArm(arm = 0) {
   return { shoulder: S, elbow: E, hand: H, angle: mix(-96, -77, arm) * R };
 }
 function drawStaffArm(P, o) {
-  const a = staffArm(o.arm), rim = o.rim ?? RIM;
-  limb(P, a.shoulder, a.elbow, [106, 98, 68], o);
-  sleeve(P, a.shoulder, a.elbow, o);
+  // low: the staff let down behind him, fork to the ground
+  const a = o.low ? { shoulder: [492, 500], elbow: [396, 626], hand: [318, 704], angle: 2.62 } : staffArm(o.arm), rim = o.rim ?? RIM;
   limb(P, a.elbow, a.hand, [78, 74, 48], o);
+  sleeve(P, a.shoulder, a.elbow, a.hand, o);
   bracer(P, a.elbow, a.hand, o);
   if (o.staff !== false) staff(P, a.hand, a.angle, { t: o.t, glow: o.glow ?? EXPR[o.expr ?? "calm"].glow - 0.6 + 0.8 * (o.arm ?? 0), rim });
   fist(P, a.hand, a.angle, { rim });
+}
+
+// ---- the two handed thrust: the fork comes at the lens, so everything down the shaft grows ----------------------------------------
+export function thrustArm(push = 1) {
+  const ang = 0.2, back = (1 - push) * 150, v = [Math.cos(ang), Math.sin(ang)], H = [570 - v[0] * back, 640 - v[1] * back];
+  const grow = (u) => Math.min(1.2, Math.max(0, u / 500));
+  const lens = (x, y) => { const u = (x - H[0]) * v[0] + (y - H[1]) * v[1], w = -(x - H[0]) * v[1] + (y - H[1]) * v[0], k = grow(u), s = 1 + 1.1 * k, U = u * (1 + 0.22 * k); return [H[0] + v[0] * U - v[1] * w * s, H[1] + v[1] * U + v[0] * w * s, s]; };
+  const along = (u) => [H[0] + v[0] * u, H[1] + v[1] * u];
+  return { hand: H, angle: ang, lens, along, front: lens(...along(215)), tip: lens(...along(505)) };
+}
+function drawThrust(P, o) {
+  const a = thrustArm(o.push), rim = o.rim ?? RIM, E = [420, 650], E2 = [920, 560], F = [a.front[0], a.front[1]];
+  limb(P, E2, F, [96, 110, 100], o); sleeve(P, [806, 502], E2, F, o); bracer(P, E2, F, o);
+  P.with(a.lens, () => staff(P, a.hand, a.angle, { t: o.t, glow: o.glow ?? 1.4, rim }));
+  P.with(a.lens, () => fist(P, a.along(215), a.angle, { rim }));
+  limb(P, E, a.hand, [86, 82, 56], o); sleeve(P, [492, 500], E, a.hand, o); bracer(P, E, a.hand, o);
+  fist(P, a.hand, a.angle, { rim });
+}
+// the standing collar's front lip, over the jaw: the head sits down in it, with no neck
+function lip(P, o) {
+  const q = [[488, 396, 1], [548, 436], [640, 462], [732, 436], [792, 396, 1], [788, 462], [724, 512], [640, 532, 1], [556, 512], [492, 462]];
+  P.fill(q, { col: CLOTH.out, col2: CLOTH.far, grad: [640, 420, 640, 520], ink: INK, inkW: 3.6, tex: 0.25, shade: "#160f36", shadeW: 20, rim: o.rim ?? RIM, rimW: 7 });
+  P.line([[500, 410], [556, 446], [640, 472], [724, 446], [780, 410]], [3, 8, 8, 8, 3], METAL.base, { clip: q });
+  for (const m of [(p) => p, flip]) P.line(m([[540, 446], [600, 488], [640, 532]]), [8, 6, 3], CLOTH.lining, { clip: q });
 }
 
 // ---- the whole of him --------------------------------------------------------------------------------------------------------------
@@ -224,30 +275,84 @@ function scaled(P, k) {
   const ik = k ** 0.6, f = (o = {}) => ({ ...o, inkW: (o.inkW ?? 0) * ik, rimW: (o.rimW ?? 4) * k, shadeW: (o.shadeW ?? 10) * k, soft: (o.soft ?? 0) * k, wob: (o.wob ?? 0.8) * k });
   return { fill: (q, o) => P.fill(q, f(o)), line: (q, w, c, o) => P.line(q, w, c, f(o)), with: (fn, d) => P.with(fn, d) };
 }
+export { scaled };
+// the real collar, wrap and fringe on their own, for the frames where the pup is being dressed
+export { collar, lip, pauldron, torso };
+export const hair = (P, o) => P.with(headT, () => maneFront(P, { rim: RIM, cool: COOL, ...o }));
+
+const legs = (P, o) => P.with(squat, () => {
+  leg(P, [[580, 820], [520, 940], [488, 1056], [452, 1210], [412, 1318]], [160, 160, 116, 76, 96], o);
+  leg(P, [[702, 820], [768, 930], [816, 1040], [812, 1190], [856, 1316]], [160, 158, 116, 76, 96], o);
+  for (const [x, d] of [[412, -1], [856, 1]]) P.fill([[x - 46 * d, 1290, 1], [x + 20 * d, 1282], [x + 100 * d, 1318], [x + 108 * d, 1340, 1], [x - 44 * d, 1342, 1]], { col: "#1b1538", ink: INK, inkW: 3.2, rim: o.rim ?? RIM, rimW: 6, shade: "#0c0920", shadeW: 20 });
+});
 
 function draw(P, o) {
-  const { t = 0, expr = "calm" } = o, e = EXPR[expr];
-  if (o.halo !== false) halo(P, { x: 650, y: 200, r: 372, w: 68, tilt: -0.3, t, glow: (o.glow ?? e.glow) * 0.8, draw: o.loop ?? 1 });
+  const { t = 0, expr = "calm" } = o, e = EXPR[expr], thrust = o.pose === "thrust";
+  if (o.halo !== false) halo(P, { x: 650, y: 244, r: 372, w: 68, tilt: -0.3, t, glow: (o.glow ?? e.glow) * 0.8, draw: o.loop ?? 1 });
   if (o.body !== false) cloak(P, o);
-  P.with(turn(o), () => maneBack(P, { ...o, rim: o.rim ?? RIM }));
+  P.with(maneT, () => P.with(turn(o), () => maneBack(P, { ...o, rim: o.rim ?? RIM })));
   if (o.body !== false) {
     collar(P, o);
-    leg(P, [[580, 820], [520, 940], [488, 1056], [452, 1210], [412, 1318]], [152, 150, 106, 68, 86], o);
-    leg(P, [[702, 820], [768, 930], [816, 1040], [812, 1190], [856, 1316]], [152, 148, 106, 68, 86], o);
-    for (const [x, d] of [[412, -1], [856, 1]]) P.fill([[x - 46 * d, 1290, 1], [x + 20 * d, 1282], [x + 86 * d, 1318], [x + 92 * d, 1340, 1], [x - 44 * d, 1342, 1]], { col: "#1b1538", ink: INK, inkW: 3.2, rim: o.rim ?? RIM, rimW: 6, shade: "#0c0920", shadeW: 20 });
-    // the free arm, out and down, fingers spread
-    const S = [806, 502], E = [908, 628], W = [956, 748];
-    limb(P, S, E, [106, 94, 66], o); sleeve(P, S, E, o);
+    legs(P, o);
     torso(P, o);
-    limb(P, E, W, [76, 72, 46], o); bracer(P, E, W, o); openHand(P, W, 1.02, { rim: o.rim ?? RIM });
+    if (!thrust && o.arms !== false) { // the free arm, out and down, fingers spread
+      // reach: the open hand thrown up and out
+      const [E, W, turned] = o.reach ? [[952, 540], [1036, 416], -1.05] : [[908, 628], [956, 748], 1.02];
+      limb(P, E, W, [76, 72, 46], o); sleeve(P, [806, 502], E, W, o); bracer(P, E, W, o); openHand(P, W, turned, { rim: o.rim ?? RIM });
+    }
     pauldron(P, o);
   }
   head(P, o);
-  if (o.body !== false) drawStaffArm(P, o);
+  if (o.body !== false) { lip(P, o); if (thrust) drawThrust(P, o); else if (o.arms !== false) drawStaffArm(P, o); }
+}
+
+// three-quarter back: a round skull, the muzzle and whisker pad breaking the outline on the right, one eye
+const backT = (x, y) => [640 + (x - 640) * 1.2, 300 + (y - 300) * 1.06 + 58];
+const TURNED = [[650, 96], [724, 108], [778, 146], [798, 196], [802, 232], [830, 244], [862, 254], [878, 278], [868, 300], [846, 310], [852, 326], [834, 350], [790, 368], [714, 388], [612, 380], [548, 336], [524, 254], [540, 170], [588, 116]];
+function turnedHead(P, o) {
+  const { rim } = o, on = { clip: TURNED };
+  P.fill(TURNED, { col: FUR.fur, col2: FUR.dark, grad: [800, 180, 580, 340], hard: 0.7, ink: INK, inkW: 4, tex: 0.3, rim, rimW: 11, rimDir: [1, -0.3] });
+  // the jaw in one hard shadow, inked under
+  P.fill([[880, 306, 1], [820, 340], [756, 348], [690, 330], [640, 290], [560, 420], [900, 420]], { ...on, col: FUR.dark });
+  P.line([[850, 340], [806, 364], [734, 382], [668, 384]], [0, 9, 7, 0], INK);
+  const pad = [[792, 270], [824, 254], [864, 262], [884, 284], [872, 308], [838, 322], [800, 322], [782, 298]];
+  P.fill(pad, { col: FUR.pale, col2: FUR.light, grad: [830, 280, 820, 322], hard: 0.8, ink: INK, inkW: 2.6, rim, rimW: 7, rimDir: [1, -0.2] });
+  P.fill([[846, 242], [868, 246], [884, 262], [874, 274], [856, 270], [844, 256]], { col: "#1c1730", ink: INK, inkW: 3 });
+  P.line([[850, 248], [864, 250], [874, 258]], [0, 4, 0], "#a9adbb");
+  P.line([[878, 280], [852, 312], [826, 316], [804, 306], [800, 296]], [2, 5, 4, 3, 0], INK);
+  for (const [x, y] of [[822, 280], [838, 278], [854, 282], [826, 292], [842, 294], [858, 296]]) P.fill([[x - 2.2, y], [x, y - 2], [x + 2.2, y], [x, y + 2]], { col: INK, wob: 0 });
+  for (let i = 0; i < 4; i++) P.line([[836 - i * 5, 282 + i * 9], [906, 272 + i * 17], [958 - i * 8, 292 + i * 27]], [3.6, 2.4, 0], "#f6eeea");
+  eye(P, 756, 228, -1, o, 0.86);
+  // the warden's brow mark, the same as from the front
+  P.fill([[712, 184, 1], [746, 186], [778, 198 + 4], [798, 216, 1], [772, 208], [744, 200], [724, 194]], { col: HAIR.dark, col2: HAIR.deep, grad: [750, 186, 750, 214], hard: 0.7, ink: INK, inkW: 2.4 });
+}
+export function back(P, o = {}) {
+  const { t = 0, wind = 1 } = o, rim = o.rim ?? RIM, s = sway(t, wind);
+  halo(P, { x: 650, y: 244, r: 372, w: 68, tilt: -0.3, t, glow: 1.4, draw: o.loop ?? 0.2 });
+  cloak(P, o);
+  const coil = Array.from({ length: 60 }, (_, i) => { const a = i * 0.27, r = 160 * (1 - i / 72); return [640 + r * Math.cos(a), 740 + r * Math.sin(a)]; });
+  P.line(coil, [26, 18, 4], INK); P.line(coil, [15, 10, 2], [1.6, 1.0, 0.25]);
+  // the standing collar, seen from behind
+  P.fill([[470, 500, 1], [392, 244], [520, 360], [640, 392], [760, 360], [926, 250], [810, 500, 1], [640, 560]], { col: CLOTH.out, col2: CLOTH.far, grad: [640, 300, 640, 540], ink: INK, inkW: 4, tex: 0.25, rim, rimW: 10 });
+  P.with(maneT, () => maneBack(P, { ...o, rim }));
+  P.with(backT, () => {
+    turnedHead(P, { rim, glow: o.glow ?? 1.3, open: 0.95, look: [6, 0] });
+    // the mane over the back of the skull and down the cloak; the face stays clear
+    for (const [i, q] of [[[630, 112], [526, 210], [486, 370], [400, 560]], [[636, 108], [556, 260], [586, 450], [520, 640]], [[620, 112], [500, 166], [404, 290], [280, 384]], [[642, 108], [612, 240], [586, 390], [668, 540]]].entries()) {
+      const r = ribbon(q.map(([x, y], j) => { const d = s(i + j, j / 2); return [x + d[0], y + d[1]]; }), [54, 96, 70, 0]);
+      P.fill(r.poly, { col: HAIR.mid, col2: HAIR.dark, grad: [640, 200, 640, 560], hard: 0.6, jag: 30, ink: INK, inkW: 3.6, rim, rimW: 8 });
+      P.line(r.mid, [0, 16, 0], HAIR.deep, { clip: r.poly });
+    }
+    const lock = ribbon([[610, 104], [700, 100], [774, 122 + 4 * Math.sin(t * 9)], [826, 160]], [50, 52, 28, 0]);
+    P.fill(lock.poly, { col: HAIR.lit, col2: HAIR.mid, grad: [660, 100, 820, 190], hard: 0.7, ink: INK, inkW: 3.4, rim, rimW: 7 });
+    P.line([[566, 190], [640, 130], [730, 140], [792, 176]], [0, 9, 9, 0], INK);
+    P.line([[570, 188], [642, 131], [730, 141], [788, 173]], [0, 5, 5, 0], METAL.base);
+  });
+  drawStaffArm(P, o);
 }
 
 // The character. o: t, wind, yaw, pitch, roll, expr "calm" | "power" | "shout", arm 0..1, glow, rim, loop 0..1,
-// halo / body / staff: false leaves that out. at: [x, y] of the feet with h: height in sheet px places a small figure.
+// halo / body / staff: false leaves that out; low: staff down; reach: free hand up; pose "thrust" with push 0..1; jaw scales the shout. at: [x, y] of the feet with h: height in sheet px places a small figure.
 export function figure(P, o = {}) {
   if (o.boil !== false) P.boil = Math.floor((o.t ?? 0) * 8) % 3;
   if (!o.at) return draw(P, o);
@@ -267,20 +372,27 @@ export function crackle(P, o = {}) {
 
 // where the fork's point is, in sheet px, for the same options figure() gets: the film hangs its lightning there
 export function tip(o = {}) {
-  const a = staffArm(o.arm), x = a.hand[0] + 500 * Math.cos(a.angle), y = a.hand[1] + 500 * Math.sin(a.angle);
+  let [x, y] = o.pose === "thrust" ? thrustArm(o.push).tip : (() => { const a = staffArm(o.arm); return [a.hand[0] + 500 * Math.cos(a.angle), a.hand[1] + 500 * Math.sin(a.angle)]; })();
   if (!o.at) return [x, y];
   const k = (o.h ?? HEIGHT * 0.5) / HEIGHT;
   return [o.at[0] + (x - 640) * k, o.at[1] + (y - FEET) * k];
 }
 
-const power = staffArm(1);
-export const SILHOUETTE = [
-  cloakPts(0, 1), TORSO, NECK,
-  maneOutline(0, 1), fringe(0, 1),
-  [[548, 800], [700, 800], [870, 1040], [900, 1340], [810, 1342], [760, 1070], [650, 920], [540, 1070], [460, 1342], [364, 1340], [430, 1050]],
-  ribbon([power.shoulder, power.elbow, power.hand], [130, 100, 70]).poly,
-  ribbon([[806, 502], [908, 628], [956, 748], [1010, 850]], [120, 96, 80, 40]).poly,
-  ribbon([0, 1].map((i) => [power.hand[0] + Math.cos(power.angle) * (i ? 300 : -220), power.hand[1] + Math.sin(power.angle) * (i ? 300 : -220)]), [24, 24]).poly,
-  ribbon([0, 1].map((i) => [power.hand[0] + Math.cos(power.angle) * (i ? 500 : 270), power.hand[1] + Math.sin(power.angle) * (i ? 500 : 270)]), [150, 60]).poly,
-];
+// The two tone card: the real figure thresholded to one ink, every part cut from the next by a line of bare paper.
+// o: the same options figure() gets (without at); k is the drawing's size on the sheet, for the weight of the paper lines.
+export function card(P, ink, paper, o = {}) {
+  const k = o.k ?? 1, light = (c) => { const [r, g, b] = rgb(c); return 0.3 * r + 0.59 * g + 0.11 * b; };
+  const tone = (c, at) => (light(c ?? "#000000") > at ? paper : ink);
+  const two = {
+    fill: (q, f = {}) => {
+      if (f.add || (f.soft ?? 0) > 1.5 || (f.a1 ?? 1) < 0.9) return;
+      const col = tone(f.col, 0.72);
+      P.fill(q, { z: f.z, clip: f.clip, cut: f.cut, col, ink: col === ink ? paper : ink, inkW: f.inkW ? Math.max(2.6, 6.5 * k) : 0, inkV: 0.5, wob: 1 });
+    },
+    line: (q, w, c, f = {}) => { if (!f.add && !f.soft && (f.a1 ?? 1) > 0.5) P.line(q, w, tone(c, 0.6), { z: f.z, clip: f.clip, step: f.step, wob: 0 }); },
+    with: (fn, d) => P.with(fn, d),
+  };
+  figure(two, { ...o, boil: false, glow: 0 });
+}
+
 export const PALETTE = { hair: HAIR, cloth: CLOTH, rim: RIM, cool: COOL, gold: GOLD, sky: mixc("#2a1c66", "#000000", 0), deep: scale("#2a1c66", 0.3) };

@@ -9,7 +9,8 @@ export const HAIR = { base: "#0c100e", deep: "#050706", lit: "#27332f", sheen: "
 export const CLOTH = { base: "#262b2c", lit: "#414a47", dark: "#14181a", deep: "#090b0c", edge: "#6f7b72" };
 export const SCARF = { lit: "#f2ff66", base: "#c9f028", shade: "#7fae10", deep: "#3c5c08", ink: "#182402" };
 export const PAPER = { base: "#e4dfc0", shade: "#a39c78" };
-export const FUR = { fur: "#7d817e", dark: "#565c5a", light: "#a9aea9", pale: "#d5d9cf", ink: INK };
+// the pup's own white and cream
+export const FUR = { fur: "#d9d8c8", dark: "#96a092", light: "#e3e2d2", pale: "#eeedde", ink: INK };
 
 export const sway = (t, i, k = 1) => k * (4 * Math.sin(t * 5 + i * 1.7) + 2 * Math.sin(t * 11 + i * 2.3));
 export const hash = (n) => { const s = Math.sin(n * 91.7 + 3.1) * 43758.5453; return s - Math.floor(s); };
@@ -77,9 +78,9 @@ export function lantern(P, { x = 640, y = 360, s = 1, lit = 0, t = 0, seed = 0, 
   const body = [[-26, -61, 1], [26, -61, 1], [45, -40], [54, 0], [45, 40], [26, 61, 1], [-26, 61, 1], [-45, 40], [-54, 0], [-45, -40]];
   P.with(move, () => scaled(P, s, () => {
     const on = lit > 0.02;
-    if (on) glow(P, 0, 0, 150, 0.42 * lit, GLOW, { z });
-    const paper = on ? [mix(0.07, 1.0, lit), mix(0.1, 1.25, lit), mix(0.08, 0.2, lit)] : "#18211b";
-    P.fill(body, { z, col: paper, col2: on ? [mix(0.03, 0.3, lit), mix(0.05, 0.6, lit), 0.04] : "#0a0f0c", grad: [0, -10, 0, 66], hard: 0.55, jag: 10, ink: INK, inkW: 3.6, rim: rim ?? (on ? undefined : "#4d7a22"), rimW: 6, rimDir: [-0.9, -0.35] });
+    if (on) glow(P, 0, 0, 124, 0.24 * lit, GLOW, { z });
+    const paper = on ? [mix(0.07, 0.86, lit), mix(0.1, 1.08, lit), mix(0.08, 0.2, lit)] : "#010403";
+    P.fill(body, { z, col: paper, col2: on ? [mix(0.03, 0.3, lit), mix(0.05, 0.6, lit), 0.04] : "#030705", grad: [0, -10, 0, 66], hard: 0.55, jag: 10, ink: INK, inkW: 3.6, rim: rim ?? (on ? undefined : "#6fae1c"), rimW: 6, rimDir: [-0.9, -0.35] });
     if (on) P.fill([[-24, -30], [0, -42], [24, -30], [31, 2], [20, 32], [0, 40], [-20, 32], [-31, 2]], { z, col: HOT, a1: 0.85 * lit, soft: 14, wob: 0 });
     for (const v of [-61, 61]) P.fill([[-30, v - 9, 1], [30, v - 9, 1], [28, v + 9, 1], [-28, v + 9, 1]], { z, col: "#0b0d0c", ink: INK, inkW: 3, rim: on ? "#e8ff70" : "#3c5422", rimW: 3, rimDir: [0, v < 0 ? 1 : -1] });
     if (s < 0.3) return;
@@ -88,7 +89,7 @@ export function lantern(P, { x = 640, y = 360, s = 1, lit = 0, t = 0, seed = 0, 
     // the mark every one of them carries: a wick under a flame
     const mk = on ? INK : "#46662a";
     P.fill([[0, -28, 1], [10, -8], [8, 6], [0, 11], [-8, 6], [-10, -8]], { z, col: mk, a1: on ? 0.9 : 0.7 });
-    P.fill([[0, -12, 1], [4, -2], [0, 4], [-4, -2]], { z, col: on ? HOT : "#18211b" });
+    P.fill([[0, -12, 1], [4, -2], [0, 4], [-4, -2]], { z, col: on ? HOT : "#010403" });
     P.line([[0, 14], [0, 26], [-7, 33]], [5, 4, 1], mk, { z, a1: on ? 0.9 : 0.7 });
     P.line([[0, -cord], [0, -70]], [3.4, 3.4], INK, { z });
     P.line([[0, 70], [sway(t, seed, 0.6), 86]], [4, 4], INK, { z });
@@ -99,7 +100,7 @@ export function lantern(P, { x = 640, y = 360, s = 1, lit = 0, t = 0, seed = 0, 
 /** n links in one chain laid by arc length along path [[x, y, z]]; z >= 0 is the near side. Draws links from..to-1 (to = how many are
     closed so far), size = link width in px (default from the spacing), hot = how many of the newest burn white, side "back" | "front" |
     undefined (both). Returns the place and angle of link i for every i, so that the last can be pinned. */
-export function chain(P, path, { n = 208, from = 0, to = n, size, hot = 6, side, glowK = 1, t = 0 } = {}) {
+export function chain(P, path, { n = 208, from = 0, to = n, size, hot = 6, side, glowK = 1, t = 0, dim = "#3f6a0e" } = {}) {
   const len = [0];
   for (let i = 1; i < path.length; i++) len.push(len[i - 1] + Math.hypot(path[i][0] - path[i - 1][0], path[i][1] - path[i - 1][1]));
   const total = len[len.length - 1] || 1, step = total / n, w = size ?? Math.max(5, step * 0.85), links = [];
@@ -110,21 +111,29 @@ export function chain(P, path, { n = 208, from = 0, to = n, size, hot = 6, side,
     const a = path[j - 1], b = path[j], u = (d - len[j - 1]) / (len[j] - len[j - 1] || 1);
     links.push({ x: mix(a[0], b[0], u), y: mix(a[1], b[1], u), z: mix(a[2] ?? 0, b[2] ?? 0, u), ang: Math.atan2(b[1] - a[1], b[0] - a[0]) });
   }
-  for (let i = from; i < Math.min(to, n); i++) {
-    const L = links[i], near = L.z >= 0;
-    if (side && (side === "front") !== near) continue;
-    const c = Math.cos(L.ang), s = Math.sin(L.ang), h = step * 0.74, k = near ? 1 : 0.8, fresh = to < n || hot ? Math.max(0, 1 - (to - 1 - i) / (hot || 1)) : 0;
-    const at = (u, v) => [L.x + c * u - s * v * k, L.y + s * u + c * v * k];
-    const col = fresh > 0 ? [mix(0.72, 2.2, fresh), mix(1, 2.5, fresh), mix(0.16, 1.4, fresh)] : near ? "#a9e620" : "#4c7410";
-    if (i % 2) {
-      P.line([at(-h, 0), at(h, 0)], [w * 0.62, w * 0.62], INK, { wob: 0 });
-      P.line([at(-h * 0.85, 0), at(h * 0.85, 0)], [w * 0.3, w * 0.3], col, { wob: 0 });
-    } else {
-      const loop = [at(h, 0), at(h * 0.5, w * 0.52), at(-h * 0.5, w * 0.52), at(-h, 0), at(-h * 0.5, -w * 0.52), at(h * 0.5, -w * 0.52), at(h, 0)];
-      P.line(loop, [w * 0.52, w * 0.52], INK, { wob: 0, step: 7 });
-      P.line(loop, [w * 0.26, w * 0.26], col, { wob: 0, step: 7 });
-    }
-    if (near && glowK > 0 && (i % 6 === 0 || fresh > 0.5)) glow(P, L.x, L.y, w * (1.6 + 2.4 * fresh), (0.2 + 0.4 * fresh) * glowK, GLOW, { z: 0, ry: w * (1.6 + 2.4 * fresh) * (0.9 + 0.1 * Math.sin(t * 9 + i)) });
+  const end = Math.min(to, n), h = step * 0.8, v = Math.min(w * 0.55, h * 0.7);
+  const shown = (i) => i >= from && i < end && (!side || (side === "front") === links[i].z >= 0);
+  const paint = (i) => {
+    const L = links[i], near = L.z >= 0, c = Math.cos(L.ang), s = Math.sin(L.ang), k = near ? 1 : 0.8, fresh = to < n || hot ? Math.max(0, 1 - (to - 1 - i) / (hot || 1)) : 0;
+    const at = (u, q) => [L.x + c * u - s * q * k, L.y + s * u + c * q * k];
+    const col = fresh > 0 ? [mix(0.72, 2.2, fresh), mix(1, 2.5, fresh), mix(0.16, 1.4, fresh)] : near ? "#b4ee24" : dim;
+    return { L, at, col, near, fresh };
+  };
+  const loop = (at) => [at(h, 0), at(h * 0.55, v), at(-h * 0.55, v), at(-h, 0), at(-h * 0.55, -v), at(h * 0.55, -v), at(h, 0)];
+  const stroke = (q, col, k) => { P.line(q, [w * 0.46 * k, w * 0.46 * k], INK, { wob: 0, step: 7 }); P.line(q, [w * 0.23 * k, w * 0.23 * k], col, { wob: 0, step: 7 }); };
+  for (let i = 0; i < end; i += 2) if (shown(i)) { const a = paint(i); stroke(loop(a.at), a.col, a.near ? 1 : 0.85); }
+  // an edge-on link is drawn only where both its neighbours are; they may lie on the other side, so that a turn has no gap
+  for (let i = 1; i < end - 1; i += 2) if (shown(i) && i > from) {
+    const a = paint(i);
+    P.line([a.at(-h * 0.75, 0), a.at(h * 0.75, 0)], [w * 0.44, w * 0.44], INK, { wob: 0 });
+    P.line([a.at(-h * 0.7, 0), a.at(h * 0.7, 0)], [w * 0.22, w * 0.22], a.col, { wob: 0 });
+    // the ring ahead closes over it: that is what makes them one chain
+    const b = paint(i - 1);
+    stroke([b.at(h * 0.55, v), b.at(h, 0), b.at(h * 0.55, -v)], b.col, b.near ? 1 : 0.85);
+  }
+  for (let i = from; i < end; i++) if (shown(i) && glowK > 0) {
+    const { L, near, fresh } = paint(i);
+    if (near && (i % 9 === 0 || fresh > 0.5)) glow(P, L.x, L.y, w * (1.4 + 2.4 * fresh), (0.14 + 0.4 * fresh) * glowK, GLOW, { z: 0, ry: w * (1.4 + 2.4 * fresh) * (0.9 + 0.1 * Math.sin(t * 9 + i)) });
   }
   return links;
 }

@@ -22,12 +22,13 @@ export function bolt(P, a, b, t, seed = 0, w = 5, amp = 0.16) {
 
 // o: x, y (the fist), ang (0 = prongs up), k (size), charge 0..1, t, rim
 export function fork(P, o = {}) {
-  const { x = 640, y = 500, ang = 0, k = 1, charge = 1, t = 0, rim = "#5ff0ff" } = o, c = Math.cos(ang), s = Math.sin(ang);
-  P.with((px, py) => [x + (px * c - py * s) * k, y + (px * s + py * c) * k, k], () => {
+  const { x = 640, y = 500, ang = 0, k = 1, charge = 1, t = 0, rim = "#5ff0ff", spin = 0 } = o, c = Math.cos(ang), s = Math.sin(ang), cs = Math.cos(spin), ss = Math.sin(spin);
+  const at = (px, py) => [x + (px * c - py * s) * k, y + (px * s + py * c) * k, k];
+  P.with((px, py) => at(px * cs - py * ss, px * ss + py * cs), () => {
     const metal = { ink: INK, inkW: 3, shade: COPPER.dark, shadeW: 14, light: [-0.8, -0.5], rim: COPPER.lit, rimW: 5, rimDir: [-c, s] };
     // grip and pommel
-    P.fill([[-17, -96], [17, -96], [20, 108], [-20, 108]], { ...metal, col: COPPER.base });
-    P.fill(oval(0, 116, 30, 22), { ...metal, col: COPPER.base });
+    P.fill([[-17, -96], [17, -96], [20, 90], [-20, 90]], { ...metal, col: COPPER.base });
+    P.fill(oval(0, 92, 28, 19), { ...metal, col: COPPER.base });
     // the yoke and two rails
     for (const m of [1, -1]) {
       const rail = [[m * 6, -92, 1], [m * 46, -108], [m * 66, -150], [m * 66, -350], [m * 52, -398, 1], [m * 42, -350], [m * 40, -168], [m * 26, -134], [m * 4, -124]];
@@ -41,30 +42,92 @@ export function fork(P, o = {}) {
     }
     P.fill([[-30, -138], [30, -138], [34, -90], [-34, -90]], { col: GLOVE.base, ink: INK, inkW: 3, rim: GLOVE.lit, rimW: 6, rimDir: [-0.7, -0.7] });
     P.fill(oval(0, -114, 11), { col: ARC, ink: INK, inkW: 2.4 });
-    // the fist: palm behind the grip, four fingers round it, the thumb over the top
-    const g = { col: GLOVE.base, ink: INK, inkW: 3, shade: GLOVE.dark, shadeW: 18, light: [-0.6, -0.8], rim, rimW: 4.5, rimDir: [c * 0.9 - s * 0.4, -s * 0.9 - c * 0.4] };
-    P.fill([[-46, -56], [-4, -66], [44, -48], [62, -4], [58, 56], [36, 84], [-20, 86], [-50, 50]], g);
-    for (let i = 0; i < 4; i++) {
-      const yy = -52 + i * 33, out = [0, 4, 2, -6][i];
-      const f = [[30, yy - 2], [-8, yy - 6], [-50 - out, yy - 1], [-62 - out, yy + 13], [-50 - out, yy + 27], [-10, yy + 30], [28, yy + 27]];
-      P.fill(f, g);
-      P.line([[-42 - out, yy + 3], [-52 - out, yy + 13], [-44 - out, yy + 23]], [0, 2.4, 0], INK, {});
-      P.fill(oval(-30 - out * 0.5, yy + 9, 13, 6), { clip: f, col: GLOVE.lit, a1: 0.85 });
-    }
-    P.fill([[52, -30], [26, -56], [-12, -58], [-36, -44], [-30, -28], [-4, -30], [18, -18], [34, 8], [56, 14]], g);
-    P.line([[-20, -48], [4, -46], [26, -32]], [0, 4, 0], GLOVE.lit, {});
-    P.fill([[38, -34], [56, -12], [54, 24], [36, 10]], { col: COPPER.base, ink: INK, inkW: 2.4, shade: COPPER.dark, shadeW: 10 });
-    // charge: the slug hanging between the rails, arcs climbing them
+    // the hand does not turn with a spinning rail
+    P.with((px, py) => [px * cs + py * ss, -px * ss + py * cs], () => fist(P, c, s, rim, o.lift, o.mitt));
+    // charge: the iron slug seated between the rails, arcs climbing them to it
     if (charge > 0.01) {
-      const [bx, by] = FORK.ball, r = 30 * charge * (1 + 0.08 * Math.sin(t * 29));
-      P.fill(oval(bx, by, r * 3.4), { col: [0.15, 0.9, 1.5], add: 1, a1: 0.5 * charge, soft: r * 2.6, wob: 0 });
-      for (let i = 0; i < 3; i++) { const yy = -190 - i * 62 - 20 * hash(i + Math.floor(t * 12)); bolt(P, [-46, yy], [46, yy - 30], t, i + 2, 3.2 * charge); }
-      for (const [i, q] of [[0, [-50, -390]], [1, [52, -392]], [2, [-42, -230]], [3, [42, -250]]]) bolt(P, [bx, by], q, t, i + 11, 3.6 * charge);
-      P.fill(oval(bx, by, r), { col: CORE, ink: ARC, inkW: 5, wob: 2 });
-      P.fill(oval(bx, by, r * 0.55), { col: "#ffc14a", col2: "#ff7a1a", grad: [bx, by - r, bx, by + r], wob: 0 });
-      P.fill(oval(bx - r * 0.18, by - r * 0.2, r * 0.18), { col: CORE, wob: 0 });
+      const [bx, by] = FORK.ball, at = by + 90 * (1 - charge);
+      P.fill(oval(bx, at, 86), { col: [0.15, 0.9, 1.5], add: 1, a1: 0.5 * charge, soft: 62, wob: 0 });
+      for (let i = 0; i < 3; i++) { const yy = -190 - i * 30 - 20 * hash(i + Math.floor(t * 12)); bolt(P, [-46, yy], [46, yy - 30], t, i + 2, 3.2 * charge); }
+      for (const [i, q] of [[0, [-52, -392]], [1, [54, -394]], [2, [-50, at + 20]], [3, [50, at]]]) bolt(P, [(i % 2 ? 1 : -1) * 18, at], q, t, i + 11, 3 * charge);
+      slug(P, bx, at, 0, 1.15);
     }
   });
+}
+
+// the bolt of iron: a hex-headed cylinder, black, its nose run hot. ang 0: nose up
+export function slug(P, x, y, ang = 0, k = 1) {
+  const c = Math.cos(ang), s = Math.sin(ang);
+  P.with((px, py) => [x + (px * c - py * s) * k, y + (px * s + py * c) * k, k], () => {
+    const iron = { col: "#1d1b28", ink: INK, inkW: 4.5, shade: "#07060c", shadeW: 16, light: [-0.8, -0.4], rim: [2.6, 1.0, 0.15], rimW: 6, rimDir: [s, -c], wob: 0 };
+    P.fill([[-21, -30, 1], [-13, -44], [0, -49], [13, -44], [21, -30, 1], [21, 22, 1], [-21, 22, 1]], iron);
+    P.fill([[-33, 20, 1], [33, 20, 1], [37, 34], [31, 48, 1], [-31, 48, 1], [-37, 34]], iron);
+    for (const x0 of [-12, 12]) P.line([[x0, 22], [x0, 46]], [2.6, 2.6], "#55546c", { wob: 0 });
+    P.line([[-11, -30], [-11, 14]], [0, 6, 0], "#8d93b4", { wob: 0 });
+    P.line([[-19, -32], [-10, -43], [0, -46], [10, -43], [19, -32]], [0, 7, 0], [2.8, 2.1, 0.7], { wob: 0 });
+  });
+}
+
+// a black rubber fist round a grip that runs along y, prongs toward -y. lift raises the forefinger to take a new grip
+export function fist(P, c, s, rim, lift = 0, mitt = false) {
+  // the fist: palm behind the grip, four fingers round it, the thumb over the top
+  const g = { col: GLOVE.base, ink: INK, inkW: 3, shade: GLOVE.dark, shadeW: 18, light: [-0.6, -0.8], rim, rimW: 4.5, rimDir: [c * 0.9 - s * 0.4, -s * 0.9 - c * 0.4] };
+  P.fill([[-46, -56], [-4, -66], [44, -48], [62, -4], [58, 56], [36, 84], [-20, 86], [-50, 50]], g);
+  if (mitt) {
+    P.fill([[34, -58], [-28, -68], [-72, -40], [-82, 14], [-68, 66], [-30, 92], [26, 80]], g);
+    for (const y of [-20, 22, 56]) P.line([[-74, y], [-52, y + 6], [-28, y + 4]], [0, 4.5, 0], INK);
+    P.fill(oval(-44, -30, 20, 12), { col: GLOVE.lit, a1: 0.85 });
+  } else for (let i = 0; i < 4; i++) {
+    const yy = -52 + i * 33, out = [0, 4, 2, -6][i] + (i ? 0 : lift * 34);
+    const f = [[30, yy - 2], [-8, yy - 6], [-50 - out, yy - 1], [-62 - out, yy + 13], [-50 - out, yy + 27], [-10, yy + 30], [28, yy + 27]];
+    P.fill(f, g);
+    P.line([[-42 - out, yy + 3], [-52 - out, yy + 13], [-44 - out, yy + 23]], [0, 2.4, 0], INK, {});
+    P.fill(oval(-30 - out * 0.5, yy + 9, 13, 6), { clip: f, col: GLOVE.lit, a1: 0.85 });
+  }
+  // the thumb over the top of the grip, its root creased into the palm
+  P.fill([[60, 22], [64, -18], [48, -48], [14, -64], [-18, -60], [-28, -46], [-16, -36], [8, -38], [28, -26], [34, -2], [38, 24]], g);
+  P.line([[38, 26], [34, 2], [40, -16]], [0, 4.5, 0], INK, {});
+  P.line([[-18, -52], [12, -54], [40, -40]], [0, 5, 0], GLOVE.lit, {});
+}
+
+// The rail thrust at the lens, seen three-quarter: the two tines swell as they come forward, the fist and grip behind the yoke.
+export function forkThree(P, o = {}) {
+  P.with((x, y) => [x, y - 40, 1], () => thrust(P, o));
+}
+function thrust(P, o) {
+  const { charge = 1, t = 0, rim = "#5ff0ff" } = o;
+  const metal = { ink: INK, inkW: 4.5, shade: COPPER.dark, shadeW: 24, light: [-0.3, -0.95], rim: COPPER.lit, rimW: 7, rimDir: [0, -1] };
+  const tine = (a, b, w0, w1) => {
+    const d = [b[0] - a[0], b[1] - a[1]], L = Math.hypot(...d), u = [d[0] / L, d[1] / L], n = [-u[1], u[0]];
+    const at = (k, v, x = 0, c) => [a[0] + d[0] * k + n[0] * v + u[0] * x, a[1] + d[1] * k + n[1] * v + u[1] * x, c], w = (k) => mix(w0, w1, k) / 2;
+    P.fill([at(0, w(0), 0, 1), at(0.5, w(0.5)), at(1, w(1), 0, 1), at(1, 0, w1 * 0.2), at(1, -w(1), 0, 1), at(0.5, -w(0.5)), at(0, -w(0), 0, 1)], { ...metal, col: COPPER.base, col2: COPPER.dark, grad: [...at(1, 0), ...at(0, 0)] });
+    P.line([at(0.05, -w(0) * 0.4), at(0.95, -w(1) * 0.45)], [2, w1 * 0.14, 2], COPPER.lit);
+    for (let i = 0; i < 5; i++) {
+      const k = 0.14 + i * 0.16 + i * i * 0.006, h = w(k) + 6, q = [at(k, -h), at(k, -h * 0.5, h * 0.34), at(k, 0, h * 0.46), at(k, h * 0.5, h * 0.34), at(k, h)], wide = 5 + 15 * k;
+      P.line(q, [wide, wide + 6, wide], INK);
+      P.line(q, [wide - 5, wide, wide - 5], i % 2 ? COPPER.lit : COPPER.base);
+    }
+    // the near end faces the lens: a cap with a live slot
+    const cap = (r) => Array.from({ length: 18 }, (_, i) => { const q = (i / 18) * 6.283; return at(1, r * w1 * 0.5 * Math.cos(q), r * w1 * 0.26 * Math.sin(q)); });
+    P.fill(cap(1), { ...metal, col: COPPER.lit, shadeW: 14 });
+    P.fill(cap(0.55), { col: ARC, ink: INK, inkW: 3 });
+  };
+  const hub = [500, 530], slot = [318, 516];
+  if (charge > 0.01) P.fill(oval(...slot, 150, 120), { col: [0.15, 0.9, 1.5], add: 1, a1: 0.32 * charge, soft: 80, wob: 0 });
+  tine([476, 496], [236, 390], 34, 78);
+  // the grip running back to the pommel behind the little finger
+  P.fill([[hub[0], hub[1] - 20, 1], [606, 540, 1], [600, 578, 1], [hub[0], hub[1] + 20, 1]], { ...metal, col: COPPER.dark });
+  P.fill(oval(608, 560, 22, 30), { ...metal, col: COPPER.base });
+  const a = -1.36, c = Math.cos(a), s = Math.sin(a);
+  P.with((x, y) => [548 + (x * c - y * s) * 1.12, 545 + (x * s + y * c) * 1.12, 1.12], () => fist(P, c, s, rim));
+  P.fill([[462, 462, 1], [508, 470], [524, 500], [526, 570], [506, 600], [464, 590, 1], [478, 552], [492, 530], [478, 506]], { ...metal, col: COPPER.base });
+  P.fill(oval(505, 532, 24), { col: GLOVE.base, ink: INK, inkW: 3.4, rim: GLOVE.lit, rimW: 6, rimDir: [-0.7, -0.7] });
+  P.fill(oval(505, 532, 11), { col: ARC, ink: INK, inkW: 2.4 });
+  if (charge > 0.01) {
+    for (const [i, q] of [[0, [284, 418]], [1, [392, 458]], [2, [276, 590]], [3, [396, 572]]]) bolt(P, slot, q, t, i + 70, 4.2 * charge);
+    slug(P, ...slot, -1.5708 - 0.04, 1.7);
+  }
+  tine([478, 566], [214, 612], 40, 94);
 }
 
 // The field around (x, y): rings and rays. lock 0: bent and drifting. lock 1: true circles, true radii, every crossing square.
@@ -100,80 +163,68 @@ export function bracer(P, e, w, o = {}) {
   if (charge > 0.5) { bolt(P, at(0.2, -40), at(0.85, -30), t, 41, 2.6 * charge, 0.2); bolt(P, at(0.3, 46), at(0.95, 38), t, 57, 2.2 * charge, 0.22); }
 }
 
-// the rail seen down its length, the charge at (x, y): the coil as rings within rings, the two rail ends at the lens, the fist below
-export function forkFront(P, o = {}) {
-  const { x = 640, y = 520, k = 1, charge = 1, t = 0, rim = "#5ff0ff" } = o;
-  P.with((px, py) => [x + px * k, y + py * k, k], () => {
-    const g = { col: GLOVE.base, ink: INK, inkW: 3.6, shade: GLOVE.dark, shadeW: 24, light: [-0.3, -0.95], rim, rimW: 7, rimDir: [0, -1] };
-    const r = 40 * Math.max(0.3, charge) * (1 + 0.07 * Math.sin(t * 29));
-    // the palm behind the coil
-    P.fill([[-96, 60], [-70, 10], [70, 10], [98, 64], [92, 170], [34, 204], [-48, 198], [-92, 154]], g);
-    if (charge > 0.01) P.fill(oval(0, 0, 250, 250, 28), { col: [0.15, 0.9, 1.5], add: 1, a1: 0.42 * charge, soft: 150, wob: 0 });
-    // the coil, seen end on: windings receding, night showing between them, the charge lighting their inner edges
-    P.fill(oval(0, 0, 116, 116, 32), { col: "#070a18", a1: 0.7, soft: 14 });
-    for (const [R, w, col] of [[118, 15, COPPER.base], [86, 11, COPPER.dark], [62, 8, COPPER.dark]]) {
-      const ring = Array.from({ length: 33 }, (_, i) => [R * Math.cos((i / 32) * 6.283), R * Math.sin((i / 32) * 6.283)]);
-      P.line(ring, [w + 7, w + 7], INK); P.line(ring, [w, w], col);
-      P.line(ring.slice(17, 31), [0, w * 0.45, 0], COPPER.lit);
-      P.line(Array.from({ length: 33 }, (_, i) => [(R - w * 0.3) * Math.cos((i / 32) * 6.283), (R - w * 0.3) * Math.sin((i / 32) * 6.283)]), [2.4, 2.4], ARC, { a1: 0.9 });
-    }
-    // the two rails run from deep in the coil out past the lens: small at the root, huge at the near end
-    for (const m of [-1, 1]) {
-      const beam = [[m * 36, -9, 1], [m * 208, -96, 1], [m * 208, 96, 1], [m * 36, 9, 1]];
-      P.fill(beam, { col: COPPER.base, col2: COPPER.dark, grad: [m * 208, 0, m * 36, 0], ink: INK, inkW: 4.5, shade: COPPER.dark, shadeW: 40, light: [0, -1], rim: COPPER.lit, rimW: 9, rimDir: [0, -1] });
-      for (let i = 1; i < 5; i++) { const u = i / 5, X = m * (36 + 172 * u), H = 9 + 87 * u; P.line([[X - m * 8 * u, -H - 6], [X + m * 8 * u, 0], [X - m * 8 * u, H + 6]], [9 * u + 3, 15 * u + 4, 9 * u + 3], INK); P.line([[X - m * 8 * u, -H - 4], [X + m * 8 * u, 0], [X - m * 8 * u, H + 4]], [4 * u + 2, 8 * u + 3, 4 * u + 2], i % 2 ? COPPER.lit : COPPER.base); }
-      // the tine tip: a blade flung past the lens, two facets and a live slot
-      const tine = [[m * 196, -110, 1], [m * 244, -118], [m * 322, 0, 1], [m * 244, 118], [m * 196, 110, 1]];
-      P.fill(tine, { col: COPPER.lit, ink: INK, inkW: 5, rim: "#fff2d0", rimW: 8, rimDir: [-0.4, -0.9] });
-      P.fill([[m * 196, 0, 1], [m * 322, 0, 1], [m * 244, 118], [m * 196, 110, 1]], { clip: tine, col: COPPER.base, ink: INK, inkW: 2.4 });
-      P.line([[m * 214, -40], [m * 262, 0], [m * 214, 40]], [6, 12, 6], GLOVE.dark);
-      P.line([[m * 214, -40], [m * 262, 0], [m * 214, 40]], [2, 5, 2], ARC);
-    }
-    // four fingers curled up under the coil, the thumb across them
-    for (let i = 0; i < 4; i++) {
-      const cx = -69 + i * 46, q = [[cx - 24, 134], [cx - 15, 114], [cx + 15, 114], [cx + 24, 136], [cx + 20, 188], [cx, 200], [cx - 20, 188]];
-      P.fill(q, g);
-      P.line([[cx - 16, 160], [cx, 167], [cx + 16, 160]], [0, 4, 0], INK);
-      P.fill(oval(cx - 4, 130, 13, 8), { clip: q, col: GLOVE.lit });
-    }
-    P.fill([[-110, 130], [-62, 162], [2, 170], [20, 192], [-10, 214], [-74, 202], [-114, 168]], g);
-    if (charge > 0.01) {
-      for (const [i, q] of [[0, [-176, -30]], [1, [176, -30]], [2, [-170, 36]], [3, [170, 36]], [4, [-70, -170]], [5, [96, -150]], [6, [20, 120]]]) bolt(P, [0, 0], q, t, i + 70, 4 * charge);
-      P.fill(oval(0, 0, r), { col: CORE, ink: ARC, inkW: 7, wob: 2 });
-      P.fill(oval(0, 0, r * 0.55), { col: "#ffc14a", col2: "#ff7a1a", grad: [0, -r, 0, r], wob: 0 });
-      P.fill(oval(-r * 0.18, -r * 0.2, r * 0.18), { col: CORE, wob: 0 });
-    }
-  });
+// the cell strapped on top of the forearm: two bands round the sleeve, a copper block with its charge, a lead to the pommel
+export function strap(P, e, w, o = {}) {
+  const { t = 0, charge = 1, rim = "#5ff0ff", to } = o, dx = w[0] - e[0], dy = w[1] - e[1], L = Math.hypot(dx, dy) || 1, d = [dx / L, dy / L];
+  const n = d[0] < 0 ? [-d[1], d[0]] : [d[1], -d[0]]; // the side of the arm that faces up
+  const at = (u, v, c) => [e[0] + dx * u + n[0] * v, e[1] + dy * u + n[1] * v, c];
+  const cable = [at(0.2, 50), [(e[0] + to[0]) / 2 + 20 * Math.sin(t * 3), Math.max(e[1], to[1]) + 52], to];
+  P.line(cable, [12, 12, 12], INK); P.line(cable, [6.5, 6.5, 6.5], COPPER.dark); P.line(cable, [0, 2.4, 0], COPPER.lit);
+  for (const u of [0.1, 0.46]) { const q = [at(u, 48), at(u + 0.03, 6), at(u, -46)]; P.line(q, [17, 17, 17], INK); P.line(q, [10, 10, 10], COPPER.dark); }
+  // the navy storm cuff just behind the glove, its pale band behind that
+  P.fill([at(0.68, -48, 1), at(0.98, -42, 1), at(0.98, 42, 1), at(0.68, 48, 1)], { col: GLOVE.base, ink: INK, inkW: 3.4, shade: GLOVE.dark, shadeW: 26, light: [-0.4, -0.9], rim, rimW: 6, rimDir: [0, -1] });
+  P.fill([at(0.62, -50, 1), at(0.69, -49, 1), at(0.69, 49, 1), at(0.62, 50, 1)], { col: "#bfe9f2", ink: INK, inkW: 2.4 });
+  const cell = [at(0.02, 32, 1), at(0.07, 72), at(0.32, 84), at(0.56, 70), at(0.56, 32, 1), at(0.3, 40)];
+  P.fill(cell, { col: COPPER.base, ink: INK, inkW: 3.4, tex: 0.25, shade: COPPER.dark, shadeW: 20, light: [-0.4, -0.9], rim, rimW: 6, rimDir: [0, -1] });
+  for (let i = 0; i < 5; i++) { const u = 0.08 + i * 0.09; P.line([at(u, 32), at(u + 0.02, 58), at(u + 0.03, 86)], [6, 6, 6], INK, { clip: cell }); P.line([at(u, 32), at(u + 0.02, 58), at(u + 0.03, 86)], [2.6, 2.6, 2.6], i % 2 ? COPPER.lit : GLOVE.lit, { clip: cell }); }
+  P.fill([at(0.08, 42, 1), at(0.52, 42, 1), at(0.52, 64, 1), at(0.08, 64, 1)], { col: GLOVE.dark, ink: INK, inkW: 2.6 });
+  for (let i = 0; i < Math.round(5 * charge); i++) { const u = 0.11 + i * 0.08; P.fill([at(u, 47, 1), at(u + 0.052, 47, 1), at(u + 0.052, 59, 1), at(u, 59, 1)], { col: ARC, wob: 0 }); }
+  if (charge > 0.5) { bolt(P, at(0.1, 74), at(0.9, 52), t, 41, 2.6 * charge, 0.22); bolt(P, at(0.2, -40), at(0.95, -34), t, 57, 2 * charge, 0.2); }
 }
 
-// The proof round the arm from a to b: rings (one field) and lines (the other) on a sleeve of air of radius r.
-// lock 0: both wound askew, crossing at any angle. lock 1: rings square to the axis, lines along it. Draw "back"
-// before the arm and "front" after it.
-export function armField(P, o = {}) {
-  const { a = [236, 668], b = [358, 212], r = 120, lock = 0, t = 0, alpha = 1, side = "front" } = o, loose = 1 - lock, front = side === "front";
+// the sleeve of air round the arm from a to b: u along it, q round it
+function sleeveAir(o) {
+  const { a = [236, 668], b = [358, 212], r = 120, spin = 0 } = o;
   const dx = b[0] - a[0], dy = b[1] - a[1], L = Math.hypot(dx, dy) || 1, d = [dx / L, dy / L], n = [-d[1], d[0]];
   const at = (u, q) => { const v = r * Math.cos(q), z = r * 0.34 * Math.sin(q); return [a[0] + d[0] * (u * L + z) + n[0] * v, a[1] + d[1] * (u * L + z) + n[1] * v, 1]; };
+  return { at, L, r, slide: (spin * 0.11) % 0.19, turnBy: spin * 0.9 };
+}
+// The proof round the arm: rings (one field) and lines (the other). lock 0: both wound askew, crossing at any angle.
+// lock 1: rings square to the axis, lines along it. Draw "back" before the arm and "front" after it.
+export function armField(P, o = {}) {
+  const { lock = 0, t = 0, alpha = 1, side = "front" } = o, front = side === "front", { at, L, r, slide, turnBy } = sleeveAir(o);
   const stroke = (pts, col, w) => { if (pts.length < 2) return; const k = front ? 1 : 0.4; P.line(pts, [w * 3, w * 3], col, { add: 1, soft: w * 2, a1: 0.3 * alpha * k, wob: 0 }); P.line(pts, [w * 0.7, w, w * 0.7], col, { a1: alpha * k, wob: 0 }); };
-  const q0 = front ? 0 : Math.PI;
-  for (let i = 0; i < 5; i++) { // rings
-    const u = 0.14 + i * 0.19;
-    stroke(Array.from({ length: 24 }, (_, j) => { const q = q0 + (j / 23) * Math.PI; return at(u + loose * (0.13 * Math.sin(q * 2 + t * 4 + i) + 0.1 * (j / 23 - 0.5)), q); }), [0.5, 1.9, 2.4], 3.6);
+  const q0 = front ? 0 : Math.PI, arc = (f) => Array.from({ length: 24 }, (_, j) => f(q0 + (j / 23) * Math.PI));
+  if (lock < 0.96) {
+    for (const [tilt, col] of [[0.75, [0.5, 1.9, 2.4]], [-0.8, [2.4, 1.5, 0.45]]]) for (let i = 0; i < 3; i++) stroke(arc((q) => at(0.24 + i * 0.26 + (tilt + 0.07 * Math.sin(t * 7 + i)) * Math.cos(q) * (r / L), q)), col, 4.2);
+    return;
   }
-  const twist = loose * 3.4;
+  for (let i = 0; i < 5; i++) stroke(arc((q) => at(0.07 + i * 0.19 + slide, q)), [0.5, 1.9, 2.4], 3.6); // rings
   for (let i = 0; i < 7; i++) { // lines along the arm, only the half of each that is on this side
-    let run = [];
-    for (let j = 0; j <= 30; j++) {
-      const u = j / 30, q = (i / 7) * 6.283 + 0.2 + twist * (u - 0.5) + loose * 0.5 * Math.sin(u * 7 + t * 5 + i);
-      if (Math.sin(q) >= -0.02 === front) run.push(at(u, q));
-      else { stroke(run, [2.4, 1.5, 0.45], 3.4); run = []; }
-    }
-    stroke(run, [2.4, 1.5, 0.45], 3.4);
+    const q = (i / 7) * 6.283 + 0.2 + turnBy;
+    if (Math.sin(q) >= -0.02 === front) stroke([at(0, q), at(0.5, q), at(1, q)], [2.4, 1.5, 0.45], 3.4);
   }
-  if (lock < 0.96 || !front) return;
+  if (!front) return;
   for (let i = 0; i < 7; i++) for (let j = 0; j < 5; j++) {
-    const q = (i / 7) * 6.283 + 0.2, u = 0.14 + j * 0.19;
+    const q = (i / 7) * 6.283 + 0.2 + turnBy, u = 0.07 + j * 0.19 + slide;
     if (Math.sin(q) < 0.25) continue;
     const s = 17 / L, sq = 17 / r;
     P.line([at(u + s, q), at(u + s, q + sq), at(u, q + sq)], [3.6, 3.6], CORE, { a1: alpha, wob: 0 });
   }
+}
+// one ring and one line lit where they cross, the right angle drawn along those two curves. k: how large the light is
+export function crossing(P, o, k = 1) {
+  const { at, L, r, slide, turnBy } = sleeveAir(o);
+  const q = Array.from({ length: 7 }, (_, i) => (i / 7) * 6.283 + 0.2 + turnBy).reduce((best, v) => (Math.sin(v) > Math.sin(best) ? v : best));
+  const u = 0.45 + slide * 0.5, s = (40 * k) / L, sq = (40 * k) / r;
+  const ring = Array.from({ length: 24 }, (_, j) => at(u, (j / 23) * Math.PI)), line = [at(u - 0.34, q), at(u, q), at(u + 0.34, q)];
+  for (const [pts, col] of [[ring, [0.6, 2.2, 2.6]], [line, [2.6, 1.9, 0.3]]]) {
+    P.line(pts, [44 * k, 44 * k], col, { add: 1, soft: 20 * k, a1: 0.4, wob: 0 });
+    P.line(pts, [5, 22 * k, 5], INK, { wob: 0 });
+    P.line(pts, [2, 13 * k, 2], col, { wob: 0 });
+  }
+  const c = [at(u + s, q), at(u + s, q + sq), at(u, q + sq)];
+  P.fill([at(u, q), ...c], { col: [2.4, 2.6, 2.8], a1: 0.55, wob: 0 });
+  P.line(c, [18 * k, 18 * k, 18 * k], INK, { wob: 0 });
+  P.line(c, [9 * k, 9 * k, 9 * k], CORE, { wob: 0 });
 }

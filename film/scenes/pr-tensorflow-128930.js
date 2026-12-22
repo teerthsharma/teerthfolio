@@ -1,16 +1,16 @@
 // tensorflow/tensorflow #128930, a kaiju film. The pup on the ice becomes the Tide Colossus, rises beside the rig, is outranked
 // by a bad copy of itself made of padding, and erases it. Then the real boxes re-sort, and the pup is back on its spot.
 import * as Z from "../cast/tide-colossus.js";
-import { anchors, figure, fins, foam, surfacing } from "../cast/tide-colossus-body.js";
+import { anchors, figure, fins, foam, morph, mouthFront, surfacing } from "../cast/tide-colossus-body.js";
 import { ghost } from "../cast/tide-colossus-ghost.js";
-import { barge, crate, heli, lightform, rig } from "../cast/tide-colossus-set.js";
+import { barge, crate, heli, plate, rig, splash, spout, wave } from "../cast/tide-colossus-set.js";
 import { burst, clamp, hash, inCubic, outBack, outCubic, ramp, shake, smooth, twos } from "../fx.js";
 import { mix } from "../painter.js";
 
 export const dur = 19.4;
 export const fps = 24;
 const PUP = [581, 593]; // where the pup rests on the plates, sheet px
-const HITS = [[1.55, 9], [2.0, 4], [5.0, 9], [5.62, 16, 0.4], [7.0, 34, 0.34], [8.0, 16, 0.3], [9.45, 6], [13.2, 38, 0.45], [14.0, 18, 0.25], [15.7, 9], [16.25, 14]];
+const HITS = [[1.55, 9], [2.0, 4], [5.0, 9], [5.62, 16, 0.4], [7.0, 34, 0.34], [8.0, 16, 0.3], [8.55, 18, 0.25], [9.45, 6], [13.2, 38, 0.45], [13.36, 34, 0.3], [13.7, 18, 0.3], [14.0, 22, 0.3], [14.3, 18, 0.25], [15.7, 9], [16.25, 14]];
 
 // ---- painted air: a night sky, the sea (twice: behind the cels, and over their waterline), the beam, rain
 const TURN = /* glsl */ `
@@ -54,7 +54,19 @@ void main() {
   float edge = front > 0. ? front + wave : hz;
   float a = smoothstep(edge - 1.5, edge + 1.5, p.y); if (a <= 0.) discard;
   if (front > 0.) a *= mix(.66, 1., smoothstep(0., 80., p.y - edge));
-  float d0 = max(p.y - hz, 0.), z = 90. / (d0 + 9.); vec2 w = vec2((p.x - 640.) * z, z * 260.);
+  float d0 = max(p.y - hz, 0.), bend = 0., crest = 0., trough = 0.;
+  if (uB.y > 0.) {
+    vec2 r = (p - vec2(uB.x, hz + 150.)) * vec2(1., 3.6); float ang = atan(r.y, r.x), d = length(r);
+    for (int i = 0; i < 4; i++) {
+      float R = (uB.y - float(i) * .34) * 520.; if (R < 1.) continue;
+      float x = d - R + 34. * (noise(vec2(ang * 4. + float(i) * 9., uT * 2.)) - .5), fade = exp(-R / 700.);
+      float on = smoothstep(.40, .56, noise(vec2(ang * 6.5 + float(i) * 17., R * .006)));
+      bend += sin(x * .075) * exp(-abs(x) / 44.) * fade;
+      crest += smoothstep(3. + 15. * on, 0., abs(x)) * on * fade; trough += smoothstep(22., 6., abs(x + 30.)) * fade;
+    }
+    p.y += 13. * bend; p.x += 24. * bend;
+  }
+  float z = 90. / (d0 + 9.); vec2 w = vec2((p.x - 640.) * z, z * 260.);
   float swell = fbm(vec2(w.x * .011 + uT * .08, w.y * .045 - uT * .4));
   float g = ridge(vec2(w.x * .013, w.y * .075 - uT * .35) + .5 * swell);
   vec3 c = mix(vec3(.003, .006, .026), vec3(.016, .032, .115), smoothstep(.49, .52, swell));
@@ -66,29 +78,35 @@ void main() {
   c += vec3(.07, .14, .4) * exp(-d0 / 16.);
   if (front > 0.) c += vec3(.5, .68, 1.) * smoothstep(5., 1., abs(p.y - edge - 3.)) * smoothstep(.42, .62, noise(vec2(p.x * .045, uT * 3.)));
   if (uB.y > 0.) {
-    vec2 r = (p - vec2(uB.x, hz + 150.)) * vec2(1., 3.6); float d = length(r) + 9. * (swell - .5);
-    for (int i = 0; i < 4; i++) { float R = (uB.y - float(i) * .34) * 520.; c += vec3(.3, .75, 1.5) * step(1., R) * smoothstep(11., 2., abs(d - R)) * exp(-R / 620.) * 1.5; }
-    c += vec3(.05, .22, .62) * exp(-d / 150.) * min(uB.y, 1.) * (.8 + .2 * sin(uT * 9.));
+    c *= 1. - .6 * min(trough, 1.);
+    c = mix(c, vec3(.34, .72, 1.25), min(crest, 1.) * smoothstep(.34, .52, noise(vec2(p.x * .06, p.y * .3))));
+    c += vec3(.04, .16, .5) * exp(-length((p - vec2(uB.x, hz + 150.)) * vec2(1., 3.6)) / 150.) * min(uB.y, 1.) * (.8 + .2 * sin(uT * 9.));
   }
   o = vec4(c * a, a);
 }`;
-// uB: muzzle x, muzzle y, angle, half width
+// uB: muzzle x, muzzle y, angle, half width. A hard-edged column: white core, cyan body, a deep blue lip, rings running down it
 const BEAM = /* glsl */ `
 void main() {
   vec2 p = sheet(), r = p - uB.xy, d = vec2(cos(uB.z), sin(uB.z));
   float al = dot(r, d), ac = dot(r, vec2(-d.y, d.x));
-  float w = uB.w * (.3 + .85 * smoothstep(0., 420., al)) * (1. + .07 * sin(al * .045 - uT * 70.));
-  float n = fbm(vec2(al * .011 - uT * 13., ac * .024)) - .5, n2 = fbm(vec2(al * .03 - uT * 24., ac * .05 + 9.)) - .5;
-  float on = step(0., al), q = abs(ac + n * w * .55) / w;
-  float body = on * smoothstep(1.02, .96, q + n2 * .7), core = on * smoothstep(.5, .46, q + n2 * .25);
-  float ball = smoothstep(uB.w * .8, uB.w * .72, length(r) + n2 * 50.);
-  float cov = max(body, ball);
-  vec3 c = mix(vec3(.12, .42, 1.6), vec3(.55, 1.25, 2.3), smoothstep(.9, .55, q + n * .5));
-  c = mix(c, vec3(2.6, 2.8, 3.), max(core, smoothstep(uB.w * .55, uB.w * .45, length(r))));
-  c = mix(c, vec3(.03, .06, .3), body * step(.8, ridge(vec2(al * .006 - uT * 9., ac * .02))) * smoothstep(.45, .9, q));
-  vec3 glow = vec3(.1, .34, 1.) * (on * exp(-abs(ac) / (uB.w * 1.5)) * .75 + exp(-length(r) / (uB.w * 2.)) * .9);
-  float arc = on * step(.86, ridge(vec2(al * .012 - uT * 17., ac * .016 + floor(uT * 24.)))) * smoothstep(2.4, 1., q);
-  glow += vec3(.7, 1.3, 2.4) * arc;
+  float W = max(uB.w, 1.), w = W * (.23 + .77 * smoothstep(0., 340., al)) * (1. + .06 * sin(al * .045 - uT * 70.));
+  float n = fbm(vec2(al * .009 - uT * 13., ac * .018)) - .5, n2 = fbm(vec2(al * .028 - uT * 24., ac * .04 + 9.)) - .5;
+  float on = smoothstep(-6., 8., al), q = abs(ac + n * w * .3) / max(w, 1.);
+  float body = on * smoothstep(1.02, .99, q + n2 * .34), core = on * smoothstep(.56, .53, q + n2 * .2);
+  vec3 c = mix(vec3(.2, .72, 1.15), vec3(.04, .2, .82), smoothstep(.76, .78, q + n2 * .34));
+  c = mix(c, vec3(.08, .4, 1.05), step(.66, ridge(vec2(al * .005 - uT * 9., ac * .026))) * step(q, .78));
+  c = mix(c, vec3(1.25, 1.32, 1.4), core);
+  c = mix(c, vec3(.01, .02, .22), body * smoothstep(.91, .93, q + n2 * .34));
+  // shock rings: each bows forward over the column and stands out past its edge
+  float s = abs(mod(al - 96. * q * q - uT * 950., 250.) - 125.);
+  float ring = on * smoothstep(90., 170., al) * (1. - smoothstep(30. - 13. * q, 33. - 13. * q, s)) * step(q, 1.55);
+  c = mix(c, mix(vec3(.02, .1, .55), vec3(.4, .95, 1.3), smoothstep(.95, 1.05, q)), ring * step(.56, q));
+  float cov = max(body, ring);
+  float spot = 1. - smoothstep(W * .1, W * .2, length(r) + n2 * 9.);
+  c = mix(c, vec3(1.6, 1.7, 1.8), spot); cov = max(cov, spot);
+  vec3 glow = vec3(.08, .3, 1.) * on * smoothstep(0., W * 2., al) * exp(-max(abs(ac) - w, 0.) / (W * .55)) * .26;
+  float arc = on * step(.88, ridge(vec2(al * .012 - uT * 17., ac * .016 + floor(uT * 24.)))) * smoothstep(1.9, 1.05, q) * step(.95, q);
+  glow += vec3(.4, .8, 1.4) * arc;
   o = vec4(c * cov + glow * (1. - cov), cov) * uK;
 }`;
 const RAIN = /* glsl */ `
@@ -121,42 +139,55 @@ function spray(P, age, x, y, n, vx, vy, seed, size = 7) {
     P.line([[X - (dx / L) * r * 3.4, Y - (dy / L) * r * 3.4], [X, Y], [X + (dx / L) * r, Y + (dy / L) * r]], [0, r * 1.5, 0.5], i % 3 ? "#bcd4ff" : "#f4f8ff", { wob: 0 });
   }
 }
-// a column of water thrown up where something huge breaks the surface
-function plume(P, age, x, y, w, h, seed = 0) {
-  if (age < 0 || age > 1.7) return;
-  const up = outCubic(age / 0.45), fall = 1 - inCubic(ramp(0.5, 1.7, age)), H = h * up * fall;
-  if (H < 6) return;
-  const q = [[x - w, y + 20, 1]];
-  for (let i = 0; i <= 8; i++) { const u = i / 8 * 2 - 1, top = H * (1 - 0.62 * u * u) * (0.65 + 0.5 * hash(i + seed)); q.push([x + u * w * 0.82 - 12, y - top * 0.55], [x + u * w * (0.9 + 0.3 * up), y - top, 1]); }
-  q.push([x + w, y + 20, 1]);
-  P.fill(q, { col: "#c4d8ff", col2: "#2a3c8c", grad: [x, y - H, x, y], hard: 0.55, jag: 26, a1: 0.93, ink: Z.INK, inkW: 2.4, wob: 5, tex: 0.6 });
-  spray(P, age, x, y - H * 0.6, 40, w * 1.4, h * 1.5, seed + 5, 9);
+// a ring of force as torn, tapered speed arcs
+function arcs(P, x, y, R, squash, w, col, a1, seed) {
+  if (a1 <= 0.01 || R < 12) return;
+  for (let i = 0; i < 9; i++) {
+    const a = ((i + 0.6 * hash(i + seed)) / 9) * 6.283, L = 0.25 + 0.4 * hash(i + seed + 3), r = R * (0.88 + 0.24 * hash(i + seed + 5));
+    P.line([0, 0.33, 0.66, 1].map((u) => [x + r * Math.cos(a + L * u), y + r * squash * Math.sin(a + L * u)]), [0, w * (0.5 + hash(i + seed + 7)), w * 0.5, 0], col, { a1, wob: 2 });
+  }
+}
+// the voice: long arcs about the mouth, to the sides and under it only, so that none crosses the face or the antlers
+function roarRing(P, x, y, R, w, a1) {
+  if (a1 <= 0.01) return;
+  for (const [a, b, k] of [[-0.5, 0.55, 1], [2.6, 3.65, 1], [0.95, 2.2, 1.14]]) {
+    const q = Array.from({ length: 9 }, (_, i) => { const u = a + ((b - a) * i) / 8; return [x + R * k * Math.cos(u), y + R * k * Math.sin(u)]; });
+    P.line(q, [0, w * 0.6, w, w * 0.6, 0], "#3f7ae8", { a1: a1 * 0.9, wob: 0 });
+    P.line(q, [0, w * 0.3, w * 0.55, w * 0.3, 0], "#f2f9ff", { a1, wob: 0 });
+  }
 }
 
 // the colossus whole, on twos
 const giant = (P, t, o) => figure(P, { t: twos(t), foam: 1, ...o });
 
-// ---- the ranked column. Real boxes carry their score in lamps; the two on top are padding
-const COLUMN = [{ ghost: true }, { ghost: true }, { lamps: 2 }, { lamps: 4 }, { lamps: 3 }];
-function column(P, t, x, base, w, h, lit = 1) {
-  barge(P, x, base, w);
-  COLUMN.forEach((c, i) => crate(P, x + (c.ghost ? 14 * Math.sin(twos(t, 8) * 9 + i * 3) : 0), base - (4 - i) * h, w, h - 4, { ...c, t, lit, seed: i * 31 }));
-}
-
 // ---- the shots, in order: [start, draw]
 const SHOTS = [
-  // the pup at rest on the island. Night falls on everything but it; a shape of light climbs out of it, then dives
+  // the pup at rest on the island. Night falls on everything but it; it grows into the colossus part by part, then dives
   [0, (F, t) => {
-    const turn = smooth(0.95, 1.4, t), k = smooth(0.95, 1.7, t), cam = view({ x: mix(640, PUP[0], k), y: mix(360, PUP[1] - 150, k), zoom: mix(1, 1.32, k) });
+    const turn = smooth(0.75, 1.15, t), k = smooth(0.75, 1.45, t), cam = view({ x: mix(640, PUP[0] + 20, k), y: mix(360, PUP[1] - 176, k), zoom: mix(1, 1.22, k) });
     F.sky("PLATE", { t, tex: F.plate(t), a: "#141c74", aa: 0.98 * turn, b: [PUP[0], PUP[1] - 20, 0, 0], ...cam });
-    const grow = outBack(ramp(1.1, 1.5, twos(t, 24))), dive = inCubic(ramp(1.62, 1.8, t));
+    const d = twos(t, 24), grown = ramp(0.84, 1.45, d), under = smooth(1.5, 1.77, d), water = PUP[1] + 16;
+    const change = t >= 0.84 && t < 0.925;
     F.cels((P) => {
-      if (t > 1.0) P.fill(Z.circle(PUP[0], PUP[1] - 18, 40 + 60 * turn, 28 + 40 * turn), { col: [0.35, 0.8, 1.6], add: 1, soft: 55, a1: 0.75 * ramp(1.0, 1.15, t) * (1 - dive), wob: 0 });
-      if (t > 1.1) lightform(P, { x: PUP[0], y: PUP[1] + 8, s: mix(0.06, 0.66, grow), squash: dive, a: ramp(1.1, 1.18, t) });
-      for (let i = 0; i < 3; i++) { const a = t - 1.55 - 0.08 * i; if (a > 0) { const R = 520 * outCubic(a * 2.2); P.line(Array.from({ length: 25 }, (_, j) => [PUP[0] + R * Math.cos((j / 24) * 6.283), PUP[1] + 0.26 * R * Math.sin((j / 24) * 6.283)]), [7 - i * 2, 7 - i * 2], [0.8, 1.8, 2.6], { a1: 1 - ramp(0, 0.4, a), wob: 0 }); } }
+      if (t >= 0.84) {
+        P.fill(Z.circle(PUP[0], PUP[1] + 8, 60 + 210 * grown, 9 + 21 * grown), { col: "#040824", a1: 0.7, soft: 14, wob: 0 });
+        // it sinks through its own waterline, the head last but for the antlers and the crest tips
+        if (under < 1) P.with((x, y) => [x, under > 0 ? Math.min(y, water) : y, 1], () => morph(P, { x: PUP[0], y: PUP[1] + 8 + 460 * under, s: 0.6, k: grown, t: d }));
+        foam(P, { x: PUP[0], y: PUP[1] + 12, w: 50 + 260 * grown, t, a: ramp(0.9, 1.1, t), n: 11, seed: 12 });
+      }
+      spray(P, t - 1.3, PUP[0] - 150, PUP[1], 26, 220, 330, 501, 8); spray(P, t - 1.38, PUP[0] + 160, PUP[1], 26, 220, 300, 541, 8);
+      // the sea closes over it
+      const rise = outBack(ramp(1.5, 1.7, t)), shut = smooth(1.55, 1.8, t);
+      if (t > 1.5) {
+        wave(P, PUP[0] - 270 + 190 * shut, PUP[1] + 26, 150, 215 * rise * (1 - 0.3 * shut), 1);
+        wave(P, PUP[0] + 280 - 190 * shut, PUP[1] + 30, 160, 240 * rise * (1 - 0.3 * shut), -1);
+        wave(P, PUP[0] + 20 - 50 * shut, PUP[1] + 56, 200, 100 * outBack(ramp(1.62, 1.79, t)), 1);
+      }
+      for (let i = 0; i < 3; i++) { const a = t - 1.55 - 0.08 * i; if (a > 0) arcs(P, PUP[0], PUP[1] + 30, 520 * outCubic(a * 2.2), 0.2, 16 - i * 4, [0.8, 1.8, 2.6], 1 - ramp(0, 0.4, a), i * 7); }
+      if (change) P.fill(Z.circle(PUP[0], PUP[1] - 30, 62, 54, 20), { col: [2.2, 2.7, 3.2], add: 1, soft: 34, a1: t < 0.884 ? 0.9 : 0.22, wob: 0 });
     }, cam);
-    const k2 = ramp(1.0, 1.4, t);
-    return { bloom: 0.85 * k2, vig: 0.5 * k2, grain: 0.03 * k2, fringe: 0.012 * k2, sat: 1, bars: 0.09 * smooth(1.1, 1.5, t), knee: k2 > 0 ? 0.72 : 1.05 };
+    const k2 = ramp(0.78, 1.2, t);
+    return { bloom: 0.85 * k2, vig: 0.5 * k2, grain: 0.03 * k2, fringe: 0.012 * k2, sat: 1, bars: 0.09 * smooth(0.85, 1.25, t), knee: k2 > 0 ? 0.72 : 1.05, flash: change && t < 0.884 ? 0.22 : 0, flashC: [0.86, 0.96, 1] };
   }],
   // sonar: the rig alone on a night sea, pinging. The water beside it starts to swell
   [1.8, (F, t) => {
@@ -166,12 +197,29 @@ const SHOTS = [
     sea(F, t, cam, { hz, glow: 430, ping: a + 0.12, k: 0.2 });
     F.cels((P) => {
       rig(P, { x: 892, y: 532, s: 0.6, t });
-      const h = 118 * smooth(0.45, 1.3, a);
+      // the rig's lights lie in the water, and break when a ring goes under them
+      const hit = Math.exp(-Math.abs((a + 0.12) * 520 - 470) / 90) + 0.6 * Math.exp(-Math.abs((a - 0.22) * 520 - 470) / 90);
+      for (let i = 0; i < 44; i++) {
+        const u = hash(i + 7), Y = 548 + 120 * u, X = 892 + (hash(i + 19) - 0.5) * 230 + Math.sin(Y * 0.2 + t * 5) * (3 + 22 * hit), L = 4 + 18 * hash(i + 31) * (1 - 0.5 * u);
+        P.line([[X - L, Y], [X + L, Y + 7 * hit * Math.sin(i + t * 9)]], [0, 3.4 - 2 * u, 0], i % 7 === 0 ? "#ff9a40" : i % 5 === 0 ? "#ffd590" : "#141a3c", { a1: 0.8 - 0.55 * u, wob: 0 });
+      }
+      rig(P, { x: 892, y: 532, s: 0.6, t });
+      const h = 400 * smooth(0.4, 1.3, a);
       if (h > 4) {
-        const q = [[180, 566, 1], [262, 556 - h * 0.18], [330, 552 - h * 0.66], [428, 548 - h], [530, 552 - h * 0.7], [602, 558 - h * 0.2], [690, 566, 1], [430, 580]];
-        P.fill(q, { col: "#1c2c70", col2: "#060a24", grad: [430, 548 - h, 430, 570], hard: 0.55, jag: 14, ink: Z.INK, inkW: 3, rim: Z.RIM, rimW: 7, rimDir: [-0.2, -1], wob: 2, tex: 0.5 });
-        for (const k of [0.3, 0.55, 0.8]) P.line([[220 + 90 * k, 562], [430, 556 - h * k], [660 - 90 * k, 562]], [0, 3.4, 0], "#6f94e8", { clip: q, a1: 0.8 });
-        foam(P, { x: 430, y: 566, w: 250, t, a: smooth(0.6, 1.1, a), n: 12 });
+        const top = (x) => 556 - h * Math.max(0, 1 - ((x - 430) / 262) ** 2) ** 1.6;
+        // its reflection, shaken to pieces
+        for (let i = 0; i < 26; i++) { const v = i / 25, Y = 582 + 120 * v, L = 250 * (1 - v * 0.7) * (0.3 + 0.7 * hash(i + 4)), X = 430 + 60 * (hash(i + 9) - 0.5) + 26 * Math.sin(t * 7 + i * 1.3) * (h / 400); P.line([[X - L, Y], [X, Y + 5 * Math.sin(t * 9 + i)], [X + L, Y]], [0, (9 - 6 * v) * (h / 400), 0], i % 3 ? "#05092a" : "#5f7ad0", { a1: 0.85 - 0.5 * v }); }
+        const q = [[150, 580, 1], ...[196, 250, 300, 352, 396, 430, 466, 512, 566, 620, 668].map((x) => [x, top(x) + 12 * Math.sin(x * 0.07 + t * 7)]), [714, 580, 1], [430, 598]];
+        splash(P, a - 0.75, 214, 572, 90, 230, 31); splash(P, a - 0.82, 652, 572, 90, 200, 47);
+        const tip = smooth(0.95, 1.3, a);
+        if (tip > 0) for (const [bx, L, ang, k] of [[322, 76, -0.85, 0.6], [392, 138, -0.6, 0.5], [486, 166, -0.3, 0.56], [566, 90, -0.05, 0.44]]) Z.blade(P, bx, top(bx) + 26, ang, L * tip, L * k, { bend: -0.14, z: 0, ink: 3 });
+        P.fill(q, { col: "#3654b4", col2: "#070c2c", grad: [330, 556 - h, 500, 580], hard: 0.6, jag: 30, ink: Z.INK, inkW: 4.6, rim: Z.RIM, rimW: 16, rimDir: [-0.2, -1], wob: 3, tex: 0.5 });
+        P.fill([[196, 560], [300, 556 - h * 0.5], [430, 556 - h * 0.82], [392, 556 - h * 0.45], [330, 562]], { clip: q, col: "#4a70cc", a1: 0.8, wob: 4 });
+        // water sheeting off the dome: broad falls, then the threads on them
+        for (let i = 0; i < 11; i++) { const u = (i - 5) / 5.4, f = (t * (0.8 + 0.5 * hash(i)) + hash(i + 3)) % 1, at = (v, o) => { const x = 430 + u * (40 + 250 * v) + o; return [x, top(430 + u * 40) + 10 + (h - 26) * v]; }, W = 6 + 16 * hash(i + 1); P.fill([at(f * 0.5, -W * 0.3), at(f * 0.5, W * 0.3), at(f * 0.5 + 0.34, W), at(f * 0.5 + 0.55, W * 0.4), at(f * 0.5 + 0.4, 0), at(f * 0.5 + 0.5, -W)], { clip: q, col: "#9cbcf4", col2: "#3a5ab0", grad: [430, 556 - h, 430, 580], a1: 0.8, wob: 4 }); }
+        for (let i = 0; i < 46; i++) { const u = hash(i + 80) * 2 - 1, f = (t * (0.9 + hash(i)) + hash(i + 3)) % 1, at = (v) => { const x = 430 + u * (60 + 200 * v); return [x, top(x) + 8 + h * 0.3 * v]; }; P.line([at(f * 0.8), at(f * 0.8 + 0.12), at(f * 0.8 + 0.26)], [0, 8 * (1 - f) + 1, 0], i % 3 ? "#8fadee" : "#e8f1ff", { clip: q, a1: 0.95 }); }
+        for (const [u, n] of [[-1, 0], [1, 1]]) spray(P, t - 2.5 - 0.2 * n, 430 + u * 190, top(430 + u * 190) + 30, 26, 150, 320, 131 + n * 40, 10);
+        foam(P, { x: 430, y: 578, w: 300, t, a: smooth(0.5, 1.0, a), n: 13 });
       }
     }, cam);
     rain(F, t, 0.8);
@@ -185,30 +233,29 @@ const SHOTS = [
     const x = mix(350, 640, u * u * 0.35 + u * 0.65);
     F.cels((P) => rig(P, { x: 1090, y: 434, s: 0.4, t }), cam);
     F.cels((P) => {
-      // the wake opens behind it
-      for (let i = 0; i < 5; i++) for (const s of [-1, 1]) { const y0 = 560 + s * (8 + i * 4); P.line([[x + 250 - i * 90, y0], [x - 130 - i * 60, y0 + s * (26 + i * 17)], [x - 520 - i * 40, y0 + s * (66 + i * 31)]], [0, 9 - i, 0], i % 2 ? "#6f8ad8" : "#dbe8ff", { a1: 0.85 - i * 0.12 }); }
       fins(P, { x, y: 562, s: 1.04, rise: outCubic(ramp(3.1, 3.85, twos(t))), t: twos(t) });
       spray(P, t - 3.25, x + 90, 540, 34, 190, 230, 11);
       spray(P, t - 3.75, x - 60, 540, 26, 210, 190, 61);
     }, cam);
-    sea(F, t, cam, { hz, front: 578, glow: x, k: 0.5, roll: cam.roll });
     rain(F, t, 0.9);
     return { ...NIGHT, bars: 0.1, zoomBlur: 0.06 * (1 - ramp(3.1, 3.4, t)) };
   }],
   // beside the rig, a hill comes up. It has an eye
   [4.3, (F, t) => {
-    const open = outBack(ramp(4.86, 5.1, twos(t))), u = outCubic(ramp(4.3, 5.6, t)), snap = smooth(4.95, 5.12, t);
-    const cam = view({ x: mix(640, 720, u), y: mix(372, 428, u), zoom: mix(1.0, 1.14, u) + 0.07 * snap, roll: 0.035 }), hz = 430;
+    const d4 = twos(t), blink = t > 5.29 && t < 5.38, open = blink ? 0 : outBack(ramp(4.86, 5.1, d4)), u = outCubic(ramp(4.3, 5.6, t)), snap = smooth(4.95, 5.12, t);
+    const cam = view({ x: mix(640, 720, u), y: mix(372, 428, u), zoom: mix(1.0, 1.09, u) + 0.05 * snap, roll: 0.035 }), hz = 430;
     const rise = 76 * (1 - outCubic(ramp(4.3, 4.85, t)));
     sky(F, t, far(cam, 0.4), { hz, moon: [1070, 100], roll: cam.roll, search: 0.5 });
     sea(F, t, far(cam, 0.4), { hz, glow: 800, roll: cam.roll });
-    F.cels((P) => surfacing(P, { x: 800, y: 616 + rise, s: 0.98, open, t: twos(t) }), cam);
-    sea(F, t, cam, { hz, front: 622, glow: 800, k: 0.3 + 0.9 * snap, roll: cam.roll });
+    // the pupil snaps across to the rig
+    F.cels((P) => surfacing(P, { x: 690, y: 646 + rise, s: 1.22, open, look: t > 5.42 ? [-8, 2] : [2, 0], t: d4 }), cam);
+    sea(F, t, cam, { hz, front: 626, glow: 880, k: 0.3 + 0.9 * snap, roll: cam.roll });
     F.cels((P) => {
       rig(P, { x: 236, y: 646, s: 0.72, t });
       foam(P, { x: 236, y: 650, w: 170, t, n: 7, seed: 40 });
-      heli(P, { x: 1110 - 40 * u, y: 150 + 8 * Math.sin(t * 3), s: 0.66, t, flip: -1, aim: [mix(940, 822, smooth(4.4, 4.9, t)), mix(560, 490, smooth(4.4, 4.9, t))], beam: 0.8 });
-      if (t > 4.95) P.fill(Z.circle(825, 481, 190, 52), { col: [0.3, 0.7, 1.6], add: 1, soft: 90, a1: 0.5 * snap * (1 - 0.6 * ramp(5.1, 5.5, t)), wob: 0 });
+      foam(P, { x: 730, y: 640, w: 330, t, n: 12, seed: 17 });
+      heli(P, { x: 1110 - 40 * u, y: 150 + 8 * Math.sin(t * 3), s: 0.66, t, flip: -1, aim: [mix(1060, 830, smooth(4.4, 4.9, t)), mix(580, 476, smooth(4.4, 4.9, t))], beam: 0.8 });
+      if (t > 4.95 && !blink) P.fill(Z.circle(800, 420 + rise, 170, 48), { col: [0.3, 0.7, 1.6], add: 1, soft: 90, a1: 0.5 * snap * (1 - 0.6 * ramp(5.1, 5.5, t)), wob: 0 });
     }, cam);
     rain(F, t);
     return { ...NIGHT, bars: 0.11 };
@@ -216,33 +263,35 @@ const SHOTS = [
   // the rise, and the roar
   [5.6, (F, t) => {
     const a = t - 5.6, up = outCubic(ramp(5.6, 6.85, twos(t))), roar = smooth(6.86, 7.08, twos(t, 24));
-    const cam = view({ x: 640, y: mix(452, 350, smooth(5.6, 6.9, t)), zoom: mix(1.3, 1.0, outCubic(ramp(5.6, 7.0, t))) + 0.05 * roar * (1 - ramp(7.2, 8, t)), roll: mix(-0.04, 0, up) }), hz = 470;
-    const body = { x: 700, y: mix(1180, 668, up), s: 0.92, expression: "power", grin: mix(0.55, 1.85, roar), roll: mix(0.03, -0.2, roar), brow: -4 - 2 * roar, open: mix(1, 0.82, roar), eyes: 1.5 + 0.5 * roar, charge: 0.12, power: 0.25 * roar, wet: 1, foam: up };
+    const cam = view({ x: 648, y: mix(452, 330, smooth(5.6, 6.9, t)), zoom: mix(1.3, 0.93, outCubic(ramp(5.6, 7.0, t))) + 0.02 * roar * (1 - ramp(7.2, 8, t)), roll: mix(-0.04, 0, up) }), hz = 470;
+    // it comes up on its tail, neck bent forward, and throws the head back as it roars
+    const body = { pose: "rear", x: 628, y: mix(1330, 700, up), s: 0.86, expression: "power", grin: mix(0.55, 1.85, roar), roll: mix(0.2 * (1 - up) + 0.03, -0.2, roar), brow: -4 - 2 * roar, open: mix(1, 0.82, roar), eyes: 1.5 + 0.5 * roar, charge: 0.12, power: 0.25 * roar, wet: 1, sheet: 1 - 0.65 * ramp(6.6, 7.8, t), breath: 7, swing: 12 };
     sky(F, t, far(cam, 0.3), { hz, moon: [1140, 92], roll: cam.roll, search: 1.2 });
     sea(F, t, far(cam, 0.3), { hz, glow: 700, roll: cam.roll });
     F.cels((P) => {
-      plume(P, a - 0.02, 330, 640, 150, 340, 3);
-      plume(P, a - 0.16, 1060, 640, 140, 300, 23);
+      splash(P, a - 0.02, 370, 660, 150, 330, 3);
+      splash(P, a - 0.2, 1040, 660, 110, 230, 23);
       giant(P, t, body);
     }, cam);
     sea(F, t, cam, { hz, front: 668, glow: 700, k: 0.7, roll: cam.roll });
     F.cels((P) => {
-      foam(P, { x: 690, y: 676, w: 520, t, a: up, n: 18, seed: 7 });
-      spray(P, a - 0.1, 520, 660, 60, 420, 520, 101, 9);
-      spray(P, a - 0.35, 900, 660, 50, 380, 460, 201, 8);
-      rig(P, { x: 176, y: 672 + 5 * Math.sin(t * 3.3), s: 0.42, t });
+      foam(P, { x: 660, y: 678, w: 480, t, a: up, n: 18, seed: 7 });
+      spray(P, a - 0.1, 500, 660, 60, 420, 520, 101, 9);
+      spray(P, a - 0.35, 880, 660, 50, 380, 460, 201, 8);
+      rig(P, { x: 190, y: 672 + 5 * Math.sin(t * 3.3), s: 0.42, t });
       const m = anchors(body).chest, orbit = (t - 5.6) * 0.5;
-      heli(P, { x: 250 + 150 * orbit, y: 150 - 26 * orbit + 6 * Math.sin(t * 4), s: 0.6, t, aim: [m[0] - 60 + 40 * Math.sin(t * 2), m[1] - 40] });
-      heli(P, { x: 1190 - 90 * orbit, y: 250 + 12 * Math.sin(t * 3 + 2), s: 0.46, t, flip: -1, aim: [m[0] + 60, m[1] - 100 + 30 * Math.sin(t * 2.6)] });
-      if (t > 7.0) { const [mx, my] = anchors(body).mouth, g = t - 7.0; for (let i = 0; i < 3; i++) { const R = 60 + 640 * outCubic((g - i * 0.13) * 1.2); if (g > i * 0.13) P.line(Array.from({ length: 33 }, (_, j) => [mx + R * Math.cos((j / 32) * 6.283), my + R * 0.82 * Math.sin((j / 32) * 6.283)]), [6, 6], "#d8ecff", { a1: 0.7 * (1 - ramp(0.1, 0.7, g - i * 0.13)), wob: 3 }); } }
+      heli(P, { x: 250 + 150 * orbit, y: 170 - 26 * orbit + 6 * Math.sin(t * 4), s: 0.6, t, aim: [m[0] - 110 + 40 * Math.sin(t * 2), m[1] + 40] });
+      heli(P, { x: 1180 - 90 * orbit, y: 270 + 12 * Math.sin(t * 3 + 2), s: 0.46, t, flip: -1, aim: [m[0] + 20, m[1] - 40 + 30 * Math.sin(t * 2.6)] });
+      // the force of it, on ones
+      if (t > 7.0) { const [mx, my] = anchors(body).mouth, g = t - 7.0; for (let i = 0; i < 3; i++) { const e = g - i * 0.15; if (e > 0) roarRing(P, mx, my, 175 + 560 * outCubic(e * 1.3), 36 - 26 * ramp(0, 0.6, e) - i * 4, 1 - ramp(0.3, 0.7, e)); } }
     }, cam);
     rain(F, t, 1.1);
-    if (t > 7.0 && t < 7.8) F.sky("SPEED", { t, a: "#cfe6ff", aa: 0.55 * (1 - ramp(7.4, 7.8, t)), b: [700, 250, 0.6, 0], blend: "over" });
-    return { ...NIGHT, bars: 0.07, neg: t >= 7.0 && t < 7.08 ? 1 : 0, flash: t >= 7.08 && t < 7.12 ? 0.75 : 0, flashC: [0.8, 0.92, 1], zoomBlur: t >= 7.12 ? 0.09 * Math.exp(-(t - 7.12) * 8) : 0, zoomAt: [0.55, 0.65] };
+    if (t > 7.0 && t < 7.8) F.sky("SPEED", { t, a: "#cfe6ff", aa: 0.45 * (1 - ramp(7.4, 7.8, t)), b: [700, 230, 0.66, 0], blend: "over" });
+    return { ...NIGHT, bars: 0.07, neg: t >= 7.0 && t < 7.08 ? 1 : 0, flash: t >= 7.08 && t < 7.12 ? 0.75 : 0, flashC: [0.8, 0.92, 1], zoomBlur: t >= 7.12 ? 0.09 * Math.exp(-(t - 7.12) * 8) : 0, zoomAt: [0.55, 0.4] };
   }],
   // the roar, close: the whole frame shakes with it
   [8.0, (F, t) => {
-    const u = outCubic(ramp(8.0, 9.1, t)), cam = view({ x: mix(690, 660, u), y: mix(298, 316, u), zoom: mix(1.72, 1.46, u), roll: -0.13 }), d = twos(t);
+    const u = outCubic(ramp(8.0, 8.55, t)), cam = view({ x: mix(668, 652, u), y: mix(248, 258, u), zoom: mix(1.3, 1.16, u), roll: -0.1 }), d = twos(t);
     sky(F, t, far(cam, 0.35), { hz: 520, moon: [860, 170], roll: cam.roll, search: 1.3 });
     F.cels((P) => Z.bust(P, { t: d, expression: "shout", charge: 0.15, power: 0.4, yaw: 0.34, pitch: -0.08, roll: -0.16 + 0.025 * Math.sin(d * 34), hands: true, wind: 3 }), cam);
     F.cels((P) => { spray(P, t - 7.95, 420, 620, 34, 320, 380, 301, 11); spray(P, t - 8.15, 940, 640, 34, 300, 420, 341, 11); spray(P, t - 8.45, 640, 700, 26, 620, 300, 381, 9); });
@@ -250,39 +299,74 @@ const SHOTS = [
     rain(F, t, 1.3);
     return { ...NIGHT, bars: 0.11, zoomBlur: 0.035 + 0.05 * Math.exp(-(t - 8) * 7), zoomAt: [0.52, 0.55], fringe: 0.022 };
   }],
-  // the bad copy, ranked above the real one: padding on top of the sky and on top of the column
+  // from the waterline: the rig in front reaches its chest, and the rest of it goes on out of the frame
+  [8.55, (F, t) => {
+    const u = outCubic(ramp(8.55, 9.1, t)), cam = view({ x: 640, y: mix(372, 346, u), zoom: mix(1.04, 1.0, u), roll: 0.05 }), hz = 560;
+    const body = { x: 700, y: 786, s: 1.2, expression: "shout", charge: 0.1, power: 0.35, yaw: 0.3, roll: -0.12, eyes: 2, wet: 1, breath: 8, swing: 12 };
+    sky(F, t, far(cam, 0.3), { hz, moon: [170, 110], roll: cam.roll, search: 1.4 });
+    sea(F, t, far(cam, 0.3), { hz, glow: 500, roll: cam.roll });
+    F.cels((P) => giant(P, t, body), cam);
+    sea(F, t, cam, { hz, front: 640, glow: 520, k: 0.6, roll: cam.roll });
+    F.cels((P) => {
+      foam(P, { x: 800, y: 650, w: 720, t, n: 20, seed: 21 });
+      rig(P, { x: 420, y: 672, s: 0.64, t, rim: "#cfe4ff" });
+      foam(P, { x: 420, y: 676, w: 190, t, n: 8, seed: 44 });
+      spray(P, t - 8.5, 700, 650, 40, 420, 420, 431, 10);
+      heli(P, { x: 190 + 90 * u, y: 170, s: 0.5, t, aim: [640, 260] });
+    }, cam);
+    rain(F, t, 1.3);
+    return { ...NIGHT, bars: 0.07, zoomBlur: 0.06 * Math.exp(-(t - 8.55) * 9), zoomAt: [0.6, 0.4] };
+  }],
+  // the bad copy, ranked above the real one: it faces it from a plinth of padding, and tops the column
   [9.1, (F, t) => {
-    const lift = smooth(9.35, 10.15, t), cam = view({ x: mix(430, 640, lift), y: mix(520, 356, lift), zoom: mix(1.5, 1.0, lift) }), hz = 452;
-    const flick = t < 9.45 ? 0 : t < 9.85 && Math.floor(t * 12) % 3 === 0 ? 0.35 : 1;
-    sky(F, t, far(cam, 0.3), { hz, moon: [110, 120], search: 0.5 });
+    const lift = smooth(9.3, 9.8, t), cam = view({ x: mix(470, 640, lift), y: mix(450, 356, lift), zoom: mix(1.4, 1.0, lift) }), hz = 452;
+    const flick = t < 9.45 ? 0 : t < 9.85 && Math.floor(t * 12) % 3 === 0 ? 0.35 : 1, gy = 540 - 16 * smooth(9.45, 10.6, t);
+    // waist deep: the sea takes its flanks and fluke
+    const body = { x: 318, y: 728, s: 0.72, expression: "calm", open: 0.95, look: [3, -4], roll: -0.12, charge: 0, breath: 7, swing: 14, wet: 1 };
+    sky(F, t, far(cam, 0.3), { hz, moon: [110, 120], search: 0.8 });
     sea(F, t, far(cam, 0.3), { hz, glow: 380, k: 0.6 });
     F.cels((P) => {
-      rig(P, { x: 190, y: 486, s: 0.27, t });
-      ghost(P, { t, x: 752, y: 470 - 24 * smooth(9.45, 10.6, t), s: 0.74, alpha: flick * 1.25 });
-      giant(P, t, { x: 418, y: 648, s: 0.56, expression: "calm", open: 0.95, look: [3, -4], roll: -0.12, charge: 0 });
+      rig(P, { x: 620, y: 476, s: 0.22, t });
+      if (flick > 0) for (const [w, y] of [[360, 652], [270, 588]]) crate(P, 962, y, w, 60, { ghost: true, t, seed: y });
+      ghost(P, { t, x: 938, y: gy, s: 0.56, alpha: flick * 1.2 });
     }, cam);
-    sea(F, t, cam, { hz, front: 648, glow: 400, k: 0.4 });
-    F.cels((P) => { foam(P, { x: 420, y: 652, w: 310, t, n: 11, seed: 3 }); column(P, t, 1092, 650, 176, 72, 0.6); foam(P, { x: 1096, y: 694, w: 160, t, n: 7, seed: 90 }); }, cam);
+    F.cels((P) => giant(P, t, body), cam);
+    sea(F, t, cam, { hz, front: 616, glow: 380, k: 0.4 });
+    F.cels((P) => {
+      foam(P, { x: 340, y: 622, w: 390, t, n: 13, seed: 3 });
+      foam(P, { x: 960, y: 656, w: 210, t, n: 7, seed: 27 });
+      // the rig stands in front of its tail, and a searchlight finds it
+      rig(P, { x: 96, y: 690, s: 0.46, t, rim: "#cfe4ff" });
+      foam(P, { x: 96, y: 694, w: 130, t, n: 6, seed: 44 });
+      heli(P, { x: 640 - 60 * ramp(9.1, 10.6, t), y: 116 + 8 * Math.sin(t * 3), s: 0.5, t, flip: -1, aim: [440, 380] });
+      if (t >= 9.45) { plate(P, 312, 586, 2, 1.15, [1.2, 1.7, 2.4]); plate(P, 962, 586, 1, 1.3); }
+    }, cam);
     rain(F, t, 0.7);
     return { ...NIGHT, bars: 0.07, fringe: t >= 9.45 && t < 9.62 ? 0.07 : 0.014, sat: 1.05 };
   }],
-  // it charges: blade after blade, tail to neck
+  // it charges: the whole crest in frame, near-black, waking blade after blade from the tail to the neck
   [10.6, (F, t) => {
     const d = twos(t, 24), charge = clamp((d - 10.78) / 1.22), power = smooth(11.55, 12.15, d);
-    const body = { x: 640, y: 676, s: 1.0, expression: "power", grin: mix(0.1, 0.7, smooth(11.9, 12.2, d)), charge, power, roll: 0.05 * (1 - smooth(11.7, 12.2, d)), foam: 1 };
-    const an = anchors(body), path = an.crest, k = smooth(10.7, 12.05, t) * (path.length - 1), i = Math.min(path.length - 2, Math.floor(k));
-    const px = mix(path[i][0], path[i + 1][0], k - i), py = mix(path[i][1], path[i + 1][1], k - i), out = smooth(11.85, 12.3, t);
-    const cam = view({ x: mix(px + 90, an.mouth[0] - 40, out), y: mix(py + 40, an.mouth[1] + 20, out), zoom: mix(1.9, 1.55, out), roll: mix(-0.11, -0.02, smooth(10.6, 12.3, t)) }), hz = 540;
-    sky(F, t, far(cam, 0.25), { hz, moon: [120, 110], roll: cam.roll, m: 0.45, search: 0.2 });
-    sea(F, t, far(cam, 0.25), { hz, glow: px, k: 0.5 + 1.2 * charge, roll: cam.roll });
-    F.cels((P) => giant(P, t, body), cam);
-    sea(F, t, cam, { hz: 560, front: 680, glow: px, k: 0.6 + charge, roll: cam.roll });
+    // side on, the whole row from fluke to nape against the sky; the head comes down as the last blade wakes
+    const body = { pose: "profile", x: 660, y: 738, s: 0.94, expression: "power", grin: mix(0.1, 0.7, smooth(11.9, 12.2, d)), charge, power, dim: true, roll: -0.08 * (1 - smooth(11.7, 12.2, d)), breath: 6, swing: 14 };
+    const path = anchors(body).crest, pan = smooth(10.7, 12.1, t);
+    const cam = view({ x: mix(600, 660, pan), y: mix(366, 354, pan), zoom: mix(1.06, 1.02, pan), roll: mix(-0.035, -0.005, pan) }), hz = 520;
+    sky(F, t, far(cam, 0.25), { hz, moon: [1190, 110], roll: cam.roll, m: 0.45, search: 0.2 });
+    sea(F, t, far(cam, 0.25), { hz, glow: 420, k: 0.5 + charge, roll: cam.roll });
     F.cels((P) => {
-      // each blade that wakes throws a flare and a ring
-      path.forEach(([x, y], j) => { const age = t - (10.78 + (1.22 * j) / 10); if (age < 0 || age > 0.35) return; const R = 24 + 150 * outCubic(age * 3); P.fill(Z.circle(x, y, R * 0.55), { col: [0.6, 1.3, 2.4], add: 1, soft: R * 0.6, a1: 0.7 * (1 - age / 0.35), wob: 0 }); P.line([[x - R * 1.5, y], [x, y], [x + R * 1.5, y]], [0, 7 * (1 - age / 0.35), 0], [1.6, 2.2, 2.8], { wob: 0 }); P.line([[x, y - R], [x, y], [x, y + R]], [0, 4 * (1 - age / 0.35), 0], [1.6, 2.2, 2.8], { wob: 0 }); });
-      for (let j = 0; j < 90; j++) { const f = (hash(j) + t * (0.3 + 0.5 * hash(j + 1))) % 1, X = 80 + 900 * hash(j + 2), Y = 700 - 520 * f * charge; if (hash(j + 3) < charge) P.fill(Z.circle(X, Y, 2 + 3 * hash(j + 4), 5 + 7 * hash(j + 4), 6), { col: [0.9, 1.8, 2.6], a1: 1 - f, wob: 0 }); }
+      // back light, so that a black blade still has a shape
+      P.fill(Z.circle(450, 350, 370, 290, 20), { col: [0.05, 0.13, 0.46], add: 1, soft: 200, a1: 0.9, wob: 0 });
+      giant(P, t, body);
     }, cam);
-    return { bloom: 1.05 + 0.3 * charge, tint: [0.92, 0.97, 1.08], vig: 0.62, bars: 0.11 };
+    sea(F, t, cam, { hz: 545, front: 596, glow: 420, k: 0.6 + charge, roll: cam.roll });
+    F.cels((P) => {
+      foam(P, { x: 640, y: 602, w: 500, t, n: 18, seed: 7 });
+      heli(P, { x: 1130 - 50 * pan, y: 470 + 8 * Math.sin(t * 3), s: 0.6, t, flip: -1, aim: [930, 520], beam: 0.8 });
+      // each blade that wakes throws a small flare
+      path.forEach(([x, y], j) => { const age = t - (10.78 + (1.22 * j) / 10); if (age < 0 || age > 0.25) return; const k = 1 - age / 0.25, R = 16 + 46 * outCubic(age * 4); P.fill(Z.circle(x, y, R), { col: [0.5, 1.2, 1.5], add: 1, soft: R, a1: 0.24 * k, wob: 0 }); P.line([[x - R * 1.5, y], [x, y], [x + R * 1.5, y]], [0, 4 * k, 0], [1.4, 2.2, 2.4], { wob: 0 }); P.line([[x, y - R], [x, y], [x, y + R]], [0, 3 * k, 0], [1.4, 2.2, 2.4], { wob: 0 }); });
+      for (let j = 0; j < 70; j++) { const f = (hash(j) + t * (0.3 + 0.5 * hash(j + 1))) % 1, X = 80 + 900 * hash(j + 2), Y = 660 - 520 * f * charge; if (hash(j + 3) < charge) P.fill(Z.circle(X, Y, 2 + 2 * hash(j + 4), 4 + 6 * hash(j + 4), 6), { col: [0.6, 1.6, 2], a1: 1 - f, wob: 0 }); }
+    }, cam);
+    return { bloom: 0.8 + 0.2 * charge, tint: [0.92, 0.97, 1.08], vig: 0.55, bars: 0.08 };
   }],
   // the held beat. Nothing moves but the eyes
   [12.3, (F, t) => {
@@ -294,75 +378,117 @@ const SHOTS = [
   // the beam: its own shot between two clean cuts. It sweeps sky to sea and takes the copy with it
   [13.2, (F, t) => {
     const a = t - 13.2, sweep = smooth(13.36, 14.55, t), d = twos(t);
-    const body = { x: 344, y: 668, s: 0.66, expression: "shout", charge: 1, power: 1, yaw: 0.4, roll: mix(-0.24, 0.02, smooth(13.36, 14.55, d)), eyes: 2.4, wind: 3, foam: 1 };
-    const [mx, my] = anchors(body).mouth, gx = 978, gy = 372, aim = Math.atan2(gy - my, gx - mx), ang = aim + mix(-0.55, 0.62, sweep);
-    const cam = view({ x: mix(600, 660, outCubic(a / 1.6)), y: 356, zoom: mix(1.1, 1.0, outCubic(a / 1.2)), roll: -0.04 }), hz = 470;
-    const low = Math.sin(ang), hit = low > 0.12 ? mx + ((600 - my) / low) * Math.cos(ang) : 0, fade = 1 - ramp(14.62, 14.8, t);
+    // braced low, head thrust out; firing drives it back into the sea
+    const kick = outCubic(ramp(13.32, 13.42, t)) * (1 - 0.55 * ramp(13.5, 14.6, t)) * (1 + 0.12 * Math.sin(t * 47));
+    const body = { pose: "brace", x: 452 - 38 * kick, y: 728 + 10 * kick, s: 0.8, expression: "shout", gape: true, charge: 1, power: 1, yaw: 0.4, roll: mix(-0.1, 0.1, smooth(13.36, 14.55, d)) - 0.09 * kick, brow: -8, eyes: 2.4, wind: 3, rim: [0.9, 1.5, 2], breath: 4, swing: 16 };
+    const [mx, my] = anchors(body).mouth, gx = 1056, gy = 372, aim = Math.atan2(gy - my, gx - mx), ang = aim + mix(-0.46, 0.64, sweep);
+    // the camera is dragged along with the sweep
+    const cam = view({ x: mix(596, 690, sweep) - 24 * kick, y: mix(336, 392, sweep), zoom: mix(1.12, 1.02, outCubic(a / 0.5)), roll: mix(-0.06, 0.01, sweep) }), hz = 470;
+    const low = Math.sin(ang), hit = low > 0.04 ? mx + ((604 - my) / low) * Math.cos(ang) : 0, fade = 1 - ramp(14.62, 14.8, t), lit = smooth(13.33, 13.4, t) * fade;
+    const at = (u) => [mx + u * Math.cos(ang), my + u * Math.sin(ang)];
     sky(F, t, far(cam, 0.3), { hz, moon: [120, 110], roll: cam.roll, search: 0.4 });
-    sea(F, t, far(cam, 0.3), { hz, glow: hit || mx + 260, k: 1.6, roll: cam.roll });
+    // the sky takes the beam's light
+    F.cels((P) => { if (lit > 0) for (const u of [180, 520, 860]) P.fill(Z.circle(...at(u), 420, 300, 20), { col: [0.05, 0.17, 0.56], add: 1, soft: 230, a1: 0.7 * lit, wob: 0 }); }, cam);
+    sea(F, t, far(cam, 0.3), { hz, glow: hit || mx + 260, k: 1.6 + lit, roll: cam.roll });
     F.cels((P) => {
-      rig(P, { x: 1150, y: 500, s: 0.3, t });
-      ghost(P, { t, x: 968, y: 544, s: 0.6, erase: ramp(13.66, 14.42, t), alpha: 1.3 });
-      giant(P, t, body);
+      rig(P, { x: 1180, y: 500, s: 0.3, t });
+      ghost(P, { t, x: 1064, y: 530, s: 0.55, erase: ramp(13.66, 14.42, t), alpha: 1.2 });
     }, cam);
-    sea(F, t, cam, { hz, front: 668, glow: mx, k: 1.4, roll: cam.roll });
-    F.cels((P) => { foam(P, { x: 350, y: 672, w: 380, t, n: 14, seed: 5 }); if (hit && hit < 1300) { plume(P, t - 13.95, hit - 40, 610, 90, 260, 77); spray(P, t - 13.95, hit, 600, 50, 260, 420, 401, 9); } }, cam);
-    F.sky("TC_BEAM", { t, b: [mx, my, ang, 74 * outBack(ramp(13.2, 13.34, t)) * (0.4 + 0.6 * fade)], k: fade, blend: "over", ...cam });
+    F.cels((P) => giant(P, t, body), cam);
+    sea(F, t, cam, { hz, front: 640, glow: mx, k: 1.4, roll: cam.roll });
+    F.cels((P) => {
+      foam(P, { x: body.x, y: 648, w: 430, t, n: 16, seed: 5 });
+      // the rig's legs stand between, for size
+      rig(P, { x: 236, y: 694, s: 0.4, t, rim: "#e4f4ff" });
+      foam(P, { x: 236, y: 698, w: 130, t, n: 6, seed: 44 });
+    }, cam);
+    F.sky("TC_BEAM", { t, b: [mx, my, ang, 112 * outBack(ramp(13.2, 13.36, t)) * (0.3 + 0.7 * fade)], k: fade, blend: "over", ...cam });
+    // the sea is cut to the bed: the beam goes down into a black trench, its walls thrown up in front of it
+    if (hit && hit < 1500) F.cels((P) => {
+      const s0 = t - 13.98, x1 = 1400, x0 = Math.min(hit, x1 - 200), up = outBack(ramp(0, 0.3, s0));
+      // the far wall of the cut, then the black bed, then the near one
+      wave(P, x0 + 330, 604, 190, 390 * up, 1);
+      P.fill([[x0 - 30, 624, 1], [x0 + 110, 592], [x1, 560, 1], [x1, 720, 1], [x0 + 150, 676]], { col: "#020316", ink: "#bfe0ff", inkW: 4, wob: 6 });
+      P.line([[x0, 624], [x0 + 220, 630], [x1, 638]], [2, 22, 34], [0.4, 1.1, 2], { wob: 4 });
+      wave(P, x0 - 90, 668, 150, 270 * up, -1); wave(P, x0 + 280, 720, 240, 250 * up, 1);
+      spray(P, s0, x0, 600, 70, 340, 620, 401, 13); spray(P, s0 - 0.1, x0 + 300, 600, 50, 300, 700, 471, 11);
+    }, cam);
+    // its own teeth and lower lip, over the root
+    if (fade > 0.3) F.cels((P) => mouthFront(P, { ...body, t: d }), cam);
     F.cels((P) => { // the copy comes apart in flying boxes
-      for (let i = 0; i < 80; i++) { const t0 = 13.7 + 0.7 * hash(i + 4), age = t - t0; if (age < 0 || age > 0.8) continue; const X = 680 + 640 * ((t0 - 13.7) / 0.7) + 480 * age * (0.4 + hash(i + 6)), Y = 200 + 330 * hash(i + 8) - 320 * age * (hash(i + 9) - 0.2), r = 16 * (1 - age / 0.8); P.fill([[X, Y, 1], [X + r, Y, 1], [X + r, Y + r, 1], [X, Y + r, 1]], { col: i % 3 ? "#d27cff" : [2.4, 2.2, 2.6], ink: "#f0d8ff", inkW: 1.5, wob: 0 }); }
+      for (let i = 0; i < 80; i++) { const t0 = 13.7 + 0.7 * hash(i + 4), age = t - t0; if (age < 0 || age > 0.8) continue; const X = 760 + 620 * ((t0 - 13.7) / 0.7) + 480 * age * (0.4 + hash(i + 6)), Y = 200 + 330 * hash(i + 8) - 320 * age * (hash(i + 9) - 0.2), r = 16 * (1 - age / 0.8); P.fill([[X, Y, 1], [X + r, Y, 1], [X + r, Y + r, 1], [X, Y + r, 1]], { col: i % 3 ? "#d27cff" : [2.4, 2.2, 2.6], ink: "#f0d8ff", inkW: 1.5, wob: 0 }); }
     }, cam);
     rain(F, t, 0.8);
-    return { ...NIGHT, bloom: 1.15, bars: 0.07, neg: t >= 13.2 && t < 13.28 ? 1 : 0, flash: t >= 13.28 && t < 13.33 ? 0.85 : 0, flashC: [0.86, 0.96, 1], zoomBlur: 0.1 * Math.exp(-a * 6) * (t >= 13.33 ? 1 : 0), fringe: 0.02 };
+    return { ...NIGHT, bloom: 0.6, knee: 0.95, bars: 0.07, neg: t >= 13.2 && t < 13.28 ? 1 : 0, flash: t >= 13.28 && t < 13.33 ? 0.85 : 0, flashC: [0.86, 0.96, 1], zoomBlur: t >= 13.33 ? 0.11 * Math.exp(-(t - 13.33) * 7) : 0, zoomAt: [0.4, 0.45], fringe: 0.02 };
   }],
   // the proof: the padding is gone, the real boxes stand in front, and the column re-sorts itself by score
   [14.8, (F, t) => {
-    const u = outCubic(ramp(14.8, 17.0, t)), cam = view({ x: mix(650, 668, u), y: mix(372, 362, u), zoom: mix(1.0, 1.06, u) }), hz = 420;
-    const H = 122, base = 652, X = 892, W = 300, slot = (k) => base - k * H;
+    const u = outCubic(ramp(14.8, 17.0, t)), cam = view({ x: mix(646, 664, u), y: mix(366, 358, u), zoom: mix(1.0, 1.05, u) }), hz = 400;
+    const H = 104, base = 560, X = 884, W = 224, lane = 250, sea0 = 628, slot = (k) => base - k * H;
     sky(F, t, far(cam, 0.35), { hz, moon: [1180, 90], search: 0.5 });
     sea(F, t, far(cam, 0.35), { hz, glow: 560, k: 0.9 });
     F.cels((P) => {
-      rig(P, { x: 618, y: 452, s: 0.22, t });
-      P.with((x, y) => [330 + (x - 640) * 0.78, 724 + (y - 760) * 0.8, 0.8], () => Z.bust(P, { t: twos(t), expression: "calm", open: mix(0.62, 0.92, smooth(16.1, 16.5, t)), grin: 0.06 + 0.32 * smooth(16.35, 16.7, t), brow: 0, yaw: 0.42, pitch: 0.12, look: [5, 4], charge: 1 - 0.85 * u, power: 1 - u, eyes: 1.1 }));
+      rig(P, { x: 556, y: 432, s: 0.2, t });
+      P.with((x, y) => [214 + (x - 640) * 0.7, 712 + (y - 760) * 0.78, 0.74], () => Z.bust(P, { t: twos(t), expression: "calm", open: mix(0.62, 0.92, smooth(16.1, 16.5, t)), grin: 0.06 + 0.32 * smooth(16.35, 16.7, t), brow: 0, yaw: 0.42, pitch: 0.12, look: [5, 4], charge: 1 - 0.85 * u, power: 1 - u, eyes: 1.1 }));
     }, cam);
-    sea(F, t, cam, { hz: 520, front: 668, glow: X, k: 0.8 });
-    // real boxes: [lamps, level before the padding went, level while it stands, level after sorting], level 0 = bottom
-    const fall = inCubic(ramp(15.05, 15.45, t)), move = smooth(15.72, 16.25, t), lit = 0.55 + 0.45 * smooth(16.25, 16.5, t);
+    sea(F, t, cam, { hz: 520, front: sea0, glow: X, k: 0.8 });
+    // out to a lane, up or down it, back in: [lamps, from level, to level, lane]; the middle box only rises
+    const out = smooth(15.45, 15.72, t), climb = smooth(15.72, 15.98, t), home = smooth(15.98, 16.24, t), squash = Math.sin(3.14 * ramp(16.22, 16.42, t));
     F.cels((P) => {
-      barge(P, X, base, W);
+      barge(P, X, base, W + 40);
       // the last of the padding lifts off the top of the column
-      [4, 3].forEach((k, i) => { const e = ramp(14.95 + 0.16 * i, 15.4 + 0.16 * i, t); if (e < 1) crate(P, X, slot(k), W, H - 6, { ghost: true, erase: e, t, seed: k * 17 }); });
-      [[3, 0, 1], [4, 1, 2], [2, 2, 0]].forEach(([lamps, from, to]) => {
-        // the three stand above the gap left by two padding boxes that were under them in rank, then drop into it
-        const before = from + 0.34 * (1 - fall), bounce = 16 * Math.sin(ramp(15.45, 15.7, t) * 3.14);
-        const side = lamps === 4 ? 1 : lamps === 2 ? -1 : 0, arc = Math.sin(move * 3.14);
-        crate(P, X + side * arc * (W * 0.72), slot(before + (to - from) * move) - bounce - (lamps === 4 ? 40 * arc : 0), W, H - 6, { lamps, t, lit: lamps === 4 ? lit + 0.5 * smooth(16.25, 16.4, t) : lit });
+      [4, 3].forEach((k, i) => { const e = ramp(14.9 + 0.14 * i, 15.3 + 0.14 * i, t); if (e < 1) crate(P, X, slot(k), W, H - 6, { ghost: true, erase: e, t, seed: k * 17 }); });
+      [[3, 0, 1, 0], [4, 1, 2, 1], [2, 2, 0, -1]].forEach(([lamps, from, to, side]) => {
+        const x = X + side * lane * out * (1 - home), y = slot(from + (to - from) * climb), wide = 1 + 0.1 * squash * (lamps === 4 ? 1 : 0.6);
+        // what holds it up when nothing is under it: the sea
+        if (side) spout(P, x, sea0 + 10, y + 2, W * 0.5 * out * (1 - home * home), t, lamps * 7);
+        else spout(P, x, base + 4, y + 2, W * 0.55 * Math.min(1, climb * 4) * (1 - home), t, 3);
+        crate(P, x, y, W * wide, (H - 6) / wide, { lamps, t, lit: 0.55 + 0.45 * smooth(16.25, 16.5, t) + (lamps === 4 ? 0.5 * smooth(16.25, 16.4, t) : 0) });
       });
-      foam(P, { x: X, y: base + 44, w: W * 0.72, t, n: 9, seed: 55 });
-      const s = t - 16.25;
-      if (s > 0) { burst(P, s, X, slot(2) - H / 2, 24, 300, "#dff0ff", 9); P.fill(Z.circle(X, slot(2) - H / 2, 240, 90), { col: [0.4, 0.9, 1.8], add: 1, soft: 90, a1: 0.5 * (1 - ramp(0, 0.6, s)), wob: 0 }); }
+      foam(P, { x: X, y: base + 50, w: W * 0.8, t, n: 9, seed: 55 });
+      const s = t - 16.24;
+      if (s > 0) {
+        burst(P, s, X, slot(2) - H, 24, 300, "#dff0ff", 9);
+        // spray knocked out from under each landing
+        for (let k = 0; k < 3; k++) for (const m of [-1, 1]) for (let i = 0; i < 4; i++) { const age = s - 0.02 * i; if (age < 0 || age > 0.4) continue; P.fill(Z.circle(X + m * (W / 2 + 6 + (50 + 22 * i) * outCubic(age * 3)), slot(k) - 6 - 8 * i * age * 4, (13 - 2 * i) * (1 - age / 0.4), (9 - i) * (1 - age / 0.4), 9), { col: "#cfe0ff", ink: Z.INK, inkW: 2, wob: 2 }); }
+        P.fill(Z.circle(X, slot(2) - H / 2, 220, 80), { col: [0.4, 0.9, 1.8], add: 1, soft: 90, a1: 0.5 * (1 - ramp(0, 0.6, s)), wob: 0 });
+      }
       // embers of static still in the air
-      for (let i = 0; i < 40; i++) { const f = (hash(i) + t * 0.22) % 1, x = 560 + 700 * hash(i + 2) + 20 * Math.sin(t + i), y = 620 - 560 * f, r = 3 + 5 * hash(i + 5); if (t < 16.4) P.fill([[x, y, 1], [x + r, y, 1], [x + r, y + r, 1], [x, y + r, 1]], { col: "#d27cff", a1: 0.7 * (1 - f) * (1 - ramp(15.2, 16.4, t)), wob: 0 }); }
+      for (let i = 0; i < 30; i++) { const f = (hash(i) + t * 0.22) % 1, x = 560 + 700 * hash(i + 2) + 20 * Math.sin(t + i), y = 620 - 560 * f, r = 3 + 5 * hash(i + 5); if (t < 16.0) P.fill([[x, y, 1], [x + r, y, 1], [x + r, y + r, 1], [x, y + r, 1]], { col: "#d27cff", a1: 0.7 * (1 - f) * (1 - ramp(15.0, 16.0, t)), wob: 0 }); }
     }, cam);
     rain(F, t, 0.5);
     return { ...NIGHT, bars: 0.07, flash: 0.6 * ramp(16.9, 17.0, t), flashC: [0.86, 0.96, 1] };
   }],
-  // daylight. The colossus stands over the pup's spot, turns to light and folds back into the pup; then the world is the world
+  // daylight. The colossus lies in the shallows over the pup's spot, then gives its parts back one by one and is the pup again
   [17.0, (F, t) => {
     const a = t - 17.0, k = smooth(0.0, 1.25, a), cam = view({ x: mix(600, 640, k), y: mix(440, 360, k), zoom: mix(1.28, 1, k) });
     F.sky("PLATE", { t, tex: F.plate(t), aa: 0, ...cam });
-    const d = twos(t, 12), shrink = inCubic(ramp(17.5, 18.12, d)), s = mix(0.6, 0.075, shrink), x = PUP[0], y = mix(628, PUP[1] + 6, shrink), turned = smooth(17.34, 17.52, t), gone = smooth(18.02, 18.16, t);
+    const d = twos(t, 24), left = 1 - ramp(17.34, 18.06, d), shrink = smooth(17.45, 18.1, d), s = mix(0.6, 0.36, shrink), x = PUP[0], y = mix(622, PUP[1] + 8, shrink);
+    const change = t >= 18.083 && t < 18.167;
     if (a < 1.45) F.cels((P) => {
-      P.fill(Z.circle(x, y - 6, 320 * s, 34 * s), { col: "#1c5a7a", a1: 0.35 * (1 - turned), soft: 20 * s, wob: 0 });
-      if (turned < 1) figure(P, { t: d, x, y, s, expression: "calm", open: 0.7 * (1 - smooth(17.2, 17.4, d)) + 0.05, grin: 0.35, charge: 0 });
-      if (turned > 0 && gone < 1) { P.fill(Z.circle(x, y - 300 * s, 440 * s + 50, 330 * s + 36), { col: [0.4, 0.9, 1.7], add: 1, soft: 120 * s + 30, a1: 0.45 * turned * (1 - gone), wob: 0 }); lightform(P, { x, y, s, a: turned * (1 - gone), eyes: 0 }); }
+      if (t < 18.125) {
+        // a pool of the island's own water, torn at the edge, draining off faster on some sides than others
+        const w = mix(560, 90, shrink) * smooth(0, 0.3, left);
+        const pool = (kx, ky, dy) => Array.from({ length: 30 }, (_, i) => { const g = (i / 30) * 6.283, m = (1 + 0.16 * Math.sin(3 * g + 1.3) + 0.1 * Math.sin(7 * g + 0.4) + 0.07 * (hash(i + 5) - 0.5)) * (1 - shrink * 0.85 * Math.max(0, Math.sin(2 * g + 0.7))); return [x + Math.cos(g) * w * kx * m, y + dy + Math.sin(g) * w * ky * m]; });
+        if (w > 24) {
+          P.fill(pool(1.1, 0.14, 8), { col: "#8fe0ee", a1: 0.55, soft: 12, wob: 6 });
+          P.fill(pool(0.94, 0.11, 6), { col: "#2fa6cc", col2: "#6fd0e4", grad: [x, y - w * 0.1, x, y + w * 0.14], a1: 0.9, soft: 4, wob: 8 });
+          // its reflection, broken by the ripples, and the sun on the water
+          for (let i = 0; i < 16; i++) { const v = i / 15, Y = y + 6 + w * 0.11 * v, X = x + (hash(i + 2) - 0.45) * w * 0.7, L = w * 0.3 * (1 - v * 0.6) * (0.4 + hash(i + 8)); P.line([[X - L, Y], [X + 7 * Math.sin(t * 6 + i), Y + 2], [X + L, Y]], [0, 6 * s * (1 - v * 0.5) + 1, 0], i % 4 ? "#1a5c8c" : "#f4ffff", { a1: 0.85 - 0.4 * v }); }
+        }
+        morph(P, { x, y, s, k: left, t: d, day: 1, rim: "#f4feff" });
+        if (w > 110) foam(P, { x, y: y + 2, w: w * 0.62, t, n: 12, seed: 63, a: 0.85, day: true });
+        if (left > 0.8) foam(P, { x: x - 510 * s, y: y + 6, w: 90 * s, t, n: 5, seed: 71, day: true });
+      }
       // the sea it brought falls off it
       for (let i = 0; i < 60; i++) { const h = hash(i), age = a - 0.3 - 0.5 * h; if (age < 0 || age > 0.6) continue; const s0 = mix(0.6, 0.1, inCubic(ramp(0.5, 1.12, 0.3 + 0.5 * h))), X = x + (hash(i + 3) * 2 - 1) * 460 * s0, Y = y - hash(i + 4) * 400 * s0 + 620 * age * age, r = 3 + 4 * hash(i + 6); P.line([[X, Y - r * 3], [X, Y], [X, Y + r]], [0, r * 1.4, 0.5], i % 3 ? "#3aa8e0" : "#ffffff", { a1: 1 - age / 0.6, wob: 0 }); }
+      if (change) P.fill(Z.circle(PUP[0], PUP[1] - 34, 96, 84, 20), { col: [2.6, 2.9, 3.2], add: 1, soft: 40, a1: t < 18.125 ? 1 : 0.7, wob: 0 });
       // and lands in a ring round the pup
-      const p = t - 18.1;
-      if (p > 0 && p < 0.34) { const R = 30 + 130 * outCubic(p * 3); P.line(Array.from({ length: 25 }, (_, j) => [PUP[0] + R * Math.cos((j / 24) * 6.283), PUP[1] + 0.3 * R * Math.sin((j / 24) * 6.283)]), [5, 5], "#ffffff", { a1: 1 - p / 0.34, wob: 0 }); burst(P, p, PUP[0], PUP[1] - 30, 18, 170, "#bfeaff", 71); }
+      const p = t - 18.125;
+      if (p >= 0 && p < 0.34) { arcs(P, PUP[0], PUP[1], 30 + 130 * outCubic(p * 3), 0.3, 11, "#ffffff", 1 - p / 0.34, 5); burst(P, p, PUP[0], PUP[1] - 30, 18, 170, "#bfeaff", 71); }
     }, cam);
     const out = 1 - smooth(0.1, 1.3, a);
-    return { flash: 0.6 * (1 - smooth(0, 0.3, a)), flashC: [0.86, 0.96, 1], bloom: 0.8 * out, vig: 0.35 * out, grain: 0.025 * out, fringe: 0.01 * out, sat: 1, knee: mix(1.05, 0.8, out) };
+    return { flash: change ? 0.3 : 0.6 * (1 - smooth(0, 0.3, a)), flashC: [0.86, 0.96, 1], bloom: 0.8 * out, vig: 0.35 * out, grain: 0.025 * out, fringe: 0.01 * out, sat: 1, knee: mix(1.05, 0.8, out) };
   }],
 ];
 

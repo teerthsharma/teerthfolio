@@ -10,7 +10,8 @@ export const RIM = "#9fd8ff";
 export const CORAL = { base: "#dc4f68", dark: "#7c1c46", lit: "#ff9c8c" };
 const ICE = { lit: "#e4f4ff", mid: "#7ea6da", dark: "#41609e", deep: "#233363" };
 const WEED = { dark: "#121a22", mid: "#253a3a", lit: "#52704f" };
-const PAL = { fur: "#525b81", dark: "#333a60", light: "#7b84ab", pale: "#b9c1dc", ink: INK, eye: "#7fd4ff", eyeDark: "#0a1650", eyeHot: [1.1, 1.75, 2.4], nose: "#1c2140" };
+// the head wears the body's cel tones, so it grows out of the neck instead of sitting on it
+export const PAL = { fur: "#2e3964", dark: "#1d2648", light: "#47568c", pale: "#7c88b6", ink: INK, eye: "#7fd4ff", eyeDark: "#0a1650", eyeHot: [1.1, 1.75, 2.4], nose: "#1c2140" };
 
 export const EXPRESSIONS = {
   calm: { grin: 0.05, brow: 1, open: 0.7, eyes: 0.8 },
@@ -29,11 +30,19 @@ export function limb(j) {
 
 // one glacier blade: two facets either side of a ridge, a broken tooth low on the outer edge. lit 0..1
 export function blade(P, x, y, ang, len, w, o = {}) {
-  const { lit = 0, glow = GLOW, bend = 0.12, rim = RIM, ink = 2.4, z = -20 } = o;
+  const { lit = 0, glow = GLOW, bend = 0.12, rim = RIM, ink = 2.4, z = -20, dim = false } = o;
   const dx = Math.sin(ang), dy = -Math.cos(ang), nx = -dy, ny = dx;
   const at = (u, s, c = 1) => { const b = bend * len * u * u; return [x + dx * len * u + nx * (s * w + b), y + dy * len * u + ny * (s * w + b), c]; };
   const q = [at(-0.12, -0.5), at(0.3, -0.46), at(0.5, -0.5), at(0.47, -0.3), at(0.74, -0.24), at(1, 0.02), at(0.66, 0.16), at(0.58, 0.46), at(0.45, 0.27), at(0.2, 0.55), at(-0.12, 0.5)];
   const on = lit > 0.01;
+  // the charge count: a blade is near-black until it wakes, then flat cyan, its line intact either way
+  if (dim) {
+    const k = Math.min(1, lit), c = (a, b) => mixc(a, b, k);
+    P.fill(q, { z, col: c("#070a1c", [0.3, 0.84, 0.95]), col2: c("#141c40", [0.3, 0.84, 0.95]), grad: [...at(0.05, 0).slice(0, 2), ...at(0.95, 0).slice(0, 2)], ink: INK, inkW: ink * 1.5, rim: c("#4a68b4", [0.75, 1.05, 1.1]), rimW: w * 0.08, rimDir: [-nx * 0.7, -ny * 0.7 - 0.7], wob: 0.4 });
+    P.fill([at(0.02, -0.04), at(0.55, -0.06), at(0.96, 0.02), at(0.6, -0.18), at(0.46, -0.3), at(0.3, -0.4), at(0.02, -0.4)], { z, clip: q, col: c("#0d1330", [0.62, 0.98, 1.02]), wob: 0 });
+    P.line([at(0.03, 0.02), at(0.4, -0.02), at(0.95, 0.02)], [ink * 1.3, ink, 0], c("#34467e", "#0b4a86"), { z, clip: q });
+    return;
+  }
   if (on) P.fill(q, { z, col: hdr(glow, 0.8), add: 1, soft: w * 0.9, a1: 0.3 * lit, wob: 0 });
   P.fill(q, { z, col: on ? mixc(ICE.deep, glow, lit) : ICE.deep, col2: on ? hdr(ICE.lit, 0.72 + 0.32 * lit) : ICE.mid, grad: [...at(0.05, 0).slice(0, 2), ...at(0.95, 0).slice(0, 2)], ink: INK, inkW: ink, rim, rimW: w * 0.09, rimDir: [-nx * 0.7, -ny * 0.7 - 0.7], tex: 0.3, wob: 0.4 });
   P.fill([at(0.02, -0.04), at(0.55, -0.06), at(0.96, 0.02), at(0.6, -0.18), at(0.46, -0.3), at(0.3, -0.4), at(0.02, -0.4)], { z, clip: q, col: on ? hdr(ICE.lit, 0.95 + 0.45 * lit) : ICE.dark, a1: on ? 0.8 : 0.9, wob: 0 });
@@ -96,14 +105,11 @@ export function anchor(P, x, y, k, ang = 0, o = {}) {
   });
 }
 
-// ---- the crest behind the head: listed outermost first, the tall middle one last
-const FAN = [[-1.82, 505, 322, 92, 44], [1.82, 775, 322, 92, 44], [-1.38, 512, 258, 126, 58], [1.38, 768, 258, 126, 58], [-0.98, 532, 196, 140, 66], [0.98, 748, 196, 140, 66], [-0.3, 602, 134, 124, 56], [0.3, 678, 134, 124, 56], [0, 640, 126, 178, 92]];
+// ---- the crest behind the head: one row running back and down the side turned away, the one over the crown last
+const ROW = [[436, 414, -1.5, 150, 72], [480, 338, -1.42, 186, 88], [506, 262, -1.18, 196, 92], [534, 196, -0.88, 190, 92], [578, 148, -0.52, 172, 84], [644, 128, -0.1, 150, 72]];
 export function crest(P, o = {}) {
   const { charge = 0, glow = GLOW, rim = RIM, t = 0 } = o;
-  const order = [...FAN.keys()].sort((a, b) => FAN[a][4] - FAN[b][4]);
-  // a second rank behind, darker and between the first
-  for (const [a, x, y, L, w] of FAN.slice(2, 6)) blade(P, x + Math.sin(a) * 8, y + 26, a * 1.16, L * 0.74, w * 0.6, { rim: undefined, bend: 0.1 * Math.sign(a), z: -28, glow, lit: charge * 0.3 });
-  for (const i of order) { const [a, x, y, L, w] = FAN[i]; blade(P, x, y, a, L, w, { lit: Math.max(0, Math.min(1, charge * FAN.length - i)) * (0.92 + 0.08 * Math.sin(t * 17 + i)), glow, rim, bend: 0.13 * Math.sign(a), z: -20 }); }
+  ROW.forEach(([x, y, a, L, w], i) => blade(P, x, y, a, L, w, { lit: Math.max(0, Math.min(1, charge * ROW.length - i)) * (0.92 + 0.08 * Math.sin(t * 17 + i)), glow, rim, bend: -0.14, z: -20 }));
 }
 
 // ---- reef horns: branching coral, one tree a side
@@ -115,8 +121,8 @@ const REEF = [
   [[462, 94, 7], [428, 100, 5.5], [408, 86, 4.5]],
 ];
 export function horns(P, o = {}) {
-  const { rim = RIM, z = -2 } = o;
-  for (const m of M) {
+  const { rim = RIM, z = -2, sides = M } = o;
+  for (const m of sides) {
     const trees = REEF.map((j) => m(limb(j)));
     const tips = REEF.map((j) => { const [x, y, w] = j.at(-1); return m(circle(x, y, w * 1.25, w * 1.25, 9)); });
     const all = [...trees, ...tips];
@@ -137,17 +143,40 @@ export function mane(P, o = {}) {
   });
 }
 
+// a bull seal's muzzle, wider and rounder than the shared one: two whisker pads and a broad nose
+export const PAD = [[640, 250, 1], [618, 240], [592, 242], [568, 254], [555, 273], [560, 291], [580, 302], [606, 303], [627, 298], [640, 289, 1]];
+export const NOSE = [[640, 236], [624, 236], [609, 243], [608, 252], [620, 262], [633, 267], [640, 274], [647, 267], [660, 262], [672, 252], [671, 243], [656, 236]];
+export const BROW = [[522, 166, 1], [528, 146], [546, 136, 1], [556, 141], [572, 139, 1], [584, 152], [598, 156, 1], [608, 172], [622, 186], [631, 207, 1], [616, 204], [602, 191], [582, 178], [556, 168]];
+function muzzle(P, o) {
+  const pal = o.pal ?? PAL, t = o.t ?? 0;
+  for (const m of M) {
+    const pad = m(PAD);
+    P.fill(pad, { z: 28, col: pal.pale, col2: pal.light, grad: [...m([[596, 262], [590, 304]]).flat()], hard: 0.75, jag: 8, ink: INK, inkW: 2.8, shade: pal.dark, shadeW: 12, tex: 0.3 });
+    for (const [x, y] of [[592, 262], [580, 272], [570, 283], [602, 272], [591, 283], [583, 293], [612, 282], [601, 293]]) P.fill(m(circle(x, y, 2.1, 1.7, 6)), { z: 30, col: INK });
+    for (let i = 0; i < 5; i++) { const w = 2 * Math.sin(t * 3 + i * 1.4); P.line(m([[592 - 3 * i, 266 + 7 * i], [540 - 4 * i, 258 + 16 * i + w], [478 + 12 * i, 272 + 25 * i + 3 * w]]), [2.6, 1.8, 0], "#e4ebff", { z: 34, a1: 0.9 }); }
+    P.line(m([[560, 293], [580, 305], [608, 306], [630, 299], [640, 289]]), [0, 3, 3.6, 3.2, 2.6], INK, { z: 29 });
+  }
+  P.fill(NOSE, { z: 40, col: "#0b0e22", col2: "#3a4474", grad: [640, 256, 640, 238], hard: 0.6, jag: 5, ink: INK, inkW: 3, tex: 0.25 });
+  for (const m of M) {
+    P.line(m([[618, 251], [624, 256], [632, 258]]), [0, 4.6, 1], "#04050e", { z: 40 });
+    P.line(m([[614, 244], [622, 240], [633, 239]]), [0, 2.4, 0], "#aab8e6", { z: 40, a1: 0.85 });
+  }
+  P.line([[640, 273], [640.5, 281], [640, 290]], [2.8, 2.2, 2.8], INK, { z: 30 });
+}
+
 // ---- what sits on the skull: brow plates, reef horns, barnacles, scars, the forehead blades
 function crown(P, o) {
-  const { rim = RIM } = o;
-  horns(P, { rim });
+  const { rim = RIM, hornK = 1 } = o;
+  // the horns sprout from their roots
+  if (hornK > 0.02) M.forEach((side, i) => { const k = hornK * (i ? o.farHorn ?? 1 : 1), bx = i ? 714 : 566; P.with((x, y) => [bx + (x - bx) * k, 146 + (y - 146) * k, Math.min(1, k)], () => horns(P, { rim, sides: [side] })); });
   for (const m of M) {
     // one brow ridge a side, grown out of the hide: a lit top, a shadowed overhang above the eye
-    const brow = m([[522, 166, 1], [528, 146], [546, 136, 1], [556, 141], [572, 139, 1], [584, 152], [598, 156, 1], [608, 172], [622, 186], [631, 207, 1], [616, 204], [602, 191], [582, 178], [556, 168]]);
+    const brow = m(BROW);
     P.fill(brow, { z: 20, col: HIDE.lit, col2: HIDE.dark, grad: [...m([[570, 140], [592, 190]]).flat()], hard: 0.8, jag: 10, ink: INK, inkW: 2.6, shade: HIDE.deep, shadeW: 14, rim: PAL.pale, rimW: 4, rimDir: [0, -1], tex: 0.45 });
     for (const q of [[[546, 137], [550, 152], [544, 166]], [[572, 141], [580, 160], [574, 176]], [[598, 158], [604, 176], [600, 190]]]) P.line(m(q), [1, 3, 0], INK, { z: 20, clip: brow });
-    spots(P, m([[505, 250], [510, 100], [640, 90], [640, 170], [560, 160]]), m === flip ? 710 : 570, 130, 60, 34, 12, m === flip ? 61 : 11, { z: 10 });
+    if (!o.young) spots(P, m([[505, 250], [510, 100], [640, 90], [640, 170], [560, 160]]), m === flip ? 710 : 570, 130, 60, 34, 12, m === flip ? 61 : 11, { z: 10 });
   }
+  if (hornK < 0.5) return;
   barnacles(P, 748, 262, 4, 7, 60, { z: 18 });
   P.line([[706, 128], [733, 158], [748, 196]], [0, 5.5, 0], HIDE.deep, { z: 16 });
   P.line([[704, 130], [731, 160], [745, 196]], [0, 2, 0], PAL.pale, { z: 16 });
@@ -155,6 +184,25 @@ function crown(P, o) {
 }
 
 // the roar: the shared head only stretches its teeth, so the open throat is drawn here, with the charge in it
+const TOOTH = (P, x, y, dy, w) => P.fill([[x - w, y, 1], [x - w * 0.35, y + dy * 0.6], [x, y + dy, 1], [x + w * 0.55, y + dy * 0.45], [x + w, y, 1]], { z: 24, col: "#f2f0ea", col2: "#8f93b0", grad: [x, y + dy, x, y], ink: INK, inkW: 1.8 });
+const GAPE_TOP = [[560, 281, 1], [586, 297], [614, 299], [640, 291, 1], [666, 299], [694, 297], [720, 281, 1]];
+const GAPE_LOW = [[730, 330], [718, 392], [686, 434], [640, 448], [594, 434], [562, 392], [550, 330]];
+const GAPE = [...GAPE_TOP, ...GAPE_LOW];
+// jaws wide for the beam, one drawing in two passes: all of it under the beam, then its teeth and lower lip again over the root
+export function gapeMouth(P, front, glow = GLOW) {
+  if (!front) {
+    P.fill([[540, 290, 1], [590, 312], [640, 306], [690, 312], [740, 290, 1], [752, 370], [722, 446], [640, 478], [558, 446], [528, 370]], { z: 23, col: PAL.light, col2: PAL.dark, grad: [640, 420, 640, 478], ink: INK, inkW: 4.4, shade: HIDE.deep, shadeW: 16 });
+    P.fill(GAPE, { z: 24, col: "#3a0c2a", col2: "#08040f", grad: [CX, 448, CX, 292], ink: INK, inkW: 4.6 });
+    P.fill([[584, 438], [600, 408], [628, 396], [640, 404], [652, 396], [680, 408], [696, 438]], { z: 24, clip: GAPE, col: "#a0446a", col2: "#431638", grad: [CX, 396, CX, 436], ink: INK, inkW: 2 });
+    P.fill(circle(CX, 342, 50, 44, 16), { z: 24, clip: GAPE, col: hdr(glow, 1.6), add: 1, soft: 30, a1: 0.95 });
+  }
+  for (const s of [-1, 1]) {
+    [[9, 294, 17, 7], [24, 298, 20, 7.5], [43, 298, 46, 10], [62, 293, 20, 7.5], [74, 286, 14, 6]].forEach(([u, y, d, w]) => TOOTH(P, CX + s * u, y, d, w));
+    [[11, 446, -20, 7], [29, 440, -22, 8], [50, 424, -46, 10], [70, 400, -20, 7.5], [82, 374, -15, 6]].forEach(([u, y, d, w]) => TOOTH(P, CX + s * u, y, d, w));
+  }
+  P.line([[552, 352], [568, 400], [600, 438], [640, 452], [680, 438], [712, 400], [728, 352]], [0, 9, 13, 14, 13, 9, 0], PAL.light, { z: 24 });
+  P.line([[552, 346], [568, 394], [600, 431], [640, 444], [680, 431], [712, 394], [728, 346]], [0, 3.4, 4.4, 4.6, 4.4, 3.4, 0], INK, { z: 24 });
+}
 export function maw(P, k, grin, glow = GLOW) {
   if (grin > 1.15) {
     const open = Math.min(1, (grin - 1.15) / 0.7), Y = (y) => 292 + (y - 292) * (0.55 + 0.45 * open);
@@ -165,7 +213,7 @@ export function maw(P, k, grin, glow = GLOW) {
     P.fill([[596, Y(386)], [606, Y(358)], [628, Y(348)], [640, Y(355)], [652, Y(348)], [674, Y(358)], [684, Y(386)]], { ...C, col: "#a0446a", col2: "#431638", grad: [CX, Y(348), CX, Y(380)], ink: INK, inkW: 2 });
     P.line([[CX, Y(355)], [CX, Y(380)]], [2.4, 1], INK, C);
     if (k > 0.01) P.fill(circle(CX, Y(326), 30, 20 * open + 6), { ...C, col: hdr(glow, 1.5), add: 1, soft: 24, a1: 0.85 * k });
-    const tooth = (x, y, dy, w) => P.fill([[x - w, y, 1], [x - w * 0.35, y + dy * 0.6], [x, y + dy, 1], [x + w * 0.55, y + dy * 0.45], [x + w, y, 1]], { z: 24, col: "#f2f0ea", col2: "#8f93b0", grad: [x, y + dy, x, y], ink: INK, inkW: 1.8 });
+    const tooth = (x, y, dy, w) => TOOTH(P, x, y, dy, w);
     for (const s of [-1, 1]) {
       [[8, 293, 11, 6], [21, 297, 13, 6.5], [36, 298, 32, 8], [51, 296, 14, 6.5], [64, 291, 11, 5.5]].forEach(([u, y, d, w]) => tooth(CX + s * u, y, d * (0.6 + 0.4 * open), w));
       [[9, 382, -13, 6], [23, 379, -14, 6.5], [39, 371, -30, 8], [54, 357, -13, 6], [64, 340, -10, 5]].forEach(([u, y, d, w]) => tooth(CX + s * u, Y(y), d * (0.6 + 0.4 * open), w));
@@ -181,9 +229,11 @@ export function head(P, o = {}) {
   P.with(turn(e), () => {
     if (!e.noCrest) crest(P, { ...e, charge, glow, rim });
     mane(P, { ...e, rim });
-    sealHead(P, { ...e, pal: PAL, four: false, glow: e.eyes + 0.5 * power, rim });
+    sealHead(P, { ...e, pal: e.pal ?? PAL, four: false, glow: e.eyes + 0.5 * power, rim });
+    muzzle(P, e);
     crown(P, { ...e, charge, glow, rim });
-    maw(P, power, e.grin, glow);
+    if (e.gape) gapeMouth(P, false, glow);
+    else maw(P, power, e.grin, glow);
   });
 }
 
@@ -209,12 +259,12 @@ const BIB = [[556, 330], [724, 330], [752, 440], [800, 530], [848, 640], [862, 7
 function pleats(P, e, power) {
   const glow = e.glow ?? GLOW;
   P.fill(BIB, { clip: TORSO, col: HIDE.belly, col2: HIDE.bellyDark, grad: [640, 620, 640, 380], hard: 0.5, jag: 30, ink: INK, inkW: 3, shade: HIDE.bellyDark, shadeW: 40, tex: 0.45 });
-  const g = (j) => { const x = (w) => CX + j * w; return [[x(17), 376], [x(24), 450], [x(46), 540], [x(68), 640], [x(76), 770]]; };
+  const g = (j) => { const x = (w) => CX + j * w; return [[x(16), 376], [x(34), 444], [x(62), 536], [x(78), 646], [x(66), 768]]; };
   for (let j = -2.5; j <= 2.5; j++) {
     const q = g(j);
     P.line(q.map(([x, y]) => [x + 14, y + 3]), [0, 12, 22, 30, 26], HIDE.bellyDark, { clip: BIB, a1: 0.8 });
-    P.line(q, [0, 4, 6.5, 7.5, 6], INK, { clip: BIB });
-    P.line(q.map(([x, y]) => [x - 9, y]), [0, 2, 5, 6, 3], HIDE.belly, { clip: BIB });
+    P.line(q, [0, 5, 8, 5, 0], INK, { clip: BIB });
+    P.line(q.map(([x, y]) => [x - 9, y]), [0, 2, 5, 3, 0], HIDE.belly, { clip: BIB });
     const k = power * (1 - 0.09 * Math.abs(j));
     if (k > 0.02) {
       // the charge climbs: chest first, throat last
@@ -229,7 +279,7 @@ export function bust(P, o = {}) {
   P.with(turn({ ...e, pitch: 0, yaw: (e.yaw ?? 0) * 0.35, roll: 0 }), () => crest(P, { ...e, charge: e.charge ?? 0, glow, rim }));
   if (e.hands) for (const s of [-1, 1]) flipper(P, 640 + s * 430, 560 + breathe * 2, s * 0.3, 1.45, { mirror: s < 0, rim });
   // shoulder blades of ice, their roots under the shoulders
-  for (const m of M) for (const [x, y, a, L, w] of [[268, 556, -0.78, 140, 60], [342, 516, -0.5, 170, 70], [418, 480, -0.24, 112, 50]]) blade(P, m === flip ? 1280 - x : x, y, m === flip ? -a : a, L, w, { bend: m === flip ? 0.14 : -0.14, z: 0, rim, glow, lit: e.charge ?? 0 });
+  for (const [x, y, a, L, w] of [[268, 556, -1.05, 140, 60], [342, 516, -0.85, 170, 70], [418, 476, -0.7, 130, 56]]) blade(P, x, y, a, L, w, { bend: -0.14, z: 0, rim, glow, lit: e.charge ?? 0 });
   P.fill(TORSO, { z: 0, col: HIDE.base, col2: HIDE.deep, grad: [640, 440, 640, 730], ink: INK, inkW: 3.8, tex: 0.5, rim, rimW: 11, rimDir: [0, -1] });
   for (const m of M) {
     P.fill(m([[180, 660, 1], [232, 566], [320, 520], [420, 500], [486, 430], [498, 456], [452, 520], [360, 548], [284, 580], [230, 640]]), { clip: TORSO, col: HIDE.lit, tex: 0.5 });

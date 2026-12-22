@@ -1,5 +1,4 @@
 // Droplet's water: the lens drop, the floating crown, the three drops that become one sphere, and the drop it was before.
-import { mix } from "../painter.js";
 import { hash } from "./seal-head.js";
 
 export const INK = "#2a1838";
@@ -28,43 +27,39 @@ export function lens(P, x, y, r, o = {}) {
   if (r > 26) P.line([[x + r * 0.45, y - r * 0.72], [x + r * 0.8, y - r * 0.3], [x + r * 0.86, y + r * 0.12]], [0, r * 0.045, 0], "#ffffff", { ...w, a1: 0.8 });
 }
 
-// the crown: seven drops on an arc over the head (natural head coords). spread > 1 lifts and opens it
+// the crown: five big drops in a fixed arc over the head (natural head coords). drop lowers the arc into a tight framing
 export function crown(P, o = {}) {
-  const { t = 0, glow = 0.6, spread = 1 } = o;
-  const R = [10, 15, 20, 31, 20, 15, 10];
-  R.forEach((r, i) => {
-    const th = (i - 3) * 0.4 * spread, bob = 5 * Math.sin(t * 2.2 + i * 1.7);
-    lens(P, 640 + Math.sin(th) * 250 * spread, 228 - Math.cos(th) * 234 * spread + bob, r, { tint: ["mint", "rose", "gold"][i === 3 ? 2 : i % 2], tail: 0.6, glow });
+  const { t = 0, glow = 0.6, spread = 1, drop = 0, size = 1 } = o;
+  [26, 32, 42, 32, 26].forEach((r, i) => {
+    const th = (i - 2) * 0.45 * spread, bob = 4 * Math.sin(t * 2.2 + i * 1.7);
+    lens(P, 640 + Math.sin(th) * 262 * spread, 232 + drop - Math.cos(th) * 228 * spread + bob, r * size, { tint: ["mint", "rose", "gold", "rose", "mint"][i], a: 0.96, tail: 0.55, glow, inkW: 5 });
   });
-  for (let i = 0; i < 12; i++) { const th = (i / 11 - 0.5) * 2.7, k = hash(i + 4); lens(P, 640 + Math.sin(th) * (262 + 30 * k) * spread, 228 - Math.cos(th) * (214 + 40 * hash(i)) * spread + 3 * Math.sin(t * 3 + i), 2.4 + 2.8 * k, { tint: "gold", inkW: 0.9 }); }
+  for (let i = 0; i < 12; i++) { const th = (i / 11 - 0.5) * 2.7, k = hash(i + 4); lens(P, 640 + Math.sin(th) * (290 + 30 * k) * spread, 228 + drop - Math.cos(th) * (240 + 40 * hash(i)) * spread + 3 * Math.sin(t * 3 + i), 2.4 + 2.8 * k, { tint: "gold", inkW: 0.9 }); }
 }
 
 // ---- memory, files, scheduler --------------------------------------------------------------------------------------------------
-const box = (x, y, w, h) => [[x, y, 1], [x + w, y, 1], [x + w, y + h, 1], [x, y + h, 1]];
-const GLYPH = [
-  // memory: a grid of cells
-  (P, x, y, s) => { for (let i = 0; i < 9; i++) P.fill(box(x + ((i % 3) - 1.5) * s * 0.34 + s * 0.04, y + (Math.floor(i / 3) - 1.5) * s * 0.34 + s * 0.04, s * 0.26, s * 0.26), { col: i % 2 ? "#ffffff" : "#ffe08a", ink: INK, inkW: s * 0.045, wob: 0 }); },
-  // files: pages with a turned corner
-  (P, x, y, s) => { for (const d of [0.18, -0.06]) { const X = x - s * 0.34 + d * s, Y = y - s * 0.44 + d * s; P.fill([[X, Y, 1], [X + s * 0.38, Y, 1], [X + s * 0.56, Y + s * 0.18, 1], [X + s * 0.56, Y + s * 0.76, 1], [X, Y + s * 0.76, 1]], { col: "#ffffff", ink: INK, inkW: s * 0.05, wob: 0 }); for (const k of [0.3, 0.45, 0.6]) P.line([[X + s * 0.1, Y + s * k], [X + s * 0.45, Y + s * k]], [s * 0.05, s * 0.05], INK, { wob: 0 }); } },
-  // scheduler: a dial with two hands
-  (P, x, y, s) => { P.fill(ring(x, y, s * 0.48, s * 0.48, 16), { col: "#ffffff", ink: INK, inkW: s * 0.06, wob: 0 }); for (let i = 0; i < 8; i++) { const a = (i / 8) * 6.283; P.line([[x + Math.cos(a) * s * 0.34, y + Math.sin(a) * s * 0.34], [x + Math.cos(a) * s * 0.41, y + Math.sin(a) * s * 0.41]], [s * 0.04, s * 0.04], INK, { wob: 0 }); } P.line([[x, y - s * 0.3], [x, y], [x + s * 0.2, y + s * 0.1]], [s * 0.07, s * 0.07], "#f4588c", { wob: 0 }); },
+const WHITE = "#ffffff";
+// each is a motion the whole drop is full of, held inside its skin
+const MOTIF = [
+  // memory: ripples that are still crossing
+  (P, x, y, r, t) => { const clip = ring(x, y, r * 0.9, r * 0.9, 20); for (const [dx, dy, ph] of [[-0.34, 0.24, 0], [0.42, -0.2, 0.5]]) for (let i = 0; i < 4; i++) { const R = r * (0.16 + 0.3 * ((i + t * 0.9 + ph) % 4)), q = ring(x + dx * r, y + dy * r, R, R * 0.8, 20); P.line([...q, q[0]], [r * 0.06, r * 0.06], i % 2 ? "#0f8a70" : WHITE, { clip, wob: 0, a1: 0.9 }); } },
+  // files: sheets of water lying one on another
+  (P, x, y, r, t) => { const clip = ring(x, y, r * 0.9, r * 0.9, 20); for (let i = 0; i < 4; i++) { const Y = y - r * 0.42 + i * r * 0.36, wave = (dy) => Array.from({ length: 7 }, (_, j) => [x - r + (j * r) / 3, Y + dy + r * 0.09 * Math.sin(j * 1.3 + i * 2.1 + t * 3)]); P.fill([...wave(0), [x + r, Y + r * 0.19], [x - r, Y + r * 0.19]], { clip, col: i % 2 ? "#e83f7e" : "#ff9cbf", a1: 0.85, wob: 0 }); P.line(wave(0), [r * 0.065, r * 0.065], WHITE, { clip, wob: 0 }); P.line(wave(r * 0.07), [r * 0.04, r * 0.04], "#8a1650", { clip, wob: 0 }); } },
+  // scheduler: an eddy that keeps turning
+  (P, x, y, r, t) => { const clip = ring(x, y, r * 0.92, r * 0.92, 20); for (let a = 0; a < 3; a++) { const q = Array.from({ length: 11 }, (_, j) => { const u = j / 10, th = a * 2.0944 + t * 5 - u * 3.4, d = r * (0.05 + 0.95 * u); return [x + Math.cos(th) * d, y + Math.sin(th) * d]; }); P.line(q, [r * 0.04, r * 0.3, r * 0.26], "#d9760c", { clip, wob: 0, a1: 0.85 }); P.line(q, [0, r * 0.08, r * 0.06], "#fff6cc", { clip, wob: 0 }); } },
 ];
-export const PARTS = ["mint", "rose", "gold"].map((tint, i) => ({ tint, glyph: GLYPH[[1, 0, 2][i]] }));
-// x, y: the centre; r: one drop's radius; merge 0 (three, apart) .. 1 (one sphere of radius 1.75 r holding all three)
-export function threeDrops(P, o = {}) {
-  const { x = 640, y = 360, r = 70, merge = 0, t = 0, apart = 2.1, glow = 0.7 } = o;
-  const k = merge * merge * (3 - 2 * merge), one = Math.max(0, (k - 0.72) / 0.28);
-  const at = PARTS.map((_, i) => { const a = -Math.PI / 2 + i * 2.0944 + 0.5 * k + 0.08 * Math.sin(t * 1.3), d = r * apart * (1 - k * 0.8); return [x + Math.cos(a) * d, y + Math.sin(a) * d + 5 * Math.sin(t * 2.4 + i * 2) * (1 - k)]; });
-  // necks of water between them as they close
-  if (k > 0.3 && one < 1) for (let i = 0; i < 3; i++) { const a = at[i], b = at[(i + 1) % 3], w = r * 1.5 * (k - 0.3); P.line([a, [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2], b], [w * 1.6, w * 0.8, w * 1.6], "#ffd6e6", { a1: 0.85 }); }
-  if (one < 1) at.forEach(([X, Y], i) => { lens(P, X, Y, r * (1 + 0.12 * k), { tint: PARTS[i].tint, tail: 0.25 * (1 - k), glow }); PARTS[i].glyph(P, X, Y + r * 0.06, r * 0.82); });
-  if (one > 0) {
-    const R = r * mix(1.3, 1.75, one);
-    lens(P, x, y, R, { tint: "water", a: 0.95 * one, glow: glow * one });
-    if (one > 0.5) PARTS.forEach((p, i) => { const a = -Math.PI / 2 + i * 2.0944 + 0.25 * t; p.glyph(P, x + Math.cos(a) * R * 0.44, y + Math.sin(a) * R * 0.44 + R * 0.04, R * 0.42); });
-  }
+export const PARTS = ["mint", "rose", "gold"].map((tint, i) => ({ tint, motif: MOTIF[i], col: ["#3fe0ae", "#ff5f96", "#ffc23a"][i] }));
+// where each of the three is: the same sums as the DROPS shader in droplet-air.js
+export function dropAt(i, x, y, r, m, t) {
+  const a = -1.5708 + i * 2.0944 + 4.2 * m * m + 0.08 * Math.sin(t * 1.3), d = r * 2.2 * (1 - m * 0.92);
+  return [x + Math.cos(a) * d, y + Math.sin(a) * d + 5 * Math.sin(t * 2.4 + i * 2) * (1 - m)];
 }
 
+// the motion inside each of the three, while they are still apart
+export function motifs(P, o = {}) {
+  const { x = 640, y = 360, r = 70, merge = 0, t = 0 } = o;
+  PARTS.forEach((p, i) => { const [X, Y] = dropAt(i, x, y, r, merge, t); p.motif(P, X, Y, r * (1 - merge * 1.4), t); });
+}
 // the drop the pup is before it has a body. r: body radius; squash > 0 flattens on landing, < 0 stretches in a fall; laugh opens the mouth
 export function dropling(P, o = {}) {
   const { x = 640, y = 360, r = 110, squash = 0, t = 0, laugh = 0, blink = 0, glow = 0.6 } = o;
