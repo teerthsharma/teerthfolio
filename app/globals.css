@@ -597,8 +597,8 @@ html[data-hud="off"] .place-label {
   }
 }
 
-/* Phone landscape: the card must clear the top bar. Display is already up there. */
-@media (max-height: 520px) {
+/* Phone landscape and the smallest phones: the card must clear the top bar. Display is already up there. */
+@media (max-height: 520px), (max-height: 700px) and (max-width: 380px) {
   .hud-intro {
     padding: 16px;
     max-height: calc(100svh - var(--bar) - 2 * var(--gutter) - 8px);
