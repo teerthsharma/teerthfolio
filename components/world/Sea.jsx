@@ -49,7 +49,7 @@ export default function Sea() {
       </mesh>
       <mesh geometry={kit.shallowsGeo} material={mat("#ffffff", { vertexColors: true, flat: false, roughness: 0.3 })} />
       <mesh ref={foam} geometry={kit.foamGeo}>
-        <meshBasicMaterial color={C.foam} transparent opacity={0.6} side={DoubleSide} />
+        <meshBasicMaterial color={C.foam} transparent opacity={0.6} side={DoubleSide} forceSinglePass />
       </mesh>
 
       <Instances geometry={kit.floeTemplateGeo} items={kit.floes} material={mat("#ffffff", { vertexColors: true })} bob />

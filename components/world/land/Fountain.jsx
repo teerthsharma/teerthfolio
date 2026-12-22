@@ -179,7 +179,7 @@ export default function Fountain() {
       rill: rillGeometry(),
       water: basinWater(),
       beam: new CylinderGeometry(0.2, 1.0, 9, 16, 1, true),
-      beamM: new MeshBasicMaterial({ color: "#ffd24a", transparent: true, opacity: 0.16, blending: AdditiveBlending, depthWrite: false, side: DoubleSide, toneMapped: false }),
+      beamM: new MeshBasicMaterial({ color: "#ffd24a", transparent: true, opacity: 0.16, blending: AdditiveBlending, depthWrite: false, side: DoubleSide, forceSinglePass: true, toneMapped: false }), // additive: face order cannot show
       streamM: streamMaterial(RADIATION),
             lipG: new CylinderGeometry(0.95, 0.95, 0.12, 20),
       fluid: new MeshBasicMaterial({ color: "#2bff88", toneMapped: false }),

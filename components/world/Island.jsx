@@ -6,7 +6,7 @@
 // land itself (snow, mountains, banks, the coast, and clicking on it to walk)
 // is land/Terrain.jsx; the water around it is Sea.jsx; the sky Atmosphere.jsx.
 
-import { Center, Text3D } from "@react-three/drei";
+import { Center, Text3D, useFont } from "@react-three/drei";
 import { useFrame, useThree } from "@react-three/fiber";
 import { useLayoutEffect, useMemo, useRef } from "react";
 import { TIERS } from "../../lib/world/quality";
@@ -33,6 +33,9 @@ const RIM = [14, 10, -8];
 // shadowEvery). A still island therefore draws its shadow pass at 1/6 rate.
 const SNAP = 2;
 const MOVER_TICK = 6;
+const NAME_FONT = "/fonts/helvetiker_bold.typeface.json";
+// Parsed as soon as this chunk runs, so the scene does not suspend on it at first render.
+useFont.preload(NAME_FONT);
 
 function Sun() {
   const light = useRef();
@@ -104,7 +107,7 @@ function NameInSnow() {
     <group position={[34, 0.02, 20]} rotation={[-Math.PI / 2, 0, 0]}>
       <Center>
         <Text3D
-          font="/fonts/helvetiker_bold.typeface.json"
+          font={NAME_FONT}
           size={1.6}
           height={0.5}
           letterSpacing={0.08}

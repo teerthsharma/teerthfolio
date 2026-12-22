@@ -39,6 +39,7 @@ scripts. The file list comes from `git ls-files '*.check.mjs' '*.test.mjs'`.
 | `node components/world/seal/variants/D.check.mjs` | Seal D's geometry (`D-parts.js`) meets the brief: belly 2 cm into the snow, fore-flipper tips on the snow, lenses that keep a far eye inside the head silhouette. | `components/world/seal/variants/D.check.mjs` lines 2 to 6 |
 | `node lib/world/wild.check.mjs` | The wild ring's laws (island plan sections 2.11 and 6.1). Reports which features are not built yet. | `lib/world/wild.check.mjs` lines 2 to 3 |
 | `node lib/world/cutscene/deadline.check.mjs` | The deadline laws that order the cutscene prewarm queue (ARCHITECTURE-PLAN 3.1). | `lib/world/cutscene/deadline.check.mjs` line 2 |
+| `node lib/world/quality.check.mjs` | The quality monitor climbs, drops and holds as `judge()` says, on synthetic frame rates. | `lib/world/quality.check.mjs` |
 
 ### 2.2 Engine (`lib/anime`, `components/anime`)
 

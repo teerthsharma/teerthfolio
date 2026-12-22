@@ -212,8 +212,9 @@ function FrameGovernor() {
 
 // The context can be taken away (iPad/Safari memory pressure, a tab switch).
 // three keeps the renderer and re-uploads lazily on restore; the world only
-// has to keep the page alive and rebuild the composer's targets (Look.jsx
-// remounts on the key), instead of giving up for good.
+// has to keep the page alive. The post stack is unmounted until the context is
+// back: postprocessing's addPass throws while it is lost, and any re-render of
+// Look would call it. The remount rebuilds the composer's targets.
 // The one context is the probe: asking a throwaway canvas first cost a second of GPU process start-up on its own.
 function renderer(defaults) {
   try {
@@ -225,7 +226,7 @@ function renderer(defaults) {
 }
 
 export default function Scene() {
-  const [epoch, setEpoch] = useState(0);
+  const [lost, setLost] = useState(false);
   return (
     <>
     <Canvas
@@ -238,10 +239,11 @@ export default function Scene() {
         gl.domElement.addEventListener("webglcontextlost", (e) => {
           e.preventDefault();
           window.__world = { ...(window.__world || {}), lost: true };
+          setLost(true);
         });
         gl.domElement.addEventListener("webglcontextrestored", () => {
           window.__world = { ...(window.__world || {}), lost: false };
-          setEpoch((n) => n + 1);
+          setLost(false);
         });
       }}
     >
@@ -270,7 +272,7 @@ export default function Scene() {
       <Controller />
       <StaticMerge />
       <Sound />
-      <Look key={epoch} />
+      {!lost && <Look />}
       <FrameGovernor />
     </Canvas>
     <EngineCut />

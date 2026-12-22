@@ -5,7 +5,7 @@ import { useEffect, useRef, useState } from "react";
 import { Overlay } from "../../lib/anime/cutscenes/framework/overlay.js";
 import { engineOwns } from "../../lib/anime/live.js";
 import { CREDIT_STYLE, FILMS } from "../../lib/film/films.js";
-import { PLACES } from "../../lib/world/places.js";
+import { PLACES, PLACE_BY_ID, SPAWN_PLAY } from "../../lib/world/places.js";
 import { getUi, live, setUi, useUi } from "../../lib/world/store";
 import { registerEngineProvider } from "../world/cutscene/prewarm.js";
 
@@ -18,15 +18,25 @@ function source(dock) {
   ext ??= document.createElement("video").canPlayType('video/webm; codecs="av01.0.08M.10"') ? "webm" : "mp4";
   return `/film/${dock}.${ext}`;
 }
-// the whole file, fetched while the seal is still walking up, so playing and skipping never wait on the network
-const prefetch = (dock) => srcs.get(dock) ?? srcs.set(dock, fetch(source(dock)).then((r) => { if (!r.ok) throw new Error(`film ${dock}: ${r.status}`); return r.blob(); }).then((b) => URL.createObjectURL(b)).catch(() => { srcs.delete(dock); return source(dock); })).get(dock);
+// the whole file, fetched while the seal is still walking up, so playing and skipping never wait on the network.
+// An arrival with nothing fetched (Save-Data, a jump straight to the dock, a failed fetch, not asked again) streams it instead.
+const prefetch = (dock) => srcs.get(dock) ?? srcs.set(dock, fetch(source(dock)).then((r) => { if (!r.ok) throw new Error(`film ${dock}: ${r.status}`); return r.blob(); }).then((b) => URL.createObjectURL(b)).catch(() => source(dock))).get(dock);
+
+// the statue's play fires only on a walk home (Controller.jsx), so its film waits for a seal that has left and is heading back
+let away = false;
+function homeward() {
+  const { x, z, vx, vz } = live.seal, home = PLACE_BY_ID[SPAWN_PLAY];
+  away ||= Math.hypot(x - home.x, z - home.z) > 16;
+  return away && vx * (home.x - x) + vz * (home.z - z) > 0;
+}
 
 registerEngineProvider({
-  jobs: () => PLACES.filter((p) => FILMS[p.id] && engineOwns(p.id)),
+  jobs() {
+    const back = homeward();
+    return [...PLACES, PLACE_BY_ID[SPAWN_PLAY]].filter((p) => FILMS[p.id] && (p.id !== SPAWN_PLAY || back));
+  },
   step(place) {
-    if (!getUi().ready) return "idle";
-    prefetch(place);
-    return "done";
+    if (!navigator.connection?.saveData) prefetch(place);
   },
 });
 
@@ -64,19 +74,21 @@ function Run({ dock, done }) {
       const a = over ? 0 : Math.min(1, t / IN_S, Math.max(0, (film.dur - t) / (film.dur - film.home)));
       v.style.opacity = a;
       live.engineCover = a >= 1;
-      if (!over) live.film = { id: dock, t };
+      if (!over && !still) live.film = { id: dock, t }; // the still starts late: its cues would all fire at once
       overlay.update(still ? Math.max(t, film.credit.t[0]) : t);
       if (!over && t >= film.dur - 0.02) { over = true; release(); }
       if (t >= end) done();
     };
     if (mine()) live.arrival.len = Infinity;
     live.engineSkip = jump;
-    prefetch(dock).then((url) => {
+    // half fetched at the arrival: give it 0.4 s, then stream
+    Promise.race([srcs.get(dock) ?? source(dock), new Promise((r) => setTimeout(r, 400, source(dock)))]).then((url) => {
       if (dead) return;
       v.onerror = () => (t > 0 ? jump() : fail(v.error));
       v.onloadeddata = () => {
         clearTimeout(guard);
         last = performance.now();
+        if (still) t = Math.max(0, film.home - 4); // one still and its credit, not the film's whole length
         if (still) { v.currentTime = film.still; raf = requestAnimationFrame(tick); } else v.play().then(() => { raf = requestAnimationFrame(tick); }, fail);
       };
       v.src = url;

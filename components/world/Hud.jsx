@@ -15,6 +15,7 @@
 // a name or a number.
 
 import { useEffect, useRef, useState } from "react";
+import { usePathname } from "next/navigation";
 import showcase from "../../data/showcase.json" with { type: "json" };
 import { PLACE_BY_ID, PLACES, PROFILE, UPSTREAM_LEAD, districtAt, dockPoint } from "../../lib/world/places";
 import { getUi, live, setUi, useUi } from "../../lib/world/store";
@@ -120,8 +121,11 @@ function CutsceneTitle({ id }) {
   );
 }
 
-function Curtain({ ready }) {
-  return <div className="hud-curtain" data-ready={ready} aria-hidden="true" />;
+// The poster is the intro's overview view: once the visitor has started, the reveal is the follow camera and it would not match.
+// A /projects/ route starts at its dock too, and the server only knows that from the path.
+function Curtain({ ready, started }) {
+  const poster = !usePathname()?.startsWith("/projects/") && !started;
+  return <div className="hud-curtain" data-ready={ready} data-poster={poster} aria-hidden="true" />;
 }
 
 // A district's arrival, announced big: its name, then every upstream
@@ -634,7 +638,7 @@ export default function Hud() {
 
   return (
     <div className="hud" data-cutscene={cutscene ? "on" : undefined} onKeyDown={onHudKeyDown}>
-      <Curtain ready={ready} />
+      <Curtain ready={ready} started={started} />
       <div className="hud-letterbox" data-on={!!cutscene && !engine} aria-hidden="true" />
       {engine ? null : <Bubbles />}
       <AwakeningLayer />

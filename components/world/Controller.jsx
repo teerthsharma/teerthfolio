@@ -15,7 +15,8 @@ import { AWAKENING, mustFinish } from "../../lib/world/loop";
 import { awakeBeat, awakeMode } from "../../lib/world/awakening";
 import { WHIRLPOOL } from "../../lib/world/river";
 import { getUi, live, setUi } from "../../lib/world/store";
-import { cancelTravel, gateApproach } from "../../lib/world/travel";
+import { pathFollower } from "../../lib/world/path";
+import { cancelTravel, freshInput, gateApproach } from "../../lib/world/travel";
 import { warmTick } from "./cutscene/prewarm";
 import { GROUP, arrivalClock, playsAs, replayArrival, saveSeen, seeAll } from "./replay";
 
@@ -59,19 +60,12 @@ function nearestUnseen(seal) {
   return best;
 }
 
-// A key pressed after the showcase began (not one still held from before it),
-// or the HUD's Skip chip, skips it. Taps and drags on the world do not: on a
-// touch screen they are how the visitor walks, so they would end every
-// arrival a moment after it began.
-function freshInput(arrival) {
-  for (const k of live.keys) if (!arrival.keys.has(k)) return true;
-  return arrival.skip;
-}
-
 // Reused across every frame and substep so Controller allocates nothing in
 // useFrame: keyInput writes into KEY_INPUT, and stepSeal reads CONTROLS.
 const KEY_INPUT = { x: 0, z: 0 };
 const CONTROLS = { input: null, target: null, boost: false };
+// live.target stays where the visitor clicked (the ring, the prewarm); stepSeal gets the next corner of the way there.
+const follow = pathFollower(WORLD);
 
 function keyInput(keys) {
   let x = 0;
@@ -102,7 +96,7 @@ export default function Controller() {
       lastWarm = t;
       warmTick(state.gl, state.camera, window.__world?.composer);
     }
-    if (arrival.id && (t - arrival.start >= (arrival.len ?? arrivalLength(arrival.id)) || ui.open || freshInput(arrival))) {
+    if (arrival.id && (t - arrival.start >= (arrival.len ?? arrivalLength(arrival.id)) || ui.open || freshInput(arrival, live.keys))) {
       arrival.id = null;
       arrival.len = null;
       live.lastArrivalEnd = t;
@@ -127,10 +121,12 @@ export default function Controller() {
     }
 
     CONTROLS.input = input;
-    CONTROLS.target = holding ? null : live.target;
+    CONTROLS.target = holding ? null : follow(live.seal, live.target, t);
+    if (live.target && !holding && !CONTROLS.target) cancelTravel(live); // the route was given up
     CONTROLS.boost = live.boost;
 
     WORLD.time = t;
+    WORLD.places = live.travelTo ? null : PLACES; // a list trip does not slow past other docks
     WORLD.fountainSeen = live.seen.has(FOUNTAIN_TRAVEL.seenId); // the fountain's fast travel is armed once its arrival has played
     WORLD.hold = Boolean(holding); // an arrival hold: penguin bumps and bites wait (snack.js)
     WORLD.arriving = Boolean(arrival.id); // the whole arrival: TNT fuses wait (lib/world/toys.js)
@@ -143,7 +139,8 @@ export default function Controller() {
       live.seal.speed = 0;
     }
     // Fixed small steps so a slow frame cannot tunnel the seal through a wall.
-    let remaining = holding ? 0 : Math.min(delta, 0.1);
+    // Nothing is drawn until the programs are linked, so nothing moves and the boot keeps the main thread.
+    let remaining = holding || !ui.linked ? 0 : Math.min(delta, 0.1);
     while (remaining > 0) {
       const dt = Math.min(remaining, 1 / 120);
       stepSeal(live.seal, CONTROLS, dt, WORLD);

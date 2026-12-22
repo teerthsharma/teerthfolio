@@ -23,7 +23,7 @@ This file describes the site as it is at commit `4665f65` on branch `feat/missin
 
 A dock listed in `lib/film/films.js` plays a pre-rendered video in place of the live cutscene, described in [baked films](baked-films.md).
 
-- `lib/anime/live.js` is the one switch. It imports only the film list. `ENGINE_DOCKS` (line 4) lists 27 ids, `ENGINE_LIVE` (lines 5 to 8) the 15 approved to play on the engine. `engineOwns(id)` (line 13) answers for an arrival; `engineActive(id, fail)` (line 21) is what every R3F consumer reads. The query `?engine=<id>[,<id>]`, `?engine=all` and `?engine=none` overrides the list.
+- `lib/anime/live.js` is the one switch. It imports only the film list. `ENGINE_DOCKS` (line 4) lists 27 ids, `ENGINE_LIVE` the ids that play on the engine with no flag, none at present (section 3.8). `engineOwns(id)` (line 13) answers for an arrival; `engineActive(id, fail)` (line 21) is what every R3F consumer reads. The query `?engine=<id>[,<id>]`, `?engine=all` and `?engine=none` overrides the list.
 - `lib/anime/cutscenes/index.js` is the lazy registry. `DOCKS` (line 4) lists 25 ids, `hasCut` (line 68) and `loadCut` (line 72) are the entry points. Each dock is two dynamic imports, `scene.js` and `build.js`, so a broken dock rejects only its own promise.
 - `lib/anime/engine.js` is `AnimeEngine`, the renderer and composer. It takes its tier table from `lib/world/quality.js` (`engine.js:11`).
 - `lib/anime/prep.js` is framework-free preparation: prefetch, the resident engine, the prepared player, and take and release (section 3).
@@ -251,6 +251,23 @@ FrameGuard cost (`components/world/cutscene/FrameGuard.jsx`). A CPU profile of a
 
 Limits: headless Chrome on one hybrid laptop; the harness shows 24.2 ms frames on both adapters (four vsyncs at 165 Hz), so absolute frame times are not those of a 60 Hz display; the tier is 0 at ready on both adapters in every run, an effect of the audition seeing those 24 ms frames, so it says nothing about what a visitor's tier would be.
 
+### 3.8 List trips and the engine (2026-12-22)
+
+Production build of the working tree on top of `84f8cd0`, headless Chrome at 1280x720 on an RTX 4060 Laptop, one run per arm. The page opens at `/?play`; the project list sends the seal to TensorFlow #128930, MuJoCo #3396 and AnyPS5 #12609 in turn, and every frame longer than 50 ms is counted.
+
+| Arm | Frames over 50 ms | Their sum | Longest | Frames over 1 s |
+|---|---|---|---|---|
+| Engine cutscenes on (`ENGINE_LIVE` with 15 docks) | 124 | 130.8 s | 19.2 s | 14 |
+| `?engine=none`, same build | 56 | 6.4 s | 0.47 s | 0 |
+| `ENGINE_LIVE` empty | 57 | 6.9 s | 0.72 s | 0 |
+| `ENGINE_LIVE` empty, Intel UHD | 105 | 11.0 s | 1.0 s | 1 |
+
+The profile puts the stalls in `forceContextLoss` at the end of an arrival and in the engine's build steps while the seal walks up to a dock. A dock plays its film, or its R3F move where it has none; `?engine=<id>` still previews the engine.
+
+A list trip, a minimap click and a building click follow a route from `lib/world/path.js` (A* on a 1 m grid; parked and passing cars near the seal are walls at the moment of planning). `scripts/check-world.mjs` drives every pair of docks through it.
+
+The curtain shows `public/poster/island-{wide,tall}.avif`, a still of the opening overview baked by `scripts/island-poster.mjs`; re-bake it when the island changes. With an empty cache the picture is on screen at 1.7 s on the RTX and 0.2 s on the Intel adapter, against 4.3 s and 4.1 s for the same build without the file. The time to ready does not change with it (four runs per arm).
+
 ## 4. The render modes
 
 `lib/world/quality.js` holds the five tiers: `TIERS` (line 28), each with a pixel budget `mpx`. `classify(renderer)` (line 54) guesses the tier from the WebGL renderer string and returns 2 when nothing matches. `lib/quality/modes.js` maps each tier to one of four modes (`BY_TIER`, line 3) and lists what each mode enables (`FEATURES`, lines 5 to 10).
@@ -298,7 +315,7 @@ Packages are named in `.oneshot/warp/ARCHITECTURE-PLAN.md` section 5. "Done in c
 | WP3 R3F moves out of the scene chunk | Done in code. 23 of the 25 move loaders are registered through `registerLoader`; the two `plays` cards load through `pr-mujoco-3396`. Measured as part of the change from `43f71f7` to `dc2677d` (section 3.4) | `components/world/cutscene/moves/index.js:6-43`, `lib/world/cutscene/cards/index.js:70` |
 | WP4 island stops raycasting under engine cover | Done in code. The frameloop pause in `NEEDS-FROM-ISLAND.md` is not done | `components/world/cutscene/FrameGuard.jsx:404-405`, flag at `components/anime/EngineCut.jsx:130` |
 | WP5 headers, robots, beacon | Done in part. `public/llms.txt` changed by 4 lines in `7d949add` | `next.config.mjs` headers (lines 6 to 13), `app/robots.js:4`, `app/layout.jsx:43-46`, `app/lab/layout.jsx:2` |
-| WP6 the awakening as an engine cutscene | Not done. `the-loop` is in `ENGINE_DOCKS` (`live.js:4`) and not in `ENGINE_LIVE` (`live.js:5-8`) or in `DOCKS` (`lib/anime/cutscenes/index.js:4`) | `lib/anime/cutscenes/the-loop/` exists |
+| WP6 the awakening as an engine cutscene | Not done. `the-loop` is in `ENGINE_DOCKS` (`live.js:4`) and not in `ENGINE_LIVE` or in `DOCKS` (`lib/anime/cutscenes/index.js:4`) | `lib/anime/cutscenes/the-loop/` exists |
 | WP7 generated lab routes as dynamic routes | Not done. `scripts/lab-routes.mjs` still writes one folder per cutscene and per hero look under `app/lab/` (dev only, untracked). The query route `/lab/anime?cut=<id>` is the one tracked path | `scripts/lab-routes.mjs`, `app/lab/anime/page.jsx`, `lib/anime/cutscenes/index.js:3` |
 | WP8 registries, check repair, docs | Partly. The doc gate table is in `docs/testing/gates.md` | `docs/testing/gates.md:12` onward |
 | Bake packages B1 to B8 | Not started in `lib/` | section 5 |

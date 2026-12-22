@@ -40,7 +40,6 @@ const BLOCK_MARGIN = 1.8; // m: the eye keeps this far off a building
 const LIFT_MAX = (46 * Math.PI) / 180; // the most a building between the lens and the pup raises the view
 const BLOCK_MIN = 0.3; // never closer to the pup than this share of the chase distance
 const LEAD_TIME = 0.7; // seconds of velocity the view leads by
-const LEAD_Z = 0.5; // moving down the screen only: its bottom edge is just 12.4 m from the seal
 const LEAD_MAX = 7; // m
 const RIVER_LEAD = 4; // m of extra lead at full depth: riding, the view leans down the current
 const LEAD_SMOOTH_DAMP = 4; // 1/s: a bump can't reverse the focus in one frame
@@ -120,6 +119,7 @@ export default function CameraRig() {
   const swoop = useRef({ t0: -1, landed: true, from: new Vector3(), fromLook: new Vector3(), ctrl: new Vector3() });
   const started = useRef(null); // ui.started last frame; null before the first frame
   const firstFrame = useRef(null);
+  const swayFrom = useRef(null); // clock when the picture was ready
   const fog = useRef({ fog: null, near: 0, far: 0 });
 
   // ?zoom=0.35 brings the camera in for close-up screenshots of the seal or a
@@ -239,7 +239,7 @@ export default function CameraRig() {
     const dNow = (1 + SPAWN_ZOOM * spawnK.current) * (1 + ((dock?.zoom ?? 1) - 1) * lk) * pull * zoom.current * userZoom.current * speedZoom.current * modeZoom.current * radZoom;
     const dTarget = pull * zoom.current * live.zoom * speedZoomTarget * modeZoomTarget;
 
-    lead.current.set(seal.vx * LEAD_TIME, 0, seal.vz * LEAD_TIME * (seal.vz > 0 ? LEAD_Z : 1));
+    lead.current.set(seal.vx * LEAD_TIME, 0, seal.vz * LEAD_TIME);
     const leadLen = lead.current.length();
     const leadMax = LEAD_MAX + RIVER_LEAD * (seal.water || 0);
     if (leadLen > leadMax) lead.current.multiplyScalar(leadMax / leadLen);
@@ -374,8 +374,11 @@ export default function CameraRig() {
     followLook.current.set(focus.current.x, focus.current.y + 0.6 + ((dock ? dock.y : 0.6) - 0.6) * lk, focus.current.z - LOOK_AHEAD * (1 - lk)).add(shake.current);
 
     if (!ui.started) {
-      // The overview: the whole island and the sea round it.
-      const az = reduced.current ? 0 : OVERVIEW_SWAY * Math.sin((t / OVERVIEW_PERIOD) * Math.PI * 2);
+      // The overview: the whole island and the sea round it. The sway starts when
+      // the curtain lifts, so the first picture is always the azimuth 0 frame.
+      if (ui.ready) swayFrom.current ??= t;
+      const swayed = t - (swayFrom.current ?? t);
+      const az = reduced.current ? 0 : OVERVIEW_SWAY * Math.sin((swayed / OVERVIEW_PERIOD) * Math.PI * 2);
       const d = OVERVIEW_DISTANCE * pull;
       const flat = Math.cos(OVERVIEW_ELEVATION) * d;
       camera.position.set(

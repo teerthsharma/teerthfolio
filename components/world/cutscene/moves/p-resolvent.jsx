@@ -201,7 +201,7 @@ function warmCourt() {
   const w = window.__world;
   if (!w?.gl || !w.scene || !w.camera || !w.ready) return null;
   const m = buildCourt();
-  const h = { m, taken: false };
+  const h = { m, taken: false, stop: null, linking: false };
   // the programs are keyed by the scene's lights, so each piece is drawn inside the real scene, alone on layer 5
   // (with the lights on it too), by a clone of the camera that sees only layer 5
   const items = [];
@@ -221,7 +221,10 @@ function warmCourt() {
   // the pup's cel twins: one mesh a frame, so no single frame pays for all of its programs
   let pupMeshes = null;
   const pupSeen = [];
+  let done = false;
   const finish = () => {
+    if (done) return;
+    done = true;
     for (const [o, v, own] of items) {
       o.visible = v;
       o.layers.set(0);
@@ -234,7 +237,30 @@ function warmCourt() {
     m.cel?.set(false);
     rt.dispose();
   };
+  h.stop = finish;
   let at = 0;
+  // one warm-up draw into the 16 px target
+  const draw = () => {
+    const keep = w.gl.getRenderTarget();
+    try {
+      w.gl.setRenderTarget(rt);
+      // the cel twins are swapped in and one mesh shown for this render only: the pup is on screen between frames
+      const k = at - items.length, cel = k >= 0;
+      if (cel) m.cel.set(true);
+      for (const [o] of cel ? pupSeen : items) o.visible = cel ? o === pupMeshes[k] || !o.isMesh : o === items[at][0];
+      w.gl.render(w.scene, wcam);
+      if (cel) {
+        for (const [o, v] of pupSeen) o.visible = v;
+        m.cel.set(false);
+      }
+    } finally {
+      w.gl.setRenderTarget(keep);
+    }
+  };
+  const giveUp = () => { // a failed warm-up only means the first draw pays for it
+    at = items.length + (pupMeshes?.length ?? 1);
+    requestAnimationFrame(step);
+  };
   const step = () => {
     if (held !== h || (pupMeshes && at >= items.length + pupMeshes.length)) {
       finish();
@@ -251,25 +277,25 @@ function warmCourt() {
         }
         if (!pupMeshes.length) { finish(); return; }
       }
+      // linked first without blocking, so the draw (which uploads geometry and textures) never waits on a program
       w.gl.setRenderTarget(rt);
-      if (at < items.length) {
-        for (const [o] of items) o.visible = o === items[at][0];
-        w.gl.render(w.scene, wcam);
-      } else {
-        // swap in the cel twins and show the one mesh for this render only: the pup is on screen between frames
-        const k = at - items.length;
-        m.cel.set(true);
-        for (const [o] of pupSeen) o.visible = o === pupMeshes[k] || !o.isMesh;
-        w.gl.render(w.scene, wcam);
-        for (const [o, v] of pupSeen) o.visible = v;
-        m.cel.set(false);
-      }
-      at++;
+      const cel = at >= items.length;
+      if (cel) m.cel.set(true);
+      const linked = w.gl.compileAsync(cel ? pupMeshes[at - items.length] : items[at][0], wcam, w.scene);
+      if (cel) m.cel.set(false);
+      w.gl.setRenderTarget(keep);
+      h.linking = true;
+      linked.then(() => {
+        h.linking = false;
+        if (held !== h) return; // the court was taken or dropped meanwhile, and finish() has run
+        draw();
+        at++;
+        requestAnimationFrame(step);
+      }).catch(giveUp);
     } catch {
-      at = items.length + (pupMeshes?.length ?? 1); // a failed warm-up only means the first draw pays for it
+      w.gl.setRenderTarget(keep);
+      giveUp();
     }
-    w.gl.setRenderTarget(keep);
-    requestAnimationFrame(step);
   };
   requestAnimationFrame(step);
   return h;
@@ -278,6 +304,7 @@ function warmCourt() {
 function takeCourt() {
   const h = held;
   held = null;
+  h?.stop();
   if (h) h.taken = true;
   return h?.m ?? null;
 }
@@ -287,7 +314,8 @@ if (typeof window !== "undefined") {
     const s = live.seal;
     const d = Math.hypot(s.x - DOCK.x, s.z - DOCK.z);
     if (!held && d < 60 && !live.seen.has(ID) && !live.arrival.id && cutsceneMode(ID) === "full") held = warmCourt();
-    else if (held && d > 80) {
+    else if (held && d > 80 && !held.linking) { // disposing a material mid-link throws inside three's poll
+      held.stop();
       disposeCourt(held.m);
       held = null;
     }

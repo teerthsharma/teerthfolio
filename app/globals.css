@@ -189,6 +189,19 @@ html[data-hud="off"] .place-label {
   transition: opacity 500ms var(--ease-out), visibility 0s 500ms;
 }
 
+/* A baked still of the opening overview, so the island shows at first paint. A missing file leaves the flat colour; between the two shapes neither crop matches. */
+@media (min-aspect-ratio: 6/5) {
+  .hud-curtain[data-poster="true"] {
+    background: var(--world) url("/poster/island-wide.avif") center / auto 100% no-repeat;
+  }
+}
+
+@media (max-aspect-ratio: 4/5) {
+  .hud-curtain[data-poster="true"] {
+    background: var(--world) url("/poster/island-tall.avif") center / auto 100% no-repeat;
+  }
+}
+
 /* Shared surfaces */
 .card {
   background: var(--raised);
@@ -410,6 +423,27 @@ html[data-hud="off"] .place-label {
   }
 }
 
+/* The nav cannot wrap or shrink: tighten it, then give it the mark's room, so Sound stays on screen down to 320px. */
+@media (max-width: 480px) {
+  .hud-nav button,
+  .hud-nav a {
+    padding: 0 4px;
+    font-size: 14px;
+  }
+  .hud-nav-divider {
+    display: none;
+  }
+}
+
+@media (max-width: 380px) {
+  .hud-top-left {
+    display: none;
+  }
+  .hud-nav {
+    margin-inline: auto;
+  }
+}
+
 /* ============================================================
    Intro card
    ============================================================ */
@@ -560,6 +594,29 @@ html[data-hud="off"] .place-label {
   .hud-intro-actions {
     display: grid;
     grid-template-columns: auto 1fr;
+  }
+}
+
+/* Phone landscape: the card must clear the top bar. Display is already up there. */
+@media (max-height: 520px) {
+  .hud-intro {
+    padding: 16px;
+    max-height: calc(100svh - var(--bar) - 2 * var(--gutter) - 8px);
+    overflow-y: auto;
+  }
+  .hud-intro h2 {
+    font-size: 28px;
+  }
+  .hud-intro-logos {
+    gap: 10px;
+    margin-bottom: 12px;
+  }
+  .hud-intro-logos img {
+    width: 24px;
+    height: 24px;
+  }
+  .hud-intro .display-pick {
+    display: none;
   }
 }
 
@@ -837,6 +894,13 @@ html[data-hud="off"] .place-label {
   stroke: var(--ink);
   stroke-width: 1.5;
   cursor: pointer;
+}
+
+/* where the trip is going */
+.minimap-dot[data-target],
+.minimap-home[data-target] {
+  stroke: var(--ink);
+  stroke-width: 3;
 }
 
 .minimap-seal-dot {

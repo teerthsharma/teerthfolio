@@ -30,6 +30,8 @@ const waterPoints = (points) => points.map(([x, z]) => project(x, z).join(",")).
 export default function Minimap({ onSelect }) {
   const [open, setOpen] = useState(true);
   const sealRef = useRef(null);
+  const svgRef = useRef(null);
+  const marked = useRef(null);
   const last = useRef({ x: Infinity, z: Infinity }); // forces the first tick to draw
 
   // Phones start collapsed so the map doesn't sit on top of the near-prompt;
@@ -51,6 +53,13 @@ export default function Minimap({ onSelect }) {
         const deg = (-heading * 180) / Math.PI;
         sealRef.current?.setAttribute("transform", `translate(${px} ${py}) rotate(${deg})`);
       }
+      // pendingOpen covers a clicked building, which carries no travelTo
+      const target = live.travelTo || live.pendingOpen;
+      if (target !== marked.current) {
+        marked.current = target;
+        svgRef.current?.querySelector("[data-target]")?.removeAttribute("data-target");
+        if (target) svgRef.current?.querySelector(`[data-id="${target}"]`)?.setAttribute("data-target", "");
+      }
       raf = requestAnimationFrame(tick);
     };
     raf = requestAnimationFrame(tick);
@@ -69,7 +78,7 @@ export default function Minimap({ onSelect }) {
         <IconMap />
       </button>
       <div className="minimap-panel">
-        <svg viewBox={`0 0 ${SIZE} ${SIZE}`} width={SIZE} height={SIZE} aria-hidden="true">
+        <svg ref={svgRef} viewBox={`0 0 ${SIZE} ${SIZE}`} width={SIZE} height={SIZE} aria-hidden="true">
           <rect width={SIZE} height={SIZE} className="minimap-sea" />
           <circle cx={CENTER} cy={CENTER} r={RIM} className="minimap-island" />
           {ELLIPSES.map(([id, x, z, a, b, rot], i) => {
@@ -111,6 +120,7 @@ export default function Minimap({ onSelect }) {
             return (
               <circle
                 key={place.id}
+                data-id={place.id}
                 cx={x}
                 cy={y}
                 r={4.5}
@@ -119,14 +129,18 @@ export default function Minimap({ onSelect }) {
                 data-tinted={Boolean(tint)}
                 style={{ "--accent": place.color, ...(tint ? { "--ring": tint } : null) }}
                 onClick={() => onSelect(place)}
-              />
+              >
+                <title>{place.section === "upstream" ? `${place.repo} #${place.pr}` : place.name}</title>
+              </circle>
             );
           })}
           {(() => {
             const home = PLACE_BY_ID.home;
             const [x, y] = project(home.x, home.z);
             return (
-              <circle cx={x} cy={y} r={6} tabIndex={-1} className="minimap-home" onClick={() => onSelect(home)} />
+              <circle data-id={home.id} cx={x} cy={y} r={6} tabIndex={-1} className="minimap-home" onClick={() => onSelect(home)}>
+                <title>{home.name}</title>
+              </circle>
             );
           })()}
           <g ref={sealRef} className="minimap-seal">

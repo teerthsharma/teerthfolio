@@ -14,7 +14,8 @@ import { APPROVED, BUILDS, MIN_BEAT, MIN_BUBBLE, MIN_CREDIT, BREATH, POSES, READ
 import { DISPLAY, TIERS, classify, dprFor, displayTier, gpuName } from "../lib/world/quality.js";
 import { AWAKENING, CLEAN, ENTRY, LOOP, RIDE_LENGTH, mustFinish } from "../lib/world/loop.js";
 import { AWAKE, LINE, auraAt, awakeBeat, awakeCredit, liftAt, skyAt } from "../lib/world/awakening.js";
-import { cancelTravel, gateApproach } from "../lib/world/travel.js";
+import { cancelTravel, freshInput, gateApproach } from "../lib/world/travel.js";
+import { pathFollower } from "../lib/world/path.js";
 import { MOTION, createSeal, nearestPlace, stepSeal } from "../lib/world/motion.js";
 import { DISTRICTS, ISLAND_RADIUS, NORTH_RIM, PLACES, PLACE_BY_ID, SPAWN, UPSTREAM_COUNT, UPSTREAM_LEAD, districtAt, dockPoint } from "../lib/world/places.js";
 import { DAM, MOAT, RESERVOIR, RIVER, GLACIER, WATERS, WHIRLPOOL, riverAt, waterGap } from "../lib/world/river.js";
@@ -22,7 +23,7 @@ import { tickSnack } from "../components/world/life/snack.js";
 import { TOYS, blastAt, makeBowling, makeCone, makeStack, makeTnt, tickToys } from "../lib/world/toys.js";
 import { buildToys } from "../components/world/life/toys-seed.js";
 import { forbidden, samplePoints } from "../components/world/life/spawn.js";
-import { CAR_BAYS, CAR_R, ROAD_Y, createCar, onDrawnAsphalt, stepCar, stepCars } from "../lib/world/highwayCars.js";
+import { CAR_BAYS, CAR_R, ROAD_Y, STATIC_BAYS, createCar, createParked, onDrawnAsphalt, stepCar, stepCars } from "../lib/world/highwayCars.js";
 import { buildStone } from "../components/world/land/parts/mujorush-build.js";
 import { buildConcreteWall } from "../components/world/land/parts/dam-wall.js";
 import { PEAK, SEA_Y, WATER_Y, groundAt, heightAt, meadowAt } from "../lib/world/terrain.js";
@@ -86,6 +87,9 @@ for (const p of PLACES) {
   for (let t = 0; t < 4; t += 1 / 120) stepSeal(c, { input: { x: 0, z: -1 } }, 1 / 120, world);
   assert.ok(!hideoutBlocked(c.x, c.z) && Math.hypot(c.x - HIDEOUT.hill.x, c.z - HIDEOUT.hill.z) > 6, `a seal walked into the hideout's hill to ${c.x.toFixed(1)}, ${c.z.toFixed(1)}`);
 }
+
+// The two water samplers are written apart (waterGap flat, for the load-time builders): they agree on what is wet.
+for (let x = -130; x <= 130; x += 0.9) for (let z = -130; z <= 130; z += 0.9) assert.equal(waterGap(x, z) < 0, riverAt(x, z).inside, `waterGap and riverAt disagree at ${x}, ${z}`);
 
 // Geology: the river rises at Triton's glacier, at the top of the island
 // (north of every other upstream landform), and runs out into the sea.
@@ -1507,6 +1511,7 @@ if (process.env.LOOP_TABLE) console.log("loop humans (win = 3 clean in a row wit
   assert.ok(!cardFor("pr-mujoco-3396").plays && CARDS.filter((c) => c.plays).every((c) => cardFor(c.plays) && !cardFor(c.plays).plays), "a card plays a real scene, one hop only");
   assert.deepEqual(CARDS.filter((c) => c.plays === "pr-mujoco-3396").map((c) => c.id).sort(), [...mount].sort(), "the mountain's group is its three docks");
   const ctl = readFileSync(new URL("../components/world/Controller.jsx", import.meta.url), "utf8");
+  assert.ok(/WORLD\.places = live\.travelTo \? null : PLACES/.test(ctl) && /pathFollower\(WORLD\)/.test(ctl) && /!CONTROLS\.target\) cancelTravel\(live\)/.test(ctl), "Controller.jsx routes click-to-move and drops the slowdown on a list trip");
   assert.ok(/playsAs\(nearestUnseen\(seal\)/.test(ctl) && (ctl.match(/seeAll\(approach\)/g) ?? []).length === 2, "Controller.jsx arrives as the group's scene and marks the group seen");
   const koan = cardFor("p-aether-lang");
   assert.ok(koan.a.text.includes("Gojeal Satarou") && koan.b.text.includes("Gojeal Fishtarou"), "the Gojeal koan keeps its spellings");
@@ -1672,6 +1677,71 @@ for (const [k, g] of Object.entries(buildConcreteWall())) assert.ok(g, `dam-wall
   const l = { travelTo: "a", target: { x: 1, z: 1 }, pendingOpen: "a" };
   cancelTravel(l);
   assert.ok(!l.travelTo && !l.target && !l.pendingOpen, "manual input did not cancel the trip");
+}
+
+// A held key does not skip a scene, but letting go and pressing it again does.
+{
+  const arrival = { keys: new Set(["KeyW"]), skip: false };
+  assert.ok(!freshInput(arrival, new Set(["KeyW"])), "a key held from before the scene skipped it");
+  assert.ok(!freshInput(arrival, new Set()), "letting go skipped the scene");
+  assert.ok(freshInput(arrival, new Set(["KeyW"])), "pressing the key again did not skip the scene");
+}
+
+// Click-to-move reaches every dock, from spawn and from every other dock (Hud.jsx's list, the minimap and a
+// building click all set live.target), through the Controller's own route follower: once a frame, then substeps.
+{
+  const full = { colliders, radius: ISLAND_RADIUS, northRim: NORTH_RIM, props: [], whirlpool: WHIRLPOOL, geyser: GEYSER, fountain: FOUNTAIN_TRAVEL, fountainSeen: true, peak: PEAK_WORLD, hideout: HIDEOUT_WORLD, places: null, time: 0 };
+  const follow = pathFollower(full);
+  const trip = (a, goal, there, frame = 60) => {
+    const seal = createSeal(a.x, a.z);
+    const target = { x: goal.x, z: goal.z };
+    for (let f = 0; f < 45 * frame; f++) {
+      full.time = f / frame;
+      const controls = { target: follow(seal, target, full.time) };
+      for (let k = 0; k < 120 / frame; k++) {
+        stepSeal(seal, controls, 1 / 120, full);
+        if (there(seal)) return f / frame;
+      }
+    }
+    return assert.fail(`a trip from ${a.x.toFixed(0)}, ${a.z.toFixed(0)} to ${goal.x.toFixed(0)}, ${goal.z.toFixed(0)} stopped at ${seal.x.toFixed(1)}, ${seal.z.toFixed(1)}`);
+  };
+  const open = (p) => (s) => s.speed < 1.2 && nearestPlace(s, PLACES)?.id === p.id; // the panel opens
+  for (const to of PLACES) {
+    trip(SPAWN, dockPoint(to), open(to));
+    trip(SPAWN, dockPoint(to), open(to), 10); // a slow machine steers ten times a second
+    for (const from of PLACES) if (from !== to) trip(dockPoint(from), dockPoint(to), open(to));
+  }
+  // out of Mount MujoRush's docks with every car standing in its bay (the seal was pinned on the row, its trip given up)
+  full.props = [...STATIC_BAYS, ...CAR_BAYS].map(createParked);
+  for (const id of ["pr-mujoco-3396", "pr-mujoco-3450", "pr-mujoco-warp-1541"]) {
+    for (const to of PLACES) if (to.id !== id) trip(dockPoint(PLACE_BY_ID[id]), dockPoint(to), open(to));
+  }
+  full.props = [];
+  // ground clicks no dock covers: into the hideout's hall, and into the middle of the whirlpool
+  trip(SPAWN, HIDEOUT.hall, (s) => Math.hypot(s.x - HIDEOUT.hall.x, s.z - HIDEOUT.hall.z) < 1.5);
+  trip(SPAWN, WHIRLPOOL, (s) => s.whirled > 0);
+  // ground clicks that cannot be had (up the current past the reservoir, inside the hideout's wall): given up, at rest
+  for (const at of [{ x: -10, z: -75 }, { x: 48, z: 64 }]) {
+    const seal = createSeal(SPAWN.x, SPAWN.z);
+    let target = { ...at };
+    for (let f = 0; f < 3600; f++) {
+      full.time = f / 60;
+      const to = follow(seal, target, full.time);
+      if (!to) target = null; // Controller.jsx drops the trip
+      for (let k = 0; k < 2; k++) stepSeal(seal, { target: to }, 1 / 120, full);
+    }
+    assert.ok(!target && seal.speed < 0.3, `a click at ${at.x}, ${at.z} kept the seal moving at ${seal.x.toFixed(1)}, ${seal.z.toFixed(1)}`);
+  }
+  // a scene hold stops the seal for half a minute and the trip goes on after it
+  const held = createSeal(SPAWN.x, SPAWN.z);
+  const far = dockPoint(PLACE_BY_ID["pr-tensorflow-128930"]);
+  follow(held, far, 0);
+  assert.ok(follow(held, far, 31), "a scene hold gave the trip up");
+  // no slowing past other docks on a list trip (Controller.jsx passes places: null then)
+  const [from, to] = [dockPoint(PLACE_BY_ID.home), PLACE_BY_ID["pr-tensorflow-128930"]];
+  const bare = trip(from, dockPoint(to), open(to));
+  full.places = PLACES;
+  assert.ok(bare < trip(from, dockPoint(to), open(to)), "a trip with no places is not quicker");
 }
 
 // The two newest landings (the owner: "anyps5 is a grassy area with just a monument of fish ... tensorflow new one is

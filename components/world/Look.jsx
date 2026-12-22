@@ -26,9 +26,9 @@ import { Environment, Lightformer, PerformanceMonitor } from "@react-three/drei"
 import { useFrame, useThree } from "@react-three/fiber";
 import { EffectComposer, N8AO, TiltShift, ToneMapping } from "@react-three/postprocessing";
 import { SelectiveBloomEffect, ToneMappingMode } from "postprocessing";
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { BackSide } from "three";
-import { TIERS, TOP, classify, climbCost, displayTier, dprFor, gpuName, recall, recallDisplay, remember } from "../../lib/world/quality";
+import { TIERS, TOP, classify, climbCost, displayTier, dprFor, gpuName, judge, judging, recall, recallDisplay, remember, settled } from "../../lib/world/quality";
 import { getUi, live, setUi, useUi } from "../../lib/world/store";
 import { cardFor } from "../../lib/world/cutscene/cards";
 import { GRADE_ISLAND, gradeFor } from "../../lib/world/cutscene/look";
@@ -89,6 +89,8 @@ function useLampBloom() {
   // rebuilt once a second rather than every frame.
   const wait = useRef(0);
   const visit = useMemo(() => (o) => {
+    // The bloom's depth pass renders only this layer. Without the lights there, the light count flips twice a frame and every lit material rebuilds its program key.
+    if (o.isLight) o.layers.enable(bloom.selection.layer);
     if (o.isMesh && (Array.isArray(o.material) ? o.material.some(glows) : glows(o.material))) bloom.selection.add(o);
   }, [bloom]);
   useFrame((_, dt) => {
@@ -194,7 +196,10 @@ function FilmOnly() {
 // buffer, and its scaled copy showed through on 1/DPR of the view as faint
 // ghosts of the buildings and a rectangular seam on the snow. Refit it
 // whenever the DPR moves.
-function Post({ rung }) {
+//
+// memo: EffectComposer rebuilds its effect passes on every new set of children and disposes none of the old ones,
+// so a re-render of Look (idle, cutscene, monitor) must stop here.
+const Post = memo(function Post({ rung }) {
   const composer = useRef();
   const frame = useFrameLook();
   const dpr = useThree((s) => s.viewport.dpr);
@@ -212,7 +217,7 @@ function Post({ rung }) {
       <ToneMapping mode={ToneMappingMode.NEUTRAL} />
     </EffectComposer>
   );
-}
+});
 
 const rendererOf = (gl) => {
   const ctx = gl.getContext();
@@ -230,6 +235,8 @@ export default function Look() {
   const tierFrom = useUi((s) => s.tierFrom);
   const [watching, setWatching] = useState(false);
   const [squeeze, setSqueeze] = useState(1);
+  const frameloop = useThree((s) => s.frameloop);
+  const inCut = useUi((s) => Boolean(s.cutscene));
 
   // The first rung, before the world's first frame, and again whenever the
   // Display picker moves. ui.display is undefined until storage is read; null
@@ -264,46 +271,36 @@ export default function Look() {
     window.__world = { ...(window.__world || {}), look: tier, dpr, squeeze, gpu: renderer };
   }, [tier, squeeze, size.width, size.height, deviceDpr, setDpr, renderer]);
 
-  // Judge the device only once the first shaders have compiled (the load
-  // always stutters), and again a little after each change of rung, whose
-  // new shaders stutter too.
+  // Judge the device only once the shaders have linked (the load always
+  // stutters), and again after each change of rung, whose new shaders
+  // stutter too.
+  const lost = useRef(null); // the rung before the last step down (quality.js judge)
+  const cpuBound = useRef(false);
   useEffect(() => {
     setWatching(false);
     if (!ready || tierFrom === "pin") return undefined;
-    const t = setTimeout(() => setWatching(true), 3000);
-    return () => clearTimeout(t);
-  }, [ready, tierFrom, tier, squeeze]);
+    let count = gl.info.programs.length;
+    let waited = 0;
+    const t = setInterval(() => {
+      const ok = settled(gl.info.programs, count, (waited += 3000));
+      count = gl.info.programs.length;
+      if (!ok) return;
+      clearInterval(t);
+      if (lost.current) lost.current.at ??= performance.now();
+      setWatching(true);
+    }, 3000);
+    return () => clearInterval(t);
+  }, [gl, ready, tierFrom, tier, squeeze]);
 
-  // A rung that failed once is not tried again this visit (tierCap), and a
-  // climb is tried only with the headroom the next rung costs (climbCost):
-  // each failed try is a visible hitch and a burst of new shaders. Below T0
-  // the pixel budget itself shrinks (squeeze), down to T0's DPR floor.
-  // A step down buys pixels. When it did not buy frames the CPU is the limit: give the rung back and stop stepping down.
-  const lost = useRef(null); // { tier, fps } before the last step down
-  const cpuBound = useRef(false);
-  const step = (d) => ({ fps }) => {
+  // A climb is tried only with the headroom the next rung costs (climbCost).
+  const step = (d) => ({ averages }) => {
     const { tier: now, tierCap } = getUi();
-    if (d < 0) {
-      if (cpuBound.current) return undefined;
-      if (lost.current && fps < lost.current.fps * 1.1) {
-        cpuBound.current = true;
-        setSqueeze(1);
-        setUi({ tier: lost.current.tier, tierCap: lost.current.tier });
-        remember(renderer, lost.current.tier);
-        return undefined;
-      }
-      lost.current = { tier: now, fps };
-    }
-    if (now === 0 && (d < 0 || squeeze < 1)) {
-      const next = Math.min(1, Math.max(0.5, d < 0 ? squeeze * 0.8 : squeeze / 0.8));
-      if (next !== squeeze) return setSqueeze(next);
-      if (d < 0) return undefined;
-    }
-    const next = Math.max(0, Math.min(tierCap, now + d));
-    if (next === now) return undefined;
-    setUi(d < 0 ? { tier: next, tierCap: next } : { tier: next });
-    remember(renderer, next);
-    return undefined;
+    const next = judge({ tier: now, cap: tierCap, squeeze, lost: lost.current, cpuBound: cpuBound.current }, d, averages, performance.now());
+    lost.current = next.lost;
+    cpuBound.current = next.cpuBound;
+    setSqueeze(next.squeeze);
+    setUi({ tier: next.tier, tierCap: next.cap });
+    if (next.tier !== now || next.cap !== tierCap) remember(renderer, next.tier);
   };
   const upper = (hz) => {
     const now = getUi().tier;
@@ -317,7 +314,7 @@ export default function Look() {
     <>
       <Sky />
       <Post rung={rung} />
-      {watching ? (
+      {watching && judging(frameloop, inCut) ? (
         <PerformanceMonitor bounds={(hz) => [50, upper(hz)]} onDecline={step(-1)} onIncline={step(1)} />
       ) : null}
     </>

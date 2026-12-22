@@ -1,3 +1,4 @@
+/* global console, URL */
 // node components/anime/engine-cut.check.mjs : the engine host's contract (ARCHITECTURE-PLAN WP2, section 3.4), checked on its source.
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -29,13 +30,13 @@ assert.match(src, /modeOf: \(engine\) => modeForTier\(engine\.tier\)/, "the mode
 assert.match(src, /off: new URLSearchParams\(location\.search\)\.get\("hot"\) === "off" \|\| modeForTier\(classify\(window\.__world\?\.gpu\)\) === "low"/, "a low-mode GPU never spins the resident engine");
 
 assert.match(src, /registerEngineProvider\(\{/, "the engine's jobs are registered with the shared prewarm");
-assert.match(src, /critical: \(\) => true/, "the shared modules load before ready");
-assert.match(src, /prep\.preload\(\)/);
-assert.match(src, /prep\.prepare\(dock\)/, "a dock is prepared once the seal is within the horizon");
+assert.doesNotMatch(src, /preload|critical:/, "no engine bytes before ready: nothing can prepare or play then");
+assert.match(src, /prep\.prepare\(dock\)/, "a dock is prepared once the seal is near it");
 assert.match(src, /for \(const mesh of meshes\) \{\s*gl\.setRenderTarget\(rt\);\s*await gl\.compileAsync\(mesh, player\.camera, player\.root\);\s*gl\.setRenderTarget\(null\);\s*await new Promise\(\(r\) => setTimeout\(r, 16\)\);\s*\}/, "the player links one mesh per task, with a frame between links");
 assert.match(src, /const compiled = gl\.compileAsync\(player\.root, player\.camera\);/, "the cold arrival path keeps a single compileAsync");
 assert.match(src, /markEngineFail\(place\); \}\);/, "a failed prepare marks the place at once");
-assert.match(src, /drop\(place\) \{ prep\.drop/, "a dock the seal leaves is dropped");
+assert.match(src, /drop: \(place\) => prep\.drop\(/, "a dock the seal leaves is dropped");
+assert.match(src, /prep\.drop\(dock\);[^\n]*\r?\n\s*if \(fault\(\) === "hang"\)/, "a cold arrival stops the dock's own half-done prepare");
 assert.doesNotMatch(src, /^import .*lib\/anime\/engine\.js"/m, "the engine is loaded on demand, not in the Scene chunk");
 assert.doesNotMatch(src, /^import .*cutscenes\/framework\.js"/m, "the player is loaded on demand, not in the Scene chunk");
 

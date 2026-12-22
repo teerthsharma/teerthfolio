@@ -5,12 +5,13 @@
 // takes the held world at mount (takeWarm). `build` returns the world, or an
 // iterator that yields between steps and returns the world (one step per tick).
 //
-// The queue is earliest-deadline-first (deadline.js: seconds for the seal to reach a dock's ring). Candidates are a dock's R3F world,
-// a lazy move chunk (registerLoader) and an engine job (registerEngineProvider). A dock the engine owns builds no R3F world.
+// The queue is earliest-deadline-first (deadline.js: seconds for the seal to reach a dock's ring). Candidates are a dock's R3F world.
+// Lazy move chunks (registerLoader) and film or engine jobs (registerEngineProvider) are async and never take a world's tick.
+// A dock the engine or a film owns builds and loads no R3F move.
 import { engineActive } from "../../../lib/anime/live.js";
 import { PLACES, PLACE_BY_ID, SPAWN_PLAY } from "../../../lib/world/places";
 import { cutsceneMode } from "../../../lib/world/cutscene/timeline";
-import { CRITICAL_S, DROP_S, HORIZON_S, SPAWN_CRITICAL_S, deadlineS } from "../../../lib/world/cutscene/deadline";
+import { CRITICAL_S, DROP_S, HORIZON_S, JOB_S, SPAWN_CRITICAL_S, deadlineS } from "../../../lib/world/cutscene/deadline";
 import { getUi, live } from "../../../lib/world/store";
 import { stageWarmObjects } from "./Stage";
 
@@ -18,8 +19,8 @@ const DOCKS = [...PLACES, PLACE_BY_ID[SPAWN_PLAY]]; // the spawn statue's play i
 const WARM = new Map(); // id -> { build, gen, held, state: "idle"|"built"|"compiled"|"used" }
 if (typeof window !== "undefined") window.__warm = WARM; // capture probes read each dock's warm state
 const LOADERS = new Map(); // id -> { load, state: "idle"|"loading"|"loaded"|"failed" }
-const ENGINE = []; // { p, started: Set, done: Set } per engine provider
-const PENDING_MS = 8000; // the curtain never waits for the queue past this, from navigation start
+const ENGINE = []; // { p, near } per film or engine provider: near is the dock it last worked
+const NEAR_M = 4; // m another dock must be closer to take over: a change of pick drops a prepared player
 const TRAVEL_M = 12; // a dock this close to live.target is the one the seal travels to: it goes first
 let stageDone = false;
 
@@ -32,7 +33,7 @@ export function registerLoader(id, load) {
 }
 
 export function registerEngineProvider(p) {
-  ENGINE.push({ p, started: new Set(), done: new Set() });
+  ENGINE.push({ p, near: null });
 }
 
 function finish(e) {
@@ -118,16 +119,16 @@ export function warmTick(gl, camera, composer) {
   const t0 = performance.now();
   const c = warmStep(gl, camera, composer);
   const d = performance.now() - t0;
-  if (c && d > 30) (window.__warmLog ??= []).push([c.id, c.entry?.state ?? c.kind, c.entry?.queue?.length ?? -1, Math.round(d)]); // slow ticks, for the capture probes
+  if (c && d > 30) (window.__warmLog ??= []).push([c.id, c.entry.state, c.entry.queue?.length ?? -1, Math.round(d)]); // slow ticks, for the capture probes
 }
 
 const criticalS = (id) => (id === SPAWN_PLAY ? SPAWN_CRITICAL_S : CRITICAL_S);
 const travelling = (x, z) => Boolean(live.target) && Math.hypot(live.target.x - x, live.target.z - z) < TRAVEL_M;
-// before ready only the critical horizon is worked (the curtain waits on it); after ready the horizon; the dock travelled to always
+// before ready only the critical horizon is worked; after ready the horizon; the dock travelled to always
 const inWindow = (id, s, x, z, ready) => travelling(x, z) || (ready ? s <= HORIZON_S : s <= criticalS(id));
 
-// the one test a lazy move chunk passes to start loading (warmStep) or to hold the curtain (warmPending): a cutscene dock the seal has not seen,
-// not owned by the engine, in its window. A loader still to start or in flight is "idle" or "loading".
+// the one test a lazy move chunk passes to start loading: a cutscene dock the seal has not seen, not owned by the engine or a film, in
+// its window. A loader still to start or in flight is "idle" or "loading".
 function eligible(id, loader) {
   const dock = PLACE_BY_ID[id];
   const ui = getUi();
@@ -165,12 +166,19 @@ function startLoad(l) {
   Promise.resolve().then(l.load).then(() => { l.state = "loaded"; }, () => { l.state = "failed"; });
 }
 
-// an engine job that answers "idle" yields to the next candidate; "busy", "done" or "failed" used this tick
-function engineStep(q, id, ctx) {
-  q.started.add(id);
-  const r = q.p.step(id, ctx);
-  if (r === "done" || r === "failed") q.done.add(id);
-  return r === "busy" || r === "done" || r === "failed";
+// One film fetch or engine prepare per provider: the dock travelled to, else the nearest one within JOB_S. A seen dock plays again
+// only at the end of a list trip.
+function jobStep(q, ui) {
+  let best = null, bestKey = Infinity;
+  for (const j of q.p.jobs()) {
+    if (!engineActive(j.id, ui.engineFail) || (live.seen.has(j.id) && live.travelTo !== j.id)) continue;
+    const key = travelling(j.x, j.z) ? -Infinity : deadlineS(live.seal, j) > JOB_S ? Infinity : Math.hypot(live.seal.x - j.x, live.seal.z - j.z) - j.radius - (j.id === q.near ? NEAR_M : 0);
+    if (key < bestKey) { best = j.id; bestKey = key; }
+  }
+  if (!best) return;
+  if (q.near && q.near !== best) q.p.drop?.(q.near);
+  q.near = best;
+  q.p.step(best);
 }
 
 function warmStep(gl, camera, composer) {
@@ -178,6 +186,7 @@ function warmStep(gl, camera, composer) {
   for (const [id, l] of LOADERS) if (l.state === "idle" && eligible(id, l)) startLoad(l); // async and free: they never take the tick a world build needs
   const ui = getUi();
   const seal = live.seal;
+  if (ui.ready) for (const q of ENGINE) jobStep(q, ui); // nothing can fetch or prepare to any use before the first picture
   const cands = [];
   for (const p of DOCKS) {
     const s = deadlineS(seal, p);
@@ -185,37 +194,8 @@ function warmStep(gl, camera, composer) {
     if (e && e.state !== "used" && s > DROP_S && (e.held || e.gen)) dispose(e);
     if (!e || e.state === "used" || live.seen.has(p.id) || !cutsceneMode(p.id) || engineActive(p.id, ui.engineFail)) continue;
     if ((e.state !== "idle" && e.state !== "built") || !inWindow(p.id, s, p.x, p.z, ui.ready)) continue;
-    cands.push({ id: p.id, key: travelling(p.x, p.z) ? -1000 : s, entry: e, kind: "world", run: () => worldStep(e, gl, camera, composer) });
-  }
-  for (const q of ENGINE) {
-    const jobs = [...q.p.jobs()];
-    const dueNow = new Set(jobs.filter((j) => { const s = deadlineS(seal, j); return s <= DROP_S && !live.seen.has(j.id) && engineActive(j.id, ui.engineFail) && (inWindow(j.id, s, j.x, j.z, ui.ready) || (!ui.ready && q.p.critical?.(j.id) === true)); }).map((j) => j.id));
-    for (const j of jobs) {
-      const s = deadlineS(seal, j);
-      if (q.started.has(j.id) && s > DROP_S) { q.p.drop?.(j.id); q.started.delete(j.id); q.done.delete(j.id); continue; }
-      if (q.done.has(j.id) || !engineActive(j.id, ui.engineFail) || live.seen.has(j.id)) continue;
-      const due = inWindow(j.id, s, j.x, j.z, ui.ready) || (!ui.ready && q.p.critical?.(j.id) === true);
-      if (!due) continue;
-      if ([...q.started].some((id) => id !== j.id && dueNow.has(id) && !q.done.has(id))) continue;
-      cands.push({ id: j.id, key: travelling(j.x, j.z) ? -1000 : s, entry: null, kind: "engine", run: () => engineStep(q, j.id, { gl, camera, composer }) });
-    }
+    cands.push({ id: p.id, key: travelling(p.x, p.z) ? -1000 : s, entry: e, run: () => worldStep(e, gl, camera, composer) });
   }
   cands.sort((a, b) => a.key - b.key);
   return cands.find((c) => c.run()) ?? null;
-}
-
-// true while a dock the seal is within the critical horizon still has world to build or programs to link: the boot curtain waits for it,
-// so the docks beside the spawn warm behind the curtain. Engine jobs never hold it, and it gives up after PENDING_MS.
-export function warmPending() {
-  if (performance.now() >= PENDING_MS) return false;
-  const ui = getUi();
-  const seal = live.seal;
-  if (DOCKS.some((p) => {
-    const e = WARM.get(p.id);
-    if (!e || e.state === "used" || e.state === "compiled" || live.seen.has(p.id) || !cutsceneMode(p.id)) return false;
-    if (engineActive(p.id, ui.engineFail)) return false;
-    return deadlineS(seal, p) <= criticalS(p.id);
-  })) return true;
-  for (const [id, l] of LOADERS) if (eligible(id, l)) return true;
-  return false;
 }

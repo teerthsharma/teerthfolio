@@ -14,7 +14,7 @@ Status on 2026-11-17, branch `warp/joined`, HEAD `7d949add`: the design is writt
 
 ## 2. Scope
 
-The 15 docks are the entries of `ENGINE_LIVE`:
+The 15 docks are the entries `ENGINE_LIVE` had when this plan was written (it is empty since 2026-12-22, [architecture](../architecture/overview.md) section 3.8, so `bake-plates.mjs` needs `--docks`):
 
 - `lib/anime/live.js` lines 5-8 list 15 ids: `pr-triton-kernels-22`, `pr-pyrefly-4180`, `pr-mujoco-3396`, `pr-openxla-46539`, `p-planimeter`, `p-nerve`, `home`, `pr-highway-3244`, `p-caustic`, `p-tangle`, `pr-nemo-relay-481`, `pr-polychrom-79`, `pr-anyps5-12609`, `pr-tensorflow-124410`, `pr-tensorflow-128930`.
 - `BAKE-DESIGN.md` line 1 and the table at lines 19-36 plan for 16 docks above 50. The sixteenth, `p-asmodeus` (score 52), is not on `ENGINE_LIVE`. Adding it is one line in `live.js` (`BAKE-DESIGN.md` line 43). This document follows the 15-dock scope. The bake list in `BAKE-DESIGN.md` line 321 keeps `p-asmodeus` in the bake order.

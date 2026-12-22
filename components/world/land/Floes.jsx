@@ -153,6 +153,8 @@ function Funnel({ near }) {
     ridges.instanceMatrix.needsUpdate = true;
     threads.instanceMatrix.needsUpdate = true;
     halos.instanceMatrix.needsUpdate = true;
+    // culled by these: a frame drawn before this effect would have cached a sphere of unwritten matrices
+    for (const m of [lobes, ridges, threads, halos]) m.computeBoundingSphere();
   }, []);
 
   // The last floe commits onto the pin's centre (floes-layout's COMMIT sits
@@ -170,10 +172,10 @@ function Funnel({ near }) {
 
   return (
     <group ref={groupRef}>
-      <instancedMesh ref={haloRef} args={[LOBE_GEO, haloMat, LOBES_N]} frustumCulled={false} />
-      <instancedMesh ref={lobesRef} args={[LOBE_GEO, iceMat, LOBES_N]} castShadow frustumCulled={false} />
-      <instancedMesh ref={ridgesRef} args={[STICK_GEO, iceMat, N]} castShadow frustumCulled={false} />
-      <instancedMesh ref={threadsRef} args={[STICK_GEO, iceMat, N]} frustumCulled={false} />
+      <instancedMesh ref={haloRef} args={[LOBE_GEO, haloMat, LOBES_N]} />
+      <instancedMesh ref={lobesRef} args={[LOBE_GEO, iceMat, LOBES_N]} castShadow />
+      <instancedMesh ref={ridgesRef} args={[STICK_GEO, iceMat, N]} castShadow />
+      <instancedMesh ref={threadsRef} args={[STICK_GEO, iceMat, N]} />
     </group>
   );
 }
@@ -344,7 +346,7 @@ function Splash() {
   const burst = useRef({ x: 0, z: 0 });
   const prevFlight = useRef(0);
   const ringMat = useMemo(
-    () => new MeshBasicMaterial({ color: C.foam, transparent: true, opacity: 0, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -6, side: DoubleSide, toneMapped: false }),
+    () => new MeshBasicMaterial({ color: C.foam, transparent: true, opacity: 0, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -6, side: DoubleSide, forceSinglePass: true, toneMapped: false }), // a flat ring: one pass draws the same pixels
     [],
   );
 

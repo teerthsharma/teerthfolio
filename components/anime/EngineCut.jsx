@@ -58,26 +58,18 @@ prep.configure({
   nextTask: () => new Promise((r) => setTimeout(r, 0)),
 });
 
-// the engine's jobs for the shared prewarm (prewarm.js): before ready only the shared modules; after ready a dock is fetched, the
-// resident engine is spun and the player prepared when the seal is within the horizon. A failed prepare marks the place at once.
-const asked = new Map(); // place -> { done }
+// the engine's jobs for the shared prewarm (prewarm.js): for the dock the seal is near, fetch it, spin the resident engine and
+// prepare the player. A failed prepare marks the place at once.
+let watched = null; // prepare() hands back the same promise until the dock is dropped: its failure is handled once
 registerEngineProvider({
   jobs: () => PLACES.filter((p) => engineOwns(p.id) && !FILMS[p.id]),
-  critical: () => true,
   step(place) {
-    const dock = engineOwns(place);
-    if (!dock) return "done";
-    if (!getUi().ready) { prep.preload().catch(() => {}); return "idle"; }
-    let a = asked.get(place);
-    if (!a) {
-      a = { done: false };
-      asked.set(place, a);
-      prep.prepare(dock).then(() => { a.done = true; }, (err) => { a.done = true; console.error(`[engine ${dock}] prepare failed`, err); markEngineFail(place); });
-      return "busy";
-    }
-    return a.done ? "done" : "idle";
+    const dock = engineOwns(place), p = prep.prepare(dock);
+    if (p === watched) return;
+    watched = p;
+    p.catch((err) => { console.error(`[engine ${dock}] prepare failed`, err); markEngineFail(place); });
   },
-  drop(place) { prep.drop(engineOwns(place) ?? place); asked.delete(place); },
+  drop: (place) => prep.drop(engineOwns(place) ?? place),
 });
 
 export default function EngineCut() {
@@ -119,6 +111,7 @@ function EngineRun({ place, dock }) {
           player.o.onEnd = onEnd;
           size(); player.attachOverlay(hostRef.current);
         } else {
+          prep.drop(dock); // a prepare still in flight would build a second player under the scene
           if (fault() === "hang") await new Promise(() => {});
           engine = new mods.AnimeEngine(canvasRef.current, { style: cut.scene.style ?? "modern-anime" });
           player = new mods.CutscenePlayer(engine, cut.scene, cut.build, { seed: 7, onEnd });

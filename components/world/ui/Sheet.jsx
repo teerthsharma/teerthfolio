@@ -25,6 +25,7 @@ export default function Sheet({ on, side, titleId, titleRef, accent, failed, onC
   const sheetRef = useRef(null);
   const y0 = useRef(null);
   const dragged = useRef(false);
+  const touchY = useRef(null);
 
   useFocusOnOpen(on, titleRef);
 
@@ -63,6 +64,16 @@ export default function Sheet({ on, side, titleId, titleRef, accent, failed, onC
     }
     setFull((f) => !f);
   }
+  // At peek the body does not scroll, so a swipe up anywhere on the sheet
+  // expands it (the handle's 48 px). Touch events, not pointer capture, which
+  // would swallow taps on the rows.
+  function onTouchStart(e) {
+    touchY.current = e.touches.length === 1 ? e.touches[0].clientY : null;
+  }
+  function onTouchEnd(e) {
+    if (!full && !failed && touchY.current != null && touchY.current - e.changedTouches[0].clientY > 48) setFull(true);
+    touchY.current = null;
+  }
   // Keyboard users can never Tab into content that is off screen at peek.
   // The handle and Close are excluded: a tap focuses them just before their
   // click fires, and expanding on that focus made the click undo it.
@@ -83,6 +94,8 @@ export default function Sheet({ on, side, titleId, titleRef, accent, failed, onC
       inert={!on}
       style={accent ? { "--accent": accent } : undefined}
       onFocusCapture={onFocusCapture}
+      onTouchStart={onTouchStart}
+      onTouchEnd={onTouchEnd}
     >
       {!failed && (
         <button
