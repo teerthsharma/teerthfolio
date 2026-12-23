@@ -121,11 +121,13 @@ function CutsceneTitle({ id }) {
   );
 }
 
-// The poster is the intro's overview view: once the visitor has started, the reveal is the follow camera and it would not match.
-// A /projects/ route starts at its dock too, and the server only knows that from the path.
+// The poster is the intro's overview view. It stays until every real shader is in use, or until the visitor starts, whichever is first.
+// An address that opens in the follow view gets none; the server only knows a /projects/ route, from the path.
 function Curtain({ ready, started }) {
-  const poster = !usePathname()?.startsWith("/projects/") && !started;
-  return <div className="hud-curtain" data-ready={ready} data-poster={poster} aria-hidden="true" />;
+  const whole = useUi((s) => s.whole);
+  const direct = useUi((s) => s.direct);
+  const poster = !usePathname()?.startsWith("/projects/") && !direct;
+  return <div className="hud-curtain" data-ready={ready && (whole || started)} data-poster={poster} aria-hidden="true" />;
 }
 
 // A district's arrival, announced big: its name, then every upstream

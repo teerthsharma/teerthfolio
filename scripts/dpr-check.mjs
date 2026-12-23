@@ -30,7 +30,7 @@ const browser = await chromium.launch({ executablePath: chrome, headless: true, 
 try {
   const page = await (await browser.newContext({ viewport: { width: W, height: H }, deviceScaleFactor: dsf })).newPage();
   await page.goto(`${base}/?play&spawn=p-tangle&look=${look}&zoom=2.4`);
-  await page.waitForFunction(() => window.__world?.ready && window.__world.composer, null, { timeout: 90000 });
+  await page.waitForFunction(() => window.__world?.whole && window.__world.composer, null, { timeout: 90000 });
   await page.waitForTimeout(6000);
   const probe = await page.evaluate(() => {
     const w = window.__world;

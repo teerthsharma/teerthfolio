@@ -34,8 +34,8 @@ const browser = await chromium.launch({ executablePath: chrome, headless: true, 
 try {
   const page = await browser.newPage({ viewport: { width, height }, deviceScaleFactor: 1 });
   await page.goto(url, { waitUntil: "domcontentloaded" });
-  await page.waitForFunction(() => window.__world?.ready, null, { timeout: 90000 });
-  await page.waitForTimeout(2500); // let shaders finish compiling
+  await page.waitForFunction(() => window.__world?.whole, null, { timeout: 90000 });
+  await page.waitForTimeout(2500);
   const sampling = page.evaluate((ms) => new Promise((resolve) => {
     const times = [];
     let last = performance.now();

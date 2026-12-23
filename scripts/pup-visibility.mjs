@@ -59,7 +59,7 @@ async function run(id) {
   const as = CARDS.find((c) => c.id === id)?.plays ?? id;
   try {
     await page.goto(`${base}/?play${id === "island" ? "" : `&spawn=${id}`}&debug=frame`, { waitUntil: "load" });
-    await page.waitForFunction(() => window.__world?.ready && window.__world?.live && window.__replay, null, { timeout: 90000 });
+    await page.waitForFunction(() => window.__world?.whole && window.__world?.live && window.__replay, null, { timeout: 90000 });
     await page.evaluate(() => sessionStorage.removeItem("seal:seen"));
     await page.waitForTimeout(1500);
     let len = 12;

@@ -76,7 +76,7 @@ Each stage names its source. Numbers marked `beff5e24` are from that commit, not
 
 0. Document. One HTML document of 18.6 KB gzip, one blocking stylesheet of 10.4 KB, and initial scripts of 449 KB gzip (`.oneshot/warp/LOAD-ANALYSIS.md`, section 2; measured at `beff5e24`). The initial scripts include the HUD: `SealGame.jsx:10` imports `Hud`, and `Hud.jsx:21` now imports `replayArrival` from `components/world/replay.js:44`, not from `Controller.jsx`. `replay.js` states it has no three or R3F imports (line 2). three.js still reaches the initial chunk through two HUD parts: `components/world/ui/Bubbles.jsx:15` and `ui/AwakeningLayer.jsx:14` import `Vector3` from `three`. The 235 KB gzip of three.js in the `beff5e24` figure is not re-measured at HEAD.
 1. Scene chunk. `SealGame.jsx:12` fetches it after hydration: 657 KB gzip, 2,016 KB raw at `beff5e24`. It holds the island, Look and post-processing. The 25 R3F arrival moves are not in it: `components/world/cutscene/moves/index.js` imports each move with a dynamic `import()` (lines 6 to 32), and no move file is imported statically. The exceptions are the p-caustic parts that `cutscene/kit.jsx:25` and `cutscene/PupUpright.jsx:12` import, which are not move files.
-2. Mount and curtain. `Scene.jsx` mounts the Canvas (line 206). `FirstFrame` (lines 110 to 160) runs the boot compile (lines 135 to 150): `gl.compileAsync` (line 145), capped at 8 s (line 147). The curtain lifts once the program count has been still for 700 ms and `warmPending()` is false, or at the 14 s cap (line 155). The comment above that line (line 152) still says 10 s; the code uses 14 s. The tier audition is capped at `WARMUP_MS = 6000` (line 106). `components/world/Look.jsx:209` mounts `N8AO` when `rung.ao && (ready || tierFrom === "guess")`: after ready, or before ready while the rung is only a guess. A pinned or remembered rung waits for ready.
+2. Mount and curtain (as it was; section 3.9 is the boot now). `Scene.jsx` mounts the Canvas (line 206). `FirstFrame` (lines 110 to 160) runs the boot compile (lines 135 to 150): `gl.compileAsync` (line 145), capped at 8 s (line 147). The curtain lifts once the program count has been still for 700 ms and `warmPending()` is false, or at the 14 s cap (line 155). The comment above that line (line 152) still says 10 s; the code uses 14 s. The tier audition is capped at `WARMUP_MS = 6000` (line 106). `components/world/Look.jsx:209` mounts `N8AO` when `rung.ao && (ready || tierFrom === "guess")`: after ready, or before ready while the rung is only a guess. A pinned or remembered rung waits for ready.
 3. Prewarm queue. `Controller.jsx:103` calls `warmTick` on every tick (every 0.1 s, per `prewarm.js:3-4`). `warmTick` (`components/world/cutscene/prewarm.js:117`) runs at most one unit of work per call. `warmStep` (`prewarm.js:176`) first starts every eligible lazy move chunk (line 178; `startLoad`, line 163, runs the import asynchronously, so it never takes the tick). It then collects three kinds of job, sorts them by deadline (line 203), and runs the first that takes the tick:
    - a dock's R3F world, built by a `registerWarm` builder (`prewarm.js:26`). A dock the seal has seen, or the engine owns, is skipped (line 186). Twenty move files call `registerWarm` at module scope; `p-faraday.jsx:30` is guarded by `APPROVED`.
    - a lazy move chunk, through `registerLoader` (`prewarm.js:30`). `components/world/cutscene/moves/index.js:43` registers 23 of the 25 loaders, every id whose card has no `plays`. `pr-mujoco-warp-1541` and `pr-mujoco-3450` play Mount MujoRush's scene through `pr-mujoco-3396` (`lib/world/cutscene/cards/pr-mujoco-warp-1541.js:5`, `pr-mujoco-3450.js:5`), so they register no loader. `cardFor` is `lib/world/cutscene/cards/index.js:70`.
@@ -285,6 +285,31 @@ First visits in a warm browser, `a88da91` (the commit this work started from) ag
 | Intel UHD | 21.1 s | 0.4 s | 21.0 s | 4.8 s |
 
 The tier is not the cause: from a new browser `?look=1` on the RTX gave 11.6 and 12.1 s, `?look=3` on Intel 4.6 s. The ray index ends within 135 ms of the shader links, so moving it out of the boot gains nothing.
+
+### 3.9 Stand-in shaders (2026-12-23)
+
+At `7e40cf6` the page waited for all 101 programs of the island at `?look=3` (86 at `?look=1`), 4.78 million characters of source, before the visitor could steer. 39 of them are lit materials of about 92 thousand characters each, 75 % of the total; the opening overview draws 84 of the 101 and the follow view at the spawn 79, so asking for the visible ones first saves little.
+
+`components/world/boot.js` draws a lit material with a stand-in until its own program is linked: one `ShaderMaterial` of 2 KB with the same albedo, vertex and instance colours, map, sun, rim, sky, ground, shade tint and fog, and no cast shadow or gloss. The page waits for the small programs, the passes, and the lit programs of the ground, the river and the pup (`userData.essential`). The rest are requested and taken into use two per frame while the island plays. Until `ready` nothing is left out: a draw whose link is still running waits for it, as after the 12 s cap or a lost context. A full-screen pass is never skipped. Three marks in `lib/world/store.js`, the last two also on `window.__world`:
+
+| Mark | Meaning |
+|---|---|
+| `linked` | The world may draw |
+| `ready` | The visitor may steer; the Start button works |
+| `whole` | Every lit material draws with its own program. The poster stays until then for a visitor who has not started, and tools that take pictures wait for it |
+
+The rate at which a driver links cannot be reproduced on the test machine, so the comparison uses a model of one: a page script delays each program's completion by its source length on 1, 2 or 4 workers, scaled so that all 101 programs take 6.5 s, which puts `7e40cf6` at the 8.5 s measured on the RTX 4060 (section 3.8). Production builds of `7e40cf6` and of this change, headless Chromium with a software renderer at 960x600 on a 180-core Linux machine, one run per cell:
+
+| Quality | Workers | Ready, `7e40cf6` | Ready, stand-ins | Whole, stand-ins |
+|---|---|---|---|---|
+| `?look=1` | 1 / 2 / 4 | 8.3 / 8.1 / 8.4 s | 4.0 / 4.0 / 3.9 s | 8.3 / 8.4 / 8.5 s |
+| `?look=3` | 1 / 2 / 4 | 8.7 / 8.5 / 8.7 s | 4.6 / 4.4 / 4.4 s | 9.0 / 9.0 / 9.1 s |
+
+The ray index holds 334 trees, 110 ms of building in all and 46 ms for the largest; it runs beside the links, and until it ends `castWorld()` passes over a mesh still without its tree.
+
+The clock: React Three Fiber zeroes `clock.elapsedTime` on every `setFrameloop`, and `FrameGovernor` calls it after 30 s without input and again on the next one; `Canvas` calls it too, on a resize in between. Up to `7e40cf6` that replayed the opening dive from wherever the seal stood, and held films back until the clock had passed the end of the last one again. The governor now puts a version in the store that carries the time across. In a 92 s idle run of the build the camera does not move.
+
+Limits: the times above are a model, not a measurement on the RTX or on Intel; Safari and Firefox are not tested, only Chromium with `KHR_parallel_shader_compile` removed.
 
 ## 4. The render modes
 

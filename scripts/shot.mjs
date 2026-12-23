@@ -7,7 +7,7 @@
 //                         [--wait 1500] [--keys "KeyW:800,KeyD:400"] [--start]
 //                         [--click "Projects"]   (clicks the button/link with that name)
 //
-// Waits for window.__world.ready (set after the first real frame), then
+// Waits for window.__world.whole (every lit material draws with its own program), then
 // optionally dismisses the intro and holds keys, then captures. Prints the
 // console errors and a non-blank pixel check so a broken frame cannot pass
 // as a picture.
@@ -133,7 +133,7 @@ try {
   page.on("console", (m) => m.type() === "error" && errors.push(m.text()));
   page.on("pageerror", (e) => errors.push(String(e)));
   await page.goto(url, { waitUntil: "domcontentloaded" });
-  await page.waitForFunction(() => window.__world?.ready, null, { timeout: 60000 });
+  await page.waitForFunction(() => window.__world?.whole, null, { timeout: 60000 });
   if (args.start) {
     const start = page.getByRole("button", { name: /start sliding/i });
     if (await start.count()) await start.click();

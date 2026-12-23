@@ -22,7 +22,7 @@ page.on("console", (m) => {
   if (m.type() === "error") errors.push(m.text());
 });
 await page.goto(url, { waitUntil: "domcontentloaded" });
-await page.waitForFunction(() => window.__world?.ready, null, { timeout: 90000 });
+await page.waitForFunction(() => window.__world?.whole, null, { timeout: 90000 });
 await page.waitForTimeout(3000);
 const held = keys.split("+").filter(Boolean);
 for (const k of held) await page.keyboard.down(k);

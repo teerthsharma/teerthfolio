@@ -62,7 +62,7 @@ for (const id of ids) {
   const row = { id, started: false, t3: "-", t8: "-", ended: false, errors: 0, why: [] };
   try {
     await page.goto(`${base}/?play&debug`, { waitUntil: "load" });
-    await page.waitForFunction(() => window.__world?.ready && window.__world?.live && window.__replay, null, { timeout: 60000 });
+    await page.waitForFunction(() => window.__world?.whole && window.__world?.live && window.__replay, null, { timeout: 60000 });
     // THE WALK: from the spawn the seal travels to the dock (click-to-travel), so the shared prewarm builds and compiles on the way, as in play;
     // the arrival then starts by proximity. Frame gaps of the walk and of the scene are measured apart.
     await page.evaluate((i) => { sessionStorage.removeItem("seal:seen"); window.__world.live.seen.delete(i); }, as);

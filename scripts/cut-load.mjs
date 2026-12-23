@@ -79,7 +79,8 @@ function initScript() {
   let last = 0;
   const tick = (now) => {
     const w = window.__world;
-    if (w?.ready && !T.marks.ready) { T.marks.ready = now; T.marks.progs = w.gl?.info?.programs?.length ?? null; }
+    if (w?.ready && !T.marks.ready) T.marks.ready = now;
+    if (w?.whole && !T.marks.whole) { T.marks.whole = now; T.marks.progs = w.gl?.info?.programs?.length ?? null; }
     const on = document.querySelector(".hud")?.dataset.cutscene === "on";
     if (on && !T.marks.cutOn) T.marks.cutOn = now;
     if (!on && T.marks.cutOn && !T.marks.cutOff) T.marks.cutOff = now;

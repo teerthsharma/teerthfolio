@@ -15,7 +15,7 @@ await withGpuLock("island-poster", async () => {
     for (const [name, width] of [["wide", 2160], ["tall", 720]]) {
       const page = await browser.newPage({ viewport: { width, height: 900 }, reducedMotion: "reduce" });
       await page.goto(`${site}/?hud=off`);
-      await page.waitForFunction(() => window.__world?.ready, null, { timeout: 120000 });
+      await page.waitForFunction(() => window.__world?.whole, null, { timeout: 120000 });
       await page.addStyleTag({ content: "body * { visibility: hidden !important } body canvas { visibility: visible !important }" });
       await page.waitForTimeout(3000);
       const { size } = await sharp(await page.screenshot()).avif({ quality: 50, effort: 7 }).toFile(`public/poster/island-${name}.avif`);

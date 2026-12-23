@@ -1,4 +1,4 @@
-// Program-ownership audit (E0 section C): which owner group each shader program linked at __world.ready belongs to, in real Chrome.
+// Program-ownership audit (E0 section C): which owner group each shader program linked at __world.whole belongs to, in real Chrome.
 //   node scripts/topo-audit.mjs --self-test                 classifier on a fixture, no browser
 //   node scripts/topo-audit.mjs --url http://localhost:3231 [--query "?hud=off"] --gpu intel|nvidia --run 1 --out <file.json>
 // Needs the tagged build: git apply scripts/topo-tags.patch, build, git apply -R, then serve the clean build.
@@ -251,7 +251,7 @@ async function main() {
       await context.addInitScript(MARKS);
       const page = await context.newPage();
       await page.goto(`${url}/${query}`, { waitUntil: "commit" });
-      await page.waitForFunction(() => window.__world?.ready, null, { timeout: 120e3 });
+      await page.waitForFunction(() => window.__world?.whole, null, { timeout: 120e3 });
       const result = await page.evaluate(auditInPage, { settleMs: 2000, kind: KIND });
       const marks = await page.evaluate(() => window.__mk ?? {});
       const adapter = await page.evaluate(() => {

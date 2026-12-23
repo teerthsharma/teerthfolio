@@ -42,6 +42,7 @@ export function toonPatch(m, o = {}) {
   };
   m.customProgramCacheKey = () => "toon-pup";
   m.userData.toon = true;
+  m.userData.essential = true; // components/world/boot.js
   return m;
 }
 

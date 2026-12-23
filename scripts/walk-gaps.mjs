@@ -13,7 +13,7 @@ await page.addInitScript(() => {
   requestAnimationFrame(f);
 });
 await page.goto(`${base}/?play&debug${arg("at") ? "&at=" + arg("at") : ""}`, { waitUntil: "load" });
-await page.waitForFunction(() => window.__world?.ready, null, { timeout: 60000 });
+await page.waitForFunction(() => window.__world?.whole, null, { timeout: 60000 });
 const t0 = await page.evaluate(() => performance.now());
 const gpu = await page.evaluate(() => { const g = document.createElement("canvas").getContext("webgl2"); const e = g.getExtension("WEBGL_debug_renderer_info"); return g.getParameter(e.UNMASKED_RENDERER_WEBGL); });
 console.log("adapter:", gpu);

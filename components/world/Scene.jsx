@@ -12,7 +12,7 @@
 //   Atmosphere, Sea, Harbour, Look    sky and weather, water, the upstream
 //                                     harbour, and the image-wide look
 
-import { Canvas, useFrame, useThree } from "@react-three/fiber";
+import { Canvas, useFrame, useStore, useThree } from "@react-three/fiber";
 import { WebGLRenderer } from "three";
 import { Component, Suspense, useEffect, useRef, useState } from "react";
 import { PLACES, dockPoint } from "../../lib/world/places";
@@ -21,6 +21,7 @@ import { getUi, live, setUi } from "../../lib/world/store";
 import { BUILDINGS } from "./buildings";
 import { groundPending } from "./land/ground";
 import Atmosphere from "./Atmosphere";
+import { openBoot } from "./boot";
 import CameraRig from "./CameraRig";
 import Districts from "./Districts";
 import Controller from "./Controller";
@@ -101,28 +102,11 @@ function Buildings() {
   });
 }
 
-// BOOT. Nothing is drawn until every program is linked: a draw with an unlinked program blocks the main thread on that one link
-// (7.7 s in a row on an RTX 4060), while compileAsync leaves all of them to the driver's worker threads. The wait builds the ray
-// index (lib/world/occluders.js). The first rung is the renderer string's guess; Look.jsx's monitor corrects it from real frames.
+// BOOT. A draw with an unlinked program blocks the main thread on that one link (7.7 s in a row on an RTX 4060), so nothing is drawn
+// until the programs of the first picture are linked; the lit ones are not among them, a stand-in draws for each (boot.js).
+// `linked`: the world may draw. `ready`: the visitor may steer. `whole`: every real program is in use, so the poster may go.
 const BOOT_CAP_MS = 12000;
-const STEP_MS = 8; // of ray index per frame while the links run
-
-// A dry frame: the real render, except that a program not linked yet abandons its draw at the first question about the link. Every
-// program (post, shadow and world alike) is then requested under its true cache key, and nothing waits.
-const UNLINKED = new Error("unlinked");
-function dryRender(gl, draw) {
-  const ctx = gl.getContext(), real = gl.renderBufferDirect;
-  const ask = () => { throw UNLINKED; };
-  gl.renderBufferDirect = (...args) => {
-    try { real.apply(gl, args); } catch (e) { if (e !== UNLINKED) throw e; }
-  };
-  ctx.getProgramInfoLog = ctx.getProgramParameter = ask; // own properties over the prototype's
-  try { draw(); } finally {
-    delete ctx.getProgramInfoLog;
-    delete ctx.getProgramParameter;
-    gl.renderBufferDirect = real;
-  }
-}
+const RAYS_MS = [8, 3]; // of ray index (lib/world/occluders.js) per frame: before the world draws, and while it plays
 
 function countMeshes(scene) {
   let n = 0;
@@ -131,45 +115,53 @@ function countMeshes(scene) {
 }
 
 function FirstFrame() {
-  const run = useRef({ phase: "mount", frames: 0, meshes: -1, start: 0, rays: null });
+  const run = useRef({ phase: "mount", frames: 0, meshes: -1, start: 0, rays: null, boot: null });
+  const gl = useThree((s) => s.gl);
+  useEffect(() => () => run.current.boot?.close(), [gl]);
   useFrame(({ gl, scene, camera }) => {
     const ui = getUi();
     const r = run.current;
-    if (ui.ready || ui.tier === null) return;
+    if (ui.whole || ui.tier === null || gl.getContext().isContextLost()) return;
     const now = performance.now();
     r.start ||= now;
-    const late = now - r.start > BOOT_CAP_MS;
-    if (r.phase === "mount" || r.phase === "link") {
-      const composer = window.__world?.composer;
+    const composer = window.__world?.composer;
+    const playing = r.phase === "draw";
+    if (r.rays && r.rays.next) for (const t = now; performance.now() - t < RAYS_MS[Number(playing)];) if (r.rays.next().done) { r.rays = false; break; }
+    if (!playing) {
+      const late = now - r.start > BOOT_CAP_MS;
       if (composer?.inputBuffer && (scene.environment || late) && !groundPending() && gl.info.programs.every((p) => p.isReady())) {
         const n = countMeshes(scene);
-        if (n !== r.meshes) { // first pass, or something mounted while the last one ran: only its new programs cost anything
+        if (n === r.meshes) r.phase = "draw";
+        else { // first pass, or something mounted while the last one ran: only its new programs cost anything
           r.meshes = n;
-          r.phase = "link";
-          const prev = gl.getRenderTarget();
+          r.rays ??= buildOccluders(scene);
+          r.boot ??= openBoot(gl);
           try {
-            gl.setRenderTarget(composer.inputBuffer); // the program key carries the target: link for the one the world is drawn into
-            gl.compile(scene, camera); // the whole island, seen or not
-            gl.setRenderTarget(prev);
-            dryRender(gl, () => composer.render(0)); // the passes and the shadow map
+            r.boot.request(scene, camera, composer);
           } catch (e) {
             console.error("[world] boot compile", e); // the first draws pay for the links instead
-            gl.setRenderTarget(prev);
           }
-        } else if (r.rays === false) r.phase = "draw";
-      }
-      if (r.phase === "link" && r.rays !== false) {
-        r.rays ??= buildOccluders(scene);
-        for (const t = performance.now(); performance.now() - t < STEP_MS;) if (r.rays.next().done) { r.rays = false; break; }
+        }
       }
       if (late) r.phase = "draw";
-      if (r.phase === "draw") setUi({ linked: true });
+      if (r.phase === "draw") {
+        r.boot?.play(scene);
+        setUi({ linked: true });
+      }
       return;
     }
     // useFrame runs before each draw, so the third frame here follows two that reached the screen
-    if (++r.frames < 3) return;
-    window.__world = { ...(window.__world || {}), ready: true };
-    setUi({ ready: true });
+    if (++r.frames === 3) {
+      window.__world = { ...(window.__world || {}), ready: true };
+      setUi({ ready: true });
+    }
+    const settled = (!r.boot || !composer?.inputBuffer || r.boot.step(scene, camera, composer, ui.ready)) && !r.rays;
+    if (!ui.ready || !(settled || now - r.start > 3 * BOOT_CAP_MS)) return;
+    if (r.rays) r.rays.return(); // out of time: the trees still missing are built by the first ray that needs them
+    r.boot?.close();
+    r.boot = null;
+    window.__world = { ...(window.__world || {}), whole: true };
+    setUi({ whole: true });
   });
   return null;
 }
@@ -179,16 +171,24 @@ function FirstFrame() {
 // water and penguins stay alive); any key, pointer or touch puts it back.
 const IDLE_MS = 30000;
 function FrameGovernor() {
-  const setFrameloop = useThree((s) => s.setFrameloop);
-  const invalidate = useThree((s) => s.invalidate);
+  const store = useStore();
   useEffect(() => {
+    const { setFrameloop, clock, invalidate } = store.getState();
+    // R3F zeroes the clock on every switch, and the whole world is timed by it: the jump-in would replay, and no film would
+    // start until the clock had passed the end of the last one again. In the store, because Canvas switches too, on a resize.
+    const loop = (mode) => {
+      const t = clock.elapsedTime;
+      setFrameloop(mode);
+      clock.elapsedTime = t;
+    };
+    store.setState({ setFrameloop: loop });
     let last = performance.now();
     let idle = false;
     const wake = () => {
       last = performance.now();
       if (idle) {
         idle = false;
-        setFrameloop("always");
+        loop("always");
       }
     };
     const evs = ["keydown", "pointerdown", "pointermove", "wheel", "touchstart"];
@@ -198,15 +198,16 @@ function FrameGovernor() {
       if (busy) return wake();
       if (!idle && performance.now() - last > IDLE_MS) {
         idle = true;
-        setFrameloop("demand");
+        loop("demand");
       }
       if (idle) invalidate();
     }, 33);
     return () => {
       evs.forEach((e) => window.removeEventListener(e, wake));
       clearInterval(tick);
+      store.setState({ setFrameloop });
     };
-  }, [setFrameloop, invalidate]);
+  }, [store]);
   return null;
 }
 

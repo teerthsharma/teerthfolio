@@ -376,7 +376,7 @@ export default function CameraRig() {
     if (!ui.started) {
       // The overview: the whole island and the sea round it. The sway starts when
       // the curtain lifts, so the first picture is always the azimuth 0 frame.
-      if (ui.ready) swayFrom.current ??= t;
+      if (ui.whole) swayFrom.current ??= t;
       const swayed = t - (swayFrom.current ?? t);
       const az = reduced.current ? 0 : OVERVIEW_SWAY * Math.sin((swayed / OVERVIEW_PERIOD) * Math.PI * 2);
       const d = OVERVIEW_DISTANCE * pull;

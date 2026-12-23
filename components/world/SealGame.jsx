@@ -204,7 +204,7 @@ export default function SealGame({ spawn }) {
     }
     const at = params.get("at")?.split(",").map(Number);
     if (at?.length === 2 && at.every(Number.isFinite)) Object.assign(live.seal, { x: at[0], z: at[1], vx: 0, vz: 0, heading: Math.PI });
-    if (params.has("play") || place || at) setUi({ started: true });
+    if (params.has("play") || place || at) setUi({ started: true, direct: true });
     if (spawn && place && !params.has("spawn")) setUi({ open: place.id });
   }, [spawn]);
 

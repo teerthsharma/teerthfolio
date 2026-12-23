@@ -43,7 +43,7 @@ async function audit(id) {
   const page = await (await browser.newContext({ viewport: { width: W, height: H } })).newPage();
   try {
     await page.goto(`${base}/?spawn=${id}&debug=frame${args.guard === "off" ? "&guard=off" : ""}`, { waitUntil: "domcontentloaded" });
-    await page.waitForFunction(() => window.__world?.ready, null, { timeout: 90000 });
+    await page.waitForFunction(() => window.__world?.whole, null, { timeout: 90000 });
     await page.waitForTimeout(2200); // past the 1.5 s "spawn beside it" rule
     await page.keyboard.press("Escape"); // a panel left open holds the arrival back
     await page.evaluate(() => {

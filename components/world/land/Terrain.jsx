@@ -23,6 +23,7 @@ function walkHere(event) {
 // The program key is constant, so no rung or frame recompiles it.
 function snowMaterial() {
   const m = new MeshStandardMaterial({ vertexColors: true, roughness: SURFACE.snow.roughness });
+  m.userData.essential = true; // boot.js
   m.onBeforeCompile = (shader) => {
     shader.vertexShader = shader.vertexShader
       .replace("#include <common>", "#include <common>\nvarying vec3 vSnowW;")
