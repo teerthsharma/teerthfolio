@@ -737,14 +737,16 @@ function createEngine() {
     const seal = live.seal;
     const throttle = seal.throttle ?? 0;
     const skid = seal.skid ?? 0;
-    const calm = seal.calm ?? 0; // 0..1, meditation depth; written by the seal track once it lands
+    // the seal also sits still through a cutscene: its warm chord and chimes are the island's, not the scene's
+    const scene = Boolean(film || (ui.cutscene && ui.cutscene !== AWAKENING.id));
+    const calm = scene ? 0 : seal.calm ?? 0; // 0..1, meditation depth; written by the seal track once it lands
 
     if (audible && now - lastParamT >= 0.05) {
       lastParamT = now;
       const glide = throttle === 0 ? 0.85 : 1;
       const duck = now < duckUntil ? 0.5 : 1;
-      // the world quiets while the seal meditates, and all but stops for the awakening
-      const hush = (1 - 0.5 * calm) * (live.arrival.id === AWAKENING.id ? 0.15 : 1);
+      // the world quiets while the seal meditates, and all but stops for a cutscene
+      const hush = (1 - 0.5 * calm) * (scene || live.arrival.id === AWAKENING.id ? 0.15 : 1);
       swishFilter.frequency.setTargetAtTime((500 + 90 * seal.speed + 900 * skid) * glide, now, 0.06);
       swishGain.gain.setTargetAtTime((0.14 * smoothstep(0.4, 9, seal.speed) + 0.12 * skid) * duck * hush, now, 0.06);
       windGain.gain.setTargetAtTime(0.035 * hush, now, 0.06);
@@ -762,10 +764,11 @@ function createEngine() {
     if (audible) {
       const d = districtAt(seal.x, seal.z);
       const heat = d ? 1 - Math.hypot(seal.x - d.x, seal.z - d.z) / d.radius : 0;
-      const rate = (d ? 0.8 + 11 * heat * heat : 0.25) * (1 - smoothstep(0.15, 0.6, calm));
+      const rate = scene ? 0 : (d ? 0.8 + 11 * heat * heat : 0.25) * (1 - smoothstep(0.15, 0.6, calm));
       // rate hits exactly 0 at full calm (smoothstep saturates): guard the
       // divide so a due-but-silenced click can't wedge nextClickAt at
       // +Infinity and stop the crackle for good once calm drops again.
+      if (rate <= 0) nextClickAt = now; // silence owes no clicks when it ends
       let geigerClicks = 0;
       while (rate > 0 && now >= nextClickAt && geigerClicks < 3) {
         const t = nextClickAt;

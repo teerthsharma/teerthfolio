@@ -177,6 +177,15 @@ Manifest, `lib/film/<dock>.js`, listed in `FILMS`; all times are seconds of film
 | `credit` | `{t: [t0, t1], text, sub}`, styled by `CREDIT_STYLE`; `t1` may exceed `dur` |
 | `cues` | `[t, name, duration?]`, sorted; names are `CUE_NAMES` in `lib/world/cutscene/cues.js` |
 
+The island's own sounds make room for a cutscene (`components/world/Sound.jsx`): the meditation chord and its chimes stop, wind and sea drop to 15 %, the crackle pauses. Up to `a5aaaa7` the chord, which belongs to a seal that sits still, played under every film at -25 dBFS. The output of the site was recorded for all 25 films in headless Chromium before and after:
+
+| Per film, range over the 25 | `a5aaaa7` | Now |
+|---|---|---|
+| Rise of a strike (impact, slash, bell) over the 0.4 s before it, median | 1.2 to 8.6 dB | 5.3 to 21.3 dB |
+| Loudness range | 2.3 to 4.7 LU | 4.2 to 9.1 LU |
+| Integrated loudness | -20.7 to -19.2 LUFS | -22.9 to -20.0 LUFS |
+| True peak, loudest film | -5.8 dBFS | -6.0 dBFS |
+
 `engineOwns(id)` (`lib/anime/live.js`) answers for every film dock, so the R3F move and the live engine stand down. `?engine=none` turns films off too.
 
 ## 5. Adding a film

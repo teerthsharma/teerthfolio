@@ -79,8 +79,8 @@ function initScript() {
   let last = 0;
   const tick = (now) => {
     const w = window.__world;
-    if (w?.ready && !T.marks.ready) T.marks.ready = now;
-    if (w?.whole && !T.marks.whole) { T.marks.whole = now; T.marks.progs = w.gl?.info?.programs?.length ?? null; }
+    if (w?.ready && !T.marks.ready) { T.marks.ready = now; T.marks.progs = w.gl?.info?.programs?.length ?? null; }
+    if (w?.whole && !T.marks.whole) T.marks.whole = now;
     const on = document.querySelector(".hud")?.dataset.cutscene === "on";
     if (on && !T.marks.cutOn) T.marks.cutOn = now;
     if (!on && T.marks.cutOn && !T.marks.cutOff) T.marks.cutOff = now;
@@ -144,6 +144,7 @@ async function bootRun(browser, net) {
   await ctx.addInitScript(initScript);
   const { page, reqs } = await openPage(ctx, net);
   await waitReady(page);
+  await page.waitForFunction(() => window.__T.marks.whole, null, { timeout: 60e3 });
   const info = await page.evaluate(() => {
     const T = window.__T;
     const renderer = window.__world?.gl;
@@ -152,6 +153,7 @@ async function bootRun(browser, net) {
     return {
       adapter: dbg ? gl.getParameter(dbg.UNMASKED_RENDERER_WEBGL) : "unknown",
       readyMs: Math.round(T.marks.ready),
+      wholeMs: Math.round(T.marks.whole),
       progs: T.marks.progs,
       fcp: T.paint["first-contentful-paint"] ?? null,
       warm: [...(window.__warm?.values() ?? [])].map((e) => [e.id, e.state]),
@@ -166,7 +168,7 @@ async function bootRun(browser, net) {
   const net_ = netSummary(reqs, info.readyMs);
   await ctx.close();
   return {
-    adapter: info.adapter, readyMs: info.readyMs, progs: info.progs, fcp: info.fcp, pupMs: Math.round(pupMs),
+    adapter: info.adapter, readyMs: info.readyMs, wholeMs: info.wholeMs, progs: info.progs, fcp: info.fcp, pupMs: Math.round(pupMs),
     requests: net_.requests, bytes: net_.bytes, chunk: net_.chunk,
     builtBeforeArrival: info.warm.filter(([, s]) => s !== "idle"),
     warm: args["dump-warm"] ? info.warm : undefined,
@@ -255,7 +257,7 @@ async function browserPhases(phases) {
           const net = phase === "net" ? String(args.net || "slow4g") : args.net;
           const runs = [];
           for (let i = 0; i < RUNS; i++) runs.push(await bootRun(browser, net));
-          out[phase] = { net: net ?? "none", runs, medianReadyMs: median(runs.map((r) => r.readyMs)), medianProgs: median(runs.map((r) => r.progs)), medianPupMs: median(runs.map((r) => r.pupMs)), medianChunkDoneMs: median(runs.map((r) => r.chunk?.doneMs)) };
+          out[phase] = { net: net ?? "none", runs, medianReadyMs: median(runs.map((r) => r.readyMs)), medianWholeMs: median(runs.map((r) => r.wholeMs)), medianProgs: median(runs.map((r) => r.progs)), medianPupMs: median(runs.map((r) => r.pupMs)), medianChunkDoneMs: median(runs.map((r) => r.chunk?.doneMs)) };
         } else if (phase === "arrival") {
           const runs = [];
           for (let i = 0; i < RUNS; i++) runs.push(await arrivalRun(browser));
