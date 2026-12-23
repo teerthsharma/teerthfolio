@@ -311,6 +311,12 @@ The clock: React Three Fiber zeroes `clock.elapsedTime` on every `setFrameloop`,
 
 Limits: the times above are a model, not a measurement on the RTX or on Intel; Safari and Firefox are not tested, only Chromium with `KHR_parallel_shader_compile` removed.
 
+### 3.10 Finding a project (2026-12-23)
+
+`components/world/ui/Guide.jsx` stands where the "Open" prompt does while there is nothing to open: the nearest project not yet seen, its distance, an arrow (the camera never turns, so up the screen is always -z) and "Go", which slides there. On a trip from the list, the map or a building it names the destination and offers "Stop"; until the seal arrives the prompts and banners of the places it passes stay quiet.
+
+A building's name (`PlaceLabel.jsx`) stays 96 px below the top edge when the building is taller than the view; at `7e40cf6` it stood at -118 px, 15 m south of caustic at 1440x900. The map takes the nearest place within 16 map px of a click or tap, shows its name under the mouse, and is 64 % of the width of a phone. The project list opens at full height on a phone. The movement hint appears 2.2 s after Start instead of at the first input. A film shows its project's name beside Skip.
+
 ## 4. The render modes
 
 `lib/world/quality.js` holds the five tiers: `TIERS` (line 28), each with a pixel budget `mpx`. `classify(renderer)` (line 54) guesses the tier from the WebGL renderer string and returns 2 when nothing matches. `lib/quality/modes.js` maps each tier to one of four modes (`BY_TIER`, line 3) and lists what each mode enables (`FEATURES`, lines 5 to 10).

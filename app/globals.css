@@ -647,6 +647,28 @@ html[data-hud="off"] .place-label {
   transform: translateY(-1px);
 }
 
+/* Where to go next (components/world/ui/Guide.jsx), in the prompt's place until there is something to open. */
+.hud-guide {
+  width: min(360px, calc(100vw - 2 * var(--gutter)));
+  grid-template-columns: 26px 1fr auto;
+  min-height: 60px;
+  padding: 10px 12px 10px 16px;
+}
+.hud-guide-arrow {
+  width: 26px;
+  height: 26px;
+  fill: var(--accent);
+  stroke: rgba(28, 27, 25, 0.35);
+  stroke-width: 1;
+  stroke-linejoin: round;
+}
+.hud-guide .hud-near-name {
+  font-size: 16px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 .hud-near-dot {
   width: 10px;
   height: 10px;
@@ -840,6 +862,26 @@ html[data-hud="off"] .place-label {
 .minimap-panel svg {
   border-radius: 6px;
 }
+.minimap-panel svg[data-aim="true"] {
+  cursor: pointer;
+}
+.minimap-panel {
+  position: relative;
+}
+.minimap-name {
+  position: absolute;
+  left: 8px;
+  right: 8px;
+  bottom: 8px;
+  padding: 5px 8px;
+  border-radius: 6px;
+  background: var(--raised);
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.2;
+  text-align: center;
+  pointer-events: none;
+}
 .minimap-sea {
   fill: #2a9fc4;
 }
@@ -880,7 +922,7 @@ html[data-hud="off"] .place-label {
   transition: transform 120ms var(--ease-out);
 }
 
-.minimap-dot:hover {
+.minimap-dot[data-aim="true"] {
   transform: scale(1.35);
 }
 
@@ -947,6 +989,13 @@ html[data-hud="off"] .place-label {
   }
   .minimap[data-open="false"] .minimap-panel {
     display: none;
+  }
+  .minimap-panel svg {
+    width: min(64vw, 260px);
+    height: min(64vw, 260px);
+  }
+  .coach {
+    margin-bottom: 72px; /* above the guide */
   }
   /* Anchor to the top on phones: at the bottom it sat on top of the near
      prompt's "Tap to open". */
@@ -2047,8 +2096,12 @@ h2[tabindex="-1"]:focus {
 }
 
 /* Game-style coach: a hand that swipes, a big W that presses. */
+.coach[data-mode="touch"] {
+  max-width: min(360px, calc(100vw - 2 * var(--gutter)));
+}
 .coach-swipe {
   position: relative;
+  flex: none;
   width: 170px;
   height: 78px;
 }
@@ -2538,6 +2591,23 @@ html[data-cutscene="still"] .awake-card {
   font: 600 14px/1 var(--font-sans, "Instrument Sans", system-ui, sans-serif);
   box-shadow: 0 4px 14px rgb(20 18 40 / 0.18);
   pointer-events: auto;
+}
+
+/* What is playing, beside Skip, for a film (the other cutscenes name themselves in the top bar). */
+.cut-name {
+  position: fixed;
+  bottom: calc(env(safe-area-inset-bottom, 0px) + 16px);
+  left: 84px;
+  max-width: calc(100vw - 100px);
+  z-index: 40;
+  overflow: hidden;
+  padding: 9px 0;
+  color: #fbf8f2;
+  font: 600 14px/1 var(--font-sans, "Instrument Sans", system-ui, sans-serif);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  text-shadow: 0 1px 3px rgb(0 0 0 / 0.8);
+  pointer-events: none;
 }
 
 /* The loop's streak above the pup (components/world/LoopCounter.jsx): a big

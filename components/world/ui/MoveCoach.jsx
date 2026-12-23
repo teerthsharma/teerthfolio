@@ -4,13 +4,13 @@
 // be more clear that you need to swipe somewhere to start navigating"). The
 // hint follows the input actually in use: a finger dragging on touch, WASD
 // keys pressing on a keyboard, a click on the snow with a mouse; it switches
-// live (a keyboard plugged into an iPad, a touch laptop). It appears once the
-// first input after Start, leaves once the seal has slid a few metres, and comes back
-// if the visitor stands idle without ever having moved.
+// live (a keyboard plugged into an iPad, a touch laptop). It appears shortly after
+// Start, or at the first input, and leaves once the seal has slid a few metres.
 
 import { useEffect, useState } from "react";
-import { live, useUi } from "../../../lib/world/store";
+import { getUi, live, useUi } from "../../../lib/world/store";
 
+const ARM_MS = 2200; // after Start: the camera has landed (moments.js JUMP_IN)
 const LEARNED_M = 4; // metres the seal must travel before the coach leaves
 
 export default function MoveCoach() {
@@ -37,13 +37,14 @@ export default function MoveCoach() {
     };
   }, []);
 
-  // Wait for the first input after Start (so a ?play still has no card in
-  // it), then watch the seal until it has really moved.
+  // Wait for the landing, or for the first input (an address that opens in the
+  // follow view waits for that, so a ?play still has no card in it), then watch the seal until it has really moved.
   useEffect(() => {
     if (!started || learned) return undefined;
     const arm = () => setReady(true);
     window.addEventListener("keydown", arm, { once: true });
     window.addEventListener("pointerdown", arm, { once: true });
+    const timer = getUi().direct ? 0 : setTimeout(arm, ARM_MS);
     const from = { x: live.seal.x, z: live.seal.z };
     const poll = setInterval(() => {
       if (Math.hypot(live.seal.x - from.x, live.seal.z - from.z) > LEARNED_M) setLearned(true);
@@ -51,6 +52,7 @@ export default function MoveCoach() {
     return () => {
       window.removeEventListener("keydown", arm);
       window.removeEventListener("pointerdown", arm);
+      clearTimeout(timer);
       clearInterval(poll);
     };
   }, [started, learned]);

@@ -23,6 +23,7 @@ import { replayArrival } from "./replay";
 import { cutsceneMode } from "../../lib/world/cutscene/timeline";
 import { cardFor } from "../../lib/world/cutscene/cards";
 import { engineActive } from "../../lib/anime/live.js";
+import Guide, { useTrip } from "./ui/Guide";
 import Minimap from "./ui/Minimap";
 import MoveCoach from "./ui/MoveCoach";
 import AwakeningLayer from "./ui/AwakeningLayer";
@@ -66,7 +67,7 @@ function useDistrictBanner(active) {
   useEffect(() => {
     if (!active) return undefined;
     const id = setInterval(() => {
-      if (getUi().open || getUi().list) return;
+      if (getUi().open || getUi().list || live.travelTo || live.pendingOpen) return; // a trip announces only its own end
       const seal = live.seal;
       const d = districtAt(seal.x, seal.z);
       const nextId = d?.id ?? null;
@@ -97,6 +98,9 @@ function useDistrictBanner(active) {
   return district;
 }
 
+// the card names the place when the district would not (Topograph's throne room stands in the moat's district)
+const titleOf = (place) => cardFor(place.id)?.title ?? (place.section === "upstream" ? place.district?.name ?? place.name : place.name);
+
 // The cutscene's title (lib/world/cutscene/), in the lower cinema bar at
 // every place: the area banner only fires on entering an area and waits 20 s
 // before it repeats, so places sharing an area showed no name.
@@ -110,8 +114,7 @@ function CutsceneTitle({ id }) {
     if (place) setShown(place);
   }, [place]);
   if (!shown) return null;
-  // the card names the place when the district would not (Topograph's throne room stands in the moat's district)
-  const title = cardFor(shown.id)?.title ?? (shown.section === "upstream" ? shown.district?.name ?? shown.name : shown.name);
+  const title = titleOf(shown);
   const sub = shown.section === "upstream" ? `${shown.repo} #${shown.pr}` : shown.section === "lab" ? shown.kind : null;
   return (
     <div className="cut-title" data-on={!!place} data-top={top} aria-live="polite">
@@ -609,6 +612,8 @@ export default function Hud() {
   const sound = useUi((s) => s.sound);
   const failed = useUi((s) => s.failed);
   const cutscene = useUi((s) => s.cutscene);
+  const trip = useTrip();
+  const at = trip && near !== trip ? null : near; // on a trip only the destination prompts
   const engine = useUi((s) => engineActive(s.cutscene, s.engineFail));
   const settings = useUi((s) => s.settings);
 
@@ -650,11 +655,13 @@ export default function Hud() {
           Skip
         </button>
       )}
+      {engine && PLACE_BY_ID[cutscene] && <span className="cut-name">{titleOf(PLACE_BY_ID[cutscene])}</span>}
       <TopBar list={list} sound={sound} failed={failed} settings={settings} />
       <DistrictBanner district={district} open={open} list={list} />
       <Intro started={started} ready={ready} failed={failed} />
       {!failed && <MoveCoach />}
-      <NearPrompt near={near} open={open} list={list} failed={failed} />
+      <NearPrompt near={at} open={open} list={list} failed={failed} />
+      <Guide on={started && ready && !at && !open && !list && !cutscene && !failed} trip={trip} onGo={sendTo} />
       {started && !failed && <Minimap onSelect={sendTo} />}
       <List list={list} failed={failed} titleRef={listTitleRef} />
       <Panel open={open} titleRef={panelTitleRef} />

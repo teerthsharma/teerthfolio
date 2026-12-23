@@ -12,9 +12,19 @@
 import { Html } from "@react-three/drei";
 import { useFrame } from "@react-three/fiber";
 import { useRef } from "react";
+import { Vector3 } from "three";
 import { live, useUi } from "../../lib/world/store";
 
 const CLOSE_RANGE = 24; // m: inside this, a label earns its logo and name
+const TOP = 96; // px: a close building is taller than the view, so its name stays below the top bar instead of leaving the screen
+const at = new Vector3();
+function onScreen(el, camera, size) {
+  at.setFromMatrixPosition(el.matrixWorld).project(camera);
+  const x = (at.x * 0.5 + 0.5) * size.width;
+  const y = (0.5 - at.y * 0.5) * size.height;
+  const close = Math.hypot(el.matrixWorld.elements[12] - live.seal.x, el.matrixWorld.elements[14] - live.seal.z) < CLOSE_RANGE;
+  return [x, close && at.z < 1 ? Math.max(TOP, y) : y];
+}
 
 export default function PlaceLabel({ place, y = 6.5 }) {
   const near = useUi((s) => s.near === place.id);
@@ -33,7 +43,7 @@ export default function PlaceLabel({ place, y = 6.5 }) {
   });
 
   return (
-    <Html position={[0, y, 0]} center zIndexRange={[10, 0]} style={{ pointerEvents: "none" }}>
+    <Html position={[0, y, 0]} center calculatePosition={onScreen} zIndexRange={[10, 0]} style={{ pointerEvents: "none" }}>
       <div
         ref={ref}
         data-close="true"

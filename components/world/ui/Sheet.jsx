@@ -29,9 +29,8 @@ export default function Sheet({ on, side, titleId, titleRef, accent, failed, onC
 
   useFocusOnOpen(on, titleRef);
 
-  useEffect(() => {
-    if (!on) setFull(false);
-  }, [on]);
+  // The list opens at full height on a phone: at peek its heading left no room for a single project.
+  useEffect(() => setFull(on && side === "left"), [on, side]);
 
   function onPointerDown(e) {
     y0.current = e.clientY;
@@ -54,7 +53,7 @@ export default function Sheet({ on, side, titleId, titleRef, accent, failed, onC
       sheetRef.current.style.translate = "";
     }
     if (cancel || !dragged.current) return;
-    if (dy > 96) (full ? setFull(false) : onClose());
+    if (dy > 96) (full && side !== "left" ? setFull(false) : onClose());
     else if (dy < -48) setFull(true);
   }
   function onHandleClick() {

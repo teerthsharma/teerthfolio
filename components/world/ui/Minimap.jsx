@@ -25,10 +25,27 @@ const RIM = 80; // px, the island's rim on the map: a square game map, sea to it
 const SCALE = RIM / ISLAND_RADIUS;
 const MOVE_EPS = 0.05; // m: skip the DOM write below this — the seal is still
 const project = (x, z) => [CENTER + x * SCALE, CENTER + z * SCALE];
+const DOTS = PLACES.map((place) => ({ place, at: project(place.x, place.z) }));
+const REACH = 16; // map px from a dot at which a tap still means it: a finger is wider than the dots
+// The place a pointer means: a dot is a few pixels wide and some overlap, so the nearest one, not the one hit.
+function meant(e) {
+  const box = e.currentTarget.getBoundingClientRect();
+  const x = ((e.clientX - box.left) / box.width) * SIZE;
+  const y = ((e.clientY - box.top) / box.height) * SIZE;
+  let best = null;
+  let d = REACH;
+  for (const dot of DOTS) {
+    const k = Math.hypot(dot.at[0] - x, dot.at[1] - y);
+    if (k < d) { d = k; best = dot.place; }
+  }
+  return best;
+}
+const nameOf = (place) => (place.section === "upstream" ? `${place.repo.split("/").pop()} #${place.pr}` : place.name);
 const waterPoints = (points) => points.map(([x, z]) => project(x, z).join(",")).join(" ");
 
 export default function Minimap({ onSelect }) {
   const [open, setOpen] = useState(true);
+  const [hover, setHover] = useState(null);
   const sealRef = useRef(null);
   const svgRef = useRef(null);
   const marked = useRef(null);
@@ -78,7 +95,17 @@ export default function Minimap({ onSelect }) {
         <IconMap />
       </button>
       <div className="minimap-panel">
-        <svg ref={svgRef} viewBox={`0 0 ${SIZE} ${SIZE}`} width={SIZE} height={SIZE} aria-hidden="true">
+        <svg
+          ref={svgRef}
+          viewBox={`0 0 ${SIZE} ${SIZE}`}
+          width={SIZE}
+          height={SIZE}
+          aria-hidden="true"
+          data-aim={Boolean(hover)}
+          onClick={(e) => { const place = meant(e); if (place) onSelect(place); }}
+          onPointerMove={(e) => e.pointerType === "mouse" && setHover(meant(e))}
+          onPointerLeave={() => setHover(null)}
+        >
           <rect width={SIZE} height={SIZE} className="minimap-sea" />
           <circle cx={CENTER} cy={CENTER} r={RIM} className="minimap-island" />
           {ELLIPSES.map(([id, x, z, a, b, rot], i) => {
@@ -127,21 +154,15 @@ export default function Minimap({ onSelect }) {
                 tabIndex={-1}
                 className="minimap-dot"
                 data-tinted={Boolean(tint)}
+                data-aim={hover === place}
                 style={{ "--accent": place.color, ...(tint ? { "--ring": tint } : null) }}
-                onClick={() => onSelect(place)}
-              >
-                <title>{place.section === "upstream" ? `${place.repo} #${place.pr}` : place.name}</title>
-              </circle>
+              />
             );
           })}
           {(() => {
             const home = PLACE_BY_ID.home;
             const [x, y] = project(home.x, home.z);
-            return (
-              <circle data-id={home.id} cx={x} cy={y} r={6} tabIndex={-1} className="minimap-home" onClick={() => onSelect(home)}>
-                <title>{home.name}</title>
-              </circle>
-            );
+            return <circle data-id={home.id} cx={x} cy={y} r={6} tabIndex={-1} className="minimap-home" />;
           })()}
           <g ref={sealRef} className="minimap-seal">
             <circle r={5} className="minimap-seal-ring" />
@@ -149,6 +170,7 @@ export default function Minimap({ onSelect }) {
             <circle r={3.5} className="minimap-seal-dot" />
           </g>
         </svg>
+        {hover && <span className="minimap-name" aria-hidden="true">{nameOf(hover)}</span>}
       </div>
     </div>
   );
