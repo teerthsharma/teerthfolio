@@ -1,12 +1,12 @@
-// HOARD, the keeper of every key: the pup on its fountain becomes a bored keeper in a desert observatory, snaps once, and the whole
-// sky is a cabinet of golden drawers. Eleven keys find eleven locks, the last key turns, the sky opens onto dawn, and the pup is back.
+// HOARD, the keeper of every key: the pup on its fountain becomes a king in a desert observatory who is not impressed, lifts one finger,
+// and the whole sky is a cabinet of golden drawers. Eleven keys find eleven locks, the last key turns, the sky opens onto dawn, and the pup is back.
+import * as A from "../cast/hoard-aura.js";
 import * as H from "../cast/hoard.js";
 import * as S from "../cast/hoard-stage.js";
 import { at } from "../space.js";
 import { drawer, ell, GEM, glint, GOLD, greatKey, key, limb, lock, sharp } from "../cast/hoard-keys.js";
-import { CONTACT, hand } from "../cast/hoard-hands.js";
 import { burst, hash, inCubic, outBack, outCubic, ramp, shake, smooth, twos } from "../fx.js";
-import { mix, mixc, rgb } from "../painter.js";
+import { mix, mixc } from "../painter.js";
 
 export const dur = 18.5;
 export const fps = 24;
@@ -15,6 +15,24 @@ const SNAP = 5.35, UNLOCK = 14.0;
 const LOCKS_AT = [10.32, 10.5, 10.66, 10.8, 10.92, 11.03, 11.13, 11.22, 11.3, 11.38, 11.66]; // the eleventh waits a beat
 const HITS = [[2.0, 12], [SNAP, 28, 0.2], [8.67, 18, 0.2], [9.08, 10], ...LOCKS_AT.slice(0, 10).map((t) => [t, 5, 0.07]), [LOCKS_AT[10], 24, 0.2], [13.5, 6], [13.75, 9], [UNLOCK, 34, 0.3]];
 const INK = "#04100a";
+
+// ---- how he is held in every hero shot: the world darkens behind him, a black contour and one hard lit edge hold him off it, and the
+// light is gone out of him but for his eyes. The camera's shake stops at him: the world shakes, he does not
+const still = (cam) => ({ ...cam, sx: 0, sy: 0 });
+const dim = (P, a1, col = "#010706") => { if (a1 > 0) P.fill(rect(-600, -600, 2480, 1920), { col, a1, wob: 0 }); };
+function king(F, o, cam, { draw = A.figure, mul = A.NIGHT, pale = A.PALE, light = "#ffd27a", dx = 9, dy = -4, contour = 12, eyes = 0 } = {}) {
+  F.cels((P) => {
+    const n = P.queue.length;
+    draw(H.tinted(P, () => "#010604"), o);
+    for (const q of P.queue.slice(n)) q.inkW = contour;
+    P.with((u, w) => [u + dx, w + dy], () => draw(solid(P, light), o));
+  }, still(cam));
+  F.cels((P) => { draw(mul ? A.lowkey(P, mul, pale) : P, o); if (eyes > 0) A.eyeGlow(P, o, eyes); }, still(cam));
+}
+// the world put out behind him, and the great disc he stands against
+const backlit = (F, cam, x, y, r, a1 = 1, night = 0.45) => F.cels((P) => { dim(P, night * a1); A.moon(P, x, y, r, a1); }, cam);
+// a set piece reduced to a dark shape with its lamps still lit
+const unlit = (P) => A.lowkey(P, [0.34, 0.42, 0.45]);
 
 // ---- the sky: night, the vault of drawers, and the door of dawn. uB: where the snap was, seconds since it (< 0 none), door 0..1
 const SKY_BODY = `
@@ -36,8 +54,8 @@ void main() {
     vec2 g = vec2(atan(q.x, -q.y) * 11., log(R) * 9.);
     g.x += mod(floor(g.y), 2.) * .5;
     vec2 id = floor(g), f = fract(g) - .5;
-    float d = length(p - uB.xy), wave = uB.z - d / 850. - .3 * hash(id);
-    float there = step(.2, hash(id + 11.)), used = step(.68, hash(id + 5.));
+    float d = length(p - uB.xy), wave = uB.z - d / 850. - mix(.3 * hash(id), .07 * mod(id.y, 2.), uA.g);
+    float there = step(.2 - .16 * uA.g, hash(id + 11.)), used = step(.68 - .5 * uA.g, hash(id + 5.));
     float fade = smoothstep(600., 380., p.y) * mix(.55, 1., smoothstep(120., 620., abs(p.x - 640.) + max(0., 200. - p.y)));
     float app = smoothstep(0., .08, wave) * uA.a * fade * there, open = smoothstep(0., .3, wave - .12) * used;
     float aa = 11. / R;
@@ -62,6 +80,7 @@ void main() {
     vec2 v = f - vec2(.08, .02 - .34 * open);
     float tw = max(0., sin(uT * 5. + 40. * hash(id + 2.)));
     c += vec3(2., 1.7, .8) * app * open * tw * tw * tw * (exp(-abs(v.x) * 60. - abs(v.y) * 9.) + exp(-abs(v.y) * 60. - abs(v.x) * 9.));
+    c += vec3(1.6, 1.4, .7) * uA.g * app * used * exp(-pow((wave - .2) * 11., 2.)) * exp(-abs(f.x) * 34.) * smoothstep(.5, .1, abs(f.y + .1)); // the blade as it comes out
   }
   if (uB.w > 0.) {
     float x = abs(p.x - 640.) - 430.;
@@ -105,7 +124,7 @@ export async function load(F) {
   await F.loadPlates("pr-polychrom-79");
 }
 
-const sky = (F, t, o = {}, cam = {}) => F.sky("HSKY", { t, aa: o.cab ?? 1, b: [o.x ?? 640, o.y ?? 250, o.age ?? -1, o.door ?? 0], ...cam });
+const sky = (F, t, o = {}, cam = {}) => F.sky("HSKY", { t, a: o.army ? "#00ff00" : "#000000", aa: o.cab ?? 1, b: [o.x ?? 640, o.y ?? 250, o.age ?? -1, o.door ?? 0], ...cam });
 const rain = (F, t, k = 1, cam = {}) => F.sky("HRAIN", { t, k, blend: "add", ...cam });
 
 // ---- the observatory and the desert, in layers; k 0 night .. 1 dawn
@@ -171,14 +190,6 @@ function armillary(P, { x, y, s = 1, t = 0 }) {
   });
 }
 
-// ---- a flipper's track on 24s: keys [time, x, y, ang] in the head's coordinates
-function track(keys, t) {
-  let i = 0;
-  while (i < keys.length - 1 && keys[i + 1][0] <= t) i++;
-  const a = keys[i], b = keys[Math.min(i + 1, keys.length - 1)], u = a === b ? 0 : smooth(a[0], b[0], t);
-  return [mix(a[1], b[1], u), mix(a[2], b[2], u), mix(a[3], b[3], u), 1];
-}
-const swing = (keys, t) => { const d = twos(t, 24); return { arm: "free", hand: track(keys, d) }; };
 // dust and a ring running out along the sand from where something heavy lands
 function quake(P, age, x, y, r) {
   if (age < 0 || age > 0.6) return;
@@ -365,20 +376,43 @@ function ring(P, t) {
     burst(P, age, x, y, i === 10 ? 40 : 10, i === 10 ? 560 : 220, [2.2, 1.7, 0.6], i * 17);
   }
 }
-// a flipper for each side of the arc, a fling for every lock; then both go up, and come down on the eleventh
-const COCKED = [400, 500, -0.35]; // out and below the cheek: a flipper never crosses the eyes
-const [JABS_L, JABS_R] = [-1, 1].map((side) => [
-  [10.2, 430, 520, -0.6],
-  ...LOCKS_AT.slice(0, 10).filter((_, i) => BED[i][3] === side).flatMap((v) => [[v - 0.1, ...COCKED], [v, 160, 570, -2.1], [v + 0.05, 200, 610, -2.2]]),
-  [11.42, 250, 640, -2.0], [11.47, 200, 440, -1.0], [11.55, 230, 150, -0.3], [11.6, 210, 110, -0.45], [11.67, 420, 660, -2.6], [11.78, 400, 690, -2.7], [12.15, 280, 600, -2.0], [12.5, 270, 590, -1.9],
-]);
-const LOCK_ACT = { snap: 5, keys: [[10.2, 0, 0, 0], ...LOCKS_AT.slice(0, 10).map((v, i) => [v - 0.05, 0.085 * BED[i][3], 0.03, 0.025 * BED[i][3]]), [11.4, 0, 0.1, 0], [11.52, 0, -0.07, 0], [11.64, 0, 0.13, 0], [11.95, -0.05, 0.02, -0.02]] };
-// the one smear drawing of a throw: just before its lock turns
-const throwing = (side, keys, t) => {
-  const d = twos(t, 24), hit = LOCKS_AT.slice(0, 10).some((v, i) => BED[i][3] === side && d <= v - 0.05 && d > v - 0.05 - 1 / 24);
-  return hit ? { from: COCKED, hand: COCKED.map((v, i) => mix(v, [160, 570, -2.1][i], 0.6)) } : { hand: swing(keys, t).hand };
-};
-const conduct = (t) => { const r = throwing(1, JABS_R, t); return { arm: "free", ...throwing(-1, JABS_L, t), hand2: r.hand, from2: r.from, act: LOCK_ACT }; };
+const LAP = [420, 640, 2.3, 1];
+// the raised finger, turned by w (radians) at the wrist, and how far up it has come (r)
+const raised = (w = 0, r = 1) => { const h = A.lerpHand(LAP, A.HAND, r); return [h[0], h[1], h[2] + w, h[3]]; };
+// where its tip is on the sheet, for a figure drawn with o
+const tipAt = (o) => A.place(o)(...A.tip(o.hand));
+// the finger working: a thin bright turn of the air round its tip
+function whorl(P, x, y, r, a, a1) {
+  if (a1 <= 0) return;
+  for (const k of [0, Math.PI]) P.line(Array.from({ length: 9 }, (_, i) => { const b = a + k + i * 0.26; return [x + r * Math.cos(b), y + r * 0.5 * Math.sin(b)]; }), [0, 3.4, 4.6, 0], [2.4, 1.9, 0.7], { add: 0.8, soft: 1.5, a1, wob: 0 });
+}
+// every key he keeps, drawn like swords and held in ranks in the air on both sides of him. g: seconds since they were called
+function army(Q, g, cx, cy, t, flip = -1) {
+  if (g <= 0) return;
+  const ranks = [A.lowkey(Q, [0.8, 0.52, 0.34]), A.lowkey(Q, [0.6, 0.3, 0.24]), A.lowkey(Q, [0.52, 0.2, 0.2])];
+  for (let r = 2; r >= 0; r--) for (let i = 0; i < 9; i++) for (const m of [-1, 1]) {
+    const up = outBack(ramp(0.05 * r + 0.018 * i, 0.05 * r + 0.018 * i + 0.16, g));
+    if (up <= 0) continue;
+    const len = 150 - 38 * r, x = cx + m * (250 - 44 * r + i * (104 - 24 * r)), y = cy - 40 - 112 * r + i * (7 - 2 * r) + 46 * (1 - up) + 3 * Math.sin(t * 1.3 + i + r);
+    if (x < -80 || x > 1360) continue;
+    const v = smooth(0, 0.2, flip - 0.00045 * Math.abs(x - cx)), ang = Math.PI * v * m, l = len * Math.min(1, up);
+    key(ranks[r], { x: x + Math.sin(ang) * l * 0.5, y: y + (1 - Math.cos(ang)) * l * 0.5, len: l, ang, flat: 1 - 0.5 * Math.sin(Math.PI * v), kind: [3, 1, 0][r], ink: 1.8 - 0.4 * r });
+  }
+}
+
+// the same keys seen with him from the front: three arcs of them behind him, every one drawn out from him like a blade
+function crown(Q, g, cx, cy, t) {
+  if (g <= 0) return;
+  for (const [r, R, len, step, mul] of [[1, 372, 112, 0.17, [0.24, 0.09, 0.1]], [2, 520, 160, 0.155, [0.36, 0.16, 0.12]]]) {
+    const P = A.lowkey(Q, mul), n = Math.floor(3.5 / step);
+    for (let i = 0; i <= n; i++) {
+      const th = -Math.PI / 2 + (i - n / 2) * step, t0 = 0.04 * r + 0.011 * Math.abs(i - n / 2), up = outBack(ramp(t0, t0 + 0.14, g));
+      if (up <= 0) continue;
+      const d = R * (0.72 + 0.28 * up) + 4 * Math.sin(t * 1.3 + i + r);
+      key(P, { x: cx + d * Math.cos(th), y: cy + d * Math.sin(th), len: len * Math.min(1, up), ang: th - Math.PI / 2, kind: r === 2 ? 3 : 1, ink: 1.4 + 0.3 * r });
+    }
+  }
+}
 
 // the impact frame: everything a solid black shape of its own on gold
 function bare(F, t, at, cam) {
@@ -392,10 +426,16 @@ function bare(F, t, at, cam) {
     }
   }, cam);
   F.cels((P) => {
-    H.figure(H.tinted(P, () => "#ffe6a0"), { t: twos(t), ...at, seat: true, expression: "power", ...conduct(t), dy: -34, roll: 0.1, wind: 1.6 });
-    const f = H.place({ ...at, y: at.y + Math.sin(twos(t) * 1.3) * 16 * (at.h / H.FIGURE.h) }), k = at.h / H.FIGURE.h;
-    for (const [u, v] of [[580, 201], [727, 216]]) P.fill(ell(...f(u, v).slice(0, 2), 40 * k, 15 * k, 0.1), { col: INK, wob: 0 });
-  }, cam);
+    const o = { t: twos(t), ...at, arm: "finger", hand: raised(0.5), pitch: 1, roll: -0.06, wind: 2 };
+    P.with((u, v) => [u, v - 9], () => A.figure(solid(P, "#ffe6a0", 8), o));
+    A.figure(solid(P, INK), o);
+    const k = o.h / A.FIGURE.h;
+    for (const m of [-1, 1]) {
+      const q = (x, y) => [...A.onHead(o, 640 + m * x, y).slice(0, 2), 1];
+      P.fill([q(150, 196), q(84, 224), q(24, 248), q(72, 252), q(118, 232)], { col: "#fff4d0", wob: 0 });
+      P.fill(ell(...q(72, 238).slice(0, 2), 5 * k, 13 * k, 0, 12), { col: INK, wob: 0 });
+    }
+  }, still(cam));
   F.cels((P) => {
     const gold = "#ffe6a0", solid = { col: gold, wob: 0 };
     for (let i = 0; i < 11; i++) {
@@ -410,39 +450,16 @@ function bare(F, t, at, cam) {
   }, cam);
 }
 
-// ---- the snapping flipper, very close: sleeve, cuff, hand. 5.2..5.32 the digits squeeze, then one smear, then it has gone off
-function closeHand(P, t, neg) {
-  const x = 596, y = 446, snapped = t >= SNAP, smearing = t >= 5.29 - 1e-6 && !snapped, press = smooth(4.9, 5.26, t);
-  // the sleeve runs from the wrist, under at the elbow and up to her shoulder; the negative card keeps only its stub
-  const slv = limb(neg ? [[x + 4, y + 40, 176], [x + 90, y + 190, 190], [x + 200, y + 340, 200]] : [[x + 4, y + 40, 176], [x + 130, y + 104, 146], [x + 270, y + 88, 126], [x + 374, y + 24, 108]]);
-  P.fill(slv, { col: "#12704a", col2: "#052e1d", grad: [x - 40, y, x + 240, y + 250], hard: 0.6, jag: 20, ink: INK, inkW: 5, tex: 0.3, shade: "#021a10", shadeW: 40, rim: "#ffcf66", rimW: 11, rimDir: [0.85, -0.52] });
-  if (!neg) P.line([[x + 60, y + 96], [x + 170, y + 130], [x + 270, y + 80]], [0, 12, 0], "#021a10", { clip: slv });
-  for (let i = 0; i < 3; i++) key(P, { x: x + 84 + 52 * i, y: y + 166 + 6 * i - 8 * i * i, len: 46, ang: 0.3 - 0.3 * i, kind: i, ink: 1.6 });
-  hand(P, { pose: snapped ? "snap" : "ready", press, smear: smearing ? 1 : 0, spark: snapped && !neg, x, y, s: 1.22, ang: -0.04 + (snapped ? 0.07 : 0.02 * press * Math.sin(t * 75) - 0.07 * press), glow: neg ? 0 : snapped ? 1.5 : 0.8 });
-  const band = [[x - 94, y + 56], [x, y + 44], [x + 108, y + 24]];
-  P.line(band, [52, 56, 52], INK); P.line(band, [42, 46, 42], GOLD.base);
-  P.line(band.map(([u, v]) => [u - 3, v - 12]), [2, 7, 2], GOLD.hi); P.line(band.map(([u, v]) => [u + 2, v + 13]), [2, 9, 2], GOLD.deep);
-  for (const [u, v] of [[-52, 51], [4, 44], [62, 33]]) P.fill(ell(x + u, y + v, 11, 12), { col: GEM.base, col2: GEM.dark, grad: [x + u, y + v - 8, x + u, y + v + 10], ink: INK, inkW: 2.6 });
-}
-
-const DRAWERS = [[1170, 96, 132], [1010, 250, 74], [1196, 388, 92], [740, 66, 82], [520, 150, 118], [270, 74, 150], [84, 236, 104], [170, 380, 66], [580, 330, 46], [700, 236, 40], [390, 270, 54], [906, 110, 62]];
-// the drawers answer the flipper: the low ones first, then on up the sky as it rises
-const drawers = (P, t) => DRAWERS.forEach(([x, y, w], i) => { const t0 = 6.2 + 0.75 * (1 - (y - 40) / 350) + 0.12 * Math.abs(x - 900) / 900; drawer(P, { x, y: y + 3 * Math.sin(t * 2 + i), w, open: outBack(ramp(t0, t0 + 0.28, t)) * (0.6 + 0.4 * hash(i + 2)), kind: i }); });
-// wrist poses [time, x, y, ang]. SWEEP: out of the snap, across the belly, round and up. FLING: cocked over the shoulder, thrown
-const SWEEP = [[6.0, 372, 420, -0.1], [6.14, 610, 600, 1.2], [6.24, 600, 640, 1.1], [6.36, 360, 680, -2.0], [6.46, 170, 520, -1.4], [6.58, 160, 300, -0.8], [6.74, 270, 170, -0.15], [6.95, 330, 180, 0.15], [7.2, 290, 200, -0.1]];
-const FLING = [[7.2, 290, 200, -0.1], [7.36, 580, 590, 1.3], [7.5, 650, 600, 1.55], [7.58, 330, 360, -0.3], [7.65, 190, 430, -1.4], [7.74, 180, 600, -2.3], [7.95, 250, 570, -1.8], [8.2, 240, 550, -1.6]];
-const THROW = [[8.65, 520, 560, 1.0], [8.76, 650, 590, 1.55], [8.82, 360, 350, -0.3], [8.88, 190, 420, -1.45], [8.96, 180, 500, -1.75], [9.3, 230, 480, -1.4]];
-
-// ---- the sky unlocks (12.5 .. 15.2): her two flippers in the head's coordinates, [time, x, y, ang] -------------------------------
-// drawn back, thrown up after the key, then a wrist turned on the dial for each click
-const TURN = [[12.5, 520, 600, -0.2], [12.63, 220, 330, -0.9], [12.78, 540, 560, 0.2], [12.9, 240, 210, -1.1], [13.06, 280, 250, -0.7], [13.23, 430, 500, 0.3], [13.31, 240, 260, -1.3], [13.44, 340, 340, -0.2], [13.53, 270, 270, -1.6], [13.68, 350, 340, -0.2], [13.78, 270, 250, -1.8], [13.9, 360, 340, 0], [13.97, 250, 230, -2.0], [14.0, 250, 230, -2.0]];
-// flung up as the wave goes over, gathered at the seam, and torn apart with the sky
-const RAISE = [[14.08, 420, 380, -0.4], [14.16, 190, 160, -0.7], [14.27, 120, 340, -1.4], [14.4, 250, 120, -0.2], [14.52, 480, 650, 1.5], [14.58, 540, 660, 1.7], [14.66, 130, 330, -1.4], [14.82, 170, 370, -1.2]];
-const RAISE2 = [[14.08, 420, 400, -0.4], [14.18, 130, 380, -1.45], [14.3, 240, 130, -0.3], [14.4, 130, 300, -1.2], [14.52, 480, 650, 1.5], [14.58, 540, 660, 1.7], [14.68, 130, 350, -1.45], [14.82, 180, 390, -1.2]];
-// [time, x, y, height] on the sheet: the whole of her in frame until the last push
-const STAND = [[12.5, 345, 385, 590], [12.86, 310, 382, 560], [13.33, 310, 382, 560], [14.0, 335, 380, 570]];
-const AWE = [[14.083, 355, 488, 400], [14.22, 345, 428, 455], [14.45, 355, 466, 440], [14.62, 640, 452, 480], [14.76, 645, 442, 500], [14.92, 560, 410, 560], [15.2, 525, 398, 610]];
-const TURNED = 14.875; // she turns to the dawn: three quarters, the drawing the next shot holds
+// the drawers stand in ranks behind him and come out a whole rank at a time, low to high, each with its blade of light
+const DRAWERS = [0, 1, 2, 3].flatMap((r) => Array.from({ length: 6 + r }, (_, i) => { const sp = 196 + 6 * r, x = 860 + (i - (5 + r) / 2) * sp; return [x, 372 - 96 * r + Math.abs(x - 860) * 0.07, 44 + 16 * r, r]; }));
+const drawers = (P, t) => DRAWERS.forEach(([x, y, w, r]) => {
+  const t0 = 6.22 + 0.17 * r, age = t - t0;
+  drawer(P, { x, y, w, open: outBack(ramp(t0, t0 + 0.14, t)), kind: r });
+  if (age > 0 && age < 0.3) P.line([[x, y + w * 0.3], [x, y - w * 0.8 - w * 2.2 * outCubic(age / 0.12)]], [w * 0.14, 0], [2.6, 2.2, 1.1], { add: 0.8, soft: 2, a1: 1 - age / 0.3, wob: 0 });
+});
+// ---- the sky unlocks (12.5 .. 15.2). [time, x, y, height] on the sheet: he does not move his feet; only the world swings
+const STAND = [[12.5, 332, 384, 576], [14.0, 336, 382, 576]];
+const AWE = [[14.083, 355, 462, 500], [14.22, 362, 452, 515], [14.45, 425, 446, 532], [14.62, 628, 442, 560], [14.76, 632, 434, 594], [14.92, 632, 436, 660], [15.2, 628, 446, 712]];
 
 // the keys the wave shakes loose: from the drawer it has just reached to a place round the lens, all gone before the sky parts
 function flight(t, v) {
@@ -470,8 +487,8 @@ const solid = (P, col, edge = 0) => {
   };
 };
 
-// the impact card: two inks and nothing else. Rays out of the lock, the key, her outline and her eyes
-function sigil(F, t, card, her) {
+// the impact card: two inks and nothing else. Rays out of the lock, the key, and his eyes
+function sigil(F, t, card) {
   const gold = "#ffd96a", dark = "#04100a", bg = card === 1 ? gold : dark, fg = card === 1 ? dark : gold;
   const v = S.view(14.0), hole = at(v, S.HOLE), bow = at(v, S.BOW), r = hole.k * 5.1, hx = hole.x, hy = hole.y;
   F.cels((P) => {
@@ -488,21 +505,10 @@ function sigil(F, t, card, her) {
     greatKey(solid(P, bg, 16), key_);
     greatKey(solid(P, fg), key_);
   });
-  F.cels((P) => H.figure(solid(P, bg, 30), her));
   F.cels((P) => {
-    H.figure(solid(P, fg), her);
-    const k = her.h / H.FIGURE.h, f = H.place({ ...her, y: her.y + Math.sin(her.t * 1.3) * 16 * k }), c = Math.cos(her.roll), s = Math.sin(her.roll);
-    const on = (x, y) => f(640 + (x - 640) * c - (y - 380) * s, 380 + (x - 640) * s + (y - 380) * c + her.dy);
-    // what names her in silhouette: the brooch on the turban and the two hoops
-    const gem = on(652, 84);
-    P.fill([[gem[0], gem[1] - 34 * k, 1], [gem[0] + 22 * k, gem[1], 1], [gem[0], gem[1] + 34 * k, 1], [gem[0] - 22 * k, gem[1], 1]], { col: bg, wob: 0 });
-    for (const x of [462, 818]) { const p = on(x, 300), r = ell(p[0], p[1], 22 * k, 26 * k, 0, 18); P.line([...r, r[0], r[1]], [8 * k, 8 * k], bg, { wob: 0 }); }
-    for (const m of [-1, 1]) {
-      const p = on(640 + m * 78, 244);
-      P.fill(ell(p[0], p[1], 44 * k, 21 * k, m * 0.22 - her.roll, 20), { col: bg, wob: 0 });
-      P.fill(ell(p[0], p[1], 7 * k, 19 * k, 0, 12), { col: fg, wob: 0 });
-    }
-  });
+    P.fill(ell(350, 330, 370, 190, 0, 40), { col: bg, wob: 0 });
+    A.gaze(P, 350, 320, 1.15, fg, bg);
+  }, still());
 }
 
 // the dial she sits over: it turns with every click of the key. near says which half to draw
@@ -515,11 +521,11 @@ function dial(P, x, y, r, turn, near, col, a1) {
 }
 
 // a key that comes past the lens, g seconds after the flick
-function lensKey(P, g, i) {
+function lensKey(P, g, i, sx = 560, sy = 440) {
   const v = inCubic(ramp(0.02 + 0.07 * i, 0.46 + 0.07 * i, g));
   if (v <= 0 || v >= 1) return;
-  const x = mix(560, [-200, 260, 1500][i], v), y = mix(440, [560, 860, 640][i], v), len = 70 + 460 * v;
-  P.line([[mix(560, x, 0.45), mix(440, y, 0.45)], [x, y]], [0, len * 0.11], [1.3, 0.95, 0.3], { add: 0.7, soft: 14, a1: 0.35, wob: 0 });
+  const x = mix(sx, [-200, 260, 1500][i], v), y = mix(sy, [560, 860, 640][i], v), len = 70 + 460 * v;
+  P.line([[mix(sx, x, 0.45), mix(sy, y, 0.45)], [x, y]], [0, len * 0.11], [1.3, 0.95, 0.3], { add: 0.7, soft: 14, a1: 0.35, wob: 0 });
   key(P, { x, y, len, ang: [1.9, 0.5, -1.7][i] + v, kind: i + 1, glow: 0.35 });
 }
 
@@ -548,7 +554,7 @@ const SHOTS = [
       }, cam);
       F.cels((P) => {
         if (t < 1.38) pupGold(P, 1 + 0.9 * ramp(1.2, 1.38, t), smooth(1.2, 1.3, t), ramp(1.23, 1.36, t));
-        else H.figure(H.tinted(P, H.gilded()), { t: twos(t), ...at, expression: "calm", arm: "ready", open: 0, wind: 1.5 });
+        else A.figure(H.tinted(P, H.gilded()), { t: twos(t), ...at, arm: "lap", pitch: k, lid: 1, smirk: 0.2, wind: 1.5 });
       }, cam);
       F.cels((P) => {
         wheel(P, t, PUP[0], PUP[1] - 40 * e, mix(130, 270, e), mix(46, 90, e), 11, 60, false);
@@ -556,91 +562,113 @@ const SHOTS = [
       }, cam);
       return { bloom: 0.55 };
     }
-    const a = t - 2.0, cam = { x: 640, y: mix(300, 360, outCubic(a / 0.9)), zoom: mix(1.3, 1.02, outCubic(a / 0.9)) }, at = { x: 640, y: 352, h: 650 };
+    // he is there, and does nothing: the keys fly, the ground splits, the stones leave it. Then the eyes open
+    const a = t - 2.0, cam = { x: 640, y: mix(300, 360, outCubic(a / 0.9)), zoom: mix(1.3, 1.02, outCubic(a / 0.9)) }, at = { x: 640, y: 356, h: 640 };
+    const d = twos(t), m = 1 - smooth(0.04, 0.3, twos(a, 24)), wake = outCubic(ramp(2.4, 2.56, twos(t, 24)));
     sky(F, t, {}, { ...cam, zoom: 1 + (cam.zoom - 1) * 0.4 });
     F.cels((P) => {
-      observatory(P, { x: 1050, y: 570, s: 0.8, t }); dunes(P, 0);
+      const night = smooth(0, 0.35, a);
+      dim(P, 0.45 * night); A.moon(P, 640, 310 - 30 * night, 318, night);
+      observatory(night > 0.5 ? unlit(P) : P, { x: 1050, y: 570, s: 0.8, t }); dunes(P, 0);
       for (let i = 0; i < 11; i++) { const g = outCubic(a / 0.8), an = (i / 11) * 6.283 + 0.3; key(P, { x: 640 + Math.cos(an) * (330 + 620 * g), y: 340 + Math.sin(an) * (260 + 330 * g), len: 90, ang: an - 1.57 + a * 3, kind: i, glow: 1 }); }
     }, cam);
+    F.cels((P) => { A.cracks(P, 640, 612, 520, outCubic(a / 0.3)); A.stones(P, t, 640, 660, 440, 600, { k: 1.2 }); A.tongues(P, t, 640, 640, 270, 600, { a1: 0.55 * smooth(2.4, 2.7, t) }); motes(P, t * 0.4, 26); }, cam);
+    const o = { t: d, ...at, arm: "lap", pitch: 1, lid: mix(1, 0.52, wake), smirk: 0.3 + 0.55 * smooth(2.62, 2.76, d), knit: 0.4, roll: -0.08 * smooth(2.5, 2.85, d), wind: 1.2 + 1.6 * Math.exp(-a * 3) };
+    king(F, o, cam, { draw: (P, q) => A.figure(m > 0 ? H.tinted(P, H.gilded(m)) : P, q), mul: A.NIGHT.map((v) => mix(1, v, smooth(0.04, 0.45, a))), eyes: smooth(2.4, 2.5, t) * (1 - 0.65 * smooth(2.6, 2.9, t)) });
     F.cels((P) => {
-      const d = twos(t), m = 1 - smooth(0.04, 0.3, twos(a, 24)), blink = smooth(2.36, 2.44, d) - smooth(2.56, 2.66, d), breath = Math.sin((d - 2.0) * 7);
-      motes(P, t, 30);
-      H.figure(m > 0 ? H.tinted(P, H.gilded(m)) : P, { t: d, ...at, y: at.y - 7 * breath, expression: "calm", arm: "ready", twist: 1.1 * Math.sin(Math.PI * ramp(2.3, 2.86, d)), open: a < 0.2 ? 0 : 1 - blink, roll: 0.08 * smooth(2.55, 2.8, d), dy: 7 * breath, wind: 1 + 2 * Math.exp(-a * 3), act: { snap: 4, keys: [[2.0, 0, 0.09, 0], [2.14, 0, -0.06, 0], [2.42, -0.08, 0.01, -0.02], [2.66, 0.05, 0.04, 0.02]] } });
-    }, cam);
-    F.cels((P) => {
+      A.stones(P, t, 640, 660, 440, 600, { k: 1.2, front: true });
       burst(P, a, 640, 340, 60, 760, [2.4, 1.9, 0.7], 5);
     }, cam);
-    return { bloom: a < 0.1 ? 0.45 : 0.8, flash: a < 0.03 ? 0.25 : 0, flashC: [1, 0.93, 0.7] };
+    return { bloom: a < 0.1 ? 0.45 : 0.85, flash: a < 0.03 ? 0.25 : 0, flashC: [1, 0.93, 0.7], vig: 0.55 };
   }],
-  // bored. cheek on flipper: one slow blink, one long sigh
+  // on his throne of air, chin on the back of a flipper, looking down at us. Only his eyes come to us, and late
   [2.9, (F, t) => {
-    const u = ramp(2.9, 4.5, t), d = twos(t), cam = { x: 540 + 16 * u, y: 330 - 8 * u, zoom: 0.83 + 0.07 * outCubic(u), roll: 0.03 }, bg = { x: 640, y: 340, zoom: 1.12 + 0.04 * u };
-    const blink = smooth(3.35, 3.55, d) - smooth(3.7, 3.9, d), sigh = Math.sin(Math.PI * ramp(3.75, 4.45, d));
+    const u = smooth(2.9, 4.6, t), d = twos(t), cam = { x: mix(548, 618, u), y: mix(346, 284, u), zoom: mix(0.84, 1.18, u), roll: mix(0.055, 0.01, u) }, bg = { x: 640, y: mix(355, 320, u), zoom: mix(1.04, 1.26, u), roll: cam.roll };
+    const come = smooth(3.7, 4.0, d), grin = smooth(4.1, 4.3, d);
     sky(F, t, {}, bg);
-    F.cels((P) => { observatory(P, { x: 250, y: 590, s: 1.05, t }); dunes(P, 0); }, bg);
-    F.cels((P) => { armillary(P, { x: 1130, y: 420, s: 1.05, t }); motes(P, t, 30); }, bg);
-    F.cels((P) => H.bust(P, { t: d, expression: "calm", arm: "prop", open: 1 - blink, roll: -0.25 - 0.05 * sigh + 0.09 * smooth(4.15, 4.4, d), dy: 8 + 14 * sigh, look: [-9 * smooth(4.15, 4.3, d), 6 * smooth(4.15, 4.3, d)], wind: 0.8, act: { snap: 3, keys: [[2.9, 0, 0, 0], [3.25, -0.045, 0.03, 0], [3.8, 0.06, -0.045, 0], [4.15, 0.02, 0.055, 0]] } }), cam);
-    F.cels((P) => {
-      for (let i = 0; i < 3; i++) { const g = ramp(3.85 + i * 0.09, 4.45 + i * 0.05, t); if (g > 0 && g < 1) { const x = 700 + 120 * g + i * 14, y = 350 + 22 * i - 16 * g, r = 10 + 20 * g; P.line([[x - r, y], [x - r * 0.2, y - r * 0.55], [x + r * 0.5, y - r * 0.2], [x + r * 0.3, y + r * 0.2]], [0, 6 * (1 - g), 4 * (1 - g), 0], "#eafff2", { a1: 0.9, wob: 0 }); } }
-    }, cam);
-    return { bars: 0.05, bloom: 0.85 };
+    backlit(F, bg, 700, 290, 305);
+    F.cels((P) => { const q = unlit(P); observatory(q, { x: 250, y: 590, s: 1.05, t }); armillary(q, { x: 1150, y: 430, s: 1.05, t: t * 1.6 }); dunes(P, 0); }, bg);
+    F.cels((P) => { A.stones(P, t, 640, 800, 520, 760, { k: 1.1 }); A.tongues(P, t, 640, 760, 340, 720, { a1: 0.3 }); }, cam);
+    king(F, { t: d, arm: "throne", pitch: 1, lid: mix(0.72, 0.56, come), look: [-11 * (1 - come), 3 * (1 - come)], smirk: 0.35 + 0.55 * grin, knit: 0.3, roll: -0.19 + 0.04 * smooth(3.7, 4.2, d), dy: 6, wind: 1.6 }, cam, { draw: A.bust, contour: 14, dx: 12 });
+    F.cels((P) => { A.stones(P, t, 640, 800, 520, 760, { k: 1.1, front: true }); motes(P, t * 0.4, 30); }, cam);
+    return { bars: 0.05 + 0.05 * u, bloom: 0.55, vig: 0.6 };
   }],
-  // the digits, held. Then the snap
+  // a held breath: nothing of him moves but one finger, that comes up slowly beside his face. It tips over: that is the blow
   [4.5, (F, t) => {
-    const a = t - SNAP, snapped = a >= 0, neg = a >= 0.04 && a < 0.12, push = smooth(4.5, SNAP - 0.15, t), P0 = [596 + 1.22 * CONTACT[0] - 8, 446 + 1.22 * CONTACT[1] - 4];
-    const cam = { x: 668 + 4 * push, y: 340 - 26 * push, zoom: snapped ? mix(0.98, 1.04, outCubic(a * 2)) : 1.06 + 0.14 * push, roll: snapped ? 0.03 : -0.05 };
-    sky(F, t, snapped ? { x: 790, y: 220, age: a * 1.6 } : {}, { x: 640, y: 300, zoom: 1.6 });
-    // the negative card keeps to the hand alone
-    if (!neg) F.cels((P) => { observatory(P, { x: 70, y: 760, s: 1.3, t }); P.fill(rect(-200, -200, 1680, 1120), { col: "#021009", a1: 0.55, wob: 0 }); }, { x: 640, y: 360, zoom: 1.02 + 0.05 * push });
-    // it watches its own fingers, leans in with the squeeze, and the eyes open on the snap
-    if (!neg) F.cels((P) => P.with((u, v) => [1040 + (u - 640) * 0.66, 300 + (v - 250) * 0.66, 0.66], () => H.bust(P, { t: twos(t), expression: snapped ? "power" : "calm", arm: "none", roll: snapped ? 0.07 : -0.12, look: snapped ? [0, 0] : [-15, 6], open: 1, wind: snapped ? 2.6 : 0.8, act: { snap: 5, keys: [[4.5, 0, 0, 0], [4.85, -0.07, 0.05, 0], [SNAP - 0.02, 0.09, -0.04, 0.02], [5.65, 0.05, 0, 0]] } })), cam);
-    F.cels((P) => {
-      if (!neg) motes(P, snapped ? t : SNAP - 0.5 + (t - SNAP) * 0.15, 26, 1.6);
-      if (snapped && !neg) for (let i = 0; i < 3; i++) shock(P, a - i * 0.04, ...P0, 300 + 260 * i, { w: 24 - 6 * i, seed: i * 3 });
-      closeHand(P, twos(t, 24), neg);
-      if (t < 5.29 - 1e-6) { const g = smooth(SNAP - 0.5, SNAP - 0.04, t); glint(P, P0[0], P0[1] + 14 * smooth(4.9, 5.24, t), 10 + 30 * g * g, g); }
-      if (neg) {
-        // light here prints black: rays that stop well short of the hand, and a core left white
-        for (let i = 0; i < 40; i++) { const b = (i / 40) * 6.283 + hash(i) * 0.1, r0 = 420 + 160 * hash(i + 9), w = 0.006 + 0.02 * hash(i + 4), at = (r, c) => [P0[0] + r * Math.cos(c), P0[1] + 100 + r * Math.sin(c)]; P.fill(sharp([at(r0, b), at(1500, b - w), at(1500, b + w)]), { col: "#ffffff", wob: 0 }); }
-      } else burst(P, a, ...P0, 50, 800, [2.4, 1.9, 0.7], 9);
+    const a = t - SNAP, snapped = a >= 0, neg = a >= 0.04 && a < 0.12, push = smooth(4.5, SNAP - 0.1, t);
+    const cam = { x: 668 - 20 * push, y: 344 - 24 * push, zoom: snapped ? mix(1.12, 1.18, outCubic(a * 2)) : 1.26 + 0.14 * push, roll: snapped ? 0.035 : -0.06 };
+    const d = twos(t, 24), up = smooth(4.62, 5.14, d), woke = smooth(SNAP, SNAP + 0.06, t);
+    const o = { t: twos(t), arm: "finger", hand: raised(0.45 * woke - 0.1, up), pitch: 1, lid: mix(mix(0.9, 0.62, smooth(4.95, 5.25, d)), 0.4, woke), smirk: 0.35 + 0.6 * woke, knit: 0.3 + 0.6 * woke, roll: -0.08, wind: snapped ? 2.4 : 0.6, glow: 1 + 0.4 * woke };
+    const AT = [790, 340], near = (P, q) => P.with((u, v) => [AT[0] + u - 640, AT[1] + v - 250, 1], () => A.bust(P, q));
+    const [tx, ty] = A.tip(o.hand).map((v, i) => AT[i] + v - [640, 250][i]);
+    sky(F, t, snapped ? { x: tx, y: ty, age: a * 1.6 } : {}, { x: 640, y: 300, zoom: 1.6 });
+    if (!neg) {
+      backlit(F, cam, 800, 292, 318, 1, 0.55);
+      F.cels((P) => { A.stones(P, t, 790, 760, 470, 700, { k: 1.1 }); A.tongues(P, t, 790, 700, 300, 660, { a1: 0.3 + 0.3 * woke }); }, cam);
+      king(F, o, cam, { draw: near, contour: 11 });
+    } else {
+      // the blow, in two drawings: him and the finger as one black shape, the eyes left open in it, the rays
+      F.cels((P) => {
+        near(solid(P, "#ffffff", 6), o);
+        for (const m of [-1, 1]) {
+          const q = (x, y) => [AT[0] + m * x, AT[1] + y - 250, 1];
+          P.fill([q(146, 204), q(84, 224), q(26, 250), q(74, 254), q(116, 236)], { col: "#000000", wob: 0 });
+        }
+        for (let i = 0; i < 44; i++) { const b = (i / 44) * 6.283 + hash(i) * 0.1, r0 = 460 + 180 * hash(i + 9), w = 0.006 + 0.022 * hash(i + 4), at = (r, c) => [tx + r * Math.cos(c), ty + r * Math.sin(c)]; P.fill(sharp([at(r0, b), at(1700, b - w), at(1700, b + w)]), { col: "#ffffff", wob: 0 }); }
+      }, cam);
+    }
+    if (!neg) F.cels((P) => {
+      motes(P, snapped ? t : SNAP - 0.5 + (t - SNAP) * 0.15, 26, 1.6);
+      const g = smooth(4.95, SNAP - 0.04, t);
+      if (!snapped) { if (g > 0) glint(P, tx, ty - 4, 8 + 34 * g * g, g); return; }
+      for (let i = 0; i < 3; i++) shock(P, a - i * 0.04, tx, ty, 260 + 270 * i, { w: 24 - 6 * i, seed: i * 3 });
+      burst(P, a, tx, ty, 50, 800, [2.4, 1.9, 0.7], 9);
+      whorl(P, tx, ty, 46, t * 9, 1 - ramp(0.15, 0.55, a));
+      glint(P, tx, ty, 14 + 50 * Math.exp(-a * 9), 1);
     }, cam);
-    if (snapped && !neg) F.sky("SPEED", { t, a: "#ffe9a8", aa: 0.9 * (1 - ramp(0.2, 0.6, a)), b: [...P0, 0.3, 0], blend: "over" });
-    return { flash: snapped && a < 0.04 ? 1 : 0, flashC: [1, 0.95, 0.75], neg: neg ? 1 : 0, bars: snapped ? 0.04 : 0.12, bloom: neg ? 0.2 : 1, zoomBlur: snapped && !neg ? 0.08 * Math.exp(-a * 8) : 0, zoomAt: [0.62, 0.7] };
+    if (snapped && !neg) F.sky("SPEED", { t, a: "#ffe9a8", aa: 0.9 * (1 - ramp(0.2, 0.6, a)), b: [tx, ty, 0.35, 0], blend: "over" });
+    return { flash: snapped && a < 0.04 ? 0.07 : 0, flashC: [1, 0.95, 0.75], neg: neg ? 1 : 0, bars: snapped ? 0.04 : 0.12, bloom: neg ? 0.2 : 0.6, zoomBlur: snapped && !neg ? 0.012 * Math.exp(-a * 9) : 0, zoomAt: [0.33, 0.62], vig: 0.6 };
   }],
-  // the wide: the whole sky is a cabinet. The flipper comes up out of the snap, dips across the body and sweeps the sky open
+  // the wide: the whole sky is a cabinet, drawn open rank on rank behind him. He does not move; one finger comes up, and turns
   [6.0, (F, t) => {
     const a = t - SNAP, u = ramp(6, 7.2, t), cam = { x: 640, y: mix(420, 340, smooth(6, 7.2, t)), zoom: mix(1.3, 1.02, outCubic(u)), roll: mix(-0.02, 0.01, u) };
-    const d24 = twos(t, 24), chin = smooth(6.5, 6.75, d24);
-    sky(F, t, { x: 900, y: 360, age: a * 0.95 - 0.25 }, cam);
+    const d = twos(t, 24), turn = smooth(6.8, 7.15, d);
+    const o = { t: twos(t), x: 836, y: 400, h: 668, arm: "finger", hand: raised(mix(0.35, 0, smooth(6.0, 6.4, d)) + 0.3 * turn), pitch: 1, lid: 0.54, smirk: 0.5 + 0.4 * smooth(6.8, 7.0, d), knit: 0.4, roll: -0.08, wind: 2.2 };
+    const [tx, ty] = tipAt(o);
+    sky(F, t, { x: 900, y: 360, age: a * 0.95 - 0.25, army: true }, cam);
     F.cels((P) => drawers(P, t), cam);
-    F.cels((P) => { observatory(P, { x: 290, y: 590, s: 0.78, t }); dunes(P, 0); }, cam);
-    F.cels((P) => {
-      motes(P, t, 40);
-      shadow(P, 885, 622, 130);
-      H.figure(P, { t: twos(t), x: 865, y: 330, h: 450, seat: true, expression: "calm", ...swing(SWEEP, t), dy: -22 * chin, roll: 0.14 * smooth(6.05, 6.2, d24) - 0.26 * smooth(6.4, 6.7, d24), look: [-10 * chin, -10 * chin], kick: 0.8 * smooth(6.35, 6.6, d24) - 0.5 * smooth(6.8, 7.1, d24), wind: 2.4, act: { snap: 4, keys: [[6.0, 0, 0, 0], [6.1, 0.1, 0.09, 0.04], [6.45, -0.15, -0.05, -0.04], [6.85, -0.08, 0.01, -0.01]] } });
-    }, cam);
-    return { bloom: 1.05 };
+    backlit(F, cam, 812, 316, 238, 1, 0.24);
+    F.cels((P) => { observatory(unlit(P), { x: 250, y: 600, s: 0.72, t }); dunes(P, 0); }, cam);
+    F.cels((P) => { shadow(P, 870, 660, 180); A.cracks(P, 870, 662, 360, 0.8); A.stones(P, t, 850, 660, 320, 540); A.tongues(P, t, 842, 650, 230, 610, { a1: 0.5 }); motes(P, t * 0.4, 30); }, cam);
+    king(F, o, cam, { contour: 13 });
+    F.cels((P) => { A.stones(P, t, 850, 660, 320, 540, { front: true }); whorl(P, tx, ty, 38, t * 9, turn); glint(P, tx, ty, 16, 0.9); }, cam);
+    return { bloom: 0.7, vig: 0.6 };
   }],
-  // low and close: wound back over the shoulder, and flung. The first keys go past the lens
+  // low and close: the finger turns over, once, and the first keys leave past the lens. Nothing else of him moves
   [7.2, (F, t) => {
     const a = t - SNAP, u = ramp(7.2, 8.2, t), d = twos(t, 24), cam = { x: 640 - 20 * u, y: 360 - 16 * u, zoom: 1.02 + 0.07 * u, roll: -0.07 };
-    const g = t - 7.6, loose = smooth(7.55, 7.66, d);
-    sky(F, t, { x: 900, y: 360, age: a * 0.95 - 0.25 }, { x: 640, y: 290, zoom: 1.35 + 0.1 * u, roll: -0.07 });
+    const g = t - 7.6, go = smooth(7.56, 7.66, d);
+    const o = { t: twos(t), x: 962, y: 446, h: 900, arm: "finger", hand: raised(0.3 - 0.7 * go), pitch: 1, lid: mix(0.62, 0.44, go), smirk: 0.5 + 0.45 * go, knit: 0.4 + 0.4 * go, roll: -0.06, wind: 2 + go, glow: 1 + 0.3 * go };
+    const [tx, ty] = tipAt(o);
+    sky(F, t, { x: 900, y: 360, age: a * 0.95 - 0.25, army: true }, { x: 640, y: 290, zoom: 1.35 + 0.1 * u, roll: -0.07 });
     F.cels((P) => drawers(P, t), cam);
-    F.cels((P) => { observatory(P, { x: 180, y: 720, s: 0.95, t }); dunes(P, 0, false); }, cam);
-    if (g > 0) F.cels((P) => lensKey(P, g, 2), cam);
+    backlit(F, cam, 918, 372, 372, 1, 0.34);
+    F.cels((P) => { observatory(unlit(P), { x: 180, y: 720, s: 0.95, t }); dunes(P, 0, false); }, cam);
+    if (g > 0) F.cels((P) => lensKey(P, g, 2, tx, ty), cam);
+    F.cels((P) => { motes(P, t * 0.4, 30, 1.4); A.stones(P, t, 884, 720, 330, 640, { k: 1.4 }); A.tongues(P, t, 884, 690, 250, 660, { a1: 0.45 + 0.25 * go }); }, cam);
+    king(F, o, cam, { contour: 14, dx: 11 });
+    // the turn of one finger sends a ring and a first line of keys out to the drawers, three of them over the lens
     F.cels((P) => {
-      motes(P, t, 30, 1.4);
-      H.figure(P, { t: twos(t), x: 880, y: 395, h: 640, seat: true, expression: loose > 0.5 ? "power" : "calm", mood: d > 7.86 ? "cat" : loose > 0.5 ? "power" : "cat", ...swing(FLING, t), roll: 0.13 * smooth(7.22, 7.4, d) - 0.25 * loose + 0.06 * smooth(7.85, 8.1, d), dy: 14 * smooth(7.25, 7.45, d) - 22 * loose, look: [mix(10, -14, loose), 0], kick: -0.6 * smooth(7.25, 7.45, d) + 1.5 * loose - 0.6 * smooth(7.8, 8.1, d), wind: 2 + 2 * loose, act: { snap: 5, keys: [[7.2, -0.03, 0, 0], [7.3, 0.14, 0.08, 0.04], [7.55, -0.17, -0.03, -0.05], [7.9, -0.08, 0.02, -0.01]] } });
+      glint(P, tx, ty, 18 + 28 * Math.max(0, 1 - Math.abs(g) / 0.2), 1);
+      whorl(P, tx, ty, 40, t * 9, 1 - smooth(7.9, 8.1, t));
+      A.stones(P, t, 884, 720, 330, 640, { k: 1.4, front: true });
+      if (g <= 0) return;
+      shock(P, g, tx, ty, 210, { w: 14 });
+      burst(P, g, tx, ty, 26, 520, [2.4, 1.9, 0.7], 21);
+      for (let i = 0; i < 14; i++) { const v = outCubic((g - i * 0.016) * 2.4); if (v > 0) key(P, { x: mix(tx, 40 + 62 * i, v), y: mix(ty, 60 + 80 * hash(i), v) - 90 * Math.sin(v * 3.14), len: 46, ang: 1.6 + 2 * v + i, kind: i, glow: 0.8 }); }
+      for (let i = 0; i < 2; i++) lensKey(P, g, i, tx, ty);
     }, cam);
-    // the lazy flick sends a shock and a first line of keys out to the drawers, three of them over the lens
-    if (g > 0) F.cels((P) => {
-      shock(P, g, 600, 450, 250, { w: 15 });
-      burst(P, g, 590, 450, 26, 520, [2.4, 1.9, 0.7], 21);
-      for (let i = 0; i < 14; i++) { const v = outCubic((g - i * 0.016) * 2.4); if (v > 0) key(P, { x: mix(560, 40 + 66 * i, v), y: mix(440, 60 + 80 * hash(i), v) - 90 * Math.sin(v * 3.14), len: 46, ang: 1.6 + 2 * v + i, kind: i, glow: 0.8 }); }
-      for (let i = 0; i < 2; i++) lensKey(P, g, i);
-    }, cam);
-    return { bloom: 1.05, bars: 0.05 };
+    return { bloom: 0.75, bars: 0.05, vig: 0.6 };
   }],
   // under three of them: they slide out over the lens and tip their keys
   [8.2, (F, t) => {
@@ -664,83 +692,103 @@ const SHOTS = [
     const a = t - 8.65, cam = { x: 640 + 20 * a, y: 360 + 14 * a, zoom: 1.1 - 0.08 * outCubic(a / 0.6), roll: -0.07 };
     sky(F, t, { x: 452, y: 312, age: 5 + a, cab: 0.3 }, { x: 640, y: 300, zoom: 1.05 });
     F.cels((P) => { [[60, 70, 130], [300, 30, 90], [500, 20, 62]].forEach(([x, y, w], i) => drawer(P, { x, y, w, open: 1, kind: i })); }, cam);
+    backlit(F, cam, 212, 300, 196, 1, 0.1);
     F.cels((P) => { observatory(P, { x: 1110, y: 590, s: 0.5, t }); dunes(P, 0); shadow(P, 245, 618, 110); }, cam);
     F.cels((P) => volley(P, a + 0.35), cam);
-    // the flick that loosed them: drawn back, then thrown
-    const d = twos(t, 24);
-    F.cels((P) => H.figure(P, { t: twos(t), x: 205, y: 325, h: 470, mirror: true, seat: true, expression: d < 8.84 ? "calm" : "power", ...swing(THROW, t), roll: mix(0.12, -0.14, smooth(8.76, 8.9, d)), kick: 1.2 * smooth(8.78, 8.9, d) - 0.5 * smooth(9.0, 9.25, d), wind: 3.4, act: { snap: 5, keys: [[8.6, 0, 0, 0], [8.66, 0.14, 0.08, 0.04], [8.82, -0.17, -0.02, -0.05], [9.08, -0.09, 0.02, -0.02]] } }), cam);
-    return { bloom: 1.05, bars: 0.07, flash: a < 0.03 ? 0.5 : 0, flashC: [1, 0.9, 0.6], zoomBlur: 0.03 * Math.exp(-a * 12), zoomAt: [0.35, 0.45] };
+    // one finger dropped a little, and they are all loosed. He does not watch them go
+    const d = twos(t, 24), go = smooth(8.72, 8.84, d);
+    const o = { t: twos(t), x: 215, y: 385, h: 470, mirror: true, arm: "finger", hand: raised(0.45 * (1 - go)), pitch: 1, lid: 0.52, smirk: 0.8, knit: 0.5, roll: 0.07, wind: 3 };
+    F.cels((P) => { A.stones(P, t, 215, 640, 210, 420); A.tongues(P, t, 215, 610, 160, 440, { a1: 0.45 }); }, cam);
+    king(F, o, cam, { dx: 10 });
+    F.cels((P) => { const [tx, ty] = tipAt(o); glint(P, tx, ty, 16 + 30 * Math.exp(-Math.max(0, t - 8.8) * 9), 1); A.stones(P, t, 215, 640, 210, 420, { front: true }); }, cam);
+    return { bloom: 1.0, bars: 0.07, flash: a < 0.03 ? 0.5 : 0, flashC: [1, 0.9, 0.6], zoomBlur: 0.03 * Math.exp(-a * 12), zoomAt: [0.35, 0.45], vig: 0.55 };
   }],
-  // the eyes. The keys go past them
+  // the eyes, lit in the shade of the turban, never all the way open. The keys go past them
   [9.3, (F, t) => {
-    const a = t - 9.3, cam = { x: 640, y: 230 - 4 * a, zoom: mix(2.48, 2.82, outCubic(a / 0.9)), roll: 0.07 };
+    const a = t - 9.3, cam = { x: 640, y: 266 - 4 * a, zoom: mix(2.12, 2.4, outCubic(a / 0.9)), roll: 0.07 };
+    const wake = outCubic(ramp(9.42, 9.62, twos(t, 24)));
     sky(F, t, { age: 6 }, { x: 640, y: 250, zoom: 1.5 });
     F.cels((P) => {
-      for (let i = 0; i < 12; i++) { const x0 = i % 2 ? 390 + 110 * hash(i) : 790 + 110 * hash(i), y = ((a * (1400 + 700 * hash(i)) + 900 * hash(i + 3)) % 1000) - 200, x = x0 - y * 0.05; P.line([[x + 12, y - 220], [x, y]], [0, 16], [1.5, 1.1, 0.35], { add: 0.7, soft: 16, a1: 0.6, wob: 0 }); key(P, { x, y, len: 110 + 70 * hash(i + 6), ang: 0.1, kind: i, glow: 0.7 }); }
+      for (let i = 0; i < 12; i++) { const x0 = i % 2 ? 330 + 110 * hash(i) : 850 + 110 * hash(i), y = ((a * (1400 + 700 * hash(i)) + 900 * hash(i + 3)) % 1000) - 200, x = x0 - y * 0.05; P.line([[x + 12, y - 220], [x, y]], [0, 16], [1.5, 1.1, 0.35], { add: 0.7, soft: 16, a1: 0.6, wob: 0 }); key(P, { x, y, len: 110 + 70 * hash(i + 6), ang: 0.1, kind: i, glow: 0.7 }); }
+      dim(P, 0.5); A.halo(P, 640, 250, 260, [0.12, 0.62, 0.32], 0.7);
     }, cam);
-    F.cels((P) => H.head(P, { t: twos(t), expression: "power", hoops: false, glow: 1.3 + 1.2 * smooth(9.5, 9.75, t), open: 0.25 + 0.75 * outBack(ramp(9.42, 9.56, twos(t, 24))), wind: 2.6 }), cam);
-    rain(F, t, 0.12);
-    return { bars: 0.14, bloom: 1.15 };
+    F.cels((P) => { const o = { t: twos(t), pitch: 0.8, lid: mix(0.9, 0.47, wake), smirk: 0.8, knit: 0.5 + 0.5 * wake, glow: 1.15 + 0.5 * smooth(9.55, 9.8, t), wind: 2.6 }; A.head(A.lowkey(P, A.NIGHT), o); }, still(cam));
+    F.cels((P) => {
+      const k = smooth(9.5, 9.64, t) * (1 - 0.5 * smooth(9.8, 10.2, t));
+      for (const m of [-1, 1]) { const x = 640 + m * 72; P.line([[x - 68, 229], [x, 232], [x + 68, 229]], [0, 2, 0], [0.8, 2.3, 1.2], { add: 1, soft: 2, a1: 0.7 * k, wob: 0 }); }
+    }, still(cam));
+    rain(F, t, 0.1);
+    return { bars: 0.14, bloom: 1.15, vig: 0.65 };
   }],
   // eleven locks in the dark, eleven keys
   [10.2, (F, t) => {
-    const last = LOCKS_AT[10], a = t - last, cam = { x: 640, y: mix(330, 350, smooth(10.2, 11.5, t)) + 16 * outCubic(ramp(last, 12.5, t)), zoom: mix(0.97, 1.01, ramp(10.2, last, t)) + 0.05 * outCubic(ramp(last, 12.5, t)), roll: -0.035 };
-    const lift = outBack(ramp(last - 0.04, last + 0.14, twos(t, 24))), at = { x: 660, y: 215, h: 400 };
-    // a fling of a flipper for every lock, left and right in turn
-    const d = twos(t, 24), n = LOCKS_AT.filter((v) => v - 0.04 <= d).length - 1, jab = n < 0 || n === 10 ? 0 : Math.exp(-Math.max(0, d - LOCKS_AT[n] + 0.04) / 0.09), blink = smooth(12.0, 12.08, d) - smooth(12.17, 12.27, d);
-    if (a >= 0.035 && a < 0.075) {
+    const last = LOCKS_AT[10], a = t - last, after = a >= 0.075;
+    const cam = { x: 640, y: mix(318, 350, smooth(10.2, 11.4, t)), zoom: mix(0.96, 1.1, smooth(10.2, 11.45, t)), roll: -0.035 };
+    const shut = LOCKS_AT.filter((v) => v <= t).length / 11;
+    const at = { x: 660, y: 262, h: 628 }, d = twos(t, 24);
+    if (a >= 0.035 && !after) {
       bare(F, t, at, cam);
       return { bloom: 0.15, grain: 0.05 };
     }
-    // the eleventh waits a beat: close under the keeper as both flippers gather it
+    // the eleventh waits a beat: a held breath close under him, the last key standing on one finger
     if (t >= 11.4 && t < 11.56) {
       const g = ramp(11.4, 11.56, t), close = { x: 640, y: mix(325, 305, g), zoom: 1.0 + 0.1 * g, roll: 0.05 };
+      const o = { t: twos(t), x: 700, y: 448, h: 570, arm: "finger", hand: raised(0), pitch: 1, lid: mix(0.8, 0.42, smooth(11.46, 11.54, d)), smirk: 0.45, knit: 0.9, roll: -0.05, wind: 1 };
+      const [tx, ty] = tipAt(o);
       sky(F, t, { age: 7, cab: 0.5 }, { x: 640, y: 260, zoom: 1.6, roll: 0.05 });
+      backlit(F, close, 690, 340, 300, 1, 0.45);
       F.cels((P) => { for (let i = 0; i < 16; i++) { const an = (i / 16) * 6.283 + 0.2, r = mix(760, 420, outCubic(g)); P.line([[640 + 1.5 * r * Math.cos(an), 300 + r * Math.sin(an)], [640 + 0.9 * r * Math.cos(an), 300 + 0.6 * r * Math.sin(an)]], [0, 9], [1.6, 1.25, 0.45], { wob: 0 }); } }, close);
-      F.cels((P) => {
-        H.figure(P, { t: twos(t), x: 650, y: 445, h: 560, seat: true, expression: "power", mood: "cat", open: smooth(11.47, 11.54, d), ...conduct(t), dy: mix(16, -20, smooth(11.45, 11.53, d)), wind: 3.6 });
-        const gy = 128 - 20 * g + 4 * Math.sin(t * 60);
-        glint(P, 640, gy, 30 + 45 * g, 1);
-        key(P, { x: 640, y: gy - 34, len: 122, kind: 1, glow: 1.2 });
-      }, close);
-      return { bloom: 1.05, bars: 0.12 };
+      F.cels((P) => A.stones(P, t, 700, 700, 340, 620, { k: 1.3 }), close);
+      king(F, o, close, { eyes: smooth(11.48, 11.55, t), contour: 14, dx: 11 });
+      F.cels((P) => { glint(P, tx, ty - 6, 18 + 34 * g, 1); key(P, { x: tx + 1.5 * Math.sin(t * 60) * g, y: ty - 128, len: 112, kind: 1, glow: 1.2, flat: 0.8 + 0.2 * Math.cos(g * 5) }); whorl(P, tx, ty - 8, 46, t * 16, 0.9); }, close);
+      return { bloom: 0.8, bars: 0.12, vig: 0.65 };
     }
-    sky(F, t, { age: 7, cab: 0.3 }, { x: 640, y: 300, zoom: 1.1 });
+    // when the last has shut he has already looked away: closer, lower, his head turned, while the chain is still ringing
+    const w = smooth(last + 0.075, 12.5, t), face = after ? { x: 660, y: mix(320, 296, w), zoom: mix(1.1, 1.24, w), roll: 0.045 } : cam;
+    const gone = d >= 11.98, n = LOCKS_AT.filter((v) => v - 0.04 <= d).length - 1, seen = n < 0 ? 0 : BED[n][3];
+    const o = !after && t < 11.4
+      // chin on his flipper: only his eyes go to each lock as it shuts
+      ? { t: twos(t), ...at, arm: "throne", pitch: 1, lid: n === 9 ? 0.5 : 0.62, look: [12 * seen, 6], smirk: 0.4 + 0.02 * n, knit: 0.35, roll: -0.17, wind: 1.6 }
+      : { t: twos(t), ...at, arm: after ? "lap" : "finger", hand: raised(0.6), pitch: 1, lid: gone ? 0.66 : 0.44, smirk: 0.95, knit: after ? 0.45 : 0.7, roll: gone ? 0.06 : -0.07, turned: gone ? 1 : 0, wind: gone ? 2.6 : 1.6, glow: 1.3 };
+    sky(F, t, { age: 7, cab: 0.3 }, { x: 640, y: 300, zoom: after ? 1.25 + 0.1 * w : 1.1 });
+    backlit(F, face, 652, 228, 196 + 108 * shut, 0.3 + 0.7 * shut, 0.3);
     F.cels((P) => {
       const sand = (pts, col, col2, y0, rim) => P.fill(pts, { col, col2, grad: [640, y0, 640, y0 + 260], ink: INK, inkW: 2.4, rim, rimW: 5, rimDir: [0, -1], tex: 0.4 });
       sand([[-200, 486], [130, 462], [420, 500, 1], [690, 516], [960, 470, 1], [1180, 456], [1500, 490], [1500, 900, 1], [-200, 900, 1]], "#10523a", "#041b12", 456, "#e8c468");
       sand([[-200, 640], [250, 668], [520, 690, 1], [860, 660], [1140, 636, 1], [1500, 668], [1500, 900, 1], [-200, 900, 1]], "#052216", "#010705", 640, "#8a6a24");
-    });
-    F.cels((P) => { shadow(P, 668, 470, 120); H.figure(P, { t: twos(t), ...at, seat: true, expression: a > 0 ? "power" : "calm", mood: a > 0.25 ? "cat" : undefined, ...conduct(t), open: 1 - blink, dy: -26 * lift, roll: 0.08 * lift + (n < 0 || n === 10 ? 0 : 0.12 * BED[n][3] * jab), kick: n === 10 ? 1.2 * Math.exp(-Math.max(0, a) * 4) : 0.5 * jab, wind: 1.6 + 2 * jab }); }, cam);
+    }, cam);
+    F.cels((P) => { shadow(P, 668, 570, 170); A.stones(P, t, 662, 580, 310, 520, { k: 0.9 }); A.tongues(P, t, 662, 560, 220, 560, { a1: 0.45 }); }, face);
+    king(F, o, face, { dy: -5 });
+    F.cels((P) => {
+      if (t >= 11.56 && !after) { const [tx, ty] = tipAt(o); glint(P, tx, ty, 30, 1); }
+      A.stones(P, t, 662, 580, 310, 520, { k: 0.9, front: true });
+    }, face);
     F.cels((P) => { ring(P, t); quake(P, a, 640, 640, 760); }, cam);
-    return { bloom: 1.0, flash: a >= 0 && a < 0.035 ? 0.75 : 0, flashC: [1, 0.94, 0.72] };
+    return { bloom: 0.75, flash: a >= 0 && a < 0.035 ? 0.35 : 0, flashC: [1, 0.94, 0.72], vig: 0.6 };
   }],
   // the sky unlocks, in one move through real space: the tower key is shot up into the sky's keyhole, a ring of drawers for each
-  // click, then it goes home and the wave takes the whole vault overhead; the sky parts along its seam in her hands, the dawn comes
-  // in, and she turns to it
+  // click, then it goes home and the wave takes the whole vault overhead; the sky parts along its seam and the dawn comes in.
+  // His feet never move. One finger turns, without his looking, and the great key turns
   [12.5, (F, t) => {
     const card = t >= UNLOCK - 1e-6 && t < UNLOCK + 2 / 24 - 1e-4 ? (t < UNLOCK + 1 / 24 - 1e-4 ? 1 : 2) : 0;
-    const d = twos(t, 24), after = t >= UNLOCK + 2 / 24 - 1e-4, side = t >= TURNED - 1e-4;
+    const d = twos(t, 24), after = t >= UNLOCK + 2 / 24 - 1e-4;
     const [x, y, h] = [1, 2, 3].map((j) => S.spline(after ? AWE : STAND, t, j));
     F.jolt = shake(t, [...HITS, [S.SEAT, 16, 0.12], [14.625, 16, 0.14]]);
+    const [c1, c2, c3] = S.turns(t), [k1, k2, k3] = S.turns(d), seated = smooth(S.SEAT - 0.04, S.SEAT + 0.08, d);
     if (card) {
-      sigil(F, t, card, { t: twos(t), x, y, h, mirror: true, seat: true, expression: "power", ...swing(TURN, 14.0), roll: -0.1, dy: -20, wind: 3 });
+      sigil(F, t, card);
       return { bloom: 0.15, grain: 0.06, vig: 0, fringe: 0, bars: 0.05 };
     }
-    const v = S.view(t), day = S.dawn(t), hole = at(v, S.HOLE), [c1, c2, c3] = S.turns(t);
+    const v = S.view(t), day = S.dawn(t), hole = at(v, S.HOLE);
     S.paint(F, t, v);
-    const act = side
-      ? { side: true, mirror: false, expression: "calm", arm: t < 15.0 ? "free" : "twirl", hand: [250, 400, -0.9, 1], hand2: t < 15.04 ? swing([[14.875, 180, 380, -1.2], [14.99, 250, 190, -0.6], [15.1, 270, 180, -0.5]], t).hand : undefined, open: 1, look: [0, 0], roll: 0.09 * smooth(14.95, 15.17, d) - 0.06, dy: -8, wind: 2, act: { snap: 4, keys: [[14.875, 0.1, 0.06, 0], [14.96, -0.05, -0.02, 0], [15.1, 0.02, 0.01, 0]] } }
-      : after
-        ? { mirror: true, ...swing(RAISE, t), hand2: swing(RAISE2, t).hand, expression: "power", open: 1, look: [0, -9 * (1 - smooth(14.45, 14.6, d))], roll: -0.22 * smooth(14.08, 14.15, d) + 0.42 * smooth(14.19, 14.33, d) - 0.3 * smooth(14.36, 14.46, d) + 0.1 * smooth(14.5, 14.58, d), kick: 1.3 * smooth(14.08, 14.2, d) - smooth(14.5, 14.75, d), wind: 3.8, dy: -32 * smooth(14.08, 14.2, d) + 46 * smooth(14.48, 14.56, d) - 40 * smooth(14.6, 14.68, d), act: { snap: 5, keys: [[14.08, 0, 0.1, 0], [14.13, -0.13, -0.07, -0.03], [14.25, 0.14, 0.01, 0.04], [14.37, -0.08, -0.06, -0.02], [14.5, 0, 0.1, 0], [14.6, 0, -0.1, 0], [14.8, 0, 0.01, 0]] } }
-        : { mirror: true, ...swing(TURN, t), expression: d < 13.5 ? "calm" : "power", roll: -0.12 * smooth(12.74, 12.9, d) + 0.1 * smooth(13.1, 13.3, d) + 0.1 * (c1 - c2) - 0.14 * c3, kick: 0.9 * smooth(12.76, 12.95, d) - 0.9 * smooth(13.1, 13.3, d) + 0.7 * (c1 + c2), wind: 2.2 + 1.4 * smooth(13.3, 13.4, d), look: [-10 * smooth(12.8, 13.0, d) * (1 - c1), -8 * smooth(12.8, 13.0, d) * (1 - c1)], act: { snap: 5, keys: [[12.5, 0, 0, 0], [12.72, 0.1, 0.09, 0.03], [12.86, -0.17, -0.05, -0.04], [13.12, -0.08, 0, 0], [13.33, 0.08, 0.07, 0], [13.45, -0.02, 0, 0], [13.52, -0.11, 0.08, 0], [13.68, 0.07, -0.02, 0], [13.76, -0.13, 0.1, 0], [13.88, 0.14, 0.07, 0.03], [13.96, -0.17, -0.02, -0.04]] } };
-    // two drawings of the turn itself, drawn narrow
-    const her = { t: twos(t), x, y, h, seat: false, rim: day > 0.5 ? "#ff9a4a" : "#ffe08a", ...act };
-    const narrow = side ? mix(0.84, 1, smooth(TURNED - 0.01, TURNED + 0.09, d)) : 1 - 0.16 * smooth(TURNED - 0.09, TURNED - 0.01, t);
-    const turned = (P, draw) => P.with((u, w) => [x + (u - x) * narrow, w], draw);
+    const her = { t: twos(t), x, y, h, mirror: true, arm: "finger", pitch: 1, rim: day > 0.5 ? "#ff9a4a" : "#ffe08a", ...(after
+      // the blow is a flick of two drawings; then nothing of him moves while the sky comes apart behind him
+      ? { hand: raised(0.75 - 1.05 * smooth(14.55, 14.62, d)), lid: mix(0.46, 0.4, smooth(14.6, 14.75, d)), smirk: 0.95, knit: 0.8, roll: -0.08, wind: 3.4, glow: 1.2 + 0.4 * day }
+      : { hand: raised(-0.3 + 0.35 * (k1 + k2 + k3), smooth(12.56, 12.88, d)), lid: mix(0.68, 0.48, seated), smirk: 0.45 + 0.4 * k3, knit: 0.35 + 0.4 * k3, roll: -0.09, wind: 1.6 + 1.6 * seated, glow: 1 + 0.3 * seated }) };
+    const [tx, ty] = tipAt(her), feet = y + h * 0.44;
     const roll = { x: 640, y: 360, roll: v.roll * 0.35 };
     const flock = after ? flight(t, v) : [];
-    // behind her: the key's trail, the blade of light on the seam, the far keys
+    // behind him: the key's trail, the blade of light on the seam, the far keys
     F.cels((P) => {
       if (t > 12.8 && t < S.SEAT + 0.05) {
         const q = [0, 0.04, 0.08, 0.13].map((back) => at(v, S.keyPose(t - back).bow)), w = Math.min(120, q[0].k * 1.6);
@@ -757,22 +805,34 @@ const SHOTS = [
         }
       }
       flock.filter((q) => q.i % 3).forEach((q) => key(P, { x: q.x, y: q.y, len: q.len * 0.8, ang: q.ang, kind: q.i, glow: 0.4 }));
+      // the dawn stands behind him as his disc, and every key is a dark blade against it
+      if (t >= 14.64) A.moon(P, x + 6, y - h * 0.17, h * 0.4 * outBack(ramp(14.64, 14.86, t)), 1, ["#ffd58a", "#f08a34"]);
+      crown(P, t - 14.64, x, y - h * 0.08, t);
     });
-    // held out of the gold behind: a heavy dark contour, then a lit edge on the side the light is on
-    const sun = day > 0.5, light = sun ? "#ffb04a" : "#ffe08a", to = sun ? at(v, [0, 4.9, -35]) : hole;
-    const lx = to.x - x, ly = to.y - y, ll = Math.hypot(lx, ly) || 1, lit = t > S.SEAT - 0.02 ? 1 : 0.4;
-    const metal = sun ? "#ffd070" : "#d29c2e", sit = y + h * 0.43;
+    // the world goes dim round him, and the ground lets its stones go
+    const sun = day > 0.5, light = sun ? "#ffe6b0" : "#ffe08a", metal = sun ? "#ffd070" : "#d29c2e";
     F.cels((P) => {
-      dial(P, x, sit, h * 0.4, S.turns(t)[0] + S.turns(t)[1] + S.turns(t)[2] + t * 0.5, false, metal, 0.9);
-      turned(P, () => {
-        const n = P.queue.length;
-        H.figure(H.tinted(P, () => "#020a07"), her);
-        for (const q of P.queue.slice(n)) q.inkW = 12;
-        P.with((u, w) => [u + (9 * lit * lx) / ll, w + (9 * lit * ly) / ll], () => H.figure(solid(P, light), her));
-      });
+      if (day < 1) P.fill(ell(x, y - h * 0.1, h * 0.52, h * 0.62), { col: "#050302", a1: 0.62 * (1 - day), soft: h * 0.26, wob: 0 });
+      if (!sun) A.halo(P, x + 8, y - h * 0.16, h * 0.34, [0.6, 0.42, 0.12], 0.5 * seated);
+      A.stones(P, t, x, feet, h * 0.52, h * 0.8, { rim: light });
+      A.tongues(P, t, x, feet, h * 0.36, h * 0.92, { a1: 0.3 + 0.3 * seated, col: sun ? [1.5, 0.55, 0.16] : [1.0, 0.72, 0.22] });
     }, roll);
-    const warm = (c) => rgb(c).map((k, i) => k * mix(1, [1.08, 0.9, 0.76][i], day));
-    F.cels((P) => { turned(P, () => H.figure(day > 0 ? H.tinted(P, warm) : P, her)); dial(P, x, sit, h * 0.4, S.turns(t)[0] + S.turns(t)[1] + S.turns(t)[2] + t * 0.5, true, metal, 0.9); }, roll);
+    // held out of the gold behind: a heavy dark contour, then one lit edge on the side the light is on
+    const to = sun ? at(v, [0, 4.9, -35]) : hole, lx = sun ? 1 : to.x - x, ly = sun ? -0.5 : to.y - y, ll = Math.hypot(lx, ly) || 1, lit = t > S.SEAT - 0.02 ? 1 : 0.6;
+    const turn = c1 + c2 + c3 + t * 0.5;
+    F.cels((P) => {
+      dial(P, x, y + h * 0.43, h * 0.4, turn, false, metal, 0.9);
+      const n = P.queue.length;
+      A.figure(H.tinted(P, () => "#010604"), her);
+      for (const q of P.queue.slice(n)) q.inkW = 12;
+      P.with((u, w) => [u + (11 * lit * lx) / ll, w + (11 * lit * ly) / ll], () => A.figure(solid(P, light), her));
+    }, still(roll));
+    F.cels((P) => {
+      const tone = (from, to) => from.map((v, i) => mix(v, to[i], day));
+      A.figure(A.lowkey(P, tone(A.NIGHT, A.DUSK), tone(A.PALE, A.DUSK_PALE)), her);
+      A.eyeGlow(P, her, smooth(S.SEAT, S.SEAT + 0.1, t) * (1 - 0.3 * smooth(14.9, 15.1, t)) * (after ? 1 : 0.7));
+      dial(P, x, y + h * 0.43, h * 0.4, turn, true, metal, 0.9);
+    }, still(roll));
     F.cels((P) => {
       const root = at(v, [10.6, 0, -8.6]);
       quake(P, t - 12.46, root.x, root.y, 330);
@@ -786,24 +846,43 @@ const SHOTS = [
       for (const [t0, r] of [[13.5, 190], [13.75, 250]]) { shock(P, t - t0, hole.x, hole.y, r, { w: 18, seed: t0 * 7 }); burst(P, t - t0, hole.x, hole.y, 24, r * 2.2, [2.4, 1.9, 0.7], t0 * 7); }
       if (t >= S.SEAT) glint(P, hole.x, hole.y, 90 * Math.max(0, 1 - (t - S.SEAT) / 0.2) + 1, 1);
       burst(P, t - UNLOCK - 2 / 24, hole.x, hole.y, 46, 900, [2.4, 1.9, 0.7], 3);
-      flock.filter((q) => !(q.i % 3) && Math.hypot(q.x - x, q.y - (y - h * 0.12)) > h * 0.45).forEach((q) => { // none across her face
+      // the finger and the key turn together
+      const clicks = [13.5, 13.75, 13.92].reduce((k, c) => Math.max(k, t >= c ? 1 - (t - c) / 0.2 : 0), 0);
+      whorl(P, tx, ty, h * 0.075, t * 9, after ? 1 - smooth(14.62, 14.8, t) : Math.max(clicks, 0.6 * smooth(12.86, 13.0, t)));
+      glint(P, tx, ty, 12 + 30 * clicks + 40 * Math.max(0, 1 - Math.abs(t - 14.6) / 0.12), smooth(12.8, 12.9, t));
+      flock.filter((q) => !(q.i % 3) && Math.hypot(q.x - x, q.y - (y - h * 0.12)) > h * 0.45).forEach((q) => { // none across his face
         P.line([[q.x0, q.y0], [q.x, q.y]], [0, q.len * 0.13], [1.5, 1.05, 0.3], { add: 0.7, soft: 12, a1: 0.45, wob: 0 });
         key(P, { x: q.x, y: q.y, len: q.len, ang: q.ang, kind: q.i, glow: 0.5 });
       });
-      motes(P, t, after ? 40 : 24, after ? 1.3 : 1);
+      A.stones(P, t, x, feet, h * 0.52, h * 0.8, { rim: light, front: true });
+      motes(P, t * 0.5, after ? 40 : 24, after ? 1.3 : 1);
     });
     const a = t - UNLOCK - 2 / 24, s = t - S.SEAT, torn = t - 14.625;
-    return { bloom: 0.8, knee: 0.8, bars: 0.05, flash: s >= 0 && s < 1 / 24 ? 0.14 : torn >= 0 && torn < 0.08 ? 0.16 * (1 - torn / 0.08) : 0, flashC: [1, 0.9, 0.62], zoomBlur: torn >= 0 ? 0.022 * Math.exp(-torn * 14) : a >= 0 ? 0.045 * Math.exp(-a * 11) : s >= 0 ? 0.035 * Math.exp(-s * 14) : 0, zoomAt: [hole.x / 1280, 1 - hole.y / 720], tint: [1 + 0.05 * day, 1, 1 - 0.05 * day] };
+    return { bloom: mix(0.8, 0.55, day), knee: 0.8, bars: 0.05, vig: mix(0.55, 0.68, day), flash: s >= 0 && s < 1 / 24 ? 0.14 : torn >= 0 && torn < 0.08 ? 0.16 * (1 - torn / 0.08) : 0, flashC: [1, 0.9, 0.62], zoomBlur: torn >= 0 ? 0.022 * Math.exp(-torn * 14) : a >= 0 ? 0.045 * Math.exp(-a * 11) : s >= 0 ? 0.035 * Math.exp(-s * 14) : 0, zoomAt: [hole.x / 1280, 1 - hole.y / 720], tint: [1 + 0.05 * day, 1, 1 - 0.05 * day] };
   }],
-  // dawn, from below: the keeper in profile against the open door, twirling every key, and yawning
+  // dawn: he has already turned his back on it. Late, and only as far as he must, he looks over his shoulder
   [15.2, (F, t) => {
-    const u = ramp(15.2, 16.4, t), d = twos(t), cam = { x: 772 - 26 * u, y: 262 - 14 * u, zoom: 1.0 + 0.08 * u, roll: -0.075 }, bg = { x: 640, y: 320, zoom: 1.08 + 0.03 * u, roll: -0.075 };
-    const yawn = smooth(15.45, 15.75, d) - smooth(16.1, 16.3, d);
+    const u = ramp(15.2, 16.4, t), d = twos(t), cam = { x: 772 - 46 * u, y: 262 - 28 * u, zoom: 1.0 + 0.17 * u, roll: -0.075 }, bg = { x: 640, y: 320, zoom: 1.08 + 0.08 * u, roll: -0.075 };
+    const d24 = twos(t, 24), round = d24 >= 15.71 - 1e-4, smear = d24 >= 15.66 - 1e-4 && d24 < 15.75;
     sky(F, t, { age: 10, door: 1 }, bg);
     F.cels((P) => { leaves(P, 1); }, bg);
-    F.cels((P) => { P.with((x, y) => [x, y + 70], () => { observatory(P, { x: 1000, y: 590, s: 0.5, k: 1, t }); dunes(P, 1); }); motes(P, t, 44, 1.3); }, bg);
-    F.cels((P) => H.bust(P, { t: d, expression: "calm", side: true, arm: "twirl", yawn, roll: -0.14 * yawn + 0.05 * smooth(16.1, 16.35, d), dy: -12 * yawn, rim: "#ffe08a", glow: 0.9, wind: 1.3, act: { snap: 3, keys: [[15.2, 0, 0, 0], [15.42, 0.02, 0.05, 0], [15.6, -0.08, -0.055, 0], [16.12, 0.03, 0.05, 0]] } }), cam);
-    return { bars: 0.05, bloom: 0.9, tint: [1.06, 1, 0.94] };
+    F.cels((P) => { P.with((x, y) => [x, y + 70], () => { observatory(P, { x: 1000, y: 590, s: 0.5, k: 1, t }); dunes(P, 1); }); motes(P, t * 0.5, 44, 1.3); }, bg);
+    const turn = 0.55 * smooth(15.27, 15.42, d24), o = { t: d, wind: 1.8, rim: "#ffb04a", turn }, mid = 716;
+    const man = (P, q) => P.with((x, y) => [mid + (x - 640) * 0.73 * (smear ? 0.88 : 1), 246 + (y - 260) * 0.73, 0.73], () => {
+      A.back(P, q);
+      if (round) A.head(P, { ...q, turned: 1, pitch: 0.7, lid: mix(0.66, 0.46, smooth(15.82, 16.05, d24)), smirk: 0.95, knit: 0.6, roll: 0.05, glow: 1.3 });
+      else A.nape(P, q);
+    });
+    F.cels((P) => army(P, 1, mid, 370, t, d24 - 15.36), cam);
+    F.cels((P) => { A.tongues(P, t, mid, 640, 260, 640, { a1: 0.4, col: [1.6, 0.6, 0.16] }); A.stones(P, t, mid, 700, 420, 620, { k: 1.2, rim: "#ffb04a" }); }, cam);
+    king(F, o, cam, { draw: man, mul: A.DUSK, pale: A.DUSK_PALE, light: "#ffc060", dx: 8, dy: -9, contour: 14 });
+    F.cels((P) => {
+      const [u, v] = A.backTip(turn), x = mid + (u - 640) * 0.73, y = 246 + (v - 260) * 0.73;
+      whorl(P, x, y, 34, t * 9, smooth(15.26, 15.36, t) * (1 - smooth(15.66, 15.86, t)));
+      glint(P, x, y, 12 + 34 * Math.max(0, 1 - Math.abs(t - 15.4) / 0.14), 1);
+      A.stones(P, t, mid, 700, 420, 620, { k: 1.2, rim: "#ffb04a", front: true });
+    }, cam);
+    return { bars: 0.05, bloom: 0.9, tint: [1.06, 1, 0.94], vig: 0.6 };
   }],
   // daylight. The keeper folds into its own light, onto the fountain, and there is the pup
   [16.4, (F, t) => {
@@ -817,7 +896,7 @@ const SHOTS = [
       if (a < 1.0) wheel(P, t, PUP[0], PUP[1] - 20, mix(270, 100, k), mix(86, 34, k), 9, 50 * (1 - 0.5 * k), true);
     }, cam);
     F.cels((P) => {
-      if (a < 0.74) H.figure(melt > 0 ? H.tinted(P, H.gilded(melt)) : P, { t: twos(t), ...at, expression: "calm", arm: "ready", rim: "#ffe08a", open: a < 0.45 ? 1 : 0, wind: 2, act: { snap: 5, keys: [[16.4, 0, 0, 0], [16.5, -0.08, -0.04, 0], [16.75, 0.05, 0.09, 0]] } });
+      if (a < 0.74) A.figure(melt > 0 ? H.tinted(P, H.gilded(melt)) : P, { t: twos(t), ...at, arm: "lap", pitch: 1 - smooth(0.2, 0.7, d), rim: "#ffe08a", lid: a < 0.45 ? 0.56 : 1, smirk: 0.7, wind: 2, act: { snap: 5, keys: [[16.4, 0, 0, 0], [16.5, -0.08, -0.04, 0], [16.75, 0.05, 0.09, 0]] } });
       else if (a < 1.0) pupGold(P, mix(2.1, 1.25, smooth(0.74, 0.98, d)), 1);
     }, cam);
     F.cels((P) => {

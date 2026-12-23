@@ -16,7 +16,7 @@ From the message of commit `73e9099`, on an RTX 4060 laptop:
 | Its playback, headless Chrome | median frame 6.1 ms, longest 121 ms |
 | The same on Intel UHD (`0cfbebc`) | median frame 6.1 ms, 8 video frames dropped; 24.1 ms and 35 dropped while the island was still drawn underneath |
 
-The 25 films are 140 MB in `public/film/`: 1.5 to 3.8 MB AV1 and 1.3 to 3.4 MB HEVC each. A visitor fetches one file per dock, while the seal walks up to it. At AV1 crf 44 and H.264 crf 28 the first six averaged 8.4 MB a pair; crf 56 and HEVC crf 35 average 5.6 MB, and crops of `pr-anyps5-12609` at crf 57 show no difference from the painted frame at 1:1. AV1's grain synthesis saved 1 % and is not used. `www.evilseal.si` is served by the Vercel project `teerthfolio`, which has no Git connection: it is updated by `vercel deploy --prod` from a clean checkout, and accepts the 140 MB. The project the Git connection builds is another one and does not hold the domain.
+The 25 films are 138 MB in `public/film/`: 1.5 to 3.8 MB AV1 and 1.3 to 3.4 MB HEVC each. A visitor fetches one file per dock, while the seal walks up to it. At AV1 crf 44 and H.264 crf 28 the first six averaged 8.4 MB a pair; crf 56 and HEVC crf 35 average 5.6 MB, and crops of `pr-anyps5-12609` at crf 57 show no difference from the painted frame at 1:1. AV1's grain synthesis saved 1 % and is not used. `www.evilseal.si` is served by the Vercel project `teerthfolio`, which has no Git connection: it is updated by `vercel deploy --prod` from a clean checkout, and accepts the 138 MB. The project the Git connection builds is another one and does not hold the domain.
 
 ## 2. The path of a film
 
@@ -155,6 +155,10 @@ The result is drawn as a cel, not rendered as CG: light and cast shadow are 0 or
 The figures stay flat drawings. `stand()` projects a point of the world through the same camera and returns where the drawing goes, how large, and its depth `z`. The space is painted twice, once whole behind the figure and once with `far: z` over it, so a pillar or a chain nearer than the figure crosses in front of it. Because the drawings have no thickness, the camera stays within about 50 degrees of facing them, or the scene swaps to a side or back drawing.
 
 One 1080p frame of the heaviest scenes takes from about 35 seconds to over four minutes on the box's processors while other films paint, which only an offline bake can spend.
+
+### 3.7 The still hero
+
+Six films stage the seal as the one the world reacts to: `p-topological-ml-toolkit`, `pr-anyps5-12609`, `pr-openxla-46539`, `pr-polychrom-79`, `pr-pyrefly-4180` and `spawn-seal`. The mouth is shut or lifts at one corner, the lids are half down, the upper face lies in one hard shadow with the eyes lit inside it, and a shot carries one slow gesture. The movement goes to the cloth, the grit, the light and the opponent. There is no blush, no open grin and no wave while the seal is the hero. The faces and poses are in `film/cast/<name>-aura.js` for four of them, and in the scene or stage file for `p-topological-ml-toolkit` and `pr-pyrefly-4180`.
 
 ## 4. The player
 

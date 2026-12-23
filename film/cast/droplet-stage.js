@@ -46,7 +46,7 @@ export const camAt = (t) => (t < 12.6 ? spline(RISE, t, 1.5) : spline(HIT, t));
 // the drop that crosses the lens: it swoops in over her, hangs while the camera rises behind it, and flies on
 export function crossing(view, t) {
   if (t <= 11.2 || t >= 11.62) return [0, 0, 0, 0];
-  const come = (1 - ramp(11.2, 11.31, t)) ** 2, go = ramp(11.5, 11.62, t) ** 2, her = at(view, [HERO[0], 1.15, HERO[2]]), z = 1.4, k = z / (360 / Math.tan((view.fov * Math.PI) / 360));
+  const come = (1 - ramp(11.2, 11.255, t)) ** 2, go = ramp(11.5, 11.62, t) ** 2, her = at(view, [HERO[0], 1.15, HERO[2]]), z = 1.4, k = z / (360 / Math.tan((view.fov * Math.PI) / 360));
   const { f, r, u } = basis(view), x = (her.x + 850 * (come - go) - 640) * k, y = (360 - (her.y - 46 + 40 * come - 70 * go)) * k;
   return [...view.eye.map((e, i) => e + f[i] * z + r[i] * x + u[i] * y), 196 * k];
 }
@@ -66,9 +66,10 @@ function flat(P, col) {
 }
 // her seen against the light, in full()'s coords: one dark shape, gold on the edge toward the light (to the right), mint on the other.
 // sweep < 0 the arm wound back, 0 finger to the sky, 1 pointing at the glass. blow: hair and coat thrown away from the light.
-// only: a single flat colour (the impact drawings)
+// only: a single flat colour (the impact drawings). rest: both arms hang. glance 0..1: the head turns back over the shoulder, one
+// cold eye. lit: 0..1 a second, wider rim
 export function against(P, o = {}) {
-  const { x = 640, y = 700, k = 0.5, sweep = 0, blow = 0.4, t = 0, only = null } = o;
+  const { x = 640, y = 700, k = 0.5, sweep = 0, blow = 0.4, t = 0, only = null, rest = false, glance = 0 } = o;
   const wave = (i, a) => a * (Math.sin(t * 7 + i) + 0.4 * Math.sin(t * 13 + i * 2));
   const sh = [770, 478], el = [mix(948, 1012, sweep), mix(345, 505, sweep)], wr = [mix(972, 1180, sweep), mix(205, 452, sweep)];
   const lock = (from, mid, end, w, i) => tube([from, [mid[0] - 70 * blow, mid[1] + wave(i, 12)], [end[0] - 190 * blow, end[1] - 60 * blow + wave(i + 2, 24)]], [w, w * 0.7, 3], true);
@@ -78,11 +79,13 @@ export function against(P, o = {}) {
     // the coat tail that the wind lifts
     [[560, 690, 1], [500, 860], [340 - 130 * blow, 980 - 90 * blow + wave(1, 16)], [200 - 190 * blow, 1010 - 190 * blow + wave(3, 26), 1], [330 - 110 * blow, 1070 - 60 * blow], [440 - 60 * blow, 1090], [600, 960]],
     tube([[508, 468], [438, 592], [404, 716]], [96, 80, 56], true), ring(398, 738, 40, 44, 14),
-    tube([sh, el], [132, 92], true), tube([el, wr], [98, 66], true),
+    ...(rest ? [tube([[772, 468], [842, 592], [876, 716]], [96, 80, 56], true), ring(882, 738, 40, 44, 14)] : [tube([sh, el], [132, 92], true), tube([el, wr], [98, 66], true)]),
+    // her profile coming into sight past the hair: brow, muzzle, chin
+    ...(glance > 0 ? [[[650, 130], [742, 168], [774, 222], [774 + 72 * glance, 252], [774 + 80 * glance, 278], [774 + 34 * glance, 308], [748, 344], [650, 372]]] : []),
   ];
   const hand = (Q) => pointHand(Q, wr[0], wr[1], { s: 1.2, m: -1, a: Math.atan2(wr[0] - el[0], el[1] - wr[1]), drop: false, t });
   P.with(place(x, y, k), () => {
-    const pass = (col, dx, dy = 0) => P.with((px, py) => [px + dx, py + dy], () => { const Q = flat(P, col); for (const q of parts) Q.fill(q, { col, inkW: 2, step: 12 }); hand(Q); });
+    const pass = (col, dx, dy = 0) => P.with((px, py) => [px + dx, py + dy], () => { const Q = flat(P, col); for (const q of parts) Q.fill(q, { col, inkW: 2, step: 12 }); if (!rest) hand(Q); });
     if (only) return pass(only, 0);
     pass("#3fe0b4", -34); pass("#ffd680", 0); pass("#22093f", -19, 5);
     P.with((px, py) => [px - 19, py + 5], () => {
@@ -100,6 +103,16 @@ export function against(P, o = {}) {
       L([[690, 100], [760, 170], [774, 260], [742, 380]], [0, 13, 10, 0], "#7de8c4");
       L([[622, 108], [560, 210], [556, 330], [500 - 100 * blow, 470]], [0, 10, 8, 0], "#c4548c");
       L([[560, 700], [470, 860], [300 - 140 * blow, 985 - 110 * blow]], [0, 12, 0], "#d4568a");
+    });
+    if (glance > 0) P.with((px, py) => [px - 19, py + 5], () => {
+      const g = glance, ex = 744, ey = 236;
+      P.fill(ring(ex, ey, 70, 40, 16), { col: "#5ff2c0", a1: 0.6 * g, add: 1, soft: 36, wob: 0 });
+      P.fill([[ex - 34, ey - 2, 1], [ex - 4, ey - 4 - 13 * g], [ex + 32, ey - 12, 1], [ex + 8, ey + 4 + 9 * g]], { col: [1.5, 2.3, 1.95], ink: "#0c0326", inkW: 5, wob: 0 });
+      P.line([[ex + 8, ey - 14 * g], [ex + 6, ey + 9 * g]], [2, 8, 2], "#0c2a30", { wob: 0 });
+      P.line([[ex - 46, ey - 26], [ex + 2, ey - 22], [ex + 44, ey - 34]], [3, 13, 0], "#0c0326");
+      P.fill(ring(774 + 68 * g, 262, 15, 12, 10), { col: "#0c0326", a1: g });
+      P.line([[774 + 62 * g, 292], [774 + 26 * g, 300], [748, 296]], [0, 5 * g, 0], "#0c0326");
+      P.line([[708, 150], [774, 222], [774 + 72 * g, 252], [774 + 80 * g, 278], [774 + 34 * g, 308], [748, 344]], [0, 7 * g, 8 * g, 8 * g, 6 * g, 0], "#ffd680");
     });
     crown(P, { t: t * 2, glow: 1.1, drop: 22, size: 1.1 });
   });

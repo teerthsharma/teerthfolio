@@ -5,11 +5,12 @@
 import * as W from "./wick.js";
 import * as B from "./wick-body.js";
 import { outline } from "./wick-heron.js";
-import { ring } from "./wick-kit.js";
+import { FUR, INK, SCARF, place, ring, scaled } from "./wick-kit.js";
+import { SKULL, both, flip, turn } from "./seal-head.js";
 import { camera } from "../film.js";
 import { act, burst, hash, inCubic, outBack, outCubic, ramp, smooth, twos } from "../fx.js";
 import { NOISE } from "../gl.js";
-import { mix } from "../painter.js";
+import { mix, rgb } from "../painter.js";
 import { at, basis, stand } from "../space.js";
 
 const FR = 1 / 24;
@@ -459,7 +460,6 @@ function lay(F, draw, cam, uni) {
   F.P.flush(F.wickLayer, camera({ sx: F.jolt[0], sy: F.jolt[1], ...cam }));
   celPass(F, uni);
 }
-const rgb = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16) / 255);
 // a direction on the sheet (x right, y up), unit length
 const dir = (x, y) => [x / Math.hypot(x, y), y / Math.hypot(x, y)];
 
@@ -473,7 +473,7 @@ const PATH = [
   [4.82, 0.12, 0.16, 0.18, 566, 0.07, 60, 0.04],
   [5.08, -0.06, 0.1, 0.6, 592, 0.205, 58, 0.085],
   [5.32, -0.06, 0.11, 0.52, 592, 0.19, 57, 0.06],
-  // in on the grin
+  // in on the eyes
   [5.66, 0.04, 0.5, -0.64, 648, -0.135, 52, 0.0],
   [5.86, 0.02, 0.54, -0.74, 654, -0.145, 51, -0.025],
   // out and under for the swing
@@ -506,58 +506,195 @@ function viewAt(t) {
 const SH = [[486, 500], [794, 500]];
 const lamp = (dx = 0, dy = 0) => ({ grip: [336 + dx, 766 + dy], top: [176 + dx, 486 + dy], foot: [452 + dx, 1096 + dy], hang: [52 + dx, 500 + dy] });
 const pose = (sq, head, near, free, feet, tail, pole) => ({ sq, head, near, free, feet, tail, pole });
-const STAND = pose(1, [6, 0, 0.03, 0.12], [SH[0], [336, 766], 30], [SH[1], [930, 790], -40], [[494, 1060], [792, 1060]], [[806, 930], [1010, 940]], lamp());
-// he hears it: the head comes round over the shoulder and tips up
-const LOOK = pose(0.99, [30, -20, 0.2, 0.78], [SH[0], [336, 766], 30], [SH[1], [968, 690], -40], [[494, 1060], [792, 1060]], [[806, 930], [1020, 880]], lamp(8, -8));
-const FLINCH = pose(0.78, [-62, 22, -0.24, -0.34], [[486, 590], [330, 776], 50], [[794, 590], [930, 330], 90], [[452, 1060], [842, 1060]], [[812, 950], [1040, 830]], lamp(-6, 10));
-const BRACE = pose(0.85, [20, 16, 0.07, 0.34], [[486, 572], [330, 790], 40], [[794, 572], [1006, 708], -60], [[420, 1060], [872, 1060]], [[820, 945], [1050, 865]], lamp(-6, 24));
-const GRIN = pose(1.0, [4, -10, 0.11, 0.08], [SH[0], [336, 750], 34], [SH[1], [984, 610], -56], [[466, 1060], [824, 1060]], [[806, 930], [1030, 900]], lamp(0, -16));
-const WIND = pose(0.8, [34, 18, 0.15, 0.3], [[486, 586], [318, 742], 40], [[794, 586], [1050, 850], 90], [[440, 1060], [850, 1060]], [[820, 950], [1040, 830]], lamp(-18, -20));
-const SWING = pose(1.08, [-18, -16, -0.12, -0.2], [SH[0], [318, 742], 52], [SH[1], [1150, 200], 96], [[446, 1060], [850, 1060]], [[806, 920], [1040, 850]], lamp(-18, -20));
-const ACT = [[4.46, LOOK, 0.16], [5.05, FLINCH, 0.09], [5.34, BRACE, 0.15], [5.64, GRIN, 0.16], [5.9, WIND, 0.15], [LAUNCH - 0.03, SWING, 0.07]];
-const blend = (a, b, u) => (typeof a === "number" ? a + (b - a) * u : Array.isArray(a) ? a.map((v, i) => blend(v, b[i], u)) : Object.fromEntries(Object.keys(a).map((k) => [k, blend(a[k], b[k], u)])));
-const poseAt = (t) => ACT.reduce((p, [t0, q, d]) => (t < t0 ? p : blend(p, q, outBack(ramp(t0, t0 + d, t)))), STAND);
+// upright, the pole planted like a spear; and the same with the chain's end low in the other flipper
+const PLANT = { grip: [312, 706], top: [292, 70], foot: [324, 1098], hang: [170, 66] };
+export const STILL = pose(1, [0, 10, 0, 0], [SH[0], [318, 704], 34], [SH[1], [912, 846], -30], [[484, 1060], [800, 1060]], [[806, 930], [1000, 950]], PLANT);
+export const GRASP = { ...STILL, head: [-12, 8, -0.03, -0.26], free: [SH[1], [1016, 706], -44] };
+// sitting on his lantern as on a wall, the feet over its edge; loose, and the chain drawn in
+const sitting = (free) => pose(0.8, [-16, -4, -0.05, -0.42], [[486, 582], [326, 800], 40], [[794, 590], free, -50], [[546, 1140], [728, 1146]], [[806, 950], [1020, 890]], { grip: [322, 802], top: [262, 160], foot: [346, 1190], hang: [160, 156] });
+export const SIT = sitting([1012, 800]), SIT_PULL = sitting([934, 736]);
+// near the lens, the lantern hung close by his cheek
+const near_ = { grip: [330, 720], top: [392, 40], foot: [300, 1098], hang: [282, 44] };
+export const CLOSE = { ...GRASP, pole: near_ }, CLOSE_PULL = { ...CLOSE, free: [[794, 510], [938, 654], -70] };
+export const PULL = { ...GRASP, head: [-14, 8, -0.04, -0.3], free: [[794, 510], [938, 654], -70] };
+// he stands turned from the bird, the lamp low; once, he lifts it
+const WATCH = pose(1, [-12, 8, -0.03, -0.3], [SH[0], [336, 766], 30], [[784, 506], [886, 840], -26], [[500, 1060], [782, 1060]], [[806, 930], [1010, 940]], lamp());
+const LIFTED = pose(1.01, [-2, 2, 0.01, -0.04], [SH[0], [300, 590], 46], [[784, 506], [886, 840], -26], [[500, 1060], [782, 1060]], [[806, 930], [1010, 940]], lamp(-34, -176));
+const ACT = [[5.84, LIFTED, 0.24]];
+export const blend = (a, b, u) => (typeof a === "number" ? a + (b - a) * u : Array.isArray(a) ? a.map((v, i) => blend(v, b[i], u)) : Object.fromEntries(Object.keys(a).map((k) => [k, blend(a[k], b[k], u)])));
+const poseAt = (t) => ACT.reduce((p, [t0, q, d]) => (t < t0 ? p : blend(p, q, outCubic(ramp(t0, t0 + d, t)))), WATCH);
 
-// the face: [time, open, brow, grin, jaw, glow, look x, look y]
-const FACE = [[4.3, 1, -4, 0.45, 0, 1.2, 0, 0], [4.42, 1, -4, 0.45, 0, 1.2, 2, 0], [4.54, 1, 4, 0, 0, 0.9, 18, -6], [4.82, 1, 6, 0, 0.3, 1, 18, -18], [5.02, 1, 7, 0, 0.45, 1, 18, -18], [5.08, 0.03, 9, 0, 0.6, 0.9, 0, 0], [5.26, 0.03, 9, 0, 0.35, 0.9, 0, 0], [5.38, 0.82, -10, 0.05, 0, 1.3, 14, -8], [5.56, 1, -10, 0.2, 0, 1.6, 10, -6], [5.72, 0.6, -11, 1, 0, 1.8, 2, 0], [5.9, 0.95, -10, 0.9, 0, 2, 0, 0], [6.06, 0.7, -11, 0.8, 0, 1.7, 0, 3], [6.14, 1, -10, 1, 1, 2.1, 6, -6], [7.2, 1, -8, 0.8, 0.6, 2, 6, -6]];
+// the eyes: [time, slit, chin down, gaze, smirk]. He knows. They go to it late, when the lens is already on him; the head never does
+const FACE = [[4.3, 0.5, 0.14, -0.2, 0], [5.4, 0.5, 0.14, -0.2, 0], [5.62, 0.64, 0.09, 1, 0.15], [5.84, 0.66, 0.08, 1, 0.8], [6.02, 0.72, 0.06, 0, 1], [7.2, 0.72, 0.06, 0, 1]];
 function faceAt(t) {
-  const [open, brow, grin, jaw, glow, lx, ly] = spline(t, FACE);
-  return { open, brow, grin, jaw, glow, look: [lx, ly] };
+  const [slit, pitch, gaze, smirk] = spline(t, FACE);
+  return { slit, pitch, gaze, smirk };
 }
+// ---- the quiet one ---------------------------------------------------------------------------------------------------------------
+// The same courier with the attitude changed and nothing else: no blush, a closed mouth, the brow in hard shadow and two slits lit in it.
+// One warm thing in a green night: the flame in his own lantern, and what it touches.
+export const AMBER = "#ffc678";
+const SIDES = [(p) => p, flip];
+const CHEEK = both([[640, 222], [560, 222], [514, 232], [492, 268], [488, 312], [506, 352], [548, 382], [596, 396], [640, 399]]);
+// P.fill and P.line pass through these while draw runs
+function through(P, fill, line, draw) {
+  const hadF = Object.hasOwn(P, "fill"), f = P.fill, hadL = Object.hasOwn(P, "line"), l = P.line;
+  P.fill = (q, o = {}) => fill(f.bind(P), q, o);
+  P.line = (q, w, col, o = {}) => line(l.bind(P), q, w, col, o);
+  try { draw(); } finally { if (hadF) P.fill = f; else delete P.fill; if (hadL) P.line = l; else delete P.line; }
+}
+/** What draw paints in lime comes out amber: red and green change places. */
+export function warmly(P, draw) {
+  const w = (c) => { if (!c) return c; const [r, g, b] = rgb(c); return [g, r * 0.92, b]; };
+  through(P, (f, q, o) => f(q, { ...o, col: w(o.col), col2: w(o.col2), rim: w(o.rim) }), (l, q, wd, c, o) => l(q, wd, w(c), o), draw);
+}
+// wick.js's head without its blush and its smiling lips; face() is painted on it before the scarf comes up over the chin
+export function sober(P, face, draw) {
+  let bare = false;
+  through(P, (f, q, o) => {
+    if (o.col === "#ff8f86") return;
+    if (o.col === FUR.fur && o.z === 8) bare = true;
+    if (bare && face && o.col === SCARF.base) { bare = false; face(); }
+    f(q, o);
+  }, (l, q, w, col, o) => { if (col !== "#c9585c" && !(o.z === 28 && col === INK)) l(q, w, col, o); }, draw);
+}
+/** The two slits on the head sheet: outer corner high, inner low, a heavy straight lid. slit 0 shut..1; gaze -1..1 slides the pupils. */
+export function slits(P, { slit = 0.6, glow = 2, col, fat = 1, gaze = 0 } = {}) {
+  const k = Math.max(0, Math.min(1, slit));
+  SIDES.forEach((m, s) => {
+    const mid = (u) => [520 + 104 * u, 181 + 29 * u], U = (u, h) => { const [x, y] = mid(u); return [x, y - h * k * fat]; }, L = (u, h) => { const [x, y] = mid(u); return [x, y + h * k * fat]; };
+    if (k < 0.06) {
+      P.line(m([mid(0.02), [mid(0.5)[0], mid(0.5)[1] + 7], mid(0.98)]), [2, 8, 4], INK, { z: 20 });
+      P.line(m([mid(0.06), [mid(0.5)[0], mid(0.5)[1] + 5], mid(0.94)]), [0, 4.8 * fat, 0], col ?? "#b9ff2c", { z: 20 });
+      return;
+    }
+    const eye = m([[...mid(0), 1], U(0.3, 9), U(0.62, 10), U(0.86, 7), [...mid(1), 1], L(0.74, 13), L(0.45, 18), L(0.18, 12)]), [cx, cy] = m([mid(0.52 + (s ? -0.24 : 0.24) * gaze)])[0];
+    if (!col) W.glow(P, cx, cy, 46 * fat, 0.055 * glow * k * fat, W.GLOW, { z: 20, ry: 24 * fat });
+    P.fill(eye, { z: 20, col: col ?? [0.85, 1.9, 0.1], ink: INK, inkW: 6, inkV: 0.2, wob: 0.2 });
+    if (!col) {
+      P.fill(m([L(0.22, 4), U(0.52, -2), [...mid(0.9), 1], L(0.68, 8), L(0.44, 11)]), { z: 20, clip: eye, col: [1.25, 2.1, 0.22], wob: 0 });
+      P.fill(ring(cx, cy + 3 * k, 4.6, 17, 10), { z: 20, clip: eye, col: "#0b2402", wob: 0 });
+    }
+    // the lid, one straight hard stroke that overshoots the eye
+    P.line(m([U(-0.14, 6), U(0.3, 12), U(0.7, 11), U(1.04, 2)]), [0, 12, 11, 4], INK, { z: 20, wob: 0.2 });
+  });
+}
+/** His face, on the head sheet, over wick.js's: smirk 0..1 lifts one corner of the closed mouth; warm 0..1 is the lamp on his cheek. */
+export function coldFace(P, o = {}) {
+  const { smirk = 0.4, warm = 1 } = o;
+  for (const m of SIDES) P.fill(m(ring(572, 198, 45, 44, 20)), { z: 19, col: "#07090b", wob: 0 });
+  P.fill([[452, 96, 1], [828, 96, 1], [830, 168, 1], [752, 166], [690, 178], [640, 204, 1], [590, 178], [528, 166], [450, 168, 1]], { z: 19, clip: SKULL, col: "#010503", a1: 0.68, wob: 0.3 });
+  // lamplight: the edge of the face that is turned to it, from the mask to the scarf
+  if (warm > 0) P.fill([[470, 226, 1], [512, 250], [514, 280], [519, 312], [536, 344], [570, 374], [612, 410, 1], [470, 410, 1]], { z: 9, clip: CHEEK, col: "#ffe7a6", a1: 0.95 * warm, wob: 1 });
+  slits(P, o);
+  P.line([[602, 320], [630, 322], [658, 320], [686, 312 - 11 * smirk]], [0, 5, 5.2, 2.4], INK, { z: 27 });
+  if (smirk > 0.2) P.line([[684, 319 - 11 * smirk], [693, 310 - 11 * smirk], [692, 302 - 11 * smirk]], [0, 3.6, 0], INK, { z: 27 });
+}
+// the body turned to one side (-1..1, viewer's left to right): what is on the round of the belly slides, the outline narrows
+const quarter = (b) => (x, y) => {
+  const u = (x - 640) / 256, w = smooth(430, 560, y) * (1 - smooth(980, 1050, y));
+  return [x + w * (Math.abs(u) < 1 ? 150 * b * Math.sqrt(1 - u * u) : 0) - (x - 640) * 0.16 * Math.abs(b) * w, y, 1];
+};
+const fatOf = (h) => Math.max(1, Math.min(1.9, 720 / h));
+const headed = (p, o) => ({ yaw: p.head[3] + (o.yaw ?? 0), pitch: o.pitch ?? 0.08, roll: p.head[2] + (o.roll ?? 0) });
+const seated = (p, t) => place(640 + p.head[0], 380 + p.head[1] + (1 - p.sq) * 640 + 3 * Math.sin(t * 2.4), 1.25, 640, 360);
+const shoulder = (o) => ({ yaw: o.yaw ?? mix(1.05, 0.66, o.peek), pitch: o.pitch ?? 0.05, roll: o.roll ?? 0.14 });
+const poseOf = (o) => (o.back ? STILL : typeof o.pose === "string" ? B.POSES[o.pose] : o.pose ?? STILL);
+const placed = (P, o, draw) => P.with(B.placing({ ...o, pose: poseOf(o), anchor: o.anchor ?? "feet" }), () => scaled(P, o.h / 1100, draw));
+// the cloth rides on a slow heavy wind: across the frame, or away behind him
+const DRIFT = [[[742, 420], [880, 446], [1010, 404], [1150, 452], [1290, 420], [1420, 486], [1560, 450]], [[730, 456], [850, 570], [970, 640], [1110, 650], [1240, 724], [1380, 712], [1510, 780]]];
+const SWEPT = [[[560, 430], [430, 470], [300, 400], [170, 420], [40, 320], [-100, 330], [-240, 230]], [[590, 466], [480, 590], [330, 600], [210, 700], [60, 660], [-60, 720], [-200, 650]]];
+const LID = { expr: "calm", open: 0, grin: 0, jaw: 0, flame: 0, brow: -4, glow: 0.5 };
+/** The quiet courier: soles on (x, y), h px tall. pose, or back (peek 0..1 brings the face late over the shoulder); turn, yaw, pitch, roll,
+    slit, gaze, smirk, warm, t, wind, tails, rot, flip. */
+export function cold(P, o) {
+  const p = poseOf(o), t = o.t ?? 0, look = { fat: fatOf(o.h), scarfGlow: 0.7, rim: AMBER, wind: 0.9, ...(!o.back && { tails: (o.turn ?? 0) < 0 ? SWEPT : DRIFT }), ...o, ...LID };
+  placed(P, o, () => {
+    let lamp_ = [p.pole.hang[0], p.pole.top[1] + 160];
+    if (o.back) {
+      const peek = o.peek ?? 0, e = shoulder({ ...o, peek });
+      lamp_ = [116, 270];
+      sober(P, null, () => B.back(P, { ...look, ...e, look: peek > 0, tip: o.tip ?? [960, 744] }));
+      if (peek > 0) P.with(place(668, 372, 1.14, 640, 300), () => P.with(turn(e), () => coldFace(P, look)));
+    } else {
+      const e = headed(p, o);
+      P.with(quarter(o.turn ?? 0), () => sober(P, () => P.with(turn(e), () => coldFace(P, look)), () => B.figure(P, { ...look, pose: p, pitch: e.pitch, lit: 0.02 })));
+    }
+    warmly(P, () => W.lantern(P, { x: lamp_[0], y: lamp_[1], s: 1.5, t, seed: 1, lit: o.lamp ?? 1, swing: 0.05 * Math.sin(t * 2.3) }));
+  });
+}
+/** The slits alone, at full strength, over a figure that has been taken into shadow or flattened. */
+export function coldEyes(P, o) {
+  const p = poseOf(o), e = { fat: fatOf(o.h), ...o };
+  if (o.back && !(o.peek > 0)) return;
+  placed(P, o, () => (o.back ? P.with(place(668, 372, 1.14, 640, 300), () => P.with(turn(shoulder(o)), () => slits(P, e)))
+    : P.with(quarter(o.turn ?? 0), () => P.with(seated(p, o.t ?? 0), () => P.with(turn(headed(p, o)), () => slits(P, e))))));
+}
+/** Every flat of what draw paints falls to k of itself, and one hard rim from `dir` is left on it. */
+export function backlit(P, draw, { k = 0.45, rim = "#dcff7a", dir: to = [0.9, -0.45], w = 7 } = {}) {
+  const d = (c) => c && rgb(c).map((v) => v * k);
+  through(P, (f, q, o) => f(q, o.add ? { ...o, a1: (o.a1 ?? 1) * k } : { ...o, col: d(o.col ?? "#000000"), col2: d(o.col2), shade: d(o.shade), ...(o.inkW > 1 && !o.clip && { rim, rimDir: to, rimW: w }) }),
+    (l, q, wd, col, o) => l(q, wd, o.add ? col : d(col), o.add ? { ...o, a1: (o.a1 ?? 1) * k } : o), draw);
+}
+/** Rain on the sheet, thin and slanted. */
+export function rain(P, t, { a = 1, n = 96, seed = 0 } = {}) {
+  for (let i = 0; i < n; i++) {
+    const near = i % 7 === 0, v = (near ? 2500 : 1450) * (0.8 + 0.4 * hash(i + seed + 5));
+    const y = ((hash(i + seed + 9) * 900 + t * v) % 900) - 90, x = ((((hash(i + seed) * 1500 - 0.17 * y) % 1500) + 1500) % 1500) - 80, len = (near ? 150 : 58) * (0.6 + 0.8 * hash(i + seed + 2));
+    P.line([[x, y], [x - 0.17 * len, y + len]], [0, near ? 3.2 : 1.7, 0.4], near ? "#e4ffd2" : "#8fd69a", { a1: a * (near ? 0.46 : 0.34), wob: 0 });
+  }
+}
+/** Grit that leaves the ground round him and goes up, slowly. */
+export function lift(P, t, x, y, rx, n, { a = 1, rise = 220, s = 1, seed = 0 } = {}) {
+  for (let i = 0; i < n; i++) {
+    const u = (t * (0.16 + 0.2 * hash(i + seed)) + hash(i + seed + 3)) % 1, px = x + rx * (2 * hash(i + seed + 7) - 1), py = y - rise * u - 24 * hash(i + seed + 1);
+    const r = s * (3 + 10 * hash(i + seed + 2) ** 2) * (1 - 0.4 * u), th = hash(i) * 6 + u * 2.4, al = a * Math.min(1, 6 * u, 3 * (1 - u));
+    P.fill([0, 1.4, 2.9, 4.4].map((an, j) => [px + r * (j % 2 ? 0.7 : 1.25) * Math.cos(th + an), py + r * Math.sin(th + an), 1]), { col: "#0a1f12", ink: "#010503", inkW: 1.6, rim: "#d6ff74", rimW: r * 0.55, rimDir: [0.3, -1], a1: al, inkA: al, wob: 0 });
+  }
+}
+/** A warp for the heron: it lowers its head, a radians, the neck bending from its foot. Heron drawn with feet (x, y), h tall. */
+export const bow = (x, y, h, a) => {
+  const k = h / 1000;
+  return (px, py) => {
+    const u = (px - x) / k, v = (py - y) / k, th = a * smooth(-490, -820, v) * (1 - smooth(-60, 50, u)), c = Math.cos(th), sn = Math.sin(th), dx = u + 90, dy = v + 490;
+    return [x + (-90 + dx * c + dy * sn) * k, y + (-490 - dx * sn + dy * c) * k];
+  };
+};
+
 // the scarf: at rest it hangs to the right; the wing beat lays it out to the left
 const REST = [[[560, 430], [430, 540], [330, 640], [250, 760], [150, 830], [70, 940], [-30, 1010]], [[590, 466], [500, 620], [420, 760], [330, 860], [250, 920], [190, 1020], [90, 1060]]];
 const BLOWN = [[[560, 430], [400, 372], [252, 420], [112, 318], [-44, 368], [-170, 268], [-320, 300]], [[590, 466], [462, 572], [318, 530], [192, 632], [36, 588], [-96, 676], [-240, 640]]];
 const H = 600; // his height on his own card
 
 function acting(t) {
-  const tt = t >= 6.0 && t < 6.5 ? t : twos(t, 12), d = twos(t, 12);
-  const p = poseAt(tt), face = faceAt(tt), gust = outCubic(ramp(5.04, 5.2, t));
-  const tails = blend(REST, BLOWN, gust).map((s, n) => s.map(([x, y], i) => [x, y + (4 + 16 * gust) * i * Math.sin(t * (12 + 8 * gust) - i * 1.3 + n * 2) * 0.55]));
-  const breathe = Math.sin(t * 2.6);
-  return { p, o: { x: 640, y: 700 + 3 * breathe * (1 - gust), h: H, pose: p, anchor: "feet", expr: "power", t: d, wind: 1 + 2.4 * gust, scarfGlow: 1 + 0.4 * smooth(5.9, 6.1, t), tails, flame: smooth(5.9, 6.06, t) * (0.45 + 0.7 * smooth(LAUNCH - 0.04, LAUNCH, t)), ...face } };
+  const d = twos(t, 12), p = poseAt(t < 5.8 ? d : t), gust = outCubic(ramp(5.04, 5.34, t)), breathe = Math.sin(t * 2);
+  // a slow heavy wind: the cloth rides out on it and only rolls
+  const tails = blend(REST, BLOWN, gust).map((s, n) => s.map(([x, y], i) => [x, y + (5 + 12 * gust) * i * Math.sin(t * (6 + 2 * gust) - i * 1.1 + n * 2) * 0.55]));
+  return { p, o: { x: 640, y: 700 + 2 * breathe, h: H, pose: p, t: d, wind: 0.7 + 1.5 * gust, turn: mix(-0.7, -0.25, smooth(5.84, 6.08, t)), tails, ...faceAt(t) } };
 }
-const ACTING = { x: 640, foot: 700, top: 700 - H, snap: 4.2, wind: 0.6, keys: [[0, 0, 0, 0], [4.48, -0.03, 0.02, 0], [4.62, -0.07, -0.05, -0.02], [4.8, 0.02, 0.06, 0.01], [5.05, -0.095, 0.08, -0.04], [5.34, 0.04, 0.08, 0.01], [5.7, -0.02, 0.0, 0], [5.9, 0.07, 0.08, 0.04], [LAUNCH, -0.085, -0.03, -0.05]] };
+const ACTING = { x: 640, foot: 700, top: 700 - H, snap: 4.2, wind: 0.3, breath: 0.4, keys: [[0, 0, 0, 0], [5.06, 0, 0.012, 0], [5.9, -0.012, -0.012, 0]] };
 function courier(F, t, view, me) {
-  const { p, o } = acting(t), bend = act(t, ACTING), lit = (q) => bend(...B.placing(o)(...q));
-  // his lamp: a pool of light in the air behind him, low and to the left
-  F.cels((P) => { const [lx, ly] = lit([p.pole.hang[0], p.pole.top[1] + 180]); W.glow(P, lx, ly, 210, 0.24); }, me);
+  const { p, o } = acting(t), bend = act(t, ACTING), lit = (q) => bend(...B.placing({ ...o, anchor: "feet" })(...q));
+  const [lx, ly] = lit([p.pole.hang[0], p.pole.top[1] + 160]), up = smooth(5.86, 6.08, t);
+  // his lamp: the one warm pool in the air
+  F.cels((P) => W.glow(P, lx, ly, 150 + 60 * up, 0.16 + 0.14 * up, [1.6, 0.95, 0.3]), me);
   const moon = at(view, view.eye.map((v, i) => v + 1000 * MOON_LOW[i])), c = at(view, [WICK[0], 0.9, WICK[2]]);
-  lay(F, (P) => P.with(bend, () => B.full(P, o)), me, {
-    uInk: 3.2, uTint: rgb("#021007"), uDim: [0.82, 0.86, 0.8],
-    uKey: [...dir(-0.82, -0.57), 8, 0.85], uKeyC: rgb("#d6f47c"),
+  lay(F, (P) => P.with(bend, () => cold(P, o)), me, {
+    uInk: 3.2, uTint: rgb("#021007"), uDim: [0.88, 0.88, 0.84],
+    uKey: [...dir(-0.82, -0.57 + 0.5 * up), 8, 0.9], uKeyC: rgb("#ffd694"),
     uBand: [...dir(moon.x - c.x, c.y - moon.y), 5, 0.6 - 0.26 * smooth(4.95, 5.1, t)], uBandC: rgb("#7fd8a0"),
     uShade: [0.34, 0.52, 0.46, 60],
   });
+  F.cels((P) => P.with(bend, () => coldEyes(P, o)), me);
 }
-// the light his flipper gathers, and the arc it cuts
+// the held breath: the lantern lights, and the light of the lake is drawn to it
 function swing(F, t, me) {
-  const { o } = acting(t), bend = act(t, ACTING), lit = (q) => bend(...B.placing(o)(...q));
-  const charge = smooth(5.9, LAUNCH, t);
+  const { p, o } = acting(t), bend = act(t, ACTING), charge = smooth(5.94, LAUNCH, t);
   if (charge <= 0 || t >= CUT) return;
   F.cels((P) => {
-    const [x, y] = lit(poseAt(t).free[1]);
-    W.glow(P, x, y - 20, 22 + 34 * charge, 0.45 * charge, W.HOT);
-    for (let i = 0; i < 9; i++) { const a = i * 0.7 + t * 3, r = 130 * (1 - ((t * 5 + hash(i)) % 1)) + 30; P.line([[x + Math.cos(a) * r, y - 20 + Math.sin(a) * r], [x + Math.cos(a) * r * 0.6, y - 20 + Math.sin(a) * r * 0.6]], [0, 6 * charge, 0], W.GLOW, { wob: 0 }); }
+    const [x, y] = bend(...B.placing({ ...o, anchor: "feet" })(p.pole.hang[0], p.pole.top[1] + 160));
+    W.glow(P, x, y, 26 + 44 * charge, 0.5 * charge, W.HOT);
+    for (let i = 0; i < 9; i++) { const a = i * 0.7 + t, r = 170 * (1 - ((t * 3 + hash(i)) % 1)) + 44; P.line([[x + Math.cos(a) * r, y + Math.sin(a) * r], [x + Math.cos(a) * r * 0.66, y + Math.sin(a) * r * 0.66]], [0, 4.5 * charge, 0], W.GLOW, { wob: 0 }); }
   }, me);
 }
 
@@ -569,13 +706,15 @@ const wingAt = (t) => mix(0.06, 1, outBack(ramp(4.86, 5.08, t))) - (t > 5.1 && t
 function bird(F, t, view, her) {
   const high = t >= CUT;
   const o = { x: 640, y: 700, h: 610, t: twos(t), wing: wingAt(t), beak: Math.max(smooth(4.97, 5.08, t) * (1 - smooth(5.5, 5.75, t)) * (0.78 + 0.22 * Math.sin(t * 34)), 0.85 * smooth(6.45, 6.55, t)), eye: 1.2 + 0.8 * smooth(4.95, 5.06, t), smoke: high ? 0.22 : 0.28, strain: 1 + smooth(5.0, 5.1, t), mist: 0, rim: "#b4ee30" };
-  const bend = act(t, { x: 640, foot: 700, top: 90, snap: 1.6, wind: 0.3, keys: [[0, 0, 0, 0], [5.42, -0.05, 0.02, 0], [5.88, -0.13, 0.07, -0.02], [6.14, 0.02, -0.02, 0.01], [6.45, 0.04, 0.02, 0.01]] });
-  const eye = bend(640 - 232 * 0.61, 700 - 951 * 0.61);
+  const bend = act(t, { x: 640, foot: 700, top: 90, snap: 1.6, wind: 0.3, keys: [[0, 0, 0, 0], [5.42, -0.06, 0.03, 0], [5.72, 0.05, 0.02, 0.01], [6.14, 0.02, -0.02, 0.01], [6.45, 0.04, 0.02, 0.01]] });
+  // it leans in on him, thinks better of it, and at the end looks for him in the wrong place
+  const down = bow(640, 700, 610, 0.5 * smooth(6.9, 7.16, t));
+  const eye = bend(...down(640 - 232 * 0.61, 700 - 951 * 0.61));
   const moon = at(view, view.eye.map((v, i) => v + 1000 * moonOf(view, high)[i])), c = at(view, [HER[0] + 4, 16, HER[1]]);
   const to = dir(moon.x - c.x + 1, c.y - moon.y + 1);
   if (!high) F.cels((P) => W.heronAir(P, { x: 640, y: 700, h: 610, a: 0.45 }), her);
   else F.cels((P) => P.fill(ring(720, 340, 560, 420, 28), { col: "#7fbf1a", add: 1, soft: 340, a1: 0.22, wob: 0 }), her);
-  lay(F, (P) => P.with(bend, () => W.heron(P, o)), her, high ? {
+  lay(F, (P) => P.with(bend, () => P.with(down, () => W.heron(P, o))), her, high ? {
     // a hole cut in the burning lake: only the fire behind it shows round the edge
     uDim: [0.13, 0.25, 0.11], uAll: [2.7, 0, 0, 1], uAllC: [0.85, 1.3, 0.38], uKey: [0, -1, 9, 1], uKeyC: [1.3, 1.7, 0.6], uInk: 2.6, uTint: rgb("#2f5608"), uT: t,
   } : {
@@ -726,20 +865,13 @@ function flying(P, t, view) {
   }
 }
 
-// ---- in the air: hung over the burning lake, then past the lens ----------------------------------------------------------------------
-const DIVE = 6.95;
-const AIR = pose(1.02, [-14, -8, -0.08, 0.34], [[486, 520], [262, 700], 46], [SH[1], [1100, 190], 84], [[520, 1010], [800, 920]], [[780, 920], [1040, 800]], lamp(-40, -70));
-const SWEPT = [[[560, 430], [420, 470], [260, 420], [130, 520], [-30, 480], [-150, 590], [-310, 560]], [[590, 466], [500, 610], [340, 650], [250, 790], [90, 820], [0, 960], [-160, 960]]];
-const DIVE_TAILS = [
-  [[600, 450], [520, 640], [640, 800], [520, 960], [640, 1120], [520, 1270], [600, 1420]],
-  [[690, 470], [760, 640], [690, 800], [820, 940], [730, 1110], [850, 1250], [780, 1420]],
-];
-const PERCH = pose(0.97, [20, -6, 0.1, 0.5], [[486, 520], [286, 700], 46], [SH[1], [1096, 210], 84], [[500, 1056], [800, 1056]], [[800, 930], [1040, 860]], lamp(-40, -60));
-// [time, x, y of his middle, height, tilt]
-const FLIGHT = [[CUT, 450, 490, 500, -0.34], [6.35, 298, 300, 356, -0.18], [6.46, 278, 366, 300, 0.02], [6.9, 280, 398, 300, 0.02], [6.98, 330, 362, 380, 0.26], [7.05, 470, 440, 540, -0.35], [7.11, 700, 560, 1000, -0.68], [7.16, 900, 670, 1800, -0.75], [7.2, 1030, 740, 2500, -0.75]];
+// ---- on the post, over the burning lake; then not on the post ------------------------------------------------------------------------
+const GONE = 6.75;
+const BEHIND = { x: 1086, y: 570, h: 330 }; // at its back, on a lamp of his own
+const postAt = (t) => { const k = outCubic(ramp(CUT, 6.46, t)); return [mix(120, 274, k), mix(800, 500, k) + 36 * smooth(6.46, 6.95, t)]; };
 // the post: broken off in long splinters, the lake's fire on it from below, a sacred rope round its neck
 function post(F, t) {
-  const k = outCubic(ramp(CUT, 6.46, t)), x = mix(120, 274, k), y = mix(800, 500, k) + 36 * smooth(6.46, 6.95, t) + 12 * Math.exp(-Math.max(0, t - 6.44) * 9) * Math.sin(Math.max(0, t - 6.44) * 34) + 330 * inCubic(ramp(6.97, 7.14, t));
+  const [x, y] = postAt(t);
   F.cels((P) => {
     const q = [[x - 66, y + 10, 1], [x - 84, y - 30, 1], [x - 44, y - 4, 1], [x - 8, y + 6], [x + 30, y - 2, 1], [x + 66, y - 46, 1], [x + 62, y + 14, 1], [x + 70, y + 90], [x + 96, y + 320], [x - 104, y + 320], [x - 76, y + 90]];
     P.fill(q, { col: "#04140c", col2: "#1e4a14", grad: [x, y + 60, x, y + 250], hard: 0.45, jag: 22, ink: "#010402", inkW: 5, rim: "#8fd03a", rimW: 13, rimDir: [0.95, 0.2], tex: 0.4 });
@@ -755,28 +887,28 @@ function post(F, t) {
   });
 }
 function flight(F, t) {
-  const [x, y, h, rot] = spline(t, FLIGHT), diving = t >= DIVE + 2 * FR, landed = t >= 6.43 && !diving;
-  const held = t >= 6.82 ? "crouch" : t < 6.43 ? AIR : t < 6.52 ? "crouch" : PERCH;
+  const [x, y] = postAt(t), tails = SWEPT.map((q, n) => q.map(([a, b], i) => [a, b + 7 * i * Math.sin(t * 5 - i * 1.1 + n * 2)])), T = twos(t, 12);
   post(F, t);
-  const wave = (s) => s.map((q, n) => q.map(([a, b], i) => [a, b + 9 * i * Math.sin(t * 17 - i * 1.3 + n * 2)]));
-  const o = { x, y, h, pose: diving ? "dive" : held, anchor: "mid", rot, expr: landed ? "power" : "shout", t: twos(t, 24), wind: 2.4, flame: diving ? 1.3 : 0.9, scarfGlow: 1.2, tails: diving ? DIVE_TAILS : wave(SWEPT), ...(!diving && { jaw: landed ? 0 : 0.5, grin: 1, look: [14, -4] }) };
-  // the air he tears on the way past: strokes behind him only
-  const trail = smooth(DIVE, 7.04, t);
-  if (trail > 0) {
-    const [px, py] = spline(t - 0.05, FLIGHT), d = Math.hypot(px - x, py - y) || 1, dx = (px - x) / d, dy = (py - y) / d;
-    F.cels((P) => {
-      for (let i = 0; i < 5; i++) {
-        const side = (hash(i + 3) - 0.5) * h * 0.8, from = h * (0.3 + 0.2 * hash(i + 5)), len = 40 + h * (0.12 + 0.25 * hash(i + 7)), sx = x - dy * side + dx * from, sy = y + dx * side + dy * from;
-        P.line([[sx, sy], [sx + dx * len, sy + dy * len]], [0, (9 + 20 * hash(i + 9)) * trail, 0], W.GLOW, { add: 1, soft: 16, a1: 0.3, wob: 0 });
-      }
+  if (t < GONE) {
+    // his back to the lens, the fire past him; late, the face comes round
+    const o = { x, y: y + 8, h: 372, back: true, peek: t < 6.5 ? 0 : outCubic(ramp(6.46, 6.66, t)), t: T, tails, slit: 0.66, smirk: 0.8 };
+    F.cels((P) => P.fill(ring(x, y - 150, 190, 230, 24), { col: "#010602", a1: 0.6, soft: 120, wob: 0 }));
+    lay(F, (P) => cold(P, o), {}, {
+      uInk: 4, uTint: rgb("#010a03"), uDim: [0.86, 0.88, 0.8], uKey: [...dir(0.35, -0.94), 7, 0.9], uKeyC: [1.05, 1.4, 0.45],
+      uBand: [...dir(0.9, 0.4), 6, 0.9], uBandC: [1.2, 0.86, 0.45], uShade: [0.42, 0.58, 0.46, 46],
     });
-  } else F.cels((P) => { P.fill(ring(x, y + h * 0.04, h * 0.56, h * 0.6, 24), { col: "#010602", a1: 0.62, soft: h * 0.34, wob: 0 }); });
-  const dark = smooth(7.0, 7.13, t);
-  lay(F, (P) => B.full(P, o), {}, {
-    uInk: Math.min(8, 3 + h * 0.003), uTint: rgb("#010a03"), uDim: [0.82 - 0.66 * dark, 0.86 - 0.6 * dark, 0.8 - 0.67 * dark],
-    uKey: [...dir(0.25, -1), Math.min(20, 5 + h * 0.008), 0.9], uKeyC: [1.05, 1.4, 0.45],
-    uBand: [...dir(0.7, 0.7), Math.min(12, 3 + h * 0.005), 0.7], uBandC: [0.5, 0.9, 0.42],
-    uShade: [0.36, 0.56, 0.44, Math.min(70, h * 0.14)],
+    F.cels((P) => { coldEyes(P, o); lift(P, t, x, y + 20, 170, 12, { rise: 360, seed: 40 }); });
+    return;
+  }
+  // the air closes where he stood
+  const u = (t - GONE) / (6 * FR);
+  if (u < 1) F.cels((P) => { for (let i = 0; i < 34; i++) { const X = x + (hash(i + 7) - 0.5) * (120 + 160 * u), Y = y - 340 * hash(i + 3) - 130 * u * hash(i + 11), r = (2 + 6 * hash(i + 5)) * (1 - u); P.fill([[X - r, Y], [X, Y - r * 2.6], [X + r, Y], [X, Y + r * 2.6]], { col: i % 3 ? W.GLOW : W.HOT, wob: 0 }); } });
+  if (t < GONE + 2 * FR - 1e-6) return;
+  const o = { ...BEHIND, pose: STILL, flip: true, turn: -0.7, yaw: -0.3, t: T, slit: 0.7, smirk: 0.7 };
+  F.cels((P) => {
+    P.fill(ring(o.x, o.y - 150, 150, 200, 24), { col: "#010602", a1: 0.72, soft: 80, wob: 0 });
+    W.lantern(P, { x: o.x, y: o.y + 50, s: 0.82, lit: 1, t, seed: 4, cord: 900 });
+    B.halo(P, () => cold(P, o), { w: 4, col: "#ffe0ae" });
   });
 }
 
@@ -799,7 +931,8 @@ function impact(F, t, inverse) {
     P.line(q, [0, 40, 92, 120, 80, 34, 0], ink, { wob: 0 });
     P.line(q, [0, 10, 36, 52, 30, 10, 0], paper, { wob: 0 });
   });
-  lay(F, (P) => B.full(P, { ...acting(LAUNCH + 0.05).o, x: 410, y: 668, h: 540, pose: SWING, flame: 0, scarfGlow: 0, t: twos(t) }), {}, { uMode: inverse ? 2 : 1, uInk: 7 });
+  lay(F, (P) => cold(P, { ...acting(LAUNCH).o, x: 410, y: 676, h: 560, turn: -0.25, scarfGlow: 0, t: twos(t) }), {}, { uMode: inverse ? 2 : 1, uInk: 7 });
+  F.cels((P) => coldEyes(P, { ...acting(LAUNCH).o, x: 410, y: 676, h: 560, turn: -0.25, t: twos(t), slit: 0.9, col: "#ffffff" }));
 }
 
 /** The whole move. */
@@ -845,13 +978,14 @@ export function shrine(F, t) {
   }
   F.cels((P) => {
     flying(P, t, view);
+    if (!high) rain(P, t, { a: 0.7 });
     if (t >= LAUNCH && !high) burst(P, t - LAUNCH, 640, 360, 30, 700, "#e8ff90", 41);
   });
   if (high) {
     if (t < 6.48) F.sky("SPEED", { t, a: "#e2ff80", aa: 0.4 * (1 - ramp(6.32, 6.48, t)), b: [720, 250, 0.74, 0], blend: "over" });
     flight(F, t);
   }
-  const hit = Math.max(0, t - 5.05), dark = smooth(7.04, 7.19, t);
+  const hit = Math.max(0, t - 5.05), dark = smooth(7.1, 7.2, t);
   return {
     bloom: high ? 0.6 : 0.5, knee: high ? 0.96 : 0.92, vig: 0.5, bars: 0.09, fade: 0.68 * dark,
     flash: t >= CUT - 1e-6 && t < CUT + FR - 1e-6 ? 0.16 : 0, flashC: [0.7, 1, 0.35],
