@@ -17,7 +17,7 @@
 
 import { useFrame } from "@react-three/fiber";
 import { useEffect, useRef } from "react";
-import { BoxGeometry, Color, Object3D } from "three";
+import { Box3, BoxGeometry, Color, Object3D, Sphere, Vector3 } from "three";
 import { glow, mat } from "../palette";
 import { unitsBlock } from "./parts/units-layout";
 
@@ -43,6 +43,9 @@ const INTERVAL = 0.22; // s between departures
 const NF = 8; // concurrent flourish copies, comfortably above FLY / INTERVAL
 
 const LAYOUT = unitsBlock(SHOWN, EDGE); // where cube n sits, in fill order — computed once
+// the flourish flies between the lone cube and the block
+const FLIGHT_BOUNDS = new Box3().setFromArray(LAYOUT.positions).translate(new Vector3(BLOCK_X, 0, 0)).expandByPoint(new Vector3(CUBE_POS.x, CUBE_POS.y, CUBE_POS.z)).getBoundingSphere(new Sphere());
+FLIGHT_BOUNDS.radius += 1.2;
 const CUBE_GEO = new BoxGeometry(CUBE_SIZE, CUBE_SIZE, CUBE_SIZE);
 
 const ease = (u) => u * u * (3 - 2 * u); // smoothstep: slow in, slow out
@@ -130,6 +133,8 @@ export default function Units({ near }) {
       mesh.setMatrixAt(n, dummy.matrix);
     }
     mesh.instanceMatrix.needsUpdate = true;
+    mesh.count = SHOWN; // the sphere is of the full block: at count 0 it would be empty
+    mesh.computeBoundingSphere();
     mesh.count = 0;
   }, []);
 
@@ -187,7 +192,7 @@ export default function Units({ near }) {
   return (
     <group>
       <group position={[BLOCK_X, 0, 0]}>
-        <instancedMesh ref={blockRef} args={[CUBE_GEO, coralMat.current, SHOWN]} castShadow receiveShadow frustumCulled={false} />
+        <instancedMesh ref={blockRef} args={[CUBE_GEO, coralMat.current, SHOWN]} castShadow receiveShadow />
       </group>
 
       {/* The lone cube stays literally tiny — same size as one block cube,
@@ -205,7 +210,7 @@ export default function Units({ near }) {
         </mesh>
       </group>
 
-      <instancedMesh ref={flourishRef} args={[CUBE_GEO, mat("#ffffff", { roughness: 0.45 }), NF]} castShadow frustumCulled={false} />
+      <instancedMesh ref={flourishRef} args={[CUBE_GEO, mat("#ffffff", { roughness: 0.45 }), NF]} castShadow boundingSphere={FLIGHT_BOUNDS} />
     </group>
   );
 }

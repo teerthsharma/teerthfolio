@@ -19,7 +19,7 @@
 
 import { useFrame } from "@react-three/fiber";
 import { useLayoutEffect, useMemo, useRef } from "react";
-import { AdditiveBlending, BoxGeometry, Color, MeshBasicMaterial, Object3D } from "three";
+import { AdditiveBlending, BoxGeometry, Color, MeshBasicMaterial, Object3D, Sphere, Vector3 } from "three";
 import { C, lamp, mat } from "../palette";
 import {
   CAVE_X,
@@ -44,6 +44,7 @@ const tmpColor = new Color();
 const SNOW_N = 14;
 const SNOW_CYCLE = 4.2; // s for one cube to lift clear of the skyline
 const SNOW_RISE = 5; // m climbed before it thins out of sight
+const SNOW_BOUNDS = new Sphere(new Vector3(CAVE_X, FLOAT_BOTTOM * 0.35 + SNOW_RISE / 2, CAVE_Z), SNOW_RISE / 2 + 0.8);
 const frac = (x) => x - Math.floor(x);
 
 const clamp01 = (x) => (x < 0 ? 0 : x > 1 ? 1 : x);
@@ -211,7 +212,7 @@ export default function Arena({ place, near }) {
       </mesh>
 
       {/* the anomaly: cube snow, lifting out of the cave */}
-      <instancedMesh ref={snowRef} args={[unitBox, snowMat, SNOW_N]} frustumCulled={false} castShadow />
+      <instancedMesh ref={snowRef} args={[unitBox, snowMat, SNOW_N]} boundingSphere={SNOW_BOUNDS} castShadow />
     </group>
   );
 }

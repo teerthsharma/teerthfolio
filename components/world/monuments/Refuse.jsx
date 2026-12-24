@@ -37,7 +37,7 @@
 
 import { useFrame } from "@react-three/fiber";
 import { useLayoutEffect, useMemo, useRef } from "react";
-import { BoxGeometry, CircleGeometry, Color, ConeGeometry, CylinderGeometry, IcosahedronGeometry, Object3D, SphereGeometry } from "three";
+import { BoxGeometry, CircleGeometry, Color, ConeGeometry, CylinderGeometry, IcosahedronGeometry, Object3D, Sphere, SphereGeometry, Vector3 } from "three";
 import { useUi } from "../../../lib/world/store";
 import { clamp, damp, easeOutBack } from "../life/util";
 import { C, glow, lamp, mat } from "../palette";
@@ -139,6 +139,8 @@ const HALO_GEO = new CircleGeometry(0.5, 20);
 const MOTE_GEO = new IcosahedronGeometry(0.07, 0);
 const GATE_POST_GEO = new BoxGeometry(0.3, 1.1, 0.3);
 const GATE_ARM_SEG_GEO = new BoxGeometry(GATE_ARM_SEG_LEN, 0.18, 0.18);
+const PLATE_BOUNDS = new Sphere(new Vector3(0, 0, PEG_REST), 1.8); // hinge-local: the plaque and its halos
+const MOTE_BOUNDS = new Sphere(new Vector3(0, 2.5, 0), Math.hypot(MOTE_R, 2.5) + 0.2);
 const GATE_BEACON_GEO = new IcosahedronGeometry(0.18, 0);
 const COUNTER_GEO = new BoxGeometry(COUNTER_W, COUNTER_H, COUNTER_D);
 const COUNTER_TRIM_GEO = new BoxGeometry(COUNTER_W + 0.04, 0.05, COUNTER_D + 0.04);
@@ -267,6 +269,7 @@ export default function Refuse({ place }) {
     }
     if (armARef.current) armARef.current.instanceMatrix.needsUpdate = true;
     if (armWhiteRef.current) armWhiteRef.current.instanceMatrix.needsUpdate = true;
+    for (const ref of [armARef, armWhiteRef]) ref.current?.computeBoundingSphere(); // placed once, culled by these
   }, []);
 
   useFrame((_, delta) => {
@@ -340,9 +343,9 @@ export default function Refuse({ place }) {
           than closed on a guess (fix 1) */}
       <group position={[0, HINGE_Y, HINGE_Z]} rotation={[TILT_X, 0, 0]}>
         <mesh receiveShadow position={[0, 0, PANEL_Z]} geometry={PANEL_GEO} material={panelMat} />
-        <instancedMesh ref={halfPegRef} args={[HALF_PEG_GEO, halfPegMat, PLANIMETER_REF.length * 2]} castShadow frustumCulled={false} />
-        <instancedMesh ref={studRef} args={[STUD_GEO, studMat, PLANIMETER_REF.length * 2]} frustumCulled={false} />
-        <instancedMesh ref={haloRef} args={[HALO_GEO, haloMat, PLANIMETER_REF.length]} frustumCulled={false} />
+        <instancedMesh ref={halfPegRef} args={[HALF_PEG_GEO, halfPegMat, PLANIMETER_REF.length * 2]} castShadow boundingSphere={PLATE_BOUNDS} />
+        <instancedMesh ref={studRef} args={[STUD_GEO, studMat, PLANIMETER_REF.length * 2]} boundingSphere={PLATE_BOUNDS} />
+        <instancedMesh ref={haloRef} args={[HALO_GEO, haloMat, PLANIMETER_REF.length]} boundingSphere={PLATE_BOUNDS} />
       </group>
 
       <group ref={armRef} position={[0, ARM_Y, -0.35]}>
@@ -365,14 +368,14 @@ export default function Refuse({ place }) {
       {/* a checkpoint that refuses: the boom drops while a refusal is held */}
       <mesh castShadow position={[GATE_X, 0.55, GATE_Z]} geometry={GATE_POST_GEO} material={foundMat} />
       <group ref={gatePivotRef} position={[GATE_X, 1.1, GATE_Z]} rotation={[0, 0, 1.35]}>
-        <instancedMesh ref={armARef} args={[GATE_ARM_SEG_GEO, trimMat, 2]} castShadow frustumCulled={false} />
-        <instancedMesh ref={armWhiteRef} args={[GATE_ARM_SEG_GEO, wallMat, 2]} castShadow frustumCulled={false} />
+        <instancedMesh ref={armARef} args={[GATE_ARM_SEG_GEO, trimMat, 2]} castShadow />
+        <instancedMesh ref={armWhiteRef} args={[GATE_ARM_SEG_GEO, wallMat, 2]} castShadow />
       </group>
       <mesh position={[GATE_X, 1.3, GATE_Z]} geometry={GATE_BEACON_GEO} material={beaconMat} />
 
       {/* the radioactive area, visible on the ground: rising motes only --
           judges' fix 2 removed the flat glow disc ("yellow pee stains") */}
-      <instancedMesh ref={moteRef} args={[MOTE_GEO, moteMat, MOTES.length]} frustumCulled={false} />
+      <instancedMesh ref={moteRef} args={[MOTE_GEO, moteMat, MOTES.length]} boundingSphere={MOTE_BOUNDS} />
     </group>
   );
 }

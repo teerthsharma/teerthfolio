@@ -81,13 +81,14 @@ export default function Chain() {
     lobes.instanceMatrix.needsUpdate = true;
     ridges.instanceMatrix.needsUpdate = true;
     threads.instanceMatrix.needsUpdate = true;
+    for (const m of [lobes, ridges, threads]) m.computeBoundingSphere(); // placed once, culled by these
   }, []);
 
   return (
     <group>
-      <instancedMesh ref={lobesRef} args={[LOBE_GEO, iceMat, LOBES_N]} castShadow frustumCulled={false} />
-      <instancedMesh ref={ridgesRef} args={[STICK_GEO, iceMat, N]} castShadow frustumCulled={false} />
-      <instancedMesh ref={threadsRef} args={[STICK_GEO, iceMat, N]} frustumCulled={false} />
+      <instancedMesh ref={lobesRef} args={[LOBE_GEO, iceMat, LOBES_N]} castShadow />
+      <instancedMesh ref={ridgesRef} args={[STICK_GEO, iceMat, N]} castShadow />
+      <instancedMesh ref={threadsRef} args={[STICK_GEO, iceMat, N]} />
     </group>
   );
 }

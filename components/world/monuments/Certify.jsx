@@ -26,7 +26,7 @@
 
 import { useFrame } from "@react-three/fiber";
 import { useEffect, useMemo, useRef } from "react";
-import { BoxGeometry, CircleGeometry, ConeGeometry, DoubleSide, CylinderGeometry, IcosahedronGeometry, Object3D, RingGeometry } from "three";
+import { BoxGeometry, CircleGeometry, ConeGeometry, CylinderGeometry, DoubleSide, IcosahedronGeometry, Object3D, RingGeometry, Sphere, Vector3 } from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { useUi } from "../../../lib/world/store";
 import { damp } from "../life/util";
@@ -110,6 +110,8 @@ const MARBLE_COUNT = START_X.length; // 6, the fixed drop sequence
 const TEAR_SLOTS = 2; // shared halves for whichever marble is tearing
 const MOTE_COUNT = 10;
 const MOTE_ANGLE = Array.from({ length: MOTE_COUNT }, (_, i) => (i / MOTE_COUNT) * Math.PI * 2);
+// roof, pools and motes: fixed, never computed from a frame, because hidden marbles and pulses park at (0,-4,0)
+const ROOF_BOUNDS = new Sphere(new Vector3(0, 2.45, 0.9), 3.8);
 const PULSE_CONVERGE = 0.8, PULSE_SPLIT = 0.5; // s, once a cycle (item 2)
 
 // --- static geometry, built once and merged into three draw calls per
@@ -387,17 +389,9 @@ export default function Certify({ place, near: nearProp }) {
       <mesh geometry={poolGeo} material={matPoolL} position={[-POOL_X, POOL_H / 2, POOL_Z]} receiveShadow />
       <mesh geometry={poolGeo} material={matPoolR} position={[POOL_X, POOL_H / 2, POOL_Z]} receiveShadow />
 
-      {/* frustumCulled=false on marbleMesh/pulseMesh: three's InstancedMesh
-          only computes its bounding sphere once, lazily, from whatever
-          instance matrices exist the first time culling runs; both meshes
-          park hidden instances at (0,-4,0) most of the time (round-1 fix #1
-          root cause -- confirmed live: mesh/material were correct, only
-          frustumCulled stuck true against a sphere frozen on a parked
-          frame), so a frozen sphere anchored there can cull the whole mesh
-          forever even while its live instances sit up on the roof. */}
-      <instancedMesh ref={marbleMesh} args={[marbleGeo, matMarble, MARBLE_COUNT + TEAR_SLOTS]} frustumCulled={false} />
-      <instancedMesh ref={moteMesh} args={[moteGeo, matMote, MOTE_COUNT]} />
-      <instancedMesh ref={pulseMesh} args={[pulseGeo, matPulse, 4]} frustumCulled={false} />
+      <instancedMesh ref={marbleMesh} args={[marbleGeo, matMarble, MARBLE_COUNT + TEAR_SLOTS]} boundingSphere={ROOF_BOUNDS} />
+      <instancedMesh ref={moteMesh} args={[moteGeo, matMote, MOTE_COUNT]} boundingSphere={ROOF_BOUNDS} />
+      <instancedMesh ref={pulseMesh} args={[pulseGeo, matPulse, 4]} boundingSphere={ROOF_BOUNDS} />
     </group>
   );
 }

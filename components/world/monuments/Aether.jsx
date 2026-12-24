@@ -165,6 +165,7 @@ export default function Aether({ place, near }) {
       }
       lm.instanceMatrix.needsUpdate = true;
     }
+    for (const m of [sm, wm, cm, ca, lm]) m?.computeBoundingSphere(); // placed once, culled by these
   }, []);
 
   useFrame((_, dt) => {
@@ -200,7 +201,7 @@ export default function Aether({ place, near }) {
           base reads as a standing carousel and not an open cage */}
       <mesh position={[0, PLATFORM_TOP + DRUM_H / 2, 0]} castShadow receiveShadow material={DRUM_MAT} geometry={DRUM_GEO} />
       <mesh position={[0, 1.2, 0]} material={BAND_MAT} geometry={BAND_GEO} />
-      <instancedMesh ref={windowRef} args={[WINDOW_GEO, windowMat, WINDOW_COUNT]} frustumCulled={false} />
+      <instancedMesh ref={windowRef} args={[WINDOW_GEO, windowMat, WINDOW_COUNT]} />
 
       <mesh position={[0, PLATFORM_TOP + POLE_H / 2, 0]} castShadow material={POLE_MAT} geometry={POLE_GEO} />
 
@@ -208,8 +209,8 @@ export default function Aether({ place, near }) {
           ride reads as a standing carousel and not a parasol on a stick —
           half in the project's colour, half charcoal, both visible through
           to the lamps turning inside */}
-      <instancedMesh ref={supportRef} args={[SUPPORT_GEO, POLE_MAT, HALF_SUPPORT]} castShadow frustumCulled={false} />
-      <instancedMesh ref={supportAccentRef} args={[SUPPORT_GEO, accentPoleMat, HALF_SUPPORT]} castShadow frustumCulled={false} />
+      <instancedMesh ref={supportRef} args={[SUPPORT_GEO, POLE_MAT, HALF_SUPPORT]} castShadow />
+      <instancedMesh ref={supportAccentRef} args={[SUPPORT_GEO, accentPoleMat, HALF_SUPPORT]} castShadow />
 
       <mesh position={[0, RIM_Y, 0]} rotation={[Math.PI / 2, 0, 0]} material={rimMat} geometry={RIM_GEO} />
       <mesh position={[0, RIM_Y + 0.65, 0]} castShadow material={canopyMat} geometry={CANOPY_GEO} />
@@ -224,9 +225,9 @@ export default function Aether({ place, near }) {
           all turning together — a real ride, spinning up, cruising,
           decelerating to a dead stop, holding, then letting go again */}
       <group ref={spinRef} position={[0, TIER_Y, 0]}>
-        <instancedMesh ref={spokeRef} args={[SPOKE_GEO, SPOKE_MAT, SPOKE_COUNT]} frustumCulled={false} />
+        <instancedMesh ref={spokeRef} args={[SPOKE_GEO, SPOKE_MAT, SPOKE_COUNT]} />
         <mesh rotation={[Math.PI / 2, 0, 0]} material={RAIL_MAT} geometry={RAIL_GEO} />
-        <instancedMesh ref={lampRef} args={[LAMP_GEO, lampMat, LAMP_COUNT]} frustumCulled={false} />
+        <instancedMesh ref={lampRef} args={[LAMP_GEO, lampMat, LAMP_COUNT]} />
       </group>
     </group>
   );
