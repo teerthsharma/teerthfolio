@@ -34,7 +34,7 @@
 import { sceneT } from "../../../../lib/world/cutscene/clock";
 import { useFrame } from "@react-three/fiber";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { CapsuleGeometry, Color, DoubleSide, Vector3, MeshBasicMaterial, MeshPhysicalMaterial, MeshStandardMaterial, NormalBlending, RingGeometry } from "three";
+import { CapsuleGeometry, Color, DoubleSide, Vector3, MeshBasicMaterial, MeshStandardMaterial, NormalBlending, RingGeometry } from "three";
 import { JUMP_IN, RADIATION, SKIP_WINDOW } from "../../../../lib/world/moments";
 import { cutsceneMode } from "../../../../lib/world/cutscene/timeline";
 import { AWAKE, awakeMode, flyAt, powerAt } from "../../../../lib/world/awakening";
@@ -47,6 +47,7 @@ import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js
 import { buildSealD, FLIPPER_REST, MOUTH, PIVOT, SKULL } from "./D-parts";
 import { CutLook, CutNails } from "./CutLook";
 import { inkHull, lockMaterial, toonPatch } from "../toon";
+import { FlatShadow } from "../../MoverShadow";
 
 // where the cutscene moves read the pup mouth and nose, world space (written every frame of a scene)
 live.anchors ??= { mouth: new Vector3(), nose: new Vector3() };
@@ -101,6 +102,7 @@ function Toon({ geometry, coat, ink, hull }) {
   return (
     <mesh ref={(o) => o && lockMaterial(o, coat)} geometry={geometry} material={coat} userData={CORE} castShadow receiveShadow>
       <mesh ref={(o) => o && lockMaterial(o, ink)} geometry={geometry} material={ink} visible={hull} />
+      <FlatShadow geometry={geometry} />
     </mesh>
   );
 }
@@ -108,7 +110,7 @@ function Toon({ geometry, coat, ink, hull }) {
 function materials() {
   return {
     coat: toonPatch(new MeshStandardMaterial({ vertexColors: true, roughness: 1, metalness: 0, emissive: new Color("#000000"), emissiveIntensity: 0 })),
-    eye: new MeshPhysicalMaterial({ vertexColors: true, roughness: 0.15, clearcoat: 1, clearcoatRoughness: 0.04 }),
+    eye: Object.assign(new MeshStandardMaterial({ vertexColors: true, roughness: 0.15 }), { clearcoat: 1 }), // the cutscenes know the eyes by it
     glint: new MeshBasicMaterial({ color: "#ffffff", toneMapped: false }),
     mouth: toonPatch(new MeshStandardMaterial({ vertexColors: true, roughness: 1 })),
     ink: inkHull(),

@@ -10,6 +10,7 @@ import { useFrame } from "@react-three/fiber";
 import { useEffect, useLayoutEffect, useMemo, useRef } from "react";
 import { BoxGeometry, Color, CylinderGeometry, Float32BufferAttribute, IcosahedronGeometry, LatheGeometry, Object3D, Quaternion, Vector2, Vector3 } from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
+import { packVisible } from "../../lib/world/cull";
 import { tickToys } from "../../lib/world/toys";
 import { live } from "../../lib/world/store";
 import { WORLD } from "./Controller";
@@ -152,6 +153,10 @@ export default function Toys() {
     t.instanceColor.needsUpdate = true;
     c.instanceColor.needsUpdate = true;
   }, [toys, cubes]);
+
+  useEffect(() => {
+    [tntRef, cubeRef, pinRef, ballRef, coneRef].forEach((r) => packVisible(r.current));
+  }, []);
 
   useFrame((state, delta) => {
     const dt = Math.min(delta, 0.1);

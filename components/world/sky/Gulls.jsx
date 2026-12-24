@@ -9,7 +9,9 @@
 import { useFrame } from "@react-three/fiber";
 import { useLayoutEffect, useMemo, useRef } from "react";
 import { BufferGeometry, Color, DoubleSide, Euler, Float32BufferAttribute, MeshDepthMaterial, MeshStandardMaterial, Object3D, RGBADepthPacking } from "three";
+import { TINT } from "../../../lib/world/shading";
 import { live } from "../../../lib/world/store";
+import { flatShadow } from "../MoverShadow";
 import { C } from "../palette";
 
 const BIRDS = 7;
@@ -79,13 +81,7 @@ function buildBird() {
 // The wingbeat: every vertex past the shoulder turns about it. Flapping
 // comes in bursts (a slow cycle per bird), gliding holds a slight dihedral.
 const time = { value: 0 };
-function flap(shader) {
-  shader.uniforms.uTime = time;
-  shader.vertexShader = shader.vertexShader
-    .replace("void main() {", "uniform float uTime;\nvoid main() {")
-    .replace(
-      "#include <begin_vertex>",
-      /* glsl */ `
+const WING = /* glsl */ `
       vec3 transformed = vec3(position);
       float ax = abs(position.x);
       if (ax > ${SHOULDER.toFixed(3)}) {
@@ -96,8 +92,12 @@ function flap(shader) {
         transformed.x = sign(position.x) * (${SHOULDER.toFixed(3)} + r * cos(a));
         transformed.y = position.y + r * sin(a);
       }
-      `,
-    );
+      `;
+function flap(shader) {
+  Object.assign(shader.uniforms, TINT, { uTime: time, uFlat: { value: 1 }, uWall: { value: 0 }, uSkyMore: { value: 0 } });
+  shader.vertexShader = shader.vertexShader
+    .replace("void main() {", "uniform float uTime;\nvoid main() {")
+    .replace("#include <begin_vertex>", WING);
 }
 
 const dummy = new Object3D();
@@ -118,6 +118,8 @@ export default function Gulls() {
     m.customProgramCacheKey = () => "sky-gull-depth";
     return m;
   }, []);
+  const shade = useMemo(() => flatShadow({ begin: WING, head: "uniform float uTime;", uniforms: { uTime: time }, lift: 0.3, strength: 0.8 }), []);
+  const shadow = useRef();
   const flock = useRef({ x: live.seal.x, z: live.seal.z + AHEAD });
   const birds = useMemo(
     () => Array.from({ length: BIRDS }, (_, i) => ({
@@ -132,6 +134,9 @@ export default function Gulls() {
   useLayoutEffect(() => {
     if (ref.current) ref.current.customDepthMaterial = depth;
   }, [depth]);
+  useLayoutEffect(() => {
+    shadow.current.instanceMatrix = ref.current.instanceMatrix; // the same birds, laid on the ground
+  }, []);
 
   useFrame(({ clock }, delta) => {
     const mesh = ref.current;
@@ -160,5 +165,10 @@ export default function Gulls() {
     mesh.instanceMatrix.needsUpdate = true;
   });
 
-  return <instancedMesh ref={ref} args={[geometry, material, BIRDS]} castShadow frustumCulled={false} />;
+  return (
+    <>
+      <instancedMesh ref={ref} args={[geometry, material, BIRDS]} castShadow frustumCulled={false} />
+      <instancedMesh ref={shadow} args={[geometry, shade, BIRDS]} onBeforeRender={shade.userData.lay} renderOrder={1.5} frustumCulled={false} raycast={() => null} />
+    </>
+  );
 }

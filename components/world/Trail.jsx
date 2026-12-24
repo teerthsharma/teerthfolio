@@ -194,7 +194,9 @@ export default function Trail() {
     // recent row is older than that, every row's alpha already faded to 0
     // through this same loop on an earlier frame — skip the 7,168-float
     // rewrite and its GPU upload until the next row is written.
-    if (t - bufs.lastWriteT > STALE_AGE) return;
+    const faded = t - bufs.lastWriteT > STALE_AGE;
+    bufs.geometry.setDrawRange(0, faded ? 0 : Infinity);
+    if (faded) return;
     const glow = live.travelTo ? 1.7 : 1; // a list trip: the groove glows brighter
 
     const { colors, rowTime, head } = bufs;

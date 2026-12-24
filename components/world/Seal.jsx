@@ -18,6 +18,8 @@
 // +y up. The belly rests at y = 0, sunk a centimetre or two, never above it.
 
 import { plinthLift } from "../../lib/world/plinth";
+import { WATER_Y, heightAt } from "../../lib/world/terrain";
+import { groundShown, pupShadow } from "./MoverShadow";
 import { sceneT } from "../../lib/world/cutscene/clock";
 import { useFrame } from "@react-three/fiber";
 import { useEffect, useMemo, useRef } from "react";
@@ -57,6 +59,7 @@ function contactShadow() {
         float skirt = 1.0 - smoothstep(0.2, 1.0, r);
         float occlusion = clamp(core * 0.55 + skirt * 0.35, 0.0, 1.0) * strength;
         gl_FragColor = vec4(mix(vec3(1.0), vec3(0.62, 0.66, 0.84), occlusion), 1.0);
+        #include <colorspace_fragment>
       }`,
   });
 }
@@ -80,7 +83,11 @@ export default function Seal() {
     // air: a whirlpool or geyser throw (motion.js). ride: on the loop ribbon
     // (lib/world/loop.js): rideY is the origin's height, ridePitch rolls the
     // body round the loop, inverted over the top.
-    root.current.position.set(s.x, s.ride ? s.rideY : (s.climb || 0) + (live.inStage ? 0 : plinthLift(s.x, s.z)) + (s.air || 0) * (s.airHeight || 3.2), s.z);
+    const floor = (s.climb || 0) + (live.inStage ? 0 : plinthLift(s.x, s.z));
+    root.current.position.set(s.x, s.ride ? s.rideY : floor + (s.air || 0) * (s.airHeight || 3.2), s.z);
+    // the flattened shadow lies on whatever is under the pup: the water while it swims
+    pupShadow.uniforms.uY.value = (s.water > 0 ? WATER_Y : Math.max(floor, heightAt(s.x, s.z))) + 0.02;
+    pupShadow.uniforms.uOn.value = s.ride || !groundShown(state.scene) ? 0 : 1;
     root.current.rotation.order = "YXZ";
     root.current.rotation.x = s.ride ? -s.ridePitch : 0;
     root.current.rotation.y = s.heading + drive.bodyYaw;

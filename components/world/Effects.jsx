@@ -16,6 +16,7 @@ import {
   RingGeometry,
   Shape,
 } from "three";
+import { packVisible } from "../../lib/world/cull";
 import { JUMP_IN, SKIP_WINDOW } from "../../lib/world/moments";
 import { PLACE_BY_ID } from "../../lib/world/places";
 import { riverAt } from "../../lib/world/river";
@@ -243,6 +244,10 @@ export default function Effects() {
   useEffect(() => {
     if (started && jumpArmed) prev.current.jumpPending = true;
   }, [started, jumpArmed]);
+
+  useEffect(() => {
+    [puffRef, sprayRef, confettiRef].forEach((r) => packVisible(r.current));
+  }, []);
 
   // Discovery confetti: watch which building is open.
   const openId = useUi((s) => s.open);

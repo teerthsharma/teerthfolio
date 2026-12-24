@@ -25,6 +25,7 @@ import {
   Vector3,
 } from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
+import { packVisible } from "../../../lib/world/cull";
 import { DISTRICTS, districtAt } from "../../../lib/world/places";
 import { live } from "../../../lib/world/store";
 import { forbidden, mulberry32 } from "./spawn";
@@ -203,6 +204,7 @@ export default function Radiation() {
     if (mesh) {
       for (let i = 0; i < motes.length; i++) mesh.setColorAt(i, new Color(motes[i].color));
       if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
+      packVisible(mesh); // the signs stay whole: the light bake reads them
     }
   }, [motes]);
 
