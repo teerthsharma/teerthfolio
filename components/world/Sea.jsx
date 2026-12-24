@@ -20,6 +20,7 @@ import Whale from "./sea/Whale";
 // river's waterMaterial (sea/River.jsx).
 function seaMaterial(time) {
   const m = new MeshStandardMaterial({ color: C.sea, ...SURFACE.water });
+  m.defines.WHOLE = ""; // no cutaway
   m.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, TINT, { uTime: time });
     shader.vertexShader = patch(shader.vertexShader, [

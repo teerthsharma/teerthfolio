@@ -22,6 +22,7 @@ const DRIFT = 2.3; // streaks travel a touch faster than a rider (motion.js MOTI
 
 function waterMaterial(time) {
   const m = new MeshStandardMaterial({ vertexColors: true, ...SURFACE.water });
+  m.defines.WHOLE = ""; // no cutaway
   m.userData.essential = true; // boot.js
   m.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, TINT, { uTime: time });
