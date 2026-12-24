@@ -110,7 +110,7 @@ function Toon({ geometry, coat, ink, hull }) {
 function materials() {
   return {
     coat: toonPatch(new MeshStandardMaterial({ vertexColors: true, roughness: 1, metalness: 0, emissive: new Color("#000000"), emissiveIntensity: 0 })),
-    eye: Object.assign(new MeshStandardMaterial({ vertexColors: true, roughness: 0.15 }), { clearcoat: 1 }), // the cutscenes know the eyes by it
+    eye: new MeshStandardMaterial({ vertexColors: true, roughness: 0.15, userData: { eye: true } }), // the cutscenes know the eyes by it
     glint: new MeshBasicMaterial({ color: "#ffffff", toneMapped: false }),
     mouth: toonPatch(new MeshStandardMaterial({ vertexColors: true, roughness: 1 })),
     ink: inkHull(),

@@ -216,6 +216,8 @@ function warmCourt() {
   for (const o of [m.legs, m.up, m.leaves, m.stones, m.shards, m.dust, m.glows, m.soul, m.rings, m.motes, m.word[0], m.word[1], m.flashMesh]) add(o, false);
   w.scene.traverse((o) => { if (o.isLight) { lights.push(o); o.layers.enable(5); } });
   const rt = new WebGLRenderTarget(16, 16);
+  rt.isXRRenderTarget = true; // keys the programs as the canvas does, the one the frames draw into
+  rt.texture.colorSpace = w.gl.outputColorSpace;
   const wcam = w.camera.clone();
   wcam.layers.set(5);
   // the pup's cel twins: one mesh a frame, so no single frame pays for all of its programs

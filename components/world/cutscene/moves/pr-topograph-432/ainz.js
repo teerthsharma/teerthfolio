@@ -147,7 +147,7 @@ export function pupClay(root) {
   root.traverse((o) => {
     if (!o.isMesh || Array.isArray(o.material) || o.userData.inkHull) return;
     const m = o.material;
-    if (m.isShaderMaterial || m.isMeshBasicMaterial || !m.vertexColors || (m.clearcoat ?? 0) > 0.9) return;
+    if (m.isShaderMaterial || m.isMeshBasicMaterial || !m.vertexColors || m.userData.eye) return;
     let t = twins.get(m);
     if (!t) twins.set(m, (t = toon()));
     const hull = new Mesh(o.geometry, inkMat());

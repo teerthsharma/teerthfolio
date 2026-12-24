@@ -184,7 +184,12 @@ export default function Move(cut) {
       });
       for (const o of [m.lens.mesh, m.flash, m.sh.shards, m.sh.veil, m.sh.wave]) if (!o.visible) { hidden.push(o); o.visible = true; }
       skin.current?.set(true);
-      try { gl.compile(scene, camera); } catch { /* the first draw compiles instead */ }
+      try {
+        gl.compile(scene, camera);
+        gl.setRenderTarget(m.sh.old); // the two grabs draw the island into a target, which keys programs of its own
+        gl.compile(scene, camera);
+      } catch { /* the first draw compiles instead */ }
+      gl.setRenderTarget(null);
       skin.current?.set(false);
       for (const o of hidden) o.visible = false;
     }

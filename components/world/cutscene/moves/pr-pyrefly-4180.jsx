@@ -19,7 +19,7 @@
 
 import { useFrame, useThree } from "@react-three/fiber";
 import { useEffect, useMemo, useRef } from "react";
-import { BoxGeometry, Color, DoubleSide, Group, HalfFloatType, InstancedMesh, Mesh, Object3D, ShaderMaterial, SphereGeometry, Vector3, WebGLRenderTarget } from "three";
+import { BoxGeometry, Color, DoubleSide, Group, InstancedMesh, Mesh, Object3D, ShaderMaterial, SphereGeometry, Vector3, WebGLRenderTarget } from "three";
 import { radiusAt, turnFor } from "../../../../lib/world/cutscene/timeline";
 import { live } from "../../../../lib/world/store";
 import { Stage, onTwos, signAt, smooth, useCutFrame } from "../kit";
@@ -250,8 +250,9 @@ export default function Move(cut) {
         th.add(d);
         warm.push(d);
       }
-      // the composer draws into a half-float target, which keys the programs differently from the canvas: compile into one
-      const rt = new WebGLRenderTarget(8, 8, { type: HalfFloatType });
+      const rt = new WebGLRenderTarget(8, 8);
+      rt.isXRRenderTarget = true; // keys the programs as the canvas does, the one the frames draw into
+      rt.texture.colorSpace = gl.outputColorSpace;
       const prevRt = gl.getRenderTarget();
       const rv = rig.current.visible;
       rig.current.visible = true;

@@ -52,7 +52,7 @@ export function pupBlue(root) {
     const m = o.material;
     let p = twins.get(m);
     if (!p) {
-      p = m.isMeshBasicMaterial ? new ShaderMaterial({ uniforms: { uC: { value: rgb(CREAM) } }, vertexShader: "void main() { gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }", fragmentShader: "uniform vec3 uC; void main() { gl_FragColor = vec4(uC, 1.0); }" }) : twin(m, Boolean(m.clearcoat >= 1));
+      p = m.isMeshBasicMaterial ? new ShaderMaterial({ uniforms: { uC: { value: rgb(CREAM) } }, vertexShader: "void main() { gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }", fragmentShader: "uniform vec3 uC; void main() { gl_FragColor = vec4(uC, 1.0); }" }) : twin(m, Boolean(m.userData.eye));
       twins.set(m, p);
     }
     list.push([o, m, p]);
@@ -61,7 +61,7 @@ export function pupBlue(root) {
   const hullMat = silMaterial(true);
   hullMat.uniforms.uC.value = rgb(PUP_LINE);
   for (const [o, m] of list) {
-    if (m.clearcoat >= 1 || m.isMeshBasicMaterial) continue;
+    if (m.userData.eye || m.isMeshBasicMaterial) continue;
     const n = o.geometry.attributes.position.count;
     if (n < 150 || !o.geometry.attributes.normal) continue;
     const h = new Mesh(hullOf(o.geometry, 0.022), hullMat);
