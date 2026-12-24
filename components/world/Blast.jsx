@@ -8,9 +8,10 @@
 // lib/world/toys.js.
 
 import { useFrame } from "@react-three/fiber";
-import { useLayoutEffect, useMemo, useRef } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef } from "react";
 import { BoxGeometry, CircleGeometry, Color, DoubleSide, IcosahedronGeometry, MeshBasicMaterial, MultiplyBlending, Object3D, RingGeometry } from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
+import { packVisible } from "../../lib/world/cull";
 import { live } from "../../lib/world/store";
 import { easeOutBack } from "./life/util";
 
@@ -108,6 +109,10 @@ export default function Blast() {
     }
     bitsRef.current.instanceColor.needsUpdate = true;
   };
+
+  useEffect(() => {
+    [smokeRef, bitsRef, scorchRef].forEach((r) => packVisible(r.current));
+  }, []);
 
   const boom = (x, z) => {
     const sm = smokeRef.current;
