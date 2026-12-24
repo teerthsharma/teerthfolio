@@ -109,7 +109,7 @@ const { meshes, floats, lights } = await page.evaluate((STRIDE) => {
       let e = o.matrixWorld.elements;
       if (o.isInstancedMesh) e = mul(e, o.instanceMatrix.array.subarray(k * 16, k * 16 + 16));
       const det = e[0] * (e[5] * e[10] - e[6] * e[9]) - e[4] * (e[1] * e[10] - e[2] * e[9]) + e[8] * (e[1] * e[6] - e[2] * e[5]);
-      if (Math.abs(det) < 1e-12) continue;
+      if (!(Math.abs(det) >= 1e-12)) continue; // NaN too: a count past the matrices there are (tier 4)
       const tint = o.instanceColor ? o.instanceColor.array.subarray(k * 3, k * 3 + 3) : [1, 1, 1];
       let emissive = 0;
       const first = n;
