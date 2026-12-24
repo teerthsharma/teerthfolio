@@ -10,7 +10,7 @@
 
 import { useFrame } from "@react-three/fiber";
 import { useMemo, useRef } from "react";
-import { BoxGeometry, Color, ConeGeometry, CylinderGeometry, DynamicDrawUsage, Float32BufferAttribute, MeshBasicMaterial, Object3D, SphereGeometry } from "three";
+import { BoxGeometry, Color, ConeGeometry, CylinderGeometry, DynamicDrawUsage, Float32BufferAttribute, MeshBasicMaterial, Object3D, Sphere, SphereGeometry, Vector3 } from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { live } from "../../lib/world/store";
 import { C, mat } from "./palette";
@@ -123,6 +123,7 @@ export default function LabDecor({ place, radius }) {
     };
   }, [R, side, tall, A, h, body, capCol]);
 
+  const smokeBounds = useMemo(() => new Sphere(new Vector3(chim[0] + 0.55, chim[1] + 2.1, chim[2]), 2.4), [chim]); // the puffs' rise and drift
   const smoke = useRef(null);
   const litMat = useMemo(() => mat("#ffffff", { vertexColors: true, roughness: 0.8 }), []);
   const metalMat = useMemo(() => mat("#ffffff", { vertexColors: true, roughness: 0.3, metalness: 0.7 }), []);
@@ -132,6 +133,7 @@ export default function LabDecor({ place, radius }) {
     const m = smoke.current;
     if (!m) return;
     if (Math.hypot(live.seal.x - place.x, live.seal.z - place.z) > 48) return; // ponytail: frozen while far; fine, it is out of frame
+    m.visible = true; // until this first update the puffs sit at the building's centre, outside the sphere
     const t = clock.elapsedTime;
     for (let i = 0; i < PUFFS; i++) {
       const u = (t * 0.22 + i / PUFFS) % 1;
@@ -149,7 +151,7 @@ export default function LabDecor({ place, radius }) {
       <mesh castShadow receiveShadow geometry={lit} material={litMat} />
       <mesh castShadow geometry={metalG} material={metalMat} />
       <mesh geometry={glowG} material={glowMat} />
-      <instancedMesh ref={smoke} args={[smokeGeo, smokeMat, PUFFS]} frustumCulled={false} instanceMatrix-usage={DynamicDrawUsage} />
+      <instancedMesh ref={smoke} args={[smokeGeo, smokeMat, PUFFS]} visible={false} boundingSphere={smokeBounds} instanceMatrix-usage={DynamicDrawUsage} />
     </group>
   );
 }

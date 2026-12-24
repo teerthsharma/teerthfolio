@@ -18,7 +18,7 @@
 
 import { useFrame } from "@react-three/fiber";
 import { useLayoutEffect, useMemo, useRef } from "react";
-import { CircleGeometry, CylinderGeometry, IcosahedronGeometry, Object3D, Quaternion, TorusGeometry, Vector3 } from "three";
+import { CircleGeometry, CylinderGeometry, IcosahedronGeometry, Object3D, Quaternion, Sphere, TorusGeometry, Vector3 } from "three";
 import { LAND_COLLIDERS } from "../../../lib/world/land";
 import { PLACES } from "../../../lib/world/places";
 import { MOAT } from "../../../lib/world/river";
@@ -157,6 +157,9 @@ const dropGeo = new IcosahedronGeometry(1, 1);
 const ringGeo = new TorusGeometry(1, 0.07, 5, 28).rotateX(Math.PI / 2);
 const lipGeo = new CylinderGeometry(POOL_R + 0.3, POOL_R + 0.55, 0.62, 16, 1, true);
 const poolGeo = new CircleGeometry(POOL_R + 0.32, 32).rotateX(-Math.PI / 2);
+const DROP_BOUNDS = new Sphere(new Vector3(KX, POOL_Y + 8.7, KZ), 10);
+const FOOT_BOUNDS = new Sphere(new Vector3(KX, WATER_Y, KZ), FOOT_R + 2.9);
+const POOL_BOUNDS = new Sphere(new Vector3(KX, POOL_Y, KZ), POOL_R + 0.3);
 
 function Uphill({ lively }) {
   const streams = useMemo(buildStreams, []);
@@ -173,10 +176,6 @@ function Uphill({ lively }) {
 
   // each drop's own way up: a golden-angle fan, so the column spreads
   const dropWay = useMemo(() => Array.from({ length: DROPS }, (_, i) => [i * 2.39996, 0.55 + 0.45 * ((i * 0.618) % 1)]), []);
-
-  useLayoutEffect(() => {
-    for (const ref of [dropRef, footRef, poolRef]) if (ref.current) ref.current.frustumCulled = false;
-  }, []);
 
   useFrame((state, dt) => {
     clock.current += Math.min(dt, 0.1) * (lively ? 1.7 : 1);
@@ -236,9 +235,9 @@ function Uphill({ lively }) {
       <mesh geometry={streams} material={streamMat} />
       <mesh position={[KX, POOL_Y - 0.28, KZ]} geometry={lipGeo} material={mat(C.ice, { roughness: 0.3 })} castShadow receiveShadow />
       <mesh position={[KX, POOL_Y, KZ]} geometry={poolGeo} material={poolMat} receiveShadow />
-      <instancedMesh ref={poolRef} args={[ringGeo, ringMat, POOL_RINGS]} />
-      <instancedMesh ref={footRef} args={[ringGeo, ringMat, STREAM_ANGLES.length * FOOT_RINGS]} />
-      <instancedMesh ref={dropRef} args={[dropGeo, dropMat, DROPS]} castShadow />
+      <instancedMesh ref={poolRef} args={[ringGeo, ringMat, POOL_RINGS]} boundingSphere={POOL_BOUNDS} />
+      <instancedMesh ref={footRef} args={[ringGeo, ringMat, STREAM_ANGLES.length * FOOT_RINGS]} boundingSphere={FOOT_BOUNDS} />
+      <instancedMesh ref={dropRef} args={[dropGeo, dropMat, DROPS]} castShadow boundingSphere={DROP_BOUNDS} />
     </group>
   );
 }

@@ -27,7 +27,7 @@
 
 import { useFrame } from "@react-three/fiber";
 import { useMemo, useRef } from "react";
-import { BoxGeometry, BufferGeometry, CircleGeometry, Color, CylinderGeometry, Float32BufferAttribute, IcosahedronGeometry, Object3D, SphereGeometry } from "three";
+import { BoxGeometry, BufferGeometry, CircleGeometry, Color, CylinderGeometry, Float32BufferAttribute, IcosahedronGeometry, Object3D, Sphere, SphereGeometry, Vector3 } from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { featuresForTier } from "../../../lib/quality/modes";
 import { GEYSER, LAND_COLLIDERS, onHighway } from "../../../lib/world/land";
@@ -36,8 +36,7 @@ import { waterGap } from "../../../lib/world/river";
 import { live, useUi } from "../../../lib/world/store";
 import { heightAt, WATER_Y } from "../../../lib/world/terrain";
 import { clamp, smoothstep } from "../life/util";
-import { C, glow, lamp, mat, REFLECT, SURFACE } from "../palette";
-import { useReflect } from "../useReflect";
+import { C, glow, lamp, mat, SURFACE } from "../palette";
 import {
   BUBBLES,
   BUILDUP_S,
@@ -70,6 +69,12 @@ const TF_ORANGE = DAM_PLACE.color; // #ff8f00, TensorFlow's own brand orange
 const GEYSER_COLOR = GEYSER_PLACE.radiation;
 
 const dummy = new Object3D();
+// a fixed sphere round where a moving group can go, so it is culled when off screen
+const around = (points, pad) => {
+  const s = new Sphere().setFromPoints(points);
+  s.radius += pad;
+  return s;
+};
 
 // ---- the dam: the glacier approach, the concrete body, road, accents ------
 
@@ -88,6 +93,7 @@ const SPILL_BEADS = SPILLWAYS.length * BEADS_PER;
 // how far proud of the wedge's own curving face each part sits, in metres
 const PROUD = 0.16;
 const faceAt = (ch, y) => ch.face * (1 - 0.45 * clamp(y / ch.h, 0, 1)) + PROUD;
+const SPILL_BOUNDS = around(SPILLWAYS.flatMap((ch) => [0.12, 0.9].map((k) => new Vector3(ch.x + ch.nx * faceAt(ch, ch.h * k), ch.h * k, ch.z + ch.nz * faceAt(ch, ch.h * k)))), 0.2);
 
 function Spillways({ boost }) {
   const beadRef = useRef();
@@ -147,7 +153,7 @@ function Spillways({ boost }) {
           />
         );
       })}
-      <instancedMesh ref={beadRef} args={[beadGeo, beadMat, SPILL_BEADS]} frustumCulled={false} />
+      <instancedMesh ref={beadRef} args={[beadGeo, beadMat, SPILL_BEADS]} boundingSphere={SPILL_BOUNDS} />
     </group>
   );
 }
@@ -166,6 +172,8 @@ const outletGeo = new CylinderGeometry(0.4, 0.46, 1.6, 10).rotateX(Math.PI / 2);
 const dropGeoOutlet = new IcosahedronGeometry(0.16, 0);
 const OUTLET_DROPS = 10;
 const OUTLET_BEADS = OUTLETS.length * OUTLET_DROPS;
+// from each pipe's tip (0.8 m out) to the farthest drop (3.6 m beyond it)
+const OUTLET_BOUNDS = around(OUTLETS.flatMap((o) => [0.8, 4.4].map((d) => new Vector3(o.x + o.nx * d, 0.6, o.z + o.nz * d))), 1.9);
 
 function Outlets({ boost }) {
   const beadRef = useRef();
@@ -209,7 +217,7 @@ function Outlets({ boost }) {
       {OUTLETS.map((o, i) => (
         <mesh key={i} position={[o.x, 0.9 + (i % 2) * 0.3, o.z]} rotation={[0, Math.atan2(o.nx, o.nz), 0]} geometry={outletGeo} material={pipeMat} />
       ))}
-      <instancedMesh ref={beadRef} args={[dropGeoOutlet, waterMat, OUTLET_BEADS]} frustumCulled={false} />
+      <instancedMesh ref={beadRef} args={[dropGeoOutlet, waterMat, OUTLET_BEADS]} boundingSphere={OUTLET_BOUNDS} />
     </group>
   );
 }
@@ -225,6 +233,7 @@ const dropGeo = new IcosahedronGeometry(1, 1);
 const steamGeo = new IcosahedronGeometry(0.55, 1);
 const splashGeo = new IcosahedronGeometry(0.22, 0);
 const bubbleGeo = new IcosahedronGeometry(0.1, 0);
+const GEYSER_BOUNDS = new Sphere(new Vector3(0, VENT_H + 3.9, 0), 10); // splash ring to the column's top, mound-local
 
 function Geyser({ boost }) {
   const dropRef = useRef();
@@ -367,10 +376,10 @@ function Geyser({ boost }) {
       <mesh geometry={moundGeo} material={mat(C.wood, { roughness: 0.75 })} castShadow receiveShadow />
       <mesh position={[0, VENT_H - 0.05, 0]} geometry={rimGeo} material={rimMat} />
       <mesh position={[0, VENT_H, 0]} geometry={ventGeo} material={mat(C.charcoal, { roughness: 0.6 })} />
-      <instancedMesh ref={steamRef} args={[steamGeo, steamMat, STEAM.length]} frustumCulled={false} />
-      <instancedMesh ref={buildupRef} args={[bubbleGeo, buildupMat, BUBBLES.length + PUFFS.length]} frustumCulled={false} />
-      <instancedMesh ref={dropRef} args={[dropGeo, dropMat, DROPS.length]} frustumCulled={false} />
-      <instancedMesh ref={splashRef} args={[splashGeo, splashMat, SPLASH.length]} frustumCulled={false} />
+      <instancedMesh ref={steamRef} args={[steamGeo, steamMat, STEAM.length]} boundingSphere={GEYSER_BOUNDS} />
+      <instancedMesh ref={buildupRef} args={[bubbleGeo, buildupMat, BUBBLES.length + PUFFS.length]} boundingSphere={GEYSER_BOUNDS} />
+      <instancedMesh ref={dropRef} args={[dropGeo, dropMat, DROPS.length]} boundingSphere={GEYSER_BOUNDS} />
+      <instancedMesh ref={splashRef} args={[splashGeo, splashMat, SPLASH.length]} boundingSphere={GEYSER_BOUNDS} />
     </group>
   );
 }
@@ -475,6 +484,7 @@ function ringsGeometry() {
 
 const RING_GEO = ringsGeometry();
 const BUBBLE_GEO = new SphereGeometry(0.07, 6, 4);
+const POT_BOUNDS = around(POTS.map((p) => new Vector3(p[0], p[1] + 0.32, p[2])), 0.4);
 
 function MudBubbles() {
   const ref = useRef();
@@ -499,7 +509,7 @@ function MudBubbles() {
     });
     mesh.instanceMatrix.needsUpdate = true;
   });
-  return <instancedMesh ref={ref} args={[BUBBLE_GEO, bubbleMat, POTS.length * 3]} frustumCulled={false} visible={false} />;
+  return <instancedMesh ref={ref} args={[BUBBLE_GEO, bubbleMat, POTS.length * 3]} boundingSphere={POT_BOUNDS} visible={false} />;
 }
 
 function GeyserRings() {
@@ -533,8 +543,6 @@ export default function IceDam() {
   const plantMat = useMemo(() => mat("#f3f4f6", { roughness: 0.6 }), []);
   const plantRedMat = useMemo(() => mat("#ef4444", { roughness: 0.5 }), []);
   const roadMat = useMemo(() => mat(C.charcoal, { roughness: 0.92 }), []);
-  useReflect(REFLECT.ice, iceMat);
-  useReflect(REFLECT.metal, concreteMat);
   const accentMat = useMemo(() => mat(TF_ORANGE, { roughness: 0.3, metalness: 0.3 }), []);
   const bathtubMat = useMemo(() => mat(C.snow, { ...SURFACE.snow }), []);
   const lampMat = useMemo(() => lamp(DAM_COLOR, 1).clone(), []);

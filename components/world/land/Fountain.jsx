@@ -8,7 +8,7 @@
 
 import { useFrame } from "@react-three/fiber";
 import { useEffect, useMemo, useRef } from "react";
-import { AdditiveBlending, BufferGeometry, CanvasTexture, CircleGeometry, Group, Points, PointsMaterial, CatmullRomCurve3, Color, CylinderGeometry, DoubleSide, Float32BufferAttribute, IcosahedronGeometry, InstancedMesh, MeshBasicMaterial, TubeGeometry, Object3D, OctahedronGeometry, ShaderMaterial, TorusGeometry, Vector3, TetrahedronGeometry } from "three";
+import { AdditiveBlending, BufferGeometry, CanvasTexture, CircleGeometry, Group, Points, PointsMaterial, CatmullRomCurve3, Color, CylinderGeometry, DoubleSide, Float32BufferAttribute, IcosahedronGeometry, InstancedMesh, MeshBasicMaterial, TubeGeometry, Object3D, OctahedronGeometry, ShaderMaterial, Sphere, TorusGeometry, Vector3, TetrahedronGeometry } from "three";
 import { FOUNTAIN_TRAVEL } from "../../../lib/world/land";
 import { PEAK } from "../../../lib/world/peak";
 import { streamMaterial } from "./parts/moat-uphill";
@@ -109,8 +109,9 @@ function cloudLayers() {
     }
     const g = new BufferGeometry();
     g.setAttribute("position", new Float32BufferAttribute(pos, 3));
+    g.computeBoundingSphere();
+    g.boundingSphere.radius += size / 2; // a puff reaches past its centre
     const pts = new Points(g, new PointsMaterial({ map, size, color: ["#ffffff", "#ffd6e8", "#c7d2fe"][L], transparent: true, opacity: Math.min(1, opacity * 0.95), depthWrite: false, sizeAttenuation: true }));
-    pts.frustumCulled = false;
     group.add(pts);
   });
   // mist drifting round the peak's base, and a halo at the summit
@@ -123,8 +124,9 @@ function cloudLayers() {
   }
   const mg = new BufferGeometry();
   mg.setAttribute("position", new Float32BufferAttribute(mist, 3));
+  mg.computeBoundingSphere();
+  mg.boundingSphere.radius += 2;
   const mp = new Points(mg, new PointsMaterial({ map, size: 4, color: "#fff1c8", transparent: true, opacity: 0.4, depthWrite: false }));
-  mp.frustumCulled = false;
   mp.userData.still = true;
   group.add(mp);
   return group;
@@ -159,7 +161,8 @@ export default function Fountain() {
     const bead = new InstancedMesh(new IcosahedronGeometry(0.22, 1), new MeshBasicMaterial({ color: "#ffffff", toneMapped: false }), BEADS * 2);
     for (let i = 0; i < BEADS * 2; i++) bead.setColorAt(i, new Color(i < BEADS ? "#ffcf3a" : "#fff1b8"));
     const spark = new InstancedMesh(new OctahedronGeometry(1, 0).scale(0.4, 1, 0.4), new MeshBasicMaterial({ color: "#d8ffe8", toneMapped: false, transparent: true, opacity: 0.9, depthWrite: false }), SPARKS);
-    bead.frustumCulled = spark.frustumCulled = false;
+    bead.boundingSphere = new Sphere(new Vector3(PLACE.x, TOP + 2.4 + HELIX / 2, PLACE.z), 2.4);
+    spark.boundingSphere = new Sphere(new Vector3(PLACE.x, TOP + 2.7, PLACE.z), 2.6);
     // a tri-spiral inlay, three Archimedean arms
     const arms = [0, 1, 2].map((k) => new TubeGeometry(new CatmullRomCurve3(Array.from({ length: 60 }, (_, n) => {
       const a = (n / 59) * Math.PI * 2.5 + (k * Math.PI * 2) / 3;
@@ -169,8 +172,8 @@ export default function Fountain() {
     // the glowing motes rising from the basin
     const moteG = new BufferGeometry();
     moteG.setAttribute("position", new Float32BufferAttribute(new Float32Array(MOTES * 3), 3));
+    moteG.boundingSphere = new Sphere(new Vector3(PLACE.x, TOP + 3.6, PLACE.z), 2.7);
     const motes = new Points(moteG, new PointsMaterial({ color: GOLD, size: 0.25, transparent: true, blending: AdditiveBlending, depthWrite: false }));
-    motes.frustumCulled = false;
     return {
       arms,
       motes,
@@ -277,8 +280,8 @@ export default function Fountain() {
   const pad = [B.x, heightAt(B.x, B.z), B.z];
   return (
     <>
-      <mesh geometry={m.rill} material={m.streamM} renderOrder={2} frustumCulled={false} />
-      <mesh ref={beam} geometry={m.beam} material={m.beamM} position={[PLACE.x, TOP + 4.5, PLACE.z]} frustumCulled={false} />
+      <mesh geometry={m.rill} material={m.streamM} renderOrder={2} />
+      <mesh ref={beam} geometry={m.beam} material={m.beamM} position={[PLACE.x, TOP + 4.5, PLACE.z]} />
       <group position={[PLACE.x, TOP, PLACE.z]} scale={0.9}>
         {m.arms.map((g, n) => <mesh key={n} geometry={g} material={m.inlay} position={[0, 0.16, 0]} />)}
         {m.tierG.map((g, n) => (
@@ -291,7 +294,6 @@ export default function Fountain() {
           <mesh geometry={m.ringG} material={m.ringM} position={[0.5, 0, 0]} rotation={[Math.PI / 2, 0, 0]} />
         </group>
       </group>
-      <pointLight color="#ffd24a" intensity={6} distance={26} position={[PLACE.x, TOP + 3, PLACE.z]} />
       <primitive object={m.motes} />
       <primitive object={m.clouds} />
       <group position={[-12, 0, 67.5]}>

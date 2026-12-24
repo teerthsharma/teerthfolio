@@ -26,11 +26,10 @@
 
 import { useFrame } from "@react-three/fiber";
 import { useLayoutEffect, useMemo, useRef } from "react";
-import { Color, DoubleSide, MeshBasicMaterial, Object3D, Vector3 } from "three";
+import { Color, DoubleSide, MeshBasicMaterial, Object3D, Sphere, Vector3 } from "three";
 import { PLACE_BY_ID } from "../../../lib/world/places";
 import { useUi } from "../../../lib/world/store";
-import { mat, REFLECT, SURFACE } from "../palette";
-import { useReflect } from "../useReflect";
+import { mat, SURFACE } from "../palette";
 import { buildCalver, buildChip, buildTriton, CALVER, CALVERS } from "./parts/triton-glacier";
 
 const TRITON = PLACE_BY_ID["pr-triton-kernels-22"];
@@ -80,6 +79,10 @@ const CHIPS = CALVERS.flatMap((_, b) =>
     };
   }),
 );
+
+// every block standing and fallen, and how far its chips fly
+const CALVE_BOUNDS = new Sphere().setFromPoints(CALVERS.flatMap(({ x, z, yaw, base }) => [new Vector3(x, base + CALVER.h, z), new Vector3(x + Math.sin(yaw) * 6, 0, z + Math.cos(yaw) * 6)]));
+CALVE_BOUNDS.radius += 3.5;
 
 const dummy = new Object3D();
 const pivot = new Vector3();
@@ -188,8 +191,8 @@ function Calving({ lively }) {
 
   return (
     <>
-      <instancedMesh ref={blocks} args={[CALVER_GEO, iceMat, CALVERS.length]} castShadow receiveShadow frustumCulled={false} />
-      <instancedMesh ref={chips} args={[CHIP_GEO, chipMat, CHIPS.length]} castShadow frustumCulled={false} />
+      <instancedMesh ref={blocks} args={[CALVER_GEO, iceMat, CALVERS.length]} castShadow receiveShadow boundingSphere={CALVE_BOUNDS} />
+      <instancedMesh ref={chips} args={[CHIP_GEO, chipMat, CHIPS.length]} castShadow boundingSphere={CALVE_BOUNDS} />
     </>
   );
 }
@@ -197,7 +200,6 @@ function Calving({ lively }) {
 export default function Triton() {
   const near = useUi((s) => s.near === TRITON.id);
   const iceMat = useMemo(() => mat("#ffffff", { vertexColors: true, flat: false, ...SURFACE.ice }), []);
-  useReflect(REFLECT.ice, iceMat);
   // Unlit: the light is inside the ice. Its own instance, so it can breathe.
   const glowMat = useMemo(() => new MeshBasicMaterial({ vertexColors: true, side: DoubleSide }), []);
   const bright = useRef(1);

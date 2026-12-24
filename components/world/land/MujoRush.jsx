@@ -24,7 +24,7 @@
 
 import { useFrame } from "@react-three/fiber";
 import { useLayoutEffect, useMemo, useRef } from "react";
-import { BoxGeometry, Color, CylinderGeometry, Float32BufferAttribute, IcosahedronGeometry, Object3D, OctahedronGeometry, SphereGeometry } from "three";
+import { BoxGeometry, Color, CylinderGeometry, Float32BufferAttribute, IcosahedronGeometry, Object3D, OctahedronGeometry, Sphere, SphereGeometry } from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { live, useUi } from "../../../lib/world/store";
 import { lamp, mat } from "../palette";
@@ -69,6 +69,15 @@ const BLUE_C = new Color("#8fa7ff"); // the cliff leans periwinkle, not taupe
 // glowing in the radiation. SLOT: the eye's index in its own mesh.
 const SLOT = SPARKS.map((s, i) => SPARKS.slice(0, i).filter((o) => o.evil === s.evil).length);
 const N_EVIL = SPARKS.filter((s) => s.evil).length;
+
+// Eyes and floating boulders move only round their own spot: one fixed sphere each, so they are culled like the cliff.
+const around = (points, pad) => {
+  const s = new Sphere().setFromPoints(points);
+  s.radius += pad;
+  return s;
+};
+const EYE_BOUNDS = around(EYES, 1.2);
+const FLOAT_BOUNDS = around(FLOATERS, Math.max(...FLOATERS.map((b) => b.r)) * 1.45 + 0.6);
 
 // Instances placed once.
 function Placed({ geometry, material, items, set, castShadow = false }) {
@@ -202,14 +211,14 @@ export default function MujoRush() {
       ))}
 
       <mesh geometry={BANNERS} material={BANNER_MAT} castShadow />
-      <instancedMesh ref={eyes} args={[EYE_GEO, EYE_MAT, EYES.length]} frustumCulled={false} />
-      <instancedMesh ref={sparks} args={[EYE_GEO, mat("#ddd4cc", { flat: false, roughness: 0.9 }), SPARKS.length - N_EVIL]} frustumCulled={false} />
-      <instancedMesh ref={pupils} args={[EYE_GEO, lamp(RAD, 1.2), N_EVIL]} frustumCulled={false} />
+      <instancedMesh ref={eyes} args={[EYE_GEO, EYE_MAT, EYES.length]} boundingSphere={EYE_BOUNDS} />
+      <instancedMesh ref={sparks} args={[EYE_GEO, mat("#ddd4cc", { flat: false, roughness: 0.9 }), SPARKS.length - N_EVIL]} boundingSphere={EYE_BOUNDS} />
+      <instancedMesh ref={pupils} args={[EYE_GEO, lamp(RAD, 1.2), N_EVIL]} boundingSphere={EYE_BOUNDS} />
 
       <Placed geometry={ROCK_GEO} material={mat("#a89c96", { roughness: 0.9 })} items={TALUS} set={setRock} castShadow />
       <Placed geometry={CRYSTAL_GEO} material={lamp(RAD, 1.2)} items={CRYSTALS} set={setCrystal} />
-      <instancedMesh ref={floaters} args={[ROCK_GEO, floatMat, FLOATERS.length]} castShadow frustumCulled={false} />
-      <instancedMesh ref={spears} args={[CRYSTAL_GEO, lamp(RAD, 1.2), FLOATERS.length]} frustumCulled={false} />
+      <instancedMesh ref={floaters} args={[ROCK_GEO, floatMat, FLOATERS.length]} castShadow boundingSphere={FLOAT_BOUNDS} />
+      <instancedMesh ref={spears} args={[CRYSTAL_GEO, lamp(RAD, 1.2), FLOATERS.length]} boundingSphere={FLOAT_BOUNDS} />
     </group>
   );
 }
