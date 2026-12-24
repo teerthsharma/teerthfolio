@@ -11,6 +11,7 @@ import { useFrame } from "@react-three/fiber";
 import { useMemo, useRef } from "react";
 import { MeshBasicMaterial, MeshStandardMaterial, Object3D, PlaneGeometry } from "three";
 import { riverAt } from "../../../lib/world/river";
+import { TINT, patch } from "../../../lib/world/shading";
 import { live } from "../../../lib/world/store";
 import { coastRadius } from "../../../lib/world/terrain";
 import { mat, SURFACE } from "../palette";
@@ -23,25 +24,24 @@ function waterMaterial(time) {
   const m = new MeshStandardMaterial({ vertexColors: true, ...SURFACE.water });
   m.userData.essential = true; // boot.js
   m.onBeforeCompile = (shader) => {
-    shader.uniforms.uTime = time;
-    shader.vertexShader = shader.vertexShader
-      .replace("#include <common>", "#include <common>\nattribute float aDepth;\nvarying float vDepth;\nvarying vec2 vXZ;")
-      .replace("#include <begin_vertex>", "#include <begin_vertex>\nvDepth = aDepth;\nvXZ = position.xz;");
+    Object.assign(shader.uniforms, TINT, { uTime: time });
+    shader.vertexShader = patch(shader.vertexShader, [
+      ["#include <common>", "#include <common>\nattribute float aDepth;\nvarying float vDepth;\nvarying vec2 vXZ;"],
+      ["#include <begin_vertex>", "#include <begin_vertex>\nvDepth = aDepth;\nvXZ = position.xz;"],
+    ]);
     // Two foam lines, crisp: the white lip where the water meets the bank,
     // lapping in and out, and a thinner line just offshore that breathes.
-    shader.fragmentShader = shader.fragmentShader
-      .replace("#include <common>", "#include <common>\nuniform float uTime;\nvarying float vDepth;\nvarying vec2 vXZ;")
-      .replace(
-        "#include <color_fragment>",
-        `#include <color_fragment>
+    shader.fragmentShader = patch(shader.fragmentShader, [
+      ["#include <common>", "#include <common>\nuniform float uTime;\nvarying float vDepth;\nvarying vec2 vXZ;"],
+      ["#include <color_fragment>", `#include <color_fragment>
         float wob = sin(uTime * 1.5 + vXZ.x * 0.63 + vXZ.y * 0.81) * 0.5 + sin(uTime * 0.9 - vXZ.x * 1.37 + vXZ.y * 0.52) * 0.5;
         float lip = 0.21 + 0.05 * wob;
         float aa = fwidth(vDepth) * 1.1 + 1e-4;
         float foam = 1.0 - smoothstep(lip - aa, lip + aa, vDepth);
         float ring = 0.34 + 0.07 * sin(uTime * 1.1 + vXZ.x * 0.21 - vXZ.y * 0.17);
         foam = max(foam, 0.75 * (1.0 - smoothstep(0.022 - aa, 0.022 + aa, abs(vDepth - ring))));
-        diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.97, 0.99, 1.0), foam);`,
-      );
+        diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.97, 0.99, 1.0), foam);`],
+    ]);
   };
   return m;
 }

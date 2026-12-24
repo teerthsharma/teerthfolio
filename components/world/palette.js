@@ -33,7 +33,7 @@ export const C = {
 };
 
 // The rig the colours above were solved for. Island.jsx applies the lights;
-// Look.jsx the environment and, when post-processing runs, the tone map.
+// lib/world/shading.js the environment, a formula; Look.jsx the tone map.
 // The environment is the same sky-above / snow-below split as the hemisphere
 // light (plus a sun disc and a band of sea for glossy reflections), and
 // environment intensity k lights a matte surface like a hemisphere of
@@ -49,10 +49,8 @@ export const SURFACE = {
 };
 
 // How much more of the environment (sky above, snow below, the sun disc) a
-// glossy family reflects than LIGHT.env lights matte snow (which keeps its
-// calibration). three ignores material.envMapIntensity while the scene's
-// environment is the only map, so useReflect (./useReflect.js) gives each glossy material the
-// scene's map itself, and the intensity then means what it says.
+// glossy family takes than LIGHT.env gives matte snow (which keeps its
+// calibration). mat() knows a family by its SURFACE numbers.
 export const REFLECT = { ice: 2.2, metal: 2 };
 
 export const LIGHT = {
@@ -60,7 +58,7 @@ export const LIGHT = {
   hemiSky: "#d2dcff",
   hemiGround: "#eadfce",
   hemiIntensity: 0.2, // was 2.7 - PI * 0.5: less fill, so the pup has a dark side
-  env: 0.5, // scene.environmentIntensity
+  env: 0.5, // the still part of the sky, written into the lit program (lib/world/shading.js SKY, SNOW, SEA)
   envSun: 8, // radiance of the sun disc in the environment (highlights only)
   ao: "#98a2d6", // what full occlusion multiplies by: about the sun-to-shade ratio of snow, so creases go lavender, never grey
   sun: "#ffecd0",
@@ -81,10 +79,11 @@ const cached = (key, make) => {
 // useMemo(() => mat(...).clone(), []) once and mutate the clone.
 export function mat(color, { flat = true, roughness = SURFACE.snow.roughness, metalness = 0, emissive = null, emissiveIntensity = 1, opacity = 1, vertexColors = false, side } = {}) {
   const key = `m|${color}|${flat}|${roughness}|${metalness}|${emissive}|${emissiveIntensity}|${opacity}|${vertexColors}|${side}`;
+  const sky = roughness === SURFACE.ice.roughness && metalness > 0 ? REFLECT.ice : roughness === SURFACE.metal.roughness && metalness > 0 ? REFLECT.metal : 1;
   return cached(key, () => litTint(new MeshStandardMaterial({
     color, flatShading: flat, roughness, metalness,
     emissive: emissive || "#000000", emissiveIntensity,
-    transparent: opacity < 1, opacity, vertexColors,
+    transparent: opacity < 1, opacity, vertexColors, userData: { skyMore: sky - 1 },
     ...(side === undefined ? null : { side }),
   })));
 }
