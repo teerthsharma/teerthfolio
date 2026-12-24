@@ -118,7 +118,7 @@ export default function Gulls() {
     m.customProgramCacheKey = () => "sky-gull-depth";
     return m;
   }, []);
-  const shade = useMemo(() => flatShadow({ begin: WING, head: "uniform float uTime;", uniforms: { uTime: time }, lift: 0.3, strength: 0.8 }), []);
+  const shade = useMemo(() => flatShadow({ begin: WING, head: "uniform float uTime;", uniforms: { uTime: time }, lift: 0.12, strength: 0.85 }), []);
   const shadow = useRef();
   const flock = useRef({ x: live.seal.x, z: live.seal.z + AHEAD });
   const birds = useMemo(

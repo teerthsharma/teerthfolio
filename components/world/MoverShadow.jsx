@@ -15,14 +15,18 @@ import { COLONY } from "./life/seals-seed";
 cull.hold = () => live.stageOn || getUi().cutscene != null;
 
 const RUN = [14 / 26, -12 / 26]; // ground metres per metre of height, away from Island.jsx's sun
-// shade(): what taking the sun away multiplies sunlit snow by (linear), fading where the bake already has the ground in shade
+// shade(): what taking the sun away multiplies sunlit snow by (linear), and nothing where the bake already has it shaded. The
+// test is the one for standing things in lib/world/shading.js, so a plinth or a road is not taken for the dark ground under it.
 const SHADE = /* glsl */ `
   uniform sampler2D tSun;
   uniform vec4 uRect;
   uniform float uBake, uStrength;
   varying vec3 vW;
   vec4 shade(float amount) {
-    float sun = mix(1.0, texture2D(tSun, (vW.xz - uRect.xy) * uRect.zw).r, uBake);
+    float y = max(vW.y + 0.15, 0.0);
+    float top = texture2D(tSun, (vW.xz + vec2(${RUN}) * y - uRect.xy) * uRect.zw).g;
+    top *= top * 90.0; // the height of the first thing the sun ray meets on its way up
+    float sun = mix(1.0, smoothstep(top * 0.98 - 0.45, top * 0.99 - 0.15, y), uBake);
     return vec4(mix(vec3(1.0), vec3(0.39, 0.53, 1.0), amount * uStrength * sun), 1.0);
   }`;
 
@@ -93,7 +97,7 @@ export function groundShown(scene) {
 }
 
 // height over radius of each kind of solid in live.props; a kind that is not listed gets no blob
-const TALL = { penguin: 3, snowball: 1.7, beachball: 1.7, bowlball: 1.7, tnt: 1.5, crate: 1.3, cube: 1.8, cone: 2.2, pin: 3.5, ring: 0.4, fish: 0.4, car: 0.8, seal: 0.9 };
+const TALL = { penguin: 3, snowball: 1.7, beachball: 1.7, bowlball: 1.7, tnt: 1.5, crate: 1.3, cube: 4, cone: 2.2, pin: 3.5, ring: 0.4, fish: 0.4, car: 0.8, seal: 0.9 };
 const SEALS = COLONY.map((s) => ({ kind: "seal", x: s.x, z: s.z, radius: s.scale * 0.85, h: s.restYaw }));
 const SLOTS = 256;
 const DOWN_SUN = Math.atan2(RUN[0], RUN[1]);
@@ -101,7 +105,7 @@ const OFF = new Matrix4().makeScale(0, 0, 0);
 const QUAD = new PlaneGeometry(2, 2).rotateX(-Math.PI / 2);
 const BLOB = multiply({
   depthWrite: false,
-  uniforms: { uStrength: { value: 0.75 } },
+  uniforms: { uStrength: { value: 0.85 } },
   vertexShader: /* glsl */ `
     varying vec2 vUv;
     varying vec3 vW;
@@ -115,7 +119,7 @@ const BLOB = multiply({
     varying vec2 vUv;
     ${SHADE}
     void main() {
-      gl_FragColor = shade(1.0 - smoothstep(0.3, 1.0, length(vUv * 2.0 - 1.0)));
+      gl_FragColor = shade(1.0 - smoothstep(0.5, 1.0, length(vUv * 2.0 - 1.0)));
       #include <colorspace_fragment>
     }`,
 });
@@ -148,10 +152,10 @@ export function Blobs() {
         const y = p.kind === "car" ? ROAD_Y + 0.03 : ground(p) + 0.04;
         if (y > 0.5) continue; // buried in a mountain
         const long = p.kind === "car" || p.kind === "seal"; // lies along its own heading, not down the sun
-        const run = long ? 0 : (p.y ?? 0) + tall * p.radius * 0.3;
+        const run = long ? 0 : (p.y ?? 0) + tall * p.radius * 0.42; // metres down-sun: half the thing's height
         dummy.position.set(p.x + RUN[0] * run, y, p.z + RUN[1] * run);
         dummy.rotation.set(0, long ? p.h : DOWN_SUN, 0);
-        dummy.scale.set(p.radius * (long ? 0.8 : 1.1), 1, p.radius * (long ? 1.2 : 1.1 + tall * 0.2));
+        dummy.scale.set(p.radius * (long ? 0.85 : 1.2), 1, p.radius * (long ? 1.3 : 1.2 + tall * 0.2));
         dummy.updateMatrix();
         mesh.setMatrixAt(n++, dummy.matrix);
       }
