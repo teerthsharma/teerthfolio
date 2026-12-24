@@ -15,6 +15,7 @@ import { Color, Euler, ExtrudeGeometry, MeshStandardMaterial, Object3D, Shape } 
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { LAND_COLLIDERS } from "../../../lib/world/land";
 import { DISTRICTS, PLACES } from "../../../lib/world/places";
+import { TINT, patch } from "../../../lib/world/shading";
 import { live } from "../../../lib/world/store";
 import { heightAt } from "../../../lib/world/terrain";
 import { mulberry32 } from "../life/spawn";
@@ -111,7 +112,8 @@ function radiationAt(x, z) {
 // Its colour lights it as well as tints it: the emissive term takes the
 // instance colour, so each crystal glows in its own area's hue.
 function glowInColour(shader) {
-  shader.fragmentShader = shader.fragmentShader.replace("#include <emissivemap_fragment>", "totalEmissiveRadiance *= vColor;");
+  Object.assign(shader.uniforms, TINT);
+  shader.fragmentShader = patch(shader.fragmentShader, [["#include <emissivemap_fragment>", "totalEmissiveRadiance *= vColor;"]]);
 }
 
 const easeOutBack = (u) => 1 + 2.7 * (u - 1) ** 3 + 1.7 * (u - 1) ** 2;

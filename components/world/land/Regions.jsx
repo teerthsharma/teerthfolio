@@ -5,6 +5,7 @@
 import { useFrame } from "@react-three/fiber";
 import { Color } from "three";
 import { AIR, regionAt } from "../../../lib/world/regions";
+import { patch } from "../../../lib/world/shading";
 import { getUi, live } from "../../../lib/world/store";
 
 export const REGION_KEY = "snow-regions";
@@ -25,22 +26,17 @@ const VERTEX = [
 
 const FRAGMENT = [
   ["#include <common>", "#include <common>\nvarying vec4 vRegion;\nuniform vec3 uHazeC;\nuniform float uHazeK;\nuniform float uHazeNear;\nuniform float uHazeFar;"],
-  ["#include <color_fragment>", "#include <color_fragment>\nfloat mcell = fract(sin(dot(floor(vSnowW.xz * 1.7), vec2(41.3, 289.1))) * 43758.5453);\ndiffuseColor.rgb *= 1.0 - 0.1 * vRegion.z * (mcell - 0.5);"],
+  ["#include <color_fragment>", "#include <color_fragment>\nfloat mcell = fract(sin(dot(floor(vWorld.xz * 1.7), vec2(41.3, 289.1))) * 43758.5453);\ndiffuseColor.rgb *= 1.0 - 0.1 * vRegion.z * (mcell - 0.5);"],
   ["#include <roughnessmap_fragment>", "#include <roughnessmap_fragment>\nroughnessFactor = mix(roughnessFactor, 0.16, vRegion.x);"],
   ["#include <metalnessmap_fragment>", "#include <metalnessmap_fragment>\nmetalnessFactor = mix(metalnessFactor, 0.2, vRegion.x);"],
   ["outgoingLight += vec3(0.9, 0.96, 1.0) * spark * 0.5;", "spark *= mix(1.0, vRegion.y * 2.0, vRegion.w);\n          outgoingLight += vec3(0.9, 0.96, 1.0) * spark * 0.5;"],
   ["#include <opaque_fragment>", "outgoingLight = mix(outgoingLight, uHazeC, uHazeK * smoothstep(uHazeNear, uHazeFar, length(vViewPosition)));\n#include <opaque_fragment>"],
 ];
 
-function patch(src, from, to) {
-  if (!src.includes(from)) throw new Error(`regionShade: the terrain shader has no "${from}"`);
-  return src.replace(from, to);
-}
-
 export function regionShade(shader) {
   Object.assign(shader.uniforms, HAZE);
-  shader.vertexShader = VERTEX.reduce((src, [from, to]) => patch(src, from, to), shader.vertexShader);
-  shader.fragmentShader = FRAGMENT.reduce((src, [from, to]) => patch(src, from, to), shader.fragmentShader);
+  shader.vertexShader = patch(shader.vertexShader, VERTEX);
+  shader.fragmentShader = patch(shader.fragmentShader, FRAGMENT);
 }
 
 export default function RegionAir() {

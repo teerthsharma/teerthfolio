@@ -7,6 +7,7 @@
 import { useFrame } from "@react-three/fiber";
 import { useMemo, useRef } from "react";
 import { DoubleSide, MeshStandardMaterial } from "three";
+import { TINT, patch } from "../../lib/world/shading";
 import { SEA_Y } from "../../lib/world/terrain";
 import Instances from "./Instances";
 import { buildSea } from "./island/build";
@@ -19,15 +20,14 @@ import Whale from "./sea/Whale";
 // river's waterMaterial (sea/River.jsx).
 function seaMaterial(time) {
   const m = new MeshStandardMaterial({ color: C.sea, ...SURFACE.water });
+  m.defines.WHOLE = ""; // no cutaway
   m.onBeforeCompile = (shader) => {
-    shader.uniforms.uTime = time;
-    shader.vertexShader = shader.vertexShader
-      .replace("#include <common>", "#include <common>\nuniform float uTime;")
-      .replace(
-        "#include <beginnormal_vertex>",
-        `#include <beginnormal_vertex>
-        objectNormal.xy += 0.06 * vec2(sin(uTime * 0.7 + position.x * 0.15 + position.y * 0.11), cos(uTime * 0.55 - position.x * 0.1 + position.y * 0.17));`,
-      );
+    Object.assign(shader.uniforms, TINT, { uTime: time });
+    shader.vertexShader = patch(shader.vertexShader, [
+      ["#include <common>", "#include <common>\nuniform float uTime;"],
+      ["#include <beginnormal_vertex>", `#include <beginnormal_vertex>
+        objectNormal.xy += 0.06 * vec2(sin(uTime * 0.7 + position.x * 0.15 + position.y * 0.11), cos(uTime * 0.55 - position.x * 0.1 + position.y * 0.17));`],
+    ]);
   };
   return m;
 }
@@ -43,11 +43,11 @@ export default function Sea() {
   });
   return (
     <>
-      {/* the open sea: base plane, the lighter shelf by the cliff, a breathing foam line */}
-      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, SEA_Y, 0]} material={seaMat}>
+      {/* the open sea: base plane, the lighter shelf by the cliff, a breathing foam line; drawn after the land, which hides most of it */}
+      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, SEA_Y, 0]} material={seaMat} renderOrder={1}>
         <planeGeometry args={[700, 700, 64, 64]} />
       </mesh>
-      <mesh geometry={kit.shallowsGeo} material={mat("#ffffff", { vertexColors: true, flat: false, roughness: 0.3 })} />
+      <mesh geometry={kit.shallowsGeo} material={mat("#ffffff", { vertexColors: true, flat: false, roughness: 0.3 })} renderOrder={1} />
       <mesh ref={foam} geometry={kit.foamGeo}>
         <meshBasicMaterial color={C.foam} transparent opacity={0.6} side={DoubleSide} forceSinglePass />
       </mesh>

@@ -1,5 +1,5 @@
 // THE TOON PUP (ledger row 3): one material class that lights itself.
-// toonPatch(): keeps three's lights and shadow map, then re-bands the result:
+// toonPatch(): keeps the island's light and baked shadows (lib/world/shading.js), then re-bands the result:
 //   lr = light that arrived / albedo luma, floored by a view-space key so the
 //   pup holds a lit/mid/shade form even in a pocket with no light on it;
 //   3 bands, shade is hue-shifted (cool violet, never albedo*0.2), plus a
@@ -9,6 +9,7 @@
 // charcoal, cyanotype...). The pup is excluded: the swap is ignored, so it
 // stays itself in every medium. One line, instead of 20 dock edits.
 import { Color, ShaderMaterial, BackSide, Vector2 } from "three";
+import { TINT, patch } from "../../../lib/world/shading";
 
 const PATCH = /* glsl */ `
   {
@@ -37,8 +38,8 @@ const PATCH = /* glsl */ `
 export function toonPatch(m, o = {}) {
   const u = { uToon: { value: [o.lo ?? 0.34, o.hi ?? 0.7, o.rim ?? 0.2, 0] } };
   m.onBeforeCompile = (s) => {
-    s.uniforms.uToon = u.uToon;
-    s.fragmentShader = "uniform vec4 uToon;\n" + s.fragmentShader.replace("#include <opaque_fragment>", PATCH);
+    Object.assign(s.uniforms, TINT, u);
+    s.fragmentShader = "uniform vec4 uToon;\n" + patch(s.fragmentShader, [["#include <opaque_fragment>", PATCH]]);
   };
   m.customProgramCacheKey = () => "toon-pup";
   m.userData.toon = true;
@@ -57,7 +58,12 @@ export function inkHull(ink = "#141b4a") {
         p.xy += normalize(d + 1e-6) * uPx * 2.0 / uRes * p.w;
         gl_Position = p;
       }`,
-    fragmentShader: "uniform vec3 uInk; void main() { gl_FragColor = vec4(uInk, 1.0); }",
+    fragmentShader: `uniform vec3 uInk;
+      void main() {
+        gl_FragColor = vec4(uInk, 1.0);
+        #include <tonemapping_fragment>
+        #include <colorspace_fragment>
+      }`,
   });
 }
 
