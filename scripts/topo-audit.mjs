@@ -1,3 +1,4 @@
+/* global window, requestAnimationFrame */
 // Program-ownership audit (E0 section C): which owner group each shader program linked at __world.whole belongs to, in real Chrome.
 //   node scripts/topo-audit.mjs --self-test                 classifier on a fixture, no browser
 //   node scripts/topo-audit.mjs --url http://localhost:3231 [--query "?hud=off"] --gpu intel|nvidia --run 1 --out <file.json>

@@ -1,4 +1,4 @@
-/* global window, sessionStorage */
+/* global window, sessionStorage, requestAnimationFrame */
 // Pocket budget (issue #10 T19/T20): per dock, draw calls and triangles that
 // the stage adds over the island baseline, read from gl.info at 3 s and 8 s.
 //   node scripts/pocket-budget.mjs [--url http://localhost:3372] [--only id,id]
