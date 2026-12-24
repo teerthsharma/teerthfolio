@@ -92,6 +92,18 @@ a {
   touch-action: none;
 }
 
+/* The vignette and the soft disc round the pup (components/world/Look.jsx): over the canvas, under the labels and the
+   films. Twice the view each way, so moving its centre to the pup never uncovers an edge. */
+.world-shade {
+  position: absolute;
+  inset: -50%;
+  pointer-events: none;
+  opacity: 0;
+  visibility: hidden;
+  will-change: transform;
+  background: radial-gradient(ellipse 112.5vh 90vh, rgba(20, 70, 200, 0) 33.3%, rgba(20, 70, 200, 0.035) 50%, rgba(20, 70, 200, 0.11) 66.7%, rgba(20, 70, 200, 0.186) 83.3%, rgba(20, 70, 200, 0.22) 100%);
+}
+
 /* ============================================================
    HUD layering — nothing here unmounts. [data-state] plays the
    enter/exit transition; each component sets its own --from.

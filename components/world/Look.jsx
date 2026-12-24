@@ -1,41 +1,26 @@
 "use client";
 
-// The image-wide look, laid over whatever the island draws.
+// The island in one pass to the canvas, and what rides on it.
 //
-//   Sky    a procedural environment (no files, no network): sky above, snow
-//          bounce below, a band of teal sea at the horizon and a hot disc
-//          where the sun stands, so glossy things (the seal, ice, lamps)
-//          catch light. It takes over part of the hemisphere light (see
-//          LIGHT.env in palette.js), so matte colours stay calibrated.
-//   Post   ambient occlusion so things sit on the snow, a bloom that only
-//          sees emissive lamps, the radiation on the viewer's eyes
-//          (look/RadiationPov.js: crossing into an area floods and warps the
-//          view, then clears), then the Neutral tone map the palette was
-//          solved for, applied once at the very end.
-//   Tier   a rung of the ladder in lib/world/quality.js (T0 potato .. T4
-//          top): pixel budget, MSAA, sun shadow, AO, bloom, snow, sky.
-//          The renderer string picks the first rung (or the one this GPU
-//          settled on last visit), the loading screen measures it
-//          (Scene.jsx FirstFrame), then PerformanceMonitor moves it both
-//          ways: down below 50 fps, up with headroom. ?look=0..4 pins one.
-//          Resolution is the first thing a rung spends: the frame cost is
-//          mostly per pixel, and a fixed DPR gave the biggest screen
-//          (a laptop) the most pixels and the worst frame.
+//   Grade  gl.toneMapping = CustomToneMapping (Island.jsx): split tone, saturation and the Neutral curve the palette
+//          was solved for, inside each material's shader (lib/world/shading.js). A raw ShaderMaterial asks for neither
+//          that nor sRGB, so it is given both below.
+//   Disc   a vignette and a soft disc round the pup: one CSS gradient over the canvas, moved by transform.
+//   Rads   the radiation on the viewer's eyes: one blended triangle in the same pass (look/RadiationPov.js).
+//   Tier   a rung of the ladder in lib/world/quality.js (T0 potato .. T4 top): a pixel budget. Every rung runs the
+//          same shaders, so a change of rung links nothing. The renderer string picks the first rung (or the one this
+//          GPU settled on last visit), the loading screen measures it (Scene.jsx FirstFrame), then PerformanceMonitor
+//          moves it both ways: down below 50 fps, up with headroom. ?look=0..4 pins one. Resolution is what a rung
+//          spends: the frame cost is mostly per pixel, and a fixed DPR gave the biggest screen (a laptop) the most
+//          pixels and the worst frame.
 
-import { Environment, Lightformer, PerformanceMonitor } from "@react-three/drei";
+import { PerformanceMonitor } from "@react-three/drei";
 import { useFrame, useThree } from "@react-three/fiber";
-import { EffectComposer, N8AO, TiltShift, ToneMapping } from "@react-three/postprocessing";
-import { EffectComposer as PostComposer, SelectiveBloomEffect, ToneMappingMode } from "postprocessing";
-import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { BackSide } from "three";
-import { TIERS, TOP, classify, climbCost, displayTier, dprFor, gpuName, judge, judging, recall, recallDisplay, remember, settled } from "../../lib/world/quality";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { CustomBlending, CustomToneMapping, MultiplyBlending, ShaderMaterial, Vector3, ZeroFactor } from "three";
+import { TOP, classify, climbCost, displayTier, dprFor, gpuName, judge, judging, recall, recallDisplay, remember, settled } from "../../lib/world/quality";
 import { getUi, live, setUi, useUi } from "../../lib/world/store";
-import { cardFor } from "../../lib/world/cutscene/cards";
-import { GRADE_ISLAND, gradeFor } from "../../lib/world/cutscene/look";
-import { FilmEffect } from "./look/FilmEffect";
-import { FrameEffect, stepFrame } from "./look/Frame";
-import { RadiationPovEffect, stepRadiationPov } from "./look/RadiationPov";
-import { C, LIGHT } from "./palette";
+import { radiationPov, stepRadiationPov } from "./look/RadiationPov";
 
 const pinned = () => {
   if (typeof window === "undefined") return null;
@@ -43,184 +28,57 @@ const pinned = () => {
   return v === null || !/^[0-4]$/.test(v) ? null : Number(v);
 };
 
-// Where Island.jsx puts the sun, as a direction.
-const SUN_DIR = [-14, 26, 12].map((v) => v / Math.hypot(-14, 26, 12));
-
-function Sky() {
-  return (
-    <Environment resolution={128} frames={1} environmentIntensity={LIGHT.env}>
-      <color attach="background" args={[LIGHT.hemiSky]} />
-      {/* the snow below: a lower dome in the hemisphere's ground colour */}
-      <mesh scale={90}>
-        <sphereGeometry args={[1, 32, 8, 0, Math.PI * 2, Math.PI / 2, Math.PI / 2]} />
-        <meshBasicMaterial color={LIGHT.hemiGround} side={BackSide} toneMapped={false} />
-      </mesh>
-      {/* the sea: a teal band just under the horizon, a rim on glossy sides */}
-      <mesh position={[0, -5, 0]}>
-        <cylinderGeometry args={[80, 80, 10, 48, 1, true]} />
-        <meshBasicMaterial color={C.sea} side={BackSide} toneMapped={false} />
-      </mesh>
-      {/* the sun: small and hot, so glossy things get one crisp highlight */}
-      <Lightformer form="circle" color={LIGHT.sun} intensity={LIGHT.envSun} scale={9} position={SUN_DIR.map((v) => v * 60)} target={[0, 0, 0]} />
-    </Environment>
-  );
-}
-
-// A mesh blooms when its material glows on its own. glow() shells are left
-// out on purpose: they write no depth, so the bloom mask cannot see them, and
-// selecting one would hide the lamp inside it.
-const glows = (m) => m.emissive !== undefined && m.depthWrite !== false && m.emissiveIntensity * Math.max(m.emissive.r, m.emissive.g, m.emissive.b) > 0.15;
-
-// HDR-only: only what the lamps push past 1.0 in linear light blooms.
-const BLOOM = { threshold: 1.0, smoothing: 0.2, intensity: 0.5 };
-function useLampBloom() {
-  const scene = useThree((s) => s.scene);
-  const camera = useThree((s) => s.camera);
-  const bloom = useMemo(() => new SelectiveBloomEffect(scene, camera, {
-    mipmapBlur: true,
-    intensity: BLOOM.intensity,
-    radius: 0.7,
-    luminanceThreshold: BLOOM.threshold,
-    luminanceSmoothing: BLOOM.smoothing,
-  }), [scene, camera]);
-  useEffect(() => () => bloom.dispose(), [bloom]);
-
-  // Lamps come and go (buildings mount late, the seal mutates), so the set is
-  // rebuilt once a second rather than every frame.
-  const wait = useRef(0);
-  const visit = useMemo(() => (o) => {
-    // The bloom's depth pass renders only this layer. Without the lights there, the light count flips twice a frame and every lit material rebuilds its program key.
-    if (o.isLight) o.layers.enable(bloom.selection.layer);
-    if (o.isMesh && (Array.isArray(o.material) ? o.material.some(glows) : glows(o.material))) bloom.selection.add(o);
-  }, [bloom]);
-  useFrame((_, dt) => {
-    wait.current -= dt;
-    if (wait.current > 0) return;
-    wait.current = 1;
-    bloom.selection.clear();
-    scene.traverse(visit);
-    if (window.__world) window.__world.lamps = bloom.selection.size;
-  });
-  return bloom;
-}
-
-// N8AO, left to itself, spots any transparent material (every glow shell,
-// the water) and then re-renders the whole scene twice more per frame to
-// keep AO off it. That tripled the frame on this GPU; AO under a glow is
-// invisible anyway.
-const opaqueOnly = (ao) => {
-  if (!ao) return;
-  ao.autoDetectTransparency = false;
-  ao.configuration.transparencyAware = false;
+// A raw ShaderMaterial writes linear light: the island's renderer (the one with CustomToneMapping) gives it the curve and
+// sRGB that shader left out; into a render target both are no-ops. userData.display writes display values, and a
+// multiplier is not a colour, so it takes no curve. Fog is mixed last, as three orders it.
+const CURVE = "#include <tonemapping_fragment>";
+const SRGB = "#include <colorspace_fragment>";
+const FOG = "#include <fog_fragment>";
+ShaderMaterial.prototype.onBeforeCompile = function (shader, renderer) {
+  const src = shader.fragmentShader;
+  if (renderer.toneMapping !== CustomToneMapping || this.isRawShaderMaterial || this.userData.display || src.includes(CURVE)) return;
+  const curve = this.blending === MultiplyBlending || (this.blending === CustomBlending && this.blendSrc === ZeroFactor) ? "" : CURVE;
+  shader.fragmentShader = src.includes(SRGB) ? src.replace(SRGB, `${curve}\n${SRGB}`) : `${src.replace(FOG, "").replace(/\bvoid\s+main\s*\(/g, "void mainLinear(")}
+void main() {
+  mainLinear();
+  ${curve}
+  ${SRGB}
+  ${src.includes(FOG) ? FOG : ""}
+}`;
 };
 
-function useRadiationPov() {
-  const pov = useMemo(() => new RadiationPovEffect(), []);
-  useEffect(() => () => pov.dispose(), [pov]);
+const onScreen = (ndc) => Math.min(0.9, Math.max(0.1, ndc * 0.5 + 0.5));
+
+// The pass: priority 1 takes the draw from R3F. Then the disc (app/globals.css .world-shade) is centred on the pup,
+// off in the overview, in cutscenes and in docks.
+function Draw({ shade }) {
+  const disc = useMemo(() => ({ at: new Vector3(), k: 0 }), []);
+  useFrame(({ gl, scene, camera }, dt) => {
+    const { linked, started, open } = getUi();
+    // nothing before the programs are linked (Scene.jsx FirstFrame), nor under a film or an engine cut that covers the screen
+    if (!linked || live.engineCover) return;
+    gl.render(scene, camera);
+    const el = shade.current;
+    if (!el) return;
+    disc.k += ((started && !open && !live.arrival.id ? 1 : 0) - disc.k) * (1 - Math.exp(-4 * dt));
+    disc.at.set(live.seal.x, 0.8, live.seal.z).project(camera);
+    el.style.visibility = disc.k < 0.002 ? "hidden" : "visible";
+    el.style.opacity = disc.k.toFixed(3);
+    el.style.transform = `translate(${((onScreen(disc.at.x) - 0.5) * 50).toFixed(2)}%, ${((0.5 - onScreen(disc.at.y)) * 50).toFixed(2)}%)`;
+  }, 1);
+  return null;
+}
+
+function Radiation() {
+  const pov = useMemo(radiationPov, []);
+  useEffect(() => () => {
+    pov.geometry.dispose();
+    pov.material.dispose();
+  }, [pov]);
   const reduced = useMemo(() => typeof window !== "undefined" && window.matchMedia("(prefers-reduced-motion: reduce)").matches, []);
   useFrame((state) => stepRadiationPov(pov, state.clock.elapsedTime, state.size.width / state.size.height, reduced));
-  return pov;
+  return <primitive object={pov} dispose={null} />;
 }
-
-// The film stage: one grade over the island and every pocket. It eases toward
-// the playing card's grade (the pull) and back to the island's (the collapse).
-// The fringe goes to the radiation effect, which already resamples per channel.
-const lerp3 = (to, from, k) => to.forEach((_, i) => (to[i] += (from[i] - to[i]) * k));
-function useFilm(pov) {
-  const film = useMemo(() => new FilmEffect(), []);
-  useEffect(() => {
-    window.__world = { ...(window.__world || {}), film };
-    return () => film.dispose();
-  }, [film]);
-  const cur = useMemo(() => ({ lift: [0, 0, 0], gamma: [1, 1, 1], gain: [1, 1, 1], vignette: 0, grain: 0, fringe: 0 }), []);
-  useFrame((state, dt) => {
-    const id = getUi().cutscene;
-    const g = id ? gradeFor(cardFor(id)) : GRADE_ISLAND;
-    const k = 1 - Math.exp(-dt * 6);
-    for (const key of ["lift", "gamma", "gain"]) lerp3(cur[key], g[key], k);
-    for (const key of ["vignette", "grain", "fringe"]) cur[key] += (g[key] - cur[key]) * k;
-    const u = film.uniforms;
-    u.get("uLift").value.fromArray(cur.lift);
-    u.get("uGamma").value.fromArray(cur.gamma);
-    u.get("uGain").value.fromArray(cur.gain);
-    u.get("uVig").value = cur.vignette;
-    u.get("uGrain").value = cur.grain;
-    u.get("uTime").value = state.clock.elapsedTime;
-    u.get("uAspect").value = state.size.width / state.size.height;
-    if (pov) pov.uniforms.get("uFringe").value = cur.fringe;
-  });
-  return film;
-}
-
-// The framing disc and the grade ride on every rung (cheap, and a rung that dropped it would change the pass).
-function useFrameLook() {
-  const fx = useMemo(() => new FrameEffect(), []);
-  useEffect(() => () => fx.dispose(), [fx]);
-  useFrame((state, dt) => {
-    const { started, open } = getUi();
-    stepFrame(fx, state.camera, state.size.width / state.size.height, Boolean(started && !open && !live.arrival.id), dt);
-  });
-  return fx;
-}
-
-function Glow() {
-  const bloom = useLampBloom();
-  const pov = useRadiationPov();
-  const film = useFilm(pov);
-  return (
-    <>
-      <primitive object={bloom} dispose={null} />
-      <primitive object={pov} dispose={null} />
-      <primitive object={film} dispose={null} />
-    </>
-  );
-}
-
-// The rungs without bloom (T0, T1) still get the film's vignette and grade.
-function FilmOnly() {
-  const film = useFilm(null);
-  return <primitive object={film} dispose={null} />;
-}
-
-// Every rung keeps the composer, with the tone map at least. Dropping it
-// moved drawing from its render target to the screen, which changes every
-// material's program key (tone mapping, colour space) and recompiled every
-// shader in one frame: 5.5-5.9 s frozen on Intel UHD (scripts/perf-frames.mjs).
-// The radiation on the viewer's eyes rides with the bloom: both are glow.
-//
-// The composer sizes its buffers, and every pass its own (N8AO keeps half-size
-// ones), once, from the drawing buffer of that moment, and refits only when
-// the CSS size changes. The rung's DPR arrives after the first frame and
-// moves with every rung and every change of screen, so on a screen above 1x
-// the post stack stayed at the old size: the frame was drawn into a stale
-// buffer, and its scaled copy showed through on 1/DPR of the view as faint
-// ghosts of the buildings and a rectangular seam on the snow. Refit it
-// whenever the DPR moves.
-//
-// memo: EffectComposer rebuilds its effect passes on every new set of children and disposes none of the old ones,
-// so a re-render of Look (idle, cutscene, monitor) must stop here.
-const Post = memo(function Post({ rung }) {
-  const composer = useRef();
-  const frame = useFrameLook();
-  const dpr = useThree((s) => s.viewport.dpr);
-  const linked = useUi((s) => s.linked); // Scene.jsx FirstFrame: false until the boot programs are linked, so no draw waits on a link
-  useLayoutEffect(() => {
-    const c = composer.current;
-    c?.setSize();
-    // a film or an engine cut that covers the screen hides the island: draw nothing under it
-    if (c && !Object.hasOwn(c, "render")) c.render = (dt) => { if (!live.engineCover) PostComposer.prototype.render.call(c, dt); };
-    window.__world = { ...(window.__world || {}), composer: composer.current };
-  }, [dpr, rung.msaa]);
-  return (
-    <EffectComposer ref={composer} enabled={Boolean(linked)} multisampling={rung.msaa}>
-      {rung.ao ? <N8AO ref={opaqueOnly} halfRes aoRadius={0.9} distanceFalloff={0.5} intensity={2.5} aoSamples={12} denoiseSamples={6} color={LIGHT.ao} /> : null}
-      <primitive object={frame} dispose={null} />
-      {rung.bloom ? <Glow /> : <FilmOnly />}
-      {rung.tilt ? <TiltShift offset={0} rotation={0} focusArea={0.45} feather={0.3} resolutionScale={0.5} /> : null}
-      <ToneMapping mode={ToneMappingMode.NEUTRAL} />
-    </EffectComposer>
-  );
-});
 
 const rendererOf = (gl) => {
   const ctx = gl.getContext();
@@ -228,7 +86,7 @@ const rendererOf = (gl) => {
   return info ? ctx.getParameter(info.UNMASKED_RENDERER_WEBGL) : ctx.getParameter(ctx.RENDERER);
 };
 
-export default function Look() {
+export default function Look({ shade }) {
   const gl = useThree((s) => s.gl);
   const size = useThree((s) => s.size);
   const setDpr = useThree((s) => s.setDpr);
@@ -258,7 +116,6 @@ export default function Look() {
     return undefined;
   }, [renderer, display]);
 
-  const rung = TIERS[tier ?? 0];
   // The device DPR changes without a resize when the window moves to another
   // screen (or the page zooms): listen for it, once per current value.
   const [deviceDpr, setDeviceDpr] = useState(() => window.devicePixelRatio || 1);
@@ -277,8 +134,8 @@ export default function Look() {
   }, [tier, squeeze, size.width, size.height, deviceDpr, setDpr, renderer]);
 
   // Judge the device only once the shaders have linked (the load always
-  // stutters), and again after each change of rung, whose new shaders
-  // stutter too.
+  // stutters), and again after each change of rung, whose new drawing
+  // buffer stutters too.
   const lost = useRef(null); // the rung before the last step down (quality.js judge)
   const cpuBound = useRef(false);
   useEffect(() => {
@@ -314,11 +171,10 @@ export default function Look() {
     return need > hz * 0.95 ? Infinity : need;
   };
 
-  if (tier === null) return null;
   return (
     <>
-      <Sky />
-      <Post rung={rung} />
+      <Draw shade={shade} />
+      <Radiation />
       {watching && judging(frameloop, inCut) ? (
         <PerformanceMonitor bounds={(hz) => [50, upper(hz)]} onDecline={step(-1)} onIncline={step(1)} />
       ) : null}
