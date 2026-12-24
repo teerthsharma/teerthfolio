@@ -13,7 +13,7 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const VIEW = { width: 1440, height: 900 };
 const DPR = 2;
 const CLASSES = ["static-only", "live-only", "dock-only", "mixed", "derived", "unattributed"];
-const CHROME = [
+const CHROME = process.env.CHROME ?? [
   "C:/Program Files/Google/Chrome/Application/chrome.exe",
   "C:/Program Files (x86)/Google/Chrome/Application/chrome.exe",
   path.join(process.env.LOCALAPPDATA ?? "", "Google/Chrome/Application/chrome.exe"),
@@ -245,13 +245,13 @@ async function main() {
   const build = existsSync(buildFile) ? readFileSync(buildFile, "utf8").trim() : "none";
   const { chromium } = await import("playwright");
   const audit = await withGpuLock(`topo-audit ${gpu ?? "default"}`, async () => {
-    const browser = await chromium.launch({ executablePath: CHROME, headless: true, args: [...BASE_FLAGS, ...(await adapterFlags(chromium, CHROME, gpu))] });
+    const browser = await chromium.launch({ executablePath: CHROME, headless: true, args: [...BASE_FLAGS, ...(process.platform === "linux" ? ["--use-gl=angle", "--use-angle=gl-egl"] : []), ...(await adapterFlags(chromium, CHROME, gpu))] });
     try {
       const context = await browser.newContext({ viewport: VIEW, deviceScaleFactor: DPR });
       await context.addInitScript(MARKS);
       const page = await context.newPage();
       await page.goto(`${url}/${query}`, { waitUntil: "commit" });
-      await page.waitForFunction(() => window.__world?.whole, null, { timeout: 120e3 });
+      await page.waitForFunction(() => window.__world?.whole, null, { timeout: 600e3 });
       const result = await page.evaluate(auditInPage, { settleMs: 2000, kind: KIND });
       const marks = await page.evaluate(() => window.__mk ?? {});
       const adapter = await page.evaluate(() => {
