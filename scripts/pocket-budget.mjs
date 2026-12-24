@@ -1,4 +1,4 @@
-/* global window, sessionStorage */
+/* global window, sessionStorage, requestAnimationFrame */
 // Pocket budget (issue #10 T19/T20): per dock, draw calls and triangles that
 // the stage adds over the island baseline, read from gl.info at 3 s and 8 s.
 //   node scripts/pocket-budget.mjs [--url http://localhost:3372] [--only id,id]
@@ -9,19 +9,19 @@ const arg = (k, d) => (process.argv.includes(`--${k}`) ? process.argv[process.ar
 const base = arg("url", "http://localhost:3372").replace(/\/$/, "");
 const only = arg("only");
 const ids = [...APPROVED].filter((id) => !only || only.split(",").includes(id));
-// gl.info resets on every render() and the composer renders many passes: sum one whole frame by hand
+// gl.info resets on every render() and a frame may take several (a composer's passes): sum one whole frame by hand
 const info = () => new Promise((r) => requestAnimationFrame(() => {
   const g = window.__world.gl;
   g.info.autoReset = false;
   g.info.reset();
   requestAnimationFrame(() => { const i = g.info.render; r({ calls: i.calls, tris: i.triangles }); g.info.autoReset = true; });
 }));
-const browser = await chromium.launch({ channel: "chrome", args: ["--ignore-gpu-blocklist"] });
+const browser = await chromium.launch({ ...(process.env.CHROME ? { executablePath: process.env.CHROME } : { channel: "chrome" }), args: ["--ignore-gpu-blocklist", ...(process.platform === "linux" ? ["--use-gl=angle", "--use-angle=gl-egl"] : [])] });
 let bad = 0;
 for (const id of ids) {
   const page = await browser.newPage({ viewport: { width: 1280, height: 800 } });
   await page.goto(`${base}/?play&spawn=${id}&debug`, { waitUntil: "load" });
-  await page.waitForFunction(() => window.__world?.ready && window.__world?.live && window.__replay, null, { timeout: 60000 });
+  await page.waitForFunction(() => window.__world?.ready && window.__world?.live && window.__replay, null, { timeout: 600000 });
   await page.waitForTimeout(1500);
   const rest = await page.evaluate(info);
   await page.evaluate(() => sessionStorage.removeItem("seal:seen"));
