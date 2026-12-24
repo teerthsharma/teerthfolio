@@ -22,7 +22,7 @@
 
 import { useFrame } from "@react-three/fiber";
 import { useLayoutEffect, useMemo, useRef } from "react";
-import { CatmullRomCurve3, Color, IcosahedronGeometry, MeshBasicMaterial, Object3D, OctahedronGeometry, SphereGeometry, TubeGeometry, Vector3 } from "three";
+import { CatmullRomCurve3, Color, IcosahedronGeometry, MeshBasicMaterial, Object3D, OctahedronGeometry, Sphere, SphereGeometry, TubeGeometry, Vector3 } from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { useUi } from "../../../lib/world/store";
 import { heightAt } from "../../../lib/world/terrain";
@@ -123,6 +123,11 @@ export default function Prune({ place, origin = [place.x, place.z] }) {
 
   // where each boulder rests: its float height over the ground under it
   const rest = useMemo(() => ROCKS.map(([x, z, , f, key]) => (key ? f : heightAt(origin[0] + x, origin[1] + z) + f)), [origin]);
+  const bounds = useMemo(() => {
+    const s = new Sphere().setFromPoints(ROCKS.map(([x, z], i) => new Vector3(x, rest[i], z)));
+    s.radius += 3; // the largest rock, its keel and its bob
+    return s;
+  }, [rest]);
 
   const fire = useRef(null);
   const drain = useRef(null);
@@ -223,8 +228,8 @@ export default function Prune({ place, origin = [place.x, place.z] }) {
 
   return (
     <group>
-      <instancedMesh ref={rocks} args={[ROCK_GEO, rockMat, ROCKS.length]} castShadow receiveShadow frustumCulled={false} />
-      <instancedMesh ref={keels} args={[KEEL_GEO, keelMat, ROCKS.length]} frustumCulled={false} />
+      <instancedMesh ref={rocks} args={[ROCK_GEO, rockMat, ROCKS.length]} castShadow receiveShadow boundingSphere={bounds} />
+      <instancedMesh ref={keels} args={[KEEL_GEO, keelMat, ROCKS.length]} boundingSphere={bounds} />
       <mesh ref={fire} geometry={FIRE_GEO} material={fireMat} />
       <mesh ref={drain} geometry={DRAIN_GEO} material={fireMat} visible={false} />
       <mesh ref={kept} geometry={KEPT_GEO} material={keptMat} visible={false} />

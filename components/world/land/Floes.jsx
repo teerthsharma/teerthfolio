@@ -18,7 +18,7 @@
 
 import { useFrame } from "@react-three/fiber";
 import { useEffect, useMemo, useRef } from "react";
-import { CircleGeometry, Color, CylinderGeometry, DoubleSide, IcosahedronGeometry, Matrix4, MeshBasicMaterial, Object3D, Quaternion, RingGeometry, Vector3 } from "three";
+import { CircleGeometry, Color, CylinderGeometry, DoubleSide, IcosahedronGeometry, Matrix4, MeshBasicMaterial, Object3D, Quaternion, RingGeometry, Sphere, Vector3 } from "three";
 import { PLACE_BY_ID } from "../../../lib/world/places";
 import { WHIRLPOOL } from "../../../lib/world/river";
 import { live, useUi } from "../../../lib/world/store";
@@ -42,6 +42,8 @@ const FREEBOARD = 0.07;
 const strandedGeo = new IcosahedronGeometry(1, 1);
 const strandedMat = mat(C.ice, { roughness: 0.4 });
 const dummy = new Object3D();
+const strandedBounds = new Sphere().setFromPoints(STRANDED.map((s) => new Vector3(s.x, WATER_Y, s.z)));
+strandedBounds.radius += 0.6;
 
 function Stranded() {
   const ref = useRef(null);
@@ -60,7 +62,7 @@ function Stranded() {
     }
     mesh.instanceMatrix.needsUpdate = true;
   });
-  return <instancedMesh ref={ref} args={[strandedGeo, strandedMat, STRANDED.length]} castShadow receiveShadow frustumCulled={false} />;
+  return <instancedMesh ref={ref} args={[strandedGeo, strandedMat, STRANDED.length]} castShadow receiveShadow boundingSphere={strandedBounds} />;
 }
 
 // ---- the funnel: 208 floes, baked once from floes-layout.js -----------------
@@ -206,7 +208,10 @@ function bakeChips(mesh, chips) {
   }
   mesh.instanceMatrix.needsUpdate = true;
   if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
+  mesh.computeBoundingSphere();
 }
+
+const MIST_BOUNDS = new Sphere(new Vector3(0, 0.65, 0), 1.1); // the puffs' whole rise off the pin
 
 function Vortex() {
   const outerRef = useRef(null);
@@ -255,10 +260,10 @@ function Vortex() {
     <>
       <group position={[WHIRLPOOL.x, WATER_Y, WHIRLPOOL.z]}>
         <group ref={outerGroup}>
-          <instancedMesh ref={outerRef} args={[LOBE_GEO, foamMat, OUTER_CHIPS.length]} frustumCulled={false} />
+          <instancedMesh ref={outerRef} args={[LOBE_GEO, foamMat, OUTER_CHIPS.length]} />
         </group>
         <group ref={innerGroup}>
-          <instancedMesh ref={innerRef} args={[LOBE_GEO, foamMat, INNER_CHIPS.length]} frustumCulled={false} />
+          <instancedMesh ref={innerRef} args={[LOBE_GEO, foamMat, INNER_CHIPS.length]} />
         </group>
         {/* the water surface here (River.jsx) is a flat opaque mesh at y = 0
             in this group's own frame -- anything below it is hidden under
@@ -269,7 +274,7 @@ function Vortex() {
       {/* the mist hangs off the pin itself (PIN.x/z), not the whirlpool's own
           centre a few metres out on the channel line -- "spray round the pin" */}
       <group position={[PIN.x, PIN_TOP + 0.15, PIN.z]}>
-        <instancedMesh ref={mistRef} args={[LOBE_GEO, mistMat, MIST_N]} frustumCulled={false} />
+        <instancedMesh ref={mistRef} args={[LOBE_GEO, mistMat, MIST_N]} boundingSphere={MIST_BOUNDS} />
       </group>
     </>
   );
@@ -375,6 +380,7 @@ function Splash() {
     }
 
     const mesh = meshRef.current;
+    if (mesh) mesh.visible = pool.alive > 0;
     if (mesh && pool.alive > 0) {
       for (let i = 0; i < SPLASH_N; i++) {
         if (!pool.wasAlive[i]) continue;
@@ -420,7 +426,8 @@ function Splash() {
 
   return (
     <>
-      <instancedMesh ref={meshRef} args={[LOBE_GEO, sprayMat, SPLASH_N]} frustumCulled={false} />
+      {/* any throw can land anywhere, so no fixed sphere: drawn only while a splash is in the air, round the seal */}
+      <instancedMesh ref={meshRef} args={[LOBE_GEO, sprayMat, SPLASH_N]} visible={false} frustumCulled={false} />
       <mesh ref={ringRef} geometry={ringGeo} material={ringMat} rotation={[-Math.PI / 2, 0, 0]} visible={false} />
     </>
   );

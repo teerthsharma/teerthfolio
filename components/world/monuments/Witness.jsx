@@ -30,6 +30,8 @@ import {
   Object3D,
   SphereGeometry,
   TorusGeometry,
+  Sphere,
+  Vector3,
 } from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { useUi } from "../../../lib/world/store";
@@ -126,6 +128,7 @@ const tubeGeo = new CylinderGeometry(TUBE_R, TUBE_R, TUBE_H, 12, 1, true).transl
 const grainGeo = new CylinderGeometry(TUBE_R * 0.9, TUBE_R * 0.9, 1, 10).translate(0, 0.5, 0); // unit height: scale.y = fill
 const markerGeo = new SphereGeometry(0.085, 8, 6);
 const dropGeo = new SphereGeometry(0.07, 6, 6);
+const GAUGE_BOUNDS = new Sphere(new Vector3(0, BASE_Y + 0.75, TUBE_Z), 1.5); // the four tubes, floor to funnel
 const funnelGeo = new ConeGeometry(0.22, 0.26, 10).rotateX(Math.PI); // apex down: a funnel, not a spike
 
 // the anemometer: 3 cups on 0.85 m arms, spinning at the mast's own top --
@@ -287,9 +290,9 @@ export default function Witness({ place, near: nearProp }) {
       {/* the four gauges: identical, a plain weather-station porch */}
       <instancedMesh ref={funnelRef} args={[funnelGeo, funnelMat, TUBE_X.length]} />
       <instancedMesh ref={tubesRef} args={[tubeGeo, tubeMat, TUBE_X.length]} />
-      <instancedMesh ref={grainRef} args={[grainGeo, grainMat, TUBE_X.length]} frustumCulled={false} />
-      <instancedMesh ref={markerRef} args={[markerGeo, markerMat, TUBE_X.length]} frustumCulled={false} />
-      <instancedMesh ref={dropRef} args={[dropGeo, dropMat, TUBE_X.length * DROPS_PER_LANE]} frustumCulled={false} />
+      <instancedMesh ref={grainRef} args={[grainGeo, grainMat, TUBE_X.length]} boundingSphere={GAUGE_BOUNDS} />
+      <instancedMesh ref={markerRef} args={[markerGeo, markerMat, TUBE_X.length]} boundingSphere={GAUGE_BOUNDS} />
+      <instancedMesh ref={dropRef} args={[dropGeo, dropMat, TUBE_X.length * DROPS_PER_LANE]} boundingSphere={GAUGE_BOUNDS} />
     </group>
   );
 }

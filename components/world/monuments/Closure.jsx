@@ -26,7 +26,7 @@
 import { Center, Text3D } from "@react-three/drei";
 import { useFrame } from "@react-three/fiber";
 import { useMemo, useRef, useState } from "react";
-import { CatmullRomCurve3, Color, CylinderGeometry, IcosahedronGeometry, Object3D, TorusGeometry, TubeGeometry, Vector3 } from "three";
+import { CatmullRomCurve3, Color, CylinderGeometry, IcosahedronGeometry, Object3D, Sphere, TorusGeometry, TubeGeometry, Vector3 } from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { smoothstep } from "../life/util";
 import { C, glow, lamp, mat } from "../palette";
@@ -52,6 +52,7 @@ const RESET_START = 0.93; // fade toward the loop seam
 
 const RING_GEO = new TorusGeometry(RING_R, RING_TUBE, 6, 14);
 const WORKER_GEO = new IcosahedronGeometry(WORKER_R, 0);
+const WORKER_BOUNDS = new Sphere(new Vector3(0, (Y[1] + Y[4]) / 2, 0), Math.hypot(RING_R, (Y[4] - Y[1]) / 2) + 0.3);
 const PULSE_GEO = new IcosahedronGeometry(0.1, 0);
 const PULSE_GLOW_GEO = new IcosahedronGeometry(0.22, 0);
 
@@ -206,7 +207,7 @@ export default function Closure({ place, near }) {
         <mesh key={k} position={[0, Y[k], 0]} rotation={[Math.PI / 2, 0, 0]} geometry={RING_GEO} material={ringMats[k - 1]} castShadow receiveShadow />
       ))}
 
-      <instancedMesh ref={workersRef} args={[WORKER_GEO, workerMat, WORKER_COUNT]} castShadow frustumCulled={false} />
+      <instancedMesh ref={workersRef} args={[WORKER_GEO, workerMat, WORKER_COUNT]} castShadow boundingSphere={WORKER_BOUNDS} />
 
       <mesh geometry={EDGES_GEO} material={edgeMat} castShadow receiveShadow />
 

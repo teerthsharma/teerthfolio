@@ -241,6 +241,13 @@ function carGeometry() {
 export default function Highway() {
   const near = useUi((s) => s.near) === PLACE?.id;
   const geo = useMemo(buildStatic, []);
+  // dashes and cars never leave the asphalt, so its sphere (and a car's height) covers them
+  const bounds = useMemo(() => {
+    geo.asphalt.computeBoundingSphere();
+    const s = geo.asphalt.boundingSphere.clone();
+    s.radius += 1.5;
+    return s;
+  }, [geo]);
   const car = useMemo(carGeometry, []);
   const cars = useMemo(() => CAR_BAYS.map((_, k) => createCar(k)), []);
   const parked = useMemo(() => PARKED.map(([x]) => createParked(x)), []);
@@ -334,7 +341,7 @@ export default function Highway() {
       ))}
       <mesh geometry={geo.signBlue} material={mat("#2b5fd9", { roughness: 0.4 })} castShadow />
       <mesh geometry={geo.signRed} material={mat("#ea4335", { roughness: 0.4 })} />
-      <instancedMesh ref={dashes} args={[dashGeo, dashMat, DASHES]} frustumCulled={false} />
+      <instancedMesh ref={dashes} args={[dashGeo, dashMat, DASHES]} boundingSphere={bounds} />
       <instancedMesh
         ref={(m) => {
           bodies.current = m;
@@ -342,10 +349,10 @@ export default function Highway() {
         }}
         args={[car.body, mat("#ffffff", { roughness: 0.35 }), carCount]}
         castShadow
-        frustumCulled={false}
+        boundingSphere={bounds}
       />
-      <instancedMesh ref={cabins} args={[car.cabin, mat("#cfe9ff", { roughness: 0.15, metalness: 0.1 }), carCount]} frustumCulled={false} />
-      <instancedMesh ref={wheels} args={[car.wheels, mat(C.charcoal), carCount]} frustumCulled={false} />
+      <instancedMesh ref={cabins} args={[car.cabin, mat("#cfe9ff", { roughness: 0.15, metalness: 0.1 }), carCount]} boundingSphere={bounds} />
+      <instancedMesh ref={wheels} args={[car.wheels, mat(C.charcoal), carCount]} boundingSphere={bounds} />
     </group>
   );
 }

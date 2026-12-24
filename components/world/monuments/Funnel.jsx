@@ -25,7 +25,7 @@
 
 import { useFrame } from "@react-three/fiber";
 import { useMemo, useRef } from "react";
-import { BoxGeometry, Color, CylinderGeometry, IcosahedronGeometry, MathUtils, Object3D, Vector3 } from "three";
+import { BoxGeometry, Color, CylinderGeometry, IcosahedronGeometry, MathUtils, Object3D, Sphere, Vector3 } from "three";
 import { clamp, damp, smoothstep } from "../life/util";
 import { C, mat } from "../palette";
 import { HOME, N, GRID, ISLAND_COUNT, ROUNDS, clusterOffset, colorRound, compressedDepth, depthSnapshots, finalRoot, islandOf, sameIsland } from "./parts/funnel-data";
@@ -69,6 +69,7 @@ const CELL_GEO = new BoxGeometry(1, 1, 1).translate(0, 0.5, 0); // base at y=0, 
 const BEAD_GEO = new IcosahedronGeometry(1, 0);
 const THREAD_GEO = new CylinderGeometry(1, 1, 1, 6); // unit segment along Y, centred at origin
 const TRAVEL_GEO = new IcosahedronGeometry(1, 1);
+const FOREST_BOUNDS = new Sphere(new Vector3(0, 1.3, 0), 3.2); // the floor grid and every bead over it
 
 const FLOOR_MAT = mat("#ffffff", { flat: true, roughness: 0.85 });
 const BEAD_MAT = mat("#ffffff", { flat: true, roughness: 0.4 });
@@ -265,9 +266,9 @@ export default function Funnel({ place, near }) {
 
   return (
     <group>
-      <instancedMesh ref={floorRef} args={[CELL_GEO, FLOOR_MAT, GRID * GRID]} castShadow receiveShadow frustumCulled={false} />
-      <instancedMesh ref={beadRef} args={[BEAD_GEO, BEAD_MAT, N]} castShadow frustumCulled={false} />
-      <instancedMesh ref={travelRef} args={[TRAVEL_GEO, TRAVEL_MAT, THREAD_SLOTS]} frustumCulled={false} />
+      <instancedMesh ref={floorRef} args={[CELL_GEO, FLOOR_MAT, GRID * GRID]} castShadow receiveShadow boundingSphere={FOREST_BOUNDS} />
+      <instancedMesh ref={beadRef} args={[BEAD_GEO, BEAD_MAT, N]} castShadow boundingSphere={FOREST_BOUNDS} />
+      <instancedMesh ref={travelRef} args={[TRAVEL_GEO, TRAVEL_MAT, THREAD_SLOTS]} boundingSphere={FOREST_BOUNDS} />
       {Array.from({ length: THREAD_SLOTS }, (_, s) => (
         <mesh key={s} ref={(el) => (threadRefs.current[s] = el)} geometry={THREAD_GEO} visible={false}>
           <meshStandardMaterial color={C.ice} flatShading roughness={0.4} />

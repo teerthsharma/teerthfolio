@@ -37,7 +37,7 @@
 
 import { useFrame } from "@react-three/fiber";
 import { useLayoutEffect, useMemo, useRef } from "react";
-import { BoxGeometry, Color, CylinderGeometry, ExtrudeGeometry, Float32BufferAttribute, Object3D, Shape, SphereGeometry } from "three";
+import { BoxGeometry, Color, CylinderGeometry, ExtrudeGeometry, Float32BufferAttribute, Object3D, Shape, Sphere, SphereGeometry, Vector3 } from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { useUi } from "../../../lib/world/store";
 import { damp, smoothstep } from "../life/util";
@@ -311,6 +311,7 @@ const PIECE_GEO = new CylinderGeometry(LOG_RADIUS, LOG_RADIUS, 1, 8).rotateZ(Mat
 // smaller size for the survivor marker beads on the blade line.
 const LOG_END_GEO = new SphereGeometry(LOG_RADIUS, 10, 8);
 const BEAD_GEO = new SphereGeometry(BEAD_DIAMETER / 2, 10, 8);
+const BEAD_BOUNDS = new Sphere(new Vector3(BLADE_X_STOP, LOG_Y + 0.22, BLADE_Z), (LANE_Z1 - LANE_Z0) / 2 + BEAD_DIAMETER);
 
 // Scratch reused every frame: never allocate inside useFrame (Refuse.jsx's
 // own pattern for an instanced mesh).
@@ -497,15 +498,15 @@ export default function Cut({ place }) {
 
       {/* the log deck: a static pile, flush against the intake threshold --
           2 mint pieces, 2 violet loops, 4 charcoal offcuts -- one InstancedMesh */}
-      <instancedMesh ref={logMeshRef} args={[PIECE_GEO, logMat, LOGS.length]} castShadow receiveShadow frustumCulled={false} />
+      <instancedMesh ref={logMeshRef} args={[PIECE_GEO, logMat, LOGS.length]} castShadow receiveShadow />
 
       {/* round end-cap at each log's fixed tip, sized to the log's own
           radius and tinted the same per-log MINT_C/VIOLET_C/NOISE_C, so a
           log reads as a cut round rather than a flat bar */}
-      <instancedMesh ref={capMeshRef} args={[LOG_END_GEO, logMat, LOGS.length]} castShadow frustumCulled={false} />
+      <instancedMesh ref={capMeshRef} args={[LOG_END_GEO, logMat, LOGS.length]} castShadow />
 
       {/* "what crosses the cut becomes a feature": a bead per survivor */}
-      <instancedMesh ref={beadMeshRef} args={[BEAD_GEO, beadMat, SURVIVORS.length]} frustumCulled={false} />
+      <instancedMesh ref={beadMeshRef} args={[BEAD_GEO, beadMat, SURVIVORS.length]} boundingSphere={BEAD_BOUNDS} />
     </group>
   );
 }
