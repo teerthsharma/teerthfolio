@@ -8,10 +8,10 @@
 
 import { useFrame } from "@react-three/fiber";
 import { useLayoutEffect, useMemo, useRef } from "react";
-import { BufferGeometry, Color, DoubleSide, Euler, Float32BufferAttribute, MeshDepthMaterial, MeshStandardMaterial, Object3D, RGBADepthPacking } from "three";
+import { BufferGeometry, Color, DoubleSide, Euler, Float32BufferAttribute, InstancedBufferAttribute, MeshDepthMaterial, MeshStandardMaterial, Object3D, RGBADepthPacking, Vector3 } from "three";
 import { TINT } from "../../../lib/world/shading";
 import { live } from "../../../lib/world/store";
-import { flatShadow } from "../MoverShadow";
+import { flatShadow, groundUnderFlyer } from "../MoverShadow";
 import { C } from "../palette";
 
 const BIRDS = 7;
@@ -75,6 +75,7 @@ function buildBird() {
   g.setAttribute("position", new Float32BufferAttribute(pos, 3));
   g.setAttribute("color", new Float32BufferAttribute(col, 3));
   g.computeVertexNormals();
+  g.setAttribute("aGround", new InstancedBufferAttribute(new Float32Array(BIRDS * 3), 3)); // the ground under each shadow
   return g;
 }
 
@@ -102,6 +103,7 @@ function flap(shader) {
 
 const dummy = new Object3D();
 const euler = new Euler(0, 0, 0, "YXZ");
+const plane = new Vector3();
 
 export default function Gulls() {
   const ref = useRef();
@@ -161,8 +163,12 @@ export default function Gulls() {
       dummy.scale.setScalar(1.15);
       dummy.updateMatrix();
       mesh.setMatrixAt(i, dummy.matrix);
+      const { x, y, z } = dummy.position;
+      groundUnderFlyer(plane, x, y, z);
+      mesh.geometry.attributes.aGround.setXYZ(i, plane.x, plane.y, plane.z);
     }
     mesh.instanceMatrix.needsUpdate = true;
+    mesh.geometry.attributes.aGround.needsUpdate = true;
   });
 
   return (

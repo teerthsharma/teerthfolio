@@ -19,7 +19,7 @@
 
 import { plinthLift } from "../../lib/world/plinth";
 import { WATER_Y, heightAt } from "../../lib/world/terrain";
-import { groundShown, pupShadow } from "./MoverShadow";
+import { groundPlane, groundShown, pupShadow } from "./MoverShadow";
 import { sceneT } from "../../lib/world/cutscene/clock";
 import { useFrame } from "@react-three/fiber";
 import { useEffect, useMemo, useRef } from "react";
@@ -86,7 +86,9 @@ export default function Seal() {
     const floor = (s.climb || 0) + (live.inStage ? 0 : plinthLift(s.x, s.z));
     root.current.position.set(s.x, s.ride ? s.rideY : floor + (s.air || 0) * (s.airHeight || 3.2), s.z);
     // the flattened shadow lies on whatever is under the pup: the water while it swims
-    pupShadow.uniforms.uY.value = (s.water > 0 ? WATER_Y : Math.max(floor, heightAt(s.x, s.z))) + 0.02;
+    const under = pupShadow.uniforms.uGround.value;
+    if (s.water > 0) under.set(0, 0, WATER_Y + 0.02);
+    else groundPlane(under, s.x, s.z, Math.max(floor, heightAt(s.x, s.z)) + 0.02);
     pupShadow.uniforms.uOn.value = s.ride || !groundShown(state.scene) ? 0 : 1;
     root.current.rotation.order = "YXZ";
     root.current.rotation.x = s.ride ? -s.ridePitch : 0;

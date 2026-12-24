@@ -1,12 +1,14 @@
 "use client";
 
 // Shade under what moves (the island's own is baked: lib/world/shading.js). The pup and the gulls are flattened along the sun
-// ray onto the ground, the other solids share one soft instanced blob. Both multiply the frame, less where it is shaded already.
+// ray onto the ground's slope, the other solids share one soft instanced blob. Both multiply the frame, less where it is
+// shaded already.
 import { useFrame } from "@react-three/fiber";
 import { useEffect, useRef } from "react";
 import { CustomBlending, LessDepth, Matrix4, Object3D, PlaneGeometry, ShaderMaterial, SrcColorFactor, Vector3, Vector4, ZeroFactor } from "three";
 import { cull, packVisible } from "../../lib/world/cull";
 import { ROAD_Y } from "../../lib/world/highwayCars";
+import { plinthLift } from "../../lib/world/plinth";
 import { TINT } from "../../lib/world/shading";
 import { getUi, live } from "../../lib/world/store";
 import { heightAt } from "../../lib/world/terrain";
@@ -39,16 +41,47 @@ const multiply = ({ uniforms, ...rest }) => new ShaderMaterial({
   ...rest,
 });
 
+const E = 0.5; // m to each side the ground's slope is read
+const surface = (x, z) => Math.max(0, heightAt(x, z));
+const flatter = (a, b) => (a * b <= 0 ? 0 : Math.abs(a) < Math.abs(b) ? a : b);
+
+// The ground round (x, z), h high there, as the plane y = out.x * x + out.y * z + out.z. Each slope is the flatter side's, so
+// the edge of a flat top (the rise's crown) does not tilt it. The spawn plinth is a step, not a slope: it tilts nothing.
+export function groundPlane(out, x, z, h) {
+  const at = surface(x, z);
+  const sx = flatter(surface(x + E, z) - at, at - surface(x - E, z)) / E;
+  const sz = flatter(surface(x, z + E) - at, at - surface(x, z - E)) / E;
+  return out.set(sx, sz, h - sx * x - sz * z);
+}
+
+// The plane where the shadow of something flying at (x, y, z) lands. Under a peak that reaches the flyer it stays on the plain.
+export function groundUnderFlyer(out, x, y, z) {
+  const land = (x, z) => Math.max(surface(x, z), plinthLift(x, z));
+  const drop = Math.max(0, y - land(x + RUN[0] * y, z + RUN[1] * y));
+  const sx = x + RUN[0] * drop, sz = z + RUN[1] * drop, h = land(sx, sz);
+  return h < y - 1 ? groundPlane(out, sx, sz, h + 0.02) : out.set(0, 0, 0.02);
+}
+
 // begin: GLSL that makes `transformed` out of `position` (the gulls flap there). userData.lay is the mesh's onBeforeRender.
 export function flatShadow({ begin = "vec3 transformed = position;", head = "", uniforms, lift = 0.04, strength = 0.9 } = {}) {
-  const inverse = new Matrix4(), plane = new Vector4(), port = new Vector4();
   const m = multiply({
     depthFunc: LessDepth,
-    uniforms: { ...uniforms, uStrength: { value: strength }, uY: { value: 0.02 }, uOn: { value: 1 }, uPlane: { value: new Vector3() } },
+    uniforms: {
+      ...uniforms,
+      uStrength: { value: strength }, uOn: { value: 1 }, uLift: { value: lift },
+      uGround: { value: new Vector3(0, 0, 0.02) }, uToClip: { value: new Matrix4() }, uPort: { value: new Vector4() },
+    },
     vertexShader: /* glsl */ `
-      uniform float uY, uOn, uBake;
+      uniform float uOn, uBake;
+      #ifdef USE_INSTANCING
+        attribute vec3 aGround; // one plane a piece (groundPlane)
+      #else
+        uniform vec3 uGround;
+        #define aGround uGround
+      #endif
       ${head}
       varying vec3 vW;
+      flat varying vec3 vGround;
       void main() {
         ${begin}
         vec4 w = vec4(transformed, 1.0);
@@ -56,33 +89,37 @@ export function flatShadow({ begin = "vec3 transformed = position;", head = "", 
           w = instanceMatrix * w;
         #endif
         w = modelMatrix * w;
-        w.xz += vec2(${RUN}) * max(w.y - uY, 0.0);
-        w.y = uY;
+        vGround = aGround;
+        float drop = max(w.y - dot(vec3(w.xz, 1.0), aGround), 0.0) / max(1.0 + dot(aGround.xy, vec2(${RUN})), 0.5);
+        w.xz += vec2(${RUN}) * drop;
+        w.y = dot(vec3(w.xz, 1.0), aGround);
         vW = w.xyz;
         gl_Position = uOn * uBake > 0.5 ? projectionMatrix * viewMatrix * w : vec4(0.0, 0.0, -2.0, 1.0); // off: clipped
       }`,
     // one depth per pixel, the same bits from every triangle: the strict test keeps one layer, so limbs never darken twice
     fragmentShader: /* glsl */ `
-      uniform vec3 uPlane;
+      uniform mat4 uToClip; // takes a world plane to clip space
+      uniform vec4 uPort;
+      uniform float uLift;
+      flat varying vec3 vGround;
       ${SHADE}
       void main() {
-        gl_FragDepth = dot(uPlane, vec3(gl_FragCoord.xy, 1.0));
+        vec4 p = uToClip * vec4(-vGround.x, 1.0, -vGround.y, -vGround.z - uLift); // the ground, uLift up
+        vec2 ndc = 2.0 * (gl_FragCoord.xy - uPort.xy) / uPort.zw - 1.0;
+        gl_FragDepth = 0.5 - 0.5 * dot(p.xyw, vec3(ndc, 1.0)) / p.z;
         gl_FragColor = shade(1.0);
         #include <colorspace_fragment>
       }`,
   });
   m.userData.lay = (renderer, scene, camera) => {
-    inverse.multiplyMatrices(camera.matrixWorld, camera.projectionMatrixInverse).transpose();
-    plane.set(0, 1, 0, -(m.uniforms.uY.value + lift)).applyMatrix4(inverse); // the ground, `lift` up, in clip space
-    renderer.getCurrentViewport(port);
-    const a = -plane.x / (plane.z * port.z), b = -plane.y / (plane.z * port.w);
-    m.uniforms.uPlane.value.set(a, b, 0.5 - (0.5 * (plane.w - plane.x - plane.y)) / plane.z - a * port.x - b * port.y);
+    m.uniforms.uToClip.value.multiplyMatrices(camera.matrixWorld, camera.projectionMatrixInverse).transpose();
+    renderer.getCurrentViewport(m.uniforms.uPort.value);
     m.uniformsNeedUpdate = true;
   };
   return m;
 }
 
-export const pupShadow = flatShadow(); // Seal.jsx sets uY and uOn
+export const pupShadow = flatShadow(); // Seal.jsx sets uGround and uOn
 
 export function FlatShadow({ geometry }) {
   return <mesh geometry={geometry} material={pupShadow} onBeforeRender={pupShadow.userData.lay} renderOrder={1.5} frustumCulled={false} raycast={() => null} />;
@@ -129,7 +166,7 @@ const under = new WeakMap(); // prop -> [x, z, ground height there]
 function ground(p) {
   let c = under.get(p);
   if (!c) under.set(p, (c = [NaN, NaN, 0]));
-  if (c[0] !== p.x || c[1] !== p.z) { c[0] = p.x; c[1] = p.z; c[2] = Math.max(0, heightAt(p.x, p.z)); }
+  if (c[0] !== p.x || c[1] !== p.z) { c[0] = p.x; c[1] = p.z; c[2] = surface(p.x, p.z); }
   return c[2];
 }
 
