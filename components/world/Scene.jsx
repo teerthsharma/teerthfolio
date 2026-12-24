@@ -10,13 +10,14 @@
 //   Controller.jsx      input -> motion -> "which building am I at"
 //   Trail, Effects, Penguins, Sound   the life around the seal
 //   Atmosphere, Sea, Harbour, Look    sky and weather, water, the upstream
-//                                     harbour, and the image-wide look
+//                                     harbour, and the one pass to the screen
 
 import { Canvas, useFrame, useStore, useThree } from "@react-three/fiber";
 import { WebGLRenderer } from "three";
 import { Component, Suspense, useEffect, useRef, useState } from "react";
 import { PLACES, dockPoint } from "../../lib/world/places";
 import { buildOccluders } from "../../lib/world/occluders";
+import { lightReady } from "../../lib/world/shading";
 import { getUi, live, setUi } from "../../lib/world/store";
 import { BUILDINGS } from "./buildings";
 import { groundPending } from "./land/ground";
@@ -124,12 +125,11 @@ function FirstFrame() {
     if (ui.whole || ui.tier === null || gl.getContext().isContextLost()) return;
     const now = performance.now();
     r.start ||= now;
-    const composer = window.__world?.composer;
     const playing = r.phase === "draw";
     if (r.rays && r.rays.next) for (const t = now; performance.now() - t < RAYS_MS[Number(playing)];) if (r.rays.next().done) { r.rays = false; break; }
     if (!playing) {
       const late = now - r.start > BOOT_CAP_MS;
-      if (composer?.inputBuffer && (scene.environment || late) && !groundPending() && gl.info.programs.every((p) => p.isReady())) {
+      if ((lightReady() || late) && !groundPending() && gl.info.programs.every((p) => p.isReady())) {
         const n = countMeshes(scene);
         if (n === r.meshes) r.phase = "draw";
         else { // first pass, or something mounted while the last one ran: only its new programs cost anything
@@ -137,7 +137,7 @@ function FirstFrame() {
           r.rays ??= buildOccluders(scene);
           r.boot ??= openBoot(gl);
           try {
-            r.boot.request(scene, camera, composer);
+            r.boot.request(scene, camera);
           } catch (e) {
             console.error("[world] boot compile", e); // the first draws pay for the links instead
           }
@@ -145,7 +145,7 @@ function FirstFrame() {
       }
       if (late) r.phase = "draw";
       if (r.phase === "draw") {
-        r.boot?.play(scene);
+        r.boot?.play();
         setUi({ linked: true });
       }
       return;
@@ -155,7 +155,7 @@ function FirstFrame() {
       window.__world = { ...(window.__world || {}), ready: true };
       setUi({ ready: true });
     }
-    const settled = (!r.boot || !composer?.inputBuffer || r.boot.step(scene, camera, composer, ui.ready)) && !r.rays;
+    const settled = (!r.boot || r.boot.step(scene, camera, ui.ready)) && !r.rays;
     if (!ui.ready || !(settled || now - r.start > 3 * BOOT_CAP_MS)) return;
     if (r.rays) r.rays.return(); // out of time: the trees still missing are built by the first ray that needs them
     r.boot?.close();
@@ -211,15 +211,12 @@ function FrameGovernor() {
   return null;
 }
 
-// The context can be taken away (iPad/Safari memory pressure, a tab switch).
-// three keeps the renderer and re-uploads lazily on restore; the world only
-// has to keep the page alive. The post stack is unmounted until the context is
-// back: postprocessing's addPass throws while it is lost, and any re-render of
-// Look would call it. The remount rebuilds the composer's targets.
 // The one context is the probe: asking a throwaway canvas first cost a second of GPU process start-up on its own.
+// Its 4 samples are the only anti-aliasing there is; ?aa=0 draws without them, to price them on a weak GPU.
 function renderer(defaults) {
   try {
-    return new WebGLRenderer({ ...defaults, antialias: false, stencil: false, alpha: false, powerPreference: "high-performance" });
+    const antialias = !/[?&]aa=0\b/.test(window.location.search);
+    return new WebGLRenderer({ ...defaults, antialias, stencil: false, alpha: false, powerPreference: "high-performance" });
   } catch {
     setUi({ failed: true, list: true });
     return new Promise(() => {}); // the canvas stays empty; the list is the site
@@ -227,16 +224,18 @@ function renderer(defaults) {
 }
 
 export default function Scene() {
+  const shade = useRef(null);
   const [lost, setLost] = useState(false);
   return (
     <>
     <Canvas
-      shadows
       dpr={1}
       camera={{ fov: 28, near: 0.5, far: 320, position: [0, 20, 30] }}
       gl={renderer}
       onCreated={({ gl }) => {
         gl.debug.checkShaderErrors = /[?&]debug\b/.test(window.location.search); // each check is a blocking round trip to the GPU process
+        // The context can be taken away (iPad/Safari memory pressure, a tab switch). three keeps the renderer and uploads again
+        // when it is back; Look is unmounted meanwhile, so no rung is judged on a canvas that draws nothing.
         gl.domElement.addEventListener("webglcontextlost", (e) => {
           e.preventDefault();
           window.__world = { ...(window.__world || {}), lost: true };
@@ -273,9 +272,10 @@ export default function Scene() {
       <Controller />
       <StaticMerge />
       <Sound />
-      {!lost && <Look />}
+      {!lost && <Look shade={shade} />}
       <FrameGovernor />
     </Canvas>
+    <div ref={shade} className="world-shade" aria-hidden />
     <EngineCut />
     <FilmCut />
     </>

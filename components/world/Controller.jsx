@@ -94,7 +94,7 @@ export default function Controller() {
     // the shared prewarm (cutscene/prewarm.js): build and compile the docks the seal is walking up to
     if (t - lastWarm > 0.1) {
       lastWarm = t;
-      warmTick(state.gl, state.camera, window.__world?.composer);
+      warmTick(state.gl, state.camera);
     }
     if (arrival.id && (t - arrival.start >= (arrival.len ?? arrivalLength(arrival.id)) || ui.open || freshInput(arrival, live.keys))) {
       arrival.id = null;

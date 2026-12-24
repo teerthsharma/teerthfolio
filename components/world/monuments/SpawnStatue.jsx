@@ -43,6 +43,7 @@ function bronzeMaterial() {
         vec3 h = normalize(normalize(uSun) + normalize(vV));
         c += uRim * smoothstep(0.93, 0.96, dot(n, h)) * 0.5;
         gl_FragColor = vec4(c, 1.0);
+        #include <tonemapping_fragment>
         #include <colorspace_fragment>
       }`,
   });

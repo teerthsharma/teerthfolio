@@ -148,8 +148,9 @@ export function streamMaterial(radiation) {
         vec3 col = mix(uLow, uHigh, smoothstep(0.05, 0.55, vAlong));
         col = mix(col, uFoam, max(dash * 0.75, edge * 0.85));
         gl_FragColor = vec4(col, 1.0);
-        #include <fog_fragment>
+        #include <tonemapping_fragment>
         #include <colorspace_fragment>
+        #include <fog_fragment>
       }
     `,
   });

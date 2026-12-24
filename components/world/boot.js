@@ -57,6 +57,8 @@ void main() {
   vec3 light = uSun * max(sun, 0.0) + uRim * max(dot(n, normalize(vec3(14.0, 10.0, -8.0))), 0.0) + mix(uGround, uSky, 0.5 + 0.5 * n.y);
   light += uTinted * (uShadowTint * (1.0 - smoothstep(-0.05, 0.3, sun)) * uShadowK + uBounce * clamp(0.3 - 0.7 * n.y, 0.0, 1.0) * exp(-max(vY, 0.0) / 5.0) * uBounceK);
   gl_FragColor = vec4(diffuseColor.rgb * light + uEmissive * uGlow, diffuseColor.a);
+  #include <tonemapping_fragment>
+  #include <colorspace_fragment>
   #include <fog_fragment>
 }`;
 
@@ -70,7 +72,7 @@ const LIGHTS = {
   uShadowTint: TINT.uShadowTint, uShadowK: TINT.uShadowK, uBounce: TINT.uBounce, uBounceK: TINT.uBounceK,
 };
 
-const made = new WeakMap();
+const made = new WeakMap(), all = new Set();
 const COPIED = ["side", "transparent", "vertexColors"]; // part of the program key
 const STATE = ["blending", "depthTest", "depthWrite", "polygonOffset", "polygonOffsetFactor", "polygonOffsetUnits", "forceSinglePass"];
 
@@ -88,6 +90,7 @@ export function standIn(m) {
       },
     });
     made.set(m, s);
+    all.add(s);
   }
   for (const k of COPIED) if (s[k] !== m[k]) { s[k] = m[k]; s.needsUpdate = true; }
   for (const k of STATE) s[k] = m[k];
@@ -101,7 +104,7 @@ export function openBoot(gl) {
   const ctx = gl.getContext(), draw = gl.renderBufferDirect, ask = ctx.getProgramParameter, log = ctx.getProgramInfoLog;
   const parallel = gl.extensions.has("KHR_parallel_shader_compile"); // without it a link cannot be watched: it is paid when first used
   let mode = "off"; // "dry": every program is requested, none is waited for. "live": the island plays, unlinked programs stand aside.
-  let world = null, calm = false, rationed = false, asked = 0, taken = 0, open = null, standing = 0, queue = null;
+  let calm = false, rationed = false, asked = 0, taken = 0, open = null, standing = 0, queue = null;
 
   const allowed = (program) => {
     if (mode === "off" || program === open) return true;
@@ -128,9 +131,8 @@ export function openBoot(gl) {
     try { draw.apply(gl, args); } finally { mode = was; }
   };
   gl.renderBufferDirect = (...args) => {
-    const [, scene, , material] = args;
+    const material = args[3];
     if (mode === "off") return void draw.apply(gl, args);
-    if (mode === "live" && scene && scene !== world) return outright(args); // a full-screen pass: skipping one would blank the picture
     const s = standIn(material);
     const own = mode === "live" && (gl.properties.get(material).currentProgram || asked < PER_FRAME);
     rationed = calm && Boolean(s); // only what has a stand-in can wait its turn
@@ -145,12 +147,6 @@ export function openBoot(gl) {
     if (mode === "live" && !calm) outright(args); // no holes before the visitor may steer: a link that is still running is waited for
   };
 
-  const into = (target, run) => {
-    const prev = gl.getRenderTarget();
-    gl.setRenderTarget(target); // the program key carries the target: link for the one the world is drawn into
-    try { run(); } finally { gl.setRenderTarget(prev); }
-  };
-
   // One mesh per lit program the island can ask for.
   const lit = (scene) => {
     const found = new Map();
@@ -163,7 +159,7 @@ export function openBoot(gl) {
 
   return {
     // Requests every program the first picture waits for.
-    request(scene, camera, composer) {
+    request(scene, camera) {
       const swapped = [];
       mode = "dry";
       try {
@@ -171,36 +167,32 @@ export function openBoot(gl) {
           const s = o.material && !Array.isArray(o.material) && standIn(o.material);
           if (s) { swapped.push([o, o.material]); o.material = s; }
         });
-        into(composer.inputBuffer, () => gl.compile(scene, camera)); // the whole island, seen or not
-        for (const [o, m] of swapped) o.material = m;
-        composer.render(0); // the passes and the shadow map
+        gl.compile(scene, camera); // the whole island, seen or not
       } finally {
         for (const [o, m] of swapped) o.material = m;
         mode = "off";
-        if (scene.environment) scene.environment.needsPMREMUpdate = true; // its prefilter passes were requested, not drawn
       }
     },
-    play(scene) { world = scene; mode = "live"; },
+    play() { mode = "live"; },
     // Once a frame while the island plays; `quiet` from the moment the visitor may steer. True when every real program is in use.
-    step(scene, camera, composer, quiet) {
+    step(scene, camera, quiet) {
       const settled = standing === 0;
       calm = quiet;
       asked = taken = standing = 0;
       if (!quiet) return false;
       queue ??= lit(scene);
-      into(composer.inputBuffer, () => {
-        for (const t = performance.now(); queue.length && asked < PER_FRAME && performance.now() - t < STEP_MS;) {
-          const o = queue.pop(), before = gl.info.programs.length;
-          if (o.parent) gl.compile(o, camera, scene);
-          asked += gl.info.programs.length - before;
-        }
-      });
+      for (const t = performance.now(); queue.length && asked < PER_FRAME && performance.now() - t < STEP_MS;) {
+        const o = queue.pop(), before = gl.info.programs.length;
+        if (o.parent) gl.compile(o, camera, scene);
+        asked += gl.info.programs.length - before;
+      }
       return settled && !queue.length && gl.info.programs.every((p) => p.isReady());
     },
     close() {
       delete ctx.getProgramParameter;
       delete ctx.getProgramInfoLog;
       gl.renderBufferDirect = draw;
+      for (const s of all) s.dispose(); // their programs are not needed once every real one draws
     },
   };
 }

@@ -17,9 +17,7 @@
   "dependencies": {
     "@react-three/drei": "^10.5.1",
     "@react-three/fiber": "^9.2.0",
-    "@react-three/postprocessing": "^3.0.4",
     "next": "^16.2.9",
-    "postprocessing": "^6.39.5",
     "react": "^19.1.0",
     "react-dom": "^19.1.0",
     "three": "^0.178.0",
