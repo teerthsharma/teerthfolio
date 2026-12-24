@@ -148,14 +148,15 @@ function dome(x, z) {
 export const CLIFF_X = [-54.6, -17.4];
 const TAPER = 3.2; // m over which each end rounds down into the rough rock
 const SHEER = 16; // m of rise per m back: the carved band stands near vertical
-const DX = 0.16; // m between columns, and between rows up the carved band
+const DX = 0.24; // m between columns, and between rows up the carved band
+const DX_NUM = 0.16; // round the numbers: a coarser sheet shows the outline of their fine patches
 const CARVED_TOP = 11.3; // m: above this the rock climbs in ledges to the dome
 const D_TOP = CARVED_TOP / SHEER - 0.3;
 // Rows, in metres back from the foot: every DX of height up the carved band,
-// every 5 cm back up the ledges, then sparser over the dome.
+// every 7.5 cm back up the ledges, then sparser over the dome.
 const D = [];
-for (let y = -1.3; y <= CARVED_TOP + 1e-6; y += y > 5.4 && y < 8 ? DX / 2 : DX) D.push(y / SHEER - 0.3);
-for (let d = D_TOP + 0.05; d < 4.2; d += 0.05) D.push(d);
+for (let y = -1.3; y <= CARVED_TOP + 1e-6; y += y < 2.1 ? DX_NUM : y > 5.4 && y < 8 ? DX / 2 : DX) D.push(y / SHEER - 0.3);
+for (let d = D_TOP + 0.05; d < 4.2; d += 0.075) D.push(d);
 D.push(4.6, 5.1, 5.7, 6.4, 7.2, 8.2, 9.4, 10.8, 12.4, 14.2, 16.2, 18.2, 20.2);
 
 function taper(x) {
@@ -554,9 +555,9 @@ PUPS.forEach((p, fi) => {
 });
 
 // The engraved numbers: per face a fine patch of the same carved surface
-// (3 cm grid) lying over the sheet's pocket, with the grooves cut in; the
+// (4 cm grid) lying over the sheet's pocket, with the grooves cut in; the
 // grooves' flat bottoms are split off as that face's glow geometry.
-const FINE = 0.03;
+const FINE = 0.04;
 function buildNumbers() {
   const stoneParts = [];
   const glows = [];
@@ -593,7 +594,7 @@ function buildNumbers() {
       const i = Math.floor(k / ny);
       const j = k % ny;
       const wall = s01(NUM_W * 1.05, NUM_W * 0.5, dist[k]);
-      stone(c, x, y, nY, Math.min(0.8, cavity(flat, nrm, nx, ny, i, j, 11, 32) + wall * 0.35), 0, 1);
+      stone(c, x, y, nY, Math.min(0.8, cavity(flat, nrm, nx, ny, i, j, 8, 24) + wall * 0.35), 0, 1);
       c.lerp(RAD, wall * 0.3);
     });
     stoneParts.push(cut);
@@ -605,14 +606,18 @@ function buildNumbers() {
 
 export function buildStone() {
   // the sheet
-  const NX = Math.round((CLIFF_X[1] - CLIFF_X[0]) / DX) + 1;
+  const byNumber = (x) => NUMBERS.some((n) => boxOut(n, x, NUM_Y) < 0.7);
+  const X = [];
+  for (let x = CLIFF_X[0]; x < CLIFF_X[1] - DX / 2; x += byNumber(x) ? DX_NUM : DX) X.push(x);
+  X.push(CLIFF_X[1]);
+  const NX = X.length;
   const rows = D.length;
   const pos = new Float32Array(NX * rows * 3);
   const pup = new Float32Array(NX * rows);
   const spot = new Float32Array(NX * rows);
   const tone = new Float32Array(NX * rows);
   for (let i = 0; i < NX; i++) {
-    const x = CLIFF_X[0] + ((CLIFF_X[1] - CLIFF_X[0]) * i) / (NX - 1);
+    const x = X[i];
     for (let j = 0; j < rows; j++) {
       const k = i * rows + j;
       const s = sheetAt(x, D[j]);
@@ -629,7 +634,8 @@ export function buildStone() {
   setColors(sheet, (c, x, y, z, ny, k) => {
     const i = Math.floor(k / rows);
     const j = k % rows;
-    stone(c, x, y, ny, cavity(pos, nrm, NX, rows, i, j, 2, 6), spot[k], pup[k], tone[k]);
+    const [near, wide] = y < 2.1 && byNumber(x) ? [2, 6] : [1, 4]; // the same metres on either spacing
+    stone(c, x, y, ny, cavity(pos, nrm, NX, rows, i, j, near, wide), spot[k], pup[k], tone[k]);
   });
 
   // the carved accessories and brows, same granite
