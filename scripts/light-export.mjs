@@ -1,15 +1,21 @@
 /* global window */
 // The island's standing geometry, read off the live page as world-space triangles, for light-bake.mjs.
-//   node scripts/light-export.mjs [--url http://localhost:3114] [--out <file>]
+//   node scripts/light-export.mjs [--url http://localhost:3114] [--out <file>] [--look <tier>]
+// The url must serve this tree's build: the file carries the tree's hash, which the bake copies into light.json.
+// Read at tier 3 unless --look says so, so with the instance counts T2 and T3 draw (lib/world/detail.js).
 // The page is read twice, 5 s apart: what moved in between, is hidden, see-through or additive is dropped.
 // Read both printed lists: a thing only idle in those 5 s is kept, a thing that creeps is not seen to move.
-import { writeFileSync } from "node:fs";
+import { readFileSync, statSync, writeFileSync } from "node:fs";
 import { chromium } from "playwright";
 import { PLACES } from "../lib/world/places.js";
 import { BASE_FLAGS } from "./gpu-adapter.mjs";
-import { SCENE_FILE, STRIDE } from "./light-bake.mjs";
+import { SCENE_FILE, staticFiles, staticHash, STRIDE } from "./light-bake.mjs";
 
 const opt = (k, d) => { const i = process.argv.indexOf(`--${k}`); return i < 0 ? d : process.argv[i + 1]; };
+const url = opt("url", "http://localhost:3114"), source = (f) => new URL(`../${f}`, import.meta.url);
+const built = source(".next/BUILD_ID"), hash = staticHash();
+if (staticFiles().some((f) => statSync(source(f)).mtimeMs > statSync(built).mtimeMs)) throw new Error("the build is older than the sources: build, then export");
+if (!(await (await fetch(url)).text()).includes(readFileSync(built, "utf8"))) throw new Error(`${url} does not serve this tree's build`);
 const exe = process.env.CHROME ?? (process.platform === "win32" ? "C:/Program Files/Google/Chrome/Application/chrome.exe" : undefined);
 const software = process.platform === "linux" ? ["--use-gl=angle", "--use-angle=gl-egl"] : [];
 const browser = await chromium.launch({ executablePath: exe, headless: true, args: [...BASE_FLAGS, ...software] });
@@ -20,7 +26,7 @@ await page.addInitScript(() => {
   const roots = (window.__roots = new Set());
   window.__REACT_DEVTOOLS_GLOBAL_HOOK__ = { renderers: new Map(), supportsFiber: true, inject: () => 1, onCommitFiberRoot: (_, r) => roots.add(r), onCommitFiberUnmount() {}, onPostCommitFiberRoot() {}, onScheduleFiberRoot() {}, checkDCE() {} };
 });
-await page.goto(`${opt("url", "http://localhost:3114")}/?play&hud=off&debug&look=1`);
+await page.goto(`${url}/?play&hud=off&debug&look=${opt("look", 3)}`);
 await page.waitForFunction(() => window.__world?.whole && window.__world.scene, null, { timeout: 600000, polling: 500 });
 await page.waitForTimeout(8000);
 
@@ -165,7 +171,7 @@ for (const kept of [true, false]) {
 }
 console.log(`\nlights on the page (none is read; the bake has its own): ${lights.join("; ")}`);
 
-const header = Buffer.from(JSON.stringify({ tris: floats / STRIDE, names }));
+const header = Buffer.from(JSON.stringify({ tris: floats / STRIDE, hash, names }));
 const pad = Buffer.alloc((4 - (header.length % 4)) % 4, " "), size = Buffer.alloc(4);
 size.writeUInt32LE(header.length + pad.length);
 const out = opt("out", SCENE_FILE);

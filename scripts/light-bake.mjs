@@ -27,8 +27,8 @@ export const SCENE_FILE = path.join(os.tmpdir(), "evilseal-light-scene.bin");
 export const STRIDE = 17; // of a triangle: 9 position, 3 albedo, 3 emission, flags (1 ground, 2 lamp), mesh
 export const RECT = [-140, -200, 340, 340]; // x0, z0, width, depth: past the mountains, whose shadows fall to the north-east
 export const SUN = new Vector3(-14, 26, 12).normalize(); // Island.jsx SUN
-export const HEIGHT = 90, SCALE = 1.6;
-const SUN_N = 2048, LIGHT_N = 1024, DISC = 0.035, SUN_RAYS = 32, RAYS = 256;
+export const HEIGHT = 90, SCALE = 1.6, LIGHT_N = 1024;
+const SUN_N = 2048, DISC = 0.035, SUN_RAYS = 32, RAYS = 256;
 const LAMP_GAIN = 30, LAMP_REACH = 8; // a lamp lens is drawn at paper's brightness; a lamp is far brighter
 
 const linear = (hex, k = 1) => new Color(hex).multiplyScalar(k).toArray();
@@ -48,13 +48,18 @@ export function readScene(file = SCENE_FILE) {
 }
 
 // every file that says where something that stands still is, or what colour it is
-export function staticHash() {
+export function staticFiles() {
   const moving = /^(store|motion|quality|litTint|shading|cull|merge|looks|moments|awakening|travel|occluders)\.js$/;
-  const files = ["data/showcase.json", ...["Island", "Sea", "Harbour", "Districts", "LabDecor", "Instances", "LoopBanner", "life/Radiation", "life/anomalies/LabAnomalies"].map((n) => `components/world/${n}.jsx`), "components/world/palette.js"];
+  const files = ["data/showcase.json", ...["Island", "Sea", "Harbour", "Districts", "LabDecor", "Instances", "LoopBanner", "life/Radiation", "life/anomalies/LabAnomalies"].map((n) => `components/world/${n}.jsx`)];
+  files.push("components/world/palette.js", "components/world/life/spawn.js", "components/world/life/util.js", "lib/quality/modes.js");
   for (const dir of ["land", "monuments", "buildings", "island", "sea"]) for (const f of readdirSync(path.join(ROOT, "components/world", dir), { recursive: true })) if (/\.jsx?$/.test(f)) files.push(`components/world/${dir}/${f}`);
   for (const f of readdirSync(path.join(ROOT, "lib/world"))) if (/\.(js|json)$/.test(f) && !moving.test(f)) files.push(`lib/world/${f}`);
+  return files.map((f) => f.replaceAll("\\", "/")).sort();
+}
+
+export function staticHash() {
   const h = createHash("sha256");
-  for (const f of files.map((f) => f.replaceAll("\\", "/")).sort()) h.update(`${f}\n${readFileSync(path.join(ROOT, f), "utf8").replaceAll("\r\n", "\n")}\n`);
+  for (const f of staticFiles()) h.update(`${f}\n${readFileSync(path.join(ROOT, f), "utf8").replaceAll("\r\n", "\n")}\n`);
   return h.digest("hex").slice(0, 16);
 }
 
@@ -130,8 +135,10 @@ function sunRow(j, { hit, floor }, out, valid) {
   }
 }
 
-function bounceRow(j, { hit, floor, data, lamps }, out, valid) {
-  const [x0, z0, w, d] = RECT, p = new Vector3(), n = new Vector3(), o = new Vector3(), dir = new Vector3(), h = new Vector3(), nh = new Vector3(), d2 = new Vector3(), h2 = new Vector3(), n2 = new Vector3(), to = new Vector3();
+// Traces one point of bounce.webp: its factor on the hemisphere light into `out`, false when the texel is shut inside something.
+export function bouncer({ hit, floor, data, lamps }) {
+  const pools = lamps.map((l) => ({ at: new Vector3(...l.at), power: l.power }));
+  const p = new Vector3(), n = new Vector3(), o = new Vector3(), dir = new Vector3(), h = new Vector3(), nh = new Vector3(), d2 = new Vector3(), h2 = new Vector3(), n2 = new Vector3(), to = new Vector3();
   const seq = Array.from({ length: RAYS }, (_, i) => [(i + 0.5) / RAYS, radical(i, 2), radical(i + 1, 3), radical(i + 1, 5)]);
   // the sun on a point, per channel, added to `sum` through the albedo it is given
   const sunOn = (at, normal) => (normal.dot(SUN) > 0 && !hit(at, SUN) ? normal.dot(SUN) : 0);
@@ -143,8 +150,7 @@ function bounceRow(j, { hit, floor, data, lamps }, out, valid) {
     return back;
   };
   const sum = [0, 0, 0];
-  for (let i = 0; i < LIGHT_N; i++) {
-    const x = x0 + ((i + 0.5) / LIGHT_N) * w, z = z0 + ((j + 0.5) / LIGHT_N) * d, at = j * LIGHT_N + i;
+  return (x, z, out) => {
     floor(x, z, p, n);
     p.addScaledVector(n, 0.05);
     let sky = 0, back = 0;
@@ -175,7 +181,7 @@ function bounceRow(j, { hit, floor, data, lamps }, out, valid) {
       if (r >= reach || cos <= 0 || hit(p, to.divideScalar(r), Math.max(0, r - 0.35))) return 0;
       return (power * cos * (1 - (r / reach) ** 4) ** 2) / Math.PI;
     };
-    for (const lamp of lamps) {
+    for (const lamp of pools) {
       if (Math.abs(lamp.at.x - p.x) > LAMP_REACH || Math.abs(lamp.at.z - p.z) > LAMP_REACH) continue;
       const k = light(lamp.at, LAMP_REACH, LAMP_GAIN / (lamp.at.distanceToSquared(p) + 0.25));
       if (k) for (let c = 0; c < 3; c++) sum[c] += k * lamp.power[c] * RAYS;
@@ -183,13 +189,23 @@ function bounceRow(j, { hit, floor, data, lamps }, out, valid) {
     o.fromArray(FOUNTAIN.at);
     const k = light(o, FOUNTAIN.reach, 1 / Math.max(0.01, o.distanceToSquared(p)));
     if (k) for (let c = 0; c < 3; c++) sum[c] += k * FOUNTAIN.color[c] * RAYS;
-    for (let c = 0; c < 3; c++) out[at * 3 + c] = AO[c] + (1 - AO[c]) * open + sum[c] / RAYS / SKY[c];
-    valid[at] = back < RAYS / 2 ? 1 : 0;
+    for (let c = 0; c < 3; c++) out[c] = AO[c] + (1 - AO[c]) * open + sum[c] / RAYS / SKY[c];
+    return back < RAYS / 2;
+  };
+}
+
+// the world x, z at the middle of bounce texel (i, j)
+export const texelAt = (i, j) => [RECT[0] + ((i + 0.5) / LIGHT_N) * RECT[2], RECT[1] + ((j + 0.5) / LIGHT_N) * RECT[3]];
+
+function bounceRow(j, texel, out, valid) {
+  for (let i = 0; i < LIGHT_N; i++) {
+    const at = j * LIGHT_N + i;
+    valid[at] = texel(...texelAt(i, j), out.subarray(at * 3, at * 3 + 3)) ? 1 : 0;
   }
 }
 
 // the lamps of the island: the glowing triangles of small parts, gathered by the metre
-function findLamps(data) {
+export function findLamps(data) {
   const cells = new Map(), a = new Vector3(), b = new Vector3(), c = new Vector3();
   for (let t = 0; t < data.length; t += STRIDE) {
     if (data[t + 15] < 2) continue;
@@ -225,7 +241,7 @@ async function main() {
   const { default: sharp } = await import("sharp");
   const opt = (k, d) => { const i = process.argv.indexOf(`--${k}`); return i < 0 ? d : process.argv[i + 1]; };
   const t0 = performance.now();
-  const { data, tris } = readScene(opt("scene", SCENE_FILE));
+  const { data, tris, hash } = readScene(opt("scene", SCENE_FILE));
   const lamps = findLamps(data), threads = Number(opt("threads", Math.min(48, os.availableParallelism())));
   const shared = (Type, n) => new Type(new SharedArrayBuffer(n * Type.BYTES_PER_ELEMENT));
   const job = { data, lamps, next: shared(Int32Array, 1), sun: shared(Uint8Array, SUN_N * SUN_N * 2), sunValid: shared(Uint8Array, SUN_N * SUN_N), bounce: shared(Float32Array, LIGHT_N * LIGHT_N * 3), bounceValid: shared(Uint8Array, LIGHT_N * LIGHT_N) };
@@ -250,16 +266,16 @@ async function main() {
   const b = await sharp(bounce, { raw: { width: LIGHT_N, height: LIGHT_N, channels: 3 } }).webp({ quality: 90, smartSubsample: true, effort: 6 }).toFile(path.join(dir, "bounce.webp"));
   let commit = opt("commit");
   try { commit ??= execFileSync("git", ["rev-parse", "--short", "HEAD"], { cwd: ROOT, stdio: ["ignore", "pipe", "ignore"] }).toString().trim(); } catch { commit = "unknown"; }
-  writeFileSync(path.join(dir, "light.json"), JSON.stringify({ rect: RECT, flipY: false, height: HEIGHT, scale: SCALE, hash: staticHash(), commit }) + "\n");
+  writeFileSync(path.join(dir, "light.json"), JSON.stringify({ rect: RECT, flipY: false, height: HEIGHT, scale: SCALE, hash, commit }) + "\n");
   console.log(`sun.webp ${a.size} B, bounce.webp ${b.size} B, together ${((a.size + b.size) / 1024).toFixed(0)} KB; ${((100 * clipped) / job.bounce.length).toFixed(2)}% of bounce values above ${SCALE}; ${((performance.now() - t0) / 1000).toFixed(0)} s`);
 }
 
 if (!isMainThread) {
   const { data, lamps, next, sun, sunValid, bounce, bounceValid } = workerData;
-  const scene = { hit: tree(data), floor: floorOf(data), data, lamps: lamps.map((l) => ({ at: new Vector3(...l.at), power: l.power })) };
+  const scene = { hit: tree(data), floor: floorOf(data) }, texel = bouncer({ ...scene, data, lamps });
   for (let j; (j = Atomics.add(next, 0, 1)) < SUN_N + LIGHT_N;) {
     if (j < SUN_N) sunRow(j, scene, sun, sunValid);
-    else bounceRow(j - SUN_N, scene, bounce, bounceValid);
+    else bounceRow(j - SUN_N, texel, bounce, bounceValid);
   }
 } else if (path.resolve(process.argv[1] ?? "") === fileURLToPath(import.meta.url)) {
   await main();

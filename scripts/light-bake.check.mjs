@@ -1,11 +1,12 @@
 // Is the shipped light true, and is it still this island's? No browser.
-//   node scripts/light-bake.check.mjs [--scene <file of light-export.mjs>]    hash, and 2,000 + 2,000 seeded rays against sun.webp
+//   node scripts/light-bake.check.mjs [--scene <file of light-export.mjs>]    hash, seeded rays against sun.webp, seeded texels of bounce.webp
 //   node scripts/light-bake.check.mjs --hash-only                             hash alone: has anything that stands still changed since the bake
-// Exit 1 when the hash differs, when ground or a mover is answered wrongly more than 1.5 % of the time, or the maps pass 1 MB.
+// Exit 1 when a hash differs, when ground or a mover is answered wrongly more than 1.5 % of the time, when bounce.webp is off the
+// texels traced again by a mean above 0.03 (on the land) or 0.1 (by the lamps), or the maps pass 1 MB.
 import { existsSync, readFileSync, statSync } from "node:fs";
 import sharp from "sharp";
 import { Vector3 } from "three";
-import { buried, floorOf, HEIGHT, readScene, RECT, SCENE_FILE, staticHash, STRIDE, SUN, tree } from "./light-bake.mjs";
+import { bouncer, buried, findLamps, floorOf, HEIGHT, LIGHT_N, readScene, RECT, SCALE, SCENE_FILE, staticHash, STRIDE, SUN, texelAt, tree } from "./light-bake.mjs";
 
 const opt = (k, d) => { const i = process.argv.indexOf(`--${k}`); return i < 0 ? d : process.argv[i + 1]; };
 const at = (f) => new URL(`../public/light/${f}`, import.meta.url);
@@ -22,6 +23,7 @@ if (!process.argv.includes("--hash-only")) {
   const file = opt("scene", SCENE_FILE);
   if (!existsSync(file)) { console.log(`FAIL no ${file}, so no ray was traced: light-export.mjs writes it`); process.exit(1); }
   const scene = readScene(file), { data, names } = scene;
+  check(scene.hash === hash, `${file} exported from ${scene.hash}${scene.hash === hash ? "" : ": not this tree, export again"}`);
   const sun = await sharp(readFileSync(at("sun.webp"))).raw().toBuffer({ resolveWithObject: true });
   const N = sun.info.width, C = sun.info.channels;
   const [x0, z0, w, d] = RECT;
@@ -37,7 +39,7 @@ if (!process.argv.includes("--hash-only")) {
   const thing = (p, n) => {
     const x = p.x + n.x * 0.15, y = p.y + n.y * 0.15, z = p.z + n.z * 0.15;
     const top = read(x - (y * SUN.x) / SUN.y, z - (y * SUN.z) / SUN.y, 1) ** 2 * HEIGHT;
-    return smooth(top - 0.45, top - 0.15, Math.max(y, 0));
+    return smooth(top * 0.98 - 0.45, top * 0.99 - 0.15, Math.max(y, 0));
   };
 
   const hit = tree(data), floor = floorOf(data);
@@ -94,6 +96,23 @@ if (!process.argv.includes("--hash-only")) {
   }
   const mover = { m, dark: (100 * dark) / m, wrong: (100 * wrong) / m };
   check(mover.wrong <= 1.5, `${say("movers", mover)}, bar 1.5`);
+
+  // bounce.webp: texels traced again as the bake traced them, over the walked land and round the lamps, where a lost pool shows
+  const map = await sharp(readFileSync(at("bounce.webp"))).raw().toBuffer({ resolveWithObject: true });
+  const lamps = findLamps(data), texel = bouncer({ hit, floor, data, lamps }), traced = [0, 0, 0];
+  const bounce = (name, bar, pick) => {
+    let m = 0, sum = 0;
+    while (m < 300) {
+      const [x, z] = pick(), i = Math.floor(((x - x0) / w) * LIGHT_N), j = Math.floor(((z - z0) / d) * LIGHT_N);
+      if (!texel(...texelAt(i, j), traced)) continue;
+      const k = (j * LIGHT_N + i) * map.info.channels;
+      m++; sum += Math.max(...traced.map((v, c) => Math.abs((map.data[k + c] / 255) * SCALE - Math.min(SCALE, v))));
+    }
+    check(sum / m <= bar, `bounce ${name}: ${m} texels traced again, mean difference ${(sum / m).toFixed(3)}, bar ${bar}`);
+  };
+  const around = (cx, cz, reach) => { const r = reach * Math.sqrt(rnd()), t = 2 * Math.PI * rnd(); return [cx + r * Math.cos(t), cz + r * Math.sin(t)]; };
+  bounce("on the land", 0.03, () => around(0, 0, 116));
+  bounce("by the lamps", 0.1, () => { const l = lamps[Math.floor(rnd() * lamps.length)]; return around(l.at[0], l.at[2], 2); });
 
   // what stands on the ground, group by group, for the record (risk R1: steep carved rock)
   const groups = new Map();
