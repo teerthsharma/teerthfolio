@@ -1,4 +1,4 @@
-// The second set of named anime heroes worn by the seal, bust and head: ainz, iskandar, eren, misaka, frieren, aura, ayanokoji, sinbad, taki, mitsuha.
+// The second set of named anime heroes worn by the seal, bust and head: ainz, iskandar, eren, misaka, frieren, aura, ayanokoji, sinbad, taki, mitsuha, teitoku.
 // Same contract as parody-heads.js, whose drawing kit it uses.
 import { mix } from "../painter.js";
 import { blade, eyes, INK } from "./instinct-seal.js";
@@ -180,4 +180,18 @@ const mitsuha = {
     P.line([[506, 168], [540, 112], [590, 78], [640, 68], [690, 78], [740, 112], [774, 168]], [13, 13, 13, 13, 13, 13, 13], INK, { z: 27 }); P.line([[506, 168], [540, 112], [590, 78], [640, 68], [690, 78], [740, 112], [774, 168]], [8, 8, 8, 8, 8, 8, 8], "#ff3a3a", { z: 27 }); for (const [x, y] of [[822, 96], [838, 162]]) P.fill([[776, 138, 1], [(776 + x) / 2, y - 22], [x, y], [(776 + x) / 2, y + 18]], { z: 28, col: "#ff4a3a", col2: "#9a101c", grad: [780, 100, 830, 160], ink: INK, inkW: 4 });
   },
 };
-export const MORE = { ainz, iskandar, eren, misaka, frieren, aura, ayanokoji, sinbad, taki, mitsuha };
+// the number two: long tawny hair, a wine jacket over an open white shirt; his six wings are in cast/six-wings-film.js
+const teitoku = {
+  rim: "#ffffff",
+  body(P) {
+    neck(P); cloth(P, [[530, 420], [750, 420], [780, 780], [500, 780]], "#ffffff", "#b4b8d0"); P.line([[640, 500], [644, 780]], [4, 4], "#7a7e9a"); cloth(P, [[566, 560], [640, 660, 1], [714, 560], [730, 780], [550, 780]], "#3c3a5c", "#16142a");
+    lapel(P, [[514, 414, 1], [420, 456], [300, 506], [224, 600], [196, 780], [560, 780], [580, 700], [524, 540]], "#a8203c", "#4e0a20"); folds(P, CREASE, 6, "#2c0412"); lapel(P, [[520, 400, 1], [476, 446], [458, 556, 1], [506, 570], [486, 604, 1], [576, 760, 1], [548, 540]], "#c83a54", "#6c1028"); lapel(P, [[548, 392, 1], [500, 424], [516, 540, 1], [606, 520, 1], [588, 440]], "#ffffff", "#c2c6dc");
+  },
+  head(P, o) {
+    const w = { t: o.t ?? 0, wind: 1.2 };
+    hair(P, [[[526, 190], [452, 420], 84, -22], [[754, 190], [828, 420], 84, 22], [[540, 230], [492, 440], 70, -12], [[740, 230], [788, 440], 70, 12], ...row(11, 1.45, (a, i) => up(a, 56 + 26 * hash(i + 2), 80, -22 * Math.sign(a || 1), 1.1))], back(HAY), w, { z: -22, rim: o.rim });
+    face(P, { grin: 0.7, ...o, pal: PALE }); cap(P, HAY, 146); brows(P, HAY, { slant: 9, w: 1 }); eyes(P, { open: 0.92, ...o, iris: iris("#c8803a", "#4a2408", [0.1, 0.05, 0.01]) });
+    hair(P, [[[528, 114], [470, 340], 52, 20], [[752, 114], [812, 340], 52, -20], [[556, 90], [512, 236], 56, 18], [[724, 90], [770, 236], 56, -18], [[592, 74], [548, 200], 58, 20], [[692, 74], [742, 196], 58, -18], [[634, 66], [606, 190], 56, 16], [[664, 66], [700, 186], 52, -14]], HAY, w, { z: 22, seed: 40, leaf: true });
+  },
+};
+export const MORE = { ainz, iskandar, eren, misaka, frieren, aura, ayanokoji, sinbad, taki, mitsuha, teitoku };
