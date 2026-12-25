@@ -4,7 +4,6 @@ import { hash, outCubic, ramp, smooth, twos } from "../fx.js";
 import { glsl } from "../gl.js";
 import { mix } from "../painter.js";
 import { PUP } from "./still-flame-change.js";
-import { load as homeShader } from "./still-flame-hands-close-2.js";
 import * as C from "./still-flame-set-2.js";
 import * as M from "./still-flame-mountain-close.js";
 import { BLACK, LOOK, SILVER, figure, parts } from "./instinct-place-2.js";
@@ -59,7 +58,6 @@ void main() {
 
 export function load(F) {
   M.load(F);
-  homeShader(F);
   F.shader("UIP_PLATE", PLATE);
   F.shader("UIP_COLUMN", COLUMN);
   F.shader("UIP_SPLIT", SPLIT);
@@ -68,10 +66,8 @@ export function load(F) {
 // the film's look, faded in from the island's own picture and out to it again (g 0 is the clean plate)
 const look = (g) => ({ bloom: 0.45 * g, knee: mix(1.05, 0.92, g), vig: 0.45 * g, grain: 0.022 * g, fringe: 0.004 * g, sat: mix(1, 1.05, g) });
 const FULL = [[-400, -300, 1], [1680, -300, 1], [1680, 1100, 1], [-400, 1100, 1]];
-const LIDS = [[616, 594], [665, 596]];
-const lids = (P) => { for (const [x, y] of LIDS) { P.line([[x - 9, y], [x, y + 5], [x + 9, y]], [0.8, 2.6, 0.8], "#1f4a34", { wob: 0.2 }); P.line([[x - 8, y + 1.6], [x - 11, y + 4]], [1.4, 0], "#1f4a34"); } };
 
-// ---- 0.00 the pup: the lens comes in, it shuts its eyes, the day goes out behind it and its shadow stands up a man's ------------------
+// ---- 0.00 the pup: the lens comes in, eyes shut, the day goes out behind it and its shadow stands up a man's ------------------
 // the ground under the night: a far ridge, snow lying in streaks, glints of ice
 function ice(P, a) {
   const ridge = [[0, 336], [120, 298], [230, 320], [330, 276], [450, 316], [560, 292], [700, 324], [820, 280], [930, 312], [1060, 270], [1170, 310], [1280, 286]];
@@ -98,15 +94,14 @@ export function opening(F, t) {
   const zoom = mix(mix(1, 2.9, smooth(0.04, 0.46, t)), 1.9, smooth(0.56, 0.86, t));
   const y = Math.min(mix(mix(360, 590, smooth(0.04, 0.46, t)), 500, smooth(0.56, 0.86, t)), 720 - 360 / zoom), cam = { x: 640, y, zoom };
   F.begin();
-  // one drawing of the plate, so that the lids and the cut round the pup stay on it
-  F.sky("SFH_HOME", { t, tex: F.plate(0), a: [d >= 6 / 12 - 1e-3 ? 1 : 0, 0, 0], ...cam });
+  // one drawing of the plate, so that the cut round the pup stays on it
+  F.sky("UIP_PLATE", { t, tex: F.plate(0), ...cam });
   cels(F, (P) => {
-    if (d >= 6 / 12 - 1e-3) lids(P);
     if (!n) return;
     P.fill(FULL, { col: "#12103a", a1: [0.18, 0.36, 0.54, 0.66, 0.74][n - 1], wob: 0, cut: PUP });
     ice(P, n / 5);
     shadow(P, [0.2, 0.45, 0.72, 0.9, 1][n - 1], d);
-    P.line(PUP.slice(1, 12), [0, 2.6, 2.6, 2.6, 0], "#8ff4ff", { a1: n / 5, wob: 0.3 });
+    P.line(PUP.slice(3, 15), [0, 2.6, 2.6, 2.6, 0], "#8ff4ff", { a1: n / 5, wob: 0.3 });
   }, cam);
   return look(smooth(0.5, 1, t));
 }
@@ -230,14 +225,13 @@ export function home(F, t) {
     return look(0);
   }
   const u = smooth(17.2, 17.78, t), cam = { x: 640, y: mix(592, 360, u), zoom: mix(2.45, 1, u) };
-  const lid = 1 - smooth(17.36, 17.52, twos(t)), g = 1 - smooth(17.2, 17.7, t), d = twos(t);
+  const g = 1 - smooth(17.2, 17.7, t), d = twos(t);
   F.begin();
-  F.sky("SFH_HOME", { t, tex: F.plate(t < 17.5 ? 0 : t - 17.2), a: [lid, 0, 0], ...cam });
+  F.sky("UIP_PLATE", { t, tex: F.plate(t < 17.5 ? 0 : t - 17.2), ...cam });
   cels(F, (P) => {
-    if (lid > 0.5) lids(P);
     // the night lifting off the island
     if (g > 0) P.fill(FULL, { col: "#140c66", a1: g * g * 0.68, wob: 0, cut: PUP });
-    P.line(PUP.slice(1, 12), [0, 3, 3, 3, 0], "#b4d8ff", { a1: g, wob: 0.3 });
+    P.line(PUP.slice(3, 15), [0, 3, 3, 3, 0], "#b4d8ff", { a1: g, wob: 0.3 });
     // the last of him, rising off the pup and gone
     const gone = 1 - smooth(17.55, 17.76, t);
     for (let i = 0; i < 46; i++) {

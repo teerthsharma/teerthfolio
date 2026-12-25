@@ -64,7 +64,7 @@ export function man(P, { s = 1, body = true, jacket = true, flame = 1, flare = 0
 const RIG = 0.46;
 const onPup = (P, a, k = RIG) => stand(P, { x: 640, y: 662, k }, a);
 // the plate's pup, outlined, so that what is painted behind it can be cut round it
-export const PUP = [[560, 616], [585, 601], [593, 594], [592, 580], [600, 560], [618, 546], [640, 542], [663, 546], [681, 560], [689, 578], [698, 592], [698, 616], [690, 628], [707, 668], [696, 673], [668, 646], [654, 636], [638, 636], [614, 630], [599, 617], [584, 612], [563, 621]];
+export const PUP = [[573, 616], [588, 606], [602, 602], [615, 600], [609, 588], [608, 576], [612, 560], [622, 548], [637, 540], [653, 538], [669, 541], [684, 551], [694, 565], [697, 580], [695, 592], [700, 604], [699, 618], [690, 630], [694, 647], [695, 658], [690, 664], [680, 656], [670, 643], [666, 634], [650, 631], [634, 625], [624, 613], [607, 615], [590, 619], [576, 619]];
 // the pup's shadow on the sand, grown into a man's: broad shoulders, the coat's torn hem, the long mane swept to one side
 export function shadow(P, k) {
   const u = 0.34 + 0.66 * k;

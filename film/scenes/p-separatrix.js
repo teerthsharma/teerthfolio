@@ -747,10 +747,10 @@ const shadow = (P, h, a1 = 0.45) => P.fill(ngon(PUP[0], PUP[1] + 10, h * 0.2, h 
 // the pup wakes and looks up: its own eyes, opened on the plate
 function wake(P, k) {
   if (k <= 0) return;
-  for (const x of [620, 670]) {
-    P.fill(ngon(x, 541, 13, 9), { col: "#f3ece8", wob: 0 });
-    P.fill(ngon(x, 540, 8.5 * k + 1, 11 * k), { col: "#241238", ink: INK, inkW: 2, wob: 0 });
-    P.fill(ngon(x + 2, 540 - 6 * k, 3.4 * k, 3.8 * k, 10), { col: [1.6, 1.6, 1.7], wob: 0 });
+  for (const [x, y] of [[630, 512], [680, 517]]) {
+    P.fill(ngon(x, y + 1, 13, 9), { col: "#f3ece8", wob: 0 });
+    P.fill(ngon(x, y, 8.5 * k + 1, 11 * k), { col: "#241238", ink: INK, inkW: 2, wob: 0 });
+    P.fill(ngon(x + 2, y - 6 * k, 3.4 * k, 3.8 * k, 10), { col: [1.6, 1.6, 1.7], wob: 0 });
   }
 }
 const SHOTS = [

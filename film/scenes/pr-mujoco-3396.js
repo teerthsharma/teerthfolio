@@ -288,7 +288,7 @@ function impactSquare(P, inv) {
 
 // ---- him ------------------------------------------------------------------------------------------------------------------------
 // the pup's outline as it lies in the plates, clockwise from the crown
-const PUPQ = [[630, 560], [650, 567], [661, 577], [675, 583], [688, 595], [703, 598], [701, 607], [690, 603], [679, 610], [665, 620], [671, 633], [675, 652], [665, 654], [653, 641], [645, 625], [630, 628], [610, 623], [598, 612], [594, 596], [598, 575], [610, 564]];
+const PUPQ = [[648, 546], [664, 549], [678, 558], [686, 570], [688, 583], [686, 595], [691, 607], [689, 618], [680, 624], [685, 637], [686, 650], [681, 654], [672, 648], [664, 634], [661, 627], [645, 625], [632, 617], [624, 608], [606, 613], [588, 615], [583, 611], [590, 607], [606, 600], [619, 598], [613, 587], [612, 574], [617, 561], [630, 550]];
 // his outline, h tall at (x, y)
 const outline = (x, y, h) => C.OUTLINE.map(([u, v]) => [x + (u * h) / 1000, y + (v * h) / 1000]);
 // a closed outline as n points at an even pitch, so that two of them can be mixed
@@ -307,19 +307,19 @@ function pupCel(P, up, a = 1) {
   if (a <= 0) return;
   const m = (q) => q.map(([x, y, c]) => [x, y - up, c]), o = { a1: a, ink: "#1b2038", inkA: a, inkW: 2, rim: "#ff8a30", rimW: 3 * a, rimDir: [0, 1] };
   P.fill(m(PUPQ), { ...o, col: "#9fc0ea", shade: "#6c8fc4", shadeW: 16 });
-  P.fill(m(C.ring(628, 592, 33, 0.94, 18)), { ...o, col: "#eaf2fc", shade: "#a9c6ee", shadeW: 12 });
-  P.fill(m([[645, 620], [656, 626], [669, 651], [662, 653], [650, 640]]), { ...o, col: "#4f7fc0" });
-  for (const [x, y] of [[603, 596], [637, 602]]) { P.fill(m(C.ring(x, y, 6.2)), { col: "#10142a", a1: a }); P.fill(m(C.ring(x - 2, y - 2.4, 2)), { col: "#ffffff", a1: a }); }
-  P.fill(m(C.ring(619, 609, 11, 0.7)), { col: "#e9d3b0", a1: a });
-  P.fill(m(C.ring(618, 604, 3.4, 0.8)), { col: "#1c1418", a1: a });
-  for (const x of [597, 641]) P.fill(m(C.ring(x, 611, 5.5, 0.6)), { col: "#f2a0a8", a1: 0.8 * a, soft: 2 });
-  P.line(m([[612, 612], [618, 615], [624, 613]]), [1, 2, 1], "#1c1418", { a1: a });
+  P.fill(m(C.ring(650, 583, 36, 0.98, 20)), { ...o, col: "#f1e6d6", col2: "#8fbbe8", grad: [650, 570 - up, 650, 548 - up], shade: "#c9d3e6", shadeW: 9 });
+  for (const q of [[[661, 621], [677, 620], [685, 637], [686, 650], [681, 654], [672, 648], [664, 634]], [[622, 601], [606, 600], [590, 607], [583, 611], [588, 615], [606, 613], [624, 608]]]) P.fill(m(q), { ...o, col: "#4f82bd" });
+  for (const q of [[[626, 581], [632, 585], [639, 583]], [[666, 585], [672, 589], [679, 587]]]) P.line(m(q), [2, 4, 2], "#10142a", { a1: a });
+  P.fill(m(C.ring(653, 599, 13, 0.62)), { col: "#e6c294", a1: a });
+  P.line(m([[641, 601], [647, 605], [653, 601], [659, 605], [665, 601]]), [2, 4, 3, 4, 2], "#10142a", { a1: a });
+  P.fill(m(C.ring(653, 588, 5, 0.8)), { col: "#10142a", a1: a });
+  for (const [x, y] of [[626, 594], [675, 599]]) P.fill(m(C.ring(x, y, 5.5, 0.9)), { col: "#f2a0a8", a1: 0.8 * a, soft: 2 });
 }
 // the face and flippers that travel from the pup to him while the outline changes (u 0: pup, 1: him, 250 tall)
 function features(P, u) {
   const go = (a, b) => [mix(a[0], b[0], u), mix(a[1], b[1], u)];
-  for (const [a, b, s] of [[[694, 601], [612, 646], -1], [[662, 646], [680, 646], 1]]) { const [x, y] = go(a, b), w = mix(9, 34, u); P.fill([[x, y - w * 0.3], [x + s * w * 0.8, y - w * 0.24], [x + s * w * 1.25, y + w * 0.16], [x + s * w * 0.3, y + w * 0.32], [x - s * w * 0.3, y + w * 0.1]], { col: "#857574", ink: C.INK, inkW: 3, rim: [2.2, 1.2, 0.3], rimW: 4 }); }
-  for (const [a, b] of [[[603, 596], [632, 449]], [[637, 602], [660, 449]]]) {
+  for (const [a, b, s] of [[[590, 609], [612, 646], -1], [[681, 648], [680, 646], 1]]) { const [x, y] = go(a, b), w = mix(9, 34, u); P.fill([[x, y - w * 0.3], [x + s * w * 0.8, y - w * 0.24], [x + s * w * 1.25, y + w * 0.16], [x + s * w * 0.3, y + w * 0.32], [x - s * w * 0.3, y + w * 0.1]], { col: "#857574", ink: C.INK, inkW: 3, rim: [2.2, 1.2, 0.3], rimW: 4 }); }
+  for (const [a, b] of [[[632, 584], [632, 449]], [[672, 587], [660, 449]]]) {
     const [x, y] = go(a, b), r = mix(6.4, 7.5, u);
     P.fill(C.ring(x, y, r * 2.6), { col: [1, 0.3, 0.02], add: 1, soft: r * 2.2, a1: 0.6 });
     P.fill(C.ring(x, y, r * 1.35, 0.85), { col: C.INK });
@@ -327,7 +327,7 @@ function features(P, u) {
     P.fill(C.ring(x - r * 0.3, y - r * 0.25, r * 0.28), { col: [2.6, 2.3, 1.6] });
   }
   // the muzzle stays with the eyes: two pale pads, the nose over them, three whiskers a side
-  const [mx, my] = go([618, 609], [646, 470]), k = mix(0.55, 1.25, u);
+  const [mx, my] = go([653, 598], [646, 470]), k = mix(0.55, 1.25, u);
   for (const s of [-1, 1]) {
     P.fill(C.ring(mx + s * 9 * k, my, 11 * k, 0.8), { col: "#e9d3b0", ink: C.INK, inkW: 2 });
     for (const dy of [-5, 1, 7]) P.line([[mx + s * 15 * k, my + dy * k * 0.6], [mx + s * 34 * k, my + (dy - 3) * k], [mx + s * 50 * k, my + (dy * 1.8 - 2) * k]], [2.6 * k, 1.8 * k, 0], [2.4, 1.9, 1.2]);

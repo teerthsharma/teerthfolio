@@ -557,12 +557,12 @@ const SHOTS = [
         P.with((x, y) => [PUP[0] + (x - 640) * k, 668 + (y - 700) * k, k], () => P.with(acting(t, [[BACK - 0.2, 0, -0.02, 0], [BACK + 0.02, -0.04, -0.05, 0], [BACK + 0.14, 0.02, 0.17, 0]], { snap: 5 }), () => S.full(P, { t: twos(t), lift: 0.7 * (1 - ramp(0, 0.2, q)), pose: held(0.7 * (1 - ramp(0, 0.2, q))), burst: 0.4 * ramp(0.1, 0.28, q), wind: 2, pitch: 0.2 * ramp(0.08, 0.25, q), rim: "#ffe09a" })));
       } else if (q < 0.62) { // his shape in light folds down into the pup's own, and is gone before the pup shows
         const v = ramp(0.29, 0.62, q), u = outCubic(v), al = 1 - ramp(0.55, 0.95, v), k = 0.61;
-        const q1 = ROBEFORM.map(([x, y], i) => { const g = -1.571 - (i + 0.5) * 0.4488; return [mix(PUP[0] + (x - 640) * k, PUP[0] + 44 * Math.cos(g), u), mix(668 + (y - 700) * k, 614 + 30 * Math.sin(g), u)]; });
-        const hy = mix(342, 598, u), r = mix(40, 28, u);
+        const q1 = ROBEFORM.map(([x, y], i) => { const g = -1.571 - (i + 0.5) * 0.4488; return [mix(PUP[0] + (x - 640) * k, 662 + 38 * Math.cos(g), u), mix(668 + (y - 700) * k, 603 + 31 * Math.sin(g), u)]; });
+        const hx = mix(PUP[0], 653, u), hy = mix(342, 580, u), r = mix(40, 43, u);
         halo(P, PUP[0], mix(500, 610, u), mix(150, 80, u), mix(230, 70, u), [1.5, 1.05, 0.5], 1, al);
         const light = { col: [1.9, 1.65, 1.05], col2: [1.6, 1.15, 0.5], grad: [PUP[0], 340, PUP[0], 668], a1: al, ink: "#e8b860", inkW: 3, wob: 4 };
         P.fill(q1, light);
-        P.fill(Array.from({ length: 12 }, (_, i) => [PUP[0] + r * Math.cos(i * 0.524), hy + r * Math.sin(i * 0.524)]), light);
+        P.fill(Array.from({ length: 12 }, (_, i) => [hx + r * Math.cos(i * 0.524), hy + r * Math.sin(i * 0.524)]), light);
       } else if (q < 0.76) glint(P, PUP[0], 662, 120 * (1 - ramp(0.6, 0.76, q)), 0, 6);
     }, cam);
     if (a < 1.05) F.cels((P) => {

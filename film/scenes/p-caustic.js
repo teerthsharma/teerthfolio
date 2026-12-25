@@ -46,7 +46,7 @@ float cap(vec2 p, vec2 a, vec2 b, float r) { vec2 d = b - a; return length(p - a
 void main() {
   vec2 p = sheet(), uv = p / vec2(1280, 720);
   float n = fbm(p * .006 + vec2(0, uT * .5));
-  float e = min(min(length(p - vec2(644, 534)) - 46.5, cap(p, vec2(652, 553), vec2(671, 562), 26.5)), min(cap(p, vec2(612, 566), vec2(567, 573), 6.5), cap(p, vec2(674, 584), vec2(694, 612), 10.)));
+  float e = min(min(length(p - vec2(651.5, 513.5)) - 46.5, length(p - vec2(663, 545)) - 38.5), min(cap(p, vec2(620, 550), vec2(576, 558), 7.), cap(p, vec2(677, 573), vec2(686, 594), 11.)));
   float keep = smoothstep(1.5, 0., e) * (1. - uB.z);
   uv += uK * .007 * (1. - smoothstep(14., 2., e)) * vec2(sin(p.y * .045 + uT * 7.), cos(p.x * .035 + uT * 5.));
   vec3 c = texture(uTex, vec2(uv.x, 1. - uv.y)).rgb; float l = dot(c, vec3(.3, .59, .11));
@@ -645,7 +645,7 @@ const SHOTS = [
   [15.9, (F, t) => {
     const a = t - 15.9, z = mix(1.55, 1, smooth(0.35, 1.2, a)), u = smooth(0.35, 1.2, a);
     const cam = { x: mix(PUP[0], 640, u), y: mix(PUP[1] - 110, 360, u), zoom: z };
-    const still = a < 0.5, mx = PUP[0], my = PUP[1] - 5;
+    const still = a < 0.5, mx = a < 0.5 ? PUP[0] : PUP[0] + 18, my = a < 0.5 ? PUP[1] - 5 : PUP[1] - 40;
     F.sky(still ? "CLEAN" : "PLATE", { t, tex: F.plate(Math.max(0, a - 0.5)), aa: 0, ...cam });
     if (still) F.cels((P) => { // it stands on the sand where the pup lay
       P.fill(S_ring(PUP[0], 634, 100).map(([px, py]) => [px, 634 + (py - 634) * 0.14]), { col: "#3a4a5a", a1: 0.5, soft: 9 });

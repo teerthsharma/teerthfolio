@@ -443,9 +443,9 @@ const SHOTS = [
         // what the keeper wore, going out last: hair, shut eyes, collar, flap, sash, the split of the coat
         const face = a1 * smooth(17.18, 17.34, t);
         if (face > 0.02) {
-          for (const x of [611, 659]) P.line([[x - 11, 591], [x, 599], [x + 11, 591]], [2, 6, 2], "#5a1648", { a1: face });
-          P.fill(disc(636, 603, 7, 5), { col: "#5a1648", a1: face, wob: 0 });
-          for (const d of [-1, 1]) P.line([[636, 607], [636 + d * 7, 614], [636 + d * 15, 611]], [3, 3, 0], "#5a1648", { a1: face });
+          for (const [x, y0] of [[630, 547], [680, 552]]) P.line([[x - 9, y0], [x, y0 + 7], [x + 9, y0]], [2, 6, 2], "#5a1648", { a1: face });
+          P.fill(disc(655, 556, 7, 5), { col: "#5a1648", a1: face, wob: 0 });
+          for (const d of [-1, 1]) P.line([[655, 566], [655 + d * 7, 573], [655 + d * 15, 570]], [3, 3, 0], "#5a1648", { a1: face });
         }
         const worn = a1 * (1 - smooth(17.06, 17.24, t));
         if (worn > 0.02) for (const q of FADING) P.line(q.map(([u, v]) => place(u, v)), [0, 4.2, 4.2, 0].slice(0, q.length), "#9c2468", { a1: worn, clip: shape });
