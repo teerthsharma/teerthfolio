@@ -39,7 +39,9 @@ function spline(K, t) {
 export function shot(t) {
   const [x, y, z, tx, ty, tz, roll, fov] = spline(PATH, t);
   // the lens kicks wide on the blaze and settles
-  return { eye: [x, y, z], to: [tx, ty, tz], roll, fov: fov + (t >= HIT0 ? 7 * Math.exp(-(t - HIT0) * 10) : 0) };
+  // and it closes on him as the ring goes up (after HIT0, so the lock still sits where it was placed)
+  const near = smooth(7.95, 8.5, t);
+  return { eye: [x, y, z], to: [tx, ty + 0.7 * near, tz], roll, fov: (fov + (t >= HIT0 ? 7 * Math.exp(-(t - HIT0) * 10) : 0)) * (1 - 0.2 * near) };
 }
 
 // he strides at us: four footfalls, then planted; each lands him a little short and wide

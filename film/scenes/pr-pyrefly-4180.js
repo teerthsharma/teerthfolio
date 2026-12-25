@@ -11,14 +11,21 @@ import { ring, scaled } from "../cast/wick-kit.js";
 import { TAILS } from "../cast/wick.js";
 import { CLOSE, CLOSE_PULL, SIT, SIT_PULL, STILL, backlit, blend, bow, cold, coldEyes, coldFace, lift, loadShrine, rain, shrine, slits, sober } from "../cast/wick-stage.js";
 import { turn } from "../cast/seal-head.js";
+import { strike } from "../strike.js";
 
 export const dur = 19;
 // the pinned 208 is held this long; every shot after it is written in the time before the hold
 const PINNED = 14.55, HOLD = 1, WIDE = 15.22; // WIDE: the cut from the pinned tally back to the whole bird
 export const fps = 24;
 const PUP = [640, 598]; // the pup in the plates, its middle
-const HITS = [[2.33, 26, 0.18], [5.05, 20, 0.3], [6.5, 8], [9.2, 34, 0.2], [9.56, 14], [11.7, 24], [11.85, 16], [14.17, 40, 0.3], [15.25, 14]];
+const HITS = [[2.33, 26, 0.18], [5.05, 20, 0.3], [6.5, 8], [9.2, 34, 0.2], [9.56, 14], [10.62, 9], [11.05, 15], [11.42, 22], [14.3, 30], [11.7, 24], [11.85, 16], [14.17, 40, 0.3], [15.25, 14]];
 const FR = 1 / 24;
+const GRAB = 9.2 + 2 * FR; // the chains bite, on the first frame after the drawn catch
+// the last blow already has its drawn frames, so only the shock follows them
+const STRIKES = [
+  { t: GRAB, x: 735, y: 320, k: 1.2, col: "#d8ff60", ink: "#04160a", flat: 0, chips: 0 },
+  { t: 14.17 + 3 * FR, x: 680, y: 500, k: 1.25, col: "#e8ff90", ink: "#04160a", flat: 0, chips: 18 },
+];
 const within = (t, t0, frames) => t >= t0 - 1e-6 && t < t0 + frames * FR - 1e-6;
 
 const night = (F, t, cam, light = [640, 300], k = 1) => F.sky("WICK_NIGHT", { t, b: [...light, 0, 0], k, ...cam });
@@ -222,7 +229,7 @@ const CRANE = [
   [11.86, -5.5, 2.2, 41.2, -5.2, 20.5, 57, 58.5, -0.08],
 ];
 const viewAt = (t) => {
-  const [x, y, w, tx, ty, tw, fov, roll] = spline(t, t < BURST ? PATH : CRANE), jerk = HAULS.reduce((v, c) => v + (t >= c ? Math.exp(-(t - c) * 8) : 0), 0);
+  const [x, y, w, tx, ty, tw, fov, roll] = spline(t, t < BURST ? PATH : CRANE), jerk = HAULS.reduce((v, c, i) => v + (t >= c ? (1 + 0.3 * i) * Math.exp(-(t - c) * 8) : 0), 0);
   return { eye: [x, y, -w], to: [tx, ty, -tw], fov: fov - 7 * jerk, roll: roll + 0.06 * jerk };
 };
 // the burst is one drawing of its own: all of the bird, from under its feet
@@ -346,26 +353,27 @@ function count(P, t, n, view, [a, b, sag]) {
   let u = 0.36, p = hang(u);
   while (p.y > 505 && u > 0.17) p = hang((u -= 0.01)); // toward his hand, where the chain is high enough to show all of the paper
   const k = outBack(ramp(10.5, 10.72, t)), ang = 0.2 * kick + 0.05 * Math.sin(t * 2.7) + 1.4 * (1 - k);
-  ofuda(P, p.x, p.y, n, 56 * Math.max(0.2, k), { ang, t: twos(t) });
+  ofuda(P, p.x, Math.min(p.y, 505), n, 56 * Math.max(0.2, k), { ang, t: twos(t) });
 }
 
 function chain(F, t) {
   const inside = t < BURST, view = within(t, BURST, 2) ? WHOLE : viewAt(t), me = courier(t), f = front(t);
+  const grab = outBack(ramp(GRAB - FR, GRAB + 2 * FR, t)), loose = 0.42 - grab * (0.37 - 0.17 * smooth(9.75, 10.3, t));
   const crush = inCubic(ramp(11.4, 11.7, t)), bite = smooth(10.75, 11.3, t), thrash = Math.sin(twos(t) * 19) * (1 - crush);
   const present = inside ? 0 : Math.floor(WRAPS * (0.45 + 0.55 * smooth(9.22, 9.75, t))), locked = tight(t), tie = wrapAt(1, Math.PI);
   // the run of chain: in the tunnel he throws it ahead of him at the newest link; outside he holds its end
   const hand = handOf(me), cast = inside && t > HOPS[0][0] && t < LEAP, A = under(view, hand[0], hand[1], me.z + 0.12);
-  const end = inside ? nearest(Math.floor(f) - 2, Math.atan2(360 - (me.o.y - me.o.h * 0.5), me.o.x - 640)) : spot(view, wrapPoint(tie, locked <= tie ? 0.42 : 0));
+  const end = inside ? nearest(Math.floor(f) - 2, Math.atan2(360 - (me.o.y - me.o.h * 0.5), me.o.x - 640)) : spot(view, wrapPoint(tie, locked <= tie ? loose : 0));
   const uni = {
     t, k: 0, a: [inside ? f : TUN.n + 20, inside ? 1 : 0, present, inside ? 0.25 + 0.75 * smooth(7.3, 8.6, t) : 1],
-    b: [locked, 0.42, inside ? 0 : (t - BURST) * 80 + 0.01, crush], c: [...A, cast || t > 9.55 ? 1 : 0], d: [...end, cast ? 0.25 : 0.9 * (1 - bite) + 0.1],
+    b: [locked, loose, inside ? 0 : (t - BURST) * 80 + 0.01, crush], c: [...A, cast || t > 9.55 ? 1 : 0], d: [...end, cast ? 0.25 : 0.9 * (1 - bite) * (1 - Math.min(1, grab)) + 0.1],
   };
   // a small bird at the end of the tunnel; outside, the same bird
   const big = { x: 640, y: 700, h: 610 };
   const bird = stand(F, view, inside ? [0.3, 5.6, BIRD[2]] : BIRD, { ax: 640, foot: 700 - ANCH * 610, px: 610, m: inside ? 10 : M });
   const heron = (P, o = {}) => {
     const heave = act(t, { x: big.x, foot: big.y, top: big.y - big.h, snap: 4, wind: 0.4, keys: [[0, 0, 0, 0], [9.24, 0.06, 0.02, 0.02], [9.6, -0.04, 0, -0.01], [10.0, 0.07, -0.02, 0.02], [10.55, 0.02, 0.02, 0], [10.82, -0.06, 0.03, -0.02], [11.1, 0.07, 0.02, 0.02], [11.4, -0.05, 0.07, -0.02], [11.7, 0, 0.11, 0]] });
-    const b = inside ? 0 : 0.35 + bite + 1.5 * crush, shriek = smooth(9.95, 10.1, t) * (1 - smooth(10.6, 10.8, t));
+    const b = inside ? 0 : 0.35 + bite + 1.5 * crush + 1.2 * grab * (1 - bite), shriek = smooth(9.95, 10.1, t) * (1 - smooth(10.6, 10.8, t));
     P.with(heave, () => P.with(cinch(b), () => W.heron(P, { ...big, t: twos(t), wing: inside ? 0.9 + 0.08 * Math.sin(t * 6) : mix(0.94, 0.3, bite) + 0.2 * thrash, beak: inside ? 0.25 : Math.max(shriek, 0.3 + 0.4 * Math.abs(thrash) + 0.4 * crush), eye: 1.7 + 0.3 * Math.sin(t * 11), smoke: inside ? 0.8 : 0.45, strain: 1 + b, mist: 0, rim: inside ? "#35540a" : "#79b414", ...o })));
   };
   // ---- the two blows, the burst and the crush, drawn black on white
@@ -396,7 +404,13 @@ function chain(F, t) {
       for (let j = 0; j < 6; j++) { const u = j / 6, i = Math.floor((n + u) * BATCH), born = c + SNAP * (1 - Math.cbrt(1 - u)); spray(P, view, tunnelPoint(i), t - born, 7, i, 6, 0.42, j === 0); }
     });
     if (t > 10.3 && t < 12) for (let j = 0; j < 9; j++) { const born = Math.min(11.72, Math.floor(t * 24 - j) / 24), i = Math.floor(tight(born)) - 1; if (i > 0) spray(P, view, spot(view, wrapPoint(i)), t - born, 6, i + j, 9, 0.42, Math.round(born * 24) % 4 === 0); }
-    if (t >= 9.28 && !inside) for (let j = 0; j < 14; j++) spray(P, view, spot(view, wrapPoint(Math.floor((j / 14) * WRAPS), 0.42)), t - 9.29 - 0.028 * j, 8, j * 17, 14, 0.55, false);
+    if (t >= 9.28 && !inside) for (let j = 0; j < 14; j++) spray(P, view, spot(view, wrapPoint(Math.floor((j / 14) * WRAPS), loose)), t - 9.29 - 0.028 * j, 8, j * 17, 14, 0.55, false);
+    // the catch: on every turn the links nearest the lens throw sparks as they pull tight
+    if (t >= GRAB - 1e-6 && !inside) RINGS.forEach((_, k) => [-2, 0, 2].forEach((j) => {
+      const p = spot(view, wrapPoint(wrapAt(k, Math.PI / 2) + j, loose)), q = at(view, p);
+      spray(P, view, p, t - GRAB, 11, k * 31 + j + 40, 15, 0.6, false);
+      if (!j) bang(P, q.x, q.y, 110, t - GRAB, k * 7);
+    }));
     if (t >= 11.7) for (let j = 0; j < 18; j++) spray(P, view, spot(view, wrapPoint(Math.floor((j / 18) * WRAPS), -0.1)), t - 11.7, 7, j * 23, 18, 0.5, j % 4 === 0);
   });
   // ---- the courier
@@ -425,7 +439,7 @@ function chain(F, t) {
   if (!inside) F.cels((P) => rain(P, t, { a: 0.6 }));
   if (t >= 10.5) F.cels((P) => count(P, t, wound(Math.min(t, 11.72)), view, [A, end, uni.d[3]]));
   const rush = inside ? 0.02 * smooth(7.6, 8.6, t) * (1 - smooth(8.9, 9.1, t)) + 0.09 * (1 - ramp(7.2, 7.45, t)) : 0.06 * Math.exp(-(t - 9.28) * 9);
-  return { ...NIGHT_LOOK, bars: 0.09, flash: within(t, BURST + 2 * FR, 1) ? 0.55 : 0, flashC: [0.9, 1, 0.7], zoomBlur: rush + (t > 11.7 + FR ? 0.05 * Math.exp(-(t - 11.7) * 12) : 0), zoomAt: [clampTo(far.x / 1280, 0.2, 0.8), clampTo(1 - far.y / 720, 0.2, 0.8)] };
+  return { ...NIGHT_LOOK, bars: 0.09, flash: within(t, GRAB, 1) ? 0.15 : 0, flashC: [0.9, 1, 0.7], zoomBlur: rush + (t > 11.7 + FR ? 0.05 * Math.exp(-(t - 11.7) * 12) : 0), zoomAt: [clampTo(far.x / 1280, 0.2, 0.8), clampTo(1 - far.y / 720, 0.2, 0.8)] };
 }
 
 // very close on him: the mask, the two slits, the closed mouth; the lamps behind light from the time `lamps`
@@ -570,7 +584,7 @@ const SHOTS = [
       return { bloom: 0.55, knee: 1.05, vig: 0.6, bars: 0.13, zoomBlur: 0.05 * Math.exp(-(t - CUTIN) * 14) };
     }
     const strike = t >= 13.62 && a < 0, after = a >= 0, insert = t >= INSERT;
-    const cam = insert ? { x: 770, y: 350, zoom: mix(1.26, 1.4, outCubic(ramp(INSERT, WIDE, t))), roll: -0.05 }
+    const cam = insert ? { x: 770, y: 350, zoom: mix(1.26, 1.4, outCubic(ramp(INSERT, WIDE, t))) + 0.07 * Math.exp(-(t - INSERT) * 9), roll: -0.05 }
       : strike ? { x: 735, y: 225, zoom: mix(0.82, 0.9, ramp(13.62, hit, t)), roll: -0.06 }
       : after ? { x: 730, y: 290, zoom: mix(0.94, 0.84, outCubic(a * 2.2)), roll: -0.06 }
         : { x: 640 + 6 * ramp(13, hit, t), y: 360, zoom: mix(1.0, 1.07, ramp(13, hit, t)), roll: -0.06 };
@@ -615,7 +629,7 @@ const SHOTS = [
     }, cam);
     // one short, held; then the stamp, up and to the right of the pin
     if (a < 0) F.cels((P) => tally(P, 1062, 188, 207, 90, { t: twos(t) }));
-    else if (insert) F.cels((P) => { const k = 1 + 0.8 * (1 - outCubic((t - INSERT) * 9)); tally(P, 1040, 212, 208, 122 * k, { t, stamp: true }); });
+    else if (insert) F.cels((P) => { const k = 1 + 0.8 * (1 - outCubic((t - INSERT) * 9)); tally(P, 990, 222, 208, 122 * k, { t, stamp: true }); });
     return { bloom: a > 0 ? 0.7 : 0.45, knee: 0.92, vig: 0.5, bars: 0.13, flash: within(t, hit, 1) ? 1 : 0, flashC: [0.92, 1, 0.75], zoomBlur: a > 0 ? 0.08 * Math.exp(-a * 9) : strike && t > 14.07 ? 0.03 : 0, zoomAt: [0.55, 0.55] };
   }],
   // the rings draw tight and crush it, it is drawn out into one ribbon through a lantern's mouth, and it beats once inside
@@ -724,5 +738,6 @@ export function draw(F, real) {
   if (held) i = SHOTS.findIndex((s) => s[0] === PINNED) - 1;
   F.begin();
   F.jolt = t > 15.9 ? [0, 0] : shake(t, HITS);
-  F.end({ t, ...SHOTS[i][1](F, t) });
+  // on the real clock, so that the hold does not strike twice
+  F.end({ t, ...SHOTS[i][1](F, t), ...strike(F, real, STRIKES) });
 }

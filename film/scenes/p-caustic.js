@@ -5,6 +5,7 @@ import { HIT, load as city3d, shot } from "../cast/regent-space.js";
 import { load as hall3d, stage } from "../cast/regent-stage.js";
 import { act, burst, hash, inCubic, outBack, outCubic, ramp, shake, smooth, twos } from "../fx.js";
 import { mix, mixc } from "../painter.js";
+import { strike } from "../strike.js";
 
 export const dur = 18;
 export const fps = 24;
@@ -12,6 +13,11 @@ const PUP = [633, 575]; // the pup in the plates
 const INK = S.INK, G = S.GOLD, C = S.CORAL, M = S.MANE;
 // from 12.18 each slab jolts the frame as it lets go
 const HITS = [[2.25, 14], [5.75, 7], [HIT, 26, 0.14], [11.8, 30, 0.22], [12.05, 20, 0.12], [12.18, 20, 0.12], [12.32, 20, 0.12], [12.42, 20, 0.12], [12.55, 20, 0.12], [12.7, 28, 0.2], [13.17, 12, 0.2], [15.9, 10]];
+// shock only: both blows already have their own drawn impact frames
+const STRIKES = [
+  { t: HIT, x: 650, y: 190, k: 1.2, col: "#fff0c4", ink: INK, flat: 0, hold: 2 },
+  { t: 11.8, x: 690, y: 315, k: 1.4, col: G.lit, ink: INK, flat: 0, chips: 22, hold: 3 },
+];
 const FULL = [[-200, -200, 1], [1480, -200, 1], [1480, 920, 1], [-200, 920, 1]];
 
 // ---- painted air
@@ -251,12 +257,12 @@ function pier(P, [x, y], g, t, col = TRUE) {
   if (col) cell(P, c, x, y, col, { inkW: 2.5 + 1.5 * g });
 }
 // silt kicked up where a slab comes down: thin, rising, gone in 0.6 s, with masonry thrown out of it
-function dust(P, age, x, y, seed) {
+function dust(P, age, x, y, seed, k = 1) {
   if (age < 0 || age > 0.8) return;
   const grow = outCubic(age * 2), left = 1 - smooth(0.15, 0.6, age);
   if (left > 0) for (let i = 0; i < 9; i++) {
-    const h = hash(i + seed), m = (i / 8 - 0.5) * 2, r = (20 + 36 * hash(i + seed + 9)) * (0.6 + 1.1 * grow);
-    P.fill(S_ring(x + m * 150 * (0.4 + 0.9 * grow), y - (10 + 130 * h) * grow - 50 * age, r), { col: i % 3 ? "#8a4a3c" : "#c89064", a1: (i % 3 ? 0.5 : 0.35) * left, soft: r * 0.55, step: 30, wob: 0 });
+    const h = hash(i + seed), m = (i / 8 - 0.5) * 2, r = (20 + 36 * hash(i + seed + 9)) * (0.6 + 1.1 * grow) * k;
+    P.fill(S_ring(x + m * 150 * (0.4 + 0.9 * grow), y - (10 + 130 * h) * grow - 50 * age, r), { col: i % 3 ? "#8a4a3c" : "#c89064", a1: Math.min(0.85, (i % 3 ? 0.5 : 0.35) * k * k) * left, soft: r * 0.55, step: 30, wob: 0 });
   }
   for (let i = 0; i < 18; i++) {
     const vx = (hash(i + seed + 3) - 0.5) * 820, vy = -300 - 700 * hash(i + seed + 5), X = x + vx * age, Y = y - 30 + vy * age + 1250 * age * age, r = 5 + 19 * hash(i + seed + 7) ** 2, th = age * 11 * (hash(i + seed) - 0.5);
@@ -317,6 +323,20 @@ function city(P, t, { lit = 1, drain = 0, cut = -1, seam = 0, blank = null } = {
   piers(); // the true ones do not move
   SLAB_X.forEach((x, g) => dust(P, cut - FALL[g] - LAND, x, 650, g * 37));
   nearStone(P);
+}
+// towers narrow as they climb away; drawn taller and nearer the lens than they are built
+const below = (x, y) => { const s = 0.96 + 0.36 * ramp(100, 700, y); return [660 + (x - 660) * s, 668 + (y - 668) * 1.32, s]; };
+// window glass thrown up where a slab lets go
+function glass(P, age, x, y, seed) {
+  if (age < 0 || age > 0.75) return;
+  for (let i = 0; i < 16; i++) {
+    const X = x + (hash(i + seed + 1) - 0.5) * (90 + 620 * age), Y = y - (420 + 640 * hash(i + seed + 2)) * age + 1300 * age * age;
+    const r = (9 + 22 * hash(i + seed + 4) ** 2) * (1 - smooth(0.45, 0.75, age)), th = hash(i + seed) * 6.283 + age * 14 * (hash(i + seed + 6) - 0.5);
+    if (r < 2) continue;
+    const at = (a, k) => [X + r * k * Math.cos(th + a), Y + r * k * Math.sin(th + a), 1];
+    P.fill([at(0, 1.5), at(2.3, 0.7), at(4.1, 0.55)], { col: i % 3 ? "#fff1d8" : C.lit, ink: INK, inkW: 2.5, step: 30 });
+    P.line([at(0, 1.2), at(3.14, 0.2)], [2.5, 0.5], S.WHITE, { step: 30, wob: 0 });
+  }
 }
 const S_ring = (x, y, r) => Array.from({ length: 10 }, (_, i) => [x + r * Math.cos(i * 0.628), y + r * Math.sin(i * 0.628)]);
 
@@ -483,6 +503,13 @@ const held = (a, keys) => keys.findLast((k) => k[0] <= a + 1e-3) ?? keys[0];
 
 // ---- the shots, in order: [start, draw]
 const sea = (F, t, k = 1, light_ = [660, -40], glow = 1, cam = {}) => F.sky("PALACE", { t, k, b: [...light_, 0, glow], ...cam });
+// the eyes, six frames before the light lands: lids lifting, the iris catching it
+function gaze(F, t) {
+  const u = ramp(HIT - 0.25, HIT, t), cam = { x: 640, y: 214, zoom: 4.1 + 0.5 * u };
+  sea(F, t, 1, [640, -40], 1);
+  F.cels((P) => S.bust(P, { t: twos(t), expr: "power", halo: false, open: 0.56 + 0.3 * u, glow: 0.8 + 0.5 * u, wind: 2.4, rim: "#fff0c4" }), cam);
+  return { bloom: 0.55 + 0.3 * u, vig: 0.45, grain: 0.035, bars: 0.06 };
+}
 
 const SHOTS = [
   // the island; the water comes down on it
@@ -547,6 +574,8 @@ const SHOTS = [
   }],
   // one move: from the lifted finger out over the drowned city, the light folding to its cusp, and back under it to the throne
   [8.2, shot],
+  [HIT - 0.25, gaze],
+  [HIT, shot],
   // it passes
   [11.8, (F, t) => {
     const a = t - 11.8, frame = Math.floor(a * 24 + 1e-3), cam = { x: 660, y: 356, zoom: 1.07 + 0.1 * a };
@@ -554,6 +583,7 @@ const SHOTS = [
       const paper = frame < 2, bg = paper ? "#fbf3e6" : "#0a0207", fg = paper ? "#0a0207" : "#fbf3e6";
       F.cels((P) => {
         P.fill(FULL, { col: bg });
+        P.with(below, () => {
         for (const T of TOWERS) tower(P, T, { col: paper ? "#0a0207" : C.dark, col2: paper ? "#0a0207" : C.dark, rim: null, ink: fg, inkW: 0 });
         for (const [x, y] of TRUE_AT) P.fill(pierShape(x, y), { col: paper ? "#0a0207" : C.dark, ink: fg, inkW: 0, step: 40 });
         if (paper) P.fill(BELOW, { col: "#0a0207" }); // no paper showing between the towers under the line
@@ -561,21 +591,20 @@ const SHOTS = [
         P.line(CUT, [thick * 0.4, thick * 1.35, thick * 0.4], paper ? C.base : G.lit);
         P.line(CUT, [thick * 0.25, thick * 0.9, thick * 0.25], "#fffaf0", { wob: 0 });
         for (let i = 0; i < 26; i++) { const x0 = -40 + 1100 * hash(i + 3), x = x0 < 500 ? x0 : x0 + 260, y = cutY(x), d = hash(i + 8) > 0.5 ? 1 : -1, L = 60 + 240 * hash(i + 12); P.line([[x, y + d * thick * 0.4], [x + (x - 700) * 0.25, y + d * L]], [8, 0], fg, { wob: 0 }); }
+        });
       }, cam);
       return { grain: 0.06, bloom: paper ? 0 : 0.7, vig: 0.2, fringe: 0.03 };
     }
     const held = ramp(0.12, 0.3, a), gone = 1 - held;
     sea(F, t, 0.1, [760, -80], 0.3);
-    F.cels((P) => city(P, t, { cut: 0, seam: 2 + 4 * held }), cam);
-    F.cels((P) => { S.beam(P, CUT, 4 + 7 * gone, { k: 0.35 + 0.65 * gone }); P.line(CUT, [2, 4 + 26 * gone, 2], S.WHITE, { a1: 0.8 * gone, soft: 10, wob: 0 }); }, cam);
+    F.cels((P) => P.with(below, () => city(P, t, { cut: 0, seam: 2 + 4 * held })), cam);
+    F.cels((P) => P.with(below, () => { S.beam(P, CUT, 4 + 7 * gone, { k: 0.35 + 0.65 * gone }); P.line(CUT, [2, 4 + 26 * gone, 2], S.WHITE, { a1: 0.8 * gone, soft: 10, wob: 0 }); }), cam);
     F.cels((P) => witness(P, t), NEAR);
-    return { bloom: 1.3, flash: frame === 3 ? 0.9 : 0, flashC: [1, 0.94, 0.8] };
+    return { bloom: 1.3, flash: frame === 3 ? 0.15 : 0, flashC: [1, 0.94, 0.8] };
   }],
   // the false skyline slides apart along it, seen from below against the light of the surface
   [12.1, (F, t) => {
     const a = t - 12.1, cam = { x: mix(660, 690, a / 1.9), y: mix(356, 340, a / 1.9), zoom: mix(1.08, 1.0, outCubic(a)) + 0.12 * smooth(0.9, 1.75, a), roll: mix(0, 0.022, smooth(0, 1.8, a)) };
-    // towers narrow as they climb away
-    const below = (x, y) => { const s = 0.9 + 0.36 * ramp(100, 700, y); return [660 + (x - 660) * s, 668 + (y - 668) * 1.12, s]; };
     const lit = 1 - 0.55 * smooth(0.8, 1.7, a);
     sea(F, t, 0.9 * lit, [700, 40], 1.1 * lit);
     F.cels((P) => P.with(below, () => {
@@ -584,6 +613,7 @@ const SHOTS = [
       city(P, t, { cut: a, seam: 6 });
       const f = 1 - smooth(0.1, 0.4, a);
       if (f > 0) S.beam(P, CUT, 8 * f, { k: f });
+      SLAB_X.forEach((x, g) => { dust(P, a - FALL[g], x, cutY(x), g * 53 + 7, 1.45); glass(P, a - FALL[g], x, cutY(x), g * 29); });
     }), cam);
     F.cels((P) => {
       for (let i = 0; i < 6; i++) burst(P, a - 0.05 - i * 0.04, 120 + 232 * i, cutY(120 + 232 * i), 9, 320, i % 2 ? G.lit : C.lit, i * 13);
@@ -651,6 +681,8 @@ export function draw(F, t) {
   F.begin();
   F.jolt = t > 16.6 ? [0, 0] : shake(t, HITS);
   const o = SHOTS[i][1](F, t);
+  // the drawn impact frames stay sharp under the shock
+  const drawn = STRIKES.some((s) => t >= s.t - 1e-3 && t < s.t + s.hold / 24 - 1e-3);
   // the clean plate: nothing on it
-  F.end(t >= 17.2 - 1e-6 ? { t, bloom: 0, vig: 0, grain: 0, fringe: 0, sat: 1 } : { t, ...o });
+  F.end(t >= 17.2 - 1e-6 ? { t, bloom: 0, vig: 0, grain: 0, fringe: 0, sat: 1 } : { t, ...o, ...strike(F, t, STRIKES), ...(drawn && { zoomBlur: 0 }) });
 }

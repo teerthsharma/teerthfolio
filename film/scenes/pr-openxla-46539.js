@@ -9,6 +9,7 @@ import { AIR, BEAM, BREAK, CORE, CRACK, HARBOUR, LAND, LAUNCH, TEAR, WRECK, debr
 import { act, burst, clamp, hash, inCubic, outBack, outCubic, ramp, shake, smooth, twos } from "../fx.js";
 import { mix, mixc } from "../painter.js";
 import { at, stand } from "../space.js";
+import { strike } from "../strike.js";
 
 export const dur = 18;
 export const fps = 24;
@@ -17,6 +18,7 @@ const FACE = [690, 556]; // and the middle of its body, which the first in-betwe
 const SOLE = 650;
 const RIM = "#cfe6ff", PINK = "#ff2f8e", LIME = "#9cff2a", GOLD = "#ffb020";
 const HITS = [[2.29, 16], [3.95, 9], [4.02, 9], [5.15, 16], [11.58, 34, 0.16], [11.79, 40, 0.28], [12.5, 28, 0.35], [12.67, 20], [12.79, 24]];
+const STRIKES = [{ t: 11.79, x: 1025, y: 392, k: 1.3, col: "#ffc83c", flat: 0, lines: 0, chips: 0 }];
 
 // ---- the air ---------------------------------------------------------------------------------------------------------------------
 const SKY = `
@@ -476,6 +478,10 @@ function punch(F, t) {
     const w = ramp(0, 0.34, t - MERGED), w2 = ramp(12.167, 12.45, t);
     if (burstA >= 0 && w < 1) shock(P, sun[0], sun[1], 260 + 1000 * outCubic(w), 17 * (1 - w) + 3, "#fff6d0", 9);
     if (w2 > 0 && w2 < 1) shock(P, fx, fy, 300 + 950 * outCubic(w2), 20 * (1 - w2) + 3, "#ffffff", 13);
+  }, cam);
+  // the shock alone, and under him: neither its ring nor its radial smear may cross his face
+  strike(F, t, STRIKES);
+  F.cels((P) => {
     // the drive: what the mitt leaves behind it
     if (v >= 12.167 - 1e-6 && v < 12.25) for (let i = 0; i < 9; i++) { const o = (i - 4) * 30 * s, L = 300 + 260 * hash(i + f); P.line([[fx - 120 - L, fy + o * 1.1 + 70], [fx - 60, fy + o * 0.7]], [0, 10 + 14 * hash(i)], i % 3 ? "#fff6d0" : B.INK); }
     A.shreds(P, t, x + 60, 330, { n: 14, len: 640, h: 420, s: 1.4, dir: -1, seed: 9 });
@@ -523,12 +529,32 @@ function plates(P, age, x, y, col, seed, dir) {
     P.fill(q, { col, ink: B.INK, inkW: 5, rim: "#ffd45a", rimW: 11, rimDir: [-0.7, -0.6] });
   }
 }
+// and the biggest of it past the lens: from a head's mouth out over the edge of the frame, swelling as it comes, never across him
+const PAST = { a: [[540, -170, 195], [640, 890, 250], [1010, -150, 145]], b: [[1380, -20, 270], [1370, 640, 235], [1030, 890, 200]] };
+function past(P, age, x, y, k, col) {
+  const u = clamp(age / 0.5);
+  if (age < 0 || u >= 1) return;
+  PAST[k].forEach(([tx, ty, size], i) => {
+    const h = (n) => hash(i * 13 + n + (k === "a" ? 5 : 90)), v = u ** 1.35, r = 22 + size * v, th = h(1) * 6.28 + age * (i % 2 ? 5 : -4);
+    const X = mix(x, tx, v), Y = mix(y, ty, v) - 90 * Math.sin(Math.PI * v);
+    const at = (a, b) => [X + r * (a * Math.cos(th) - b * Math.sin(th)), Y + r * (a * Math.sin(th) + b * Math.cos(th))];
+    const q = [[-1.15, -0.45], [-0.35, -0.8], [0.1, -0.55], [0.95, -0.7], [1.1, 0.15], [0.35, 0.3], [0.5, 0.8], [-0.75, 0.6]].map(([a, b]) => [...at(a, b), 1]);
+    P.fill(q, { col, ink: B.INK, inkW: 9, rim: "#ffd45a", rimW: 8 + r * 0.11, rimDir: [-0.7, -0.6] });
+    P.fill([q[3], q[4], q[5], q[6], q[7], [...at(-0.1, 0.05), 1]], { col: "#171a3c", clip: q, ink: B.INK, inkW: 4 });
+    P.line([at(-1.0, -0.2), at(0.85, -0.38)], [r * 0.07, r * 0.05], B.INK, { clip: q });
+    P.line([at(-0.9, -0.38), at(0.8, -0.56)], [r * 0.025, r * 0.015], "#8fa8ff", { clip: q });
+    // the sun on its broken edge, its planking, and a row of iron rivets
+    P.line([at(-1.08, -0.4), at(-0.36, -0.71), at(0.08, -0.47), at(0.88, -0.61), at(1.0, 0.1)], [r * 0.02, r * 0.09, r * 0.05, r * 0.09, r * 0.02], "#ffd45a", { clip: q });
+    for (const b of [-0.2, 0.14, 0.46]) P.line([at(-1.1, b + 0.12), at(1.05, b - 0.08)], [r * 0.022, r * 0.022], B.INK, { clip: q });
+    for (let j = 0; j < 7; j++) { const [px, py] = at(-0.82 + j * 0.27, -0.29 - j * 0.026); P.fill(ring(px, py, r * 0.032, r * 0.032, 8), { col: "#c9b4ff", ink: B.INK, inkW: 3, wob: 0 }); }
+  });
+}
 // the harbour as it stands at t, the wreck in it and the water in front of the wreck. The sky tears from over the wreck, faster and
 // faster, and the morning runs out under it. Returns where the wreck is on the sheet
 function world(F, t, view, sun) {
   const after = Math.max(0, t - BREAK), hit = t >= CRACK;
-  const hole = t < TEAR ? 0 : Math.min(700, 2.6 * Math.expm1(7.2 * (t - TEAR)));
-  const air = { t, a: [hit ? 4 + 62 * (1 - Math.exp(-after * 2.6)) + 9 * after : 0, hole, smooth(TEAR + 0.08, 13.3, t), 5 + 1.15 * hole], c: [0, 8, -72, hit ? 0 : 1], beam: -0.6 + 2.6 * (t - 11.3), sun };
+  const hole = t < TEAR ? 0 : Math.min(900, 9 * Math.expm1(8 * (t - TEAR)));
+  const air = { t, a: [hit ? 4 + 62 * (1 - Math.exp(-after * 2.6)) + 9 * after : 0, hole, smooth(TEAR, 13.2, t), 5 + 1.15 * hole], c: [0, 8, -72, hit ? 0 : 1], beam: -0.6 + 2.6 * (t - 11.3), sun };
   sea(F, view, air);
   const sink = smooth(12.875, 13.3, t), W = stand(F, view, WRECK, { ax: 640, foot: 640, px: 900, m: 39 });
   if (W.z > 6 && sink < 1) {
@@ -612,6 +638,13 @@ function morning(F, t) {
       if (down) A.steam(P, t, 508, 430, { n: 14, w: 380, h: 200, col: "#ffffff" });
     }, cam);
   }
+  // the largest pieces go by in front of everything
+  F.cels((P) => {
+    for (const [k, side, from, col] of [["a", -1, BREAK, "#4c5296"], ["b", 1, 12.792, "#6e4670"]]) {
+      const mouth = onWreck(W, B.mouthOf(k, beaten(t, side)));
+      past(P, v - from, mouth[0], mouth[1], k, col);
+    }
+  });
   const day = smooth(TEAR + 0.08, 13.3, t);
   return { bars: mix(0.085, 0.045, day), bloom: 0.9, vig: 0.4 - 0.14 * day, knee: mix(0.8, 0.95, day), zoomBlur: (t < BREAK ? 0.006 : 0.028 * Math.exp(-(t - BREAK) * 9)) + (air ? 0.012 * (1 - k) : 0), zoomAt: [c[0] / 1280, 1 - c[1] / 720] };
 }

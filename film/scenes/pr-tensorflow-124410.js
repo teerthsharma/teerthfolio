@@ -4,6 +4,7 @@ import * as M from "../cast/meridian.js";
 import * as D from "../cast/meridian-set.js";
 import * as W from "../cast/meridian-flank.js";
 import * as S from "../cast/meridian-stage.js";
+import { strike } from "../strike.js";
 import { at } from "../space.js";
 import { act, burst, clamp, inCubic, outBack, outCubic, ramp, shake, smooth, twos } from "../fx.js";
 import { mix, mixc } from "../painter.js";
@@ -18,6 +19,18 @@ const FALL = GO + 1 / 12; // two drawn impact frames, then the water goes
 const HIT = [500, 300];
 const HAND = (() => { const [px, py] = M.tip("flick", 0.5, "middle"), c = Math.cos(0.75) * 2.2, n = Math.sin(0.75) * 2.2; return [HIT[0] - (-px * c - py * n), HIT[1] - (-px * n + py * c)]; })();
 const HITS = [[2.3, 20], [6.3, 16], [6.42, 26, 0.3], [9.86, 14], [SNAP, 32, 0.24], [GO, 34, 0.45], [GO + 0.3, 24, 0.35], [GO + 0.6, 16, 0.25]];
+// after the film's own drawn frames: the stop, the parting, the release
+const STRIKES = [
+  { t: STOP + 1 / 12, x: 700, y: 205, col: "#8a9a92", ink: M.INK, flat: 0, lines: 0, chips: 0 },
+  { t: SNAP + 1 / 12, x: 485, y: 295, col: "#ff9a86", ink: M.INK, flat: 0 },
+  { t: FALL, x: 910, y: 215, k: 1.2, col: "#e8fff4", ink: M.INK, flat: 0 },
+];
+const COPY = "uniform sampler2D uTex; void main() { o = texture(uTex, vUv); }";
+// inside uB.z of uB.xy the colour is gone; only the warning red keeps its own
+const DRAIN = `uniform sampler2D uTex; void main() {
+  vec3 c = texture(uTex, vUv).rgb; float g = dot(c, vec3(.3, .59, .11)) * .9, red = smoothstep(.12, .3, c.r - max(c.g, c.b));
+  float in_ = smoothstep(30., -30., length(vec2(vUv.x, 1. - vUv.y) * vec2(1280, 720) - uB.xy) - uB.z);
+  o = vec4(mix(c, vec3(g), in_ * uK * (1. - red)), 1); }`;
 // one count of a surviving cable
 const bell = (x) => (x < 0 ? 0 : Math.min(1, x * 30) * Math.exp(-x * 8));
 const counted = (t, t0, gap = 0.15) => [0, 1, 2].map((i) => bell(t - t0 - i * gap));
@@ -34,6 +47,27 @@ const acted = (P, t, o, draw) => P.with(act(t, o), draw);
 const actor = (P, t, f, keys, draw, snap = 3.5, o) => acted(P, t, { x: f.x, foot: f.y, top: f.y - f.h, keys, snap, ...o }, draw);
 // a point of the figure's sheet (640, 700 at its feet) where it falls in the frame
 const onFig = (f, px, py) => [f.x + ((px - 640) * f.h) / 668, f.y + ((py + 26 - 700) * f.h) / 668];
+// the colour leaves behind the grey ring, on the ring's own radius, and seeps back
+function drain(F, t) {
+  const { t: t0, x, y } = STRIKES[0], a = t - t0;
+  if (a < -1e-6 || a >= 0.9) return;
+  F.drained ??= F.g.target(F.paint.w, F.paint.h);
+  F.g.draw(F.air.COPY, F.drained, { uTex: F.paint });
+  F.g.draw(F.air.DRAIN, F.paint, { uTex: F.drained, uK: 1 - smooth(0.45, 0.9, a), uB: [x, y, 1700 * (1 - Math.exp(-Math.max(0, a) * 4.6)), 0] });
+}
+// the two parted ends come off the break and whip past the lens, thickening as they near it
+function whips(P, c) {
+  if (c < -1e-6 || c >= 0.25) return;
+  const u = 0.42 + 4.4 * c;
+  for (const [mx, my, ex, ey, sd] of [[360, -30, -300, 170, 3], [840, 20, 1600, 500, 8]]) {
+    const path = (k) => [(1 - k) ** 2 * 485 + 2 * k * (1 - k) * mx + k * k * ex, (1 - k) ** 2 * 295 + 2 * k * (1 - k) * my + k * k * ey];
+    const pts = Array.from({ length: 11 }, (_, i) => { const k = mix(Math.max(0.24, u - 0.4), u, i / 10), [x, y] = path(k); return [x, y + 46 * k * Math.sin(i * 0.9 - c * 40 + sd) * (1 - i / 10)]; });
+    const w = 18 + 62 * u * u;
+    P.line(pts.map(([x, y]) => [x, y + w * 1.5]), [0, w * 1.6, 0], "#e01a30", { a1: 0.35, wob: 0 });
+    D.rope(P, pts, w, false, true);
+    for (const [n, m] of [[10, 9], [0, 1]]) D.fray(P, pts[n], Math.atan2(pts[n][1] - pts[m][1], pts[n][0] - pts[m][0]), w * 0.5, "#d8142a", sd + n);
+  }
+}
 // the fastest drawing of a swing: the arc the glove has just travelled
 const smear = (P, pts, w, col = "#d8142a") => { P.line(pts, pts.map((_, i) => (w * i) / (pts.length - 1)), col, { ink: M.INK, wob: 0 }); P.line(pts.map(([x, y]) => [x + w * 0.12, y - w * 0.16]), [0, w * 0.22, 0], "#ffd9d0", { wob: 0 }); };
 const rings = (P, x, y, age, R, sq = 1) => { if (age < 0 || age > 0.3) return; for (const [k, w] of [[1, 9], [0.6, 6]]) { const r = 6 + R * k * outCubic(age / 0.3), v = w * (1 - age / 0.3); P.line(ring(x, y, r, r * sq), [v, v], "#ffffff", { ink: M.INK, wob: 0 }); } };
@@ -282,6 +316,7 @@ const SHOTS = [
       if (flick > 0 && a < 0.14) P.line([0, 0.2, 0.4, 0.6, 0.8, 1].map((k) => nail(flick * k)), [0, 3, 7, 12, 18, 2], "#f4fff8", { ink: M.INK, wob: 0 });
     }, cam);
     F.sky("SPEED", { t, a: "#04241a", aa: cut >= 0 ? 0.8 * (1 - ramp(0.05, 0.4, cut)) : 0, b: [ex, ey, 0.45, 0], blend: "over" });
+    F.cels((P) => whips(P, cut - 1 / 12));
     return { flash: a >= 0 && a < 0.042 ? 0.25 : 0, flashC: [0.9, 1, 0.95], bloom: 0.35, knee: 1.15, bars: 0.08 };
   }],
   // low under him, the three that hold counted over his head; the watch opens; everything happens at once
@@ -404,11 +439,13 @@ const SHOTS = [
   }],
 ];
 
-export const load = async (F) => { F.shader("DAM", D.DAM); F.shader("HOUR", D.HOUR); S.loadStage(F); await F.loadPlates("pr-tensorflow-124410"); };
+export const load = async (F) => { F.shader("DAM", D.DAM); F.shader("HOUR", D.HOUR); S.loadStage(F); F.shader("COPY", COPY); F.shader("DRAIN", DRAIN); await F.loadPlates("pr-tensorflow-124410"); };
 export function draw(F, t) {
   let i = SHOTS.length - 1;
   while (i > 0 && SHOTS[i][0] > t + 1e-6) i--;
   F.begin();
   F.jolt = t > 15.65 ? [0, 0] : shake(t, HITS);
-  F.end({ t, ...SHOTS[i][1](F, t) });
+  const look = SHOTS[i][1](F, t);
+  drain(F, t);
+  F.end({ t, ...look, ...strike(F, t, STRIKES) });
 }

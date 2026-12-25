@@ -31,6 +31,8 @@ The 25 films are 138 MB in `public/film/`: 1.5 to 3.8 MB AV1 and 1.3 to 3.4 MB H
 
 `film/fx.js` holds easing, camera shake, slashes and debris. `twos(t)` there quantises time to 12 drawings a second; plates step at 8 a second.
 
+`film/strike.js` lays the photography of a blow over a finished picture: up to two flat ink drawings of it on the frame of contact, then a shock that bends the picture, one tapering arc, speed lines and chips, all within 0.7 s. A scene lists its blows in `STRIKES` and calls `strike(F, t, STRIKES)` after the shot has painted. 21 films use it. A film that draws its own impact frames passes `flat: 0` and gets the shock alone.
+
 A scene module exports `dur` (seconds), `fps` (default 24; the encoder assumes 24), an optional async `load(F)` and `draw(F, t)`. A `draw` call does this:
 
 - `F.begin()` clears the paint target, twice the output size on each side by default, `RGBA16F`.
@@ -158,7 +160,7 @@ One 1080p frame of the heaviest scenes takes from about 35 seconds to over four 
 
 ### 3.7 The still hero
 
-Six films stage the seal as the one the world reacts to: `p-topological-ml-toolkit`, `pr-anyps5-12609`, `pr-openxla-46539`, `pr-polychrom-79`, `pr-pyrefly-4180` and `spawn-seal`. The mouth is shut or lifts at one corner, the lids are half down, the upper face lies in one hard shadow with the eyes lit inside it, and a shot carries one slow gesture. The movement goes to the cloth, the grit, the light and the opponent. There is no blush, no open grin and no wave while the seal is the hero. The faces and poses are in `film/cast/<name>-aura.js` for four of them, and in the scene or stage file for `p-topological-ml-toolkit` and `pr-pyrefly-4180`.
+Five films stage the seal as the one the world reacts to: `p-topological-ml-toolkit`, `pr-anyps5-12609`, `pr-openxla-46539`, `pr-pyrefly-4180` and `spawn-seal`. The mouth is shut or lifts at one corner, the lids are half down, the upper face lies in one hard shadow with the eyes lit inside it, and a shot carries one slow gesture. The movement goes to the cloth, the grit, the light and the opponent. There is no blush, no open grin and no wave while the seal is the hero. The faces and poses are in `film/cast/<name>-aura.js` for three of them, and in the scene or stage file for `p-topological-ml-toolkit` and `pr-pyrefly-4180`.
 
 ## 4. The player
 

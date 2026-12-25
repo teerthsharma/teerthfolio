@@ -537,6 +537,17 @@ function comet(x, y, R, ang, t) {
   q.push(m(-0.15, -0.98));
   return q;
 }
+// the tail it has torn across the whole sky, back past the edge of the frame
+function skyTail(P, v, t, f, here, w) {
+  const k = smooth(CRACK + 0.04, 4.62, t), s = at(v, STAR), arc = bez(f.side > 0 ? [-260, 190] : [1540, 150], [s.x, s.y - 130], [here.x, here.y]);
+  if (k <= 0) return;
+  const run = Array.from({ length: 18 }, (_, i) => arc(1 - k * (1 - i / 17))), shift = (d) => run.map(([x, y], i) => [x + d * 0.3 * (i / 17), y - d * (i / 17)]);
+  P.line(run, [0, w * 0.9, w * 1.7], f.col.map((c) => c * 1.5), { add: 0.85, soft: w * 0.6, a1: 0.45, wob: 0 });
+  P.line(run, [0, w * 0.55, w * 1.15], f.col.map((c) => c * 0.32), { wob: 2 });
+  P.line(run, [0, w * 0.4, w * 0.88], f.col.map((c) => c * 1.15), { wob: 2 });
+  P.line(shift(w * 0.1), [0, w * 0.15, w * 0.4], f.col.map((c) => 0.8 + c * 1.3), { wob: 1 });
+  for (const d of [-0.85, -0.62, 0.7]) P.line(shift(w * d), [0, w * 0.1, 0], f.col.map((c) => 0.5 + c * 1.2), { wob: 1.5 });
+}
 // one half falling: a burning head, tongues of its own colour torn off it, a long tail back up the sky
 function half(P, v, t, f) {
   const u = along(t, f.hit), here = at(v, f.path(u));
@@ -546,8 +557,10 @@ function half(P, v, t, f) {
     const q = at(v, f.path(Math.max(0, u - 0.66 * (1 - i / 22))));
     if (q.z > 1.2) pts.push([q.x, q.y]);
   }
-  const fall = smooth(4.58, 4.95, t), near_ = ramp(4.8, 5.04, t) * (f.side > 0), R = Math.min(170 + 180 * near_, here.k * mix(5, 3.3, fall)), w = Math.min(110 + 80 * near_, here.k * mix(3, 2.2, fall));
+  // it grows as it comes, so the other half still shows beside it just after the split
+  const grow = ramp(4.56, 4.95, t), R = Math.min(mix(175, 350, grow), here.k * mix(6, 7, grow)), w = Math.min(mix(115, 195, grow), here.k * mix(3.5, 4.2, grow));
   const hot = f.col.map((k) => k * 1.5), pale = f.col.map((k) => 0.8 + k * 1.3), dark = f.col.map((k) => k * 0.32);
+  skyTail(P, v, t, f, here, R * 0.7);
   if (pts.length > 2 && t > CRACK + 0.04) {
     P.line(pts, [0, w * 1.2, w * 2.6], hot, { add: 0.85, soft: w * 1.1, a1: 0.45, wob: 0 });
     P.line(pts, [0, w * 0.75, w * 1.6], dark, { wob: 2 });
@@ -567,7 +580,8 @@ function half(P, v, t, f) {
   P.fill(disc(here.x, here.y, Rh * 1.1), { col: hot, add: 0.9, soft: Rh * 0.9, a1: 0.45, wob: 0 });
   const q = shape(1);
   P.fill(q, { col: f.col.map((k) => k * 1.1), ink: dark, inkW: Math.max(3, Rh * 0.07), shade: f.col.map((k) => k * 0.55), shadeW: Rh * 0.34, rim: [1.9, 2.1, 2.1], rimW: Rh * 0.1, rimDir: [-0.5, -0.86], tex: 0.35, wob: 2 });
-  P.fill(shape(0.64), { col: pale, wob: 1.4, clip: q });
+  P.fill(shape(0.64), { col: falling ? f.col.map((k) => 0.3 + k * 0.85) : pale, wob: 1.4, clip: q });
+  if (falling) P.fill(shape(0.34), { col: pale, wob: 1.4, clip: q });
   if (torn) {
     // its molten inside, showing along the tear
     P.line(torn.edge, [0, Rh * 0.2, Rh * 0.2, 0], [2.7, 2.3, 1.5], { wob: 2 });
@@ -576,7 +590,15 @@ function half(P, v, t, f) {
       const a = (f.side > 0 ? -1.2 : 1.94) + 2.4 * hash(i + 2), r = 0.25 + 0.3 * hash(i + 3);
       P.line([0, 1, 2].map((j) => [here.x + Rh * (r + 0.17 * j) * Math.cos(a + j * 0.22), here.y + Rh * (r + 0.17 * j) * Math.sin(a - j * 0.16)]), [0, Rh * 0.07, 0], dark, { clip: q });
     }
-  } else P.fill(disc(here.x, here.y, Rh * 0.24), { col: [2.5, 2.5, 2.4], soft: Rh * 0.14, wob: 0 });
+  } else {
+    P.fill(disc(here.x, here.y, Rh * 0.24), { col: [2.5, 2.5, 2.4], soft: Rh * 0.14, wob: 0 });
+    // the fire streams back over its face in inked tongues, so the big head is never a flat white
+    const c = Math.cos(dir), n = Math.sin(dir), m = (a, b) => [here.x + (a * c - b * n) * Rh, here.y + (a * n + b * c) * Rh];
+    for (let i = 0; i < 11; i++) {
+      const b = (i / 10 - 0.5) * 1.25 + 0.08 * (hash(i + Math.floor(t * 12)) - 0.5), a = 0.55 - 1.3 * b * b - 0.25 * hash(i + 3), line = [m(a, b * 0.75), m(a - 0.45, b), m(a - 1.05 - 0.4 * hash(i + 7), b * 1.3)];
+      P.line(line, [0, Rh * 0.085, 0], i % 2 ? dark : f.col.map((k) => k * 0.6), { clip: q, wob: 1.2 });
+    }
+  }
   return here.z;
 }
 // a ring lying flat on the deck, running out from where a half struck

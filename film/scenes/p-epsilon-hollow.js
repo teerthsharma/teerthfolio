@@ -7,12 +7,15 @@ import * as M from "../cast/returner-magic.js";
 import { at, basis, stand } from "../space.js";
 import { act, burst, clamp, hash, inCubic, outBack, outCubic, ramp, shake, smooth, twos } from "../fx.js";
 import { mix, mixc } from "../painter.js";
+import { strike } from "../strike.js";
 
 export const dur = 20.4;
 export const fps = 24;
 const TAU = 6.283185, FR = 1 / 24;
 const GROUND = [660, 600]; // where the pup touches the sand in the plates
 const HITS = [[1.32, 10], [3.42, 7], [3.96, 12, 0.12], [4.5, 9], [5.3, 34, 0.2], [6.76, 18, 0.24], [7.02, 30, 0.12], [7.56, 16, 0.2], [7.82, 22, 0.16], [8.08, 36, 0.16], [8.79, 20, 0.12], [9.13, 16, 0.12], [9.6, 10, 0.1], [9.79, 14, 0.1], [14.2, 14, 0.5], [14.6, 44, 0.2], [15.42, 34, 0.3], [18.02, 6]];
+// the two blows that get photography: his first death, and its face giving way
+const STRIKES = [{ t: 5.3, x: 330, y: 450, k: 1.1, col: "#e0a4ff", ink: "#0a0220", flat: 0 }, { t: 15.42, x: 790, y: 190, k: 1.4, col: "#ffd9a0", ink: "#0a0220", cut: 0.34 }];
 
 // the dock with its pup painted out: the pad's grey inside the pad, the sand below it
 const EMPTY = `
@@ -317,7 +320,7 @@ function day57(F, t) {
   M.echoes(F, view, { ...say, layer: "before" });
   if (beam > 0) { // it comes, and is split
     const c = at(view, ahead(view, paw, 0.75 + GAP));
-    F.cels((P) => V.strike(F, P, { age: beam, kind: "beam", to: [c.x, c.y], split: ramp(0.12, 0.3, beam), apart: [1.85, 2.3] }));
+    F.cels((P) => { V.strike(F, P, { age: beam, kind: "beam", to: [c.x, c.y], split: ramp(0.12, 0.3, beam), apart: [1.85, 2.3] }); if (beam > 0.1) knot(P, [c.x, c.y], F.giant.mouth, beam); });
   }
   V.front(F, view, { t, far: 3 });
   const press = beam > 0 ? smooth(0, 0.3, beam) : 0, rush = back ? 0 : 0.055 * Math.sin(Math.PI * ramp(PULL, PULL + 11 * FR, t));
@@ -328,6 +331,34 @@ const GAP = 2.6;
 function ahead(view, paw, m) {
   const { r, u } = basis(view), hand = [0, 1, 2].map((i) => (r[i] * (paw[0] - 640) * 2) / 560 + (u[i] * (690 - paw[1]) * 2) / 560), L = Math.hypot(...AIM.map((v, i) => v - hand[i]));
   return hand.map((v, i) => v + ((AIM[i] - v) / L) * m);
+}
+// where the two lights meet: it swells as they push, and throws sparks out to both sides
+function knot(P, [x, y], from, age) {
+  const g = outCubic((age - 0.1) / 0.3), R = 58 + 66 * g;
+  V.ray(P, [mix(x, from[0], 0.42), mix(y, from[1], 0.42)], [x, y], 40, 130 + 170 * g, age, 29, 1);
+  V.star(P, [x, y], R * 1.25, age, 1);
+  for (let i = 0; i < 26; i++) {
+    const u = (age * (2.6 + 1.4 * hash(i)) + hash(i + 40)) % 1, a = (i % 2 ? 0 : Math.PI) + (hash(i + 7) - 0.62) * (i % 2 ? 1.3 : -1.3), r = R * 0.7 + 430 * g * u;
+    const on = (q) => [x + Math.cos(a) * q, y + Math.sin(a) * q + 90 * (q / 500) ** 2], tail = [on(r), on(r + 45 + 90 * g * (1 - u)), on(r + 90 + 150 * g * (1 - u))], w = (12 + 14 * hash(i + 3)) * (1 - 0.6 * u);
+    P.line(tail, [0, w + 7, 0], "#14002e", { wob: 0 }); P.line(tail, [0, w, 0], i % 3 ? [2.6, 2.2, 3.0] : [2.6, 1.5, 0.4], { wob: 0 });
+  }
+  const jag = (r) => Array.from({ length: 22 }, (_, i) => { const a = (i / 22) * TAU + Math.floor(age * 12) * 0.4, q = r * (i % 2 ? 0.5 : 0.85 + 0.5 * hash(i + Math.floor(age * 12))); return [x + Math.cos(a) * q * 1.2, y + Math.sin(a) * q, 1]; });
+  P.fill(jag(R), { col: [0.9, 0.16, 1.05], ink: "#14002e", inkW: 8, wob: 0 }); P.fill(jag(R * 0.72), { col: [1.5, 0.95, 2.0], ink: "#4a0f9a", inkW: 4, wob: 0 }); P.fill(jag(R * 0.4), { col: [2.9, 2.8, 3.2], wob: 0 });
+}
+// pieces of its face thrown past the lens, each growing as it comes: [heading, late by (s), size, what is on it]
+const PIECES = [[-2.75, 0.05, 1.0, "eye"], [-0.25, 0.02, 1.2, "teeth"], [-1.45, 0.08, 0.8], [0.55, 0.1, 1.05, "eye"], [-0.75, 0.13, 0.9], [0.15, 0.17, 0.65], [-2.2, 0.16, 0.7, "teeth"], [1.05, 0.03, 0.75]];
+function pieces(P, [bx, by], age) {
+  PIECES.forEach(([way, late, size, on], i) => {
+    const u = (age - late) / 0.74; if (u <= 0 || u >= 1) return;
+    const r = 60 + 660 * u ** 1.15, k = size * (48 + 330 * u ** 1.6), x = bx + Math.cos(way) * r, y = by + Math.sin(way) * r, turn = way + (i % 2 ? 2.4 : -2.4) * u;
+    const f = (a, b, c = 1) => [x + (Math.cos(turn) * a - Math.sin(turn) * b) * k, y + (Math.sin(turn) * a + Math.cos(turn) * b) * k, c];
+    const body = Array.from({ length: 7 }, (_, j) => { const a = (j / 7) * TAU, q = 0.62 + 0.65 * hash(i * 11 + j); return f(Math.cos(a) * q * 1.15, Math.sin(a) * q * 0.85); });
+    P.fill(body, { col: "#1d0850", ink: "#0a0220", inkW: 6 + k * 0.07, rim: "#ffd9a0", rimW: k * 0.13, rimDir: [-Math.cos(way), -Math.sin(way)], wob: 1 });
+    P.line([body[0], body[1], body[2], body[3]], [k * 0.05, k * 0.05], [1.5, 0.5, 2.2], { wob: 1 });
+    P.line([f(-0.6, -0.3), f(-0.1, 0.02), f(-0.25, 0.25), f(0.2, 0.5)], [k * 0.05, k * 0.02], "#c22ad0", { wob: 1 });
+    if (on === "eye") P.fill([f(-0.45, -0.05), f(0, -0.3, 0), f(0.6, -0.36), f(0.36, 0.04, 0), f(-0.05, 0.12, 0)], { col: [2.4, 2.1, 2.8], ink: "#0a0220", inkW: 3 + k * 0.03, wob: 0 });
+    if (on === "teeth") P.fill([f(-0.7, 0), ...[0, 1, 2, 3].flatMap((j) => [f(-0.52 + j * 0.32, 0.42), f(-0.36 + j * 0.32, 0.03)]), f(0.66, -0.14), f(-0.66, -0.16)], { col: "#f6ecff", ink: "#0a0220", inkW: 3 + k * 0.03, wob: 0 });
+  });
 }
 // the front rank of them, at our end of the rock: a back at each edge of the frame, all but black against the light, cut out by its rim.
 // feet on the sheet, height, mirrored
@@ -386,6 +417,7 @@ function kill(F, t) {
   V.front(F, view, { t, far: 5.6 });
   const lower = smooth(15.95, 16.5, t);
   if (lower < 1) F.cels((P) => rank(P, t, d, 1 - 0.75 * smooth(15.45, 15.8, d), 0.75 * lower * lower, beam));
+  if (gone > 0 && gone < 0.8) F.cels((P) => pieces(P, brow, gone));
   return { bloom: 0.85, bars: 0.045, zoomBlur: 0.05 * Math.exp(-(hit - 2 * FR) * 16) + (gone > 0 ? 0.06 * Math.exp(-gone * 12) : 0), zoomAt: [brow[0] / 1280, 1 - brow[1] / 720] };
 }
 // it is still in there: two small slanted eyes in the ball, going out
@@ -569,5 +601,5 @@ export function draw(F, t) {
   while (i > 0 && SHOTS[i][0] > t + 1e-6) i--;
   F.begin();
   F.jolt = t > 18.3 ? [0, 0] : shake(t, HITS);
-  F.end({ t, bloom: 0.85, vig: 0.5, ...SHOTS[i][1](F, t) });
+  F.end({ t, bloom: 0.85, vig: 0.5, ...SHOTS[i][1](F, t), ...strike(F, t, STRIKES) });
 }

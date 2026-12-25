@@ -12,6 +12,7 @@ import { at, stand } from "../space.js";
 import { weight } from "../cast/marel-balance.js";
 import { act, burst, clamp, hash, outBack, outCubic, ramp, shake, smooth, twos } from "../fx.js";
 import { mix } from "../painter.js";
+import { strike } from "../strike.js";
 
 export const dur = 17.5;
 export const fps = 24;
@@ -21,6 +22,11 @@ const HOME = 16.7;
 const last = (F, t) => F.plate((((t - (dur - 1 / 8)) % 3) + 3) % 3);
 const OPEN = 8.92, SLAM = 11.92, BREAK = 12.75; // the three hits
 const HITS = [[2.14, 8], [4.62, 7], [4.95, 9], [5.28, 12], [OPEN, 16, 0.2], [9.62, 14, 0.4], [11.75, 18, 0.12], [SLAM, 40, 0.3], [BREAK, 30, 0.4], [13.15, 10]];
+const STRIKES = [
+  { t: 233 / 24, x: 640, y: 320, k: 1.15, col: "#fff2c4", ink: "#1c0712", flat: 0 }, // the drawing after the two flat ones of the release
+  { t: SLAM, x: 640, y: 590, k: 1.15, col: "#fff0b8", ink: "#1c0712", flat: 0 },
+  { t: BREAK, x: 600, y: 570, k: 1.2, col: "#ffe08a", ink: "#1c0712", cut: 0.36 },
+];
 
 // the plate with the pup painted out of it (uK 1), for as long as the pup is her or light; uA and uB as PLATE takes them.
 // The patch is cut from the plate itself, in its own 1920 px: the dock's blocks are even across, and so is the floor beside them.
@@ -241,7 +247,7 @@ const SHOTS = [
     const stoodAt = [mix(1.95, 1.65, loom), 1.0, mix(1.0, 1.85, loom)], seen = (at_, z, x, y) => [at_, S.unview(S.view(at_), z, x, y)];
     const flight = [[9.66, stoodAt], seen(9.86, 7.5, 1040, 250), seen(10.2, 11, 1075, 170), seen(10.6, 19, 1140, 110), seen(11.0, 30, 1420, -40)];
     const leg = Math.max(0, flight.findLastIndex(([t0], n) => n < flight.length - 1 && t >= t0)), [[t0, p0], [t1, p1]] = [flight[leg], flight[leg + 1]];
-    const mid = p0.map((c, n) => mix(c, p1[n], ramp(t0, t1, t))), cl = [mid[0], mid[1] - 1.26, mid[2]];
+    const big = 1 + 0.9 * ramp(9.67, 9.75, t) * (1 - ramp(9.9, 10.5, t)), mid = p0.map((c, n) => mix(c, p1[n], ramp(t0, t1, t))), cl = [mid[0], mid[1] - 1.26 * big, mid[2]];
     const lift = to(d, 0, [9.62, 0.22, 0.25], [10.02, 0, 0.3]);
     const set = { t, a: disc, b: [...light, rise], c: [0, 0, ring, ring ? 1 - ramp(10.4, 11.0, t) : 0], d: [cl[0], cl[2], crack >= 0 ? crack : -1, 0], dim: 0.16 * smooth(10.6, 11.4, t) };
     const head = at(v, [0, S.DAIS + lift + 2, 0]);
@@ -261,7 +267,7 @@ const SHOTS = [
     // the Claimant: it leans in over the lens, then is taken off its feet and away, its cloak going to rags
     const shade = { t: d * (1 + blown), at: [640, 700, 600], rim: "#ffc24a", bow: 0.45 * blown, blow: 0.1 + 0.9 * ramp(9.64, 10.0, t), glow: 1.3 - 0.5 * blown, arm: to(d, 0.3, [9.36, 0.55, 0.2], [9.66, 1.0, 0.18], [10.8, 0.5, 0.5]), armR: to(d, 0.05, [9.7, 0.85, 0.2], [10.9, 0.35, 0.5]), nod: to(d, -0.14, [9.66, 0.42, 0.2], [10.6, 0.18, 0.4]), strip: 0.6 * ramp(9.66, 11.3, t) };
     const tumble = -0.13 * (1 - ramp(9.64, 9.8, t)) + 1.1 * outCubic(ramp(9.66, 10.1, t)) + 1.4 * ramp(10.1, 11.0, t); // it leans in on her, then goes over backwards
-    stands(cl, 600, 2.7, (P) => topple(640, 420, tumble, () => claimant(S.dim(P, 0.45 + 0.35 * smooth(9.66, 9.9, t), [0.45, 0.22, 0.5]), shade), P));
+    stands(cl, 600, 2.7 * big, (P) => topple(640, 420, tumble, () => claimant(S.dim(P, 0.45 + 0.35 * smooth(9.66, 9.9, t), [0.45, 0.22, 0.5]), shade), P));
 
     // her
     const her = stand(F, v, [0, S.DAIS + lift, 0], { ax: 640, foot: 700, px: 600, m: S.TALL });
@@ -311,7 +317,7 @@ const SHOTS = [
       });
       F.sky("SPEED", { t, a: round, aa: 1, b: [mid.x, mid.y, 0.5, 0], blend: "over" });
       for (const th of things) if (th.her) F.cels(th.draw, th.cam);
-      const c = stand(F, v, cl, { ax: 640, foot: 700, px: 600, m: 2.7 });
+      const c = stand(F, v, cl, { ax: 640, foot: 700, px: 600, m: 2.7 * big });
       // on the dark field it wears a band of the disc's light: the band first, then the shape over it
       const layer = (col, edge) => F.cels((P) => topple(640, 420, tumble, () => claimant(S.solid(P, col, round, edge), shade), P), c);
       // at the strike it is already far off and small: she has the frame to herself
@@ -384,6 +390,10 @@ const SHOTS = [
       }
       greatBalance(P, { x: 640, y: PY, s: S, tilt, ground: GY, t: hit ? twos(t) : t * 11, rim: "#ffe08a", glow: hit ? 0.2 + 0.35 * Math.exp(-a * 4) : 0, shelled: broke < 0, broke, neg, lift: [hop(t - 12.02), hop(t - 12.08)] });
       dustRing(P, 640, GY + 40, b, true);
+      for (let i = 0; i < 26; i++) {
+        const x = 40 + 48 * i + 30 * (hash(i + 21) - 0.5), y = 610 + 100 * hash(i + 23), p = a - Math.abs(x - 640) / 4000;
+        if (p > 0) chip(P, x, y - (170 + 260 * hash(i + 25)) * Math.abs(Math.sin(p * 6.5)) * Math.exp(-p * 2.2), 13 + (y - 600) * 0.3 * (0.4 + hash(i + 27)), i + 5, i + p * 6 * (hash(i + 29) - 0.5), { side: "#1c0712", top: "#e8982a" });
+      }
       if (hit) {
         // the flags it lifts off the floor, thrown up and out and coming to hang there
         for (let i = 0; i < 34; i++) {
@@ -540,5 +550,5 @@ export function draw(F, t) {
   while (i > 0 && SHOTS[i][0] > t + 1e-6) i--;
   F.begin();
   F.jolt = t > 15.4 ? [0, 0] : shake(clamp(t, 0, dur), HITS);
-  F.end({ t, ...SHOTS[i][1](F, t) });
+  F.end({ t, ...SHOTS[i][1](F, t), ...strike(F, t, STRIKES) });
 }

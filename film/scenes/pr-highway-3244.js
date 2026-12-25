@@ -6,6 +6,7 @@ import { FUR, POSES, bust, cloak, figure, hand, legs, sword, swordArm, swordOutl
 import { BIG, BRONZE, CRIMSON, CX, HORNS, INK, MANE, RIM, maneBack, big, bigCam, wide } from "../cast/orsk.js";
 import { act, burst, hash, inCubic, outBack, outCubic, ramp, shake, smooth, twos } from "../fx.js";
 import { curve, mix, mixc, rgb } from "../painter.js";
+import { strike } from "../strike.js";
 import { DZ, GY, HOST, SHIELD_Y, Z0, crane, fileX } from "../cast/orsk-space.js";
 import { AISLE, grand } from "../cast/orsk-stage.js";
 import { at, march, space, stand } from "../space.js";
@@ -16,6 +17,8 @@ const PUP = [629, 593]; // the pup in the plates
 const FEET = 910;
 const AMBER = "#ffb02e";
 const HITS = [[2.45, 12], [3.0, 30, 0.22], [10.0, 40, 0.3], [12.92, 24, 0.3], [13.9, 8, 1.2], [14.9, 22, 0.3], [15.2, 34, 0.12]];
+// the cut, and the charge breaking on the lens; both moments keep their own drawn frames, so only the shock is added
+const STRIKES = [{ t: 10.0, x: 280, y: 480, flat: 0, col: "#ffd070", ink: "#2a0410", chips: 18 }, { t: 15.2, x: 640, y: 390, k: 1.2, flat: 0, col: "#fff0c0", ink: "#1a0410", chips: 12 }];
 const HOME = 16.7;
 
 // ---- the air
@@ -241,6 +244,24 @@ function shield(P, i, { part = 0, lit = 0, m = null, blaze = 0, dim = 0 } = {}) 
   };
   if (m) P.with(m, draw); else draw();
 }
+// what the cut throws at the lens, near shields' tops and spear ends: [x, y, vx, vy, size, shield]
+const THROWN = [[190, 440, -260, -900, 1.1, 1], [430, 400, 90, -1150, 0.8, 1], [90, 540, -520, -640, 1.3, 1], [310, 380, -60, -1200, 1.3, 0], [560, 350, 240, -1000, 1, 0], [200, 470, -560, -820, 1.4, 0], [690, 340, 60, -860, 0.8, 0]];
+function thrown(P, a) {
+  if (a < 0 || a > 0.75) return;
+  const [sx, sy, r] = spot(0);
+  THROWN.forEach(([x, y, vx, vy, k, disc], i) => {
+    const s = k * (0.7 + 1.1 * outCubic(a * 1.5)), th = (hash(i + 9) - 0.5) * 1.2 + (i % 2 ? 6 : -6) * a * (0.4 + hash(i)), c = Math.cos(th) * s, n = Math.sin(th) * s;
+    const m = (u, v) => [x + vx * a + u * c - v * n, y + vy * a + 500 * a * a + u * n + v * c];
+    if (disc) return shield(P, 0, { part: 1, lit: 1, m: (px, py) => m(px - sx, py - sy + r * 0.55) });
+    P.with(m, () => {
+      P.line([[0, 110], [4, -40]], [13, 12], "#2a0a12", { wob: 0 });
+      P.line([[-2, 100], [2, -36]], [4, 4], BRONZE.base, { wob: 0 });
+      P.fill([[-7, 108, 1], [-2, 136, 1], [1, 114, 1], [8, 128, 1], [8, 106, 1]], { col: "#e8a13c", ink: INK, inkW: 3, wob: 0 });
+      P.fill([[4, -28, 1], [92, -12, 1], [54, 2], [84, 32, 1], [4, 18, 1]], { col: CRIMSON.base, col2: CRIMSON.dark, grad: [4, -20, 80, 30], hard: 0.6, ink: INK, inkW: 4, wob: 0 });
+      P.fill([[-16, -40, 1], [4, -112, 1], [24, -40, 1], [4, -28, 1]], { col: "#ffd47a", col2: "#c8761c", grad: [-6, -60, 16, -60], hard: 0.5, ink: INK, inkW: 4, wob: 0 });
+    });
+  });
+}
 // the spear and its long shadow behind a shield
 function post(P, i, t, cut) {
   const [x, y, r, k] = spot(i), top = cut ? y + CHORD * r : y - r * 1.9;
@@ -381,6 +402,16 @@ function cloud(P, y, s, t, a1 = 1) {
     }
     P.fill([[x - w * 1.12, cy, 1], ...top, [x + w * 1.12, cy + 4, 1], ...under], { col: "#8a1426", col2: "#46061c", grad: [x, cy - h, x, cy + h * 0.5], hard: 0.55, rim: "#ffb050", rimW: 7, rimDir: [0, 1], a1, wob: 1.5 });
   });
+}
+
+// the rank nearest the lens runs across it, backlit, a stride every quarter second
+function nearRank(P, a, s) {
+  const n = P.queue.length;
+  for (let i = 0; i < 6; i++) {
+    const x = 640 + s * (((i * 260 + a * 430) % 1560) - 780), y = 650 + s * (270 + 30 * hash(i + 3));
+    P.with((px, py) => [px + (y - py) * 0.14, py], () => runner(P, x, y, s * (0.9 + 0.2 * hash(i + 8)), 60 + i, Math.floor(a * 8 + 1e-6) + i, { kind: i % 3, side: 1, up: i % 3 === 1 }));
+  }
+  for (const d of P.queue.slice(n)) for (const key of ["col", "col2", "shade"]) if (d[key]) d[key] = mixc(d[key], "#2a0614", 0.56);
 }
 
 // ---- the shots, in order: [start, draw]
@@ -658,6 +689,7 @@ const SHOTS = [
       else if (t < 10.42 - 1e-6) crescent(P, [936, 590], 800, -2.7, -3.45, 150, 0.85);
       shoulder(P, d, { follow: true, age: Math.max(0, d - CUT - 0.08), arm: armAt(FOLLOW, d), nod: 10 * smooth(10.17, 10.33, d) - 14 * smooth(10.6, 10.9, d) });
     }));
+    F.cels((P) => thrown(P, a - 2 / 24), cam);
     // what the cut throws up: splinters off each near shield as it parts
     F.cels((P) => { for (let i = 0; i < 8; i++) { if (i === ANSWER) continue; const [x, y, r] = spot(i); burst(P, a - 0.06 * i, x, y + CHORD * r, 12, r * 3.4, i % 2 ? "#ffe2a0" : "#ffffff", 200 + i); } }, cam);
     F.cels((P) => motes(P, t, 30, 47, a < 0 ? 100 : 900));
@@ -669,7 +701,8 @@ const SHOTS = [
   // the whole host charges the lens; one man in front of it never stops growing until he is all there is
   [13.85, (F, t) => {
     const a = t - 13.85, k = ramp(13.85, 15.2, t), d = twos(t, 24), step = Math.floor(t * 12 + 1e-6);
-    const cam = { x: 640, y: 356 + 6 * Math.sin(d * 30), zoom: 1.04 + 0.08 * inCubic(a / 1.5), roll: 0.02 * Math.sin(a * 3) };
+    const cam = { x: 640, y: 336, zoom: 1.04 + 0.08 * inCubic(a / 1.5), roll: 0.02 * Math.sin(a * 3) };
+    F.jolt = [F.jolt[0], F.jolt[1] + (12 + 18 * k) * Math.exp(-(a % 0.25) * 16)]; // the ground jumps at every step
     const grown = (s0, s1) => s0 * (s1 / s0) ** (k ** 1.3);
     // a runner's own body: he pitches into the stride and bounces off it, each on his own beat, about his feet
     const stride = (P, x, y, s, id, draw) => {
@@ -712,6 +745,8 @@ const SHOTS = [
         stride(P, 640 + X * s, 300 + 300 * s, s, id, () => runner(P, 640 + X * s, 300 + 300 * s, s, id, step + id, { kind, side: Math.sign(X) }));
       }
       bank(P, { ...haze, y: mix(728, 640, ramp(14.9, 15.2, t)), r: mix(32, 58, k), seed: 47, t: t * 2, col: "#ffb45e", shade: "#e47c40", lip: "#fff8dc" });
+      bank(P, { ...haze, y: 650 - 20 * k, r: 34, seed: 61, t: t * 3, lip: "#ffd58a" });
+      nearRank(P, a, grown(1.35, 2.1));
       // his sword comes down at the lens: the order to charge
       const f = Math.floor(a * 24 + 1e-6);
       if (f < 3) P.with((x, y) => [1310 + (x - 1310) * 0.6, y * 0.6, 0.6], () => {
@@ -778,5 +813,5 @@ export function draw(F, t) {
   while (i > 0 && SHOTS[i][0] > t + 1e-6) i--;
   F.begin();
   F.jolt = t > 15.3 ? [0, 0] : shake(t, HITS);
-  F.end({ t, ...SHOTS[i][1](F, t) });
+  F.end({ t, ...SHOTS[i][1](F, t), ...strike(F, t, STRIKES) });
 }

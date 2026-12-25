@@ -3,6 +3,7 @@
 import * as C from "../cast/breakwater.js";
 import { colossus, colossusHands } from "../cast/breakwater-colossus.js";
 import * as S from "../cast/breakwater-space.js";
+import { strike } from "../strike.js";
 import { load as loadSea, surge } from "../cast/breakwater-stage.js";
 import { at } from "../space.js";
 import { act, burst, clamp, hash, inCubic, outBack, outCubic, ramp, shake, smooth, twos } from "../fx.js";
@@ -13,6 +14,12 @@ export const fps = 24;
 const PUP = [646, 606], FEET = 652; // the pup in the plates
 // the short decays are spent long before 11.9, so nothing after the peak shakes differently
 const HITS = [[1.5, 12], [5.66, 34, 0.22], [6.3, 14, 0.5], [8.8, 30, 0.25], [9.44, 15, 0.1], [9.73, 18, 0.08], [10.05, 9, 0.08], [10.42, 11, 0.08], [10.82, 13, 0.08], [11.15, 26, 0.22], [11.15, 20, 0.07], [11.9, 40, 0.35], [14.0, 34, 0.13]];
+// each shock starts where the film's own impact drawing of that blow ends
+const STRIKES = [
+  { t: 5.66 + 0.115, x: 590, y: 540, k: 0.45, col: "#ffc060", flat: 0, chips: 10 },
+  { t: 11.9 + 0.115, x: 640, y: 390, k: 1.2, col: "#ffd070", flat: 0, chips: 22, ink: "#160404" },
+  { t: 14.0833, x: 665, y: 260, k: 1.25, col: "#ffe09a", flat: 0, chips: 18 },
+];
 
 const DUSK = `
 // evening behind a wall: banded cloud lit from below, one low sun. uB: sun xy, horizon y, sun radius
@@ -418,9 +425,13 @@ const PASS = [[9.125, 1380, 90, 40], [9.167, 1150, 190, 120], [9.208, 950, 280, 
 function passing(P, t) {
   if (t < PASS[0][0] || t >= PASS[PASS.length - 1][0]) return;
   const [x, y, r] = walk(PASS.map(([u, ...v]) => [u, v]), t), th = -0.9 + (t - 9.125) * 7.5, c = Math.cos(th), sn = Math.sin(th);
+  for (const [dy, k] of [[-0.6, 1], [-0.15, 0.45], [0.3, 0.7], [0.62, 0.35]]) P.line([[x + r * 0.6, y + r * dy], [x + r * (1.5 + k), y + r * (dy - 0.2)], [x + r * (2.1 + 1.5 * k), y + r * (dy - 0.4)]], [r * 0.14 * k, r * 0.07 * k, 0], "#2a0c18", { a1: 0.8 });
+  stone(P, x, y, r, c, sn);
+}
+// one torn stone, r its half size, turned by the angle whose cosine and sine are c and sn
+function stone(P, x, y, r, c, sn) {
   const q = (l, e = 1) => l.map(([u, v]) => [x + (u * c - v * sn) * r, y + (u * sn + v * c) * r, e]);
   const w = clamp(r * 0.022, 3, 14), o = { ink: C.INK, inkW: w, tex: 0.8 };
-  for (const [dy, k] of [[-0.6, 1], [-0.15, 0.45], [0.3, 0.7], [0.62, 0.35]]) P.line([[x + r * 0.6, y + r * dy], [x + r * (1.5 + k), y + r * (dy - 0.2)], [x + r * (2.1 + 1.5 * k), y + r * (dy - 0.4)]], [r * 0.14 * k, r * 0.07 * k, 0], "#2a0c18", { a1: 0.8 });
   // broken, not cut: the edge steps in and out between its corners
   const BR = [[-1.08, -0.3], [-0.86, -0.72], [-0.5, -0.78], [-0.28, -1.02], [0.34, -0.92], [0.5, -0.7], [0.98, -0.56], [1.12, 0.04], [0.82, 0.3], [0.86, 0.66], [0.3, 0.9], [-0.04, 0.74], [-0.62, 0.86], [-0.9, 0.42]];
   const rock = q(BR.flatMap(([u, v], i) => { const [a, b] = BR[(i + 1) % BR.length], k = 0.86 + 0.26 * hash(i + 91), j = 0.93 + 0.2 * hash(i + 92); return [[u, v], [mix(u, a, 0.34) * k, mix(v, b, 0.34) * k], [mix(u, a, 0.67) * j, mix(v, b, 0.67) * j]]; }));
@@ -437,6 +448,18 @@ function passing(P, t) {
   C.seam(P, q([[-0.6, 0.02], [-0.28, -0.04], [-0.2, 0.22], [0.14, 0.4], [0.2, 0.66]]), r * 0.022, 1, { clip: rock });
   P.line(q([[-0.44, -0.4], [-0.6, 0.02], [-1.0, 0.1]]), [w * 1.2, w, 0], C.INK, { clip: rock });
   P.line(q([[0.14, 0.4], [-0.38, 0.22]]), [w, w * 0.4], C.INK, { clip: rock });
+}
+
+// house-sized stones off the broken square, falling at the lens: [x, y, speed across, speed up, growth, spin, start]
+const FALL = [[520, 370, -900, -860, 4.3, 3.1, 0.02], [760, 420, 980, -80, 4.6, -2.6, 0.04], [520, 450, -940, -40, 4.1, -4, 0.17], [760, 370, 760, -820, 3.9, 3.5, 0.15]];
+function falling(P, a) {
+  for (const [x0, y0, vx, vy, g, spin, from] of FALL) {
+    const u = a - from;
+    if (u <= 0 || u > 0.56) continue;
+    const x = x0 + vx * u, y = y0 + vy * u + 1500 * u * u, r = 24 * Math.exp(g * u), th = spin * u + x0;
+    P.line([[x, y], [x - vx * 0.07, y - (vy + 3000 * u) * 0.07], [x - vx * 0.15, y - (vy + 3000 * u) * 0.15]], [r * 0.9, r * 0.35, 0], "#2a0c18", { a1: 0.7 });
+    stone(P, x, y, r, Math.cos(th), Math.sin(th));
+  }
 }
 
 // the drawing in two values, its hot parts the other one: what an impact frame is made of
@@ -935,6 +958,7 @@ const SHOTS = [
     // the small one, at our side of it: fists up with his, and down with his
     if (a < 0) F.cels((P) => smith(P, t, { x: 176, y: 708, h: 366, front: true, arm: (u) => walk([[11.55, [1]], [11.83, [1.05]], [11.9, [-1], true]], u)[0], keys: [[11.55, 0, 0, 0], [11.8, -0.08, -0.05, -0.02], [11.9, 0.11, 0.1, 0.035]] }));
     if (a < 0) F.sky("SPEED", { t, a: "#fff0c0", aa: 0.5 * ramp(11.8, hit, t), b: [640, 300, 0.45, 0], blend: "over" });
+    if (a >= 0.115) F.cels((P) => falling(P, a));
     embers(F, t, 1);
     return { flash: a >= 0 && a < 0.035 ? 0.9 : 0, zoomBlur: a > 0 ? 0.12 * Math.exp(-a * 7) : 0, zoomAt: [0.5, 0.75], bloom: 0.75 };
   }],
@@ -992,5 +1016,5 @@ export function draw(F, t) {
   while (i > 0 && SHOTS[i][0] > t + 1e-6) i--;
   F.begin();
   F.jolt = t > 18.4 ? [0, 0] : shake(t, HITS);
-  F.end({ t, ...SHOTS[i][1](F, t) });
+  F.end({ t, ...SHOTS[i][1](F, t), ...strike(F, t, STRIKES) });
 }

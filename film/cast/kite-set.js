@@ -212,7 +212,7 @@ export function facade(P, t, front, t0, speed, wave, deep = 0.26) {
     const age = t - t0 - (1270 - cx) / speed - 0.05 * hash(id) - 0.02 * Math.abs(r - 3);
     if (age < 0 || age > 1.1 || (r + c) % 2) continue;
     const [sx, sy, k] = warp(cx, cy), d = outCubic(clamp(age * 1.3));
-    for (let i = 0; i < 7; i++) {
+    for (let i = 0; i < 11; i++) {
       const a = hash(id + i * 3) * 6.283, far = (60 + 300 * hash(id + i * 7)) * d * k;
       const X = sx + Math.cos(a) * far + (sx - 640) * d * 0.5, Y = sy + Math.sin(a) * far + 240 * age * age, s = (8 + 44 * hash(id + i) ** 2) * k * (0.5 + 1.2 * d) * (1 - 0.7 * age), th = a + age * 8 * (hash(id + i + 2) - 0.5);
       if (s < 2) continue;

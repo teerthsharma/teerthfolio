@@ -6,6 +6,7 @@ import { raider } from "../cast/hallvard-war.js";
 import { crest, DEEP, FJORD, longship, PAPER, sheet, skerry, smash, spray, standing, wall } from "../cast/hallvard-fjord.js";
 import { act, burst, clamp, hash, inCubic, outCubic, ramp, shake, slash, smooth, twos } from "../fx.js";
 import { mix, mixc, rgb } from "../painter.js";
+import { strike } from "../strike.js";
 
 export const dur = 18;
 export const fps = 24;
@@ -14,6 +15,11 @@ const PUP = [646, 576]; // the pup in the plates
 const SPOT = [633, 684, 430]; // where the hero stands up out of it: boots, height
 const INK = "#1a1128";
 const HITS = [[2.2, 24, 0.22], [4.95, 14], [5.42, 15], [6.03, 18], [6.55, 12], [8.3, 11], [11.5, 40, 0.3], [11.85, 34, 0.32], [12.75, 30, 0.4], [14.92, 9]];
+// the knife meets the water (the shock alone, small); the wave meets the flipper, after its own drawn card
+const STRIKES = [
+  { t: 8.3, x: 606, y: 315, k: 0.2, flat: 0, chips: 0, lines: 0, col: "#c08a68" },
+  { t: 11.934, x: 840, y: 288, k: 0.45, flat: 0, chips: 18, col: "#fff0c8", ink: INK },
+];
 
 const ellipse = (x, y, rx, ry, n = 18) => Array.from({ length: n }, (_, i) => [x + rx * Math.cos((i / n) * 6.283), y + ry * Math.sin((i / n) * 6.283)]);
 const fjord = (F, t, o = {}) => {
@@ -401,7 +407,7 @@ function flung(P, t, b, [px, py]) {
   if (b < 0 || b > 1.3) return;
   [[-1.75, 900, 40, 190], [-0.42, 980, 330, 230], [0.06, 620, 250, 205]].forEach(([an, v, ahead, h], i) => {
     const x = px + ahead + Math.cos(an) * v * b * 0.9, y = py - 80 + Math.sin(an) * v * b + 760 * b * b;
-    tossed(P, x, y, h * 0.8, (i % 2 ? 1 : -1) * (0.3 + 0.9 * b), i);
+    tossed(P, x, y, h * 0.55, (i % 2 ? 1 : -1) * (0.3 + 0.9 * b), i);
   });
 }
 // drops crossing the lens
@@ -441,7 +447,7 @@ const SHOTS = [
       inLight(P, 0.82 * w, () => H.rise(P, ...SPOT, g, { t: twos(t), lie: 1 - smooth(0.99, 1.22, twos(t, 24)), rim: H.GOLD, expr: g < 1 ? "calm" : "power", wind: 1.6 * g, pose: g < 1 ? "rest" : "knife" }));
       motes(P, t, 40, u);
     }, cam);
-    return { bloom: 0.5 - 0.1 * u, vig: 0.35 * u, grain: 0.04 * u, fringe: 0.006, flash: t >= 2.16 ? 0.85 : t < 0.99 ? 0.55 : 0, flashC: [1, 0.93, 0.7] };
+    return { bloom: 0.5 - 0.1 * u, vig: 0.35 * u, grain: 0.04 * u, fringe: 0.006, flash: t >= 2.16 ? 0.4 : t < 0.99 ? 0.55 : 0, flashC: [1, 0.93, 0.7] };
   }],
   // Hallvard on his rock, the dragon ship behind him, the wind in the cloak
   [2.29, (F, t) => {
@@ -580,7 +586,7 @@ const SHOTS = [
       if (b < 0) wave(P);
       else {
         // two great shapes of foam, both starting beyond the flipper so that the hand and the face stay clean
-        sheet(P, [px + 110, py - 40], [px + 290, py - 400], [px + 800, py - 210], 230, grow, t, 3);
+        sheet(P, [px + 110, py - 40], [px + 250, py - 780], [px + 660, py - 520], 260, grow, t, 3);
         sheet(P, [px + 100, py + 70], [px + 430, py + 100], [px + 200, py + 470], 270, grow, t, 41);
         smash(P, px + 118, py + 14, 56 * (0.5 + 0.5 * outCubic(b / 0.08)) * (1 - 0.35 * ramp(0.2, 0.6, b)), t);
         flung(P, t, b, [px, py], true);
@@ -591,20 +597,20 @@ const SHOTS = [
       motes(P, t * 4, 30);
     }, cam);
     if (b >= 0 && b < 0.3) F.sky("SPEED", { t, a: "#fff2cc", aa: 0.7 * (1 - ramp(0.08, 0.3, b)), b: [px, py, 0.55, 0], blend: "over" });
-    return { bloom: 0.55, vig: 0.38, grain: 0.05, fringe: 0.009, flash: b >= 0 && b < 0.042 ? 0.6 : 0, flashC: [1, 0.94, 0.75] };
+    return { bloom: 0.55, vig: 0.38, grain: 0.05, fringe: 0.009, flash: b >= 0 && b < 0.042 ? 0.12 : 0, flashC: [1, 0.94, 0.75] };
   }],
   // the whole of it: the sea stood up on both sides of one small man, the fleet thrown about on top
   [12.35, (F, t) => {
     const a = t - 12.35, heave = 0.9 + 0.3 * outCubic(a / 0.4), cam = { x: 640, y: 352 - 14 * a, zoom: 1.02 + 0.1 * a, roll: -0.03 };
     fjord(F, t, { h: 560, sun: 640, calm: 0.5, night: 0.1, ...cam });
     F.cels((P) => {
-      wall(P, 548, 566, -130, 800, -1, 560 * heave, t, a * 5);
-      wall(P, 732, 566, 1400, 800, 1, 640 * heave, t, a * 5 + 0.45);
-      sheet(P, [540, 590], [430, -10], [20, 150 - 90 * a], 270, 1, t, 41);
-      sheet(P, [744, 590], [860, -80], [1300, 70 - 90 * a], 310, 1, t, 3);
+      wall(P, 548, 566, -130, 800, -1, 1250 * heave, t, a * 5);
+      wall(P, 732, 566, 1400, 800, 1, 1050 * heave, t, a * 5 + 0.45);
+      sheet(P, [540, 590], [440, -340], [60, -90 - 90 * a], 270, 1, t, 41);
+      sheet(P, [744, 590], [850, -420], [1230, -150 - 90 * a], 310, 1, t, 3);
       // the dragon ships go up with it, keel over mast
       P.with((px, py) => { const r = -0.55 - 0.7 * a, c = Math.cos(r), n = Math.sin(r); return [235 + px * c - py * n, 170 - 130 * a + px * n + py * c]; }, () => longship(P, 0, 0, 0.36, { t, dir: 1 }));
-      [[330, 120, 96, -0.5, 2, 0.8], [960, 110, 90, 0.7, 1, 0.8], [190, 300, 170, -0.75, 0, 0], [1100, 270, 190, 0.6, 1, 0], [880, 300, 120, -0.3, 2, 0.4]].forEach(([x, y, h, r, i, far]) => tossed(P, x + (x < 640 ? -1 : 1) * 90 * a, y - (200 - 420 * a) * a, h, r + (x < 640 ? -1 : 1) * 1.1 * a, i, far));
+      [[330, 120, 48, -0.5, 2, 0.8], [960, 110, 44, 0.7, 1, 0.8], [190, 300, 86, -0.75, 0, 0], [1100, 270, 96, 0.6, 1, 0], [880, 300, 60, -0.3, 2, 0.4]].forEach(([x, y, h, r, i, far]) => tossed(P, x + (x < 640 ? -1 : 1) * 90 * a, y - (200 - 420 * a) * a, h, r + (x < 640 ? -1 : 1) * 1.1 * a, i, far));
       P.fill(ellipse(640, 600, 230, 190, 28), { col: [1.3, 0.9, 0.4], add: 1, a1: 0.45, soft: 120, wob: 0 });
       skerry(P, 640, 672, 480, 120, { seed: 11 });
       P.with(act(t, { x: 640, foot: 678, top: 338, snap: 3, lag: 0, keys: [[12.35, 0.04, 0.02, 0.02], [12.55, -0.015, 0, 0]] }), () => H.figure(P, 640, 678, 340, { t: twos(t, 24), rim: H.GOLD, expr: "power", pose: "still", wind: 1.4, fly: 0.3, locks: true, yaw: -0.1 }));
@@ -618,8 +624,8 @@ const SHOTS = [
     const a = t - 12.75, push = outCubic(a / 0.34), fall = inCubic(a / 0.3), cam = { x: 640, y: mix(372, 446, push), zoom: mix(1.14, 1.42, push) + 0.05 * a, roll: 0.055 };
     fjord(F, t, { h: 560, sun: 640, calm: 0.4, night: 0.1, ...cam });
     F.cels((P) => {
-      wall(P, 548, 566, -130, 800, -1, mix(620, 400, fall), t, a * 9 + 2);
-      wall(P, 732, 566, 1400, 800, 1, mix(700, 440, fall), t, a * 9 + 2.45);
+      wall(P, 548, 566, -130, 800, -1, mix(980, 720, fall), t, a * 9 + 2);
+      wall(P, 732, 566, 1400, 800, 1, mix(1100, 780, fall), t, a * 9 + 2.45);
       // the tops fold over and plunge behind him
       const grow = 0.45 + 0.55 * outCubic(a / 0.24);
       sheet(P, [120, 300], [380, mix(110, 260, fall)], [400, 670], 140, grow, t, 41);
@@ -628,7 +634,7 @@ const SHOTS = [
       skerry(P, 640, 672, 480, 120, { seed: 11 });
       P.with(act(t, { x: 640, foot: 678, top: 318, snap: 4, lag: 0, breath: 2, keys: [[12.35, 0, 0, 0], [12.77, -0.045, 0.06, -0.02], [12.98, 0.02, 0, 0.012]] }), () => H.figure(P, 640, 678, 360, { t: twos(t, 24), rim: H.GOLD, expr: t < 12.98 ? "power" : "calm", pose: "still", wind: 1.5, fly: 0.35, locks: true, yaw: t < 12.98 ? -0.16 : -0.02, pitch: -0.04 }));
       for (const [x, w, hh, seed] of [[320, 420, 250, 7], [965, 440, 280, 19]]) spray(P, x, 716, w, 40 + 0.6 * hh * Math.sin(Math.PI * clamp(a / 0.5)), t, seed, 1);
-      for (const [x, y, h, r, i] of [[350, 330, 110, -0.9, 0], [950, 300, 120, 0.8, 1]]) tossed(P, x - 200 * a, y + 700 * a * a + 120 * a, h, r - 2 * a, i, 0.2);
+      for (const [x, y, h, r, i] of [[350, 330, 60, -0.9, 0], [950, 300, 66, 0.8, 1]]) tossed(P, x - 200 * a, y + 700 * a * a + 120 * a, h, r - 2 * a, i, 0.2);
       lensSpray(P, a + 0.15, 26, 51);
       motes(P, t * 3, 30);
     }, cam);
@@ -660,7 +666,7 @@ const SHOTS = [
       motes(P, t, 40, 1 - smooth(0.6, 1.35, a));
     }, cam);
     const g = 1 - smooth(0.8, 1.45, a);
-    return { flash: a < 0.042 ? 0.8 : a < 0.083 ? 0.4 : a > 1.45 ? 0.5 : 0, flashC: [1, 0.93, 0.72], bloom: 0.75 * g, vig: 0.3 * g, grain: 0.04 * g, fringe: 0.006 * g, sat: 1 + 0.05 * g };
+    return { flash: a < 0.042 ? 0.42 : a < 0.083 ? 0.2 : a > 1.45 ? 0.5 : 0, flashC: [1, 0.93, 0.72], bloom: 0.75 * g, vig: 0.3 * g, grain: 0.04 * g, fringe: 0.006 * g, sat: 1 + 0.05 * g };
   }],
   // the island, untouched
   [HOME, (F, t) => {
@@ -681,5 +687,5 @@ export function draw(F, t) {
   while (i > 0 && SHOTS[i][0] > t + 1e-6) i--;
   F.begin();
   F.jolt = t < HOME - 0.8 ? shake(t, HITS) : [0, 0];
-  F.end({ t, ...SHOTS[i][1](F, t) });
+  F.end({ t, ...SHOTS[i][1](F, t), ...strike(F, t, STRIKES) });
 }

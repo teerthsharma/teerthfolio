@@ -71,7 +71,7 @@ export function hair(P, o = {}) {
 // ---- eyes: pale gold, a measuring dial inside -----------------------------------------------------------------------------------------
 // the iris on its own, for the eyes and for an extreme close-up. dial 0..1: the needle spins down and locks on 50 at 1
 export function dialEye(P, x, y, R, o = {}) {
-  const { dial = 1, t = 0, z = 16, clip, clipZ, dir = 1, glow = 1, one = false } = o, b = { z, clip, clipZ, wob: 0, step: 1.2, inkV: 0 };
+  const { dial = 1, t = 0, z = 16, clip, clipZ, dir = 1, glow = 1, one = false, pupil = 1 } = o, b = { z, clip, clipZ, wob: 0, step: 1.2, inkV: 0 };
   const free = 1 - Math.min(1, dial), lock = dial >= 1, a = Math.PI / 2 + dir * (free * free * 11 + (lock ? 0 : 0.6 * Math.sin(t * 3)));
   const at = (r, th) => [x + r * R * Math.cos(th), y + r * R * Math.sin(th)];
   P.fill(ring(x, y, R, R * 1.04, 24), { ...b, col: "#fbeeae", col2: "#9a7a36", grad: [x, y + R * 0.6, x, y - R * 0.75], ink: "#3b2608", inkW: Math.max(1.4, R * 0.15) });
@@ -80,7 +80,7 @@ export function dialEye(P, x, y, R, o = {}) {
     const th = (i / 20) * 6.2832 + free * 1.7 * dir, long = i % 5 === 0;
     P.line([at(long ? 0.58 : 0.72, th), at(0.93, th)], [R * (long ? 0.11 : 0.07), R * (long ? 0.11 : 0.07)], "#3b2608", b);
   }
-  P.fill(ring(x, y, R * 0.25), { ...b, col: "#1a0f06" });
+  P.fill(ring(x, y, R * 0.25 * pupil, R * 0.25 * (0.3 + 0.7 * pupil)), { ...b, col: "#1a0f06" });
   P.line([at(-0.3, a), at(0.86, a)], [R * 0.2, R * 0.06], "#1a0f06", b);
   P.fill(ring(x, y, R * 0.09), { ...b, col: "#fff1bc" });
   if (lock && !one) P.fill(ring(...at(0.86, a), R * 0.13), { ...b, col: [2.4, 2.1, 1.3] });
@@ -108,7 +108,7 @@ export function eye(P, side, o = {}) {
   P.line(m([[cx - 32, cy - 26], [cx - 6, cy - 30 + k * 0.4], [cx + 26, cy - 17 + k * 0.7]]), [0, 2.4, 0], INK, { z, a1: 0.8 });
   P.fill(shape, { z, col: "#efe6d6", ink: INK, inkW: 2, wob: 0, step: 2 });
   const c = m([[cx + 3, cy + 2]])[0];
-  dialEye(P, c[0] + look[0], c[1] + look[1], 21, { one: true, dial: o.dial ?? f.dial, t: o.t, z, clip: shape, dir: -side, glow: f.glow * (o.glow ?? 1) });
+  dialEye(P, c[0] + look[0], c[1] + look[1], 21, { one: true, dial: o.dial ?? f.dial, t: o.t, z, clip: shape, dir: -side, glow: f.glow * (o.glow ?? 1), pupil: o.pupil });
   // the lid's shadow falls across the eye
   P.fill(m([...[...top].map(([x, y]) => [x, y - 4]), ...[...top].reverse().map(([x, y]) => [x, y + 9])]), { z, clip: shape, wob: 0, col: "#3a1c34", a1: 0.55 });
   P.line(m([[O[0] - 9, O[1] - 6], ...top]), [0, 7, 10, 10, 9, 5], INK, { z, step: 2 });

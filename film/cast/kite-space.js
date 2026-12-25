@@ -634,10 +634,10 @@ export function beam3(P, t, v, fade = 1) {
   const n = 34, z0 = MUZZLE[2], beat = 1 + 0.18 * hash(Math.floor(t * 24));
   const pts = Array.from({ length: n + 1 }, (_, i) => path(mix(z0, zs, i / n)));
   const taper = pts.map((_, i) => 0.3 + 0.7 * smooth(0, 0.5, i / n) - 0.6 * smooth(0.93, 1, i / n));
-  line3(P, v, pts, taper.map((k) => 0.85 * k * beat * fade), [1.3, 0.9, 0.05], { add: 1, soft: 26, a1: 0.45 * fade, max: 120 });
-  line3(P, v, pts, taper.map((k) => 0.34 * k * beat * fade), "#0a0820", { max: 68, min: 3, a1: 0.85 * fade });
-  line3(P, v, pts, taper.map((k) => 0.23 * k * beat * fade), [2.6, 1.9, 0.25], { max: 50, min: 2 });
-  line3(P, v, pts, taper.map((k) => 0.085 * k * beat * fade), [2.8, 2.6, 1.6], { max: 20, min: 1 });
+  line3(P, v, pts, taper.map((k) => 1.3 * k * beat * fade), [1.3, 0.9, 0.05], { add: 1, soft: 30, a1: 0.45 * fade, max: 170 });
+  line3(P, v, pts, taper.map((k) => 0.66 * k * beat * fade), "#0a0820", { max: 108, min: 6, a1: fade });
+  line3(P, v, pts, taper.map((k) => 0.43 * k * beat * fade), [2.6, 1.9, 0.25], { max: 80, min: 4 });
+  line3(P, v, pts, taper.map((k) => 0.17 * k * beat * fade), [2.8, 2.6, 1.6], { max: 34, min: 2 });
   // two arcs winding round it, re-struck on ones
   const f = Math.floor(t * 24);
   for (const s of [0, Math.PI]) {
@@ -647,8 +647,11 @@ export function beam3(P, t, v, fade = 1) {
     const arc = Array.from({ length: m }, (_, i) => { const u = i / (m - 1), z = mix(from, zs, u), [x, y] = path(z), q = z * 2.2 + s + t * 9, r = (0.16 + 0.3 * hash(i * 7 + f + s)) * reach; return [x + r * Math.cos(q), y + r * Math.sin(q), z]; });
     line3(P, v, arc, arc.map((_, i) => 0.03 * fade * (0.15 + 0.85 * (i / (m - 1)))), [0.6, 2.1, 2.7], { max: 8, min: 0.6, a1: fade });
   }
+  // air standing round the short length off the rail, before the street's own rings take over
+  const short = fade * (1 - smooth(6, 12, zs)) * smooth(2.2, 2.5, zs);
+  if (short > 0.02) for (const u of [0.4, 0.75]) { const [x, y] = path(mix(z0, zs, u)); ring3(P, v, [x, y, mix(z0, zs, u)], 0.3 + 0.14 * u, 0.034, 0.9 * short, t + u * 7); }
   // the rings
-  for (let z = 8; z < zs - 2; z += 7.5) {
+  for (let z = 8; z < zs - 2; z += 5) {
     const age = (zs - z) / 40, r = 0.4 + 1.6 * outCubic(age * 1.2), a1 = smooth(0.05, 0.2, age) * (1 - smooth(0.35, 1.0, age)) * 0.85 * fade;
     if (a1 <= 0.02) continue;
     const [x, y] = path(z);

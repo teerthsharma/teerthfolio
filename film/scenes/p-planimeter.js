@@ -6,6 +6,7 @@ import { act, burst, hash, inCubic, outBack, outCubic, ramp, shake, smooth, twos
 import { mix, rgb } from "../painter.js";
 import { at as project, march, space, stand } from "../space.js";
 import * as H from "../cast/vernier-stage.js";
+import { strike } from "../strike.js";
 
 export const dur = 18;
 export const fps = 24;
@@ -13,7 +14,13 @@ const PUP = [641, 618]; // where the pup rests in the plates: between its flippe
 const INK = "#1a0a12";
 const REVEAL = 2.5, CLICK = 9, SLAM = 10.5, LAST = 12.375;
 const SLAMMED = 14.583;
+const HELD = 9.5 + 2 / 24; // the eye stays two drawings past the old cut
 const HITS = [[REVEAL, 30, 0.22], [5.42, 8], [CLICK, 9], [SLAM, 36, 0.24], [11.25, 6], [11.55, 8], [11.85, 10], [LAST, 40, 0.28], [13.05, 10], [13.33, 8], [13.5, 7], [13.8, 7], [14.08, 9], [14.29, 10], [14.46, 12], [SLAMMED, 34, 0.24], [16.55, 14]];
+// the shock that follows each drawn impact: under the gold king, then at the jaws
+const STRIKES = [
+  { t: SLAM + 3 / 24, x: 813, y: 600, flat: 0, col: "#ffd9a0", ink: "#12031a" },
+  { t: H.LAND + 2 / 24, x: 790, y: 295, flat: 0, col: "#ffd9a0", ink: "#12031a" },
+];
 
 // the measured sky: a low sun inside dial graticules, a colonnade of tall windows, a chessboard to the horizon.
 // uB: horizon, the near edge of rank 0, the width of a square there, the board's centre x (the same projection as square()); uK: roll
@@ -243,7 +250,7 @@ const click = (F, t) => {
   const still = Math.min(t, CLICK), a = still - 8, u = smooth(8.0, CLICK, still), tick = Math.floor(a * 8 + 1e-6) / 8;
   const squint = t >= CLICK ? 0 : [0, 0.14, 0.28, 0.4][Math.max(0, Math.min(3, Math.floor((still - 8.5) * 8) + 1))];
   const cam = { x: mix(V.EYE_R[0] + 42, V.EYE_R[0] + 30, u), y: V.EYE_R[1] - 9, zoom: mix(4.05, 5.0, inCubic(a) * 0.6 + u * 0.4) + (t >= CLICK ? 0.8 * outCubic((t - CLICK) * 14) : 0), roll: mix(-0.06, 0.02, u) };
-  const k = frameOf(t, CLICK);
+  const k = frameOf(t, CLICK), shrink = frameOf(t, 9.25), pupil = t < CLICK ? 1 : shrink < 0 ? 1.3 : Math.max(0.4, 1.15 - 0.15 * shrink);
   if (k === 0 || k === 1) { // the click: the same eye, lids and all, on a card
     F.cels((P) => V.bust(P, { t, expression: "power", dial: 1, glow: 1.1 }), { x: V.EYE_R[0] - 30, y: V.EYE_R[1] - 14, zoom: k ? 4.7 : 4.3, roll: -0.04 });
     F.sky("SPEED", { t, a: "#fff0c8", aa: 0.95, b: [640, 360, 0.55, 0], blend: "over" });
@@ -252,7 +259,7 @@ const click = (F, t) => {
   F.cels((P) => {
     all(P, "#3a0a14");
     P.with(act(t, { x: 640, foot: 1000, top: 100, snap: 4, keys: [[8, 0, 0, 0], [8.45, 0.012, 0.018, 0], [9.0, -0.012, -0.012, 0]] }), () => {
-      V.bust(P, { t: twos(still), expression: "power", blink: squint, dial: t >= CLICK ? 1 : 0.93 * outCubic(tick / 1.1) + (Math.floor(a * 8) % 2 ? 0.012 : 0), glow: t >= CLICK ? 1.5 : 0.5 + 0.5 * u, wind: 1.2, glint: t >= CLICK ? outCubic((t - CLICK) * 8) * (1 - 0.4 * ramp(9.2, 9.5, t)) : 0 });
+      V.bust(P, { t: twos(still), expression: "power", pupil, blink: squint, dial: t >= CLICK ? 1 : 0.93 * outCubic(tick / 1.1) + (Math.floor(a * 8) % 2 ? 0.012 : 0), glow: t >= CLICK ? 1.5 : 0.5 + 0.5 * u, wind: 1.2, glint: t >= CLICK ? outCubic((t - CLICK) * 8) * (1 - 0.4 * ramp(9.2, 9.5, t)) : 0 });
       // fur, at the distance it can be seen from
       for (let i = 0; i < 34; i++) {
         const x = V.EYE_R[0] - 120 + 150 * hash(i + 300), y = V.EYE_R[1] + 36 + 76 * hash(i + 301);
@@ -363,6 +370,26 @@ function puff(P, v, c, age, size, seed, [near, far]) {
     if (r > 4) heap(P, a.x, a.y, r, seed + i);
   }
 }
+// floor slabs thrown up in a ring round a landing, tumbling, each with its thickness
+function slabs(P, v, [cx, cz], age, reach, seed, big = 1) {
+  if (age < 0 || age > 0.5) return;
+  const out = outCubic(age * 3), up = Math.sin(Math.PI * Math.min(1, age * 2));
+  for (let i = 0; i < 16; i++) {
+    const g = ((i + 0.6 * hash(i + seed)) / 16) * 6.2832, r = reach * (0.7 + 0.6 * hash(i + seed + 1)) * (0.7 + 0.5 * out), half = (0.3 + 0.35 * hash(i + seed + 2)) * big;
+    const x = cx + r * Math.cos(g), z = cz + r * Math.sin(g), y = up * (0.35 + 1.5 * hash(i + seed + 3)) * big * big, tip = (hash(i + seed + 4) - 0.5) * 5 * age;
+    const q = [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([a, b]) => project(v, [x + a * half * Math.cos(tip), y + a * half * Math.sin(tip), z + b * half]));
+    if (q.some((p) => p.z < 3)) continue;
+    const deep = q[0].k * 0.24 * (1 - ramp(0.35, 0.5, age)), top = q.map((p) => [p.x, p.y, 1]);
+    P.fill([top[0], top[1], [q[1].x, q[1].y + deep, 1], [q[0].x, q[0].y + deep, 1]], { col: "#1c0718", ink: INK, inkW: 2.4, wob: 0 });
+    P.fill(top, { col: i % 2 ? "#f09a3a" : "#5a1c4a", ink: INK, inkW: 2.4, rim: "#ffe0a0", rimW: 4, rimDir: [-0.3, -0.95], wob: 0 });
+  }
+}
+// dust rolling away both ways across the sheet from under a landing
+function roll(P, x, y, age, size, seed) {
+  if (age < 0 || age > 0.5) return;
+  const out = outCubic(age * 2.6), k = (0.55 + 0.45 * out) * (1 - ramp(0.25, 0.5, age));
+  for (const s of [-1, 1]) for (let i = 2; i >= 0; i--) heap(P, x + s * size * (1.6 + i * 1.5 + 3.4 * out), y - size * 0.3 * i * out, size * (1 - 0.2 * i) * k, seed + i + s);
+}
 // the blow of one piece on the next: a jagged two-tone star, gone in three drawings
 function hitStar(P, x, y, r, seed) {
   const star = (k) => Array.from({ length: 16 }, (_, i) => { const g = (i / 16) * 6.2832 + hash(seed), q = r * k * (i % 2 ? 0.34 : 0.7 + 0.5 * hash(seed + i)); return [x + q * Math.cos(g), y + q * Math.sin(g), 1]; });
@@ -443,7 +470,8 @@ function stopDial(P, x, y, t) {
 }
 const rush = (F, t) => {
   F.jolt = shake(t, RUSH_HITS);
-  const k = frameOf(t, H.LAND), struck = k === 0 || k === 1, T = struck ? H.LAND : t, v = struck ? H.CARD_VIEW : H.view(T), was = H.view(T - 1 / 32);
+  const k = frameOf(t, H.LAND), struck = k === 0 || k === 1, T = struck ? H.LAND : t, punch = t >= H.LAND ? 1 - 0.13 * Math.exp(-(T - H.LAND) * 3) : 1;
+  const lens = (q) => ({ ...q, fov: q.fov * punch }), v = lens(struck ? H.CARD_VIEW : H.view(T)), was = lens(H.view(T - 1 / 32));
   const s = stand(F, v, H.SEAL, { ax: 640, foot: 700, px: 620, m: mix(11.8, H.SEAL_M, smooth(11.25, 11.95, T)) }), feet = project(v, H.SEAL), jaws = project(v, H.CONTACT), wrist = reachFor(T, v, s);
   const W = H.wave(T), after = T - H.LAND, first = T - 11.02, great = H.greatTilt(T);
   const light = after >= 0 ? [...H.CONTACT, 1.5 * Math.exp(-after * 5)] : first >= 0 && first < 0.2 ? [-5.5, 4, 5, 1.3 * (1 - first * 4)] : [0, 4.5, W - 2, W > 5 && W < 44 ? 0.6 : 0];
@@ -461,6 +489,8 @@ const rush = (F, t) => {
     if (!whole) return;
     // the force leaves him along the floor
     blow(P, feet.x, feet.y - 12, after - 0.02, 620);
+    slabs(P, v, [H.SEAL[0], H.SEAL[2] - 1], after - 0.04, 6, 820, 1.45); // behind him: none may cross his face
+    roll(P, feet.x, 646, after - 0.04, 54, 90);
     if (after > 0.05) for (let i = 0; i < 20; i++) { const a = after - 0.05, g = -3.1416 * hash(i + 700), r = (260 + 640 * hash(i + 701)) * outCubic(a * 1.8); leaf(P, jaws.x + Math.cos(g) * r * 1.3, jaws.y + 120 + Math.sin(g) * r * 0.8 + 260 * a * a, 12 + 24 * hash(i + 702), g + a * 5, a * 9 + i); }
     // a low light round him, his shadow, and the dark under his soles
     P.fill(ring(feet.x, feet.y - feet.k * 3.6, feet.k * 3.4, feet.k * 4.6, 24), { col: [1.5, 0.78, 0.24], add: 1, soft: feet.k * 2.2, a1: 0.3, wob: 0 });
@@ -489,6 +519,9 @@ const rush = (F, t) => {
     if (first >= 0 && first < 0.16 && g1.z > 3) hitStar(P, g1.x, g1.y, 110 * (1 - first * 3.5), 3);
     puff(P, v, [1.5, 0, 25], t - 11.62, 1.3, 71, near); // the knight comes down
     motes3(P, v, was);
+    slabs(P, v, [-4.4, 0], set_, 3.6, 800, 1.2);
+    const gold = project(v, [-4.4, 0, 0]);
+    if (gold.z > 3) roll(P, gold.x, Math.min(640, gold.y), set_, 46, 83);
     const crown = project(v, H.CONTACT);
     stopDial(P, crown.x, crown.y, t);
     V.glint(P, crown.x, crown.y, 1 - Math.abs(t - H.LAND - 0.1) * 7, 120);
@@ -674,7 +707,7 @@ const back = (F, t) => {
   return { flash: f === 0 || g === 0 ? 0.9 : f === 1 || g === 1 ? 0.45 : 0, flashC: [1, 0.9, 0.72], bloom: 0.9 * k, vig: 0.4 * k, grain: 0.035 * k, fringe: 0.012 * k, sat: 1 + 0.05 * k, knee: mix(1.05, 0.72, k) };
 };
 
-const SHOTS = [[0, island], [1.55, change], [3.1, stature], [4.7, measure], [6.1, wide], [8.0, click], [9.5, move], [10.625, rush], [12.7, verdicts], [14.95, dismissed], [16.1, back]];
+const SHOTS = [[0, island], [1.55, change], [3.1, stature], [4.7, measure], [6.1, wide], [8.0, click], [HELD, move], [10.625, rush], [12.7, verdicts], [14.95, dismissed], [16.1, back]];
 const HOME = dur - 0.8;
 
 // every queued layer from `from` on becomes one black shape
@@ -690,10 +723,12 @@ function card(P, k, x, y, shape, over) {
     P.fill(poly([[x + r * Math.cos(g), y + r * Math.sin(g)], [x + 1300 * Math.cos(g - w), y + 1300 * Math.sin(g - w)], [x + 1300 * Math.cos(g + w), y + 1300 * Math.sin(g + w)]]), { col: ray, wob: 0, step: 999 });
   }
   const from = P.queue.length;
-  shape(P);
+  shape(P, k);
   blacken(P, from);
-  over?.(P, field);
+  over?.(P, field, k);
 }
+// the king's drawing grown about its foot: biggest on the frame of contact
+const grown = (P, k, draw) => { const g = [1.14, 1.08, 1.11][k]; P.with((X, Y) => [760 + (X - 760) * g, 590 + (Y - 590) * g, g], draw); };
 const CARDS = [
   [REVEAL, 640, 330, (P) => V.figure(P, { ...AT, t: REVEAL, expression: "reveal", gesture: 1, wind: 5, roll: -0.04 }), (P) => {
     // the collar's gaps would read as a second pair of eyes
@@ -701,16 +736,23 @@ const CARDS = [
     for (const e of [V.EYE_L, V.EYE_R]) { const [x, y] = V.figurePoint(e[0], e[1], AT); const d = e === V.EYE_L ? 1 : -1; // slanted down to the nose
       P.fill([[x - 19 * d, y - 8, 1], [x + 17 * d, y + 1, 1], [x + 2 * d, y + 7]], { col: "#fff3cf", wob: 0 }); }
   }],
-  [SLAM, 640, 560, (P) => {
+  [SLAM, 640, 560, (P, k) => grown(P, k, () => {
+    for (let i = 0; i < 14; i++) { // floor slabs jumping out either side of him
+      const side = i % 2 ? 1 : -1, x = 760 + side * (150 + 40 * k + 330 * hash(i + 60)), y = 585 - (20 + 150 * hash(i + 61)) * [0.35, 0.8, 1][k], r = 14 + 26 * hash(i + 62), a = side * (0.2 + 0.5 * hash(i + 63)) * (k + 1) * 0.5;
+      P.fill(poly([[-r, -r * 0.4], [r, -r * 0.4], [r, r * 0.4], [-r, r * 0.4]].map(([u, w]) => [x + u * Math.cos(a) - w * Math.sin(a), y + u * Math.sin(a) + w * Math.cos(a)])), { col: "#000000", wob: 0 });
+    }
     V.sleeve(P, [62, 868], [322, 698], [577, 531], {}, [230, 180, 110]);
     piece(P, "king", 760, 590, 520, { tone: "gold", strings: null });
     P.fill(poly([[-300, 592], [1600, 592], [1600, 650], [-300, 650]]), { col: "#000000", wob: 0 });
-  }, (P, field) => { // the white glove still closed on him, and the floor cracks under the king
+  }), (P, field, k) => grown(P, k, () => { // the white glove still closed on him, and the floor cracks under the king
     const from = P.queue.length;
     V.pinch(P, { x: 682, y: 326, k: 1.5, held: null, rim: null });
     P.queue.splice(from, Infinity, ...P.queue.slice(from).map((q) => ({ ...q, col: q.line ? "#0c0207" : "#fbefd2", col2: undefined, ink: "#0c0207", inkW: q.line ? q.inkW : 6, shade: undefined, tex: 0, a1: 1 })));
+    const dusty = P.queue.length;
+    for (const side of [-1, 1]) for (let i = 2; i >= 0; i--) heap(P, 760 + side * (130 + 70 * k + i * (62 + 22 * k)), 596, (58 - 13 * i) * [0.75, 1, 1.15][k], i + side * 7);
+    P.queue.splice(dusty, Infinity, ...P.queue.slice(dusty).map((q) => ({ ...q, col: q.line ? "#7a1422" : field, ink: "#0c0207", inkW: q.line ? q.inkW : 5, shade: undefined })));
     for (const [dx, dy] of [[-240, 44], [-110, 64], [70, 58], [220, 40]]) P.line([[760, 590], [760 + dx * 0.35 + 14, 590 + dy * 0.45], [760 + dx * 0.6 - 10, 590 + dy * 0.55], [760 + dx, 590 + dy]].map(([u, v]) => [u, v, 1]), [13, 8, 4, 0], field, { wob: 0 });
-  }],
+  })],
 ];
 
 export async function load(F) {
@@ -731,10 +773,10 @@ export function draw(F, t) {
     if (k < 0 || k > 2) continue;
     F.jolt = shake(t, HITS);
     F.cels((P) => card(P, k, x, y, shape, over));
-    return F.end({ t, bloom: 0, vig: 0, grain: 0.02, fringe: 0.004, sat: 1, bars: 0.08 });
+    return F.end({ t, bloom: 0, vig: 0, grain: 0.02, fringe: 0.004, sat: 1, bars: T === SLAM ? 0.02 : 0.08 });
   }
   let i = SHOTS.length - 1;
   while (i > 0 && SHOTS[i][0] > t + 1e-6) i--;
   F.jolt = shake(t, HITS);
-  F.end({ t, ...SHOTS[i][1](F, t) });
+  F.end({ t, ...SHOTS[i][1](F, t), ...strike(F, t, STRIKES) });
 }

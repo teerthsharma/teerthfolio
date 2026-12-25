@@ -9,6 +9,7 @@ import { caveBack, caveFront, dais, plain, splash } from "../cast/droplet-places
 import { act, burst, hash, outBack, outCubic, ramp, shake, slash, smooth, twos } from "../fx.js";
 import { mix, mixc } from "../painter.js";
 import { at, march, space, stand } from "../space.js";
+import { strike } from "../strike.js";
 import { against, camAt, crossing, FOCUS, HERO, STAGE, STORM_R } from "../cast/droplet-stage.js";
 
 export const dur = 18;
@@ -18,6 +19,9 @@ const PUP = [636, 432]; // the pup's middle in the plates
 const FR = 1 / 24;
 const HY = 520; // the plain's horizon
 const HITS = [[1.95, 16], [2.95, 9, 0.5], [4.55, 30, 0.22], [6.083, 16, 0.2], [8.45, 9], [12.6, 34, 0.3], [13.05, 20, 0.2], [13.45, 18, 0.2], [13.75, 10], [15.375, 22, 0.18]];
+// the orb struck (its own two drawings first, then the shock), and the swallow, whose shock is played backwards
+const STRIKES = [{ t: 12.6 + 2 * FR, x: 846, y: 250, k: 1.15, col: "#fff0c8", flat: 0, chips: 18 }];
+const SWALLOW = [{ t: 15.375, x: 984, y: 427, k: 0.8, col: "#b8ffe2", flat: 0, chips: 18, lines: 0 }];
 const LOOK = { bloom: 0.75, fringe: 0.008, grain: 0.028, vig: 0.32 };
 
 export async function load(F) {
@@ -111,6 +115,27 @@ function column(P, t, x, y, r, w) {
 // lines rushing to a point, for a held breath or a blow
 function spokes(P, x, y, r0, col, n = 48, seed = 0, w = 16, a1 = 1) {
   for (let i = 0; i < n; i++) { const a = (i / n) * 6.283 + 0.1 * hash(i + seed), r = r0 * (1 + 0.7 * hash(i + seed + 7)); P.line([[x + Math.cos(a) * 1500, y + Math.sin(a) * 1500], [x + Math.cos(a) * r, y + Math.sin(a) * r * 0.75]], [w * (0.3 + hash(i + seed + 2)), 0], col, { a1, step: 300, wob: 0 }); }
+}
+// rays raining on the glass and the ground round it, born between t0 and t1, a splash where each lands. front: the few by the lens
+function rain(P, t, view, t0, t1, n, front) {
+  const spot = at(view, FOCUS), R = STORM_R * spot.k;
+  for (let i = front ? 0 : 1; i < n; i++) {
+    const a = t - mix(t0, t1, hash(i + 71)), near = i % 14 === 0;
+    if (near !== front || a < 0 || a > 0.4) continue;
+    const on = i % 3 === 0, q = -3.14159 * (0.08 + 0.84 * hash(i + 4));
+    const land = on ? { x: spot.x + Math.cos(q) * R, y: spot.y + Math.sin(q) * R } : at(view, [FOCUS[0] + 13 * (hash(i + 3) - 0.5), 0, FOCUS[2] + 9 * (hash(i + 5) - 0.5)]);
+    const th = -3.14159 * (0.03 + 0.94 * hash(i + 9)), p = (u) => [land.x + Math.cos(th) * 1250 * (1 - u), land.y + Math.sin(th) * 900 * (1 - u)];
+    const travel = near ? 0.16 : 0.11, head = Math.min(1, a / travel), tail = ramp(travel * 0.8, 0.4, a), w = near ? 64 : 2.5 + 6 * hash(i + 2) ** 2, W = (u) => mix(w, 2.5, u);
+    const col = ["#5ff2c0", "#ff70a8", "#ffd25a", "#fff0b0"][i % 4], mid = mix(tail, head, 0.5);
+    P.line([p(tail), p(mid), p(head)], [W(tail), W(mid), W(head)], col, { a1: near ? 0.85 : 0.6, step: 60, wob: 0 });
+    P.line([p(tail), p(mid), p(head)], [W(tail) * 0.3, W(mid) * 0.34, W(head) * 0.4], "#fffbe8", { a1: near ? 1 : 0.7, step: 60, wob: 0 });
+    const g = (a - travel) / 0.17, s = near ? 2.2 : 0.75;
+    if (g < 0 || g >= 1) continue;
+    const r = s * (8 + 40 * outCubic(g)), ring = D.ring(land.x, land.y, r, r * 0.34, 14);
+    P.line([...ring, ring[0]], [4.5 * s * (1 - g), 4.5 * s * (1 - g)], col, { wob: 0 });
+    for (let j = -2; j <= 2; j++) P.line([[land.x + j * r * 0.25, land.y - 3], [land.x + j * r * 0.75, land.y - r * (1.15 - 0.2 * Math.abs(j))]], [5 * s * (1 - g), 0], "#fffbe8", { wob: 0 });
+    glint(P, land.x, land.y, 7 * s * (1 - g), col);
+  }
 }
 // the held breath: every ray is in place, and she opens her eyes
 function eyeCut(F, t) {
@@ -446,6 +471,7 @@ const SHOTS = [
 
     march(F, "DR_STAGE", view, air);
     if (before) {
+      F.cels((P) => rain(P, t, view, 11.7, 12.2, 110, false));
       F.cels((P) => {
         boilOf(P, t);
         auraStorm(P, { x: sx, y: sy, r: sr, t: d, mood: "fear" });
@@ -483,10 +509,12 @@ const SHOTS = [
           P.line(arc, arc.map((_, i) => 1 + 24 * Math.sin((i / 13) * 3.14)), "#f4fff8", { a1: 0.9, wob: 0 });
         }, stand(F, view, drop.slice(0, 3), { ax: 660, foot: 400, px: 600, m: 1.22 * drop[3] }));
       }
+      F.cels((P) => rain(P, t, view, 11.7, 12.2, 110, true));
       return { bloom: 0.66, knee: 0.86, fringe: 0.006, bars: 0.09, vig: 0.38, zoomBlur: 0.012 * smooth(12.42, 12.58, t), zoomAt };
     }
 
     // the glass in two whole copies, one each side of the cut; only the top one goes
+    F.cels((P) => rain(P, t, view, 12.6, 12.85, 56, false));
     const glass = { x: sx, y: sy, r: sr, t: cracked && t < shift ? struck : d, mood: cracked ? "shock" : "fear", crack: cracked ? 1 : 0, halo: false };
     const beam = (mix(1, 0.3, smooth(12.75, 13.0, t)) + (cracked ? 0.9 * Math.exp(-(t - struck) * 8) : 0)) * (1 - ramp(13.22, burstAt, t));
     const slip = outBack(ramp(shift, shift + 0.14, t)), fall = ramp(13.2, burstAt, t) ** 2, away = [54 * slip + 60 * fall, -40 * slip - 34 * fall], down = [-14 * fall, 76 * fall];
@@ -540,6 +568,7 @@ const SHOTS = [
         if (a > 0 && Math.abs(x - 640) > 260) D.lens(P, x, y, 3 + 9 * u * u, { tint: ["mint", "rose", "gold"][i % 3], glow: 0.5, tail: 0.3 });
       }
     }, feet);
+    F.cels((P) => rain(P, t, view, 12.6, 12.85, 56, true));
     F.cels((P) => { // and they cross: one cut of light on each of the sound's slashes, the third the one that parts the glass
       slash(P, (t - 12.68) * 1.5, spot.x, spot.y, 0.62, 1500, 6, [2.3, 1.6, 0.5]);
       slash(P, (t - 12.8) * 1.5, spot.x, spot.y, -0.64, 1500, 5, [0.4, 2.0, 1.4]);
@@ -708,5 +737,6 @@ export function draw(F, t) {
   while (i > 0 && SHOTS[i][0] > t + 1e-6) i--;
   F.begin();
   F.jolt = t > 15.6 ? [0, 0] : shake(t, HITS);
-  F.end({ t, ...LOOK, ...SHOTS[i][1](F, t) });
+  const look = SHOTS[i][1](F, t), into = t >= 15.14 && t < 15.375 - 1e-6;
+  F.end({ t, ...LOOK, ...look, ...strike(F, t, STRIKES), ...(into && { ...strike(F, 2 * 15.375 - t, SWALLOW), zoomBlur: 0 }), ...(t >= STRIKES[0].t && t < STRIKES[0].t + 0.13 && { zoomBlur: 0.022 }) });
 }

@@ -6,6 +6,7 @@ import { act, burst, clamp, hash, inCubic, outBack, outCubic, ramp, shake, smoot
 import { mix } from "../painter.js";
 import { at, march, space, stand } from "../space.js";
 import { BELL, HIT, STAGE, WRITS, view as stageView } from "../cast/vell-stage.js";
+import { strike } from "../strike.js";
 
 export const dur = 19;
 export const fps = 24;
@@ -17,6 +18,11 @@ const mix2 = (a, b, u) => [mix(a[0], b[0], u), mix(a[1], b[1], u)];
 // two quill-arm poses [shoulder, elbow, wrist, plume angle], part way from one to the other
 const between = (a, b, u) => [mix2(a[0], b[0], u), mix2(a[1], b[1], u), mix2(a[2], b[2], u), mix(a[3], b[3], u)];
 const HITS = [[2.3, 26], [8.34, 22], [9.62, 20], [10.96, 42, 0.3], [15.3, 30, 0.3]];
+const STRIKES = [ // the film draws its own impact frames at the first two, so only the shock follows them
+  { t: 8.34 + 2 / 24, x: 1040, y: 355, k: 0.65, col: "#ff8ae0", flat: 0 },
+  { t: HIT + 2 / 24, x: 690, y: 270, k: 0.6, col: "#ff8ae0", flat: 0 },
+  { t: 15.3, x: 860, y: 320, k: 1.2, col: "#ff8ae0", flat: 0 },
+];
 
 // ---- painted air ---------------------------------------------------------------------------------------------------------------
 const SHADERS = {
@@ -319,6 +325,27 @@ function shards(P, v, age, keep) {
     if (u > 0 && u < 1) { const k = 0.35 * u + 0.65 * u * u; lump(P, mix(from.x, x, k), mix(from.y, y, k) - 90 * Math.sin(3.14 * u), 14 + size * k, i * 2.1 + u * (i % 2 ? 4 : -5)); }
   });
 }
+// the Tocsin's crack in black: a torn edge down each half and its forks, carried with the halves (the stage's own crackX and unsplit)
+const CRACK = [[-1.15, -0.06], [-0.08, -0.3], [0.82, 0.22], [1.79, -0.25], [2.9, 0.38], [3.83, 0.05], [4.88, 0.7], [5.9, 0.1], [7.5, 0.5]];
+const FORKS = [[0.82, -1, 2.3, -0.5], [1.79, 1, 2.2, 0.9], [2.9, -1, 2.0, 0.8], [3.83, 1, 1.9, -0.7], [4.88, -1, 1.5, 0.9], [5.9, 1, 1.3, 0.3]];
+function crack(P, v, age, split, lean) {
+  const fade = 1 - ramp(0.32, 0.55, age);
+  if (age < 0 || fade <= 0) return;
+  const on = (side, x, y) => {
+    const a = side * 0.19 * split, c = Math.cos(a), s = Math.sin(a), qx = c * x - s * (y - 7.5) + side * 1.15 * split, qy = s * x + c * (y - 7.5) - 0.7 - 0.3 * split;
+    const r = y < 1.2 ? 3.9 : y < 4.6 ? 3.0 : y < 6.8 ? 2.5 : 1.4, co = Math.cos(lean), si = Math.sin(lean);
+    const q = at(v, [BELL[0] + 1.5 * (co * qx + si * qy), BELL[1] + 1.5 * (co * qy - si * qx + 8.2), BELL[2] - 1.5 * Math.sqrt(Math.max(1, r * r - x * x))]);
+    return [q.x, q.y, 1];
+  };
+  for (const side of [-1, 1]) {
+    const edge = CRACK.flatMap(([y, x], i) => (i < 8 ? [on(side, x, y), on(side, (x + CRACK[i + 1][1]) / 2 + side * (i % 2 ? 0.42 : 0.2), (y + CRACK[i + 1][0]) / 2)] : [on(side, x, y)]));
+    P.line(edge, [3, 11, 14, 12, 9, 3].map((w) => w * fade), "#05020c", { wob: 0 });
+  }
+  for (const [y, side, len, up] of FORKS) {
+    const x = CRACK.find((q) => q[0] === y)[1];
+    P.line([[0, 0], [0.34, 0.5], [0.55, 0.2], [1, 1]].map(([u, w]) => on(side, x + side * len * u, y + up * w)), [13, 8, 5, 0].map((w) => w * fade), "#05020c", { wob: 0 });
+  }
+}
 function thirdToll(F, t) {
   const age = Math.abs(t - HIT) < 1e-3 ? 0 : t - HIT, d = twos(t), d2 = twos(t, 24);
   const two = age >= 0 && age < 2 / 24 - 1e-3 ? (age < 1 / 24 - 1e-3 ? 1 : 2) : 0;
@@ -392,6 +419,7 @@ function thirdToll(F, t) {
     F.cels((P) => {
       for (let i = 0; i < 30; i++) { const a = hash(i) * 6.283, r = 420 + 300 * hash(i + 3); P.line([[640 + 1300 * Math.cos(a), 420 + 1300 * Math.sin(a)], [640 + r * Math.cos(a), 420 + r * Math.sin(a)]], [6 + 30 * hash(i + 9), 0], col, { wob: 0 }); }
       for (const [w, c] of [[46, "#ff2a9c"], [20, "#ffffff"]]) P.line([[III.x, III.y], ...rise], [w * 0.2, w, w * 0.7, w, w * 0.8, 0], c, { wob: 2 });
+      crack(P, v, age, set.a[2], set.b[3]);
     });
     F.cels((P) => inked(P, { col, ink: col, inkW: 3 }, (c) => (c === INK || c === RED.base ? bg : col), () => writ(P, 2)));
     F.cels((P) => P.with(lunge, () => P.with(tilt, () => inked(P, { col, ink: bg, inkW: 1.8 }, (c) => (c === HAIR.dark || c === "#f2e9e6" ? bg : col), () => V.full(P, { ...him, aura: 0 }),
@@ -417,6 +445,7 @@ function thirdToll(F, t) {
     F.cels((P) => P.with(lunge, () => P.with(tilt, () => inked(P, { col: "#07030f", ink: "#07030f", inkW: 9 }, () => "#07030f", () => V.full(P, { ...him, aura: 0 })))), s);
     F.cels((P) => P.with(lunge, () => P.with(tilt, () => V.full(P, him))), s);
   } });
+  items.push({ z: at(v, [BELL[0], BELL[1] + 2, BELL[2] - 7.5]).z, draw: () => F.cels((P) => crack(P, v, age, split, set.b[3])) });
   for (const it of items.sort((p, q) => q.z - p.z)) {
     if (it.z < 0.4) continue;
     it.draw();
@@ -714,5 +743,5 @@ export function draw(F, t) {
   while (i > 0 && SHOTS[i][0] > t + 1e-6) i--;
   F.begin();
   F.jolt = t < 16.6 ? shake(t, HITS) : [0, 0];
-  F.end({ t, ...SHOTS[i][1](F, t) });
+  F.end({ t, ...SHOTS[i][1](F, t), ...strike(F, t, STRIKES) });
 }

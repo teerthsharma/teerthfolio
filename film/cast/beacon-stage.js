@@ -417,6 +417,17 @@ void main() {
       float band = step(.57, noise(vec2(an * 12., uT * .7))) * .65 + step(.62, noise(vec2(an * 31. + 9., uT * 1.1))) * .35;
       c = mix(c, vec3(1.75, 1.45, .72), band * dawn * .34 * smoothstep(90., 240., r) * exp(-r / 900.) * smoothstep(-.1, .35, d.y / max(r, 1.)));
     }
+    if (uA.y > 0.) { // shafts standing out of the torn sky down onto the sea
+      vec2 s = screen() - uJolt, d = s - vec2(uSun.x, uSun.y - 170.);
+      float an = atan(d.x, d.y), wide = smoothstep(2., 70., uA.y), beam = 0., core = 0.;
+      for (int i = 0; i < 5; i++) {
+        float f = float(i), e = abs(an + .98 - .43 * f - .07 * sin(f * 4.1)) / ((.04 + .03 * hash(vec2(f, 71.))) * (.4 + .6 * wide));
+        beam = max(beam, 1. - smoothstep(.92, 1.05, e)); core = max(core, 1. - smoothstep(.36, .46, e));
+      }
+      float k = wide * smoothstep(60., 210., d.y) * (1. - .6 * smoothstep(13.25, 13.8, uT)) * (1. - .6 * smoothstep(540., 620., s.y));
+      c = mix(c, vec3(1.7, 1.45, .78), (.36 * beam + .3 * core) * k);
+      if (!sky && gM < 1.5) c = mix(c, vec3(1.9, 1.6, .7), beam * k * step(.48, noise(s * vec2(.035, .22) + vec2(0, uT * 3.))) * .8);
+    }
   }
   o = vec4(c, 1);
 }`;

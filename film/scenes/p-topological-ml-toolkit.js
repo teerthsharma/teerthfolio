@@ -9,6 +9,7 @@ import { T0, loadStorm } from "../cast/antipode-space.js";
 import { DUSK, aura, backArm, canyon, figureBack, grade, him, loadCanyon, pressure, quarter, sideFigure, sidePoint, sideTip, sitting, storm, swapHead } from "../cast/antipode-stage.js";
 import { burst, hash, inCubic, outBack, outCubic, ramp, shake, smooth, twos } from "../fx.js";
 import { mix } from "../painter.js";
+import { strike } from "../strike.js";
 
 export const dur = 18;
 export const fps = 24;
@@ -16,6 +17,11 @@ const PUP = [634, 556]; // the pup in the plates
 const INK = "#0b0708";
 const IN = Math.PI - 0.6, OUT = 0.6; // rain comes the way the boxes come, until the turn at 8.125 sends both back
 const HITS = [[3.5, 14], [6.79, 32, 0.2], [8.125, 26], [11.645, 13, 0.11], [13.125, 34, 0.13], [13.875, 46, 0.34]];
+const STRIKES = [
+  { t: 6.79, x: 800, y: 236, k: 0.8, col: "#ffd9a0", flat: 0 },
+  { t: 8.125, x: 616, y: 408, k: 1.1, col: "#ffd9a0", flat: 0 },
+  { t: 13.875, x: 640, y: 215, k: 1.3, col: "#ffb04a", flat: 0 },
+];
 const frames = (t, at, n) => t >= at - 0.001 && t < at + n / 24 - 0.001;
 
 // ---- painted air -------------------------------------------------------------------------------------------------------------
@@ -105,6 +111,14 @@ const card = (P, one, two, x, y) => {
   for (let i = 0; i < 40; i++) { const an = (i / 40) * 6.283 + 0.1 * hash(i), r = 150 + 130 * hash(i + 4); P.fill([[x + r * Math.cos(an), y + r * Math.sin(an), 1], [x + 1100 * Math.cos(an - 0.05 * hash(i + 8)), y + 1100 * Math.sin(an - 0.05 * hash(i + 8)), 1], [x + 1100 * Math.cos(an + 0.05 * hash(i + 9)), y + 1100 * Math.sin(an + 0.05 * hash(i + 9)), 1]], { col: two, wob: 0 }); }
 };
 const ring = (P, x, y, age, r, col, squash = 0.4, w = 14, r0 = 0) => { if (age < 0 || age > 0.7) return; const R = r0 + r * outCubic(age / 0.7), k = 1 - age / 0.7, q = ellipse(x, y, R, R * squash, 40); P.line([...q, q[0], q[1]], w * k, col, { a1: k, wob: 1.5 }); };
+// the cone of air a flung box leaves: from its rear face (x, y, h half high) flaring back toward the touch (x0, y0, H), torn at the mouth
+const wake = (P, x, y, h, x0, y0, H, t) => {
+  const mouth = Array.from({ length: 13 }, (_, i) => { const v = i / 6 - 1, b = i % 2 ? 70 + 50 * hash(i + Math.floor(t * 24)) : 0; return [x0 + 70 * v * v + b, y0 + v * H, 1]; });
+  P.fill([[x, y - h, 1], ...mouth, [x, y + h, 1]], { col: "#f4ecdc", col2: "#ffb46a", grad: [x0, y0, x, y], a1: 0.82, ink: INK, inkW: 6, wob: 1.5 });
+  for (let i = 0; i < 9; i++) { const v = (i - 4) / 4.6; P.line([[x, y + v * h], [mix(x, x0, 0.9), y + mix(v * h, y0 - y + v * H, 0.9)]], [2, i % 2 ? 22 : 13], i % 2 ? ORANGE : INK, { a1: 0.85, wob: 0 }); }
+  const q = ellipse(mix(x, x0, 0.45), mix(y, y0, 0.45), mix(h, H, 0.45) * 0.22, mix(h, H, 0.45) * 1.25, 30);
+  for (const [w, col] of [[20, INK], [11, BONE]]) P.line([...q, q[0], q[1]], w, col, { wob: 0 });
+};
 const rimLight = "#ff8a1f";
 // the light he stands against
 const lamp = (P, x, y, rx, ry, a1) => P.fill(ellipse(x, y, rx, ry, 28), { col: [1.1, 0.5, 0.07], add: 1, a1, soft: 190, wob: 0 });
@@ -113,6 +127,15 @@ const lamp = (P, x, y, rx, ry, a1) => P.fill(ellipse(x, y, rx, ry, 28), { col: [
 const steady = (F, draw) => { const j = F.jolt; F.jolt = [0, 0]; draw(); F.jolt = j; };
 // the cast's bust with our head on it, under the back light
 const bust = (P, o, head, tint = [0.68, 0.6, 0.74]) => A.bust(swapHead(grade(P, tint), { t: o.t, wind: o.wind, ...head }, grade(P, tint.map((v) => v + (1 - v) * 0.45))), { ...o, t: o.t * 0.35, hands: false });
+
+// three of the caught boxes come round past the lens, k 0..1 carrying them out of the frame
+function nearBoxes(P, k, t) {
+  [[30, 150, 430, -1], [1265, 300, 540, 1], [70, 655, 370, -1]].forEach(([x, y, w, side], i) => {
+    const X = x + side * 150 * k, Y = y + (y - 330) * 0.3 * k, W = w * (0.85 + 0.4 * k);
+    for (let j = 0; j < 5; j++) { const v = (j - 2) * W * 0.11; P.line([[X - side * W * 0.3, Y + v], [mix(X, 640, 0.55), mix(Y, 300, 0.55) + v * 0.5]], [12, 0], j % 2 ? BONE : ORANGE, { a1: 0.85 * (1 - k * 0.5), wob: 0 }); }
+    container(P, { x: X, y: Y, w: W, ang: side * (0.25 + 0.5 * k) + i * 0.3 + 0.06 * Math.sin(t * 9 + i), back: true });
+  });
+}
 
 // ---- the shots, in order: [start, draw] --------------------------------------------------------------------------------------
 const SHOTS = [
@@ -285,6 +308,7 @@ const SHOTS = [
     }
     F.cels((P) => {
       wave(P);
+      if (t >= go) wake(P, mix(mix(1230, 1184, creep), 1052, out) - mix(900, 230, out) * 0.46, mix(404, 452, out), mix(900, 230, out) * 0.24, 600, 404, 215, t);
       const bx = mix(mix(1230, 1184, creep) + 6 * shud, 1052, out), by = mix(400 + 4 * shud, 452, out), bw = mix(900, 230, out);
       if (t >= go) for (let i = 0; i < 9; i++) { const v = (hash(i + 4) - 0.5) * bw * 0.5; P.line([[bx - bw * 0.4, by + v], [mix(bx, 560, 0.35 + 0.5 * out), mix(by, 380, out) + v * 2.4]], [10 * (1 - out) + 4, 0], i % 2 ? BONE : ORANGE, { a1: 0.85, wob: 0 }); }
       container(P, { x: bx, y: by, w: bw, ang: -0.04 + 0.012 * shud - 0.3 * out, back: t < go });
@@ -304,7 +328,11 @@ const SHOTS = [
   // one move down the canyon: after the box, his stride past the lens, every arrow turned about, and round him to the storm (cast/antipode-stage.js)
   [8.5, canyon],
   // the reversed storm, one move on his face: thrown back as it swells behind him, in again for the breath, the blow (cast/antipode-space.js)
-  [T0, storm],
+  [T0, (F, t) => {
+    const look = storm(F, t), after = t - 13.125;
+    if (after >= 1 / 24 - 0.001) F.cels((P) => nearBoxes(P, outCubic(after / 0.75), t));
+    return look;
+  }],
   // let go
   [13.875, (F, t) => {
     const a = t - 13.875, k = outCubic(a / 1.5), cam = { x: 640, y: mix(330, 356, k), zoom: mix(1.14, 1.0, outCubic(a / 0.5)) };
@@ -321,7 +349,7 @@ const SHOTS = [
     const over = 0.34 * smooth(0.22, 0.45, a) * (1 - 0.6 * smooth(0.8, 1.5, a)), thrown = inCubic(ramp(0.12, 0.95, a));
     F.cels((P) => quay(P, { t, lean: over + 0.05 * Math.exp(-a * 1.5) * Math.cos(a * 9) }), cam);
     F.cels((P) => {
-      A.gale(P, { x: 640, y: 215 + 170 * thrown, r: 268 + 1500 * thrown, t, charge: 1 - smooth(0.82, 0.98, a), tilt: 0.92 - 0.3 * thrown, roll: -0.07, halo: 1 - smooth(0.2, 0.5, a) });
+      A.gale(P, { x: 640, y: 215 + 170 * thrown, r: 740 + 1100 * thrown, t, charge: 1 - smooth(0.82, 0.98, a), tilt: 0.92 - 0.3 * thrown, roll: -0.07, halo: 0.5 * (1 - smooth(0.2, 0.5, a)) });
       for (let i = 0; i < 44; i++) { const an = (i / 44) * 6.283 + hash(i) * 0.14, R = 90 + (520 + 420 * hash(i + 6)) * outCubic(a * 0.75), L = (80 + 90 * hash(i + 2)) * (1 - ramp(0.6, 1.5, a)); if (L > 8) A.arrow(P, { x: 640 + R * Math.cos(an), y: 215 + R * 0.7 * Math.sin(an), ang: an, len: L, w: L * 0.09, col: i % 3 ? ORANGE : BONE }); }
       flying(P, { x: 640, y: 250, t: 13.0 - a, n: 9, r: 470, squash: 0.42, size: 0.85, out: 1.3 * outCubic(a / 1.2), back: true });
       // the port is blown back along the rings: two jibs torn outward, near boxes flung past the lens
@@ -346,6 +374,7 @@ const SHOTS = [
       aura(P, { x: 640, y: y + 40, h: 540 * grow, t, seed: 11 });
       sitting(P, { x: 640, y, h: 660 * grow, t: twos(t), tint: [0.6, 0.51, 0.66], wind: 2.6 * Math.exp(-a) + 1, yaw: mix(-0.38, -0.08, up), pitch: mix(0.2, 0.08, up), roll: mix(-0.06, 0.08, up), face: { open: 0.66 * up, grin: 0.7, glow: 1 + 0.6 * up } });
     }, cam));
+    F.cels((P) => nearBoxes(P, outCubic(a / 0.875), t));
     rain(F, t, 1.2 * (1 - smooth(0.4, 1.2, a)), OUT);
     return { flash: frames(t, 14.0, 1) ? 0.25 : 0, flashC: [1, 0.93, 0.8], bloom: 1.05 - 0.15 * k, zoomBlur: 0.055 * Math.exp(-(a - 0.125) * 6), zoomAt: [0.5, 0.3], fade: 0 };
   }],
@@ -388,7 +417,7 @@ const SHOTS = [
       burst(P, (a - 1.08) * 1.8, PUP[0], PUP[1], 16, 280, ORANGE, 90);
     }, cam);
     const k = 1 - smooth(0.9, 1.6, a);
-    return { flash: 0.95 * (1 - smooth(0, 0.34, a)), flashC: [1, 0.95, 0.85], bloom: 0.9 * k, vig: 0, grain: 0.03 * k, fringe: 0, sat: 1, knee: 1.05 };
+    return { flash: a < 1 / 24 - 0.001 ? 0.95 : a < 2 / 24 - 0.001 ? 0.7 : 0.2 * (1 - smooth(1 / 24, 0.34, a)), flashC: [1, 0.95, 0.85], bloom: 0.9 * k, vig: 0, grain: 0.03 * k, fringe: 0, sat: 1, knee: 1.05 };
   }],
   // the world, untouched
   [17.2, (F, t) => {
@@ -408,5 +437,5 @@ export function draw(F, t) {
   while (i > 0 && SHOTS[i][0] > t + 1e-6) i--;
   F.begin();
   F.jolt = t > 15.5 ? [0, 0] : shake(t, HITS);
-  F.end({ t, ...SHOTS[i][1](F, t) });
+  F.end({ t, ...SHOTS[i][1](F, t), ...strike(F, t, STRIKES) });
 }

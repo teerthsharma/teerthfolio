@@ -1,7 +1,7 @@
 // The Tide Knotter. The tide comes in over the island and two cords take the pup up. Dusk on the sea wall: a star splits, two
 // run at each other, the cords fly, the loops link, the whole sea pulls and they cannot be parted. Then the tide goes out.
 import * as H from "../cast/tide-knotter-harbor.js";
-import { flat, linked } from "../cast/tide-knotter-link.js";
+import { flat, linked, outline } from "../cast/tide-knotter-link.js";
 import { clasp, HAIR, partnerHead } from "../cast/tide-knotter-partner.js";
 import { rear, rearFist } from "../cast/tide-knotter-rear.js";
 import * as LINK from "../cast/tide-knotter-space.js";
@@ -9,6 +9,7 @@ import * as STAGE from "../cast/tide-knotter-stage.js";
 import * as T from "../cast/tide-knotter.js";
 import { act, burst, clamp, hash, inCubic, outBack, outCubic, ramp, shake, smooth, twos } from "../fx.js";
 import { curve, mix, mixc } from "../painter.js";
+import { strike } from "../strike.js";
 
 export const dur = 18.6;
 export const fps = 24;
@@ -16,6 +17,22 @@ const PUP = [636, 590]; // the pup in the plates; its belly meets the ground at 
 const FEET = 642;
 const { a: AQUA, b: PINK } = T.ROPE;
 const HITS = [[2.25, 14], [7.3, 14], [8.9, 12], [10.33, 30, 0.22], [11.8, 26, 0.3], [12.55, 20, 0.25], [14.96, 34, 0.22]];
+// the split, then only the shock after each of the film's own drawn impacts: the half taken, the lock, the knot pulled tight
+const STRIKES = [
+  { t: 104 / 24, x: 615, y: 200, k: 1.25, col: "#ffd6ea", ink: "#16061f", cut: 0.4 },
+  { t: 124 / 24, x: 640, y: 380, k: 1.1, col: "#a4fff4", flat: 0 },
+  { t: 250 / 24, x: 660, y: 340, col: "#ffe6f2", flat: 0 },
+  { t: 361 / 24, x: 600, y: 340, k: 1.2, col: "#fff4fb", flat: 0 },
+];
+// the cords hum: three drawn echoes off each side of both loops, pinned where the cords are held and bite
+function hum(P, G, t, age) {
+  if (age < 0) return;
+  for (const [s, col] of [[-1, AQUA], [1, PINK]]) for (let i = 1; i <= 3; i++) {
+    const H = G.H + i * 46 + 14 * Math.sin(twos(t, 24) * 75 + i * 2.1), c = curve(outline(s, { ...G, H }), false, 14).map(([x, y]) => [x, y]), w = 19 - 3.5 * i, a1 = Math.exp(-age * 0.8) * (1 - 0.12 * i);
+    P.line(c, [0, w * 1.9, w * 1.9, w * 1.9, 0], "#1a1020", { a1, wob: 0.6 });
+    P.line(c, [0, w, w, w, 0], mixc(col, [1.7, 1.6, 1.8], 0.25), { a1, wob: 0.6 });
+  }
+}
 
 // the tide over the island: uB.xy the pup, uB.z the dry ground left round it, uB.w how far the light has turned. uA.r lifts the
 // pup off the plate (the keeper is standing on its spot) by laying the bare ground beside it over the place
@@ -308,7 +325,7 @@ const SHOTS = [
   [13.5, (F, t) => {
     const a = t - 13.5, heave = inCubic(ramp(13.5, 14.45, t)), cam = { x: 600, y: 424 + 6 * a, zoom: 0.82 + 0.1 * a, roll: 0.1 };
     dusk(F, t, { x: 640, y: 350, zoom: 1.35 }, { h: 500, sun: 1010, pull: 1, dark: 0.16, roll: 0.1 });
-    F.cels((P) => H.wave(P, t, 120, 800, 1.25, 1, 1, 5), { roll: 0.1 });
+    F.cels((P) => H.wave(P, t, 560, 830, 1.9, 1, 1, 5), { roll: 0.1 });
     F.cels((P) => {
       const GIVE = [[[520, 700], [660, 650]], [[1040, 500], [1110, 520]]], DIP = [[[390, 730], [500, 700]], [[960, 640], [880, 660]]], HEAVE = [[[210, 540], [330, 540]], [[910, 600], [700, 556]]];
       const shiver = (t > 14.05 ? 7 : 0) * Math.sin(twos(t, 24) * 80) * heave;
@@ -342,6 +359,7 @@ const SHOTS = [
     }
     dusk(F, t, { x: 640, y: 320, zoom: 1.4 }, { h: 560, sun: 760, star: 1, pull: 1 - held, dark: mix(0.3, 0.05, held), roll: -0.04 });
     F.cels((P) => {
+      hum(P, G, t, t - hit);
       linked(P, G);
       hands(P, T.PAL, T.PARTNER);
       for (const [p, d, col, k] of [[G.l, -1, AQUA, 1.6], [G.r, 1, PINK, 0.6]]) {
@@ -455,5 +473,5 @@ export function draw(F, t) {
   while (i > 0 && SHOTS[i][0] > t + 1e-6) i--;
   F.begin();
   F.jolt = t < 16 ? shake(t, HITS) : [0, 0];
-  F.end({ t, ...SHOTS[i][1](F, t) });
+  F.end({ t, ...SHOTS[i][1](F, t), ...strike(F, t, STRIKES) });
 }

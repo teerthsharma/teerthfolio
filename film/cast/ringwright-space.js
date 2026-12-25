@@ -11,6 +11,8 @@ import { mix } from "../painter.js";
 
 export const BITE = 274 / 24;
 const TAU = 6.283185, CLAP = 310 / 24, SEAL_M = 6.5, HOLD = 11.2;
+// the head looms for the half second before the bite and the lens tips up to hold it; HS in the shader is the same curve
+const loom = (t) => smooth(10.8, 11.05, t) * (1 - smooth(11.55, 12.1, t));
 
 // cubic through keys [t, ...values], tangents from the neighbours
 function spline(t, K) {
@@ -65,7 +67,7 @@ const CAM = [
 export function camera(t) {
   // the punch back after the clap is a jump, not a slide
   const K = t < CLAP ? CAM.slice(0, 13) : CAM.slice(13), [x, y, z, tx, ty, tz, roll, fov] = spline(t, K);
-  return { eye: [x, y, z], to: [tx, ty, tz], roll, fov };
+  return { eye: [x, y, z], to: [tx, ty + 0.7 * loom(t), tz], roll, fov };
 }
 
 const uniforms = (S, t, mode) => ({
@@ -101,7 +103,7 @@ function letters(P, view, t, S, z0) {
 function whiskers(P, view, t, S) {
   const f = S.head, roll = mix(0.7, 1.5708, S.k), r = S.R + S.calm * (1.25 * Math.sin(3 * f + t * 2.6) + 0.75 * Math.sin(5 * f - t * 3.7)), y0 = S.calm * 0.9 * Math.sin(4 * f - t * 4.6);
   const T = [Math.cos(f), 0, -Math.sin(f)], D = [Math.sin(roll) * Math.sin(f), Math.cos(roll), Math.sin(roll) * Math.cos(f)], W = [T[1] * D[2] - T[2] * D[1], T[2] * D[0] - T[0] * D[2], T[0] * D[1] - T[1] * D[0]], O = [r * Math.sin(f), y0, r * Math.cos(f)];
-  const world = (h) => { const e = O.map((v, i) => v + 1.6 * (h[0] * T[i] + h[1] * D[i] + h[2] * W[i])), c = Math.cos(S.tilt), s = Math.sin(S.tilt); return [S.center[0] + e[0], S.center[1] + e[1] * c + e[2] * s, S.center[2] - e[1] * s + e[2] * c]; };
+  const world = (h) => { const e = O.map((v, i) => v + (1.6 + 0.8 * loom(t)) * (h[0] * T[i] + h[1] * D[i] + h[2] * W[i])), c = Math.cos(S.tilt), s = Math.sin(S.tilt); return [S.center[0] + e[0], S.center[1] + e[1] * c + e[2] * s, S.center[2] - e[1] * s + e[2] * c]; };
   const ice = S.frost > 5;
   for (const side of [-1, 1]) {
     const q = Array.from({ length: 16 }, (_, i) => { const u = i / 15; return at(view, world([2.55 - 5.6 * u + 0.8 * Math.sin(u * 3.4), 0.22 - 1.5 * Math.sin(u * 2.5) + 0.55 * u * Math.sin(u * 8 - t * 9 + side), side * (0.45 + 2.2 * Math.sin(u * 1.8) + 0.3 * u * Math.sin(u * 6 - t * 8))])); });
@@ -137,6 +139,21 @@ function caster(P, t, silhouette) {
   });
 }
 
+// ice splitting outward from the clap to the edges of the frame: hard-cornered zigzags, forked, dark keyline under pale ice
+function cracks(P, x, y, g) {
+  if (g <= 0) return;
+  const split = (ox, oy, a, from, len, w, seed) => {
+    const spine = Array.from({ length: 9 }, (_, j) => { const r = from + len * g * (j / 8) ** 0.9, off = j ? (j % 2 ? 1 : -1) * (8 + 34 * hash(seed + j)) : 0; return [ox + r * Math.cos(a) - off * Math.sin(a), oy + r * Math.sin(a) + off * Math.cos(a)]; });
+    const edge = (side) => spine.map(([px, py], j) => { const h = side * w * (1 - j / 8); return [px - h * Math.sin(a), py + h * Math.cos(a), 1]; });
+    P.fill([...edge(1), ...edge(-1).reverse()], { col: "#e4f7ff", ink: "#04141a", inkW: 3, wob: 0 });
+    return spine;
+  };
+  for (let i = 0; i < 9; i++) {
+    const a = (i / 9) * TAU + 0.5 * hash(i + 31), spine = split(x, y, a, 150, 850, 11, i * 17);
+    split(spine[3][0], spine[3][1], a + (i % 2 ? 0.7 : -0.7), 0, 230, 6, i * 29);
+  }
+}
+
 // ---- the frame
 export function shot(F, t) {
   const S = state(t), view = camera(t), drawing = Math.round(t * 24) - Math.round(BITE * 24), mode = drawing === 0 ? 1 : drawing === 1 ? 2 : 0;
@@ -154,6 +171,7 @@ export function shot(F, t) {
       const g = smooth(0.04, 0.28, a), jag = (u) => 20 * Math.sin(u * 23) * (1 - Math.abs(u * 2 - 1));
       if (g > 0) { const pts = Array.from({ length: 13 }, (_, i) => { const u = i / 12; return [mix(top.x, low.x, u) + jag(u), mix(top.y - 60, low.y + 60, u)]; }); P.line(pts, [0, 80 * g, 30 * g, 80 * g, 0], [0.5, 1.6, 1.4], { add: 1, soft: 40, a1: 0.85, wob: 0 }); P.line(pts, [0, 30 * g, 12 * g, 30 * g, 0], [2.6, 2.7, 2.5], { wob: 0 }); }
       for (const [lag, k, col] of [[0, 18, [1.9, 2.6, 2.3]], [0.05, 10, [2.4, 1.6, 0.6]]]) { if (a < lag) continue; const r = 210 + 900 * outCubic((a - lag) * 2.6), w = k * Math.exp(-a * 4); P.line(Array.from({ length: 49 }, (_, i) => [chest.x + r * Math.cos(i * 0.1309), chest.y + r * 0.82 * Math.sin(i * 0.1309)]), [w, w], col, { wob: 0, a1: Math.exp(-a * 3) }); }
+      cracks(P, chest.x, chest.y, outCubic(ramp(2 / 24, 7 / 24, a)));
       burst(P, a, chest.x, chest.y, 46, 900, [2.4, 1.8, 0.7], 5);
       burst(P, a, chest.x, chest.y, 40, 640, [0.8, 2.4, 2.2], 61);
     });
@@ -179,7 +197,7 @@ export function shot(F, t) {
 export const RINGWELL = GLYPH + glsl`
 #define STEPS 190
 #define TAU 6.2831853
-#define HS 1.6
+#define HS (1.6 + .8 * smoothstep(10.8, 11.05, uT) * (1. - smoothstep(11.55, 12.1, uT)))
 // uA: head angle, arc covered, how wrong the shape still is, metres of frost. uB: centre of the loop, how upright. uC: radius of the
 // loop, of the gates (< 0: gone), the reach of the lit writing, the jaw. uD: the body's roll, 1 and 2 the impact drawings, how far
 // reared, seconds since the bite

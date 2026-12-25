@@ -9,6 +9,7 @@ import { camera } from "../film.js";
 import { act, burst, clamp, hash, inCubic, outBack, outCubic, ramp, shake, smooth, twos } from "../fx.js";
 import { mix, mixc, rgb } from "../painter.js";
 import * as G from "../cast/gyre-stage.js";
+import { strike } from "../strike.js";
 
 export const dur = 18.7;
 export const fps = 24;
@@ -811,7 +812,7 @@ function sOther(F, t) {
     burst(P, a, lo[0], (lo[1] + hi[1]) / 2, 30, 560, "#fff0c0", 21);
   }, cam);
   F.sky("EMBERS", { t, a: "#ffd060", k: 0.6, blend: "add" });
-  return { bloom: 0.8, flash: a < 0.04 ? 0.85 : 0, flashC: [1, 0.85, 0.55], vig: 0.42, zoomBlur: 0.1 * Math.exp(-a * 9), zoomAt: [0.4, 0.5] };
+  return { bloom: 0.8, flash: a < 0.04 ? 0.6 : 0, flashC: [1, 0.85, 0.55], vig: 0.42, zoomBlur: 0.1 * Math.exp(-a * 9), zoomAt: [0.4, 0.5] };
 }
 
 // twice round, truly (gyre-space.js): he stands on the spire at the branch point while one camera rides the light round him, is shown
@@ -994,13 +995,13 @@ function sPillar(F, t) {
   const a = t - 13.0, d = twos(t), cam = { x: 640, y: mix(384, 352, outCubic(a)), zoom: mix(1.14, 1.0, outCubic(a)) };
   const blow = outBack(ramp(0.04, 0.4, a)) + 0.7 * outBack(ramp(0.64, 0.86, a)), lean = 0.1 * blow + 0.01 * Math.sin(t * 31) * blow;
   const away = (base) => (x, y) => [x + Math.sign(x - 640) * (base - y) * lean, y];
-  const W = 84 * outBack(ramp(0, 0.22, a)) * (1 + 0.55 * outBack(ramp(0.64, 0.8, a))); // it surges a second time
+  const W = 150 * outBack(ramp(0, 0.22, a)) * (1 + 0.36 * outBack(ramp(0.64, 0.8, a))); // it surges a second time
   sky(F, t, { at: [640, 330], glow: 1, cam });
   F.cels((P) => { P.with(away(625), () => city(P, t, 0, 590)); P.fill([[-90, -90, 1], [1370, -90, 1], [1370, 810, 1], [-90, 810, 1]], { col: "#180a40", a1: 0.36, wob: 0 }); }, cam);
   deck(F, t, 640, 0, cam);
   const L = { x: 640, y: 330 - 40 * a, rx: 250 + 700 * outCubic(a * 1.1), ry: 60 + 150 * outCubic(a * 1.1), h: 0 };
   F.cels((P) => { boil(P, t); cord(P, L, 1, false, t, { w: 6, glow: 0.5 }); }, cam);
-  F.sky("PILLAR", { t, b: [640, W, 668, 0], k: 0.7, ...cam, blend: "add" });
+  F.sky("PILLAR", { t, b: [640, W * 0.8, 668, 0], k: 0.7, ...cam, blend: "add" });
   // the water thrown up round the foot: a crown of sheets that curl over, the far ones first, drops flung off their lips
   const crown = (P, front) => {
     const h = Math.sin(Math.PI * clamp(0.14 + a * 0.6));
@@ -1032,14 +1033,29 @@ function sPillar(F, t) {
   const tongues = (P, w, col, rise, n, seed, out, inkW) => {
     for (const side of [-1, 1]) for (let i = 0; i < n; i++) {
       const k = i * 2 + (side > 0 ? 1 : 0) + seed, run = 860 / n, y = 700 - ((i * run + twos(t) * rise + hash(k) * run * 0.7) % 860), L = 120 + 110 * hash(k + 3);
-      const flare = 1 + 1.3 * Math.max(0, (y - 420) / 250) ** 2, x = 640 + side * w * flare, reach = w * out * (0.5 + 0.8 * hash(k + 9));
+      const flare = 1 + 0.5 * Math.max(0, (y - 420) / 250) ** 2, x = 640 + side * w * flare, reach = w * out * (0.5 + 0.8 * hash(k + 9));
       const q = ribbon([[x - side * w * 0.5, Math.min(668, y + L * 0.6)], [x + side * reach * 0.15, y], [x + side * reach * 0.75, y - L * 0.42], [x + side * reach * 0.6, y - L]], [0, w * 0.62, w * 0.3, 0], 14);
       P.fill(q.poly, { col, ink: "#3a0f3c", inkW, wob: 2 });
     }
   };
   const column = (P, w, col, inkW) => {
-    const side = (s) => Array.from({ length: 27 }, (_, i) => { const y = -90 + i * 30; return [640 + s * w * (1 + 1.9 * Math.max(0, (y - 420) / 250) ** 2 + 0.11 * Math.sin(y * 0.043 + twos(t) * 26 + s)), Math.min(668, y)]; });
+    const side = (s) => Array.from({ length: 27 }, (_, i) => { const y = -90 + i * 30; return [640 + s * w * (1 + 0.7 * Math.max(0, (y - 420) / 250) ** 2 + 0.3 * Math.max(0, (260 - y) / 350) + 0.11 * Math.sin(y * 0.043 + twos(t) * 26 + s)), Math.min(668, y)]; });
     P.fill([...side(-1), ...side(1).reverse()], { col, ink: "#3a0f3c", inkW, wob: 2 });
+  };
+  // the deck's own stones, torn up and hung in the pull of the column, never across him
+  const stones = (P, front) => {
+    for (let i = 0; i < 18; i++) {
+      if ((i % 3 === 0) !== front) continue;
+      const side = i % 2 ? 1 : -1, up = outCubic(clamp(a * 1.1 - 0.3 * hash(i + 5))), r = (20 + 34 * hash(i + 7)) * (front ? 1.35 : 1) * ramp(0, 0.12, a);
+      if (r < 1) continue;
+      const x = 640 + side * (245 + 350 * hash(i + 1) + 30 * a), y = 690 - (50 + (front ? 170 : 470) * hash(i + 2)) * up - 45 * a, spin = 6 * hash(i) + a * (hash(i + 4) - 0.5) * 3;
+      // broken paving: no two sides alike, the face toward the column burning, crumbs falling off it
+      const q = Array.from({ length: 7 }, (_, j) => { const an = spin + j * 0.898 + 0.5 * hash(i * 3 + j), k = r * (0.5 + 0.95 * hash(i * 7 + j)); return [x + Math.cos(an) * k * 1.35, y + Math.sin(an) * k * 0.8, 1]; });
+      P.fill(q, { col: "#3b2270", ink: INK, inkW: 3.4, rim: "#ffd27a", rimW: 7, rimDir: [-side, 0.5], wob: 0 });
+      P.fill([[x - side * r * 2, y - r * 0.1, 1], [x + side * r * 0.2, y + r * 0.15, 1], [x - side * r * 0.3, y + r * 2, 1], [x - side * r * 2, y + r * 2, 1]], { clip: q, col: "#c85c3c" });
+      P.line([q[1], [x, y, 1], q[4]], [0, 3, 0], INK, { clip: q, wob: 0 });
+      for (let j = 0; j < 3; j++) { const cx = x + (j - 1) * r * 0.8, cy = y + r * (1.2 + 1.5 * hash(i + j * 5)), m = r * (0.24 - 0.05 * j); P.fill([[cx - m, cy, 1], [cx + m * 0.4, cy - m, 1], [cx + m, cy + m * 0.6, 1]], { col: "#e8763a", ink: INK, inkW: 1.8, wob: 0 }); }
+    }
   };
   F.cels((P) => {
     boil(P, t);
@@ -1053,7 +1069,12 @@ function sPillar(F, t) {
       tongues(P, W * 0.7, "#ffa81e", 1150, 6, 41, 0.9, 0);
       column(P, W * 0.64, "#ffd85a", 0);
       column(P, W * 0.3, [1.6, 1.5, 1.25], 0);
+      for (let i = 0; i < 30; i++) {
+        const x = 640 + (hash(i + 11) - 0.5) * 1.8 * W, y = 760 - ((hash(i + 2) * 920 + twos(t) * 1700) % 920), L = 80 + 150 * hash(i + 6);
+        P.line([[x, y], [x, y - L]], [0, 6, 0], i % 3 ? "#c2410f" : HOT, { wob: 0 });
+      }
     }
+    stones(P, false);
     crown(P, false);
     P.with(away(760), () => frontTowers(P, t, 0));
     P.fill(poly([[430, 690], [540, 664], [720, 668], [850, 692], [790, 734], [690, 722], [646, 790], [590, 728], [486, 736]]), { col: "#0c0824", ink: INK, inkW: 3, rim: "#ffc457", rimW: 8, rimDir: [0, -1] });
@@ -1072,11 +1093,12 @@ function sPillar(F, t) {
       if (d >= 13.62 && d < 13.71) armSmear(P, 0.1, 1.05, { at: fig.at, h: fig.h, swing: -0.12 });
     }));
     crown(P, true);
+    stones(P, true);
     burst(P, a, 640, 660, 44, 800, "#ffd860", 81);
     burst(P, a - 0.5, 640, 660, 30, 700, "#fff0c0", 33);
   }, cam);
   F.sky("EMBERS", { t, a: "#ffb040", k: 1.3, blend: "add" });
-  return { bloom: 0.72, flash: a < 0.042 ? 0.8 : 0, flashC: [1, 0.93, 0.7], fringe: 0.018 };
+  return { bloom: 0.72, flash: a < 0.02 ? 0.8 : 0, flashC: [1, 0.93, 0.7], fringe: 0.018 };
 }
 
 // the lens itself gives: rays from the strike, then one crack runs all the way round and closes, at the bottom
@@ -1113,6 +1135,18 @@ function lensHero(F, t) {
     }, cam);
   }
   F.sky("EMBERS", { t, a: "#ffb040", k: 0.8, blend: "add" });
+}
+// the biggest pieces come away and go past the lens, outward from his face
+function flung(P, a) {
+  const u = ramp(0.08, 0.47, a);
+  if (a < 0.084 || u >= 1) return;
+  for (let i = 0; i < 11; i++) {
+    const an = i * 0.571 + 0.35 * hash(i + 3), r = 370 + 90 * hash(i) + 520 * u * u * (0.6 + 0.8 * hash(i + 9)), k = (0.55 + 0.75 * hash(i + 5)) * (0.75 + 2.1 * u);
+    const x = 640 + Math.cos(an) * r * 1.3, y = 372 + Math.sin(an) * r * 0.82, spin = 6 * hash(i + 1) + u * (hash(i + 7) - 0.5) * 5, c = Math.cos(spin) * k, s = Math.sin(spin) * k;
+    const q = [[-62, -30], [18, -58], [74, 8], [6, 16], [-28, 52]].map(([px, py]) => [x + px * c - py * s, y + px * s + py * c, 1]);
+    P.fill(q, { col: "#2c1766", col2: i % 2 ? "#8d6ce0" : "#d8683c", grad: [q[0][0], q[0][1], q[2][0], q[2][1]], hard: 0.6, a1: 0.88, ink: INK, inkW: 4, rim: "#f4ecff", rimW: 4 + 3 * k, wob: 0 });
+    P.line([q[0], q[2]], [0, 3 * k, 0], "#cbb8ff", { clip: q, wob: 0 });
+  }
 }
 function intoPane(F, paint) {
   const main = F.paint, jolt = F.jolt;
@@ -1151,6 +1185,7 @@ function sLens(F, t) {
     if (turn > 0 && turn < 0.999) knot(P, head, 13, t, 111);
     if (t > CLOSE) { flash(P, bottom[0], bottom[1], 90, Math.exp(-(t - CLOSE) * 4)); burst(P, t - CLOSE, bottom[0], bottom[1], 30, 420, "#ffe0a0", 7); knot(P, bottom, 14 + 16 * Math.exp(-(t - CLOSE) * 6), t, 17); }
     burst(P, a, v.strike[0], v.strike[1], 30, 640, "#e8e0ff", 71);
+    flung(P, a);
   });
   const two = t - CUT2;
   return { bloom: 0.95, flash: (a >= 0.084 && a < 0.12) || (two >= 0 && two < 0.042) ? 0.5 : 0, fringe: 0.014 + 0.03 * Math.exp(-a * 4), zoomBlur: two >= 0 ? 0.08 * Math.exp(-two * 14) : 0, zoomAt: [0.5, 0.55] };
@@ -1200,6 +1235,11 @@ const sClean = (F, t) => { F.sky("PLATE", { t, tex: F.plate(t), aa: 0 }); return
 
 const SHOTS = [[0, sDock], [1.3, sChange], [2.9, sEyes], [4.0, sRaise], [CRANE, sCrane], [8.0, sOther], [9.4, sTwice], [12.3, sShout], [13.0, sPillar], [LENS, sLens], [SHAT, sShatter], [BACK, sBack], [BACK + 0.85, sClean]];
 const HITS = [[1.3, 30, 0.2], [2.34, 16], [3.25, 7], [8.0, 26, 0.2], [9.62, 9], [11.5, 28, 0.2], [12.1, 14], [12.42, 34, 0.25], [13.0, 26, 0.3], [13.64, 22], [LENS, 36, 0.2], [CUT2, 12], [CLOSE, 14], [SHAT, 20]];
+// the meteor's two drawings end as the world turns at 8.0; the pane has its own drawn frames, so it only gets the shock
+const STRIKES = [
+  { t: 8.0 - 2 / 24, x: 650, y: 110, k: 1.15, col: "#ffc23c", ink: "#160a30", cut: 0.42 },
+  { t: LENS, x: 1010, y: 200, k: 1.25, col: "#e8e0ff", ink: "#120a26", flat: 0, chips: 22, lines: 0 },
+];
 
 export function draw(F, t) {
   let i = SHOTS.length - 1;
@@ -1207,5 +1247,7 @@ export function draw(F, t) {
   F.begin();
   // the stillness and the return are unshaken
   F.jolt = (t > 12.2 && t < 12.3) || t >= SHAT + 0.6 ? [0, 0] : shake(t, HITS);
-  F.end({ t, ...SHOTS[i][1](F, t) });
+  // the shot keeps its own radial blur: the one a strike adds would smear the drawn frames
+  const look = SHOTS[i][1](F, t);
+  F.end({ t, ...look, ...strike(F, t, STRIKES), zoomBlur: look.zoomBlur ?? 0 });
 }

@@ -1466,7 +1466,7 @@ export function storm(F, t) {
   const phase = flow(u), turn = PI * outBack(ramp(0.48, 0.66, u)), after = u - BLOW;
   const heat = u < 0.56 ? 0.6 : mix(1.5, 0.9, smooth(0.56, 1.0, u)) + 0.5 * smooth(1.7, BLOW, u) * (1 - smooth(2.15, 2.5, u));
   // the thing swells as the wind goes into it, and lifts when it is struck
-  const S = mix(3.15, 3.7, smooth(0.52, 0.95, u)) + 0.95 * smooth(1.05, 1.95, u) + 0.2 * outCubic(ramp(BLOW, 2.45, u));
+  const S = mix(3.15, 3.7, smooth(0.52, 0.95, u)) + 0.95 * smooth(1.05, 1.95, u) + 2.3 * outCubic(ramp(BLOW, 2.4, u));
   const C = [0, mix(25, 38, smooth(0.52, 1.6, u)) + 3 * outCubic(ramp(BLOW, 2.5, u)), 75];
   const open = after < 0 ? 0 : mix(0.55, 1, outCubic(after / 0.55));
   const gather = after < 0 ? smooth(1.45, 1.96, u) : 0;

@@ -9,6 +9,7 @@ import { champ, eyeAt, ghost, glint, grit, slowHand, veil } from "../cast/skerry
 import { act, burst, clamp, hash, inCubic, outCubic, ramp, shake, smooth, twos } from "../fx.js";
 import { mix, mixc } from "../painter.js";
 import { at, march, space, stand } from "../space.js";
+import { strike } from "../strike.js";
 
 export const dur = 19;
 export const fps = 24;
@@ -20,6 +21,12 @@ const BLOWS = [7.1, 7.52, 7.9, 8.24, 8.55, 9.0, 9.32, 9.74, 9.96, 10.16, 10.34, 
 const COUNTER = 13.45;
 const struck = (t) => BLOWS.filter((b) => b <= t).length;
 const HITS = [[2.2, 16], [5.3, 9, 0.3], ...BLOWS.slice(0, -1).map((b) => [b, 7, 0.09]), [11.36, 24, 0.25], [12.78, 36, 0.3], [COUNTER, 26, 0.4], [COUNTER + 0.26, 18, 0.3], [14.05, 16, 0.3], [15, 22, 0.22]];
+const WALL = 365 / 24; // the wall goes, in the gap between the two shouts
+const STRIKES = [
+  { t: SKY_AT, x: 660, y: 505, col: GOLD, ink: "#10060c", flat: 0, chips: 10 },
+  { t: SNAP, x: 668, y: 448, k: 1.2, col: "#fff4e0", ink: "#10060c", flat: 0, chips: 8 },
+  { t: WALL, x: 790, y: 205, k: 1.2, col: GOLD, ink: "#10060c", cut: 0.4 },
+];
 
 // ---- the arena, painted per pixel: sky and storm, gallery, six tiers of crowd, the barrier, the raked sand
 const BOWL = `
@@ -874,6 +881,21 @@ function fighter(F, t) {
     grit(P, t, { x: X, y: 860, w: 660, h: 520, n: 10, speed: 52, size: 2.2, k: smooth(15.4, 16.2, t), seed: 77 });
   }, cam);
 }
+// blocks of the wall burst out of the break, tumbling at the lens and past it, clear of him
+function blocks(P, t) {
+  const a = t - WALL + 0.06;
+  if (a < 0 || a > 0.8) return;
+  [-1.9, -0.12, -2.15, 0.42, -0.85, 0.85, -1.4, 0.12].forEach((an, i) => {
+    const u = a / (0.4 + 0.3 * hash(i + 3));
+    if (u > 1.6) return;
+    const e = 0.35 * u + 0.65 * u * u, far = e * (0.55 + 0.9 * hash(i + 11)), x = 800 + Math.cos(an) * (90 + 780 * far), y = 210 + Math.sin(an) * (60 + 520 * far) + 160 * a * a, r = 30 + (130 + 110 * hash(i)) * e, spin = 6.283 * hash(i + 5) + a * (5 - 10 * hash(i + 7));
+    const q = [0, 1.25, 2.5, 3.6, 4.9].map((v, j) => { const d = r * (0.7 + 0.5 * hash(i * 9 + j)); return [x + d * Math.cos(v + spin), y + d * Math.sin(v + spin), 1]; });
+    for (const w of [-0.14, 0.16]) P.line([[x - Math.cos(an + w) * r * 2.1, y - Math.sin(an + w) * r * 2.1], [x - Math.cos(an + w * 2) * r, y - Math.sin(an + w * 2) * r]], [0, 3 + r * 0.05], "#ffd9a8", { wob: 0 });
+    P.fill(q.map(([px, py]) => [px + r * 0.3, py + r * 0.34, 1]), { col: "#4a2c3c", ink: INK, inkW: 3 + r * 0.04, wob: 0 });
+    P.fill(q, { col: "#b9806a", shade: "#6a3a44", shadeW: r * 0.6, ink: INK, inkW: 3 + r * 0.05, rim: GOLD, rimW: r * 0.16, wob: 0 });
+    P.line([q[0], [x + r * 0.1, y - r * 0.08, 1], q[2]], [2 + r * 0.04, 0], INK, { wob: 0 });
+  });
+}
 function ruin(F, t) {
   const b = t - 14.05;
   if (b < 0) {
@@ -896,7 +918,7 @@ function ruin(F, t) {
   // the world holds its breath (its flags barely move) until the slide
   const still = t < 14.58, V = still ? stillView(t) : STAGE.view(t), tw = still ? 14.13 + (t - 14.13) * 0.12 : t;
   const burst_ = smooth(14.62, 14.95, t), reveal = path(t, RUN), a = t - 14.58;
-  F.jolt = shake(t, [[14.13, 26, 0.09], [14.58, 34, 0.16], [14.95, 14, 0.3], [16.15, 18, 0.22]]);
+  F.jolt = shake(t, [[14.13, 26, 0.09], [14.58, 34, 0.16], [WALL, 26, 0.3], [16.15, 18, 0.22]]);
   if (a > 0) { const q = shake(t, [[14.58, 4, 2.5]]); F.jolt = [F.jolt[0] + q[0], F.jolt[1] + q[1]]; }
   STAGE.paint(F, V, tw, { reveal, line: 1 - ramp(14.6, 14.82, t), burst: burst_, crater: 1, heat: a > 0 ? 1 - 0.5 * ramp(14.9, 16.8, t) : 0, blade: outCubic(ramp(14.66, 15.2, t)), dim: 0.3 + 0.9 * ramp(14.22, 14.44, t) - 0.95 * burst_ });
   const dust = (list, k = 1) => F.cels((P) => {
@@ -953,6 +975,7 @@ function ruin(F, t) {
     for (const [r, col, a1] of [[1500, [1.0, 0.42, 0.1], 0.85], [1000, [1.0, 0.7, 0.18], 0.92], [580, [1.08, 0.94, 0.55], 1]]) P.fill(oval(s.x, s.y, r * home, r * home, 40), { col, a1, soft: 12 + r * 0.16 * home, wob: 0 });
   });
   fighter(F, t);
+  F.cels((P) => blocks(P, t));
   const flash = 0.18 * Math.exp(-Math.abs(t - 14.6) * 30) + (t > 14.95 ? 0.14 * Math.exp(-(t - 14.95) * 7) : 0) + 0.08 * home;
   return { bloom: (0.4 + 0.15 * burst_) * (1 - 0.8 * home), knee: 0.95, sat: 1.12, vig: 0.5 * (1 - home), fringe: 0.007, grain: 0.035, flash, flashC: [1, 0.9, 0.62], zoomBlur: (t > 14.58 ? 0.035 * Math.exp(-a * 9) : 0), zoomAt: [0.55, 0.6] };
 }
@@ -1300,5 +1323,5 @@ export function draw(F, t) {
   while (i > 0 && SHOTS[i][0] > t + 1e-6) i--;
   F.begin();
   F.jolt = t > 16.9 ? [0, 0] : shake(t, HITS);
-  F.end({ t, ...SHOTS[i][1](F, t) });
+  F.end({ t, ...SHOTS[i][1](F, t), ...strike(F, t, STRIKES), ...(t >= SNAP && t < THRU && { zoomBlur: 0 }) }); // the mask drawings stay sharp
 }

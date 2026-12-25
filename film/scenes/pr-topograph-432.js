@@ -11,6 +11,7 @@ import { HIT, PALACE, SLAM, state, view } from "../cast/sexton-space.js";
 import { act, burst, clamp, hash, inCubic, outBack, outCubic, ramp, shake, smooth, twos } from "../fx.js";
 import { mix, rgb } from "../painter.js";
 import { at, march, space, stand as inSpace } from "../space.js";
+import { strike as blown } from "../strike.js";
 
 export const dur = 17.5;
 export const fps = 24;
@@ -19,6 +20,11 @@ const PUP = [643, 606]; // the pup in the plates
 const plate = (F, t) => F.plates[3 + (Math.floor(t * 8) % (F.plates.length - 3))];
 const STRIKE = 9.0, BACK = 15.6;
 const HITS = [[2.45, 16], [STRIKE, 38, 0.3], [9.75, 20, 0.2], [11.3, 5], [11.56, 6], [11.82, 7], [12.08, 9], [HIT, 22], [SLAM, 34, 0.25], [BACK, 10]];
+// the butt on the floor (after its own drawn frames, so the shock only), and the last gate home
+const BLOWS = [
+  { t: STRIKE + 2 / 24, x: 663, y: 668, k: 1.25, col: "#ffe09a", ink: "#08040f", flat: 0, chips: 22 },
+  { t: SLAM, x: 905, y: 365, k: 0.5, col: "#ffe09a", ink: "#08040f", cut: 0.37, chips: 10, lines: 0 },
+];
 
 const AIR = `
 // the nave's air: dark vault overhead, brass morning at the vanishing point uB.xy, slow shafts; uB.z dims the lot
@@ -273,6 +279,30 @@ function impact(P, keeper) {
   star(P, hx, hy);
 }
 
+// what the release lifts off the floor: loose pages and keys flung up and out, side 0 behind him and 1 in front
+function lifted(P, a, x, y, side) {
+  for (let i = side; i < 30; i += 2) {
+    const h = (k) => hash(i * 11 + k), d = i % 4 < 2 ? -1 : 1, u = outCubic((a - 0.02) * (1.7 + h(1)));
+    const X = x + d * (250 + 520 * h(2)) * (0.5 + 0.5 * u), Y = y + 40 * side - (60 + 520 * h(3)) * u, g = d * (h(4) * 2 + a * (3 + 5 * h(5))), s = (side ? 1.05 : 0.8) * (0.7 + 0.6 * h(6));
+    if (side && Math.abs(X - 520) < 170 && Y < 500) continue; // never across his face
+    if (i % 6 < 2) { key(P, [X, Y], g, 120 * s, { tip: i % 4 ? "bit" : "bow", base: true, w: 13 * s, r: 24 * s, rim: "#ffe09a", mat: BRASS }); continue; }
+    const w = 44 * s * (0.25 + 0.75 * Math.abs(Math.cos(a * 11 + i))), v = 30 * s, c = Math.cos(g), n = Math.sin(g);
+    const at2 = (px, py, sharp = 1) => [X + px * c - py * n, Y + px * n + py * c, sharp];
+    P.fill([at2(-w, -v), at2(0, -v * 0.72, 0), at2(w, -v), at2(w, v), at2(0, v * 1.25, 0), at2(-w, v)], { col: "#fff2d0", col2: "#c9a070", grad: [X, Y - v, X, Y + v], ink: INK, inkW: 2.6, wob: 0 });
+    for (const py of [-0.35, 0.05, 0.45]) P.line([[...at2(-w * 0.66, v * py)], [...at2(w * 0.6, v * py)]], [2.4 * s, 2.4 * s], "#6a4a58", { wob: 0 });
+  }
+}
+// the four frames before the blow: his eyes, filling the sheet, the morning off the floor coming up his face
+function eyes(F, t, a) {
+  const k = 4.7 + 2.2 * (a + 0.22);
+  F.cels((P) => {
+    P.fill(quad(-300, -300, 1580, 1020), { col: "#14062e", wob: 0 });
+    for (let i = 0; i < 46; i++) { const x = hash(i) * 1400 - 60, y = 900 - ((hash(i + 7) + (a + 0.3) * 5) % 1) * 1100; P.line([[x, y], [x, y - 90 - 220 * hash(i + 3)]], [0, 3 + 9 * hash(i + 5)], i % 3 ? [0.75, 0.32, 1.7] : [1.8, 1.15, 0.45], { add: 1, a1: 0.8, wob: 0 }); }
+    P.with(place(640, 320 + 545 * k, k), () => S.full(P, { t: twos(t), pose: held(1), lift: 1, free: 1, clench: true, expression: "power", pitch: -0.08, wind: 2.4, rim: "#ffd27a" }));
+  }, { x: 640, y: 360, zoom: 1, roll: 0.055 });
+  return { bloom: 0.9, vig: 0.5 };
+}
+
 // ---- the shots, in order: [start, draw]
 const SHOTS = [
   // the pup on its dock. The diamond on the post opens like a keyhole, a brass seal writes itself under the pup, the day closes
@@ -354,7 +384,8 @@ const SHOTS = [
   // the ring goes up and hangs there, comes down in two smears, and the butt meets the floor once
   [STRIKE - 0.36, (F, t) => {
     const a = t - STRIKE, after = Math.max(0, a), hit = a >= -0.001, f = Math.round((t - STRIKE) * 24);
-    const cam = { x: 640, y: hit ? 360 : 342, zoom: hit ? mix(1.09, 1.0, outCubic(after * 3)) : 1.02 + 0.02 * ramp(-0.36, 0, a), roll: 0.055 };
+    if (f >= -5 && f <= -2) return eyes(F, t, a);
+    const cam = { x: hit ? 640 : 560, y: hit ? 360 : f === -1 ? 350 : 392, zoom: hit ? mix(1.09, 1.0, outCubic(after * 3)) : f === -1 ? 1.15 : 1.3 + 0.05 * ramp(-0.36, 0, a), roll: 0.055 };
     const K = 0.76, at = (x, y) => [500 + (x - 640) * K, 656 + (y - 700) * K, K];
     const rise = ramp(-9, -3, f), hold = (gx, gy, ex, ey, ang, o) => ({ ...arm(gx, gy, ex, ey, ang, { ...o, hand: [430, f >= 0 ? 418 : mix(352, 290, rise)] }), elbow1: [488, f >= 0 ? 338 : 350], flare: 92, droop: 46 });
     const pose = f >= 0 ? hold(866, 440, 786, 372, 0.045, { below: 260 }) : f === -1 ? hold(862, 318, 822, 368, 0.08) : hold(850, mix(384, 248, rise), 818, mix(392, 308, rise), 0.13, { R: 104, above: 110, below: 250 });
@@ -379,10 +410,12 @@ const SHOTS = [
       P.fill(Array.from({ length: 16 }, (_, i) => [520 + 250 * Math.cos(i / 2.55), 654 + 26 * Math.sin(i / 2.55)]), { col: "#08030f", a1: 0.8, soft: 12 });
       if (hit) cracks(P, fx, fy, outCubic((after + 0.02) / 0.12), 11, 0.16);
       if (hit) {
-        for (let i = 0; i < 4; i++) { const g = after - 0.09 * i; if (g > 0) N.seal(P, fx, fy, 900 * outCubic(g * 1.6), { squash: 0.17, rot: i + g, a: 1 - ramp(0.25, 0.55, g), w: 1.6 - 0.3 * i, teeth: 16 }); }
+        for (let i = 0; i < 4; i++) { const g = after - 0.07 * i; if (g > 0) N.seal(P, fx, fy, (1750 - 340 * i) * outCubic(g * 2.6), { squash: 0.25, rot: i + g, a: 1 - ramp(0.3, 0.65, g), w: 1.7 - 0.3 * i, teeth: 16 }); }
         P.fill(quad(fx - 46 * (1 - after), -100, fx + 46 * (1 - after), fy), { col: [2, 1.4, 0.6], add: 1, soft: 40, a1: 0.7 * (1 - ramp(0, 0.4, a)) });
       }
+      if (hit) lifted(P, after, fx, fy, 0);
       keeper(P);
+      if (hit) lifted(P, after, fx, fy, 1);
       if (f === -1 || f === 0) { // the smears: where the ring was a frame ago, still hanging in the air
         const top = at(866, 140 - above - R * 0.92)[1], low = at(866, gy - above - R * 0.92)[1], cx = at(866, 0)[0] + 3, r = R * K, fade = f === 0 ? 0.7 : 1;
         for (const [u, al] of [[0, 0.4], [0.5, 0.65]]) { const y = mix(top, low, u); P.line(Array.from({ length: 25 }, (_, i) => [cx + r * Math.cos((i / 24) * 6.283), y + r * Math.sin((i / 24) * 6.283)]), [7, 7], [1.8, 1.3, 0.55], { a1: al * fade, wob: 0 }); }
@@ -756,5 +789,5 @@ export function draw(F, t) {
   while (i > 0 && SHOTS[i][0] > t + 1e-6) i--;
   F.begin();
   F.jolt = t > 16.0 ? [0, 0] : shake(t, HITS);
-  F.end({ t, ...SHOTS[i][1](F, t) });
+  F.end({ t, ...SHOTS[i][1](F, t), ...blown(F, t, BLOWS) });
 }

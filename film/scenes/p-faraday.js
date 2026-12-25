@@ -12,6 +12,8 @@ import { at, march, space, stand } from "../space.js";
 import { act, burst, clamp, hash, inCubic, outBack, outCubic, ramp, shake, smooth, twos } from "../fx.js";
 import { mix } from "../painter.js";
 import { camera } from "../film.js";
+import { strike as blow } from "../strike.js";
+import { shard } from "../cast/kite-set.js";
 
 export const dur = 18;
 export const fps = 24;
@@ -20,6 +22,10 @@ const FEET = 634;
 const INK = "#0b0f22";
 const YELLOW = [2.6, 1.9, 0.25], HOT = [2.8, 2.6, 1.6];
 const HITS = [[1.14, 24, 0.2], [2.2, 9], [3.15, 14], [8.45, 24, 0.2], [10.15, 6, 0.4], [10.75, 42, 0.32], [12.75, 18, 0.25], [13.15, 12]];
+const STRIKES = [
+  { t: 10.66, x: 340, y: 190, k: 1.25, col: "#ffe27a", flat: 0, chips: 18 },
+  { t: 13.0, x: 500, y: 385, k: 1.3, col: "#ffe9a0", flat: 0, chips: 18 },
+];
 
 const oval = (x, y, rx, ry = rx, n = 20) => Array.from({ length: n }, (_, i) => [x + rx * Math.cos((i / n) * 6.283), y + ry * Math.sin((i / n) * 6.283)]);
 const roofs = (F, t, cam, { moon = [0, 0, 0], flash = 0, lit = 0.12 } = {}) => F.sky("ROOFS", { t, k: flash, aa: lit, b: [...moon, 0], ...cam });
@@ -207,11 +213,15 @@ function reveal(F, t) {
 }
 // the eyes open
 function eyes(F, t) {
-  const d = twos(t), open = outBack(ramp(4.66, 4.84, d)), cam = { x: 642, y: 186, zoom: mix(3.55, 4.15, outCubic(ramp(4.3, 5.35, t))), roll: 0.055 };
-  roofs(F, t, { x: 700, y: 420, zoom: 2.1, roll: 0.055 }, { moon: [760, 330, 90], lit: 0.16 });
+  const lit = t >= 4.75 - 1e-6 && t < 4.75 + 2 / 24 - 1e-6, d = twos(t), open = outBack(ramp(4.66, 4.84, d)), cam = { x: 642, y: 186, zoom: mix(3.55, 4.15, outCubic(ramp(4.3, 5.35, t))), roll: 0.055 };
+  roofs(F, t, { x: 700, y: 420, zoom: 2.1, roll: 0.055 }, { moon: [760, 330, 90], lit: 0.16, flash: lit ? 0.45 : 0 });
   F.cels((P) => {
     P.boil = Math.floor(t * 8) % 3;
-    P.with(act(t, { x: 640, foot: 440, top: 40, snap: 4, keys: [[0, 0, 0.04, 0], [4.72, 0.04, -0.03, 0.02], [5.08, -0.02, 0, 0]] }), () => K.head(P, { t: d, expr: "power", open: Math.max(0.03, open), glow: open > 0.5 ? 1.3 + 1.4 * Math.exp(-Math.max(0, t - 4.8) * 5) : 0.7, grin: 0.1, brow: mix(4, 0, open), dy: 1.5 * Math.sin(t * 2), wind: 1.4, rim: "#8fd0ff" }));
+    P.with(act(t, { x: 640, foot: 440, top: 40, snap: 4, keys: [[0, 0, 0.04, 0], [4.72, 0.04, -0.03, 0.02], [5.08, -0.02, 0, 0]] }), () => K.head(P, { t: d, expr: "power", open: Math.max(0.03, open), glow: open > 0.5 ? 1.3 + 1.4 * Math.exp(-Math.max(0, t - 4.8) * 5) : 0.7, grin: 0.1, brow: mix(4, 0, open), dy: 1.5 * Math.sin(t * 2), wind: 1.4, rim: lit ? "#fff6c0" : "#8fd0ff" }));
+    if (lit) {
+      zap(P, [790, 66], [736, 250], t, 57, 3.6, 0.2);
+      glowAt(P, 752, 190, 66, 110, 0.3, [1.4, 1.2, 0.6]);
+    }
     // the charge's light sliding over the glass of the goggles
     const s = ramp(4.5, 5.2, t);
     for (const x of [592, 688]) P.line([[x - 30 + 60 * s, 150], [x - 2 + 60 * s, 102]], [0, 7, 0], HOT, { clip: oval(x, 127, 22, 19), a1: 0.9, wob: 0 });
@@ -443,6 +453,15 @@ function railgun(F, t) {
     fringe: 0.012 + 0.012 * chase,
   };
 }
+// panes off the burst wall coming past the lens, growing as they come
+function flying(P, t) {
+  for (let i = 0; i < 30; i++) {
+    const age = t - 13.0 - (i % 3) * 0.2 - 0.1 * hash(i + 3), d = outCubic(clamp(age * 1.5));
+    if (age < 0 || age > 0.75) continue;
+    const q = (i / 30) * 6.283 * 7 + hash(i), far = 90 + (420 + 380 * hash(i + 7)) * d;
+    shard(P, 540 + Math.cos(q) * far * 1.25, 370 + Math.sin(q) * far * 0.7 + 120 * age * age, (11 + 44 * hash(i + 11) ** 2) * (i % 5 ? 0.5 + 1.3 * d : 1 + 3 * d), q + age * 7 * (hash(i + 2) - 0.5), i * 13 + 5);
+  }
+}
 // close on a tower face: the line goes by and every pane goes out into the night
 function windows(F, t) {
   // the front has been running a quarter second when the cut arrives
@@ -467,6 +486,7 @@ function windows(F, t) {
     for (const s of [-1, 1]) P.line([[head - 190, 382 + s * 26], [head - 20, 382 + s * 66], [head + 200, 382 + s * 96]], [3, 9, 0], HOT, { wob: 0 });
     K.slug(P, head - 120, 382, -1.5708, 2.1);
   }, cam);
+  F.cels((P) => flying(P, t));
   F.cels((P) => { wire(P, [-200, 650], [1480, 520], 40, t, 7 * Math.exp(-a * 2), 12, 4); wire(P, [-200, 90], [1480, 30], 60, t, 6, 9, 1); }, cam);
   rain(F, t, 0.5);
   return { bloom: 0.7, zoomBlur: 0.07 * Math.exp(-a * 7) };
@@ -590,5 +610,5 @@ export function draw(F, t) {
   F.begin();
   F.jolt = t > 15.9 ? [0, 0] : shake(t, HITS);
   const end = SHOTS[i][1](F, t);
-  F.end({ t, ...(t >= dur - 0.8 - 1e-6 ? { bloom: 0, vig: 0, grain: 0, fringe: 0, sat: 1, knee: 1.05 } : { ...end, fade: clamp(end.fade ?? 0) }) });
+  F.end({ t, ...(t >= dur - 0.8 - 1e-6 ? { bloom: 0, vig: 0, grain: 0, fringe: 0, sat: 1, knee: 1.05 } : { ...end, fade: clamp(end.fade ?? 0) }), ...blow(F, t, STRIKES) });
 }

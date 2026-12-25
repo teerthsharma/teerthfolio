@@ -18,7 +18,9 @@ float smin(float a, float b, float k) { float h = max(k - abs(a - b), 0.) / k; r
 float seg(vec2 p, vec2 a, vec2 b, float ra, float rb) { vec2 e = b - a, w = p - a; float h = clamp(dot(w, e) / dot(e, e), 0., 1.); return length(w - e * h) - mix(ra, rb, h); }
 float splitAt(float x) { return uA.y * smoothstep(300., 520., x) * smoothstep(uA.x + 30., uA.x - 170., x); }
 float halfW(float x) { return (80. + 34. * smoothstep(400., 1400., x) + 11. * sin(x * .0137)) * (1. + .9 * uWide); }
-float wallH(float x, float s, float side) { return s * (1. - uWide * (side > 0. ? .4 : -.25)) * (70. + 62. * noise(vec2(x * .011 + side * 31., uT * .7)) + 24. * (1. - .7 * uWide) * noise(vec2(x * .04 - uT * 2., side * 9.))); }
+float chop1(float q) { return 1. - abs(noise(vec2(q, 3.)) * 2. - 1.); }
+float thrown() { return smoothstep(20., 80., uA.z); }
+float wallH(float x, float s, float side) { return s * (1. + thrown() * (.2 + (1.1 - uWide * (side > 0. ? .9 : .3)) * pow(chop1(x * .013 - uT * 2.6 + side * 7.), 3.))) * (1. - uWide * (side > 0. ? .4 : -.25)) * (70. + 62. * noise(vec2(x * .011 + side * 31., uT * .7)) + 24. * (1. - .7 * uWide) * noise(vec2(x * .04 - uT * 2., side * 9.))); }
 float chop(vec2 q) { return 1. - abs(noise(q) * 2. - 1.); }
 float ringR() { return 3000. * (1. - exp(-uB.z * 1.6)); }
 float seaH(vec2 q) {
@@ -33,7 +35,7 @@ float wall(vec3 p, float s) {
   float side = p.z > 0. ? 1. : -1., z = abs(p.z) - halfW(p.x);
   if (z > 220.) return z - 190.;
   if (z < -130.) return -z - 110.;
-  float H = wallH(p.x, s, side), k = max(H, 1.) / 100., y = p.y;
+  float H = wallH(p.x, s, side), k = clamp(H, 1., 125.) / 100., y = p.y;
   if (y > H + 34.) return y - H - 24.;
   z += (4. * sin(p.x * .06 + p.y * .03 - uT * 5. + side) + 7. * noise(vec2(p.x * .05, p.y * .03 - uT * 3.)) - 3.5) * k * (1. - .5 * uWide);
   y -= (chop(vec2(p.x * .07 - uT * 3.5, side * 7.)) - .5) * (30. - 20. * uWide) * k * smoothstep(H * .6, H, y);
@@ -50,7 +52,7 @@ float drops(vec3 p) {
   vec3 c = vec3(x + (r.x - .5) * 8., H - 12. * k + 44. * k * r.y * r.y, side * (halfW(x) - 24. * k - 30. * r2.x * s));
   return (length((p - c) * vec3(.34, .55, 1.)) - (.3 + 2.1 * r2.y * r2.y) * s) * .8;
 }
-float roof() { return 200. + 120. * uWide; }
+float roof() { return 200. + 120. * uWide + 160. * thrown(); }
 float map(vec3 p) {
   if (p.y > roof()) return p.y - roof() + 15.;
   float s = splitAt(p.x), h = seaH(p.xz);
@@ -184,7 +186,7 @@ vec4 skin(vec3 p, vec3 n, vec3 rd, float t) {
 
 float gCut = 1e5;
 vec4 over(vec4 acc, vec3 c, float a) { return vec4(c * a, a) + acc * (1. - a); }
-float beamR(float s) { return uA.z * (.2 + .8 * smoothstep(0., 210., s)) * (1. + .07 * sin(s * .06 - uT * 60.)); }
+float beamR(float s) { return uA.z * (.11 + .89 * smoothstep(0., 240., s)) * (1. + .07 * sin(s * .06 - uT * 60.)); }
 // the column: a white core in cyan in a deep blue lip, torn, shock rings standing off it, and a ball at its head
 vec4 beam(vec4 acc, vec3 ro, vec3 rd, float tmax, float L, float rings) {
   if (L <= 1. || uA.z < .5) return acc;
@@ -193,7 +195,7 @@ vec4 beam(vec4 acc, vec3 ro, vec3 rd, float tmax, float L, float rings) {
   s = clamp(w.x + t * b, 0., L);
   vec3 o3 = ro + rd * t - M - vec3(s, 0, 0); float dist = length(o3), R = beamR(s), phi = atan(o3.z, o3.y);
   float n1 = fbm(vec2(s * .011 - uT * 13., phi * 2.3)) - .5, n2 = fbm(vec2(s * .032 - uT * 26., phi * 5. + 9.)) - .5;
-  float q = dist / max(R, 1.), qe = q + n1 * .34 + n2 * .2, tb = t - R * sqrt(max(1. - q * q, 0.));
+  float q = dist / max(R, 1.), qe = q + n1 * .5 + n2 * .42, tb = t - R * sqrt(max(1. - q * q, 0.));
   vec4 front = vec4(0);
   if (rings > 0.) for (int j = 0; j < 8; j++) {
     int i = rd.x > 0. ? 7 - j : j;
@@ -209,7 +211,7 @@ vec4 beam(vec4 acc, vec3 ro, vec3 rd, float tmax, float L, float rings) {
     float al = (.6 + .25 * uWide) * smoothstep(70., 200., sk);
     if (tr < tb || q > 1.) front = over(front, col, al); else acc = over(acc, col, al);
   }
-  vec3 glow = vec3(.05, .24, .85) * exp(-max(dist - R, 0.) / (R * .75)) * .42 * uA.w + vec3(.02, .09, .4) * exp(-max(dist - R, 0.) / (R * 3.2)) * .5 * uA.w;
+  vec3 glow = vec3(.05, .24, .85) * exp(-max(dist - R, 0.) / (R * .55)) * .36 * uA.w + vec3(.02, .09, .4) * exp(-max(dist - R, 0.) / (R * 3.2)) * .5 * uA.w;
   float keep = 1. - smoothstep(gCut - 90., gCut, s);
   acc.rgb += glow * keep * smoothstep(1., 12., uA.z);
   if (qe < 1.04 && keep > 0.) {
@@ -217,9 +219,11 @@ vec4 beam(vec4 acc, vec3 ro, vec3 rd, float tmax, float L, float rings) {
     float st = chop(vec2(s * .006 - uT * 8., phi * 6. + n1 * 3.));
     c = mix(c, vec3(.08, .4, 1.05), step(.86, st) * step(qe, .8));
     c = mix(c, vec3(.55, 1.05, 1.3), step(.93, chop(vec2(s * .009 - uT * 14., phi * 11.))) * step(.55, qe) * step(qe, .82));
-    c = mix(c, vec3(1.22, 1.3, 1.4), step(q + n2 * .22, .5));
-    c = mix(c, vec3(.42, .92, 1.25), step(.88, chop(vec2(s * .007 - uT * 17., phi * 9. + n1 * 2.))) * step(.22, q) * step(qe, .66));
-    c = mix(c, vec3(.008, .016, .2), step(.92, qe));
+    c = mix(c, vec3(1.22, 1.3, 1.4), step(q + n2 * .22, .55));
+    c = mix(c, vec3(.52, .98, 1.28), step(.84, st) * step(.2, q) * step(qe, .72));
+    c = mix(c, vec3(.06, .3, .95), step(.95, chop(vec2(s * .004 - uT * 11., phi * 15. + n2 * 2.))) * step(.26, q));
+    c = mix(c, vec3(.42, .92, 1.25), step(.88, chop(vec2(s * .007 - uT * 17., phi * 9. + n1 * 2.))) * step(.3, q) * step(qe, .72));
+    c = mix(c, vec3(.008, .016, .2), step(.86, qe));
     acc = over(acc, c, smoothstep(1.04, 1.0, qe) * keep);
   }
   if (rings > 0. && L < uB.x - M.x - 8.) {
@@ -235,8 +239,8 @@ vec4 beam(vec4 acc, vec3 ro, vec3 rd, float tmax, float L, float rings) {
 float h3(vec3 p) { p = fract(p * .1031); p += dot(p, p.zyx + 31.32); return fract((p.x + p.y) * p.z); }
 float n3(vec3 p) { vec3 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f);
   return mix(mix(mix(h3(i), h3(i + vec3(1,0,0)), f.x), mix(h3(i + vec3(0,1,0)), h3(i + vec3(1,1,0)), f.x), f.y), mix(mix(h3(i + vec3(0,0,1)), h3(i + vec3(1,0,1)), f.x), mix(h3(i + vec3(0,1,1)), h3(i + 1.), f.x), f.y), f.z); }
-float capH() { float a = uB.z; return 60. + 385. * (1. - exp(-a * 6.)) + 165. * a; }
-float capR() { float a = uB.z; return 70. + 300. * (1. - exp(-a * 6.)) + 150. * a; }
+float capH() { float a = uB.z; return 90. + 690. * (1. - exp(-a * 7.)) + 290. * a; }
+float capR() { float a = uB.z; return 90. + 380. * (1. - exp(-a * 7.)) + 180. * a; }
 float mush(vec3 p) {
   float a = uB.z, g = 1. - exp(-a * 6.), hc = capH(), rc = capR(), rs = 34. + 82. * g, rad = length(p.xz);
   vec3 q = p - vec3(0, hc, 0);
@@ -456,7 +460,7 @@ const halfW = (x, wide) => (80 + 34 * smooth(400, 1400, x) + 11 * Math.sin(x * 0
 const lips = (head, walls, wide) => (i, t) => {
   const side = i % 2 ? 1 : -1, x = 420 + 1500 * hash(i + 3), f = (t * (0.9 + hash(i + 7)) + hash(i)) % 1;
   if (x > head - 40 || walls < 0.3) return null;
-  const up = 30 + 110 * hash(i + 11), y = 96 * walls * (0.8 + 0.35 * hash(i + 13)) + up * f - 90 * f * f;
+  const up = 30 + 190 * hash(i + 11) ** 2, y = 96 * walls * (0.8 + 0.35 * hash(i + 13)) + up * f - 90 * f * f;
   return { p: [x + 60 * f, y, side * (halfW(x, wide) - 18 - 34 * f * hash(i + 5) + 40 * hash(i + 9))], r: 0.5 + 2.6 * hash(i + 17) ** 2, a: 1 - f * f, max: 11 };
 };
 
@@ -520,7 +524,7 @@ export function gulfShot(F, t) {
   const a = t - 13.2, wide = a >= 1.3 - 1e-6, view = viewAt(wide ? WIDE : a < 0.25 - 1e-6 ? CHARGE : a < 0.46 - 1e-6 ? ERUPT : TRENCH, a), { f, r, u, lens } = basis(view);
   const far = COPY, head = a < 0.17 ? 224 : spline(HEAD, a)[0];
   const walls = wide ? 1.35 - 0.92 * smooth(2.0, 2.5, a) : a < 0.46 - 1e-6 ? smooth(0.27, 0.5, a) : 1;
-  const radius = 42 * outBack(ramp(0.17, 0.3, a)) * (1 + 0.04 * Math.sin(t * 47)) * (1 - ramp(1.98, 2.16, a));
+  const radius = 84 * outBack(ramp(0.17, 0.3, a)) * (1 + 0.04 * Math.sin(t * 47)) * (1 - ramp(1.98, 2.16, a));
   const light = a < 0.17 ? 0.16 + 1.2 * a : 1 - ramp(1.98, 2.2, a);
   const hit = a >= 1.2 ? a - 1.2 + 1 / 48 : -1, boom = a >= 1.92 - 1e-6 ? a - 1.92 + 1 / 48 : -1;
   const col = colossus(t, a);
@@ -528,7 +532,7 @@ export function gulfShot(F, t) {
   const world = (mode, far = 0) => F.g.draw(F.air.TC_GULF, F.paint, { ...uni, uMode: mode, uFar: far }, mode ? "over" : null);
   const seal = stand(F, view, M, { ax: col.mouth[0], foot: col.mouth[1], px: 600, m: 290 });
   const sheet = { x: 640, y: 360 }, mouth = at(view, M);
-  const hot = boom > 0 ? smooth(0, 0.1, boom) : 0;
+  const hot = boom > 0 ? 0.6 + 0.4 * smooth(0, 0.1, boom) : 0;
   const NIGHT = { bloom: 0.62 + 0.2 * hot, knee: 0.95, tint: [0.95 + 0.09 * hot, 0.98 - 0.01 * hot, 1.05 - 0.05 * hot], vig: 0.5, bars: 0.07, fringe: 0.012 };
 
   if (a >= 0.17 - 1e-6 && a < 0.25 - 1e-6) {
@@ -540,8 +544,8 @@ export function gulfShot(F, t) {
     F.cels((P) => P.with(col.pose, () => figure(solid(P), { ...col.body, foam: 0, wet: 0, sheet: 0 })), seal);
     F.cels((P) => {
       const x = mouth.x, y = mouth.y, k = second ? 1.6 : 1;
-      P.fill([[x, y - 26 * k, 1], [x + 1100, y - 190 * k, 1], [x + 1100, y + 210 * k, 1], [x, y + 26 * k, 1]], { col: "#000000", wob: 6 });
-      P.fill([[x, y - 12 * k, 1], [x + 1100, y - 110 * k, 1], [x + 1100, y + 130 * k, 1], [x, y + 12 * k, 1]], { col: "#ffffff", wob: 6 });
+      P.fill([[x, y - 44 * k, 1], [x + 1100, y - 300 * k, 1], [x + 1100, y + 320 * k, 1], [x, y + 44 * k, 1]], { col: "#000000", wob: 6 });
+      P.fill([[x, y - 26 * k, 1], [x + 1100, y - 210 * k, 1], [x + 1100, y + 230 * k, 1], [x, y + 26 * k, 1]], { col: "#ffffff", wob: 6 });
       const eyes = anchors(col.body).eyes.map(([px, py]) => col.pose(px, py));
       P.fill(circle(x, y, 40 * k, 40 * k, 16), { col: "#ffffff", wob: 3 });
       for (const [ex, ey] of eyes) { const sx = 640 + seal.sx + seal.zoom * (ex - seal.x), sy = 360 + seal.sy + seal.zoom * (ey - seal.y); P.fill([[sx - 30, sy - 11, 1], [sx + 26, sy + 2, 1], [sx - 6, sy + 9]], { col: "#ffffff", wob: 0 }); }
@@ -624,7 +628,7 @@ export function gulfShot(F, t) {
     }
   }
   F.cels((P) => {
-    motes(P, view, t, 110, lips(head, walls, wide));
+    motes(P, view, t, radius > 20 ? 260 : 110, lips(head, walls, wide));
     if (!wide && a > 0.5) motes(P, view, t, 36, (i) => ({ p: [380 + 1100 * hash(i + 31), 8 + 120 * hash(i + 37) ** 2, (hash(i + 41) - 0.5) * 150], r: 0.25 + 0.8 * hash(i + 43) ** 3, a: 0.85, max: 11 }));
     if (boom > 0.08) motes(P, view, t, 90, (i, T) => {
       const q = T - 15.14; if (q < 0) return null;
@@ -632,6 +636,25 @@ export function gulfShot(F, t) {
       return { p: [far + Math.cos(g) * v * q, 120 + up * q - 420 * q * q, Math.sin(g) * v * q], r: 3 + 7 * hash(i + 3) ** 2, a: 1 - ramp(0.45, 0.75, q), max: 9, draw: (P, x, y, dx, dy, r, a1, j) => { const L = Math.hypot(dx, dy) || 1, k = Math.min(9, 1.5 + L / r); P.line([[x - (dx / L) * r * k, y - (dy / L) * r * k], [x, y], [x + (dx / L) * r, y + (dy / L) * r]], [0, r * 1.2, 0.3], j % 3 ? [2.2, 1.1, 0.6] : [2.4, 2, 2.2], { a1, wob: 0 }); } };
     });
   }, sheet);
+  if (boom > 0.06) {
+    const o = at(view, [far, 200, 0]);
+    F.cels((P) => {
+      for (let i = 0; i < 16; i++) {
+        const q = boom - 0.06 - 0.22 * hash(i + 90); if (q < 0 || q > 0.62) continue;
+        const g = (i / 16) * 6.283 + hash(i + 91), d = 130 * q + 2100 * q * q, u = Math.cos(g), v = Math.sin(g) * 0.62 - 0.12, x = o.x + u * d, y = o.y + v * d + 420 * q * q, R = (8 + 36 * hash(i + 92)) * (0.5 + 5.5 * q), w = i * 1.7 + t * (4 + 7 * hash(i + 93));
+        const chunk = Array.from({ length: 6 }, (_, j) => { const h = w + j * 1.047 + 0.6 * hash(i * 7 + j), m = R * (0.5 + 0.8 * hash(i * 5 + j)), c = Math.cos(h) * m * 1.5, n = Math.sin(h) * m * 0.62; return [x + c * u - n * v, y + c * v + n * u, 1]; });
+        for (const o2 of [-0.5, 0.5]) P.line([[x - u * R * 3.6 - v * R * o2, y - v * R * 3.6 + u * R * o2], [x - v * R * o2, y + u * R * o2]], [0, R * 0.2], [1.6, 0.45, 0.8], { wob: 0 });
+        P.fill(chunk, { col: "#1c0a34", ink: "#05030c", inkW: 4, rim: [2.2, 0.9, 0.5], rimW: 3 + R * 0.14, rimDir: [-u, -v], wob: 1 });
+        P.fill([chunk[0], chunk[1], chunk[2], [x, y, 1]], { col: "#7a2470", wob: 0 }); P.fill([chunk[3], chunk[4], [x, y, 1]], { col: "#3c1254", wob: 0 });
+        P.line([chunk[0], [x, y], chunk[3]], [1, 3 + R * 0.03, 1], "#05030c", { wob: 2 });
+      }
+    }, sheet);
+  }
+  if (boom > 0 && boom < 2 / 24) {
+    for (const [dx, dy] of [[-11, 0], [11, -7], [0, -12]]) F.cels((P) => P.with(col.pose, () => figure(flat(P, "#ffffff"), { ...col.body, foam: 0, wet: 0, sheet: 0 })), { ...seal, sx: seal.sx + dx, sy: seal.sy + dy });
+    F.cels((P) => P.with(col.pose, () => figure(solid(P), { ...col.body, foam: 0, wet: 0, sheet: 0 })), seal);
+    F.cels((P) => { for (const [px, py] of anchors(col.body).eyes) { const [ex, ey] = col.pose(px, py), sx = 640 + seal.sx + seal.zoom * (ex - seal.x), sy = 360 + seal.sy + seal.zoom * (ey - seal.y); P.fill([[sx - 30, sy - 12, 1], [sx + 27, sy + 2, 1], [sx - 6, sy + 11]], { col: "#ffffff", wob: 0 }); } }, sheet);
+  }
   if (col.wound || (wide && hot === 0)) F.sky("TC_RAIN", { t, k: 0.4, blend: "add" });
   const speed = wide ? 0 : smooth(0.46, 0.6, a) * (1 - smooth(1.12, 1.2, a));
   if (speed > 0) {

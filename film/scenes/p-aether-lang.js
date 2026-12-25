@@ -9,6 +9,7 @@ import { coil, serpent } from "../cast/ringwright-serpent.js";
 import { glyph } from "../cast/ringwright-script.js";
 import { BITE, RINGWELL, shot } from "../cast/ringwright-space.js";
 import { space } from "../space.js";
+import { strike } from "../strike.js";
 import { CITY, crane, NEAR } from "../cast/ringwright-stage.js";
 import { mix } from "../painter.js";
 
@@ -19,6 +20,11 @@ const PUP = [640, 570], FEET = 618; // the pup in the plates
 const TEAL = "#14a39b";
 const REVEAL = 66 / 24, CLAP = 310 / 24, TEAR = 318 / 24;
 const HITS = [[REVEAL, 20], [5.45, 14], [9.35, 15, 0.2], [BITE, 26, 0.13], [CLAP, 40, 0.3], [13.5, 30, 0.45]];
+// shocks only, each two frames after contact: the film's own two drawings come first
+const STRIKES = [
+  { t: BITE + 2 / 24, x: 850, y: 280, k: 1.3, col: "#bfffee", ink: "#06100e", flat: 0, chips: 22 },
+  { t: CLAP + 2 / 24, x: 555, y: 540, k: 1.2, col: "#e8fffb", ink: "#06100e", flat: 0, chips: 22 },
+];
 
 const air = (F, t, cx, cy, r, close, cam = {}, k = 1) => F.sky("RINGSKY", { t, a: TEAL, b: [cx, cy, r, close], k, ...cam });
 const place = (x, floor, k) => (px, py) => [x + (px - 640) * k, floor + (py - 1200) * k, k];
@@ -256,6 +262,7 @@ const SHOTS = [
     if (t >= 13.5 && t < 13.5 + 1 / 24) return panel(F);
     // wider and wider until the cut: halves, rift and camera never settle
     const a = t - TEAR, open = outCubic(ramp(0, 0.75, a)), more = ramp(13.55, 14.7, t), gap = 30 + 270 * outBack(ramp(0.18, 0.8, a)) + 70 * more;
+    const fly = ramp(13.42, 14.3, t), near = 1 / (1 - 0.65 * fly); // the halves sweep out past the lens
     const RX = 790, cam = { x: 640, y: 360 - 14 * open - 12 * more, zoom: mix(1.16, 1.02, outCubic(a)) + 0.08 * more, roll: 0.07 + 0.03 * more };
     well(F, t, cam, { cx: RX, cy: 300, r: 250, close: 1, scrolls: false, broke: TORN });
     const w = 16 + 170 * outBack(ramp(0.18, 0.8, a)) + 170 * more;
@@ -265,11 +272,11 @@ const SHOTS = [
     const spread = hit ? mix(mix(0.35, 1.06, outBack(ramp(13.5, 13.75, d))), 0.84, settle) + 0.3 * ramp(14.2, 14.7, d) : mix(0.3, 0.05, ramp(TEAR, 13.46, d));
     const lean = hit ? mix(-0.24, -0.13, settle) - 0.06 * ramp(14.2, 14.7, d) : 0.05;
     F.cels((P) => {
-      for (const [part, s] of [["left", -1], ["right", 1]]) ring(P, { x: RX + s * gap, y: 300 + 24 * open, r: 230, t: 11.5, close: 1, freeze: 1, part, roll: s * (0.22 * open + 0.2 * more), w: 36 });
+      for (const [part, s] of [["left", -1], ["right", 1]]) ring(P, { x: 640 + (RX + s * (30 + (gap - 30 + 250 * fly) * (s > 0 ? 0.35 : 1)) - 640) * near, y: 360 + (24 * open - 60) * near + 60 * fly, r: 230 * near, t: 11.5, close: 1, freeze: 1, part, roll: s * (0.22 * open + 0.2 * more + 0.25 * fly), w: 36 * near });
       burst(P, a - 0.18, RX, 300, 70, 900, "#e8fffb", 33);
       const ice = (v) => coil(RX, 300, 300, 0.85, 5.6 - v * 3.9), broke = ramp(13.24, 14.7, t);
       serpent(P, { at: ice, head: t < 13.5 ? 1 : 0, w: 66, open: 1, frost: 1, shatter: broke, t: 11.42, cx: RX, cy: 300 });
-      for (let i = 0; i < 46; i++) { const h = hash(i + 500), s = i % 2 ? 1 : -1, v = outCubic(a * (0.5 + h)) + 0.3 * more, x = RX + s * (110 + 640 * v * hash(i + 501)), y = 300 + (hash(i + 502) - 0.5) * 620 + 160 * a * a, r = 7 + 34 * h * h, th = h * 6 + a * 4 * s; P.fill([[x + r * Math.cos(th), y + r * Math.sin(th), 1], [x + r * 0.5 * Math.cos(th + 2), y + r * 0.5 * Math.sin(th + 2), 1], [x + r * 0.8 * Math.cos(th + 3.9), y + r * 0.8 * Math.sin(th + 3.9), 1]], { col: "#0d4a41", ink: "#021210", inkW: 2, rim: "#d8fff6", rimW: 4, rimDir: [-s, -0.3] }); }
+      for (let i = 0; i < 46; i++) { const h = hash(i + 500), s = i % 2 ? 1 : -1, v = outCubic(a * (0.5 + h)) + 0.3 * more, x = RX + s * (110 + 1000 * v * hash(i + 501)), y = 300 + (hash(i + 502) - 0.5) * (620 + 500 * fly) + 160 * a * a, r = (7 + 34 * h * h) * (1 + 1.8 * fly * h), th = h * 6 + a * 4 * s; P.fill([[x + r * Math.cos(th), y + r * Math.sin(th), 1], [x + r * 0.5 * Math.cos(th + 2), y + r * 0.5 * Math.sin(th + 2), 1], [x + r * 0.8 * Math.cos(th + 3.9), y + r * 0.8 * Math.sin(th + 3.9), 1]], { col: "#0d4a41", ink: "#021210", inkW: 2, rim: "#d8fff6", rimW: 4, rimDir: [-s, -0.3] }); }
       dais(P, 594, 690, 320, t);
       P.fill([[380, 700], [500, 700], [720, 820], [160, 820]], { col: [0.8, 1.1, 1.1], add: 1, soft: 30, a1: 0.35 * open });
       // seen from the floor: the flippers and skirt near and big, the head tipped back, the trunk thrown away from the rift
@@ -364,5 +371,5 @@ export function draw(F, t) {
   while (i > 0 && SHOTS[i][0] > t + 1e-6) i--;
   F.begin();
   F.jolt = t > 15.8 || (t > 11.75 && t < 12.2) ? [0, 0] : shake(t, HITS);
-  F.end({ t, ...SHOTS[i][1](F, t) });
+  F.end({ t, ...SHOTS[i][1](F, t), ...strike(F, t, STRIKES) });
 }

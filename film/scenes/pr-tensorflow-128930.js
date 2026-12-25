@@ -7,6 +7,7 @@ import { barge, crate, heli, rig, splash } from "../cast/tide-colossus-set.js";
 import { gulfShot, loadGulf } from "../cast/tide-colossus-space.js";
 import { loadStage, stageShot } from "../cast/tide-colossus-stage.js";
 import { flip, SKULL, turn } from "../cast/seal-head.js";
+import { strike } from "../strike.js";
 import { act, burst, clamp, hash, inCubic, outBack, outCubic, ramp, shake, smooth, twos } from "../fx.js";
 import { mix, mixc } from "../painter.js";
 
@@ -14,6 +15,12 @@ export const dur = 20.4;
 export const fps = 24;
 const PUP = [581, 593]; // where the pup rests on the plates, sheet px
 const HITS = [[1.55, 9], [2.0, 4], [5.0, 9], [5.62, 16, 0.4], [7.0, 34, 0.34], [8.0, 16, 0.3], [8.55, 18, 0.25], [9.45, 6], [13.375, 34, 0.2], [13.66, 22, 0.35], [14.0, 12, 0.4], [14.42, 40, 0.2], [14.5, 14, 0.3], [15.125, 34, 0.4], [16.7, 9], [17.25, 14]];
+
+const STRIKES = [
+  { t: 7.083, x: 610, y: 270, k: 1.1, col: "#dcecff", flat: 0 },
+  { t: 13.458, x: 330, y: 385, k: 1.15, col: "#9fd8ff", flat: 0, ink: "#060817" },
+  { t: 15.125, x: 640, y: 320, k: 1.35, col: "#ff8ab8", cut: 0.5, ink: "#14041f", chips: 24 },
+];
 
 // ---- painted air: a night sky, the sea (twice: behind the cels, and over their waterline), the beam, rain
 const TURN = /* glsl */ `
@@ -349,7 +356,8 @@ const SHOTS = [
       const m = anchors(body).chest, orbit = (t - 5.6) * 0.5, blown = t > 7.05 ? 90 * outCubic(ramp(7.05, 7.35, t)) : 0;
       heli(P, { x: 250 + 150 * orbit - blown, y: 170 - 26 * orbit + 6 * Math.sin(t * 4) - blown * 0.4, s: 0.6, t, aim: [m[0] - 420 + 40 * Math.sin(t * 2), 620] });
       heli(P, { x: 1180 - 90 * orbit + blown, y: 270 + 12 * Math.sin(t * 3 + 2) - blown * 0.3, s: 0.46, t, flip: -1, aim: [m[0] + 390, 600 + 30 * Math.sin(t * 2.6)] });
-      // the force of it, on ones
+      // the force of it, on ones: rings of air off the jaws, then the voice
+      if (t > 7.08) { const [mx, my] = pose(...anchors(body).mouth); for (let i = 0; i < 4; i++) { const e = t - 7.08 - i * 0.11; if (e > 0 && e < 0.55) arcs(P, mx, my, 100 + 760 * outCubic(e * 1.5), 0.82, 19 - 24 * e, "#cfe6ff", 1 - e / 0.55, i * 13 + Math.floor(t * 24)); } }
       if (t > 7.0) { const [mx, my] = pose(...anchors(body).mouth), g = t - 7.0; for (let i = 0; i < 3; i++) { const e = g - i * 0.15; if (e > 0) roarRing(P, mx, my, 310 + 440 * outCubic(e * 1.3), 46 - 30 * ramp(0, 0.6, e) - i * 6, 1 - ramp(0.3, 0.75, e), i * 5 + Math.floor(t * 12)); } const lips = [566, 714].map((x) => pose(...anchors(body).at(x, 286, 24))); spit(P, t - 7.1, lips, 150, 9); spit(P, t - 7.45, lips, 110, 57); }
     }, cam);
     rain(F, t, 1.1);
@@ -543,5 +551,5 @@ export function draw(F, t) {
   F.jolt = t > 18.9 ? [0, 0] : shake(t, HITS);
   const look = SHOTS[i][1](F, t);
   surge(F, t);
-  F.end({ t, ...look });
+  F.end({ t, ...look, ...strike(F, t, STRIKES) });
 }
