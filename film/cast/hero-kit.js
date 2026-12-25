@@ -40,7 +40,7 @@ export function palm(P, { side = 1, rim, sleeve = ["#2b2f4e", "#0d0e20"], paw } 
 }
 // a throwing knife: point at (x, y), pointing along ang, length L
 export function knife(P, x, y, ang, L, o = {}) {
-  const c = Math.cos(ang), s = Math.sin(ang), at = (u, v, k) => [x - c * u * L - s * v * L, y - s * u * L + c * v * L, k], ink = { ink: INK, inkW: Math.max(1.5, L * 0.02) };
+  const c = Math.cos(ang), s = Math.sin(ang), at = (u, v, k) => [x - c * u * L - s * v * L, y - s * u * L + c * v * L, ...(k ? [k] : [])], ink = { ink: INK, inkW: Math.max(1.5, L * 0.02) };
   P.fill([at(0.62, -0.032), at(0.98, -0.036), at(1, 0), at(0.98, 0.036), at(0.62, 0.032)], { col: "#4b3a5c", col2: "#1c1428", grad: [...at(0.8, -0.04), ...at(0.8, 0.04)], hard: 0.7, ...ink, ...o });
   P.fill([at(0.58, -0.085, 1), at(0.63, -0.085, 1), at(0.63, 0.085, 1), at(0.58, 0.085, 1)], { col: "#ffd76a", col2: "#9c5a12", grad: [...at(0.6, -0.08), ...at(0.6, 0.08)], hard: 0.7, ...ink, ...o });
   P.fill([at(0, 0, 1), at(0.1, -0.046), at(0.58, -0.054, 1), at(0.58, 0.054, 1), at(0.16, 0.04)], { col: "#ffffff", col2: "#8b95b4", grad: [...at(0.3, -0.03), ...at(0.3, 0.03)], hard: 0.95, ...ink, ...o });
