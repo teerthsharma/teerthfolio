@@ -107,8 +107,8 @@ const giorno = {
     for (const [x, y, r] of [[572, 104, 37], [708, 104, 37], [640, 92, 43]]) {
       const ring = (k, n = 18) => Array.from({ length: n }, (_, i) => [x + r * k * Math.cos(i * 6.2832 / n), y + r * k * 0.96 * Math.sin(i * 6.2832 / n)]);
       P.fill(ring(1), { z: 20, col: GOLD[0], col2: GOLD[1], grad: [x - r * 0.6, y - r * 0.6, x + r * 0.7, y + r * 0.6], hard: 0.7, ink: INK, inkW: 4 });
-      P.fill(ring(0.42), { z: 20, col: GOLD[3], ink: INK, inkW: 3 });
-      P.line(Array.from({ length: 22 }, (_, i) => { const a = i * 0.36, k = mix(0.46, 0.92, i / 21); return [x + r * k * Math.cos(a), y + r * k * Math.sin(a)]; }), [0, 3, 3, 2, 0], GOLD[3], { z: 20 });
+      P.fill(ring(0.2), { z: 20, col: GOLD[2], ink: INK, inkW: 2.4 });
+      P.line(Array.from({ length: 34 }, (_, i) => { const a = i * 0.36, k = mix(0.2, 0.98, i / 33); return [x + r * k * Math.cos(a), y + r * k * Math.sin(a)]; }), [4, 4.4, 4.4, 4, 3], INK, { z: 20 });
       P.line([[x - r * 0.72, y - r * 0.2], [x - r * 0.5, y - r * 0.56], [x - r * 0.1, y - r * 0.74]], [0, 6, 0], GOLD[4], { z: 20 });
     }
   },

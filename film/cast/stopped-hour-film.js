@@ -4,6 +4,7 @@ import { burst, hash, inCubic, outBack, outCubic, ramp, smooth, twos } from "../
 import { mix } from "../painter.js";
 import { flat, homeward, hush, keep, knife, lens, LOOK, motes, nth, oval, palm, rays, SHEET } from "./hero-kit.js";
 import { lowkey } from "./hoard-aura.js";
+import { cry, CRY, heat, menace, PAST, punch, sound, volley } from "./rush-kit.js";
 import * as S from "./stopped-hour-seal.js";
 
 export const PUP = [646, 560];
@@ -33,7 +34,7 @@ export function rise(F, t) {
 export function reveal(F, t) {
   const u = ramp(2.5, 3.6, t);
   cairo(F, t, { cam: { zoom: 1 + 0.07 * u } });
-  F.cels((P) => S.menace(P, t, [[196, 190, 128, -0.1], [120, 372, 96, 0.08], [1128, 470, 104, 0.1]], { fill: "#c58bff" }));
+  F.cels((P) => menace(P, t, [[196, 190, 128, -0.1], [120, 372, 96, 0.08], [1128, 470, 104, 0.1]], { fill: "#c58bff" }));
   F.cels((P) => { S.body(P); S.head(P, { t: twos(t), yaw: -0.18 + 0.06 * u, pitch: -0.08, roll: -0.06, dy: 4, wind: 2.2 - u }); }, { x: 640, y: mix(330, 304, u), zoom: mix(0.9, 1.06, outCubic(u)), roll: -0.04 });
   dust(F, t);
   return { ...LOOK, zoomBlur: 0.1 * Math.exp(-(t - 2.5) * 12) };
@@ -50,7 +51,7 @@ export function parts(F, t) {
 export function facing(F, t) {
   const u = ramp(4.5, 5.35, t);
   cairo(F, t, { x: 300, y: 250, r: 120 });
-  F.cels((P) => S.menace(P, t, [[1080, 200, 118, 0.1], [1160, 380, 92, -0.08], [170, 500, 96, -0.12]], { fill: "#8fb0ff" }));
+  F.cels((P) => menace(P, t, [[1080, 200, 118, 0.1], [1160, 380, 92, -0.08], [170, 500, 96, -0.12]], { fill: "#8fb0ff" }));
   F.cels((P) => { const D = lowkey(P, [0.78, 0.66, 0.92], [0.95, 0.86, 1]); S.man(D, { look: [-3, 0] }); }, { x: 640, y: mix(330, 300, u), zoom: mix(0.98, 1.12, outCubic(u)), roll: 0.03 });
   dust(F, t, 40);
   return LOOK;
@@ -158,21 +159,6 @@ export function goes(F, t) {
   return rush(F, t);
 }
 // ---- 13.52 the rush: the golden one, his face, the man under it, and the last fist. Every second frame throws a new handful ------------------------------
-const PAST = [[[0.8, 0.5, 0.42], [0.85, 0.55, 0.45]], [[0.6, 0.28, 0.3], [0.65, 0.32, 0.34]]]; // the last handful and the one before it, darker
-const CRY = { gold: { fill: "#ffe84a" }, white: { fill: "#ffffff", edge: "#5a0c8a" }, red: { fill: "#ff3a24", edge: "#fff3c0" } };
-function heat(F, t, top, low, streak) {
-  const n = Math.floor(t * 24);
-  F.cels((P) => { P.fill(SHEET, { col: top, col2: low, grad: [640, 40, 640, 700], wob: 0 }); rays(P, 640, 340, 84, 230, streak, n * 13, 0.03); rays(P, 640, 340, 40, 360, "#fff3c0", n * 7, 0.012); });
-}
-// a handful thrown at the camera out of two shoulders: the last two handfuls hang darker behind the new one
-function volley(F, t, many, o = {}) {
-  const n = Math.floor(t * 12);
-  for (const back of [2, 1, 0]) F.cels((P) => {
-    const D = back ? lowkey(P, ...PAST[back - 1]) : P, list = [];
-    for (let i = 0; i < many; i++) { const h = (n - back) * 31 + i * 7, s = i & 1 ? 1 : -1, r = mix(o.r0 ?? 250, 560, hash(h)), a = mix(-0.95, 0.95, hash(h + 1)); list.push([640 + s * r * Math.cos(a), 340 + r * 0.62 * Math.sin(a), mix(0.55, 1.6, hash(h + 2) ** 2) * (1 - 0.14 * back), s]); }
-    for (const [x, y, k, s] of list.sort((p, q) => p[2] - q[2])) S.punch(D, x, y, k, s * 0.16, [640 + s * (o.sx ?? 330), o.sy ?? 470, 0.5]);
-  });
-}
 function rush(F, t) {
   const n = Math.floor(t * 12), beat = Math.exp(-((t * 12) % 1) * 3), out = { ...LOOK, bloom: 0.4, zoomBlur: 0.02, fringe: 0.012 };
   if (t < 14.7) { // the golden one
@@ -180,13 +166,13 @@ function rush(F, t) {
     heat(F, t, "#d2480c", "#5a0c3a", "#ffb21c");
     F.cels((P) => S.world(P, { t, glow: 1.4 }), { x: 640, y: 270, zoom: 1.0 + 0.12 * u + 0.03 * beat, roll: 0.03 * (n & 1 ? 1 : -1) });
     volley(F, t, 8 + Math.floor(6 * u));
-    F.cels((P) => { S.cry(P, t, 96, 40, 150, 6, CRY.gold); S.cry(P, t + 0.2, 1170, -30, 150, 6, CRY.gold); });
+    F.cels((P) => { cry(P, t, 96, 40, 150, 6, CRY.gold); cry(P, t + 0.2, 1170, -30, 150, 6, CRY.gold); });
     return { ...out, flash: 0.35 * beat * (n % 3 === 0), flashC: [1, 0.85, 0.4] };
   }
   if (t < 15.5) { // his face, in the middle of it
     const u = ramp(14.7, 15.5, t);
     heat(F, t, "#7a1cc8", "#1a0638", "#ff4ad0");
-    F.cels((P) => { S.cry(P, t, 150, 60, 190, 5, CRY.gold); S.cry(P, t + 0.2, 1090, -40, 190, 5, CRY.gold); });
+    F.cels((P) => { cry(P, t, 150, 60, 190, 5, CRY.gold); cry(P, t + 0.2, 1090, -40, 190, 5, CRY.gold); });
     F.cels((P) => { S.body(P); S.head(P, { t: twos(t), pitch: 0.06, dy: 4, open: 1.1, grin: 1.15, wind: 4 }); }, { x: 640 + 5 * (n & 1 ? 1 : -1), y: 236, zoom: mix(1.5, 1.95, u) + 0.05 * beat, roll: 0.04 * (n & 1 ? 1 : -1) });
     volley(F, t, 6, { r0: 500, sx: 560, sy: 800 });
     return { ...out, zoomBlur: 0.03 };
@@ -195,8 +181,8 @@ function rush(F, t) {
     const u = ramp(15.5, 16.45, t), dark = n % 4 === 3;
     if (dark) F.cels((P) => { P.fill(SHEET, { col: "#fff3c0", wob: 0 }); rays(P, 640, 320, 70, 240, NIGHT, n * 11, 0.024); }); else heat(F, t, "#e0641c", "#7a0c2a", "#ffd23a");
     F.cels((P) => S.man(dark ? flat(P, NIGHT) : P, { wide: 1, look: [3, -2] }), { x: 640 + 46 * (hash(n) - 0.5), y: 270 + 30 * (hash(n + 7) - 0.5), zoom: 1.15 + 0.1 * u, roll: 0.22 * (hash(n + 3) - 0.5) });
-    for (const back of [1, 0]) F.cels((P) => { const D = back ? lowkey(P, ...PAST[0]) : P; for (let i = 0; i < 9; i++) { const h = (n - back) * 23 + i * 5, a = ((i + hash(h)) / 9) * 6.2832, r = mix(150, 330, hash(h + 1)); S.punch(D, 640 + r * 1.25 * Math.cos(a), 330 + r * 0.8 * Math.sin(a), mix(0.7, 1.15, hash(h + 2)), a - 1.5708); } });
-    F.cels((P) => { const c = dark ? CRY.red : CRY.white; S.cry(P, t, 80, 30, 130, 7, c); S.cry(P, t + 0.2, 1200, -40, 130, 7, c); if (u > 0.4) { S.cry(P, t + 0.1, 300, -60, 110, 7, c); S.cry(P, t + 0.3, 990, -20, 110, 7, c); } });
+    for (const back of [1, 0]) F.cels((P) => { const D = back ? lowkey(P, ...PAST[0]) : P; for (let i = 0; i < 9; i++) { const h = (n - back) * 23 + i * 5, a = ((i + hash(h)) / 9) * 6.2832, r = mix(150, 330, hash(h + 1)); punch(D, 640 + r * 1.25 * Math.cos(a), 330 + r * 0.8 * Math.sin(a), mix(0.7, 1.15, hash(h + 2)), a - 1.5708); } });
+    F.cels((P) => { const c = dark ? CRY.red : CRY.white; cry(P, t, 80, 30, 130, 7, c); cry(P, t + 0.2, 1200, -40, 130, 7, c); if (u > 0.4) { cry(P, t + 0.1, 300, -60, 110, 7, c); cry(P, t + 0.3, 990, -20, 110, 7, c); } });
     return { ...out, flash: 0.3 * beat * (n % 2), flashC: [1, 0.9, 0.6] };
   }
   const f = Math.floor((t - 16.75) * 24 + 0.01);
@@ -204,19 +190,19 @@ function rush(F, t) {
     const u = ramp(16.45, 16.75, t), k = 0.5 + 3.6 * inCubic(u);
     F.cels((P) => { P.fill(SHEET, { col: "#1a0638", wob: 0 }); rays(P, 640, 360, 90, 200 + 200 * u, "#ffcf3d", nth(t, 16.4) * 9, 0.024); });
     F.cels((P) => S.world(flat(P, "#5a1c0c"), { t }), { x: 640, y: 300, zoom: 1.2 });
-    F.cels((P) => S.punch(P, 640, 370, k, -0.12, [760, 470, 0.7]));
+    F.cels((P) => punch(P, 640, 370, k, -0.12, [760, 470, 0.7]));
     return { ...out, zoomBlur: 0.12 * u, bars: 0.12 };
   }
   const [bg, fg] = f % 2 ? [NIGHT, "#ff3a24"] : ["#ffffff", NIGHT];
   F.cels((P) => { P.fill(SHEET, { col: bg, wob: 0 }); rays(P, 640, 360, 50, 60 + 70 * f, fg, f * 19, 0.034); });
-  F.cels((P) => { S.sound(P, "mu", 380, 390, 380, { rot: -0.1, fill: f % 2 ? "#ffe84a" : "#ff3a24", edge: f % 2 ? "#5a0c8a" : NIGHT, w: 0.2 }); S.sound(P, "da", 810, 390, 380, { rot: -0.1, fill: f % 2 ? "#ffe84a" : "#ff3a24", edge: f % 2 ? "#5a0c8a" : NIGHT, w: 0.2 }); });
+  F.cels((P) => { sound(P, "mu", 400, 400, 340, { rot: -0.1, fill: f % 2 ? "#ffe84a" : "#ff3a24", edge: f % 2 ? "#5a0c8a" : NIGHT, w: 0.2 }); sound(P, "da", 800, 400, 340, { rot: -0.1, fill: f % 2 ? "#ffe84a" : "#ff3a24", edge: f % 2 ? "#5a0c8a" : NIGHT, w: 0.2 }); });
   return { bloom: 0.1, vig: 0, grain: 0.05, bars: 0.085 };
 }
 // ---- 17.00 quiet again -----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
 export function still(F, t) {
   const u = ramp(17, 18, t);
   cairo(F, t, { x: 420, y: 220, r: 200, cam: { zoom: 1.03 + 0.04 * u } });
-  F.cels((P) => S.menace(P, t, [[190, 480, 96, -0.1], [1140, 200, 110, 0.1]], { fill: "#c58bff" }));
+  F.cels((P) => menace(P, t, [[190, 480, 96, -0.1], [1140, 200, 110, 0.1]], { fill: "#c58bff" }));
   F.cels((P) => { S.body(P); S.head(P, { t: twos(t), yaw: 0.2, pitch: -0.1 + 0.06 * u, roll: 0.06, dy: 3, open: mix(0.3, 0.78, smooth(17.25, 17.5, t)), grin: 0.4 + 0.5 * smooth(17.35, 17.6, t), wind: 1.6 }); }, { x: 600, y: 268, zoom: mix(1.18, 1.32, outCubic(u)), roll: 0.03 });
   dust(F, t, 80);
   return { ...LOOK, flash: Math.max(0.8 * (1 - smooth(17, 17.15, t)), smooth(17.88, 18, t)), flashC: [1, 0.93, 0.7] };
