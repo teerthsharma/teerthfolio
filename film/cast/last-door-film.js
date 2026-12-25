@@ -26,7 +26,7 @@ export function air(F) { F.shader("LD_HALL", HALL); F.shader("LD_WALL", WALL); }
 const hall = (F, t, o = {}) => F.sky("LD_HALL", { t, b: [o.z ?? t * 0.25, o.lit ?? 1, 0, 0], ...o.cam });
 
 // a circle of his magic: rings, ticks, a star. sq squashes it flat on the ground
-function circle(P, x, y, r, rot, col, { sq = 1, w = 5, n = 7, a = 1 } = {}) {
+export function circle(P, x, y, r, rot, col, { sq = 1, w = 5, n = 7, a = 1 } = {}) {
   const at = (q, k) => [x + r * k * Math.cos(q), y + r * k * sq * Math.sin(q)], L = (q, ww) => P.line(q, [ww, ww], col, { wob: 0, a1: a });
   for (const [k, ww] of [[1, w], [0.9, w * 0.5], [0.62, w * 0.7], [0.3, w * 0.5]]) L(Array.from({ length: 49 }, (_, i) => at(i * 0.1309, k)), ww);
   L(Array.from({ length: n * 2 + 1 }, (_, i) => [...at(rot + (i * 6.2832 * 3) / n, 0.62), 1]).slice(0, n + 1), w * 0.6);
