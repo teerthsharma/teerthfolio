@@ -587,6 +587,7 @@ function Awakening() {
         g.visible = false;
         dimWorld(0);
         hideWorld(false);
+        live.inStage = false;
       }
       live.awake.on = false;
       return;

@@ -201,5 +201,5 @@ export function Blobs() {
     used.current = n;
   });
 
-  return <instancedMesh ref={ref} args={[QUAD, BLOB, SLOTS]} renderOrder={1} frustumCulled={false} raycast={() => null} />;
+  return <instancedMesh ref={ref} args={[QUAD, BLOB, SLOTS]} userData={{ mover: true }} renderOrder={1} frustumCulled={false} raycast={() => null} />;
 }

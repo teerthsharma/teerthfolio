@@ -11,7 +11,7 @@ export function nearMovers(objs, x, z, r = 60, max = 200) {
   const out = [];
   for (const o of objs) {
     o.traverse((c) => {
-      if (!c.isInstancedMesh || c.count > max) return;
+      if (!c.isInstancedMesh || (c.count > max && !c.userData.mover)) return;
       c.updateWorldMatrix(true, false);
       for (let i = 0; i < c.count; i++) {
         c.getMatrixAt(i, M);

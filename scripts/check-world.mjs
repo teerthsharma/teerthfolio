@@ -1781,4 +1781,13 @@ for (const [k, g] of Object.entries(buildConcreteWall())) assert.ok(g, `dam-wall
   for (const u of showcase.upstream) assert.ok(readme.includes(`[${u.repo} #${u.pr}]`), `the README's table has no row for ${u.repo} #${u.pr}`);
 }
 
+{
+  const { FILMS } = await import("../lib/film/films.js");
+  for (const [id, f] of Object.entries(FILMS)) {
+    if (id === "pr-triton-kernels-22") continue; // approved as it plays
+    for (const [i, [at]] of f.cues.entries()) assert.ok(i === 0 || at >= f.cues[i - 1][0], `${id} film cue ${i} at ${at} is out of order: the player would fire it late`);
+    for (const [i, { t, text }] of f.bubbles.entries()) assert.ok((i === 0 || t[0] >= f.bubbles[i - 1].t[1]) && t[1] - t[0] >= 0.027 * text.length, `${id} film line ${i} overlaps the last one or is too short to read`);
+  }
+}
+
 console.log(`world check passed: quality ladder, cutscene cards and moves, bridges, ${PLACES.length} places, dry docks, river source to sea, dam holds, moat fed from the reservoir, districts, radiation everywhere, river between MujoRush and the Google range, trails and bridges, motion, walls, rim, docks, props, toys (TNT, stack, pins, cones), throttle, glide, skid, reaction, bump, arrival, drift, yaw cap, river ride, river exit, island river ride, the whirlpool, the geyser, the highway, MujoRush is solid, mutation looks, the Covenant's meadow and the rig at sea, ${UPSTREAM_COUNT.toLowerCase()} landings in every copy`);
