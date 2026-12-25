@@ -63,6 +63,8 @@ const SNAP = 0.1; // s: the spring when the authored pup is a speck (under half 
 const CUT_M = 6;
 const OCC_HOLD = 0.25; // s an occlusion must last before the camera moves for it
 const GOOD_HOLD = 1.0; // s the authored shot must be good before the composer lets go
+const FOLLOW_OCC_HOLD = 0.8; // island follow: a bird or a drifting rock passing the lens is not a block
+const FOLLOW_REST_HOLD = 4; // island follow, pup at rest: the view does not swing back and forth round a thing that comes and goes
 const SWING = [0, 0.35, -0.35, 0.7, -0.7, 1.05, -1.05]; // rad of phi tried in turn
 const RISE = [0, 0.3, 0.6]; // rad of rise tried with each
 const CLOSER = [1, 0.65, 0.45]; // shares of the solved distance tried when every swing and rise is blocked
@@ -452,7 +454,8 @@ export default function FrameGuard() {
     // the dead zone: is the authored shot good?
     const sized = raw.ok && raw.f >= floor && raw.f <= SAFE.maxH;
     const framed = raw.ok && raw.cx - raw.hw > -1 + MARGIN - DEAD && raw.cx + raw.hw < 1 - MARGIN + DEAD && raw.cy + raw.hh < 1 - MARGIN + DEAD && raw.cy - raw.hh > low - DEAD;
-    const clear = blockedFor < OCC_HOLD;
+    const occHold = follow ? FOLLOW_OCC_HOLD : OCC_HOLD;
+    const clear = blockedFor < occHold;
     const good = !have || (sized && framed && clear);
     if (!guarding || s.phase === "wide") s.on = false;
     else if (s.phase === "arc") {
@@ -463,7 +466,7 @@ export default function FrameGuard() {
       s.goodSince = -1;
     } else if (s.on) {
       if (s.goodSince < 0) s.goodSince = now;
-      if (now - s.goodSince > GOOD_HOLD) s.on = false;
+      if (now - s.goodSince > (follow && live.seal.speed < 0.5 ? FOLLOW_REST_HOLD : GOOD_HOLD)) s.on = false;
     }
 
     TGT.set(0, 0, 0);
@@ -524,8 +527,9 @@ export default function FrameGuard() {
         return n / GRID.length;
       };
       // the size, measured: the box's projection is not the formula's, so rescale the distance twice
-      let d = dist;
-      for (let i = 0; i < 2; i++) {
+      // (the follow keeps its own distance: a size read off a breathing pup would pump the lens)
+      let d = follow ? E0.distanceTo(A) : dist;
+      for (let i = follow ? 2 : 0; i < 2; i++) {
         solve(s.swing, s.rise, d);
         SCR.copy(camera);
         SCR.position.copy(SOL);
@@ -534,15 +538,16 @@ export default function FrameGuard() {
         if (measure(SCR, TMP) && TMP.f > 0.01) d = clamp((d * TMP.f) / f, 0.8, 80);
       }
       // occluded: test the candidates on the toric surface from their own eyes, keep the first clear one
-      if (blockedFor >= OCC_HOLD && now - s.pickedAt > 1) {
+      if (blockedFor >= occHold && now - s.pickedAt > 1) {
         s.pickedAt = now;
         s.occ.fill(0);
         // every swing and rise at the solved distance, then the same nearer (CLOSER): the eye steps in past the occluder
         const n = SWING.length * RISE.length;
-        for (let c = 0; c < n * CLOSER.length; c++) {
-          const sw = SWING[c % SWING.length];
-          const ri = RISE[Math.floor(c / SWING.length) % RISE.length];
-          const k = CLOSER[Math.floor(c / n)];
+        // the shot held now comes first (c = -1): the lens moves only when that one is blocked
+        for (let c = -1; c < n * CLOSER.length; c++) {
+          const sw = c < 0 ? s.swing : SWING[c % SWING.length];
+          const ri = c < 0 ? s.rise : RISE[Math.floor(c / SWING.length) % RISE.length];
+          const k = c < 0 ? s.near : CLOSER[Math.floor(c / n)];
           solve(sw, ri, d * k);
           if (!blocker(scene, SOL, probe(0, camera, Q), root) && !blocker(scene, SOL, probe(1, camera, Q), root) && fgShare(scene, camera, root, ay) <= FG_MAX) {
             s.swing = sw;
