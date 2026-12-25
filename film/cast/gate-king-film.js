@@ -44,7 +44,7 @@ export function pieces(F, t) {
 }
 // ---- 2.05 he stands with his arms folded and looks down at us --------------------------------------------------------------------------
 export function stands(F, t) {
-  const u = ramp(2.05, 3.05, t), d = twos(t), cam = { x: 640 - 14 * u, y: 446 - 20 * u, zoom: 0.78 + 0.1 * u, roll: -0.03 };
+  const u = ramp(2.05, 3.05, t), d = twos(t), m = outCubic(u), cam = { x: 640 - 14 * u, y: mix(520, 306, m), zoom: mix(0.78, 1.3, m), roll: mix(-0.07, 0.01, m) };
   G.treasury(F, t, { open: 0, dusk: 0.1 });
   F.cels((P) => { K.body(P); K.head(P, { t: d, yaw: -0.22 + 0.05 * u, pitch: -0.12, dx: -6, dy: 4 + 3 * Math.sin(d * 2), rim: K.RIM, open: 0.62, look: [-2, 3], wind: 2.2 }); K.folded(P); }, cam);
   G.motes(F, t, 1.3);
@@ -53,14 +53,14 @@ export function stands(F, t) {
 // ---- 3.05 the plain: penguins to the horizon under eleven standards, his shoulder black in front of them ---------------------------------
 const pole = (P, i, t, o = {}) => { const d = (i - 5) / 5; standard(P, (o.x0 ?? 470) + i * (o.dx ?? 74), (o.top ?? 206) - 16 * d * d + 22 * (hash(i + 3) - 0.5), o.s ?? 0.5, { t, seed: i, foot: o.foot ?? 470, flip: i === RIGHT ? null : (o.flips?.[i < RIGHT ? i : i - 1] ?? 99), wind: o.wind ?? 1 }); };
 export function plain(F, t) {
-  const u = ramp(3.05, 4.5, t), d = twos(t), cam = { x: 640 + 24 * u, y: 360, zoom: 1.05 + 0.04 * u };
+  const u = ramp(3.05, 4.5, t), d = twos(t), m = smooth(0, 0.9, u), cam = { x: mix(800, 640, m), y: mix(330, 360, m), zoom: mix(1.7, 1.03, m) };
   G.treasury(F, t, { open: 0 });
   F.cels((P) => { for (let i = 0; i < 11; i++) pole(P, i, t); }, cam);
   N.host(F, t, { horizon: 400, approach: 0.5, near: 128, deep: 470, surge: 0.9, dust: 1, cam });
   F.cels((P) => {
     const D = lowkey(P, [0.2, 0.09, 0.1], [0.42, 0.2, 0.16]);
     D.with((x, y) => [120 + (x - 640) * 0.86, 300 + (y - 235) * 0.86], () => { K.body(D); K.head(D, { t: d, yaw: 0.75, pitch: 0.12, open: 0.6, look: [6, 2], rim: K.RIM, wind: 1.6 }); });
-  }, { x: 640 - 20 * u, y: 330, zoom: 1.02 });
+  }, { x: mix(900, 640, m), y: 330, zoom: mix(1.3, 1.02, m) });
   G.motes(F, t, 1.2);
   return { ...LOOK, bloom: 0.6 };
 }
@@ -161,12 +161,12 @@ export function rain(F, t) {
   G.motes(F, t, 1.6);
   return { ...LOOK, bloom: 0.7, bars: 0.07, flash: t < 8.94 ? 0.4 : 0, flashC: [1, 0.85, 0.5] };
 }
-// ---- 9.45 silence. A thrown spear goes past his cheek; a lock of hair moves ------------------------------------------------------------------------
+// ---- 9.45 silence. A thrown spear goes past behind his head; a lock of hair moves ------------------------------------------------------------------------
 export function silence(F, t) {
   const d = twos(t), u = ramp(9.45, 10.25, t), pass = ramp(9.72, 9.83, t);
   G.treasury(F, t, { open: 1, dusk: 0.55, cam: { x: 700, y: 330, zoom: 1.3 } });
-  F.cels((P) => { K.body(P); K.head(P, { t: d, pitch: -0.05, dy: 6, rim: K.RIM, open: t < 9.8 ? 0.8 : 0.58, look: t > 9.72 && t < 10 ? [5, 1] : [0, 2], wind: 0.5 + 3 * smooth(9.74, 9.8, t) * (1 - smooth(9.85, 10.2, t)) }); }, { x: 640, y: 254, zoom: 1.36 + 0.08 * u });
-  if (pass > 0 && pass < 1) F.cels((P) => { const x = mix(-500, 1900, pass); P.line([[x - 900, 250], [x, 214]], [0, 26], "#fff0d0", { wob: 0 }); N.penguin(P, { x: -3000, y: 0, h: 10, spear: false }); P.fill([[x - 20, 196, 1], [x + 190, 206, 1], [x - 20, 232, 1]], { col: "#b8c0da", ink: N.INK, inkW: 5 }); });
+  if (pass > 0 && pass < 1) F.cels((P) => { const x = mix(-500, 1900, pass); P.line([[x - 900, 330], [x, 294]], [0, 26], "#fff0d0", { wob: 0 }); P.fill([[x - 20, 276, 1], [x + 190, 286, 1], [x - 20, 312, 1]], { col: "#b8c0da", ink: N.INK, inkW: 5 }); });
+  F.cels((P) => { K.body(P); K.head(P, { t: d, pitch: -0.05, dy: 6, rim: K.RIM, open: t < 9.8 ? 0.8 : 0.58, look: t > 9.72 && t < 10 ? [5, 1] : [0, 2], wind: 0.5 + 3 * smooth(9.74, 9.8, t) * (1 - smooth(9.85, 10.2, t)) }); }, { x: 640, y: mix(254, 214, u), zoom: mix(1.3, 2.05, u * u * (3 - 2 * u)) });
   G.motes(F, t, 0.8);
   return { ...LOOK, vig: 0.62 };
 }
@@ -247,7 +247,7 @@ export function quiet(F, t) {
 export function after(F, t) {
   const u = ramp(14.2, 14.9, t), d = twos(t);
   G.rift(F, t, { x: 250, horizon: 520, open: 1, dawn: 0.5 + 0.3 * u, cam: { x: 640, y: 330, zoom: 1.15 } });
-  F.cels((P) => { K.body(P); K.head(P, { t: d, yaw: 0.26, pitch: 0.04, roll: 0.03, dx: 6, dy: 5, rim: K.RIM, open: 0.6, look: [5, 1], wind: 1.6 }); }, { x: 560 + 10 * u, y: 292, zoom: 1.1 });
+  F.cels((P) => { K.body(P); K.head(P, { t: d, yaw: 0.26, pitch: 0.04, roll: 0.03, dx: 6, dy: 5, rim: K.RIM, open: 0.6, look: [5, 1], wind: 1.6 }); }, { x: 560 + 40 * u, y: mix(292, 240, u), zoom: 1.05 + 0.5 * u });
   G.motes(F, t, 1);
   return LOOK;
 }

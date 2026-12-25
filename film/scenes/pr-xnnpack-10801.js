@@ -45,7 +45,7 @@ function dock(F, t) {
 }
 
 // ---- 15.50: the chair breaks and turns over to the island. The picture is the one again() ends on ------------------------------------------
-const again = (F, t) => A.chair(F, t, { u: 1, open: 0.62 - 0.12 * smooth(AGAIN, BACK, t) });
+const again = (F, t) => A.chair(F, t, { u: 1 - 0.7 * smooth(AGAIN, BACK, t), open: 0.62 - 0.12 * smooth(AGAIN, BACK, t) });
 const home = (F, t) => back(F, t, { seat: (G) => again(G, BACK - 1 / 24) });
 
 // ---- the shots, in order: [start, draw] ---------------------------------------------------------------------------------------------

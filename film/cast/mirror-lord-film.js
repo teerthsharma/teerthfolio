@@ -79,8 +79,8 @@ export function eyeSide(F, t, far = 1) {
 }
 // ---- 2.20 the chair ------------------------------------------------------------------------------------------------------------------------
 export function chair(F, t, { u = ramp(2.2, 3.35, t), empty = false, open = 0.5, lost = 0 } = {}) {
-  fire(F, t, 150, { floor: 640, lost });
-  F.cels((P) => { A.throne(P, "bound"); if (!empty) A.seated(P, "bound", { t: twos(t), pitch: 0.08, dy: 14, open }); }, { x: 640, y: mix(500, 436, u), zoom: mix(0.5, 0.6, u) });
+  fire(F, t, 150 + 90 * u, { floor: 640, lost, zoom: 1 + 0.25 * u });
+  F.cels((P) => { A.throne(P, "bound"); if (!empty) A.seated(P, "bound", { t: twos(t), pitch: 0.08, dy: 14, open }); }, { x: 640, y: mix(480, 330, u), zoom: mix(0.5, 1, u) });
   sparks(F, t);
   return { ...LOOK, bloom: 0.6 };
 }
@@ -129,14 +129,14 @@ export function hit(F, t) {
 }
 // ---- 7.30 he falls out of the picture in pieces, and the chair is empty ---------------------------------------------------------------------------
 export function breaking(F, t) {
-  const l = Pane.pane(F, t, { front: (G) => { hit(G, 7.25); }, behind: (G) => { chair(G, t, { u: 0.6, empty: true }); } });
+  const l = Pane.pane(F, t, { front: (G) => { hit(G, 7.25); }, behind: (G) => { chair(G, t, { u: 0.95 - 0.8 * outCubic(ramp(7.4, 8.75, t)), empty: true }); } });
   return { ...violet(F, l), bars: t >= Pane.EYE - 1e-6 ? 0.14 : 0.085 };
 }
 // ---- 8.93 behind you ----------------------------------------------------------------------------------------------------------------------------------
 export function behind(F, t) {
   fire(F, t, 1, { zoom: 1.4, k: 0.55 });
   const u = ramp(8.93, 9.65, t);
-  F.cels((P) => { const D = lowkey(P, [0.46, 0.36, 0.6], [0.72, 0.58, 0.9]); A.suit(D); A.boundHead(D, { t: twos(t), yaw: -0.2, roll: 0.05, pitch: 0.12, dy: 6, open: [0.05, 0.05, 0.5, 0.7][Math.min(3, nth(t, 8.93))], glow: 4, look: [-5, 3] }); }, { x: 456 - 10 * u, y: 330, zoom: 1.34 + 0.05 * u });
+  F.cels((P) => { const D = lowkey(P, [0.46, 0.36, 0.6], [0.72, 0.58, 0.9]); A.suit(D); A.boundHead(D, { t: twos(t), yaw: -0.2, roll: 0.05, pitch: 0.12, dy: 6, open: [0.05, 0.05, 0.5, 0.7][Math.min(3, nth(t, 8.93))], glow: 4, look: [-5, 3] }); }, { x: 456 + 10 * u, y: 330 - 40 * u, zoom: 1.28 + 0.4 * u });
   Foe.foeBehind(F, t, { x: 340, y: 440, k: 1.1, t0: 8.93 });
   sparks(F, t, 50);
   return LOOK;
@@ -160,7 +160,7 @@ export const tower = (F, t) => ({ ...violet(F, Place.tower(F, t)), bars: 0.07 })
 export function face(F, t) {
   const u = ramp(11.583, 12.167, t);
   fire(F, t, 360, { zoom: 1.2, k: 1.1 });
-  F.cels((P) => { A.suit(P, { snap: 2.6 }); A.boundHead(P, { t: twos(t), yaw: -0.2 + 0.08 * u, pitch: -0.1, roll: -0.03, dy: 6, open: 0.56, glow: 2.4, wind: 2.6 }); }, { x: 628, y: 250, zoom: 1.24 + 0.08 * u, roll: -0.05 });
+  F.cels((P) => { A.suit(P, { snap: 2.6 }); A.boundHead(P, { t: twos(t), yaw: -0.2 + 0.08 * u, pitch: -0.1, roll: -0.03, dy: 6, open: 0.56, glow: 2.4, wind: 2.6 }); }, { x: 628, y: 256 - 30 * u, zoom: 1.12 + 0.55 * u, roll: -0.07 + 0.05 * u });
   sparks(F, t, 110);
   return { ...LOOK, bloom: 0.65 };
 }

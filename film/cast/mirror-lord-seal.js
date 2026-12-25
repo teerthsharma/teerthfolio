@@ -81,6 +81,7 @@ export function suit(P, { rim = VIOLET, snap = 0 } = {}) {
 export function shreds(P, t, n = 15) {
   for (let i = 0; i < n; i++) {
     const a = 6.283 * hash(i + 4), r = 210 + 330 * hash(i + 8), x = 640 + r * Math.cos(a), y = 590 + r * 0.55 * Math.sin(a), s = 8 + 20 * hash(i + 2) ** 2, b = a + 2 * hash(i);
+    if (Math.sin(a) < -0.25 && Math.abs(Math.cos(a)) < 0.9) continue; // his face is there
     P.fill([[-1, -0.4], [0.7, -0.6], [1.1, 0.3], [-0.6, 0.6]].map(([u, v]) => [x + s * (u * Math.cos(b) - v * Math.sin(b)), y + s * (u * Math.sin(b) + v * Math.cos(b)), 1]), { col: "#ddd6e6", ink: INK, inkW: 2.6, shade: "#6d6288", shadeW: 6 });
     P.line([[x - 60 * Math.cos(a), y - 34 * Math.sin(a)], [x - 14 * Math.cos(a), y - 8 * Math.sin(a)]], [0, 4], [1.2, 0.9, 1.7], { a1: 0.8 });
   }
