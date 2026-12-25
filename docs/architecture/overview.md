@@ -317,6 +317,25 @@ Limits: the times above are a model, not a measurement on the RTX or on Intel; S
 
 A building's name (`PlaceLabel.jsx`) stays 96 px below the top edge when the building is taller than the view; at `7e40cf6` it stood at -118 px, 15 m south of caustic at 1440x900. The map takes the nearest place within 16 map px of a click or tap, shows its name under the mouse, and is 64 % of the width of a phone. The project list opens at full height on a phone. The movement hint appears 2.2 s after Start instead of at the first input. A film shows its project's name beside Skip.
 
+### 3.11 Light baked offline, one pass (2026-12-25)
+
+The island draws once, straight into the canvas with 4 samples. There is no composer, no shadow map and no environment map. The sun's share and the occluded sky come from two maps laid over the island like a chart:
+
+| File | What it holds |
+|---|---|
+| `public/light/sun.webp` (2048², lossless) | R: how much of the sun's disc the ground sees. G: the height of the first thing the sun ray meets, so a mover knows whether it stands in shade |
+| `public/light/bounce.webp` (1024²) | The sky left after occlusion, two bounces and the warm pools |
+
+Every lit material links one short program (`lib/world/shading.js`) that reads both by world position. The grade is part of that program: shade is deepened by luminance, then saturation is raised to 1.2.
+
+To bake again after anything that stands still changes: `npm run build`, serve it, `node scripts/light-export.mjs`, `node scripts/light-bake.mjs`, `node scripts/light-bake.check.mjs`. No GPU is used. The check fails when the maps belong to an older island.
+
+Counts on software GL, headless shell, `27571dd` against `e48f6bd`, at the spawn: draw calls 375 and 165, triangles 896 thousand and 257 thousand, programs 115 and 59.
+
+The island follow (`FrameGuard.jsx`) keeps the shot in use while it is clear, and moves only for a block that lasts 0.8 s. Its distance comes from the authored eye, not from the breathing pup's measured size.
+
+Limits: frame times on a real GPU are not measured for this build.
+
 ## 4. The render modes
 
 `lib/world/quality.js` holds the five tiers: `TIERS` (line 28), each with a pixel budget `mpx`. `classify(renderer)` (line 54) guesses the tier from the WebGL renderer string and returns 2 when nothing matches. `lib/quality/modes.js` maps each tier to one of four modes (`BY_TIER`, line 3) and lists what each mode enables (`FEATURES`, lines 5 to 10).
