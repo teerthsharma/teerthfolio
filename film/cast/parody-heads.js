@@ -74,8 +74,8 @@ const dio = {
     // blond, swept back over the skull and down behind the neck
     hair(P, [[[520, 210], [430, 372], 66, -20], [[756, 210], [852, 372], 66, 20], [[530, 260], [470, 440], 60, -10], [[748, 260], [812, 440], 60, 10], ...row(9, 1.35, (a, i) => up(a, 92 + 40 * hash(i + 4), 72, -22 * Math.sign(a || 1), 0.86))], [GOLD[1], GOLD[2], GOLD[3], GOLD[3], GOLD[0]], w, { z: -26 });
     hair(P, row(9, 1.05, (a, i) => up(a, 80 + 40 * hash(i + 14), 70, 18 * Math.sign(a || 1), 1.05)), GOLD, w, { z: -12, seed: 30, rim: o.rim });
-    face(P, { ...o, grin: 0.75, pal: { fur: "#a39a94", light: "#d2c8bd", pale: "#f1e6d8" } });
-    cap(P, GOLD, 150); brows(P, GOLD, { slant: 8 }); eyes(P, { ...o, open: 0.86, iris: iris("#ff3a24", "#7a0610", [0.12, 0.01, 0.01], true) });
+    face(P, { grin: 0.75, ...o, pal: { fur: "#a39a94", light: "#d2c8bd", pale: "#f1e6d8" } });
+    cap(P, GOLD, 150); brows(P, GOLD, { slant: 8 }); eyes(P, { open: 0.86, ...o, iris: iris("#ff3a24", "#7a0610", [0.12, 0.01, 0.01], true) });
     hair(P, row(9, 0.95, (a, i) => up(a, 66 + 26 * hash(i + 24), 48, 10 * Math.sign(a || 1), 0.9, 0, 66)), GOLD, w, { z: 13, seed: 60 });
     // the band with its heart
     const band = [[506, 172], [540, 138], [590, 124], [640, 120], [690, 124], [740, 138], [774, 172], [772, 150], [738, 116], [690, 102], [640, 98], [590, 102], [542, 116], [508, 150]];
@@ -101,7 +101,7 @@ const giorno = {
     // the plait over his shoulder
     for (let i = 5; i >= 0; i--) { const x = 792 + 9 * i, y = 300 + 40 * i, r = 32 - 2 * i; P.fill([[x - r, y - 24], [x, y - 30], [x + r, y - 18], [x + r * 0.7, y + 24], [x, y + 36, 1], [x - r * 0.8, y + 18]], { z: -30, col: GOLD[0], col2: GOLD[2], grad: [x - 20, y - 20, x + 20, y + 20], hard: 0.7, ink: INK, inkW: 3.6 }); P.line([[x - r * 0.6, y - 14], [x + 2, y + 8], [x + r * 0.7, y - 10]], [0, 3, 0], GOLD[3], { z: -30 }); }
     hair(P, row(9, 1.35, (a, i) => up(a, 56 + 22 * hash(i + 4), 74, -16 * Math.sign(a || 1), 1.2)), [GOLD[1], GOLD[2], GOLD[3], GOLD[3], GOLD[0]], w, { z: -20 });
-    face(P, o); cap(P, GOLD, 152); brows(P, GOLD, { y: 4, w: 0.8 }); eyes(P, { ...o, open: 0.95, iris: iris("#34d0b4", "#0a5a62", [0.02, 0.1, 0.09]) });
+    face(P, o); cap(P, GOLD, 152); brows(P, GOLD, { y: 4, w: 0.8 }); eyes(P, { open: 0.95, ...o, iris: iris("#34d0b4", "#0a5a62", [0.02, 0.1, 0.09]) });
     for (const m of sides) blade(P, [m([[526, 150]])[0], m([[498, 268]])[0], 38, m === id ? 10 : -10], { ...w, z: 12, i: 3, pal: GOLD, ink: 3 });
     // the three curls over the brow, each a rolled ring
     for (const [x, y, r] of [[572, 104, 37], [708, 104, 37], [640, 92, 43]]) {
@@ -130,7 +130,7 @@ const madara = {
     hair(P, [[[560, 250], [330, 640], 150, -60], [[720, 250], [950, 640], 150, 60], [[540, 200], [286, 480], 130, -50], [[740, 200], [994, 480], 130, 50], [[530, 170], [310, 320], 110, -40], [[750, 170], [970, 320], 110, 40], [[600, 260], [430, 700], 130, -20], [[680, 260], [850, 700], 130, 20]], [RAVEN[1], RAVEN[2], RAVEN[3], RAVEN[3], RAVEN[4]], w, { z: -34 });
     hair(P, row(9, 1.45, (a, i) => up(a, 108 + 60 * hash(i + 7), 84, -20 * Math.sign(a || 1), 1.0)), RAVEN, w, { z: -16, seed: 20, rim: o.rim });
     face(P, { ...o, pal: { fur: "#a19aa2", light: "#cfc7ca", pale: "#eee6e6" } }); cap(P, RAVEN, 140); brows(P, RAVEN, { slant: 6 });
-    eyes(P, { ...o, open: 0.8, iris: iris("#ff2a1c", "#8a0410", [0.16, 0.01, 0.01]) });
+    eyes(P, { open: 0.8, ...o, iris: iris("#ff2a1c", "#8a0410", [0.16, 0.01, 0.01]) });
     // the three marks round the pupil
     for (const s of [0, 1]) for (let k = 0; k < 3; k++) { const a = k * 2.094 + 0.6, c = s ? 704 : 576; P.fill(Array.from({ length: 7 }, (_, i) => [c + 7.4 * Math.cos(a) + 2.1 * Math.cos(i * 0.9), 203 + 7.4 * Math.sin(a) + 2.1 * Math.sin(i * 0.9)]), { z: 14, col: "#12040a", wob: 0 }); }
     for (const m of sides) P.line(m([[552, 226], [574, 236], [604, 228]]), [0, 3.4, 0], INK, { z: 15, a1: 0.8 });
@@ -153,7 +153,7 @@ const allmight = {
   head(P, o) {
     const w = { t: o.t ?? 0, wind: 0.7 };
     hair(P, row(9, 1.4, (a, i) => up(a, 60 + 30 * hash(i + 4), 80, -20 * Math.sign(a || 1), 1.15)), [GOLD[1], GOLD[2], GOLD[3], GOLD[3], GOLD[0]], w, { z: -20 });
-    face(P, { ...o, grin: 1.1, pal: { fur: "#b7a899", dark: "#82736a", light: "#e0d2bf", pale: "#f8ecda" }, shadow: "#3a2018" });
+    face(P, { grin: 1.1, ...o, pal: { fur: "#b7a899", dark: "#82736a", light: "#e0d2bf", pale: "#f8ecda" }, shadow: "#3a2018" });
     cap(P, GOLD, 152);
     // eyes sunk in black shade, two sparks of blue in them
     for (const m of sides) {
@@ -182,7 +182,7 @@ const minato = {
     const w = { t: o.t ?? 0, wind: 1.1 };
     hair(P, row(11, 1.5, (a, i) => up(a, 128 + 50 * hash(i + 3), 74, -14 * Math.sign(a || 1), 0.86)), [GOLD[1], GOLD[2], GOLD[3], GOLD[3], GOLD[0]], w, { z: -26 });
     hair(P, row(9, 1.2, (a, i) => up(a + 0.06, 118 + 50 * hash(i + 13), 72, 16 * Math.sign(a || 1), 0.7)), GOLD, w, { z: -14, seed: 20, rim: o.rim });
-    face(P, o); cap(P, GOLD, 146); hair(P, row(7, 0.7, (a, i) => up(a, 70 + 24 * hash(i + 33), 46, 8 * Math.sign(a || 1), 0.8, 0, 92)), GOLD, w, { z: 13, seed: 70 }); brows(P, GOLD, { y: 6, w: 0.85 }); eyes(P, { ...o, open: 1, iris: iris("#39a4ff", "#0c3a9c", [0.02, 0.08, 0.2]) });
+    face(P, o); cap(P, GOLD, 146); hair(P, row(7, 0.7, (a, i) => up(a, 70 + 24 * hash(i + 33), 46, 8 * Math.sign(a || 1), 0.8, 0, 92)), GOLD, w, { z: 13, seed: 70 }); brows(P, GOLD, { y: 6, w: 0.85 }); eyes(P, { open: 1, ...o, iris: iris("#39a4ff", "#0c3a9c", [0.02, 0.08, 0.2]) });
     // the forehead plate and its leaf
     P.fill([[506, 160], [540, 130], [640, 116], [740, 130], [774, 160], [774, 188], [738, 162], [640, 148], [542, 162], [506, 188]], { z: 19, col: "#2c4aa0", col2: "#142458", grad: [560, 120, 720, 180], hard: 0.8, ink: INK, inkW: 3.4 });
     P.fill([[574, 122], [640, 112], [706, 122], [710, 158], [640, 148], [570, 158]], { z: 21, col: "#e8edf6", col2: "#8791aa", grad: [590, 114, 690, 158], hard: 0.85, jag: 6, ink: INK, inkW: 3.4 });
@@ -212,7 +212,7 @@ const light = {
   head(P, o) {
     const w = { t: o.t ?? 0, wind: 0.5 };
     hair(P, [[[528, 220], [494, 372], 60, -8], [[752, 220], [790, 372], 60, 8], ...row(9, 1.35, (a, i) => up(a, 52 + 24 * hash(i + 4), 80, -24 * Math.sign(a || 1), 1.35))], [CHESTNUT[1], CHESTNUT[2], CHESTNUT[3], CHESTNUT[3], CHESTNUT[0]], w, { z: -20 });
-    face(P, { ...o, grin: 0.32 }); cap(P, CHESTNUT, 146); brows(P, CHESTNUT, { slant: 7, w: 0.8 }); eyes(P, { ...o, open: 0.8, iris: iris("#e02a1c", "#5c0a0c", [0.14, 0.01, 0.005]) });
+    face(P, { grin: 0.32, ...o }); cap(P, CHESTNUT, 146); brows(P, CHESTNUT, { slant: 7, w: 0.8 }); eyes(P, { open: 0.8, ...o, iris: iris("#e02a1c", "#5c0a0c", [0.14, 0.01, 0.005]) });
     // a neat parted fringe falling to the brows
     hair(P, [[[540, 104], [496, 262], 48, 14], [[742, 104], [786, 262], 48, -14], [[566, 84], [530, 196], 56, 16], [[716, 84], [752, 196], 56, -16], [[602, 70], [566, 184], 60, 18], [[690, 72], [716, 184], 60, -14], [[660, 64], [676, 182], 58, -14], [[634, 62], [616, 190], 60, 16]], CHESTNUT, w, { z: 22, seed: 40, leaf: true });
   },
@@ -231,8 +231,8 @@ const accelerator = {
   head(P, o) {
     const w = { t: o.t ?? 0, wind: 1.2 };
     hair(P, [[[522, 220], [448, 340], 66, -14], [[758, 220], [832, 340], 66, 14], ...row(11, 1.5, (a, i) => up(a, 72 + 50 * hash(i + 4), 76, -20 * Math.sign(a || 1), 1.1))], [SNOW[1], SNOW[2], SNOW[3], SNOW[3], SNOW[0]], w, { z: -22 });
-    face(P, { ...o, grin: 0.95, pal: { fur: "#a6a2ac", light: "#d6d2d8", pale: "#f5f1f2" } }); cap(P, SNOW, 142); brows(P, SNOW, { slant: 12, w: 0.7 });
-    eyes(P, { ...o, open: 1.12, iris: iris("#ff1c2a", "#84001a", [0.22, 0.01, 0.02]) });
+    face(P, { grin: 0.95, ...o, pal: { fur: "#a6a2ac", light: "#d6d2d8", pale: "#f5f1f2" } }); cap(P, SNOW, 142); brows(P, SNOW, { slant: 12, w: 0.7 });
+    eyes(P, { open: 1.12, ...o, iris: iris("#ff1c2a", "#84001a", [0.22, 0.01, 0.02]) });
     hair(P, [[[534, 112], [482, 282], 50, 16], [[746, 112], [798, 282], 50, -16], [[560, 92], [520, 214], 56, 14], [[722, 92], [764, 214], 56, -14], [[592, 76], [560, 200], 58, 14], [[694, 76], [736, 188], 56, -14], [[622, 68], [606, 206], 56, 14], [[664, 68], [664, 212], 54, -12]], SNOW, w, { z: 22, seed: 40, leaf: true });
   },
 };
@@ -248,7 +248,7 @@ const rimuru = {
     const w = { t: o.t ?? 0, wind: 0.9 };
     // long and straight, silver blue, falling past the shoulders
     hair(P, [[[540, 190], [430, 640], 110, -26], [[740, 190], [850, 640], 110, 26], [[560, 220], [492, 690], 96, -14], [[720, 220], [788, 690], 96, 14], [[526, 170], [404, 520], 80, -22], [[754, 170], [876, 520], 80, 22], ...row(7, 1.2, (a) => up(a, 40, 84, -22 * Math.sign(a || 1), 1.3))], [SKY[1], SKY[2], SKY[3], SKY[3], SKY[0]], w, { z: -26, rim: o.rim });
-    face(P, { ...o, pal: { fur: "#a8a6b4", light: "#d4d4e0", pale: "#f2f2fa" } }); cap(P, SKY, 146); brows(P, SKY, { y: 6, w: 0.7 }); eyes(P, { ...o, open: 1.04, iris: iris("#ffd23a", "#b06a08", [0.16, 0.1, 0.01], true) });
+    face(P, { ...o, pal: { fur: "#a8a6b4", light: "#d4d4e0", pale: "#f2f2fa" } }); cap(P, SKY, 146); brows(P, SKY, { y: 6, w: 0.7 }); eyes(P, { open: 1.04, ...o, iris: iris("#ffd23a", "#b06a08", [0.16, 0.1, 0.01], true) });
     hair(P, [[[528, 116], [470, 420], 50, 20], [[752, 116], [810, 420], 50, -20], [[556, 90], [520, 238], 52, 14], [[724, 90], [760, 238], 52, -14], [[592, 74], [566, 206], 54, 12], [[688, 74], [714, 206], 54, -12], [[626, 66], [618, 200], 52, 8], [[656, 66], [664, 196], 46, -6]], SKY, w, { z: 22, seed: 40, leaf: true });
   },
 };

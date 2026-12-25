@@ -1,12 +1,12 @@
 // The strongest sorcerer worn by the seal, and the curse he meets. blind(): the band on and the hair up (from parody-heads.js). bare(): the band
 // off, the hair down round the face, ice-blue eyes. sign(): the crossed fingers. curse(): the one-eyed volcano, from in front; curseBack(): from behind.
 import { mix } from "../painter.js";
+import { finger, oval } from "./hero-kit.js";
 import { blade, eyes, INK, muzzle, sober } from "./instinct-seal.js";
 import { HEROES } from "./parody-heads.js";
 import { flip, hash, sealHead, turn } from "./seal-head.js";
 
 const id = (p) => p, sides = [id, flip];
-export const oval = (x, y, rx, ry = rx, n = 20) => Array.from({ length: n }, (_, i) => [x + rx * Math.cos((i / n) * 6.2832), y + ry * Math.sin((i / n) * 6.2832)]);
 const SNOW = ["#ffffff", "#dbe5f6", "#97a5cf", "#565f92", "#ffffff"], BACK = ["#d3dcf0", "#8d99c4", "#565f92", "#3a4172", "#ffffff"];
 const FACE = [[640, 96], [565, 114], [520, 176], [505, 250], [512, 322], [560, 372], [640, 392], [720, 372], [768, 322], [775, 250], [760, 176], [715, 114]];
 const ICE = { col: [0.5, 1.15, 1.6], dark: "#1f7fd0", ink: "#0a2350", glow: [0, 0, 0] };
@@ -50,12 +50,6 @@ export function band(P, o = {}) {
 
 // ---- hands: grey fur, a black sleeve ---------------------------------------------------------------------------------------------------------
 const PAW = { col: "#d8d0ca", col2: "#7f7a84", hard: 0.8, jag: 8, ink: INK, inkW: 6, tex: 0.15 };
-const finger = (P, pts, wd, o = {}) => { // a finger as a ribbon with a round tip
-  const n = pts.length, L = [], R = [];
-  pts.forEach(([x, y], i) => { const a = pts[Math.max(0, i - 1)], b = pts[Math.min(n - 1, i + 1)], l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, nx = -(b[1] - a[1]) / l, ny = (b[0] - a[0]) / l, w = Array.isArray(wd) ? wd[i] : wd; L.push([x + nx * w, y + ny * w]); R.push([x - nx * w, y - ny * w]); });
-  const [e, d] = [pts[n - 1], pts[n - 2]], l = Math.hypot(e[0] - d[0], e[1] - d[1]) || 1, w = Array.isArray(wd) ? wd[n - 1] : wd;
-  P.fill([...L, [e[0] + ((e[0] - d[0]) / l) * w * 1.05, e[1] + ((e[1] - d[1]) / l) * w * 1.05], ...R.reverse()], { ...PAW, grad: [pts[0][0] - 60, pts[0][1] - 40, pts[0][0] + 70, pts[0][1] + 20], ...o });
-};
 // the sign: first finger up, second crossed over its back, the thumb holding the other two down. Drawn round (640, 380)
 export function sign(P, o = {}) {
   P.fill([[540, 640], [740, 640], [800, 900], [480, 900]], { col: "#2b2f4e", col2: "#0d0e20", grad: [500, 700, 760, 760], hard: 0.8, ink: INK, inkW: 7, rim: o.rim, rimW: 14, rimDir: [-1, -0.2] });
@@ -68,17 +62,6 @@ export function sign(P, o = {}) {
   finger(P, [[520, 560], [570, 556], [640, 566], [690, 572]], [40, 36, 31, 26]);                                                            // the thumb over them
   for (let i = 0; i < 22; i++) { const x = 540 + 200 * hash(i), y = 596 + 60 * hash(i + 9); P.line([[x, y], [x + 4, y + 12]], [2.4, 0], "#6f6a74", { a1: 0.7 }); }
 }
-// a palm held out with something hovering over it; drawn round the wrist at (640, 640), side -1 mirrors
-export function palm(P, o = {}) {
-  P.with(o.side < 0 ? (x, y) => [1280 - x, y] : (x, y) => [x, y], () => {
-    P.fill([[560, 640], [716, 612], [900, 900], [600, 940]], { col: "#2b2f4e", col2: "#0d0e20", grad: [560, 700, 800, 760], hard: 0.8, ink: INK, inkW: 7, rim: o.rim, rimW: 14, rimDir: [-0.4, -0.9] });
-    for (const [q, w] of [[[[700, 560], [740, 490], [752, 420]], [28, 26, 20]], [[[672, 540], [694, 450], [694, 366]], [30, 27, 21]], [[[634, 536], [636, 440], [624, 356]], [30, 27, 21]], [[[598, 548], [576, 462], [552, 392]], [28, 25, 20]]]) finger(P, q, w, { rim: o.rim, rimW: 9, rimDir: [0, -1] });
-    P.fill([[566, 548], [610, 520], [690, 520], [732, 552], [724, 620], [640, 660], [570, 632]], { ...PAW, grad: [570, 540, 720, 600], rim: o.rim, rimW: 14, rimDir: [0, -1] });
-    finger(P, [[584, 610], [536, 566], [506, 512]], [32, 28, 22], { rim: o.rim, rimW: 9, rimDir: [0, -1] });
-    P.line([[590, 566], [640, 586], [700, 568]], [0, 5, 0], INK, { a1: 0.7 });
-  });
-}
-
 // ---- the curse: a volcano for a skull, one eye ---------------------------------------------------------------------------------------------------
 const ROCK = ["#c9a27a", "#6a4636", "#2c1a1c"];
 const LAVA = [2.6, 1.0, 0.18];

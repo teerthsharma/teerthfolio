@@ -119,12 +119,4 @@ void main() {
   air += vec3(1.3, .8, 1.8) * min(bolt, 2.2);
   o = vec4(mix(air * uB.w, c, in_), in_);
 }`;
-// the pup's own place, cooled to blue but for a circle. uB: x, y; uA.a how far
-const HUSH = glsl`
-uniform sampler2D uTex;
-void main() {
-  vec2 p = sheet(), uv = p / vec2(1280, 720); uv.y = 1. - uv.y; vec3 c = texture(uTex, uv).rgb;
-  float r = length((p - uB.xy) * vec2(1., 1.3)) + 30. * (fbm(p * .012 + uT * .4) - .5), k = smoothstep(64., 190., r) * uA.a;
-  o = vec4(mix(c, c * vec3(.12, .16, .42) + vec3(0., .008, .04), k), 1);
-}`;
-export function load(F) { for (const [k, v] of Object.entries({ SE_CITY: CITY, SE_VOID: VOID, SE_FLOOD: FLOOD, SE_ORBS: ORBS, SE_VIOLET: VIOLET, SE_HUSH: HUSH })) F.shader(k, v); }
+export function load(F) { for (const [k, v] of Object.entries({ SE_CITY: CITY, SE_VOID: VOID, SE_FLOOD: FLOOD, SE_ORBS: ORBS, SE_VIOLET: VIOLET })) F.shader(k, v); }
