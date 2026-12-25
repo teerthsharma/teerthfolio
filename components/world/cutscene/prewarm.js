@@ -86,8 +86,8 @@ function dispose(e) {
 }
 
 // one root per tick: each compileAsync (three 0.178 traverses ALL of it, hidden parts included, so no visibility toggling is needed) is
-// keyed by the LIVE scene's lights and fog and the composer's input buffer, so the program it links is the one the draw asks for
-function compileStep(e, gl, camera, composer, extra) {
+// keyed by the LIVE scene's lights and fog and the canvas (no render target), so the program it links is the one the draw asks for
+function compileStep(e, gl, camera, extra) {
   if (!e.queue) {
     // one entry per distinct material: the unit that links one program
     const seen = new Set();
@@ -101,12 +101,9 @@ function compileStep(e, gl, camera, composer, extra) {
   }
   const root = e.queue.shift();
   if (root) {
-    const prev = gl.getRenderTarget();
     try {
-      if (composer?.inputBuffer) gl.setRenderTarget(composer.inputBuffer);
       e.pending.push(gl.compileAsync(root, camera, window.__world?.scene ?? null).catch(() => {}));
     } catch { /* a failed warm-up only means the first draw pays */ }
-    gl.setRenderTarget(prev);
   }
   if (!e.queue.length) {
     e.compiling = true;
@@ -115,9 +112,9 @@ function compileStep(e, gl, camera, composer, extra) {
 }
 
 // at most one build step or compile per call
-export function warmTick(gl, camera, composer) {
+export function warmTick(gl, camera) {
   const t0 = performance.now();
-  const c = warmStep(gl, camera, composer);
+  const c = warmStep(gl, camera);
   const d = performance.now() - t0;
   if (c && d > 30) (window.__warmLog ??= []).push([c.id, c.entry.state, c.entry.queue?.length ?? -1, Math.round(d)]); // slow ticks, for the capture probes
 }
@@ -138,7 +135,7 @@ function eligible(id, loader) {
 }
 
 // one world step; false when the world has nothing to do this tick (a compile still in flight)
-function worldStep(e, gl, camera, composer) {
+function worldStep(e, gl, camera) {
   if (e.state === "idle") {
     if (!e.gen && !e.held) {
       const r = e.build();
@@ -155,7 +152,7 @@ function worldStep(e, gl, camera, composer) {
   if (e.state === "built" && !e.compiling) {
     let extra = null;
     if (!stageDone && !e.queue) { stageDone = true; extra = stageWarmObjects(); }
-    compileStep(e, gl, camera, composer, extra);
+    compileStep(e, gl, camera, extra);
     return true;
   }
   return false;
@@ -181,7 +178,7 @@ function jobStep(q, ui) {
   q.p.step(best);
 }
 
-function warmStep(gl, camera, composer) {
+function warmStep(gl, camera) {
   if (!gl || !camera || live.arrival.id) return null;
   for (const [id, l] of LOADERS) if (l.state === "idle" && eligible(id, l)) startLoad(l); // async and free: they never take the tick a world build needs
   const ui = getUi();
@@ -194,7 +191,7 @@ function warmStep(gl, camera, composer) {
     if (e && e.state !== "used" && s > DROP_S && (e.held || e.gen)) dispose(e);
     if (!e || e.state === "used" || live.seen.has(p.id) || !cutsceneMode(p.id) || engineActive(p.id, ui.engineFail)) continue;
     if ((e.state !== "idle" && e.state !== "built") || !inWindow(p.id, s, p.x, p.z, ui.ready)) continue;
-    cands.push({ id: p.id, key: travelling(p.x, p.z) ? -1000 : s, entry: e, run: () => worldStep(e, gl, camera, composer) });
+    cands.push({ id: p.id, key: travelling(p.x, p.z) ? -1000 : s, entry: e, run: () => worldStep(e, gl, camera) });
   }
   cands.sort((a, b) => a.key - b.key);
   return cands.find((c) => c.run()) ?? null;

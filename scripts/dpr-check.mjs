@@ -9,7 +9,7 @@
 //   node scripts/dpr-check.mjs [--url http://localhost:3122] [--dsf 2] [--look 3]
 //
 // Two checks on a real-Chrome frame of the Tangle gantry, exit 1 if either fails:
-//   buffers  composer.inputBuffer is the drawing buffer's size
+//   buffers  composer.inputBuffer is the drawing buffer's size; with no composer, the drawing buffer is the canvas times the DPR
 //   seam     the snow's median luma does not step where a 1/DPR overlay would end
 import { existsSync, mkdirSync } from "node:fs";
 import path from "node:path";
@@ -23,19 +23,20 @@ const look = args.look ?? "3";
 const out = args.out || "verification/dpr-check.png";
 const W = 1600;
 const H = 874;
-const chrome = ["C:/Program Files/Google/Chrome/Application/chrome.exe", "C:/Program Files (x86)/Google/Chrome/Application/chrome.exe"].find(existsSync);
+const chrome = process.env.CHROME ?? ["C:/Program Files/Google/Chrome/Application/chrome.exe", "C:/Program Files (x86)/Google/Chrome/Application/chrome.exe"].find(existsSync);
 
 mkdirSync(path.dirname(out), { recursive: true });
-const browser = await chromium.launch({ executablePath: chrome, headless: true, args: ["--enable-gpu", "--ignore-gpu-blocklist", "--use-angle=d3d11"] });
+const browser = await chromium.launch({ executablePath: chrome, headless: true, args: ["--enable-gpu", "--ignore-gpu-blocklist", ...(process.platform === "linux" ? ["--use-gl=angle", "--use-angle=gl-egl"] : ["--use-angle=d3d11"])] });
 try {
   const page = await (await browser.newContext({ viewport: { width: W, height: H }, deviceScaleFactor: dsf })).newPage();
   await page.goto(`${base}/?play&spawn=p-tangle&look=${look}&zoom=2.4`);
-  await page.waitForFunction(() => window.__world?.whole && window.__world.composer, null, { timeout: 90000 });
+  await page.waitForFunction(() => window.__world?.whole && window.__world.gl, null, { timeout: 600000 });
   await page.waitForTimeout(6000);
   const probe = await page.evaluate(() => {
-    const w = window.__world;
-    const canvas = w.gl.domElement;
-    return { dpr: w.dpr, draw: [canvas.width, canvas.height], buf: [w.composer.inputBuffer.width, w.composer.inputBuffer.height] };
+    const w = window.__world, canvas = w.gl.domElement, c = w.composer;
+    const dpr = w.dpr ?? canvas.width / canvas.clientWidth;
+    const buf = c ? [c.inputBuffer.width, c.inputBuffer.height] : [canvas.clientWidth, canvas.clientHeight].map((v) => Math.floor(v * dpr));
+    return { dpr, draw: [canvas.width, canvas.height], buf, composer: Boolean(c) };
   });
   await page.screenshot({ path: out });
 

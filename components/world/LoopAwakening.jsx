@@ -22,7 +22,7 @@
 
 import { sceneT } from "../../lib/world/cutscene/clock";
 import { useFrame, useThree } from "@react-three/fiber";
-import { useEffect, useMemo, useRef } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import {
   AdditiveBlending, BackSide, CircleGeometry, Color, CustomBlending, DoubleSide, IcosahedronGeometry, InstancedBufferAttribute,
   InstancedMesh, MeshBasicMaterial, Object3D, OctahedronGeometry, OneMinusSrcAlphaFactor, PlaneGeometry, ShaderMaterial,
@@ -30,6 +30,7 @@ import {
 } from "three";
 import { AWAKE, auraAt, awakeMode, awakeYaw, circleAt, crackAt, flyAt, liftAt, onStage, skyAt } from "../../lib/world/awakening";
 import { MOUTH, PIVOT } from "./seal/variants/D-parts";
+import { CLEAN } from "../../lib/world/loop";
 import { WATER_Y, heightAt } from "../../lib/world/terrain";
 import { live } from "../../lib/world/store";
 
@@ -489,7 +490,18 @@ const E = new Euler();
 const SPIN = new Quaternion();
 const UP = new Vector3(0, 1, 0);
 
+// Its five programs are not the boot's: the scene mounts, and links them, when one more clean loop would raise it (or it is replayed).
 export default function LoopAwakening() {
+  const [due, setDue] = useState(false);
+  useFrame(() => {
+    if (!due && (live.seal.loopStreak >= CLEAN.need - 1 || awakeMode(live.arrival.id))) setDue(true);
+  });
+  return due ? <Awakening /> : null;
+}
+
+function Awakening() {
+  const gl = useThree((s) => s.gl);
+  const camera = useThree((s) => s.camera);
   const scene = useThree((s) => s.scene);
   const kit = useMemo(build, []);
   const root = useRef();
@@ -548,6 +560,10 @@ export default function LoopAwakening() {
     }
     if (scene.fog) scene.fog.color.copy(w.fog).lerp(HORIZON, k);
   };
+
+  useEffect(() => {
+    gl.compileAsync(root.current, camera, scene).catch(() => {}); // a failed warm-up only means the first draw pays
+  }, [gl, camera, scene]);
 
   useEffect(
     () => () => {

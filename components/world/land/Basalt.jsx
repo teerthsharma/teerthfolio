@@ -44,7 +44,7 @@ export default function Basalt() {
   }, []);
 
   useEffect(() => {
-    mesh.current.count = detail(PRISMS.length, tier);
+    mesh.current.count = Math.min(PRISMS.length, detail(PRISMS.length, tier));
   }, [tier]);
 
   return <instancedMesh ref={mesh} args={[geo, mat("#ffffff", { vertexColors: true, roughness: 0.6 }), PRISMS.length]} receiveShadow />;

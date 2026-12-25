@@ -28,7 +28,7 @@
 
 import { useFrame } from "@react-three/fiber";
 import { useMemo, useRef } from "react";
-import { BoxGeometry, CylinderGeometry, Object3D, Quaternion, SphereGeometry, TorusGeometry, Vector3 } from "three";
+import { BoxGeometry, CylinderGeometry, Object3D, Quaternion, Sphere, SphereGeometry, TorusGeometry, Vector3 } from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { glow, lamp, mat } from "../palette";
 import {
@@ -114,6 +114,9 @@ const REGULAR_TILES = TILES.filter((tl) => !tl.isSalience);
 const SALIENCE_TILES = TILES.filter((tl) => tl.isSalience);
 const CLOUD_OTHERS = CLOUD_POINTS.filter((pt) => !pt.isSalience);
 const CLOUD_SURVIVORS = CLOUD_POINTS.filter((pt) => pt.isSalience);
+// every tile (popped), bead, disc and orb
+const TIER_BOUNDS = new Sphere().setFromPoints([...TILES.map((t) => new Vector3(t.x, t.y, t.z0)), ...BEADS.map((b) => new Vector3(b.x, b.y, b.z)), ...CLOUD_POINTS.map((p) => new Vector3(p.x, p.y, p.z))]);
+TIER_BOUNDS.radius += 1;
 
 const dummy = new Object3D(); // scratch reused every frame: never allocate inside useFrame
 
@@ -250,12 +253,12 @@ export default function Schedule({ near }) {
   return (
     <group>
       <mesh geometry={TIER_GEO} material={tierMat} castShadow receiveShadow />
-      <instancedMesh ref={regularRef} args={[TILE_GEO, tileMat, REGULAR_TILES.length]} castShadow frustumCulled={false} />
-      <instancedMesh ref={salienceRef} args={[SAL_TILE_GEO, salMat, SALIENCE_TILES.length]} castShadow frustumCulled={false} />
-      <instancedMesh ref={beadRef} args={[BEAD_GEO, beadMat, NB]} castShadow frustumCulled={false} />
+      <instancedMesh ref={regularRef} args={[TILE_GEO, tileMat, REGULAR_TILES.length]} castShadow boundingSphere={TIER_BOUNDS} />
+      <instancedMesh ref={salienceRef} args={[SAL_TILE_GEO, salMat, SALIENCE_TILES.length]} castShadow boundingSphere={TIER_BOUNDS} />
+      <instancedMesh ref={beadRef} args={[BEAD_GEO, beadMat, NB]} castShadow boundingSphere={TIER_BOUNDS} />
 
-      <instancedMesh ref={discRef} args={[DISC_GEO, discMat, CLOUD_POINTS.length]} frustumCulled={false} />
-      <instancedMesh ref={orbRef} args={[ORB_GEO, orbMat, CLOUD_OTHERS.length]} frustumCulled={false} />
+      <instancedMesh ref={discRef} args={[DISC_GEO, discMat, CLOUD_POINTS.length]} boundingSphere={TIER_BOUNDS} />
+      <instancedMesh ref={orbRef} args={[ORB_GEO, orbMat, CLOUD_OTHERS.length]} boundingSphere={TIER_BOUNDS} />
       {CLOUD_SURVIVORS.map((pt, i) => (
         <mesh key={pt.k} ref={(el) => (survivorDotRef.current[i] = el)} position={[pt.x, pt.y, pt.z]} geometry={ORB_GEO} material={survivorMat} />
       ))}

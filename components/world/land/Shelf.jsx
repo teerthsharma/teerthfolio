@@ -46,7 +46,7 @@ export default function Shelf() {
   const back = useMemo(() => new PlaneGeometry(GROTTO.width, GROTTO.height).translate(0, GROTTO.height / 2, 0), []);
   const tier = useUi((s) => s.tier);
   useEffect(() => {
-    blocks.count = detail(BLOCKS, tier);
+    blocks.count = Math.min(blocks.instanceMatrix.count, detail(BLOCKS, tier));
   }, [blocks, tier]);
   const f = footFrame(GROTTO.x);
   return (

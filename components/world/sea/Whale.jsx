@@ -44,6 +44,7 @@ export default function Whale() {
       g.position.set(cx, REST_Y + (PEAK_Y - REST_Y) * breach, cz);
       g.rotation.y = -angle - Math.PI / 2; // face the way it swims
       g.rotation.x = breach * 0.16; // a slight nose-down arch at the peak
+      for (const part of g.children) part.visible = breach > 0; // under the opaque sea the rest of the loop
     }
     if (flukeGroup.current) flukeGroup.current.rotation.x = -0.55 + breach * 0.85; // lift as it rolls back under
     if (spout.current) {

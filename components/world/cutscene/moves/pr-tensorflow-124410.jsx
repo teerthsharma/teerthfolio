@@ -170,6 +170,8 @@ export default function Move(cut) {
     vis.forEach((o) => (o.visible = true));
     ink.current?.set(true);
     const rt = new WebGLRenderTarget(8, 8);
+    rt.isXRRenderTarget = true; // keys the programs as the canvas does, the one the frames draw into
+    rt.texture.colorSpace = gl.outputColorSpace;
     try {
       const prev = gl.getRenderTarget();
       gl.setRenderTarget(rt);

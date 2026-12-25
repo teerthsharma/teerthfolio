@@ -20,6 +20,7 @@ import { awakeFov, awakeMode, awakeView } from "../../lib/world/awakening";
 import { WATER_Y, heightAt } from "../../lib/world/terrain";
 import { MOTION } from "../../lib/world/motion";
 import { PLACES, PLACE_BY_ID } from "../../lib/world/places";
+import { plinthLift } from "../../lib/world/plinth";
 import { getUi, live } from "../../lib/world/store";
 import { TINT } from "../../lib/world/litTint";
 import { engineActive } from "../../lib/anime/live.js";
@@ -486,8 +487,9 @@ export default function CameraRig() {
       clearS.current = 1;
     }
     // The cutaway (litTint.js) follows the pup in the chase only.
-    TINT.uPup.value.set(seal.x, Math.max(heightAt(seal.x, seal.z), WATER_Y) + (seal.climb || 0), seal.z);
+    TINT.uPup.value.set(seal.x, Math.max(heightAt(seal.x, seal.z), WATER_Y) + (seal.climb || 0) + plinthLift(seal.x, seal.z), seal.z);
     TINT.uCut.value = !held && ui.started && !ui.open && since >= JUMP_IN.duration ? 1 : 0;
+    TINT.uBake.value = live.inStage && !live.awake.on ? 0 : 1; // the awakening plays on the island itself
     camera.lookAt(lookAt.current);
 
     // Fog is tuned for the follow distance; push it back by however much

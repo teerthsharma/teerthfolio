@@ -9,6 +9,7 @@ import { useFrame } from "@react-three/fiber";
 import { useEffect, useMemo, useRef } from "react";
 import { Color, ConeGeometry, OctahedronGeometry, Float32BufferAttribute, LatheGeometry, Matrix4, Object3D, SphereGeometry, Vector2 } from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
+import { packVisible } from "../../lib/world/cull";
 import { ISLAND_RADIUS } from "../../lib/world/places";
 import { riverAt } from "../../lib/world/river";
 import { live } from "../../lib/world/store";
@@ -169,6 +170,10 @@ export default function Penguins() {
       }
     };
   }, [flock]);
+
+  useEffect(() => {
+    [bodyRef, flipperRef, snackRef, sparkleRef, footRef].forEach((r) => packVisible(r.current));
+  }, []);
 
   // Steer, before Controller's physics step.
   useFrame((state, delta) => {

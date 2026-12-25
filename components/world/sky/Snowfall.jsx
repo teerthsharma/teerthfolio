@@ -11,12 +11,11 @@ import { useFrame } from "@react-three/fiber";
 import { useMemo } from "react";
 import { BufferGeometry, Float32BufferAttribute, ShaderMaterial, UniformsLib, UniformsUtils } from "three";
 import { awakeMode } from "../../../lib/world/awakening";
-import { TIERS } from "../../../lib/world/quality";
 import { live, useUi } from "../../../lib/world/store";
 import { mulberry32 } from "../life/spawn";
 import { groundFocus } from "./focus";
 
-const COUNT = 400; // the most any rung draws (quality.js snow)
+const COUNT = 400; // flakes, on every rung
 const FLAKE = 0.06; // m across
 const FALL = 0.85; // m/s, the slowest flakes
 const WIND = 0.45; // m/s drift toward +x, the sea breeze
@@ -103,9 +102,6 @@ export default function Snowfall() {
     u.uBox.value[1] = Math.min(camera.position.y + 1, 28);
     u.uPx.value = (size.height * viewport.dpr) / (2 * Math.tan((camera.fov * Math.PI) / 360));
   });
-
-  const snow = TIERS[useUi((s) => s.tier) ?? 0].snow;
-  geometry.setDrawRange(0, Math.min(COUNT, snow));
 
   // the awakening (lib/world/awakening.js) hushes the world: the snow stops
   const hushed = useUi((s) => awakeMode(s.cutscene) === "full");

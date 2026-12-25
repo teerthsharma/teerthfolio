@@ -39,7 +39,8 @@
 
 import { useFrame } from "@react-three/fiber";
 import { useEffect, useMemo, useRef } from "react";
-import { Color, MeshBasicMaterial, MeshPhysicalMaterial, Object3D, RingGeometry, Vector3 } from "three";
+import { Color, MeshBasicMaterial, MeshStandardMaterial, Object3D, RingGeometry, Vector3 } from "three";
+import { packVisible } from "../../../lib/world/cull";
 import { live } from "../../../lib/world/store";
 import { WATER_Y } from "../../../lib/world/terrain";
 import { C } from "../palette";
@@ -60,16 +61,8 @@ const SHOULDER_OFFSET = sub3(PIVOT.shoulder, PIVOT.rear); // left; the right one
 const TAIL_OFFSET = sub3(PIVOT.tail, PIVOT.rear);
 const EYE_PIVOT = D.eyePivot; // within the head frame
 
-const COAT_MAT = new MeshPhysicalMaterial({
-  vertexColors: true,
-  roughness: 0.5,
-  clearcoat: 0.45,
-  clearcoatRoughness: 0.3,
-  sheen: 0.5,
-  sheenColor: new Color("#e4ecff"),
-  sheenRoughness: 0.45,
-});
-const EYE_MAT = new MeshPhysicalMaterial({ vertexColors: true, roughness: 0.15, clearcoat: 1, clearcoatRoughness: 0.04 });
+const COAT_MAT = new MeshStandardMaterial({ vertexColors: true, roughness: 0.5 });
+const EYE_MAT = new MeshStandardMaterial({ vertexColors: true, roughness: 0.15 });
 const GLINT_MAT = new MeshBasicMaterial({ color: "#ffffff", toneMapped: false });
 const SPLASH_GEO = new RingGeometry(0.35, 0.58, 16).rotateX(-Math.PI / 2);
 const SPLASH_MAT = new MeshBasicMaterial({ color: C.foam, transparent: true, opacity: 0.8, toneMapped: false });
@@ -162,6 +155,10 @@ export default function SealColony() {
     tailMesh.instanceColor.needsUpdate = true;
     flipperMesh.instanceColor.needsUpdate = true;
   }, [colony]);
+
+  useEffect(() => {
+    [bodyRef, headRef, flipperRef, tailRef, lensRef, glintRef, splashRef].forEach((r) => packVisible(r.current));
+  }, []);
 
   useFrame((state, delta) => {
     const dt = Math.min(delta, 0.1);

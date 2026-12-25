@@ -29,6 +29,7 @@ import {
   SphereGeometry,
   TorusGeometry,
   Vector3,
+  Sphere,
 } from "three";
 import { clamp, damp, easeOutBack, smoothstep } from "../life/util";
 import {
@@ -60,6 +61,7 @@ const BEAD_GEO = new SphereGeometry(0.12, 10, 8);
 const PAD_GEO = new CylinderGeometry(1, 1, 0.07, 20);
 const SPARK_GEO = new SphereGeometry(0.13, 8, 6);
 const GLEAM_GEO = new TorusGeometry(1.05, 0.055, 6, 28);
+const PANEL_BOUNDS = new Sphere(new Vector3(0, TOP_Y / 2, 0), Math.hypot(PANEL_X + 1, TOP_Y / 2 + 0.3, 1.3)); // both panels, floor to top run
 const CURTAIN_GEO = new PlaneGeometry(1, 1);
 
 const Y_AXIS = new Vector3(0, 1, 0);
@@ -318,14 +320,14 @@ export default function Settle({ near }) {
 
   return (
     <group>
-      <instancedMesh ref={rodRef} args={[ROD_GEO, rodMat, layout.rods.length]} frustumCulled={false} />
-      <instancedMesh ref={curtainRef} args={[CURTAIN_GEO, curtainMat, layout.curtains.length]} frustumCulled={false} />
-      <instancedMesh ref={wireRef} args={[WIRE_GEO, structMat, layout.wireSegs.length]} castShadow frustumCulled={false} />
-      <instancedMesh ref={nodeRef} args={[NODE_GEO, structMat, layout.nodes.length]} castShadow frustumCulled={false} />
-      <instancedMesh ref={padRef} args={[PAD_GEO, structMat, layout.pads.length]} receiveShadow frustumCulled={false} />
-      <instancedMesh ref={beadRef} args={[BEAD_GEO, structMat, layout.beads.length]} castShadow frustumCulled={false} />
-      <instancedMesh ref={sparkRef} args={[SPARK_GEO, sparkMat, PANELS.length]} frustumCulled={false} />
-      <mesh ref={gleamRef} geometry={GLEAM_GEO} material={gleamMat} rotation={[Math.PI / 2, 0, 0]} frustumCulled={false} />
+      <instancedMesh ref={rodRef} args={[ROD_GEO, rodMat, layout.rods.length]} boundingSphere={PANEL_BOUNDS} />
+      <instancedMesh ref={curtainRef} args={[CURTAIN_GEO, curtainMat, layout.curtains.length]} boundingSphere={PANEL_BOUNDS} />
+      <instancedMesh ref={wireRef} args={[WIRE_GEO, structMat, layout.wireSegs.length]} castShadow boundingSphere={PANEL_BOUNDS} />
+      <instancedMesh ref={nodeRef} args={[NODE_GEO, structMat, layout.nodes.length]} castShadow boundingSphere={PANEL_BOUNDS} />
+      <instancedMesh ref={padRef} args={[PAD_GEO, structMat, layout.pads.length]} receiveShadow boundingSphere={PANEL_BOUNDS} />
+      <instancedMesh ref={beadRef} args={[BEAD_GEO, structMat, layout.beads.length]} castShadow boundingSphere={PANEL_BOUNDS} />
+      <instancedMesh ref={sparkRef} args={[SPARK_GEO, sparkMat, PANELS.length]} boundingSphere={PANEL_BOUNDS} />
+      <mesh ref={gleamRef} geometry={GLEAM_GEO} material={gleamMat} rotation={[Math.PI / 2, 0, 0]} />
 
       {PANELS.map((pl) => (
         <group key={pl.side} position={[pl.side * PANEL_X, TOP_Y + 0.55, -0.15]}>

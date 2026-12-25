@@ -9,9 +9,11 @@ import { useFrame } from "@react-three/fiber";
 import { useEffect, useMemo, useRef } from "react";
 import { Color, Float32BufferAttribute, Object3D, Quaternion, SphereGeometry, TorusGeometry, BoxGeometry, ConeGeometry, Vector3 } from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
+import { packVisible } from "../../lib/world/cull";
 import { live } from "../../lib/world/store";
 import { buildGroups } from "./life/props-seed";
 import { easeOutBack } from "./life/util";
+import { Blobs } from "./MoverShadow";
 import { C } from "./palette";
 
 // ---- geometry, built once -------------------------------------------------
@@ -190,6 +192,10 @@ export default function Props() {
     };
   }, [groups]);
 
+  useEffect(() => {
+    [snowRef, beachRef, ringRef, crateRef, fishRef].forEach((r) => packVisible(r.current));
+  }, []);
+
   useFrame((state, delta) => {
     const dt = Math.min(delta, 0.1);
     const seal = live.seal;
@@ -331,6 +337,7 @@ export default function Props() {
       <instancedMesh ref={fishRef} args={[FISH_GEO, undefined, groups.fish.length]} castShadow receiveShadow frustumCulled={false}>
         <meshStandardMaterial vertexColors roughness={0.8} flatShading />
       </instancedMesh>
+      <Blobs />
     </>
   );
 }

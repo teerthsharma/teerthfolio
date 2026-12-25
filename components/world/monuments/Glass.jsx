@@ -34,6 +34,7 @@ import {
   TorusGeometry,
   TubeGeometry,
   Vector3,
+  Sphere,
 } from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { useUi } from "../../../lib/world/store";
@@ -193,6 +194,7 @@ const SHEET_GLOW_GEO = mergeGeometries(
 // instancedMesh so all 8 cost one draw call; useFrame moves and hides them.
 const RISE_RING_GEO = new RingGeometry(0.3, 0.6, 24);
 RISE_RING_GEO.rotateX(-Math.PI / 2);
+const RISE_BOUNDS = new Sphere(new Vector3(0, DECK_Y + BUSHING_H / 2, 0), Math.hypot(WIRE_X, BUSHING_H / 2) + 0.8);
 
 // The anomaly: a handful of sparks hanging frozen in the air by the
 // bushings, caught mid-crackle and never falling -- static, written once.
@@ -282,6 +284,7 @@ export default function Glass({ place }) {
       mesh.setMatrixAt(i, dummy.matrix);
     }
     mesh.instanceMatrix.needsUpdate = true;
+    mesh.computeBoundingSphere(); // placed once, culled by it
   }, []);
 
   useFrame((state, dt) => {
@@ -359,8 +362,8 @@ export default function Glass({ place }) {
       <mesh ref={glowRef} position={[0, DECK_Y + 0.05, 0]} material={coupleGlowMat}>
         <icosahedronGeometry args={[0.42, 0]} />
       </mesh>
-      <instancedMesh ref={riseRef} args={[RISE_RING_GEO, riseMat, 8]} frustumCulled={false} />
-      <instancedMesh ref={sparkRef} args={[SPARK_GEO, sparkMat, SPARK_POS.length]} frustumCulled={false} />
+      <instancedMesh ref={riseRef} args={[RISE_RING_GEO, riseMat, 8]} boundingSphere={RISE_BOUNDS} />
+      <instancedMesh ref={sparkRef} args={[SPARK_GEO, sparkMat, SPARK_POS.length]} />
     </group>
   );
 }

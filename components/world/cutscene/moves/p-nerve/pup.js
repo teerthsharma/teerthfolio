@@ -120,7 +120,7 @@ export function buildPup(scene, rig) {
   root.traverse((o) => {
     if (!o.isMesh || Array.isArray(o.material) || o.material.isShaderMaterial || o.material.isMeshBasicMaterial) return;
     const m = o.material;
-    if (m.clearcoat === 1) return; // the eyes keep their own glossy lenses
+    if (m.userData.eye) return; // the eyes keep their own glossy lenses
     let tw = twins.get(m);
     if (!tw) {
       tw = tene({ albedo: `#${(m.color ?? { getHexString: () => "ffffff" }).getHexString()}`, vertexColors: Boolean(m.vertexColors), wet: 0.55, crack: false });
