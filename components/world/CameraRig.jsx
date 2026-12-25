@@ -490,6 +490,9 @@ export default function CameraRig() {
     TINT.uPup.value.set(seal.x, Math.max(heightAt(seal.x, seal.z), WATER_Y) + (seal.climb || 0) + plinthLift(seal.x, seal.z), seal.z);
     TINT.uCut.value = !held && ui.started && !ui.open && since >= JUMP_IN.duration ? 1 : 0;
     TINT.uBake.value = live.inStage && !live.awake.on ? 0 : 1; // the awakening plays on the island itself
+    // the grade's dial (shading.js): full in a cutscene, soft on the island. A film dissolves into the island its last shot was painted from
+    const dial = state.gl.toneMappingExposure + (live.inStage || live.stageOn || live.film ? 3 : -1.5) * dt;
+    state.gl.toneMappingExposure = TINT.uBake.value ? Math.min(1, Math.max(0, dial)) : 1;
     camera.lookAt(lookAt.current);
 
     // Fog is tuned for the follow distance; push it back by however much

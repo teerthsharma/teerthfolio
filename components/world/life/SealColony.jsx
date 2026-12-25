@@ -50,7 +50,7 @@ import { COLONY, JUMPERS, RING_CENTER } from "./seals-seed";
 import { clamp, damp, smoothstep, wrapAngle } from "./util";
 
 // ---- the shared pup rig, built once (D-parts.js; no React, no scene graph) --
-const D = buildSealD();
+const D = buildSealD(0.6);
 // Each pup's costume rides its head frame, scaled as the player's outfit is (D.jsx).
 const OUTFIT_SCALE = (SKULL[0] + SKULL[1] + SKULL[2]) / 3 / HEAD_RADIUS;
 const OUTFIT_V = new Vector3(OUTFIT_SCALE, OUTFIT_SCALE, OUTFIT_SCALE);

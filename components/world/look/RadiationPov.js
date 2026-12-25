@@ -1,7 +1,7 @@
 // THE RADIATION, on the viewer's own eyes: crossing into a radioactive area
 // floods the whole view with that area's colour, then at the mutation beat a
 // shockwave rings out and the view clears (moments.js RADIATION; live.rad from
-// Controller.jsx). Inside an area a faint Geiger shimmer stays at the edges.
+// Controller.jsx). Between floods nothing is drawn: the pass costs a whole screen.
 // Cool, not creepy, and faint (the owner: "don't do the whole page red, just a
 // little, so it's still jolly"): a light tint burning in from the rim, glow
 // and sparkle, never grime.
@@ -24,7 +24,6 @@ void main() {
 
 const fragmentShader = /* glsl */ `
 uniform float uStrength; // 0..1 the flood, rising to the mutation beat then clearing
-uniform float uAmbient;  // the faint in-area shimmer
 uniform float uRing;     // 0..1 the shockwave's progress, or -1
 uniform vec3 uColor;
 uniform float uTime;
@@ -45,7 +44,7 @@ void main() {
   float geiger = 0.7 + 0.3 * sin(uTime * 17.0) * sin(uTime * 5.3);
   float shimmer = 0.5 + 0.5 * sin(uTime * 2.2 + r * 9.0);
   vec3 rim = mix(mix(uColor, uColor.gbr, 0.35 * shimmer), vec3(1.0), 0.3);
-  col = mix(col, vec4(rim, 1.0), smoothstep(0.38, 0.95, r) * (0.4 * uStrength + 0.1 * uAmbient) * geiger);
+  col = mix(col, vec4(rim, 1.0), smoothstep(0.38, 0.95, r) * (0.4 * uStrength) * geiger);
   col.a *= 0.7; // it adds more colour than it takes of the frame: light, never grime
 
   // radiation hitting the lens: sparks that twinkle (fade in, hold, fade
@@ -53,7 +52,7 @@ void main() {
   vec2 cell = floor(vUv * vec2(360.0 * uAspect, 360.0));
   float sparkT = uTime * 3.0;
   float twinkle = 1.0 - abs(2.0 * fract(sparkT) - 1.0);
-  float spark = step(1.0 - (0.005 * uStrength + 0.0015 * uAmbient), hash(cell + floor(sparkT)));
+  float spark = step(1.0 - 0.005 * uStrength, hash(cell + floor(sparkT)));
   col = mix(col, vec4(mix(uColor, vec3(1.0), 0.5), 1.0), spark * twinkle);
 
   // the ring itself glows with a thin chromatic fringe (dispersion at its
@@ -78,7 +77,6 @@ export function radiationPov() {
     fragmentShader,
     uniforms: {
       uStrength: { value: 0 },
-      uAmbient: { value: 0 },
       uRing: { value: -1 },
       uColor: { value: new Color("#ffffff") },
       uTime: { value: 0 },
@@ -121,9 +119,8 @@ export function stepRadiationPov(mesh, t, aspect, reduced) {
   }
   if (live.stageOn) strength = 0; // the cutscene owns the view; the coat still mutates
   u.uStrength.value = reduced ? strength * 0.4 : strength;
-  u.uAmbient.value = rad.id && !live.inStage ? 1 : 0; // the stage is its own colour
   u.uRing.value = reduced || live.stageOn ? -1 : ring;
   u.uTime.value = t;
   u.uAspect.value = aspect;
-  mesh.visible = u.uStrength.value > 0.001 || u.uAmbient.value > 0 || u.uRing.value >= 0;
+  mesh.visible = u.uStrength.value > 0.001 || u.uRing.value >= 0;
 }

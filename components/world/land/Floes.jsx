@@ -76,6 +76,7 @@ const RIDGE_R = 0.07; // the short thick ridge freezing a floe's two lobes toget
 const THREAD_R = 0.028; // the thin ice thread to the next floe
 const LOBES_N = N * 2;
 const LOBE_GEO = new IcosahedronGeometry(1, 1); // scaled per instance into an ice-chip ellipsoid
+const HALO_GEO = new IcosahedronGeometry(1, 0); // a soft additive shell shows no facets
 const STICK_GEO = new CylinderGeometry(1, 1, 1, 6, 1); // unit cylinder, scaled per instance
 const EASE_RATE = 4; // near/far blend rate: k = 1 - exp(-EASE_RATE*dt)
 const HALO_GROW = 1.3; // the edge-glow shell: the same lobe, a little larger, additive and unlit behind it
@@ -174,7 +175,7 @@ function Funnel({ near }) {
 
   return (
     <group ref={groupRef}>
-      <instancedMesh ref={haloRef} args={[LOBE_GEO, haloMat, LOBES_N]} />
+      <instancedMesh ref={haloRef} args={[HALO_GEO, haloMat, LOBES_N]} />
       <instancedMesh ref={lobesRef} args={[LOBE_GEO, iceMat, LOBES_N]} castShadow />
       <instancedMesh ref={ridgesRef} args={[STICK_GEO, iceMat, N]} castShadow />
       <instancedMesh ref={threadsRef} args={[STICK_GEO, iceMat, N]} />

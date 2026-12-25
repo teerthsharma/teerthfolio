@@ -326,7 +326,7 @@ The island draws once, straight into the canvas with 4 samples. There is no comp
 | `public/light/sun.webp` (2048², lossless) | R: how much of the sun's disc the ground sees. G: the height of the first thing the sun ray meets, so a mover knows whether it stands in shade |
 | `public/light/bounce.webp` (1024²) | The sky left after occlusion, two bounces and the warm pools |
 
-Every lit material links one short program (`lib/world/shading.js`) that reads both by world position. The grade is part of that program: shade is deepened by luminance, then saturation is raised to 1.2.
+Every lit material links one short program (`lib/world/shading.js`) that reads both by world position. The grade is part of that program: shade is deepened by luminance, then saturated. `toneMappingExposure` is its dial, one number every program on the canvas reads: 1 in a cutscene (saturation 1.2), 0 on the island (saturation 1.0, half the split tone, lighter shade). `CameraRig.jsx` turns it.
 
 To bake again after anything that stands still changes: `npm run build`, serve it, `node scripts/light-export.mjs`, `node scripts/light-bake.mjs`, `node scripts/light-bake.check.mjs`. No GPU is used. The check fails when the maps belong to an older island.
 

@@ -54,6 +54,7 @@ export default function Island() {
   const gl = useThree((s) => s.gl);
   useLayoutEffect(() => {
     gl.toneMapping = CustomToneMapping; // shading.js: the grade and the Neutral curve
+    gl.toneMappingExposure = 0; // its dial: the soft island
   }, [gl]);
 
   return (

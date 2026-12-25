@@ -65,8 +65,10 @@ const c = new Color();
 
 // A welded unit sphere reshaped by `shape` (mutates the vector in place),
 // with smooth normals and no seam.
+let detail = 1; // buildSealD's
+const cut = (n) => Math.max(4, Math.round(n * detail));
 function blob(w, h, shape) {
-  let g = new SphereGeometry(1, w, h);
+  let g = new SphereGeometry(1, cut(w), cut(h));
   g.deleteAttribute("uv");
   g.deleteAttribute("normal");
   g = mergeVertices(g);
@@ -184,7 +186,7 @@ function eyeFrames() {
 
 // Glossy black lens with a navy glow in its lower third.
 function lens(e) {
-  const g = new SphereGeometry(EYE_R, 24, 14);
+  const g = new SphereGeometry(EYE_R, cut(24), cut(14));
   g.deleteAttribute("uv");
   g.scale(1, 1, EYE_DEPTH);
   paint(g, (p, q, out) => out.copy(COL.ink).lerp(COL.navy, 0.85 * smooth(-0.15, -0.9, p.y / EYE_R)));
@@ -292,7 +294,9 @@ function mouth() {
   ]).rotateX(-0.55);
 }
 
-export function buildSealD() {
+// `share` of the player's segments each way: a crowd of pups seen from afar needs fewer.
+export function buildSealD(share = 1) {
+  detail = share;
   const eyes = eyeFrames();
   // Both eyes sit at one height, so a single pivot squashes them for a blink.
   const eyePivot = [0, eyes[0].center.y, eyes[0].center.z];

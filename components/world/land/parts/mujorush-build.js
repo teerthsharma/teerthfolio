@@ -148,7 +148,7 @@ function dome(x, z) {
 export const CLIFF_X = [-54.6, -17.4];
 const TAPER = 3.2; // m over which each end rounds down into the rough rock
 const SHEER = 16; // m of rise per m back: the carved band stands near vertical
-const DX = 0.24; // m between columns, and between rows up the carved band
+const DX = 0.32; // m between columns, and between rows up the carved band
 const DX_NUM = 0.16; // round the numbers: a coarser sheet shows the outline of their fine patches
 const CARVED_TOP = 11.3; // m: above this the rock climbs in ledges to the dome
 const D_TOP = CARVED_TOP / SHEER - 0.3;
@@ -557,7 +557,7 @@ PUPS.forEach((p, fi) => {
 // The engraved numbers: per face a fine patch of the same carved surface
 // (4 cm grid) lying over the sheet's pocket, with the grooves cut in; the
 // grooves' flat bottoms are split off as that face's glow geometry.
-const FINE = 0.04;
+const FINE = 0.055;
 function buildNumbers() {
   const stoneParts = [];
   const glows = [];
