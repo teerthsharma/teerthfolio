@@ -59,7 +59,7 @@ export default function Island() {
   return (
     <>
       <color attach="background" args={[SKY]} />
-      <fog attach="fog" args={[SKY, 55, 175]} />
+      <fog attach="fog" args={[SKY, 64, 195]} />
       <hemisphereLight args={[LIGHT.hemiSky, LIGHT.hemiGround, LIGHT.hemiIntensity]} />
       {/* shading.js reads them in this order */}
       <directionalLight color={LIGHT.sun} intensity={LIGHT.sunIntensity} position={SUN} />
