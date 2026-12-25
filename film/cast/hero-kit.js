@@ -74,3 +74,13 @@ export function homeward(F, t, { t0, pup, draw, tint = [0.12, 0.16, 0.42], light
   const q = 1 - smooth(0.7, 1.18, a);
   return { flash: Math.max(1 - smooth(0, 0.12, a), 0.7 * Math.max(0, 1 - Math.abs(a - 0.2) * 14), pop >= 0 ? 0.55 * Math.exp(-pop * 9) * q : 0), flashC: [0.95, 0.97, 1], bloom: 0.8 * q, knee: 0.95, vig: 0.3 * q, grain: 0.025 * q, fringe: 0, sat: 1, bars: 0.085 * (1 - smooth(0.4, 0.7, a)) };
 }
+// a laugh thrown open over the seal's own mouth, in the head's own space: k how far the jaw has dropped, fur [lit, base]
+export function maw(P, k = 1, fur = ["#e2dad8", "#8f8a90"]) {
+  const d = 74 * k, m = [[540, 296, 1], [586, 316], [640, 306], [694, 316], [740, 296, 1], [728, 340 + d * 0.4], [692, 366 + d * 0.8], [640, 374 + d], [588, 366 + d * 0.8], [552, 340 + d * 0.4]];
+  P.fill([[520, 290], [524, 340 + d * 0.4], [566, 392 + d * 0.8], [640, 412 + d], [714, 392 + d * 0.8], [756, 340 + d * 0.4], [760, 290]], { z: 14, col: fur[0], col2: fur[1], grad: [600, 320, 700, 400 + d], hard: 0.6, jag: 12, tex: 0.2, ink: INK, inkW: 4 });
+  P.fill(m, { z: 15, col: "#5a0a1a", col2: "#16030a", grad: [640, 390 + d, 640, 310], hard: 0.5, ink: INK, inkW: 5 });
+  P.fill([[580, 372 + d * 0.8], [604, 340 + d * 0.62], [640, 350 + d * 0.6], [676, 340 + d * 0.62], [700, 372 + d * 0.8], [640, 400 + d]], { z: 16, clip: m, col: "#f07a86", col2: "#a83048", grad: [610, 350, 680, 390 + d], hard: 0.8, ink: INK, inkW: 3 });
+  const row = (n, f, h) => { for (let i = 0; i < n; i++) { const u = (i + 0.5) / n, e = Math.abs(u - 0.5) * 2, x = mix(552, 728, u), y = f(u), w = 88 / n, fang = Math.abs(e - 0.6) < 0.12 ? 1.7 : 1; P.fill([[x - w, y - 20 * Math.sign(h), 1], [x + w, y - 20 * Math.sign(h), 1], [x + w * 0.8, y + h * fang * 0.8], [x, y + h * fang, fang > 1 ? 1 : 0], [x - w * 0.8, y + h * fang * 0.8]], { z: 17, clip: m, col: "#fffaf0", col2: "#c9bcc4", grad: [x, y, x, y + h], ink: INK, inkW: 2.6 }); } };
+  row(10, (u) => 312 - 8 * Math.cos((u - 0.5) * 6), 20); row(8, (u) => 384 + d - 60 * (2 * u - 1) ** 2, -13);
+  P.line([[540, 296], [530, 284], [534, 270]], [5, 4, 0], INK, { z: 17 }); P.line([[740, 296], [750, 284], [746, 270]], [5, 4, 0], INK, { z: 17 });
+}
