@@ -252,4 +252,6 @@ const rimuru = {
     hair(P, [[[528, 116], [470, 420], 50, 20], [[752, 116], [810, 420], 50, -20], [[556, 90], [520, 238], 52, 14], [[724, 90], [760, 238], 52, -14], [[592, 74], [566, 206], 54, 12], [[688, 74], [714, 206], 54, -12], [[626, 66], [618, 200], 52, 8], [[656, 66], [664, 196], 46, -6]], SKY, w, { z: 22, seed: 40, leaf: true });
   },
 };
+// the drawing kit the second set (parody-heads-2.js) shares
+export { brows, cap, cloth, CREASE, face, FACE, folds, GOLD, hair, HULL, id, iris, lapel, neck, row, sides, SNOW, up };
 export const HEROES = { gojo, dio, giorno, madara, allmight, minato, light, accelerator, rimuru };
