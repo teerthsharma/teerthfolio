@@ -40,9 +40,9 @@ export function still(F, t, { hero, t0 = 14.9, x = 600, y = 266, z = 1.14, mote 
   return { ...LOOK, flash: Math.max(0.5 * (1 - smooth(t0, t0 + 0.15, t)), smooth(15.88, 16, t)) };
 }
 export const home = (F, t, { hero, pup, ...o }) => homeward(F, t, { t0: 16, pup, draw: (D, { t: d }) => { hero.body(D); hero.head(D, { t: d, wind: 3 }); }, ...o });
-// the scene module of a dock: `export const { dur, fps, load, draw } = film(...)`
-export function film(dock, { dur = 18, back = 17.2, shots, hits, quiet = 14.9, air }) {
+// the scene module of a dock: `export const dur = 18; export const { fps, load, draw } = film(...)`; film-server.mjs reads dur from the source
+export function film(dock, { back = 17.2, shots, hits, quiet = 14.9, air }) {
   const S = [...shots, [back, (F, t) => { F.sky("PLATE", { t, tex: F.plate(t), aa: 0 }); return CLEAN; }]];
-  return { dur, fps: 24, async load(F) { loadKit(F); air?.(F); await F.loadPlates(dock); },
+  return { fps: 24, async load(F) { loadKit(F); air?.(F); await F.loadPlates(dock); },
     draw(F, t) { const [, shot] = S.findLast(([s]) => t >= s - 1e-6); F.begin(); F.jolt = t >= quiet ? [0, 0] : shake(t, hits); F.end({ t, ...shot(F, t) }); } };
 }
