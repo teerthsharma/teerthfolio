@@ -11,6 +11,7 @@ import { Color, CylinderGeometry, MeshBasicMaterial, PlaneGeometry, Vector3 } fr
 import { HIDEOUT, STATUES } from "../../../lib/world/hideout";
 import { getUi, live } from "../../../lib/world/store";
 import { complete, lit } from "../../../lib/world/story";
+import { cancelTravel } from "../../../lib/world/travel";
 import { mat } from "../palette";
 import { breath, bulbs, face } from "./hideout/face";
 import { KIND, join, part } from "./hideout/parts";
@@ -165,7 +166,7 @@ export default function Hideout() {
     const ui = getUi();
     if (e.delta > 8 || at.current.fade > 0.5 || ui.open || ui.cutscene || ui.crossing || e.ray.distanceSqToSegment(HEAD[0], HEAD[1]) > 1.5) return;
     e.stopPropagation();
-    live.target = null; // the ground in front may have taken the same tap
+    cancelTravel(live); // the ground in front may have taken the same tap, and a trip under way would close the field
     document.getElementById("password")?.focus({ preventScroll: true });
   };
 

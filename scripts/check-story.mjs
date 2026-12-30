@@ -102,6 +102,16 @@ assert.ok(!crossing(), "SEAL typed below does something");
 crossTo(false, null, clock);
 run(3);
 assert.ok(!getUi().below && !crossing());
+// S and E of a typed SEAL answer the question, and its A and L come as the film begins: they do not skip it
+{
+  const { freshInput } = await import("../lib/world/travel.js");
+  const film = (id) => ({ id, start: 10, keys: new Set(), skip: false });
+  const a = film("crossing");
+  assert.ok(!freshInput(a, new Set(["KeyA"]), 10.4) && !freshInput(a, new Set(["KeyA"]), 11.5), "the rest of SEAL skips the film");
+  assert.ok(!freshInput(a, new Set(), 11.6) && freshInput(a, new Set(["KeyA"]), 11.8), "a key pressed later no longer skips it");
+  assert.ok(freshInput(film("crossing-up"), new Set(["KeyA"]), 10.4), "other films lost their skip");
+  assert.ok(freshInput({ ...film("crossing"), skip: true }, new Set(), 10.1), "Skip waits");
+}
 // a tap on the head statue opens the field (ui.word, components/world/ui/Soul.jsx): the question makes way for it
 out();
 assert.equal(cloud(), "ask");

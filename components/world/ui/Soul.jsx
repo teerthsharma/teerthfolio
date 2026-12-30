@@ -38,12 +38,12 @@ function Password() {
   useEffect(() => { if (!word) field.current.blur(); }, [word]);
   const onChange = (e) => {
     const all = e.target.value.replace(/[^a-z]/gi, "").toLowerCase();
-    const next = all.length > 4 ? all.slice(4) : all; // a wrong word makes way for the next letter
+    const next = all.slice(4 * Math.floor(Math.max(0, all.length - 1) / 4)); // a wrong word makes way for the next letter
     setText(next);
     if (next) spell(next, arrivalClock.t);
   };
   return (
-    <label className="soul spell" data-on={word} data-wrong={text.length === 4}>
+    <label className="soul spell" aria-hidden={!word} data-on={word} data-wrong={text.length === 4}>
       <span className="soul-line">Password?</span>
       <span className="spell-word" aria-hidden="true">
         {[0, 1, 2, 3].map((i) => <b key={i} data-on={Boolean(text[i])}>{text[i]}</b>)}
@@ -57,9 +57,8 @@ function Password() {
         onChange={onChange}
         onFocus={() => setUi({ word: true, ask: null })}
         onBlur={() => setUi({ word: false })}
-        onKeyDown={(e) => e.key === "Escape" && e.currentTarget.blur()}
+        onKeyDown={(e) => /^(Escape|Arrow)/.test(e.key) && e.currentTarget.blur()}
         tabIndex={word ? 0 : -1}
-        aria-hidden={!word}
         autoCapitalize="none"
         autoComplete="off"
         autoCorrect="off"

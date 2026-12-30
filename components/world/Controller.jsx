@@ -102,7 +102,7 @@ export default function Controller() {
       lastWarm = t;
       warmTick(state.gl, state.camera);
     }
-    if (arrival.id && (t - arrival.start >= (arrival.len ?? arrivalLength(arrival.id)) || ui.open || freshInput(arrival, live.keys))) {
+    if (arrival.id && (t - arrival.start >= (arrival.len ?? arrivalLength(arrival.id)) || ui.open || freshInput(arrival, live.keys, t))) {
       arrival.id = null;
       arrival.len = null;
       live.lastArrivalEnd = t;
