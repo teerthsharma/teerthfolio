@@ -1,18 +1,18 @@
 "use client";
 
-// The Underside's mount (components/world/below/): fetched when the seal first comes near the red cloud, or at once on an address
+// The Underside's mount (components/world/below/): mounted when the seal first comes near the red cloud, or at once on an address
 // that starts down there, then built and compiled out of sight, so the iris opens on a finished world. Labels and clicks included.
+// Its code ships with the world's: a chunk of its own that failed to arrive took the whole page down, and is never fetched again.
 
 import { useFrame, useThree } from "@react-three/fiber";
-import { Suspense, lazy, useEffect, useRef, useState } from "react";
+import { Suspense, useEffect, useRef, useState } from "react";
 import { BELOW_PLACES } from "../../lib/world/below";
 import { HIDEOUT } from "../../lib/world/hideout";
 import { getUi, live, useUi } from "../../lib/world/store";
 import { doorOpen } from "../../lib/world/story";
 import PlaceLabel from "./PlaceLabel";
 import { goTo } from "./goto";
-
-const Underside = lazy(() => import("./below/Underside"));
+import Underside from "./below/Underside";
 
 function Place({ place }) {
   const ref = useRef(null);

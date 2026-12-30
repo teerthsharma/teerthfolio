@@ -55,6 +55,9 @@ assert.ok(!getUi().below, "a due finale holds the pup below");
 run(2);
 story.finale = true;
 
+// the Underside ships with the world: a script that fails to arrive later cannot take the page down (Below.jsx)
+assert.match(readFileSync("components/world/Below.jsx", "utf8"), /^import Underside from "\.\/below\/Underside";$/m, "the Underside is a second download again");
+
 // no two places touch, on the torus rather than on the plane, and the seal comes up clear of them all
 for (const a of BELOW_PLACES) {
   for (const b of BELOW_PLACES) if (a !== b) assert.ok(Math.hypot(wrap(a.x - b.x), wrap(a.z - b.z)) > a.radius + b.radius + 6, `${a.id} and ${b.id} touch`);

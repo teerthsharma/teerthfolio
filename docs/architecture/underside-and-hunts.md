@@ -13,7 +13,7 @@ There is one seal, one camera, one physics step and one renderer. `ui.below` say
 | Places | `PLACES` | `BELOW_PLACES` (`data/underside.json`) |
 | Sky, fog, lights | `Island.jsx` | the `NIGHT` palette in the same file |
 | Map | `ui/Minimap.jsx` | `ui/BelowMap.jsx`, the seal always at its centre |
-| Drawn by | `<Above>` in `Scene.jsx`, hidden below | `Below.jsx`, a chunk fetched on the first approach |
+| Drawn by | `<Above>` in `Scene.jsx`, hidden below | `Below.jsx`, mounted on the first approach, shipped with the world's code |
 
 ## 2. Why nobody finds an edge
 
