@@ -250,7 +250,7 @@ function riding(P, t) {
     for (const [x, y] of [[196, 424], [252, 386]]) P.fill(oval(X(x), y + up, 13, 13, 12), { col: "#ffdd5c", ink: INK, inkW: 4 });
   }
   H.bust(P, { t, lid: 0.36, shade: 0.55, sure: 1, wear: false, rim: "#a8f0ff" });
-  locks(P, t, 0.6, false);
+  locks(P, t, 0.6);
   at(P, { x: 646, y: 118, s: 1.04, ang: -0.07 }, () => H.hat(P, { t, rim: "#a8f0ff" }), 640, 150);
 }
 

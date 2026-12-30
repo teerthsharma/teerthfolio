@@ -19,9 +19,9 @@ function underside(P, t) {
   P.line(lip, [3, 6, 8, 9, 8, 6, 3], [0.85, 1.25, 1.6], { z: 30, a1: 0.9 });
   for (const [i, x] of [356, 414, 532, 748, 866, 924].entries()) { const y = flap(x, 214 - 196 * Math.max(0, 1 - ((x - 640) / 320) ** 2)); P.line([[x, y + 4], [x + (x - 640) * 0.06, y - 30 - 14 * Math.sin(t * 40 + i * 2)]], [6, 0], "#eeb548", { z: 30, ink: STRAW.ink }); }
 }
-// five thin locks a side, each rooted on the hair's edge, streaming up inside the brim; in water the tips go into bubbles
+// five short locks a side, tucked under the hat
 const LENS = [136, 98, 140, 82, 106];
-export function locks(P, t, k = 1, wet = true) {
+export function locks(P, t, k = 1) {
   for (const m of [-1, 1]) for (let i = 0; i < 5; i++) {
     const u = i / 4, g = ((3 + 22 * u) * Math.PI) / 180, dx = m * Math.sin(g), dy = -Math.cos(g), L = LENS[i] * k * (m < 0 ? 1 : 0.9 + 0.2 * (i % 2));
     const at2 = (r, v, c) => [640 + m * (88 + 56 * u) + dx * r - dy * m * v, 172 + 52 * u + dy * r + dx * m * v, ...(c ? [1] : [])];
@@ -30,9 +30,18 @@ export function locks(P, t, k = 1, wet = true) {
     // inked along the two sides only, so that no line crosses a root
     P.line([a, p, tip], [0, 4.5, 3], H.INK); P.line([tip, q, b], [3, 4.5, 0], H.INK);
     if (i === 2) P.line([at2(10, 4), at2(L * 0.45, 9), at2(L * 0.74, 5 + sway * 0.6)], [0, 8, 0], "#aebdf4");
-    if (wet) for (let j = 0; j < 3; j++) {
-      const v = (t * 2.4 + hash(i * 5 + j + m)) % 1, x = tip[0] + 16 * (hash(i + j * 7) - 0.5), y = tip[1] + 8 - 46 * v, r = (3 + 4 * hash(i * 3 + j)) * (1 - 0.5 * v);
-      P.fill(oval(x, y, r, r, 10), { col: "#e8f8ff", col2: "#3f9ae8", grad: [x, y - r, x, y + r], ink: "#0a2a70", inkW: 2, a1: 0.9, wob: 0 });
+  }
+}
+// the water draws thin wisps off his temples, up and back past the brim; their tips are lost in bubbles
+function streamers(P, t) {
+  for (const m of [-1, 1]) for (let i = 0; i < 3; i++) {
+    const x0 = 640 + m * (112 + 22 * i), y0 = 196 + 16 * i, L = [150, 126, 96][i];
+    const at2 = (v) => [x0 + m * L * 0.42 * v * v + 13 * v * Math.sin(v * 7 - t * 24 + m + i * 0.5), y0 - L * v];
+    const q = Array.from({ length: 9 }, (_, j) => at2(j / 8));
+    P.line(q, [5, 11, 9, 8, 6, 5, 3, 2, 0], H.INK);
+    for (let j = 0; j < 7; j++) {
+      const v = (t * 2.4 + j / 7 + hash(i * 5 + m)) % 1, [x, y] = at2(0.8 + 0.65 * v), r = (3 + 5 * hash(i * 3 + j)) * (1 - 0.5 * v), bx = x + 22 * (hash(i + j * 7) - 0.5);
+      P.fill(oval(bx, y, r, r, 10), { col: "#e8f8ff", col2: "#3f9ae8", grad: [bx, y - r, bx, y + r], ink: "#0a2a70", inkW: 2, a1: 0.9, wob: 0 });
     }
   }
 }
@@ -60,7 +69,7 @@ export function shot8(F, t) {
     P.with((x, y) => { const f = 1 + 0.0011 * clamp(y - 250, -220, 420); return [640 + (x - 640) * f, y + 0.0006 * (x - 640) ** 2 * 0.25]; }, () => {
       H.bust(P, { t: d * 4, wear: false, lid: 0.32 + 0.04 * smooth(0.24, 0.34, t), shade: 0.3, sure: 1, glow: 0.3 * smooth(0.22, 0.4, t), pitch: -0.24, rim: "#8fd4ff" });
       underside(P, t);
-      locks(P, t);
+      streamers(P, t);
     });
   }, 640, 255), cam);
   // the open vest, blown up past his jaw on both sides

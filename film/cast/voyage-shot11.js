@@ -28,9 +28,12 @@ function near(P, t) {
   }
 }
 
-// the hat always hid the flat top of his hair: a round cap with three tufts, its lower edge lost in the bust's own black
-const CROWN = [[505, 190, 1], [514, 130], [548, 90], [584, 74], [592, 46, 1], [618, 66], [648, 36, 1], [666, 65], [704, 58, 1], [712, 82], [748, 106], [770, 144], [775, 190, 1]];
-const cap = (P) => { P.fill([...CROWN, [752, 166], [640, 162], [528, 166]], { col: "#1c1a26", col2: "#05040a", grad: [590, 80, 650, 160], hard: 0.6 }); P.line(CROWN, CROWN.map((_, i) => (i % 12 ? 6 : 0)), H.INK); };
+// the hat always hid the flat top of his hair: a round crown with three short uneven tufts, lying just over the bangs' top
+const CROWN = [[505, 190, 1], [505, 148], [524, 116], [556, 96], [580, 74, 1], [610, 86], [634, 82], [662, 62, 1], [678, 84], [710, 92], [742, 84, 1], [744, 110], [766, 132], [776, 156], [775, 190, 1]];
+const cap = (P) => {
+  P.fill([...CROWN, [752, 156], [640, 160], [528, 156]], { col: "#2c2b42", col2: "#1c1a26", grad: [590, 80, 650, 160], hard: 0.6 }); P.line(CROWN, CROWN.map((_, i) => (i % 14 ? 5 : 0)), H.INK);
+  P.line([[536, 134], [560, 102], [596, 86], [636, 82]], [0, 9, 11, 0], "#6a70a8"); P.line([[668, 84], [706, 92], [732, 112]], [0, 8, 0], "#6a70a8");
+};
 
 const TURN = 0.35, POP = TURN + 4 / 24 - 0.02;
 function cyan(P) {
@@ -62,7 +65,7 @@ export function shot11(F, t) {
   const lift = 1 - smooth(POP, POP + 0.12, t);
   if (lift > 0) F.cels((P) => P.fill(oval(PUP[0], PUP[1] + 40, 210 - 150 * s, 54 - 24 * s), { col: [0.1, 0.85, 1.0], add: 1, soft: 40, a1: 0.65 * lift, wob: 0 }), cam);
   // his whole drawing, squeezed for two frames before the column takes him; a layer each, since every cut costs points
-  const k = 0.46, sx = n === 0 ? 0.8 : n === 1 ? 0.55 : 1, sy = n === 0 ? 1.06 : n === 1 ? 1.12 : 1, me = { t: d, lid: 0.5, shade: 0.55, sure: 0.9, wear: n < 0, rim: "#7ff4ff" };
+  const k = 0.46, sx = n === 0 ? 0.8 : n === 1 ? 0.55 : 1, sy = n === 0 ? 1.06 : n === 1 ? 1.12 : 1, me = { t: d, lid: 0.5, shade: n < 0 ? 0.55 : 0.1, sure: 0.9, wear: n < 0, rim: "#7ff4ff" };
   const him = (draw) => F.cels((P) => P.with((x, y) => [PUP[0] + (x - 640) * k * sx, PUP[1] + 46 + (118 + (y - 700) * k) * sy, k], () => draw(P)), cam);
   if (n === 0 || n === 1) him((P) => { P.with((x, y) => [x + 3, y + 15], () => { const g = flat(P, [0.25, 1.35, 1.6]); H.bust(g, me); cap(g); }); const c = cyan(P); H.bust(c, me); cap(c); });
   if (n < 0) {
@@ -83,7 +86,8 @@ export function shot11(F, t) {
   }, cam);
   const off = smooth(TURN, 0.9, t);
   if (n >= 0 && off < 1) F.cels((P) => {
-    const x = PUP[0] + 560 * off * off + 30 * Math.sin(off * 9), y = PUP[1] - 142 - 430 * off + 90 * off * off;
+    // the wind snatches it in two drawings, so that the round of his hair is seen under it
+    const [hx, hy] = n === 0 ? [104, 50] : [158, 68], x = PUP[0] + Math.max(560 * off * off + 30 * Math.sin(off * 9), hx), y = PUP[1] - 142 - Math.max(430 * off - 90 * off * off, hy);
     at(P, { x, y, s: mix(0.46, 0.26, off), ang: 5.6 * off * off + 0.3 * off }, () => H.hat(P, { t: d }), 640, 120);
   }, cam);
   const q = 1 - smooth(0.62, 0.92, t);
