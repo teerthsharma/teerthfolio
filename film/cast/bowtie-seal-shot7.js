@@ -165,23 +165,24 @@ function heap(P, t, k, shut) {
 }
 
 function emptied(F, t, u) {
-  const full = smooth(0.03, 0.09, u), out = smooth(0.2, 0.24, u), rise = Math.sin(Math.PI * ramp(0.28, 0.4, u)), fall = inCubic(ramp(0.36, 0.68, u)), down = u >= 0.68;
-  const settle = down ? Math.exp(-(u - 0.68) * 11) * Math.cos((u - 0.68) * 26) : 0;
+  const full = smooth(0.03, 0.09, u), out = smooth(0.2, 0.24, u), rise = Math.sin(Math.PI * ramp(0.28, 0.4, u)), fall = inCubic(ramp(0.36, 0.675, u)), down = u >= 0.68;
+  // the cloth is first seen as tall as the black was last, then settles; the head sinks as the collar comes to stand in its place
+  const settle = down ? 1 - smooth(0.04, 0.19, u - 0.68) : 0, sink = ramp(0.6, 0.675, u), lean = 1 - smooth(0.56, 0.675, u);
   // the camera comes down with the coat, then goes on in to its open collar
   const push = smooth(0.32, 0.68, u), close = ramp(0.68, 1.4, u) ** 0.8, cam = { x: 640 + 12 * push, y: mix(360, 490, push) + 20 * close, zoom: 1 + 0.35 * push + 0.4 * close };
   hall(F, t, { win: [110, 640, 1170], lamp: [AT, 330, 0.25 + 0.85 * full], cam: { x: 640, y: mix(350, 420, push), zoom: 1.2 * (1 + (cam.zoom - 1) * 0.6) } });
   const aim = mix(1.25, -0.12, outBack(ramp(0, 0.09, u))), L = [128, 232], mouth = [L[0] + 74 * Math.cos(aim), L[1] + 74 * Math.sin(aim)];
   const sag = (x, y) => {
     const h = FLOOR - y, high = Math.min(1, h / 460);
-    return [x + (x - AT) * (0.5 * fall - 0.1 * rise) - 120 * fall * high * high + 40 * fall * Math.sin(h * 0.024), FLOOR - h * (1 + 0.09 * rise - 0.76 * fall) + 26 * fall * Math.sin(x * 0.03) * Math.min(1, h / 200)];
+    return [x + (x - AT) * (0.35 * fall - 0.1 * rise) + 13 * fall + (40 * Math.sin(h * 0.024) - 120 * high * high) * fall * lean, FLOOR - h * (1 + 0.09 * rise - 0.45 * fall) + 26 * fall * Math.sin(x * 0.03) * Math.min(1, h / 200)];
   };
-  const body = (P, face) => P.with(sag, () => P.with(stood, () => culprit(P, { t, face, stand: true })));
+  const body = (P, face) => P.with(sag, () => P.with(stood, () => culprit(P, { t, face, stand: true, sink })));
   F.cels((P) => {
     flood(P, "#08041c", 0.55 * (1 - full));
     P.fill([[mouth[0] - 6, mouth[1] - 40], [AT + 250, 90], [AT + 450, FLOOR], [AT, FLOOR + 44], [AT - 330, FLOOR], [mouth[0] - 10, mouth[1] + 34]], { col: [1.0, 0.66, 0.26], add: 1, soft: 30, a1: 0.26 * full, wob: 0 });
     glow(P, AT + 40, 330, 440, 390, [1.0, 0.62, 0.22], 0.75 * full);
     glow(P, AT, FLOOR, 540, 92, [1.0, 0.62, 0.22], 0.75 * full);
-    if (full > 0 && !down) P.with((x, y) => [AT + 235 + (x - AT) * 1.2, FLOOR - (FLOOR - y) * 1.17], () => P.with(sag, () => P.with(stood, () => culprit(flat(P, "#2a0c10", { a1: 0.6 * full * (1 - fall), soft: 2 }), { t, face: 0, stand: true }))));
+    if (full > 0 && !down) P.with((x, y) => [AT + 235 + (x - AT) * 1.2, FLOOR - (FLOOR - y) * 1.17], () => P.with(sag, () => P.with(stood, () => culprit(flat(P, "#2a0c10", { a1: 0.6 * full * (1 - fall), soft: 2 }), { t, face: 0, stand: true, sink }))));
     P.fill(oval(AT + 30 * fall, FLOOR + 4, 280 + 110 * fall, 26), { col: "#05020f", a1: 0.5, soft: 14, wob: 0 });
   }, cam);
   F.cels((P) => {
@@ -197,18 +198,21 @@ function emptied(F, t, u) {
         P.fill(q.map(([a, b, c]) => [a, y + (b - y) * lit, c]), f);
       };
       body(D, lit > 0.05 ? 1 : 0);
+      // the coat's two collar points, rising where the head was
+      if (sink > 0) P.fill([[-66, -90], [-96, -154, 1], [-30, -126], [10, -118], [52, -128], [112, -160, 1], [92, -92], [20, -74]].map(([x, y, c]) => [AT + x * 0.76, FLOOR + y * (1 + 0.95 * sink), c]), { col: "#020106", wob: 0.5 });
       if (u >= 0.24 && u < 0.47) {
         // where each one was, a spark that dies (the points are asked of an unseen drawing of the face)
         body(Object.assign(Object.create(P), { fill: (q, f = {}) => { if (Array.isArray(f.col) && f.col[0] > 1) { const w = P.bend(q, 0); eyes.push([w.reduce((v, p) => v + p[0], 0) / w.length, w.reduce((v, p) => v + p[1], 0) / w.length]); } }, line: () => {} }), 1);
         for (const [x, y] of eyes) burst(P, u - 0.24, x, y, 7, 150, [1.5, 1.55, 1.8], x);
       }
     } else heap(P, t, settle, smooth(0.93, 1.08, u));
-    for (const [late, side] of [[0, 1], [0.09, -1], [0.27, 1]]) {
-      const a = u - 0.76 - late;
-      if (a <= 0 || a > 0.36) continue;
-      const lift = 420 * a, x = AT + 12 + side * 8, y = FLOOR - 112, pts = Array.from({ length: 9 }, (_, i) => { const v = i / 8; return [x + side * (4 + 46 * v * (0.3 + a * 2)) * Math.sin(v * 6.5 - a * 16), y - lift * v - 120 * a]; });
-      P.line(pts, [0, 17, 22, 12, 0], "#160924", { soft: 6, a1: (late > 0.2 ? 0.9 : 0.6) * (1 - ramp(late > 0.2 ? 0.2 : 0.08, 0.38, a)) });
+    // three thin strands of smoke, footed in the collar until it sags shut, and one faint puff above them
+    const up = outCubic(ramp(0.77, 1.02, u)), off = ramp(1.08, 1.34, u);
+    if (up > 0 && off < 1) for (const [dx, side, tall] of [[-26, -1, 0.86], [2, 1, 1], [28, 1, 0.74]]) {
+      const foot = FLOOR - 100 + 14 * smooth(0.93, 1.08, u) - 70 * off, pts = Array.from({ length: 16 }, (_, i) => { const v = i / 15; return [AT + 12 + dx * (1 - 0.3 * v) + side * 24 * Math.sqrt(v) * Math.sin(v * 6.283 - 2 * (u - 0.9)), foot - 160 * tall * up * v]; });
+      P.line(pts, [8, 9, 8, 6, 0], "#1e0648", { soft: 10, a1: 0.45 * (1 - off), wob: 0 });
     }
+    puff(P, AT + 14, FLOOR - 268 - 50 * off, 56 + 30 * off, 0.16 * ramp(0.88, 1.04, u) * (1 - ramp(1.14, 1.34, u)), "#3a1a66");
     const hit = u - 0.68;
     if (hit > 0) for (let i = 0; i < 16; i++) { const s = i % 2 ? 1 : -1, d = 190 + 280 * hash(i + 4) * outCubic(hit / 0.3); puff(P, AT + s * d, FLOOR + 18 - 40 * hash(i + 8) * outCubic(hit / 0.2), 20 + 36 * hash(i + 2) + 70 * hit, 0.6 * (1 - ramp(0.04, 0.36, hit)), "#ffd9a0"); }
     burst(P, hit, AT, FLOOR - 20, 22, 460, "#ffd9a0", 23);

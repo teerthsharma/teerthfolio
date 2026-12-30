@@ -1,5 +1,5 @@
 // The culprit: a penguin's outline in flat black, two white eyes and a white grin, whispering into a little seal's ear.
-// culprit(P, { t, lean, face, stand, gold, wide, lift }): face 0 puts out eyes and grin; stand is the upright whole body, its feet at y 864.
+// culprit(P, { t, lean, face, stand, gold, wide, lift }): face 0 puts out eyes and grin; stand is the upright whole body, its feet at y 864; sink lets its head down into the shoulders.
 import { ring } from "./bowtie-seal.js";
 
 const INK = "#0b0616", BLACK = "#020106", WHITE = [1.12, 1.14, 1.2];
@@ -18,7 +18,7 @@ const STAND = [
   [[764, 836], [880, 836], [888, 872, 1], [858, 860], [842, 878, 1], [818, 862], [798, 878, 1], [778, 860], [746, 872, 1]],
 ];
 
-export function culprit(P, { t = 0, lean = 0, face = 1, stand = false, gold = 0, wide = 0, lift = 0 } = {}) {
+export function culprit(P, { t = 0, lean = 0, face = 1, stand = false, gold = 0, wide = 0, lift = 0, sink = 0 } = {}) {
   const sway = 0.015 * Math.sin(t * 1.8) + 0.1 * lean, flat = (q) => P.fill(q, { col: BLACK, wob: 0.5 });
   const features = () => {
     if (face < 0.5) return;
@@ -32,7 +32,7 @@ export function culprit(P, { t = 0, lean = 0, face = 1, stand = false, gold = 0,
   if (stand) {
     P.with(spin(sway, 735, 864, 0, 0), () => {
       STAND.forEach(flat);
-      P.with(spin(0.22, 735, 390, 0, -190), () => { flat([...HEAD_TOP, [730, 462], ...BEAK]); features(); });
+      P.with(spin(0.22, 735, 390, 0, -190 + 200 * sink), () => { flat([...HEAD_TOP, [730, 462], ...BEAK]); features(); });
     });
     return;
   }

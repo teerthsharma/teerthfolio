@@ -1,6 +1,6 @@
 // Seal's Topology Land, the paper on answer collapse, as the detective in the bow tie: nine little seals are asked nine different
 // things, too many answer "star", and he counts how many must be wrong. Shots are cast/bowtie-seal-shot<N>.js.
-// Colours laid over the plates (shots 1 and 8): night blue [0.16, 0.2, 0.5] round the pup, warm lamp [1.0, 0.62, 0.2] as the beam.
+// Colours laid over the plates (shots 1 and 8): night blue [0.16, 0.2, 0.5] round the pup, the magnifying glass's honey [1.0, 0.67, 0.2] as its beam.
 import { loadKit } from "../cast/hero-kit.js";
 import { loadUC } from "../cast/bowtie-seal-kit.js";
 import { shot1 } from "../cast/bowtie-seal-shot1.js";

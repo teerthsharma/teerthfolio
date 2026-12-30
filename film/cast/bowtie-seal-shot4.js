@@ -106,9 +106,10 @@ function line(F, t, u) {
 }
 
 // ---- the greatest frame: nine of them, six threads into one star, and it behind ---------------------------------------------------------------------
-const SEAT = [[146, 482], [258, 539], [380, 569], [508, 583], [640, 586], [772, 583], [900, 569], [1022, 539], [1134, 482]];
+// the middle one, with the drop, sits low and small so the star shows over its head
+const SEAT = [[146, 482], [258, 539], [380, 569], [508, 583], [640, 634], [772, 583], [900, 569], [1022, 539], [1134, 482]];
 function all(F, t, u) {
-  const d = twos(u, 24), rise = outBack(ramp(0.02, 0.34, u)), sy = 350, push = smooth(0.25, 1.1, u);
+  const d = twos(u, 24), rise = outBack(ramp(0.02, 0.34, u)), sy = 366, push = smooth(0.25, 1.1, u);
   const cam = { x: 640, y: mix(360, 352, push), zoom: mix(1.0, 1.04, push) }, beat = 1 + 0.035 * Math.sin(u * 15);
   const slam = mix(2.7, 1, outCubic(ramp(0, 0.13, u))) + 0.12 * Math.sin(Math.PI * ramp(0.13, 0.3, u));
   gallery(F, t, { cam: [0.2, 1.2, 1.5], ang: 0, horizon: 420 });
@@ -120,7 +121,7 @@ function all(F, t, u) {
     glow(P, 640, sy, 520, 400, [1.0, 0.55, 0.04], 0.7 * ramp(0.05, 0.3, u));
   }, cam);
   F.cels((P) => {
-    const y = 100 + 120 * (1 - rise), open = 0.55 + 0.45 * rise;
+    const y = 84 + 120 * (1 - rise), open = 0.55 + 0.45 * rise;
     for (const m of [-1, 1]) {
       const X = (v) => 640 + m * v * open;
       shape(P, [[X(120), y + 100], [X(300), y + 66], [X(470), y - 20], [X(600), y - 70, 1], [X(548), y + 16], [X(648), y + 42, 1], [X(552), y + 82], [X(628), y + 150, 1], [X(486), y + 148], [X(520), y + 236, 1], [X(360), y + 214], [X(170), y + 260]]);
@@ -140,7 +141,8 @@ function all(F, t, u) {
       P.line(q, [1, 3.5, 4], [2.6, 2.3, 1.4], { wob: 0 });
       spark(P, ...at((u * 1.9 + i * 0.13) % 1), 11 * k);
     });
-    place(P, 640, sy, slam * beat, () => {
+    // and once, as the grin widens
+    place(P, 640, sy, slam * beat * (1 + 0.08 * Math.sin(Math.PI * ramp(0.63, 0.87, u))), () => {
       pic(P, "star", 0, 0, 102);
       P.line([[-48, -9], [-27, -23], [-11, -59]], [0, 10, 0], [1.8, 1.6, 0.9]);
     }, 0.05 * Math.sin(u * 4));
@@ -152,7 +154,7 @@ function all(F, t, u) {
     [...ROW].sort((a, b) => truthful(a) - truthful(b)).forEach((s) => {
       const i = s.i, own = truthful(s), [x, y] = SEAT[i], hop = Math.sin(Math.PI * ramp(0.02 + 0.015 * i, 0.22 + 0.015 * i, u));
       if (own) glow(P, x, y - 100, 90, 130, [0.1, 0.7, 1.0], 0.55);
-      place(P, x, y - 26 * hop, 0.78, () => witness(P, {
+      place(P, x, y - 26 * hop, i === 4 ? 0.702 : 0.78, () => witness(P, {
         i, t: d, card: s.pic, mood: own ? "calm" : "daze", say: own ? 0 : 0.6, look: own ? 0 : (640 - x) / 700, lookY: own ? 0 : -0.6,
         key: own ? "#8fe8ff" : "#ffc22e", dir: own ? [-0.6, -0.7] : [x < 640 ? 0.8 : -0.8, -0.6],
       }), own ? 0 : ((640 - x) / 640) * 0.09);

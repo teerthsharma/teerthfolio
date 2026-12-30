@@ -11,7 +11,7 @@ import { turn } from "./seal-head.js";
 // shape of light, its colour risen as far as uWipe (screen y); uHalo: a glow round it; uDim: the room goes out
 const FIG = glsl`
 uniform sampler2D uTex;
-uniform float uWarm, uWin, uRim, uWhite, uWipe, uHalo, uDim;
+uniform float uWarm, uWin, uRim, uWhite, uWipe, uHalo, uDim, uFade;
 void main() {
   vec2 s = vec2(vUv.x, 1. - vUv.y) * vec2(1280, 720);
   vec4 c = texture(uTex, vUv); float a = c.a; vec3 col = c.rgb / max(a, 1e-4);
@@ -46,7 +46,7 @@ void main() {
   }
   float edge = 0.;
   if (uWhite > 0.) { for (int k = 0; k < 12; k++) { float g = float(k) * .5236; edge = max(edge, texture(uTex, vUv + vec2(cos(g), sin(g)) * 4.5 / vec2(1280, 720)).a); } edge *= (1. - a) * uWhite * smoothstep(uWipe + 3., uWipe - 3., s.y); }
-  o = vec4(col * a + mix(glow * (1. - a), vec3(.18, .07, .02), edge), a + edge * (1. - a));
+  o = vec4(col * a + mix(glow * (1. - a), vec3(.18, .07, .02), edge), a + edge * (1. - a)) * uFade;
 }`;
 
 export function figure(F, draw, cam, look = {}) {
@@ -55,7 +55,7 @@ export function figure(F, draw, cam, look = {}) {
   F.g.clear(T);
   draw(F.P);
   F.P.flush(T, camera({ sx: F.jolt[0], sy: F.jolt[1], ...cam }));
-  F.g.draw(F.air.BOW_FIG, F.paint, { uTex: T, uT: 0, uWarm: 0, uWin: 0, uRim: 0, uWhite: 0, uWipe: 720, uHalo: 0, uDim: 0, ...look }, "over");
+  F.g.draw(F.air.BOW_FIG, F.paint, { uTex: T, uT: 0, uWarm: 0, uWin: 0, uRim: 0, uWhite: 0, uWipe: 720, uHalo: 0, uDim: 0, uFade: 1, ...look }, "over");
 }
 
 export function portrait(F, t, hero, { cam = PORTRAIT, bolt = 0 } = {}) {

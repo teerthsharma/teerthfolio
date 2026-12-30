@@ -6,11 +6,11 @@ import { mix } from "../painter.js";
 import { CLEAN, homeward, oval } from "./hero-kit.js";
 import { bowtie } from "./bowtie-seal.js";
 import { bubble, drapes, dust, FILM, flood, glow, pic, place, PUP, ROW, truthful } from "./bowtie-seal-kit.js";
-import { spectacles } from "./bowtie-seal-shot1.js";
+import { homeLight, spectacles } from "./bowtie-seal-shot1.js";
 import { gallery, witness } from "./bowtie-seal-shot2.js";
 import { figure, portrait, star } from "./bowtie-seal-shot3.js";
 
-const HOME = 1.6, CLEANED = 2.85;
+const HOME = 1.6, CLEANED = 2.85, GONE = 0.62; // GONE: seconds after HOME at which he has become the pup
 // the three truthful: foot and size of each, the sailor in the middle nearest
 const NEAR = [330, 640, 950], FOOT = [500, 548, 500], SIZE = [0.94, 1.18, 0.94], FAR = [152, 405, 525, 755, 878, 1128];
 
@@ -78,10 +78,11 @@ function line(F, t) {
 }
 
 // the change back, drawn over homeward's flat shape: a line of light runs down him and leaves a shape that keeps his face
+// it shrinks only to the pup's own size, eyes on eyes, and is gone over the last two frames
 function turned(F, t, cam, s, pop) {
-  const a = t - HOME, k = mix(0.46, 0.09, s);
+  const a = t - HOME, k = mix(0.46, 0.16, s);
   if (pop >= 0 || a < 0.04) return;
-  figure(F, (P) => place(P, PUP[0] - 640 * k, PUP[1] + mix(118, 44, s) - 700 * k, k, () => bowtie(P, { t: twos(t), open: 0.58, flash: [0, 0], pose: "rest" })), cam, { t, uWhite: 1, uWipe: mix(-20, 760, ramp(0.04, 0.2, a)), uHalo: 0.3 });
+  figure(F, (P) => place(P, PUP[0] - 640 * k, PUP[1] + mix(118, 54, s) - 700 * k, k, () => bowtie(P, { t: twos(t), open: 0.58, flash: [0, 0], pose: "rest" })), cam, { t, uWhite: 1, uWipe: mix(-20, 760, ramp(0.04, 0.2, a)), uHalo: 0.3, uFade: 1 - ramp(0.515, GONE, a) });
 }
 
 export function shot8(F, t) {
@@ -96,7 +97,7 @@ export function shot8(F, t) {
   if (t >= CLEANED) { F.sky("PLATE", { t, tex: F.plate(t), aa: 0 }); return CLEAN; }
   const look = homeward(F, t, {
     t0: HOME, pup: PUP, tint: [0.16, 0.2, 0.5], light: [1.12, 1.04, 0.84], glow: [0.95, 0.55, 0.12], spark: "#ffe28a",
-    draw: (D, o) => bowtie(D, { t: o.t, open: 0.58, flash: [0, 0], pose: "rest" }),
+    draw: (D, o) => { if (t - HOME < 0.04) bowtie(D, { t: o.t, open: 0.58, flash: [0, 0], pose: "rest" }); },
     extra: (F, t, cam, s, pop) => { turned(F, t, cam, s, pop); F.cels((P) => {
       const a = t - HOME;
       if (pop < 0) for (let i = 0; i < 46; i++) {
@@ -104,12 +105,18 @@ export function shot8(F, t) {
         P.line([[x + 26 * Math.cos(g - 0.4) * (1 - v), y + 20 * Math.sin(g - 0.4) * (1 - v)], [x, y]], [0, 5 * v], [1.9, 1.4, 0.55], { wob: 0 });
       }
       if (pop < 0) return;
-      // off its eyes and clear of its head in 0.12 s, facing us; they flash once at the top and are the star
-      const x = PUP[0] - 4, y = PUP[1] - 38 - 100 * outCubic(ramp(0, 0.12, pop)) - 80 * outCubic(ramp(0.08, 0.34, pop)), f = 1 - ramp(0.37, 0.43, pop);
-      if (f > 0) { if (pop > 0.1) glow(P, x, y, 70, 40, [1.0, 0.7, 0.25], 0.5 * f); spectacles(P, x, y, -0.07 * ramp(0, 0.34, pop), { s: 0.8, turnK: 0.8 + 0.2 * Math.cos(pop * 26), white: pop >= 0.3, a1: f }); }
+      // two frames on its closed eyes, then clear of its head at once; they flash at the top and are the star, which goes up with the light
+      const up = pop < 0.08 ? 0 : 92 + 90 * outCubic(ramp(0.08, 0.34, pop)), x = PUP[0] + 4, y = mix(PUP[1] - 22 - up, 236, smooth(0.98, 1.17, a)), f = 1 - ramp(0.37, 0.43, pop);
+      if (f > 0) { if (up) glow(P, x, y, 70, 40, [1.0, 0.7, 0.25], 0.5 * f); spectacles(P, x, y, up ? -0.07 * ramp(0.08, 0.34, pop) : 0.11, { s: 0.8, turnK: up ? 0.8 + 0.2 * Math.cos((pop - 0.08) * 26) : 1, white: pop >= 0.3, a1: f }); }
       const g = Math.sin(Math.PI * ramp(0.34, 0.56, pop));
       if (g > 0) star(P, x, y, 52 * g);
     }, cam); },
+  });
+  // the lamp's light stands on the pup once more and is drawn back up into the glass
+  const a = t - HOME, back = smooth(0.82, 1.2, a);
+  if (a >= GONE) homeLight(F, t, {
+    cam: { x: mix(PUP[0], 640, smooth(0.65, 1.2, a)), y: mix(PUP[1] - 60, 360, smooth(0.65, 1.2, a)), zoom: mix(1.9, 1, smooth(0.65, 1.2, a)) },
+    spot: [mix(PUP[0], 619.5, back), mix(PUP[1] - 12, 160, back)], r: mix(88, 30, back), on: smooth(0.66, 0.8, a) * (1 - smooth(1.08, 1.22, a)),
   });
   // the kit's second flash would veil the change back itself
   if (Math.abs(t - HOME - 0.2) < 0.08) look.flash *= 0.25;

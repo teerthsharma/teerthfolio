@@ -1,24 +1,33 @@
-// Shot 1, one huge place then a bust. A lamp beam sweeps the ring and stops on the pup; round glasses tumble down it and hit its face,
-// and a shape of light rises into him. beam() relights the plate itself; spectacles() comes back at the end of shot 8.
+// Shot 1, one huge place then a bust. The big lens's honey light sweeps the ring and stops on the pup; square glasses tumble down it and
+// a shape of light rises into him. beam() relights the plate itself; homeLight() and spectacles() come back at the end of shot 8.
 import { burst, hash, inCubic, outBack, outCubic, ramp, smooth, twos } from "../fx.js";
 import { glsl } from "../gl.js";
 import { mix } from "../painter.js";
 import { oval, rays, SHEET } from "./hero-kit.js";
-import { bowtie } from "./bowtie-seal.js";
+import { bowtie, lensAt } from "./bowtie-seal.js";
 import { glow, INK, place, PUP } from "./bowtie-seal-kit.js";
 import { figure, star } from "./bowtie-seal-shot3.js";
 
 const FACE = 510; // the pup's eyes in the plates
+const GLASS = [619.5, 123.5]; // the middle of the plates' magnifying glass
+// 0 on the glass and its handle, 1 off them: nothing is painted over it
+const OFF = `
+float offGlass(vec2 p) {
+  vec2 a = vec2(706, 151), ba = vec2(822, 193) - a, pa = p - a;
+  float h = clamp(dot(pa, ba) / dot(ba, ba), 0., 1.);
+  return smoothstep(-1., 2.5, min(length(p - vec2(619.5, 123.5)) - 102., length(pa - ba * h) - 21.));
+}`;
 
 // uA: beam strength, blur of the far place (sheet px), pool radius, darkness; uB: the spot, the lamp
 const BEAM = glsl`
 uniform sampler2D uTex;
+${OFF}
 void main() {
   vec2 p = sheet(), uv = p / vec2(1280, 720); uv.y = 1. - uv.y;
   vec3 c = texture(uTex, uv).rgb;
   if (uA.y > 0.) { c = vec3(0); for (int i = 0; i < 32; i++) { float g = float(i) * 2.39996, r = uA.y * sqrt((float(i) + .5) / 32.); c += texture(uTex, uv + r * vec2(cos(g), sin(g)) / vec2(1280, 720)).rgb; } c /= 32.; }
   vec2 T = uB.xy, S = uB.zw, d = T - S; float L = length(d); d /= L;
-  float u = dot(p - S, d) / L, v = dot(p - S, vec2(-d.y, d.x)), half_ = mix(12., uA.z * .92, clamp(u, 0., 1.));
+  float u = dot(p - S, d) / L, v = dot(p - S, vec2(-d.y, d.x)), half_ = mix(70., uA.z * .92, clamp(u, 0., 1.));
   float cone = smoothstep(half_ + 3., half_ - 9., abs(v)) * step(0., u) * smoothstep(1.1, .96, u);
   float e = length((p - T - vec2(0, uA.z * .12)) * vec2(1., 1.75)), pool = smoothstep(uA.z * 1.2, uA.z * .82, e);
   float lit = max(pool, cone * smoothstep(.3, .9, u)) * uA.x;
@@ -26,7 +35,7 @@ void main() {
   vec3 col = mix(mix(c, night, uA.a), mix(c * vec3(1.45, 1.1, .68) + vec3(.09, .045, 0.), c * vec3(1.14, 1.04, .92), smoothstep(.55, .85, dot(c, vec3(.3, .59, .11)))), lit);
   float air = (.55 + .9 * fbm(vec2(v * .022 + uT * .15, u * 2.4 - uT * .5))) * (1. - .45 * clamp(u, 0., 1.));
   float ray = pow(noise(vec2(v / half_ * 6.5 + 20., uT * .8)), 3.);
-  col += vec3(1., .60, .18) * cone * (air * .36 + ray * .36) * uA.x * (.6 + .4 * smoothstep(0., .5, u));
+  col += vec3(1., .67, .20) * cone * (air * .36 + ray * .36) * uA.x * (.6 + .4 * smoothstep(0., .5, u));
   col += vec3(1., .72, .32) * exp(-pow((e - uA.z * 1.02) / 4., 2.)) * .32 * uA.x;
   for (int l = 0; l < 2; l++) {
     float s = l == 0 ? 13. : 29.; vec2 q = p + vec2(9. * sin(uT + p.y * .03), -uT * (14. + 22. * float(l)));
@@ -35,25 +44,46 @@ void main() {
     col += vec3(1.3, .9, .45) * smoothstep(r, r * .3, m) * cone * uA.x * (.55 + .45 * sin(uT * 8. + h.y * 40.)) * (l == 0 ? .8 : .45);
   }
   float f = length(p - S); col += vec3(1., .78, .45) * (exp(-f / 26.) * 1.4 + .22 * exp(-f / 150.)) * uA.x;
-  o = vec4(col, 1);
+  o = vec4(mix(c, col, offGlass(p)), 1);
 }`;
-export function beam(F, t, { cam, spot = PUP, src = [520, -80], on = 1, dark = 0.85, blur = 0, r = 90 }) {
+export function beam(F, t, { cam, spot = PUP, src = GLASS, on = 1, dark = 0.85, blur = 0, r = 90 }) {
   if (!F.air.BOW_BEAM) F.shader("BOW_BEAM", BEAM);
   F.sky("BOW_BEAM", { t, tex: F.plate(t), a: [on, blur, r], aa: dark, b: [...spot, ...src], ...cam });
+}
+
+// the light going home: uA target, pool radius; uB the glass; uK strength. The plate's own glass is put back over all that was drawn
+const HOMEWARD = glsl`
+uniform sampler2D uTex;
+${OFF}
+void main() {
+  vec2 p = sheet(), uv = p / vec2(1280, 720); uv.y = 1. - uv.y;
+  vec2 T = uA.xy, S = uB.xy, d = T - S; float L = max(length(d), 1.); d /= L;
+  float u = dot(p - S, d) / L, v = dot(p - S, vec2(-d.y, d.x)), half_ = mix(70., uA.z * .92, clamp(u, 0., 1.));
+  float cone = smoothstep(half_ + 3., half_ - 9., abs(v)) * step(0., u) * smoothstep(1.1, .96, u);
+  float e = length((p - T - vec2(0, uA.z * .12)) * vec2(1., 1.75)), pool = smoothstep(uA.z * 1.2, uA.z * .82, e);
+  float air = (.55 + .9 * fbm(vec2(v * .022 + uT * .15, u * 2.4 - uT * .5))) * (1. - .45 * clamp(u, 0., 1.));
+  float f = length(p - S);
+  vec3 col = vec3(1., .67, .20) * (cone * air * .5 + pool * .2 + exp(-pow((e - uA.z * 1.02) / 4., 2.)) * .25) + vec3(1., .78, .45) * exp(-f / 120.) * .3;
+  float off = offGlass(p);
+  o = vec4(col * uK * off + texture(uTex, uv).rgb * (1. - off), 1. - off);
+}`;
+export function homeLight(F, t, { cam, spot, on, r }) {
+  if (!F.air.BOW_HOME) F.shader("BOW_HOME", HOMEWARD);
+  F.sky("BOW_HOME", { t, tex: F.plate(t), a: [...spot, r], b: [...GLASS, 0, 0], k: on, blend: "over", ...cam });
 }
 
 export function spectacles(P, x, y, ang, { s = 1, turnK = 1, white = false, a1 = 1, ghost = false } = {}) {
   const c = Math.cos(ang), n = Math.sin(ang), k = Math.abs(turnK) < 0.14 ? 0.14 : turnK;
   P.with((a, b) => [x + (a * k * c - b * n) * s, y + (a * k * n + b * c) * s, s], () => {
     for (const m of [-1, 1]) {
-      const g = oval(m * 30, 0, 27, 22, 20);
+      const g = lensAt(m * 32, 0, 27, 21);
       if (!ghost) P.fill(g, { col: white ? [1.6, 1.65, 1.8] : "#9fe0ff", a1: (white ? 1 : 0.3) * a1, wob: 0 });
-      P.line([...g, g[0], g[1]], [6.5, 6.5], ghost ? "#ffcf7a" : INK, { a1, wob: 0 });
+      P.line([...g, g[0], g[1]], [9, 9], ghost ? "#ffcf7a" : INK, { a1, wob: 0 });
       if (ghost) continue;
-      P.line(g.slice(9, 16), [0, 3, 0], [1.6, 1.0, 0.4], { a1, wob: 0 });
-      P.line([[m * 30 - 15, 3], [m * 30 - 7, -13], [m * 30 + 7, -15]], [0, 4, 0], [1.6, 1.7, 1.9], { a1, wob: 0 });
+      P.line(g.slice(18, 31), [0, 3, 0], [1.6, 1.0, 0.4], { a1, wob: 0 });
+      P.line([[m * 32 - 17, 1], [m * 32 - 12, -13], [m * 32 + 6, -15]], [0, 4, 0], [1.6, 1.7, 1.9], { a1, wob: 0 });
     }
-    P.line([[-5, -5], [0, -9], [5, -5]], [5.5, 5.5, 5.5], ghost ? "#ffcf7a" : INK, { a1, wob: 0 });
+    P.line([[-6, -6], [0, -10], [6, -6]], [8, 8, 8], ghost ? "#ffcf7a" : INK, { a1, wob: 0 });
   });
 }
 
@@ -77,14 +107,16 @@ function impact(F, t, cam) {
     rays(P, PUP[0], FACE, 56, first ? 95 : 130, ink, first ? 3 : 11, 0.022);
     const x = PUP[0], paper = first ? "#fff3d8" : "#0b0624";
     P.fill([[x, FACE - 52], [x + 44, FACE - 40], [x + 62, FACE], [x + 50, FACE + 34], [x + 58, FACE + 76], [x + 36, FACE + 100], [x - 36, FACE + 100], [x - 58, FACE + 76], [x - 50, FACE + 34], [x - 62, FACE], [x - 44, FACE - 40]], { col: ink, wob: 0.6 });
+    P.fill([[x + 14, FACE - 50], [x + 2, FACE - 68], [x - 22, FACE - 82], [x - 52, FACE - 80, 1], [x - 30, FACE - 70], [x - 20, FACE - 56], [x - 16, FACE - 46]], { col: ink, wob: 0.4 });
     for (const m of [-1, 1]) {
-      P.fill([[x + m * 42, FACE + 48], [x + m * 118, FACE + 60, 1], [x + m * 98, FACE + 72], [x + m * 112, FACE + 90, 1], [x + m * 40, FACE + 82]], { col: ink, wob: 0.6 });
       for (let k = 0; k < 3; k++) P.line([[x + m * 26, FACE + 26 + 5 * k], [x + m * 72, FACE + 18 + 13 * k], [x + m * 108, FACE + 20 + 22 * k]], [3, 2.4, 0], ink, { wob: 0 });
-      P.fill(oval(x + m * 29, FACE - 4, 25, 20, 20), { col: paper, ink: paper, inkW: 4, wob: 0 });
+      P.fill(lensAt(x + m * 29, FACE - 4, 25, 20), { col: paper, ink: paper, inkW: 4, wob: 0 });
       P.line([[x + m * 14, FACE - 2], [x + m * 28, FACE - 8], [x + m * 44, FACE - 6]], [2, 7, 3], ink, { wob: 0 });
     }
     P.line([[x - 6, FACE - 8], [x, FACE - 12], [x + 6, FACE - 8]], [5, 5, 5], paper, { wob: 0 });
     P.fill(oval(x, FACE + 20, 9, 6), { col: paper, wob: 0 });
+    for (const m of [-1, 1]) P.fill([[x + m * 8, FACE + 54], [x + m * 70, FACE + 36, 1], [x + m * 80, FACE + 60], [x + m * 72, FACE + 86, 1], [x + m * 8, FACE + 68]], { col: ink, ink: paper, inkW: 4, wob: 0.4 });
+    P.fill(oval(x, FACE + 60, 13, 13), { col: ink, ink: paper, inkW: 4, wob: 0 });
     star(P, PUP[0] + 50, FACE - 18, first ? 80 : 130, first ? "#fff3d8" : [2, 2, 2]);
   }, { ...cam, y: FACE + 12, zoom: cam.zoom * (first ? 1.22 : 1.12) });
   return { bloom: first ? 0.1 : 0.4, knee: 0.96, vig: 0.2, grain: 0.04, fringe: 0.006, sat: 1, bars: 0.085 };
@@ -92,12 +124,13 @@ function impact(F, t, cam) {
 
 export function shot1(F, t) {
   const a = smooth(0.3, 0.86, t), back = ramp(0.86, 1.26, t), b = back > 0 ? outBack(back) : 0, push = smooth(0.95, 1.72, t), rise = ramp(1.78, 2.05, t);
-  const spot = [mix(mix(350, 955, a), PUP[0], b), mix(mix(325, 372, a), PUP[1] - 12, smooth(0.86, 1.2, t))];
+  // from the seal the plate's own light is on, round the back of the ring, to the pup
+  const spot = [mix(mix(405, 885, a), PUP[0], b), mix(395 - 72 * Math.sin(Math.PI * a), PUP[1] - 12, smooth(0.86, 1.2, t))];
   const cam = { x: mix(640, PUP[0], push), y: mix(mix(360, FACE - 46, push), FACE - 4, rise), zoom: mix(1 + 0.05 * a, 2.5, push) + 0.32 * outCubic(ramp(1.79, 2.4, t)) };
   const on = smooth(0.24, 0.42, t), click = t >= 1.26 ? Math.exp(-(t - 1.26) * 9) : 0;
   if (t >= 1.7 && t < 1.79) return impact(F, t, cam);
   beam(F, t, {
-    cam, spot, src: [mix(mix(250, 700, a), 575, b), -70], on: on * (1 + 0.5 * click) * (1 - 0.25 * rise), dark: 0.88 * smooth(0.18, 0.5, t),
+    cam, spot, on: on * (1 + 0.5 * click) * (1 - 0.25 * rise), dark: 0.88 * smooth(0.18, 0.5, t),
     blur: 3.2 * smooth(1.3, 1.9, t), r: mix(118, 88, smooth(0.95, 1.3, t)) * (1 - 0.12 * click),
   });
   if (t >= 1.26 && t < 1.7) F.cels((P) => {

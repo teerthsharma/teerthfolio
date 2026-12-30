@@ -107,7 +107,8 @@ const post = (a) => { const [x, y, ang] = PRINTS[a]; return turned(x, y, ang)(0,
 const swing = (x, y, t, no, k) => [x + 5 * Math.sin(t * 2.2 + k * 2.1) + no * 10 * Math.sin(t * 8 + k * 1.9), y - 250 * SMALL + no * 20 * outBack(ramp(0.2, 1, no)) + (k % 3 === 1 ? 3 : 0) * Math.sin(t * 3)];
 function thread(P, x, y, t, no, k = 0) { const [sx, top] = swing(x, y, t, no, k); P.line([[x + 14 * Math.sin(k * 2.7), -40], [sx, top + 6]], [2.6, 2.6], "#cfd8ff", { a1: 0.85 }); }
 function hung(P, i, x, y, t, no, k = 0) {
-  const [sx, top] = swing(x, y, t, no, k), ang = 0.09 * Math.sin(k * 2.3 + 0.6) + 0.04 * Math.sin(t * 2.6 + k * 2.1) + no * (0.12 * Math.sin(t * 9 + k * 1.9) + 0.13 * Math.sin(k * 4.1)), c = Math.cos(ang), n = Math.sin(ang);
+  const [sx, top] = swing(x, y, t, no, k), since = t - 1.44 - 0.035 * ((k * 5) % 6), sway = since > 0 ? (0.055 + 0.011 * (k % 4)) * Math.sin(since * (9 + (k % 3))) * (k % 2 ? 1 : -1) : 0;
+  const ang = sway + 0.09 * Math.sin(k * 2.3 + 0.6) + 0.04 * Math.sin(t * 2.6 + k * 2.1) + no * (0.12 * Math.sin(t * 9 + k * 1.9) + 0.13 * Math.sin(k * 4.1)), c = Math.cos(ang), n = Math.sin(ang);
   place(P, sx - n * 250 * SMALL, top + c * 250 * SMALL, SMALL, () => cutout(P, i, t, { mood: no > 0.3 ? "shock" : "calm", key: "#7fb4ff", lift: 1.3 + no }), ang);
   pin(P, sx, top + 4, 8, ["#bfe4ff", "#3a5aa8"]);
 }
@@ -117,9 +118,11 @@ export function shot6(F, t) {
   const d = twos(t), no = smooth(1.3, 1.52, t);
   let jx = 0, jy = 0, hit = 0;
   LANDS.forEach((l, a) => { if (t < l) return; const e = Math.exp(-(t - l) * 16); jx += (a - 1) * 6 * e; jy += 13 * e * Math.cos((t - l) * 70); hit = Math.max(hit, e); });
-  const z = 1.02 + 0.055 * smooth(0, 1.95, t) + 0.02 * hit;
-  const cam = { x: 640 + 12 * smooth(1.2, 1.7, t) + jx, y: 352 + jy, zoom: z };
-  const warm = 1 + 0.3 * hit + 0.02 * Math.sin(t * 23) + 0.015 * Math.sin(t * 41);
+  const z = 1.01 + 0.015 * smooth(0, 1.5, t) + 0.02 * hit;
+  // the last 0.4 s: in on the cold thread between the taken and the left over, and the lamp goes down before the doors
+  const lean = ramp(1.52, 1.95, t) ** 1.2;
+  const cam = { x: 640 + 6 * smooth(1.2, 1.5, t) + 14 * lean + jx, y: 352 - 2 * lean + jy, zoom: z * (1 + 0.08 * lean) };
+  const warm = (1 + 0.3 * hit + 0.02 * Math.sin(t * 23) + 0.015 * Math.sin(t * 41)) * (1 - 0.34 * ramp(1.75, 1.9, t));
   F.sky("BOW_WALL", { t, a: [warm, 0.85 + 0.45 * no, 0], b: [360, 220, 0, 0], ...cam });
   F.cels((P) => {
     for (const [a, to] of [[0, [-40, 90]], [1, [300, 20]], [2, [930, 30]]]) { const [x, y, ang] = PRINTS[a], p = turned(x, y, ang)(0, -146); P.line([p, [(p[0] + to[0]) / 2, (p[1] + to[1]) / 2 + 26], to], [3, 3, 3], "#8c0c2a"); }
