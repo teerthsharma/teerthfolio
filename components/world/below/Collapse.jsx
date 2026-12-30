@@ -20,7 +20,7 @@ const LAMP = new Color("#fff0cc").multiplyScalar(1.4);
 const DUSK = new Color("#c2cbf2");
 
 // each picture's height, set so none touches another on screen; the middle back ones float low, under the glass
-const TOP = [2.5, 1.2, 2.35, 1.05, 1.6, 2.25, 1.6, 2.1, 2.8, 2.55, 2.9, 1.05, 2.9, 2.05, 1.05, 1.05, 1.05, 1.55, 1.1, 2.9];
+const TOP = [2.5, 1.7, 2.35, 1.05, 1.6, 2.25, 1.6, 2.1, 2.8, 2.55, 2.9, 1.05, 2.9, 2.05, 1.05, 1.05, 1.05, 1.1, 1.1, 2.9];
 
 const GHOSTS = Array.from({ length: N }, (_, i) => {
   const a = (i / N) * Math.PI * 2;
@@ -94,7 +94,7 @@ function glass() {
   ]);
   const pane = part(new RingGeometry(0.001, 1.32, 44, 6), "#ffffff");
   const at = pane.attributes.position, c = pane.attributes.color;
-  const core = new Color("#ffd27a"), mid = new Color("#b8782e"), edge = new Color("#3e5d81"), mix = new Color();
+  const core = new Color("#ffe3a0"), mid = new Color("#f3b45a"), edge = new Color("#7fa6c8"), mix = new Color();
   for (let i = 0; i < c.count; i++) {
     const d = Math.hypot(at.getX(i), at.getY(i)) / 1.32;
     if (d < 0.75) mix.copy(core).lerp(mid, d / 0.75); else mix.copy(mid).lerp(edge, (d - 0.75) / 0.25);
@@ -116,15 +116,12 @@ function shaft() {
   return g;
 }
 
-// the round light of the glass on the ring: even across three quarters, gone at the edge
+// the round light of the glass on the ring: even across three fifths, gone at the edge
 function disc() {
-  const g = part(new RingGeometry(0.001, 1.4, 40, 4), "#ffffff", { r: [-Math.PI / 2, 0, 0] });
-  const at = g.attributes.position, c = g.attributes.color, warm = new Color("#ffab3d");
-  for (let i = 0; i < c.count; i++) {
-    const k = 0.6 * clamp01((1 - Math.hypot(at.getX(i), at.getZ(i)) / 1.4) * 4);
-    c.setXYZ(i, warm.r * k, warm.g * k, warm.b * k);
-  }
-  return g;
+  const g = part(new RingGeometry(0.001, 1.4, 40, 5), "#ffffff", { r: [-Math.PI / 2, 0, 0] });
+  const at = g.attributes.position, c = new BufferAttribute(new Float32Array(at.count * 4), 4), warm = new Color("#ffd58a");
+  for (let i = 0; i < c.count; i++) c.setXYZW(i, warm.r, warm.g, warm.b, 0.6 * clamp01((1 - Math.hypot(at.getX(i), at.getZ(i)) / 1.4) / 0.4));
+  return g.setAttribute("color", c);
 }
 
 function build() {
@@ -138,7 +135,7 @@ function build() {
   ];
   const glows = [
     { p: [0, 0.23, 0], s: 2.7, c: "#ffc765", a: 0.35, mode: 1 },
-    { p: LENS, s: 2.9, c: "#ffc765", a: 0.3 },
+    { p: LENS, s: 2.9, c: "#ffc765", a: 0.15 },
     ...GHOSTS.map((g) => ({ p: [g.x, 0.5, g.z], s: 0.62, c: "#c9d2ff", a: 0.16 })),
   ];
   return { solid: merge(solid), lit: merge(lit), ghost: tiny("#dfe6ff", "#4a5290"), pictures: pictures(), threads: threads(), ...glass(), shaft: shaft(), disc: disc(), glows: quads(glows) };
@@ -155,6 +152,9 @@ export default function Collapse() {
   const g = useMemo(build, []);
   const silk = useMemo(() => new MeshBasicMaterial({ vertexColors: true, transparent: true, blending: AdditiveBlending, depthWrite: false, side: DoubleSide, forceSinglePass: true }), []);
   const ghostly = useMemo(() => new MeshBasicMaterial({ vertexColors: true, transparent: true, opacity: 0.96 }), []);
+  // the lens and its pool of light cover what is behind them, where added light burnt the pale ice through
+  const honey = useMemo(() => new MeshBasicMaterial({ vertexColors: true, transparent: true, opacity: 0.85, depthWrite: false }), []);
+  const wash = useMemo(() => new MeshBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false }), []);
   // drawn in order: the light, then the seals and their pictures, then the glass and its brass
   const brass = useMemo(() => Object.assign(SOFT.clone(), { transparent: true, emissiveIntensity: 0.36, onBeforeCompile: SOFT.onBeforeCompile, customProgramCacheKey: SOFT.customProgramCacheKey }), []);
   const place = BELOW_BY_ID["u-collapse"];
@@ -229,9 +229,9 @@ export default function Collapse() {
       <primitive object={g.pictures.mesh} renderOrder={6} />
       <group ref={lens}>
         <mesh geometry={g.brass} material={brass} renderOrder={8} />
-        <mesh geometry={g.lens} material={silk} renderOrder={7} />
+        <mesh geometry={g.lens} material={honey} renderOrder={7} />
       </group>
-      <mesh ref={pool} geometry={g.disc} material={silk} frustumCulled={false} renderOrder={2} />
+      <mesh ref={pool} geometry={g.disc} material={wash} frustumCulled={false} renderOrder={2} />
       <mesh ref={beam} geometry={g.shaft} material={silk} frustumCulled={false} renderOrder={5} />
       <mesh geometry={g.threads} material={silk} frustumCulled={false} renderOrder={4} />
       <mesh geometry={g.glows} material={GLOW} frustumCulled={false} renderOrder={3} />
