@@ -15,7 +15,7 @@ import { strike } from "../strike.js";
 export const dur = 18;
 export const fps = 24;
 const SHOTS = [[0, shot1], [3.2, shot2], [5.0, shot3], [7.2, shot4], [9.4, shot5], [11.6, shot6], [14.2, shot7], [16.0, shot8]];
-const HITS = [[2.22, 14], [9.4 + HIT1, 20], [9.4 + HIT2, 30, 0.18], [11.6 + SHUT, 48, 0.24], [13.55, 14], [15.76, 10]];
+const HITS = [[2.22, 14], [9.4 + HIT1, 20], [9.4 + HIT2, 30, 0.18], [11.6 + SHUT, 48, 0.24], [13.75, 14], [15.66, 18], [15.76, 10]];
 const STRIKES = [
   { t: 9.4 + HIT1, x: 790, y: 320, k: 0.6, col: "#ffe2a0", ink: "#141026", flat: 1 },
   { t: 9.4 + HIT2, x: 800, y: 300, k: 1.0, col: "#ffe2a0", ink: "#10102c", flat: 2, cut: 0.45 },

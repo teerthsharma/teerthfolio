@@ -1,9 +1,9 @@
 // Shot 5, 2.2 s. FACE AND HAND: the wand draws a silver thread from his temple; the thread passes the dead glasses and fills the right one.
 // THE DUEL: the smoke strikes, a small turn of the wand; a wind-up on the eyes; a wide one. Light: silver thread, then gold against green.
 import * as K from "./sealburdor-kit.js";
-import { gleam, head, oval, robe, hairBack, spark, TIP, wand } from "./sealburdor.js";
-import { serpent } from "./sealburdor-enemy.js";
-import { motes } from "./hero-kit.js";
+import { gleam, hat, head, lock, oval, robe, hairBack, spark, TIP, wand } from "./sealburdor.js";
+import { headSerpent, serpent } from "./sealburdor-enemy.js";
+import { flat, motes } from "./hero-kit.js";
 import { INK } from "./instinct-seal.js";
 import { burst, hash, inCubic, outBack, outCubic, ramp, slash, smooth, twos } from "../fx.js";
 import { camera } from "../film.js";
@@ -46,7 +46,7 @@ export function soft(F, draw, cam, r, dim) {
   draw(F.P); F.g.clear(F.own); F.P.flush(F.own, camera({ sx: F.jolt[0], sy: F.jolt[1], ...cam }));
   F.sky("S5_SOFT", { tex: F.own, b: [r, dim, 0, 0], blend: "over" });
 }
-function lit(F, draw, cam, { key, edge = 760, deep = 1, gold = 1, far = [0.25, 1.25, 0.45], k = 1 }) {
+export function lit(F, draw, cam, { key, edge = 760, deep = 1, gold = 1, far = [0.25, 1.25, 0.45], k = 1 }) {
   if (!F.air.S5_LIGHT) F.shader("S5_LIGHT", LIGHT);
   draw(F.P); F.g.clear(F.own); F.P.flush(F.own, camera({ sx: F.jolt[0], sy: F.jolt[1], ...cam }));
   F.sky("S5_LIGHT", { tex: F.own, a: far, aa: gold, b: [key[0], key[1], edge, deep], k, blend: "over" });
@@ -194,6 +194,52 @@ function duel(F, t) {
   const near = (h, k) => Math.max(0, 1 - Math.abs(t - h) * k);
   return { ...K.LOOK, bloom: 0.4, knee: 0.98, zoomBlur: 0.1 * near(1.1, 9) + 0.1 * near(1.67, 9) + 0.05 * Math.exp(-a * 16), zoomAt: [0.68, 0.55] };
 }
+// ---- B0: from behind him. His hat and hair a black shape on the left, the jaws open over it, only the wand's point comes up ----------
+const GREEN = [0.45, 1.9, 0.7];
+function behind(F, t) {
+  const k = ramp(0.85, HIT1, t), lunge_ = inCubic(k), up = outBack(ramp(1.05, 1.13, t)), sway = 6 * Math.sin(t * 9);
+  const cam = { x: 640 + 24 * k, y: 352 - 8 * k, zoom: 1.02 + 0.07 * k, roll: 0.02 - 0.03 * k };
+  K.library(F, t, { x: 760, y: 350, zoom: 1.35, pool: [860, 430], warm: 0.1, dim: 0.5 });
+  const s = mix(1.28, 1.56, lunge_), cx = mix(940, 868, lunge_), cy = mix(232, 262, lunge_), c = Math.cos(-0.27), n = Math.sin(-0.27);
+  const jaws = (u, v) => [cx + s * (u * c - v * n), cy + s * (u * n + v * c), s];
+  F.cels((P) => {
+    P.fill(oval(820, 420, 420, 320), { col: [0.03, 0.14, 0.06], add: 1, soft: 300, wob: 0 });
+    P.line([[1400, 80], [1240, 120], [1090, 230], [1100, 420], [1240, 640], [1340, 800]].map(([x, y]) => [x + sway, y]), [150, 190, 210, 190, 170, 150], "#07040e");
+    P.with(jaws, () => {
+      headSerpent(P, t, 1);
+      P.line([[-330, -38], [-286, -76], [-200, -100], [-100, -142], [30, -184], [96, -176]], [2, 6, 5, 8, 9, 5], GREEN.map((v) => v * 0.6), { wob: 0 });
+      P.fill(oval(-70, 130, 130, 90), { col: "#000000", a1: 0.92, soft: 70, wob: 0 });
+    });
+  }, cam);
+  const man_ = (x, y) => [268 + (x - 640) * 1.2, 318 + (y - 150) * 1.2 + 10 * lunge_, 1.2];
+  // drawn twice: in green a little up and right, then in black, which leaves one unbroken lit edge
+  const him = (P, col) => {
+    const D = flat(P, col);
+    P.line([[264, 376], [276, 500], [296, 790]], [250, 400, 540], col);
+    [[[196, 350], [20, 690], 120, 40], [[240, 370], [130, 790], 150, 30], [[300, 380], [300, 800], 170, -10], [[336, 360], [450, 760], 140, -40], [[350, 330], [520, 600], 90, -44], [[180, 330], [44, 510], 70, 30]].forEach(([a, b, w, bend], i) => lock(D, [a, b, w, bend], { t, i: i + 30, wind: 1.6 }));
+    P.with(man_, () => hat(D, { t }));
+  };
+  F.cels((P) => {
+    P.fill(oval(300, 190, 380, 330), { col: [0.03, 0.17, 0.08], add: 1, soft: 250, wob: 0 });
+    P.with((x, y) => [x + 9, y - 5], () => him(P, GREEN.map((v) => v * 0.8)));
+    him(P, "#030208");
+    for (const [a, b, c] of [[[236, 384], [190, 560], [130, 720]], [[300, 374], [318, 540], [300, 730]], [[344, 384], [400, 520], [446, 690]]]) P.line([a, b, c], [0, 5, 0], [0.12, 0.45, 0.3], { wob: 0 });
+    P.with(man_, () => {
+      P.line([[500, 172], [568, 140], [640, 130], [712, 140], [780, 170]], [2, 5, 7, 5, 2], GREEN, { wob: 0 });
+      P.line([[640, 102], [714, 112], [778, 146], [782, 172]], [2, 4, 7, 4], GREEN.map((v) => v * 0.6), { wob: 0 });
+    });
+  }, cam);
+  if (t >= 1.05) F.cels((P) => {
+    const x = 786, y = mix(700, 442, up);
+    P.line([[x - 250, y + 236], [x - 110, y + 100], [x, y]], [20, 11, 4], "#1b0f08");
+    P.line([[x - 250, y + 230], [x - 110, y + 96], [x, y]], [3, 3, 2], "#c9a06a", { wob: 0 });
+    P.fill(oval(x, y, 58), { col: [0.9, 0.5, 0.08], add: 1, soft: 58, wob: 0 });
+    glint(P, [x, y], 46 + 26 * Math.exp(-Math.max(0, t - 1.12) * 12), [3, 2.3, 0.9]);
+    P.fill(oval(x, y, 10), { col: [3.2, 3, 2.2], soft: 3, wob: 0 });
+  }, cam);
+  motes(F, t, [0.5, 1.6, 0.8], 24, cam);
+  return { ...K.LOOK, bloom: 0.45, vig: 0.5, zoomBlur: 0.09 * Math.max(0, 1 - Math.abs(t - 1.17) * 14) + 0.05 * Math.exp(-(t - 0.85) * 16), zoomAt: [0.66, 0.55] };
+}
 function breath(F, t) {
   const a = t - 1.45, o = { t: twos(t), open: mix(0.3, 0.78, smooth(0.08, 0.15, a)), look: [5, 0], yaw: 0.12, roll: -0.05, pitch: 0.03 };
   const cam = { x: 642 + 22 * a, y: 222, zoom: 3.1 + 0.9 * a, roll: -0.08 }, eye = [580, 204];
@@ -207,4 +253,4 @@ function breath(F, t) {
   motes(F, t, K.GOLD, 16, cam);
   return { ...K.LOOK, bars: 0.14, zoomBlur: 0.05 * Math.exp(-a * 14) };
 }
-export const shot5 = (F, t) => (t < 0.4 ? temple(F, t) : t < 0.85 ? choose(F, t) : t >= 1.45 && t < HIT2 - 0.11 ? breath(F, t) : duel(F, t));
+export const shot5 = (F, t) => (t < 0.4 ? temple(F, t) : t < 0.85 ? choose(F, t) : t < HIT1 - 1e-4 ? behind(F, t) : t >= 1.45 && t < HIT2 - 0.11 ? breath(F, t) : duel(F, t));

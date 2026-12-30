@@ -1,8 +1,9 @@
 // Shot 8, 2.0 s. PUP, whole. He turns to light and the light is the pup again; the hat settles by it, the small book drops beside it, and the
 // tide comes in over the sand and takes them. Light: candle gold into the day. Moves: threads winding in, the hat falling, the water.
 import * as K from "./sealburdor-kit.js";
-import { hat, oval, sealburdor, star } from "./sealburdor.js";
-import { homeward } from "./hero-kit.js";
+import { gleam, hat, lock, oval, sealburdor, star } from "./sealburdor.js";
+import { glint, lit } from "./sealburdor-shot5.js";
+import { homeward, motes } from "./hero-kit.js";
 import { INK } from "./instinct-seal.js";
 import { tide } from "./sealburdor-shot1.js";
 import { burst, hash, inCubic, outCubic, ramp, smooth, twos } from "../fx.js";
@@ -50,7 +51,26 @@ function things(F, t, cam, edge) {
     if (t > 1.2 && drift < 0.5) for (const [x, y, w] of [[px - 124 - 40 * drift, ride(py + 62), 76], [px + 118 + 30 * drift, ride(py + 54), 54]]) if (edge > y - 20) P.line([[x - w * small, y - 6], [x, y + 8 + 2 * afloat], [x + w * small, y - 6]], [0, 6 * small, 0], "#ffffff", { wob: 2 });
   }, cam);
 }
+const CLOSE = 0.45; // seconds: the farewell's close-up, his eyes shut at 0.2
+// what the wind takes: beard and hair below the muzzle stream to the left
+const blown = (t) => (x, y) => { const d = Math.max(0, y - 268); return [x - d * (1.15 + 0.12 * Math.sin(t * 9 + y * 0.03)), y - d * 0.3 + d * 0.05 * Math.sin(t * 11 + x * 0.02)]; };
+function farewell(F, t) {
+  const gold = smooth(0.26, CLOSE, t), cam = { x: mix(636, 620, t / CLOSE), y: 244, zoom: 2.06 + 0.3 * t, roll: 0.04 };
+  const o = { t: twos(t), yaw: -0.5, pitch: 0.02, roll: -0.05, open: t < 0.2 ? 0.6 : 0, shut: t >= 0.2, look: [-6, 1], wand: false };
+  K.sea(F, t, { h: 610, moon: [150, 150] });
+  F.cels((P) => { for (let i = 0; i < 16; i++) { const x = 1280 * hash(i + 3) - 90 * t, y = 90 + 420 * hash(i + 8), r = 4 + 9 * hash(i + 1); P.fill(oval(x, y, r * 4), { col: [0.34, 0.17, 0.04], add: 1, soft: r * 4, wob: 0 }); P.fill(oval(x, y, r * 0.5, r), { col: [2.2, 1.4, 0.45], soft: r * 0.6, wob: 0 }); } });
+  const D = (P) => (gold > 0 ? gilt(P, 0, gold) : P), wind = blown(t);
+  const stream = (P) => [[[800, 196], [478, 150], 40, 26], [[812, 262], [392, 250], 58, 30], [[806, 312], [350, 372], 76, -34], [[770, 350], [384, 436], 66, -26], [[690, 356], [396, 400], 54, -30]].forEach(([a, b, w, bend], i) => lock(P, [a, b, w, bend], { t, i: i + 70, wind: 2.4, z: 0 }));
+  lit(F, (P) => { if (gold < 1) stream({ fill: (q, f) => D(P).fill(q, f), line: (q, w, c, f) => D(P).line(q, w, c, f) }); else stream(D(P)); P.with(wind, () => sealburdor(D(P), o)); }, cam, { key: [180, 160], edge: 790, gold, far: [2.3, 1.3, 0.3], k: 1.35 });
+  F.cels((P) => {
+    P.with(wind, () => gleam(gold > 0.5 ? gilt(P, 0, gold) : P, o));
+    if (t > 0.2) glint(P, [548, 250], 54 * Math.exp(-(t - 0.2) * 9), [2.8, 2.4, 1.4]);
+  }, cam);
+  motes(F, t, K.GOLD, 26);
+  return { ...K.LOOK, bloom: 0.45 + 0.3 * gold, knee: 0.96, sat: 1.1, bars: 0.085, flash: 0.35 * smooth(CLOSE - 0.06, CLOSE, t), flashC: [1, 0.78, 0.36] };
+}
 export function shot8(F, t) {
+  if (t < CLOSE) return farewell(F, t);
   const back = smooth(0.65, 1.2, t), cam = { x: mix(px, 640, back), y: mix(py - 60, 360, back), zoom: mix(1.9, 1, back) };
   F.sky("PLATE", { t, tex: F.plate(t), aa: 0, ...cam });
   if (t >= 1.75) return K.CLEAN;
@@ -60,7 +80,7 @@ export function shot8(F, t) {
   const under = t > 1.42;
   let look = K.CLEAN;
   if (t < 1.2) {
-    look = homeward(F, t, { t0: 0, pup: [px, py + 6], tint: [0.14, 0.2, 0.5], light: LIGHT, glow: [0.8, 0.55, 0.1], spark: "#ffe28a", draw: (D, o) => sealburdor(D === F.P ? D : gilt(F.P, smooth(0.45, 0.95, o.s), smooth(0.18, 0.36, t)), { t: o.t, open: 0.58 }), extra: () => {
+    look = homeward(F, t, { t0: 0, pup: [px, py + 6], tint: [0.06, 0.1, 0.3], light: LIGHT, glow: [0.8, 0.55, 0.1], spark: "#ffe28a", draw: (D, o) => sealburdor(D === F.P ? D : gilt(F.P, smooth(0.45, 0.95, o.s), smooth(0.18, 0.36, t)), { t: o.t, open: 0.58 }), extra: () => {
       F.cels((P) => {
         const beam = 0.6 * smooth(0.34, 0.5, t) * (1 - smooth(0.5, 0.68, t));
         if (beam > 0) for (const [w, col] of [[150, [0.42, 0.24, 0.05]], [46, [0.9, 0.62, 0.2]], [9, [1.6, 1.3, 0.7]]]) P.fill([[px - w * beam, py + 40], [px - w * 0.3 * beam, py - 620, 1], [px + w * 0.3 * beam, py - 620, 1], [px + w * beam, py + 40], [px, py + 58]], { col, add: 1, soft: w * 0.6, wob: 0 });
@@ -70,8 +90,7 @@ export function shot8(F, t) {
       things(F, t, cam, edge);
     } });
     water();
-  // one soft flash at the cut: with the clasp's and the burst's, never more than three in a second
-    if (t < 0.4) look.flash = 0.5 * (1 - smooth(0, 0.12, t));
+    look.bloom = Math.min(look.bloom, 0.5);
   } else if (under) { things(F, t, cam, edge); water(); } else { water(); things(F, t, cam, edge); }
   return { ...look, sat: 1 };
 }

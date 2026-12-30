@@ -2,10 +2,11 @@
 // the dark, a glass on every shelf. Light: the moon outside, candle gold inside. Moves: the sea, the tilt up, the candles rising.
 import * as K from "./sealburdor-kit.js";
 import { oval, star } from "./sealburdor.js";
-import { motes } from "./hero-kit.js";
+import { flat, motes } from "./hero-kit.js";
+import { eyeSerpent, headSerpent } from "./sealburdor-enemy.js";
 import { INK } from "./instinct-seal.js";
 import { taper } from "./sealburdor-shot1.js";
-import { hash, outCubic, ramp, smooth } from "../fx.js";
+import { hash, inCubic, outBack, outCubic, ramp, smooth } from "../fx.js";
 import { mix } from "../painter.js";
 
 // round work seen from below: a ring at height y stands higher in front than at its sides
@@ -73,36 +74,127 @@ export function tower(P, t, { lit = 1 } = {}) {
   P.line(stair, [8, 10, 12, 14, 16, 18], "#465499"); P.line(stair.map(([x, y]) => [x, y - 3]), [2, 2, 3, 3, 3, 3], "#c3d2ff");
   for (let i = 1; i < 5; i++) { const [x, y] = stair[i]; P.fill(oval(x, y - 12, 16), { col: [0.6, 0.34, 0.08], add: 1, soft: 15, wob: 0 }); P.fill(oval(x, y - 12, 2.4, 4), { col: [3, 2.2, 0.9], wob: 0 }); }
 }
-const surf = (P, t) => {
-  for (let i = 0; i < 22; i++) { const x = 320 + i * 31 + 20 * hash(i), y = 676 + 8 * Math.sin(t * 4 + i * 1.7) - 26 * Math.abs(i - 10) / 11, up = 6 + 24 * hash(i + 3) * Math.max(0, Math.sin(t * 5 + i * 1.3)); P.fill([[x - 40, y + 12, 1], [x - 14, y + 1], [x - 6, y - up, 1], [x + 1, y - 2], [x + 14, y - up * 0.6, 1], [x + 20, y + 2], [x + 46, y + 10, 1], [x, y + 15]], { col: "#cfe4ff", col2: "#46609c", grad: [x, y - 12, x, y + 14], a1: 0.92, wob: 3 }); }
-  for (let i = 0; i < 46; i++) { const u = (t - 0.18 - 0.1 * hash(i + 5)) * 1.7; if (u < 0 || u > 1) continue; const side = i % 2 ? 1 : -1, x = 640 + side * (290 + 60 * hash(i)) + side * 90 * u * hash(i + 2), y = 650 - (260 * hash(i + 1) + 60) * u + 250 * u * u, r = (2 + 7 * hash(i + 8)) * (1 - u); P.fill(oval(x, y, r, r * 1.5), { col: "#e8f4ff", wob: 0 }); }
-};
-const orbit = (P, t, front) => { for (let i = 0; i < 26; i++) { const a = i * 2.4 + t * (0.9 + 0.3 * hash(i)), z = Math.sin(a); if (z > 0 !== front) continue; const x = 640 + (190 + 150 * hash(i + 3)) * Math.cos(a), y = 60 + 440 * hash(i + 9) + 30 * z - 50 * t, r = 1.9 + 1.3 * z; P.fill(oval(x, y, r * 5), { col: [0.4, 0.2, 0.05], add: 1, soft: r * 5, wob: 0 }); P.fill(oval(x, y - r * 1.6, r, r * 2.2), { col: [3, 2, 0.6], wob: 0 }); P.line([[x, y], [x, y + r * 6]], [r * 1.4, r], "#f4ddae", { wob: 0 }); } };
+// the same tower from the waterline at its foot. v 0 the rock, 1 the eaves; a -1.57 its left edge, 1.57 its right
+const foot = (v) => 650 - 556 * v, L = (v) => mix(214, 690, v), R = (v) => mix(1012, 912, v), half = (v) => (R(v) - L(v)) / 2;
+const at = (v, a, out = 1) => [L(v) + half(v) * (1 + out * Math.sin(a)), foot(v) - half(v) * (0.1 + 0.24 * v) * Math.cos(a)];
+const band = (v, a0 = -1.5708, a1 = 1.5708, out = 1, n = 17) => Array.from({ length: n }, (_, i) => at(v, mix(a0, a1, i / (n - 1)), out));
+const FLOORS = [0.03, 0.26, 0.46, 0.63, 0.77, 0.89, 1];
+// one coil of black smoke round the middle: its front half, climbing to the right, both ends turning in behind the wall
+function ringSnake(P, t, v, rise, w) {
+  const q = Array.from({ length: 21 }, (_, i) => { const a = mix(-1.66, 1.66, i / 20), [x, y] = at(v + rise * (i / 20 - 0.5), a, 1.1); return [x, y + 5 * Math.sin(t * 7 + i * 0.6)]; });
+  const wd = q.map((_, i) => w * (0.62 + 0.38 * Math.sin((Math.PI * (i + 1.5)) / 23)));
+  P.line(q.map(([x, y]) => [x + 2, y + w * 0.16]), wd.map((k) => k * 1.04), "#01020a", { a1: 0.9, soft: 14, wob: 0 });
+  P.line(q.map(([x, y]) => [x + 3, y - 6]), wd, [0.34, 0.52, 1.35], { wob: 0.6 });
+  P.line(q, wd.map((k) => k * 0.97), "#07040e", { wob: 0.6 });
+  P.line(q.map(([x, y]) => [x, y + w * 0.2]), wd.map((k) => k * 0.42), "#150c2e", { wob: 0.6 });
+  for (let i = 1; i < 20; i++) { const [x, y] = q[i], r = wd[i] * 0.34; P.line([[x - 9, y - r], [x + 9, y], [x - 9, y + r]], [0, 3.6, 0], "#43347c", { wob: 0 }); }
+}
+function window_(P, v, dv, a, da, gold) {
+  const q = [[...at(v, a - da), 1], [...at(v + dv * 0.72, a - da), 0], at(v + dv, a), [...at(v + dv * 0.72, a + da), 0], [...at(v, a + da), 1]];
+  if (gold) P.fill(oval(...at(v + dv / 2, a), half(v) * da * 1.5), { col: [0.2, 0.1, 0.02], add: 1, soft: half(v) * da * 1.4, wob: 0 });
+  P.fill(q, gold ? { col: [2.4, 1.5, 0.5], col2: [1.2, 0.55, 0.12], grad: [...at(v + dv, a), ...at(v, a)], hard: 0.2, ink: "#3a1c06", inkW: 3 } : { col: "#02030b", ink: "#141c40", inkW: 3 });
+  const bar = gold ? "#3a1c06" : "#10162e";
+  P.line([at(v, a), at(v + dv * 0.97, a)], [3, 2.4], bar, { wob: 0 });
+  P.line([at(v + dv * 0.5, a - da), at(v + dv * 0.5, a + da)], [3, 3], bar, { wob: 0 });
+  P.line([at(v - 0.008, a - da * 1.3), at(v - 0.008, a + da * 1.3)], [5, 5], gold ? "#c98a44" : "#111737", { wob: 0 });
+}
+function lowTower(P) {
+  P.fill([[...at(0.3, -1.57), 1], [330, 232, 1], [412, 214, 1], [...at(0.62, -1.4), 1]], { col: "#04061a", ink: "#1b2a5c", inkW: 3 });
+  P.fill([[312, 236, 1], [378, 112, 1], [434, 212, 1], [374, 226]], { col: "#0a0720", ink: "#31458c", inkW: 3 });
+  const eave = band(1, -1.5708, 1.5708, 1.16);
+  P.fill([...band(1), [...at(0, 1.5708), 1], ...band(0).reverse(), [...at(0, -1.5708), 1]], { col: "#070b24", col2: "#02030c", grad: [860, 200, 420, 420], hard: 0.35, tex: 0.35, ink: "#01020a", inkW: 6 });
+  const lit = (a) => [...band(0, a, a, 1, 2).slice(0, 1), ...Array.from({ length: 7 }, (_, i) => at(i / 6, a)), ...Array.from({ length: 7 }, (_, i) => at(1 - i / 6, 1.5708)), at(0, 1.5708)];
+  P.fill(lit(0.98).slice(1), { col: "#1a2760", a1: 0.85 });
+  P.fill(lit(1.3).slice(1), { col: "#4a68c0", col2: "#2a3c84", grad: [900, 90, 1000, 640] });
+  for (let j = 1; j < 26; j++) { const v = j / 26; P.line(band(v, 0.55, 1.55, 1, 9), [0, 2.6, 2.6], "#04071c", { a1: 0.9, wob: 0 }); for (const a of [0.8, 1.12, 1.4]) { const o = 0.14 * (j % 2); P.line([at(v, a + o), at(v + 1 / 26, a + o)], [2.2, 2.2], "#04071c", { wob: 0 }); } }
+  P.line(Array.from({ length: 9 }, (_, i) => at(i / 8, 1.5708)), [11, 9, 7, 5], [0.75, 1, 1.9], { wob: 0.5 });
+  // windows: every storey dark but the lowest
+  FLOORS.slice(0, -1).forEach((v, r) => {
+    const h = FLOORS[r + 1] - v;
+    for (const a of [-1.02, -0.52, -0.02, 0.48, 0.98]) window_(P, v + h * 0.24, h * 0.52, a, 0.105 - 0.03 * Math.abs(a), r === 0);
+    const ledge = FLOORS[r + 1];
+    P.fill([...band(ledge, -1.5708, 1.5708, 1.035), ...band(ledge - 0.022, -1.5708, 1.5708, 1.02).reverse()], { col: "#111a42", col2: "#03050f", grad: [960, foot(ledge), 560, foot(ledge)], ink: "#01020a", inkW: 3 });
+    P.line(band(ledge, 0.45, 1.5708, 1.035, 8), [0, 3, 5], [0.5, 0.72, 1.5], { wob: 0 });
+  });
+  P.fill([...eave, [...at(1.34, 0.12, 0.1), 1]], { col: "#0b0722", col2: "#2a1c50", grad: [640, 0, 960, 80], hard: 0.55, jag: 9, tex: 0.3, ink: "#01020a", inkW: 5 });
+  P.line(eave, [3, 6, 6], "#1a2050", { wob: 0 });
+  P.line([eave[eave.length - 1], at(1.2, 0.62, 0.55), at(1.34, 0.12, 0.1)], [8, 6, 3], [0.7, 0.95, 1.9], { wob: 0 });
+}
+function crag(P) {
+  const top = [[40, 720], [128, 668], [190, 676], [244, 616], [300, 646], [388, 628], [470, 660], [600, 640], [720, 662], [842, 634], [900, 650], [960, 598], [1024, 646], [1092, 624], [1150, 678], [1250, 720]].map((q) => [...q, 1]);
+  P.fill([...top, [1250, 900, 1], [40, 900, 1]], { col: "#0a0f28", col2: "#02030a", grad: [900, 620, 400, 760], hard: 0.5, jag: 9, tex: 0.9, ink: "#01020a", inkW: 5 });
+  for (const [x, y, d] of [[960, 598, 1.2], [1092, 624, 1], [842, 634, 0.8]]) P.fill([[x, y + 3, 1], [x + 40 * d, y + 30 * d, 1], [x + 22 * d, y + 46 * d, 1], [x + 58 * d, y + 92 * d, 1], [x + 8, y + 64 * d, 1]], { col: "#3a539c", col2: "#1a2658", grad: [x, y, x + 40, y + 90] });
+  P.line(top, top.map((q) => (q[0] > 700 ? 4.5 : 1.6)), "#7d9ae8");
+}
+// a wave breaks on the rock: one crown of water, ragged at the top, foam heaped where it struck
+function breaker(P, a) {
+  if (a < 0) return;
+  const up = outCubic(ramp(0, 0.18, a)), down = inCubic(ramp(0.22, 0.62, a));
+  if (down >= 1) return;
+  // tongues of water thrown up and curling outward, thin at their tips
+  const tongue = (i, k, wd, col, dy) => {
+    const u = i / 10 - 0.5, h = (150 + 300 * hash(i + 4)) * (1 - 2 * u * u) * up * k, x = 950 + u * 300, out = Math.sign(u || 1) * (0.25 + Math.abs(u)) * h, y = 700 + 340 * down + dy;
+    P.line([[x, y], [x + out * 0.18, y - h * 0.6], [x + out * 0.46, y - h * 0.95], [x + out * 0.74, y - h * 0.86], [x + out * 0.86, y - h * 0.66]], [wd * 1.3, wd * 0.8, wd * 0.46, wd * 0.22, 0], col, { wob: 1.5 });
+  };
+  for (let i = 0; i <= 10; i++) tongue(i, 1.08, 84, "#0b2458", 4);
+  for (let i = 0; i <= 10; i++) tongue(i, 1.05, 70, "#3f78bc", 0);
+  for (let i = 0; i <= 10; i++) tongue(i, 0.82, 52, "#a6d6f6", 0);
+  for (let i = 0; i <= 10; i += 2) tongue(i, 0.6, 30, "#f6fdff", 0);
+  const puffs = Array.from({ length: 34 }, (_, i) => { const u = hash(i + 40) - 0.5, h = (1 - 4 * u * u) * 170 * hash(i + 41) * up; return [950 + u * 420, 690 - h + 260 * down, (16 + 30 * hash(i + 42)) * (1 - h / 300) * smooth(0, 0.07, a) * (1 - down)]; });
+  for (const [x, y, r] of puffs) if (r > 2) P.fill(oval(x, y, r + 5), { col: "#0b2458", wob: 0.6 });
+  for (const [x, y, r] of puffs) if (r > 2) P.fill(oval(x, y, r), { col: "#f4fbff", col2: "#7cc0e8", grad: [x - r * 0.2, y - r * 0.3, x + r * 0.4, y + r], hard: 0.6, wob: 0.6 });
+  for (let i = 0; i < 70; i++) {
+    const g = -3.14 * hash(i + 71), h = (120 + 400 * hash(i + 72)) * up, x = 950 + Math.cos(g) * h * 0.9, y = 680 + Math.sin(g) * h + 420 * down, r = (2 + 9 * hash(i + 73) ** 2) * (1 - down);
+    P.line([[x, y], [x - Math.cos(g) * r * 4, y - Math.sin(g) * r * 4]], [r * 1.6, 0], "#d8f2ff", { wob: 0 });
+    P.fill(oval(x, y, r), { col: "#ffffff", wob: 0 });
+  }
+}
+function spray(P, a) {
+  const k = a - 0.08;
+  if (k < 0 || k > 0.62) return;
+  for (let i = 0; i < 90; i++) {
+    const g = -3.3 + 3.2 * hash(i + 31), v = 300 + 1500 * hash(i + 17) ** 2, d = v * outCubic(ramp(0, 0.6, k - 0.09 * hash(i + 2))), grow = 1 + 5 * k * hash(i + 8) ** 3;
+    if (d < 1) continue;
+    const x = 920 + Math.cos(g) * d * 1.1, y = 590 + Math.sin(g) * d * 0.7 + 420 * k * k, r = (3 + 9 * hash(i + 5)) * grow, soft = r > 22 ? r * 0.35 : 0;
+    P.line([[x, y], [x - Math.cos(g) * r * 3.4, y - Math.sin(g) * r * 2.6]], [r * 1.5, 0], "#a8d8fa", { a1: 0.8 * (1 - ramp(0.4, 0.62, k)), soft, wob: 0 });
+    P.fill(oval(x, y, r * 0.8, r), { col: "#f2fbff", a1: (soft ? 0.72 : 1) * (1 - ramp(0.42, 0.62, k)), soft, wob: 0 });
+  }
+}
+// the head lies out from the upper coil to the left, and opens its eye
+function watcher(P, t, open) {
+  const x = 318 + 5 * Math.sin(t * 3), y = 244 + 4 * Math.cos(t * 2.4), s = 0.5;
+  P.line([[x + 66, y - 16], [x + 172, y - 8], [x + 232, y + 56], [x + 316, y + 92]], [78, 76, 70, 62], [0.34, 0.52, 1.35], { wob: 0.6 });
+  P.line([[x + 66, y - 9], [x + 172, y], [x + 232, y + 64], [x + 318, y + 98]], [70, 70, 66, 58], "#07040e", { wob: 0.6 });
+  P.with((u, v) => [x + s * u, y + s * v, s], () => {
+    headSerpent(flat(P, "#07040e"), t, 0.35);
+    P.line([[-330, -38], [-286, -76], [-200, -100], [-100, -142], [30, -184], [96, -176], [160, -140], [258, -58]], [3, 10, 9, 13, 14, 11, 8, 3], [0.34, 0.52, 1.35], { wob: 0 });
+    P.line([[-296, 46], [-150, 28], [0, 20], [128, 40]], [2, 5, 4, 2], "#43347c", { wob: 0 });
+    if (open < 0.05) { P.line([[-150, -66], [-96, -68], [-40, -78], [20, -92]], [0, 7, 6, 0], [0.16, 0.34, 0.12], { wob: 0 }); return; }
+    P.fill(oval(-66, -80, 190, 120), { col: [0.14 * open, 0.34 * open, 0.08 * open], add: 1, soft: 130, wob: 0 });
+    P.with((u, v) => [u, -78 + (v + 78) * open * 1.25, 1], () => eyeSerpent(P));
+  });
+}
 const cloud = (P, x, y, w, a, col) => P.fill([[x - w, y + 8], [x - w * 0.6, y - 10], [x - w * 0.2, y - 6], [x + w * 0.1, y - 26], [x + w * 0.45, y - 8], [x + w, y + 4], [x + w * 0.4, y + 16], [x - w * 0.4, y + 18]], { col, a1: a, soft: 18, wob: 5 });
 
 function outside(F, t) {
-  const k = outCubic(ramp(0, 0.75, t)), cam = { x: 640, y: mix(540, 292, k), zoom: mix(1.6, 1.08, k) + 0.09 * ramp(0.55, 0.95, t), roll: mix(-0.05, 0, k) };
-  const far = { x: 640, y: 360 + (cam.y - 290) * 0.35, zoom: 0.96 + 0.08 * cam.zoom, roll: cam.roll };
-  K.sea(F, t, { h: 530, moon: [712, 168], ...far });
+  const k = outCubic(ramp(0, 0.6, t)), hit = t < 0.3 ? 0 : Math.exp(-(t - 0.3) * 10);
+  const cam = { x: mix(628, 644, k), y: mix(416, 362, k) + 6 * hit * Math.sin(t * 90), zoom: mix(1.13, 1.0, k) + 0.035 * ramp(0.4, 0.95, t), roll: mix(-0.025, 0.006, k) };
+  const far = { x: 640, y: 360 + (cam.y - 360) * 0.3, zoom: 0.98 + 0.05 * cam.zoom, roll: cam.roll };
+  K.sea(F, t, { h: 640, moon: [1164, 176], ...far });
   F.cels((P) => {
-    P.fill(oval(712, 172, 300), { col: [0.08, 0.14, 0.36], add: 1, soft: 250, wob: 0 });
-    P.fill(oval(712, 172, 186, 186, 40), { col: "#f4f8ff", col2: "#a9bbec", grad: [620, 80, 840, 290], hard: 0.35, tex: 0.12 });
-    for (const [x, y, r] of [[640, 100, 34], [796, 130, 22], [590, 220, 24], [820, 250, 40], [700, 300, 15], [762, 70, 12], [860, 180, 14]]) P.fill(oval(x, y, r, r * 0.8), { col: "#93a6dc", a1: 0.5, soft: 5, wob: 4 });
-    cloud(P, 470 + 90 * t, 236, 210, 0.9, "#141d4a"); cloud(P, 960 + 50 * t, 90, 180, 0.85, "#182456"); cloud(P, 180 + 130 * t, 380, 280, 0.7, "#10183e"); cloud(P, 1130 + 70 * t, 330, 250, 0.7, "#131c46");
+    P.fill(oval(1164, 176, 190), { col: [0.06, 0.11, 0.3], add: 1, soft: 170, wob: 0 });
+    cloud(P, 230 + 90 * t, 250, 300, 0.85, "#141d4a"); cloud(P, 1100 + 60 * t, 300, 230, 0.8, "#10183e"); cloud(P, 190 + 130 * t, 470, 300, 0.75, "#0c1434");
   }, far);
-  F.cels((P) => orbit(P, t, false), cam);
-  F.cels((P) => {
-    for (let i = 0; i < 60; i++) { const x = 500 + 280 * hash(i) + 7 * Math.sin(t * 6 + i), y = 700 + 130 * hash(i + 20), w = 8 + 22 * hash(i + 40); P.line([[x - w, y], [x, y - 1], [x + w, y]], [0, 3, 0], i % 7 === 3 ? [1.4, 0.8, 0.25] : [0.45, 0.7, 1.5], { wob: 0 }); }
-    tower(P, t); surf(P, t);
-  }, cam);
-  F.cels((P) => orbit(P, t, true), cam);
+  F.cels((P) => { lowTower(P); ringSnake(P, t, 0.36, 0.18, 82); ringSnake(P, t, 0.57, 0.15, 68); watcher(P, t, outBack(ramp(0.6, 0.72, t))); crag(P); }, cam);
+  F.cels((P) => breaker(P, t - 0.3), cam);
   motes(F, t, K.COLD, 30, cam);
-  F.cels((P) => [[-1, 668, 0], [1, 700, 2.4]].forEach(([s, base, o], j) => {
-    const top = Array.from({ length: 12 }, (_, i) => { const x = -120 + i * 138; return [x + s * 60 * t, base + 130 * (1 - k) * j + 26 * Math.sin(x * 0.009 * (j + 1) + t * 5 * s + o) - (j ? 0 : 60 * Math.exp(-(((x - 150 - 200 * t) / 180) ** 2)))]; });
-    P.fill([[-200, 900, 1], ...top, [1500, 900, 1]], { col: j ? "#061030" : "#0b1c4a", col2: "#02061a", grad: [640, base - 30, 640, base + 90], ink: "#4d74bc", inkW: 4, tex: 0.35 });
-    P.line(top.map(([x, y]) => [x, y + 5]), [0, 7, 2, 9, 0], "#bcd8ff", { wob: 5 });
-  }));
-  return { ...K.LOOK, flash: 0.3 * (1 - smooth(0, 0.12, t)), zoomBlur: 0.07 * (1 - k) * smooth(0, 0.1, t) };
+  F.cels((P) => [[-1, 694, 0], [1, 716, 2.4]].forEach(([d, base, o], j) => {
+    const top = Array.from({ length: 12 }, (_, i) => { const x = -120 + i * 138; return [x + d * 60 * t, base + 24 * Math.sin(x * 0.009 * (j + 1) + t * 5 * d + o)]; });
+    P.fill([[-200, 900, 1], ...top, [1500, 900, 1]], { col: j ? "#040a22" : "#081438", col2: "#01030c", grad: [640, base - 30, 640, base + 90], ink: "#31508c", inkW: 4, tex: 0.35 });
+    if (!j) for (let i = 0; i < 26; i++) { const x = 420 + 440 * hash(i) + 8 * Math.sin(t * 7 + i), y = base + 8 + 40 * hash(i + 20), w = 6 + 18 * hash(i + 40); P.line([[x - w, y], [x, y - 1], [x + w, y]], [0, 3, 0], [1.4, 0.8, 0.22], { wob: 0 }); }
+  }), cam);
+  F.cels((P) => spray(P, t - 0.3));
+  return { ...K.LOOK, vig: 0.5, flash: 0.3 * (1 - smooth(0, 0.12, t)), zoomBlur: 0.06 * (1 - k) * smooth(0, 0.1, t) + 0.04 * hit };
 }
 
 function gallery(P, y, bow, s) {

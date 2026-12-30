@@ -104,7 +104,7 @@ function held(F, t) {
     const age = t - TURN;
     if (age >= 0 && age < 0.5) { const R = 160 + 900 * outCubic(age / 0.5), g = 1 - age / 0.5, q = Array.from({ length: 49 }, (_, i) => [640 + R * Math.cos(i / 7.64), 300 + R * 0.78 * Math.sin(i / 7.64)]); P.line(q, [22 * g, 22 * g], [0.5, 0.3, 0.08], { add: 1, soft: 18, wob: 0 }); P.line(q, [4 * g, 4 * g], [2.4, 1.8, 0.9], { a1: g, wob: 0 }); }
   }, cam);
-  F.cels((P) => { leaning(P, [66, 612, 2.3], 0.6 * lean, t, 3, flow); leaning(P, [1288, 548, 1.9], 0.7 * lean, t, 5, flow); });
+  F.cels((P) => { leaning(P, [66, 612, 2.3], 0.6 * lean, t, 3, flow); leaning(P, [1306, 416, 1.7], 0.7 * lean, t, 5, flow); });
   return { ...K.LOOK, vig: 0.4 + 0.12 * smooth(0.2, 1, a), bloom: 0.5 + 0.25 * pulse, zoomBlur: 0.03 * Math.max(0, 1 - Math.abs(t - TURN) * 9) };
 }
 export const shot4 = (F, t) => (t < 0.8 ? eyes(F, t) : held(F, t));

@@ -3,60 +3,54 @@
 import * as K from "./sealburdor-kit.js";
 import { tower } from "./sealburdor-shot2.js";
 import { below, gleam, head, hairBack, oval, robe, spark, star, TIP, wand, PLUM_ROBE } from "./sealburdor.js";
-import { headSerpent, serpent } from "./sealburdor-enemy.js";
+import { headSerpent } from "./sealburdor-enemy.js";
 import { glint, silk, soft } from "./sealburdor-shot5.js";
 import { finger, keep, motes } from "./hero-kit.js";
 import { INK } from "./instinct-seal.js";
 import { burst, hash, inCubic, outBack, outCubic, ramp, smooth, twos } from "../fx.js";
 import { glsl } from "../gl.js";
-import { mix } from "../painter.js";
+import { curve, mix, rgb } from "../painter.js";
 
-export const SHUT = 0.9; // seconds into the shot: the sphere closes
+export const SHUT = 1.2; // seconds into the shot: the sphere closes
+const DOWN = 1.8;
 
-// one standing wave from each side, curl inward. uB: the curl's middle (left wave; the right is its mirror), size, how far into the haze
-const WAVE = glsl`
-void main() {
-  vec2 P = sheet(); vec4 acc = vec4(0);
-  for (int side = 0; side < 2; side++) {
-    float sd = float(side);
-    vec2 q = vec2(side == 0 ? P.x : 1280. - P.x, P.y + sd * 26. * uB.z), u = (q - uB.xy) / uB.z;
-    float r = length(u), th = atan(u.y, u.x), t = uT + sd * 3.7;
-    float k = clamp((th + 3.1416) / 4.2, 0., 1.), R1 = mix(286., 160., k * k), R0 = mix(78., 148., k);
-    float lip = th < 1.06 ? max(r - R1, R0 - r) : 1e4;
-    if (th >= 1.06) lip = 1e4;
-    float fy = clamp(u.y / 520., 0., 1.), face = -128. + 470. * fy * fy;
-    float body = max(u.x - face, -u.y);
-    float back = max(-228. + .46 * max(-u.x - 150., 0.) - u.y, u.x + 150.);
-    float d = min(min(lip, body), back);
-    float n = fbm(u * .022 + vec2(0., t * 2.2));
-    d += (n - .5) * 22.;
-    float low = smoothstep(-70., 90., u.y);
-    vec2 flow = mix(vec2(r * .06, th * 2.6 - t * 6.), vec2((u.x - face) * .045, u.y * .006 + t * 2.6), low);
-    float s1 = noise(flow * vec2(1., .9) + 3.), s2 = noise(flow * vec2(2.7, 1.6) - 9.);
-    float thin = mix(smoothstep(150., 0., r - R0), smoothstep(260., 0., face - u.x), low);
-    vec3 c = mix(vec3(.012, .085, .23), vec3(.022, .23, .41), smoothstep(.3, .56, s1));
-    c = mix(c, vec3(.03, .42, .55), smoothstep(.2, .75, thin + (s1 - .5) * .6));
-    c = mix(c, vec3(.28, .82, .85), smoothstep(.68, .9, thin + (s2 - .5) * .5));
-    c += vec3(.5, .8, .95) * smoothstep(.66, .69, s2) * smoothstep(.5, .75, s1) * .8;
-    c = mix(c, vec3(.006, .045, .15), smoothstep(.36, .33, s1) * .7);
-    float crest = smoothstep(-58. - 40. * n, -18., d) * smoothstep(120., -40., u.y + (u.x > 0. ? 0. : u.x * .2));
-    float outer = smoothstep(56., 6., R1 - r) * step(th, 1.06) * step(u.y, 20.);
-    float foam = smoothstep(.49, .52, fbm(u * .045 - vec2(t * 3., t)) * .7 + outer * .45 * crest) * max(crest, outer * .8);
-    foam = max(foam, smoothstep(.5, .54, noise(u * .07 - vec2(t * 4., 0.))) * smoothstep(.66, .95, k) * step(th, 1.06));
-    c = mix(c, mix(vec3(.55, .83, .92), vec3(1.05, 1.12, 1.15), smoothstep(.5, .7, noise(u * .09 + t))), foam);
-    c += vec3(.35, .7, .95) * smoothstep(16., 5., -d) * (1. - foam);
-    c = mix(c, vec3(.004, .012, .05), smoothstep(7., 3.5, abs(d)));
-    float in_ = smoothstep(1.5, -1.5, d);
-    vec2 g = u / 15. + vec2(-t * 2.4, t * 5.), id = floor(g); vec2 f = fract(g) - .5 - (hash2(id) - .5) * .6;
-    float drop = step(.82, hash(id + 7.)) * smoothstep(.2 * hash(id) + .08, .02, length(f)) * smoothstep(110., 6., d) * smoothstep(-2., 6., d) * step(u.y, 120.);
-    float a = max(in_, drop);
-    c = mix(vec3(.9, 1., 1.08), c, in_);
-    c = mix(c, vec3(.05, .1, .26), uB.w);
-    acc = vec4(c * a, a) + acc * (1. - a);
-  }
-  o = acc;
-}`;
-const wave = (F, t, x, y, s, haze = 0, cam) => { if (!F.air.S6_WAVE) F.shader("S6_WAVE", WAVE); F.sky("S6_WAVE", { t, b: [x, y, s, haze], blend: "over", ...cam }); };
+// one standing wave, the left one in its own units (curl's middle at 0, 0); side 1 mirrors it
+const CREST = [[-330, -106], [-290, -150], [-222, -205], [-150, -248], [-70, -264], [10, -268], [78, -254], [140, -230], [190, -192], [230, -145], [256, -92], [272, -40], [270, 8], [262, 50], [248, 74], [234, 94]];
+const SIL = [[-620, 720, 1], [-560, 330], [-440, 40], ...CREST.slice(0, -1), [234, 94, 1], [210, 30], [170, -50], [90, -108], [-10, -124], [-92, -94], [-136, -20], [-130, 72], [-82, 172], [10, 272], [130, 368], [300, 456], [520, 524, 1], [600, 900, 1], [-620, 900, 1]];
+const FACE_ = [[560, 900], [300, 458], [130, 368], [10, 272], [-82, 172], [-130, 72], [-136, -20], [-92, -94], [-10, -124], [90, -108], [170, -50], [210, 30], [234, 90]];
+const BACK_ = [[-150, 900], [-300, 760], [-460, 580], [-500, 390], [-470, 200], [-400, 40], [-340, -90], [-250, -185], [-120, -252], [60, -262], [180, -196], [250, -92], [250, 60]];
+const BANDS = [[0.07, 40, "#4fd2da"], [0.17, 52, "#1494b2"], [0.26, 9, "#d6fbff"], [0.36, 58, "#043a62"], [0.48, 46, "#0d7096"], [0.57, 18, "#3fc0d2"], [0.64, 8, "#c4f2fa"], [0.73, 72, "#04244a"], [0.83, 34, "#0b587e"], [0.91, 12, "#2199b8"]];
+const lane = (k) => curve(FACE_.map(([x, y], i) => [mix(x, BACK_[i][0], k), mix(y, BACK_[i][1], k)]), false);
+function wave(P, t, x, y, s, side, haze = 0) {
+  const c = (hex) => rgb(hex).map((v, i) => mix(v, [0.05, 0.1, 0.26][i], haze));
+  P.with((u, v) => [side ? 1280 - x - u * s : x + u * s, y + v * s + side * 26 * s, s], () => {
+    const C = { clip: SIL, wob: 0 };
+    P.fill(SIL, { col: c("#0d7fa3"), col2: c("#031a40"), grad: [80, -230, -300, 520], hard: 0.25, tex: 0.3, ink: c("#020c24"), inkW: 9 });
+    BANDS.forEach(([k, w, col]) => P.line(lane(k), [0, w * 0.55, w, w * 0.9, w * 0.45, 0], c(col), C));
+    for (let i = 0; i < 22; i++) {
+      const q = lane(0.04 + 0.92 * hash(i + side * 40)), u = (hash(i + 7) + t * (0.7 + 0.5 * hash(i + 3))) % 1, a = Math.floor(u * (q.length - 1)), run = q.slice(a, a + 9);
+      if (run.length > 3) P.line(run, [0, 3 + 7 * hash(i + 11), 0], c(i % 3 ? "#8fe8f2" : "#ffffff"), C);
+    }
+    P.line(FACE_.slice(1), [6, 10, 14, 16, 18, 18, 18, 16, 14, 12, 8, 3], c("#bdf4ff"), C);
+    // foam: round scallops along the lip, one outline round the whole bunch
+    const puffs = [];
+    for (let i = 0; i < CREST.length - 1; i++) for (let j = 0; j < 3; j++) {
+      const [ax, ay] = CREST[i], [bx, by] = CREST[i + 1], px = mix(ax, bx, j / 3), py = mix(ay, by, j / 3), L = Math.hypot(px - 40, py) || 1, n = i * 3 + j + side * 50;
+      const prof = i < 4 ? 0.3 + 0.2 * i : i > 10 ? 0.9 - 0.1 * (i + j / 3 - 10) : 1, r = (22 + 20 * hash(n + 5) ** 1.5) * prof * (1 + 0.1 * Math.sin(t * 9 + n * 1.7));
+      puffs.push([px + ((px - 40) / L) * r * 0.25, py + (py / L) * r * 0.25, r]);
+    }
+    [[230, 110, 17], [220, 128, 12], [-348, -82, 16]].forEach(([px, py, r], i) => puffs.push([px + 4 * Math.sin(t * 11 + i), py, r]));
+    for (const [px, py, r] of puffs) P.fill(oval(px, py, r + 6), { col: c("#062a52"), wob: 0.4 });
+    for (const [px, py, r] of puffs) P.fill(oval(px, py, r), { col: c("#ffffff"), col2: c("#8fd8ee"), grad: [px - r * 0.2, py - r * 0.2, px + r * 0.5, py + r], hard: 0.7, wob: 0.4 });
+    for (const [px, py, r] of puffs) if (r > 17) P.line([[px - r * 0.55, py + r * 0.1], [px - r * 0.1, py + r * 0.5], [px + r * 0.45, py + r * 0.3]], [0, 4, 0], c("#3f9fc4"), { wob: 0 });
+    for (let i = 0; i < 30; i++) {
+      const [sx, sy] = CREST[7 + (i % 9)], u = (hash(i + 13 + side) + t * (0.9 + 0.4 * hash(i))) % 1, r = (4 + 11 * hash(i + 21)) * (1 - 0.6 * u);
+      const vx = 30 + 90 * hash(i + 2), px = sx + vx * u + 20 * hash(i + 6), py = sy + 70 * u + 380 * u * u;
+      P.line([[px, py], [px - vx * 0.11, py - (70 + 760 * u) * 0.11]], [r * 1.3, 0], c(i % 3 ? "#eefcff" : "#9fe6f4"), { wob: 0 });
+      P.fill(oval(px, py, r * 0.65), { col: c("#f6feff"), wob: 0 });
+    }
+  });
+}
 
 // uB: centre, radius, how black. A ball of water with what it holds showing through, its rim lit
 const BALL = glsl`
@@ -88,16 +82,38 @@ const snake = (F, t, x, y, s, wr) => F.cels((P) => {
   });
 });
 
+// his head over the roof, a thick neck down behind it and one full coil round the tower; the tower stands between its two halves
+const NECK = [[726, 228], [776, 278], [752, 352], [676, 392], [604, 420], [544, 446], [506, 462]];
+const FRONT = [[506, 462], [528, 492], [606, 512], [684, 500], [716, 474]], BEHIND = [[716, 474], [690, 458], [612, 466], [536, 512], [506, 548]], TAIL = [[506, 548], [528, 580], [606, 602], [690, 590], [762, 568], [800, 528], [786, 496]];
+function coil(P, t, pts, w, lift) {
+  const q = pts.map(([x, y], i) => [x + 4 * Math.sin(t * 8 + i * 1.3 + lift), y + lift + 4 * Math.cos(t * 7 + i)]);
+  P.line(q.map(([x, y]) => [x - 3, y - 6]), w.map((v) => v * 1.06), [0.3, 0.46, 1.25], { wob: 0.5 });
+  P.line(q, w, "#08050f", { wob: 0.5 });
+  P.line(q.map(([x, y]) => [x + 2, y + 6]), w.map((v) => v * 0.45), "#1b1038", { wob: 0.5 });
+  const c = curve(q, false);
+  for (let i = 4; i < c.length - 3; i += 4) { const [x, y] = c[i], [bx, by] = c[i - 2], L = Math.hypot(x - bx, y - by) || 1, nx = (y - by) / L, ny = (bx - x) / L, r = w[Math.floor((i / c.length) * w.length)] * 0.3; P.line([[x + nx * r, y + ny * r], [x + ((x - bx) / L) * 9, y + ((y - by) / L) * 9], [x - nx * r, y - ny * r]], [0, 3, 0], "#4a3a86", { wob: 0 }); }
+}
+function serpentRound(F, t, x, y, cam) {
+  const at = (u, v) => [640 + (u - 640) * 0.46 - 30, 640 + (v - 560) * 0.46, 0.46], dy = y - 222;
+  F.cels((P) => {
+    P.fill(oval(660, 330, 250, 220), { col: [0.05, 0.02, 0.12], add: 0, a1: 0.45, soft: 150, wob: 0 });
+    coil(P, t, NECK.map(([u, v], i) => [u, v + dy * Math.max(0, 1 - i / 3)]), [70, 78, 74, 68, 62, 58, 56], 0);
+    coil(P, t, BEHIND, [52, 46, 44, 44, 42], 0);
+    P.with(at, () => tower(P, t));
+    coil(P, t, FRONT, [56, 60, 58, 56, 52], 0);
+    coil(P, t, TAIL, [42, 46, 44, 36, 26, 14, 0], 0);
+    P.with((u, v) => [x + 0.38 * u, y + 0.38 * v, 0.38], () => headSerpent(P, t, 1));
+  }, cam);
+}
 // ---- A: the sea stands up ---------------------------------------------------------------------------------------------------------------
 const stand = (P, o) => { hairBack(P, o); robe(P); head(P, o); };
 function rise(F, t) {
-  const up = outCubic(ramp(0.03, 0.42, t)), close = inCubic(ramp(SHUT - 0.22, SHUT, t)), d = twos(t);
-  const cam = { x: 640, y: mix(318, 346, up), zoom: mix(1.14, 1.03, up) + 0.07 * ramp(0.4, SHUT, t), roll: -0.02 * up };
+  const up = outCubic(ramp(0, 0.2, t)), close = inCubic(ramp(SHUT - 0.14, SHUT, t)), d = twos(t);
+  const cam = { x: 640, y: mix(318, 352, up), zoom: mix(1.14, 1.01, up) + 0.09 * ramp(0.2, SHUT, t), roll: -0.02 * up };
   K.sea(F, t, { h: 540, moon: [640, 92], up: 0, cam });
-  wave(F, t * 0.8, mix(60, 330, up) + 80 * close, mix(820, 350, up), mix(0.36, 0.62, up), 0.55, cam);
-  serpent(F, t, { x: 668, y: 262 - 40 * up + 60 * close, s: 0.36, lick: false }, cam);
-  F.cels((P) => P.with((x, y) => [610 + (x - 640) * 0.46, 640 + (y - 560) * 0.46, 0.46], () => tower(P, t)), cam);
-  wave(F, t, mix(-60, 224, up) + 140 * close, mix(900, 268 + 30 * close, up), mix(0.8, 1.14, up), 0, cam);
+  F.cels((P) => { for (const side of [0, 1]) wave(P, t * 0.8 + 3, mix(120, 400, up) + 60 * close, mix(900, 480, up), 0.5, side, 0.55); }, cam);
+  serpentRound(F, t, 668, 262 - 40 * up + 60 * close, cam);
+  F.cels((P) => { for (const side of [0, 1]) wave(P, t, mix(-60, 214, up) + 130 * close, mix(1100, 380, up), mix(0.82, 1.04, up), side); }, cam);
   const lift = outBack(ramp(0.04, 0.26, t)), o = { t: d, open: 0.62, look: [-7, -4], yaw: -0.3, pitch: -0.05, roll: 0.05 };
   const to = (x, y) => [1112 + (x - 640) * 0.47, 500 + (y - 235) * 0.47 + 22 * (1 - lift), 0.47], low = below(0.16);
   const rot = 0.34 * (1 - lift) - 0.2 * close, c = Math.cos(rot), n = Math.sin(rot), arm = (x, y) => [424 + (x - 424) * c - (y - 560) * n - 40, 560 + (x - 424) * n + (y - 560) * c - 90 * lift];
@@ -116,12 +132,12 @@ function rise(F, t) {
 // ---- B: the sphere ----------------------------------------------------------------------------------------------------------------------
 const WRING = [0.27, 0.5, 0.74], SIZE = [318, 222, 134, 34];
 function ball(F, t) {
-  const a = (t - SHUT) * 1.4, fall = inCubic(ramp(0, 0.24, a)), y = 340;
+  const a = (t - SHUT) * 1.63, fall = inCubic(ramp(0, 0.24, a)), y = 340;
   const R = WRING.reduce((r, w, i) => mix(r, SIZE[i + 1], outBack(ramp(w - 0.04, w + 0.05, a))), mix(540, SIZE[0], outBack(ramp(0, 0.14, a)))) * (1 - 0.05 * smooth(0, 0.27, a));
   const tight = WRING.reduce((v, w) => v + outCubic(ramp(w - 0.04, w + 0.08, a)), 0) / 3, blow = WRING.reduce((v, w) => v + (a >= w ? Math.exp(-(a - w) * 16) : 0), 0);
   const near = outCubic(ramp(0.76, 0.95, a)), cam = { x: 640, y: mix(360, 344, near), zoom: (1.01 + 0.07 * smooth(0, 1, a) + 0.025 * blow) * (1 + 2.4 * near), roll: 0.03 * tight - 0.02 };
   K.sea(F, t, { h: 556, moon: [1096, 108], up: 0, cam });
-  if (fall < 1) { wave(F, t * 1.6, 390 + 180 * fall, 300 + 640 * fall, 1.2 - 0.3 * fall, 0.15, cam); }
+  if (fall < 1) F.cels((P) => { for (const side of [0, 1]) wave(P, t * 1.6, 350 + 180 * fall, 340 + 640 * fall, 1.08 - 0.3 * fall, side, 0.15); }, cam);
   snake(F, t * (1 + 2 * tight), 640, y - 8, mix(0.66, 0.035, tight), 4.6 * tight);
   if (!F.air.S6_BALL) F.shader("S6_BALL", BALL);
   F.sky("S6_BALL", { t, tex: keep(F), b: [640, y, R, smooth(0.68, 0.84, a)], blend: "over", ...cam });
@@ -194,7 +210,7 @@ function hand(P, x, y, lift, front) {
   for (const [u, v, g] of [[-77, -6, 1.75], [-26, -40, 2.0], [34, -56, 2.2]]) P.fill([at(u - 9, v - 8), [...at(u + 13 * Math.cos(g), v + 13 * Math.sin(g)), 1], at(u + 9, v - 8)], { col: "#2b2634", ink: INK, inkW: 2.4 });
 }
 function setDown(F, t) {
-  const a = t - 1.6, land = inCubic(ramp(0, 0.35, a)), lift = smooth(0.46, 0.8, a), x = 640, y = mix(215, SHELF - R, land) - (a < 0.35 ? 0 : 9 * Math.abs(Math.sin((a - 0.35) * 22)) * Math.exp(-(a - 0.35) * 14));
+  const q = t - DOWN, a = q < 0.35 ? q : 0.35 + (q - 0.35) * 1.25, land = inCubic(ramp(0, 0.35, a)), lift = smooth(0.46, 0.8, a), x = 640, y = mix(215, SHELF - R, land) - (a < 0.35 ? 0 : 9 * Math.abs(Math.sin((a - 0.35) * 22)) * Math.exp(-(a - 0.35) * 14));
   const cam = { x: 640, y: mix(350, 368, smooth(0.1, 0.5, a)), zoom: 1.02 + 0.09 * smooth(0, 1, a), roll: -0.018 };
   const goes = (i) => smooth(0.35 + GLASS[i][2], 0.41 + GLASS[i][2], a), out = smooth(0.42, 0.7, a), d = twos(t);
   K.library(F, t, { x: 760, y: 360, zoom: 1.9, pool: [640, 560], warm: 0.5 * (1 - out), dead: 0.75 + 0.25 * out, dim: 0.42 - 0.2 * out });
@@ -222,6 +238,6 @@ function setDown(F, t) {
     }
   }, cam);
   motes(F, t, K.COLD, 16, cam);
-  return { ...K.LOOK, flash: 0.3 * (1 - smooth(1.6, 1.72, t)), vig: 0.44 + 0.3 * out, bloom: 0.5 };
+  return { ...K.LOOK, flash: 0.3 * (1 - smooth(DOWN, DOWN + 0.12, t)), vig: 0.44 + 0.3 * out, bloom: 0.5 };
 }
-export const shot6 = (F, t) => (t < SHUT ? rise(F, t) : t < 1.6 ? ball(F, t) : setDown(F, t));
+export const shot6 = (F, t) => (t < SHUT ? rise(F, t) : t < DOWN ? ball(F, t) : setDown(F, t));

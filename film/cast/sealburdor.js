@@ -1,7 +1,7 @@
 // Sealbus Sealburdor: the old headmaster as a grey seal, on seal-head.js's sheet (centre x 640, crown y 105). One held pose: the wand up by
 // his cheek. sealburdor(P, o) is the whole bust, gleam() what is painted again after the light; o.wear grows the costume on the plain seal.
 import { blade, INK } from "./instinct-seal.js";
-import { cloth, face, sides } from "./parody-heads.js";
+import { cloth, face, FACE, sides } from "./parody-heads.js";
 import { hash, turn } from "./seal-head.js";
 import { mix } from "../painter.js";
 
@@ -10,7 +10,7 @@ export const PLUM_ROBE = ["#8a2f86", "#35103f"];
 const PLUM = PLUM_ROBE, PLUMD = ["#5a1c62", "#1d0727"], GILT = ["#ffe9a0", "#b7771d"];
 export const TIP = [318, 118];
 
-const lock = (P, b, o = {}) => blade(P, b, { pal: SILVER, ink: 3, wind: 0.35, z: 0, ...o });
+export const lock = (P, b, o = {}) => blade(P, b, { pal: SILVER, ink: 3, wind: 0.35, z: 0, ...o });
 const locks = (P, list, o = {}) => list.forEach((b, i) => lock(P, b, { ...o, i: i + (o.seed ?? 0) }));
 // the robe's stars are starfish: five plump arms, a little bent, with a row of pale bumps down each
 export function star(P, x, y, r, o = {}) {
@@ -171,18 +171,19 @@ export function head(P, o = {}) {
   const t = o.t ?? 0, open = o.open ?? 0.8, shut = o.shut ?? open < 0.1, w = { ...BARE, ...o.wear };
   P.with(turn(o), () => {
     face(P, { t, shadow: "#2a1f4a", pal: { fur: "#8d8891", dark: "#5f5a68", light: "#bab3bd", pale: "#ded7de" } });
-    if (w.hat > 0.6) P.fill([[490, 120], [790, 120], [790, 196], [712, 170], [640, 164], [568, 170], [490, 196]], { z: 14, col: "#241a3a", a1: 0.62, soft: 5 });
+    // the brim's shadow. While the costume arrives it waits for the hat and keeps to the face
+    if (w.hat > (o.wear ? 0.99 : 0.6)) P.fill([[490, 120], [790, 120], [790, 196], [712, 170], [640, 164], [568, 170], [490, 196]], { z: 14, col: "#241a3a", a1: 0.62, soft: 5, clip: o.wear ? FACE : undefined });
     if (w.hair > 0.5) brows(P, o);
     eye(P, { ...o, open, shut });
     grow(P, w.beard, 284, () => { beard(P, o); moustache(P, o); });
     snout(P);
     // the locks that fall from under the hat, clear of the eyes
-    grow(P, w.hair, 140, () => { for (const s of [-1, 1]) {
+    if (w.hair > 0.01) P.with((x, y) => [x, 150 + (y - 150) * w.hair, 1], () => { for (const s of [-1, 1]) {
       const x = (d) => 640 + s * d;
       locks(P, [[[x(126), 150], [x(240), 420], 60, -40 * s], [[x(134), 180], [x(172), 530], 50, -20 * s], [[x(122), 146], [x(156), 372], 44, -16 * s]], { t, z: 4, seed: 60 + s, rim: undefined });
     } });
     whiskers(P, { t, k: 0.6 + 0.4 * w.beard });
-    drop(P, w.hat, 420, () => hat(P, o));
+    drop(P, w.hat, 420, () => P.with((x, y) => [x, y < 170 ? 170 + (y - 170) * (o.tall ?? 1) : y], () => hat(P, o)));
     drop(P, w.glasses, 70, () => glasses(P));
   });
 }

@@ -145,7 +145,7 @@ function sweep(P, k, t) {
 
 function change(F, t) {
   const u = t - 1.8, d = twos(t), inn = (a, b) => outBack(ramp(a, b, u));
-  const wear = { hat: inCubic(ramp(0.2, 0.42, u)), hair: inn(0.56, 0.78), beard: inn(0.66, 0.94), glasses: inCubic(ramp(0.92, 1.02, u)) };
+  const wear = { hat: inCubic(ramp(0.2, 0.42, u)), hair: u < 0.42 ? 0 : mix(0.55, 1, outBack(ramp(0.42, 0.55, u))), beard: inn(0.66, 0.94), glasses: inCubic(ramp(0.92, 1.02, u)) };
   const coat = inn(0.5, 0.66), since = (a) => (u > a ? u - a : -1), squash = u > 0.42 ? Math.exp(-(u - 0.42) * 12) * Math.cos((u - 0.42) * 30) : 0, clink = since(1.02), nod = clink >= 0 ? Math.exp(-clink * 14) * Math.sin(clink * 34) : 0;
   const KEYS = [[0, 262, 1.58], [0.2, 250, 1.66], [0.4, 232, 1.12], [0.64, 262, 1.1], [0.92, 388, 1.0], [1.04, 250, 1.16], [1.4, 252, 1.22]];
   const i = Math.max(0, KEYS.findLastIndex(([s]) => u >= s)), a = KEYS[i], b = KEYS[Math.min(KEYS.length - 1, i + 1)], q = b === a ? 0 : smooth(a[0], b[0], u);
@@ -166,11 +166,11 @@ function change(F, t) {
   F.cels((P) => wind(P, false), cam);
   const lit = 1 + 0.04 * Math.sin(t * 19) * Math.sin(t * 7);
   K.light(F, (P) => P.with((x, y) => [640 + (x - 640) * (1 + 0.08 * squash), 620 + (y - 620) * (1 - 0.11 * squash) + 5 * nod], () => {
-    if (wear.hair > 0.01) P.with((x, y) => [640 + (x - 640) * wear.hair, y], () => hairBack(P, { t: d }));
+    if (wear.hair > 0.01) P.with((x, y) => [x, 150 + (y - 150) * wear.hair], () => hairBack(P, { t: d }));
     P.fill([[640, 300], [520, 330], [450, 440], [400, 600], [390, 860], [890, 860], [880, 600], [830, 440], [760, 330]], { col: "#8d8891", col2: "#5f5a68", grad: [600, 400, 760, 700], hard: 0.5, ink: INK, inkW: 5, tex: 0.3 });
     P.fill([[640, 390], [560, 440], [520, 600], [530, 860], [750, 860], [760, 600], [720, 440]], { col: "#f0e6d8", col2: "#b8a898", grad: [640, 440, 700, 700], hard: 0.5, tex: 0.2 });
     if (coat > 0.01) P.with((x, y) => [x, y + 520 * (1 - coat)], () => robe(P));
-    head(P, { t: d, shut: true, wear });
+    head(P, { t: d, shut: true, wear, tall: 4 / 3 });
   }), cam, { key: [110, 470], edge: 700, deep: 0.92, rim: lit });
   F.cels((P) => wind(P, true), cam);
   F.cels((P) => {
