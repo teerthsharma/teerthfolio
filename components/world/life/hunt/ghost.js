@@ -70,13 +70,14 @@ export function ghostGeometry(share = 0.45, worn = true) {
 const VERTEX = /* glsl */ `
   attribute float aPart; attribute float aSeat;
   attribute vec4 aPose;
-  attribute vec2 aMood;
+  attribute vec3 aMood; // move, how much is there, the first one's bright rim
   attribute vec3 color;
   uniform float uTime; uniform float uOutline; uniform vec3 uTint[11];
-  varying vec3 vN; varying vec3 vV; varying vec3 vC; varying vec3 vTint; varying float vUp; varying float vPart; varying float vThere;
+  varying vec3 vN; varying vec3 vV; varying vec3 vC; varying vec3 vTint; varying float vUp; varying float vPart; varying float vThere; varying float vBright;
   #include <fog_pars_vertex>
   void main() {
-    vec3 p = position + normal * uOutline;
+    vec3 p = position + normal * uOutline * (1.0 + 1.5 * aMood.z);
+    vBright = aMood.z;
     float sleep = aPose.y, move = aMood.x;
     bool gone = (aPart > 6.5 && abs(aSeat - aPose.w) > 0.5) || (aPart > 4.5 && aPart < 5.5 && sleep > 0.5) || (aPart > 5.5 && aPart < 6.5 && sleep < 0.5);
     if (aPart > 1.5 && aPart < 3.5) { float s = aPart < 2.5 ? 1.0 : -1.0; p.y += (p.x * s - 0.3) * sin(aPose.x) * 0.45 * move; p.z += (p.x * s - 0.3) * cos(aPose.x) * 0.6 * move; }
@@ -101,13 +102,13 @@ const VERTEX = /* glsl */ `
 `;
 const FRAGMENT = /* glsl */ `
   uniform float uOutline; uniform vec3 uInk;
-  varying vec3 vN; varying vec3 vV; varying vec3 vC; varying vec3 vTint; varying float vUp; varying float vPart; varying float vThere;
+  varying vec3 vN; varying vec3 vV; varying vec3 vC; varying vec3 vTint; varying float vUp; varying float vPart; varying float vThere; varying float vBright;
   #include <fog_pars_fragment>
   void main() {
     float f = 1.0 - abs(dot(normalize(vN), normalize(vV)));
     float dark = step(dot(vC, vec3(0.333)), 0.06);
     vec3 col; float a;
-    if (uOutline > 0.0) { col = mix(vTint, uInk, 0.4); a = 0.95; }
+    if (uOutline > 0.0) { col = mix(mix(vTint, uInk, 0.4), vTint * 1.15 + 0.06, vBright); a = 0.95; }
     else {
       col = mix(vec3(1.0), vTint, 0.38) * mix(vec3(1.0), vC, 0.35);
       col *= mix(vec3(0.74, 0.76, 0.96), vec3(1.0), smoothstep(-0.5, 0.5, vUp));
@@ -119,6 +120,7 @@ const FRAGMENT = /* glsl */ `
       if (vPart > 4.5 && vPart < 6.5) col = vPart < 5.5 && dot(vC, vec3(0.333)) > 0.5 ? vec3(1.0) : uInk;
       if (vPart > 4.5 && vPart < 6.5) a = 1.0;
     }
+    col = mix(col, vTint * 1.2 + 0.08, vBright * smoothstep(0.35, 0.8, f) * step(vPart, 4.5));
     gl_FragColor = vec4(col, a * vThere);
     #include <tonemapping_fragment>
     #include <colorspace_fragment>
@@ -141,7 +143,7 @@ function ghostMaterial({ outline = 0, time }) {
 export function ghostFlock(max, { worn = true, extra = 0, share = 0.45 } = {}) {
   const g = ghostGeometry(share, worn), time = { value: 0 };
   const pose = new InstancedBufferAttribute(new Float32Array((max + extra) * 4), 4);
-  const mood = new InstancedBufferAttribute(new Float32Array((max + extra) * 2), 2);
+  const mood = new InstancedBufferAttribute(new Float32Array((max + extra) * 3), 3);
   g.setAttribute("aPose", pose);
   g.setAttribute("aMood", mood);
   const fill = inst(g, ghostMaterial({ time }), max + extra, { order: 2 });

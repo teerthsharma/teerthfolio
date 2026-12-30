@@ -132,7 +132,7 @@ function shrine(D) {
     part(new TorusGeometry(1.14, 0.15, 6, 34).translate(0, y + 0.72, z - 0.15), "#8d6c7e"),
     part(new CylinderGeometry(1.14, 0.9, 0.2, 18).translate(0, y - 0.18, z), "#8d6c7e"),
     part(new ConeGeometry(0.8, 0.6, 9).rotateX(Math.PI).translate(0, y - 0.58, z - 0.1), "#5b4464"),
-    part(new SphereGeometry(1, 18, 10).scale(0.78, 0.16, 0.6).translate(0, y + 0.03, z + 0.12), "#a5122c"),
+    part(new SphereGeometry(1, 18, 10).scale(0.82, 0.26, 0.62).translate(0, y + 0.03, z + 0.12), "#c22a34", { glow: 0.34 }),
     part(new TorusGeometry(0.72, 0.025, 5, 30).rotateX(Math.PI / 2).scale(1, 1, 0.77).translate(0, y + 0.03, z + 0.12), "#f0b63e", { gloss: 1 }),
     part(new TorusGeometry(0.9, 0.034, 4, 36).translate(0, y + 0.72, z - 0.12), "#ffc64a", { glow: 1.05 }),
   ];
@@ -214,6 +214,12 @@ export function motes() {
   for (let k = 0; k < 50; k++) {
     const [x, z] = polar(hash(k + 40) * 6.283, Math.sqrt(hash(k + 41)));
     add([x * 1.2, 0.05, z * 0.9], 4, 0, hash(k + 42), 0.05 + hash(k + 43) * 0.08, k % 3 ? night : pink);
+  }
+  add([0, SHRINE.y + 0.12, SHRINE.z + 0.5], 5, 11, 0, 2.6, new Color("#ff9a48"));
+  const flake = new Color("#ffe4ee");
+  for (let k = 0; k < 25; k++) {
+    const [x, z] = polar(hash(k + 70) * 6.283, 1.6 + hash(k + 71) * 2.2);
+    add([x, 1.2 + hash(k + 72) * 1.8, z], 6, k, k / 25, 0.1 + hash(k + 73) * 0.05, flake);
   }
   const g = new BufferGeometry();
   g.setAttribute("position", new BufferAttribute(new Float32Array(pos), 3));

@@ -34,7 +34,7 @@
 import { sceneT } from "../../../../lib/world/cutscene/clock";
 import { useFrame } from "@react-three/fiber";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { CapsuleGeometry, Color, DoubleSide, Vector3, MeshBasicMaterial, MeshStandardMaterial, NormalBlending, RingGeometry } from "three";
+import { BackSide, CapsuleGeometry, Color, DoubleSide, Vector3, MeshBasicMaterial, MeshStandardMaterial, NormalBlending, RingGeometry, SphereGeometry } from "three";
 import { JUMP_IN, RADIATION, SKIP_WINDOW } from "../../../../lib/world/moments";
 import { cutsceneMode } from "../../../../lib/world/cutscene/timeline";
 import { AWAKE, awakeMode, flyAt, powerAt } from "../../../../lib/world/awakening";
@@ -228,7 +228,19 @@ export default function SealD({ pose, near, drive, headRef }) {
   const nose = useRef();
   const outfit = useRef();
   const haloSoft = useRef();
+  // ASLEEP, not holy: a bubble at the nose that breathes, and pops when it wakes
+  const bubble = useRef();
+  const drops = useRef();
+  const snooze = useMemo(() => ({
+    ball: new SphereGeometry(1, 18, 14),
+    skin: new MeshBasicMaterial({ color: "#cdeeff", transparent: true, opacity: 0.42, depthWrite: false }),
+    rim: new MeshBasicMaterial({ color: "#3f6fb8", transparent: true, opacity: 0.75, depthWrite: false, side: BackSide }),
+    shine: new MeshBasicMaterial({ color: "#ffffff" }),
+  }), []);
+  useEffect(() => () => Object.values(snooze).forEach((x) => x.dispose()), [snooze]);
   const shared = useMemo(() => ({ phase: 0, amp: 0, fly: 0, crouch: 0, water: 0, calm: 0, sign: 0, fist: 0, raise: 0, point: 0, power: 0, soar: 0 }), []);
+
+  const still = useMemo(() => window.matchMedia("(prefers-reduced-motion: reduce)").matches, []);
 
   useFrame((state, delta) => {
     mats.ink.uniforms.uPx.value = (tier >= 2 ? 2.2 : 1.6) * state.gl.getPixelRatio();
@@ -318,7 +330,7 @@ export default function SealD({ pose, near, drive, headRef }) {
     // moves idle back to 0. live.seal.calm is the eased 0..1 the rest of the
     // world may read (motes, a Geiger-to-chime cue); it never touches the
     // seal's own health, just its pose.
-    const calmTarget = cut || awake ? 0 : smooth(3.4, 4.4, d.idle); // no meditation mid-scene
+    const calmTarget = cut || awake || live.keys.size || live.stick ? 0 : smooth(3.4, 4.4, d.idle); // no nap mid-scene, or while it pushes at a wall
     f.calm += (calmTarget - f.calm) * damp(calmTarget > f.calm ? 2.2 : 6, dt);
     const sit = Math.max(f.calm, arrivalSit, P.sit);
     live.seal.calm = f.calm; // the showcase's sit-up is not meditation
@@ -477,13 +489,40 @@ export default function SealD({ pose, near, drive, headRef }) {
       }
     }
 
+    // THE BUBBLE: idle long enough and the pup is asleep, not holy. It grows and shrinks with each breath and pops on waking.
+    const asleep = calmTarget > 0.5 && f.calm > 0.35 && water < 0.5;
+    if (asleep) f.doze = (f.doze ?? 0) + dt;
+    else if (f.doze > 0.6) [f.pop, f.doze] = [0, 0];
+    else f.doze = 0;
+    f.pop = f.pop === undefined ? 1 : Math.min(1, f.pop + dt / 0.32);
+    const size = asleep ? smooth(0, 0.8, f.doze) * (still ? 0.17 : 0.17 + 0.07 * Math.sin(f.doze * 1.9 - 1.2)) : 0;
+    const bub = bubble.current;
+    bub.visible = asleep || f.pop < 0.3;
+    if (bub.visible) {
+      const r = asleep ? size : f.r * (1 + 2 * f.pop);
+      if (asleep) f.r = size;
+      bub.scale.setScalar(Math.max(0.001, r));
+      bub.position.set(0.12 + 0.55 * f.r, -0.27 - 0.75 * f.r, 0.66 + 0.6 * f.r); // under the nose, clear of the eyes
+    }
+    const spray = drops.current;
+    spray.visible = !asleep && f.pop < 1 && !still;
+    if (spray.visible) {
+      spray.position.copy(bub.position);
+      spray.children.forEach((c, i) => {
+        const a = (i / spray.children.length) * TAU, out = f.r * 1.2 + f.pop * 0.35;
+        c.position.set(Math.cos(a) * out, Math.sin(a) * out - f.pop * f.pop * 0.12, 0);
+        c.scale.setScalar(0.06 * (1 - f.pop));
+      });
+    }
+
     // The halo: fades and grows in behind the head, tinted to whichever
     // radioactive area the seal is meditating in, and turns slowly. Off
     // district (nothing underfoot to pick up, or the first meditation after
     // spawn) it stays warm gold instead of fading into the snow at a coloured
     // area's lower opacity.
     let onDistrict = false;
-    if (sit > 0.02) {
+    const holy = Math.max(arrivalSit, P.sit); // a scene's sit or a place taken in: an idle pup only sleeps
+    if (holy > 0.02) {
       onDistrict = !!hereDistrict;
       const col = hereDistrict ? hereDistrict.radiation : HALO_DEFAULT;
       if (col !== f.haloColor) {
@@ -500,18 +539,18 @@ export default function SealD({ pose, near, drive, headRef }) {
     }
     const g = halo.current;
     const soft = haloSoft.current;
-    g.visible = Math.max(sit, haloFlash) > 0.01;
+    g.visible = Math.max(holy, haloFlash) > 0.01;
     soft.visible = g.visible;
     if (g.visible) {
       g.rotation.z += dt * (0.6 + 3 * haloFlash);
       g.position.y = HALO_AT[1] + 0.04 * Math.sin(now * 2.2) + 0.1 * haloFlash;
       soft.position.y = g.position.y;
-      const scale = 0.6 + 0.4 * sit + 0.55 * haloFlash;
+      const scale = 0.6 + 0.4 * holy + 0.55 * haloFlash;
       g.scale.setScalar(scale);
       soft.rotation.z = g.rotation.z;
       soft.scale.setScalar(scale);
-      haloMat.opacity = Math.max((onDistrict ? 0.6 : 0.85) * sit, 0.95 * haloFlash);
-      haloSoftMat.opacity = Math.max(0.35 * sit, 0.65 * haloFlash);
+      haloMat.opacity = Math.max((onDistrict ? 0.6 : 0.85) * holy, 0.95 * haloFlash);
+      haloSoftMat.opacity = Math.max(0.35 * holy, 0.65 * haloFlash);
     }
   });
 
@@ -556,6 +595,16 @@ export default function SealD({ pose, near, drive, headRef }) {
               </group>
               <mesh ref={halo} geometry={haloGeo} material={haloMat} position={HALO_AT} rotation={HALO_TILT} visible={false} />
               <mesh ref={haloSoft} geometry={haloSoftGeo} material={haloSoftMat} position={HALO_AT} rotation={HALO_TILT} visible={false} />
+              <group ref={bubble} visible={false}>
+                <mesh geometry={snooze.ball} material={snooze.rim} scale={1.08} renderOrder={5} />
+                <mesh geometry={snooze.ball} material={snooze.skin} renderOrder={6} />
+                <mesh geometry={snooze.ball} material={snooze.shine} position={[-0.42, 0.45, 0.72]} scale={0.2} />
+              </group>
+              <group ref={drops} visible={false}>
+                {[0, 1, 2, 3, 4, 5].map((i) => (
+                  <mesh key={i} geometry={snooze.ball} material={snooze.rim} />
+                ))}
+              </group>
             </group>
           </group>
         </group>

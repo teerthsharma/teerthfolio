@@ -62,6 +62,8 @@ function sendTo(place) {
 const BANNER_POLL = 300;
 const BANNER_HOLD = 2800; // ms the banner stays up
 const BANNER_COOLDOWN = 20000; // ms before the same district can announce again
+const LOW = "p-epsilon-hollow"; // its name stands under the pup, clear of the mouth, and leaves when the pup goes on
+const LOW_READ = 900; // ms it stays before a moving pup sends it away
 
 function useDistrictBanner(active) {
   const [district, setDistrict] = useState(null);
@@ -69,6 +71,7 @@ function useDistrictBanner(active) {
   const shownId = useRef(null);
   const lastShown = useRef(new Map());
   const hideTimer = useRef(null);
+  const upAt = useRef(0);
 
   useEffect(() => {
     if (!active) return undefined;
@@ -81,7 +84,10 @@ function useDistrictBanner(active) {
         pendingId.current = nextId;
         return; // wait for the next poll to confirm
       }
-      if (nextId === shownId.current) return;
+      if (nextId === shownId.current) {
+        if (nextId === LOW && seal.speed > 1 && Date.now() - upAt.current > LOW_READ) setDistrict(null);
+        return;
+      }
       shownId.current = nextId;
       clearTimeout(hideTimer.current);
       if (!nextId) {
@@ -92,6 +98,7 @@ function useDistrictBanner(active) {
       const last = lastShown.current.get(nextId);
       if (last && now - last < BANNER_COOLDOWN) return;
       lastShown.current.set(nextId, now);
+      upAt.current = now;
       setDistrict(d);
       hideTimer.current = setTimeout(() => setDistrict(null), BANNER_HOLD);
     }, BANNER_POLL);
@@ -169,6 +176,7 @@ function DistrictBanner({ district: current, open, list }) {
     <div
       className="hud-banner"
       data-state={show ? "open" : "closed"}
+      data-low={district?.id === LOW}
       style={district ? { "--accent": district.radiation ?? district.color } : undefined}
       aria-live="polite"
     >
