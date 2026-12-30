@@ -4,9 +4,12 @@
 import { FUTURE_Z, FOUNTAIN_TRAVEL, GEYSER, HIGHWAY, LAND_COLLIDERS, PATHS, RIG, SIGNPOSTS, onHighway } from "../lib/world/land.js";
 import assert from "node:assert/strict";
 import { CatmullRomCurve3, Color, SRGBColorSpace, Vector3 } from "three";
-import { existsSync, readFileSync, readdirSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
+import { execFileSync } from "node:child_process";
+import { tmpdir } from "node:os";
+import { fileURLToPath } from "node:url";
 import showcase from "../data/showcase.json" with { type: "json" };
-import { CAUSEWAY, DEPTH, LAGOON, LEVEL, PROMENADE, SHORE, SITES, SPURS, VILLAS, lagoonAt, lagoonDepth, sandAt } from "../lib/world/coast.js";
+import { CAUSEWAY, DEPTH, LAGOON, LEVEL, PROMENADE, SHORE, SITES, SPURS, VILLAS, beamTour, lagoonAt, lagoonDepth, sandAt } from "../lib/world/coast.js";
 import { SITE as ROOKERY } from "../lib/world/rookery.js";
 import { RIDGES as SASTRUGI_RIDGES } from "../lib/world/sastrugi.js";
 import { WILD_COLLIDERS } from "../lib/world/wild.js";
@@ -23,7 +26,7 @@ import { AWAKE, LINE, auraAt, awakeBeat, awakeCredit, liftAt, skyAt } from "../l
 import { cancelTravel, freshInput, gateApproach } from "../lib/world/travel.js";
 import { pathFollower } from "../lib/world/path.js";
 import { MOTION, createSeal, nearestPlace, stepSeal } from "../lib/world/motion.js";
-import { DISTRICTS, ISLAND_RADIUS, NORTH_RIM, PLACES, PLACE_BY_ID, SPAWN, UPSTREAM_COUNT, UPSTREAM_LEAD, districtAt, dockPoint } from "../lib/world/places.js";
+import { DISTRICTS, ISLAND_RADIUS, LAB_RADIUS, NORTH_RIM, PLACES, PLACE_BY_ID, SPAWN, UPSTREAM_COUNT, UPSTREAM_LEAD, districtAt, dockPoint } from "../lib/world/places.js";
 import { DAM, MOAT, RESERVOIR, RIVER, GLACIER, WATERS, WHIRLPOOL, riverAt, waterGap } from "../lib/world/river.js";
 import { tickSnack } from "../components/world/life/snack.js";
 import { TOYS, blastAt, makeBowling, makeCone, makeStack, makeTnt, tickToys } from "../lib/world/toys.js";
@@ -1565,6 +1568,30 @@ if (process.env.LOOP_TABLE) console.log("loop humans (win = 3 clean in a row wit
     for (const n of `${c.upstream} ${c.lab} ${c.orgs} ${c.results.map((r) => `${r.repo} ${r.quote}`).join(" ")}`.match(/\d[\d,]*(?:\.\d+)?/g)) assert.ok(json.includes(n), `the credit says ${n}, which showcase.json does not`);
     assert.ok(/honoured one/.test(LINE.text) && LINE.bold.every((b) => LINE.text.includes(b)), "the line and its bold words");
   }
+}
+
+// Uriel (the owner: the lighthouse that warms the palm coast): the last lab project, in its README's words, at its
+// coast site, and a new run of the extractor over a landing site that does not have it yet keeps it.
+{
+  const u = showcase.lab.at(-1), at = PLACE_BY_ID["p-uriel"];
+  assert.deepEqual([u.id, u.name, u.tagline, u.claim, u.language, u.url], ["p-uriel", "Uriel", "Fewest tokens in, same information out.", "A model should read a small, well-lit view of everything it knows, and be able to zoom to the exact line.", "Rust", "https://github.com/teerthsharma/uriel"]);
+  assert.deepEqual(u.specs, [{ value: "1.000", label: "recall at 5 on 100 frozen queries" }, { value: "52.7 MiB", label: "server peak" }]);
+  assert.deepEqual([at.x, at.z], SITES["p-uriel"]);
+  assert.ok(readFileSync(new URL("../components/world/monuments/index.js", import.meta.url), "utf8").includes(`${at.figure.name}: Uriel`), "Uriel has no building");
+  // its beam rests only on the sand and goes there and back by the short way: no long swing round the tower
+  const d = dockPoint(at), stops = beamTour([d.x, d.z]), angle = ([x, z]) => Math.atan2(x - at.x, z - at.z);
+  for (const [x, z] of stops) assert.ok(sandAt(x, z) > 0.9 && Math.hypot(x - at.x, z - at.z) > LAB_RADIUS, `Uriel's beam rests on nothing at ${x}, ${z}`);
+  stops.forEach((p, i) => {
+    const step = angle(stops[(i + 1) % stops.length]) - angle(p), deg = (Math.abs(Math.atan2(Math.sin(step), Math.cos(step))) * 180) / Math.PI;
+    assert.ok(deg <= 70, `Uriel's beam swings ${deg.toFixed(0)} degrees from stop ${i}`);
+  });
+  const dir = mkdtempSync(`${tmpdir()}/showcase-`);
+  mkdirSync(`${dir}/data`);
+  writeFileSync(`${dir}/data/showcase.json`, JSON.stringify(showcase));
+  for (const f of ["index.html", "work.html"]) writeFileSync(`${dir}/${f}`, "");
+  execFileSync(process.execPath, [fileURLToPath(new URL("extract-showcase.mjs", import.meta.url)), dir], { cwd: dir, stdio: "pipe" });
+  assert.deepEqual(JSON.parse(readFileSync(`${dir}/data/showcase.json`, "utf8")).lab, [u], "a new extract loses Uriel");
+  rmSync(dir, { recursive: true });
 }
 
 // Quality ladder: the renderer string picks the right first rung, and a rung

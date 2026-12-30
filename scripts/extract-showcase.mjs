@@ -95,6 +95,10 @@ headlines.forEach((h, rank) => {
 for (const u of upstream) if (!u.headline) throw new Error(`${u.id} has no hero headline`);
 upstream.sort((a, b) => a.rank - b.rank);
 
+// A project the landing site does not list yet is written in data/showcase.json itself, marked local, and kept.
+const kept = JSON.parse(readFileSync("data/showcase.json", "utf8")).lab.filter((p) => p.local && !lab.some((q) => q.id === p.id));
+lab.push(...kept);
+
 const out = {
   source: "https://teerthsharma.github.io/ (index.html, work.html)",
   intro: {
@@ -113,7 +117,7 @@ for (const u of upstream) {
 }
 for (const p of lab) {
   for (const k of ["name", "tagline", "url", "claim"]) if (!p[k]) throw new Error(`${p.id} is missing ${k}`);
-  if (!p.figure.name || !p.figure.desc) throw new Error(`${p.id} has no figure description`);
+  if (!p.figure.name || !(p.figure.desc || p.local)) throw new Error(`${p.id} has no figure description`);
 }
 
 writeFileSync("data/showcase.json", JSON.stringify(out, null, 2) + "\n");

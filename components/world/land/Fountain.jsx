@@ -133,22 +133,6 @@ function cloudLayers() {
   return group;
 }
 
-// the wooden "NEW AREA SOON" board, standing at the cloud bank's edge
-function signTexture() {
-  const c = document.createElement("canvas");
-  c.width = 512;
-  c.height = 144;
-  const g = c.getContext("2d");
-  g.fillStyle = "#fde68a";
-  g.fillRect(0, 0, 512, 144);
-  g.fillStyle = "#1f2937";
-  g.font = "800 58px system-ui, sans-serif";
-  g.textAlign = "center";
-  g.textBaseline = "middle";
-  g.fillText("NEW AREA SOON", 256, 74);
-  return new CanvasTexture(c);
-}
-
 export default function Fountain() {
   const beads = useRef();
   const beam = useRef();
@@ -180,7 +164,6 @@ export default function Fountain() {
       motes,
       bead,
       spark,
-      sign: signTexture(),
       rill: rillGeometry(),
       water: basinWater(),
       beam: new CylinderGeometry(0.2, 1.0, 9, 16, 1, true),
@@ -210,7 +193,7 @@ export default function Fountain() {
         o.material.dispose();
         o.dispose();
       }
-      for (const x of [...m.tierG, ...m.arms, m.sign, m.rill, m.water, m.beam, m.motes.geometry, m.lipG, m.padG, m.padDiscG, m.ringG, m.burstG]) x.dispose();
+      for (const x of [...m.tierG, ...m.arms, m.rill, m.water, m.beam, m.motes.geometry, m.lipG, m.padG, m.padDiscG, m.ringG, m.burstG]) x.dispose();
       m.motes.material.dispose();
       for (const x of [m.streamM, m.fluid, m.ringM, m.burstM, m.beamM]) x.dispose();
     },
@@ -297,18 +280,6 @@ export default function Fountain() {
       </group>
       <primitive object={m.motes} />
       <primitive object={m.clouds} />
-      <group position={[-12, 0, 67.5]}>
-        {[-1.4, 1.4].map((x) => (
-          <mesh key={x} position={[x, 1.1, 0]}>
-            <boxGeometry args={[0.2, 2.2, 0.2]} />
-            <meshStandardMaterial color="#8b5e34" roughness={0.9} />
-          </mesh>
-        ))}
-        <mesh position={[0, 1.9, 0.1]}>
-          <boxGeometry args={[3.2, 0.9, 0.12]} />
-          <meshBasicMaterial map={m.sign} toneMapped={false} />
-        </mesh>
-      </group>
       {Array.from({ length: 6 }, (_, n) => (
         <mesh key={n} ref={(r) => (lanterns.current[n] = r)} position={[-20 + n * 5.6, 2.6, 68]}>
           <sphereGeometry args={[0.35, 10, 8]} />
