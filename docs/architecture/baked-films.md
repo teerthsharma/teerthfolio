@@ -1,6 +1,6 @@
 # Baked films
 
-A cutscene that plays as a video. Every frame is painted once, offline, by hand-written GLSL, and the site plays the result over the live island. 27 films, 17.5 to 20.4 s each: 25 docks of the island play one on the first arrival, `u-collapse` plays under the ice, and `ef-letter` plays when the pup picks up the letter.
+A cutscene that plays as a video. Every frame is painted once, offline, by hand-written GLSL, and the site plays the result over the live island. 39 films. The docks of the island and of the domain play one on the first arrival, 17.5 to 20.8 s each; `ef-letter` plays when the pup picks up the letter and `loop-awakening` when it wins the Loop. `crossing` and `crossing-up` (11 s) carry the pup between the two worlds: the world changes under the film, at the second its manifest calls `world`.
 
 ## 1. Problem and measurement
 
@@ -152,7 +152,7 @@ A drawn backdrop can slide and scale, but it has no parallax, so a camera cannot
 
 The result is drawn as a cel, not rendered as CG: light and cast shadow are 0 or 1, the scene's `skin()` returns two or three flat tones, and ink falls in two places: where a ray grazes past a surface by less than a line's width (silhouettes) and where the normal turns within that width (creases). The width is set in pixels, so a line does not thicken as the camera nears.
 
-24 of the 27 films have at least one shot in such a world, the exceptions being `pr-triton-kernels-22`, `ef-letter` and `u-collapse`; each keeps its geometry in `film/cast/<name>-space.js` or `<name>-stage.js`.
+Most films have at least one shot in such a world, and each keeps its geometry in `film/cast/<name>-space.js` or `<name>-stage.js`.
 
 The figures stay flat drawings. `stand()` projects a point of the world through the same camera and returns where the drawing goes, how large, and its depth `z`. The space is painted twice, once whole behind the figure and once with `far: z` over it, so a pillar or a chain nearer than the figure crosses in front of it. Because the drawings have no thickness, the camera stays within about 50 degrees of facing them, or the scene swaps to a side or back drawing.
 

@@ -57,8 +57,8 @@ Two rules shape everything you see:
 | The Fountain of Immortality | [open2c/polychrom #79](https://github.com/open2c/polychrom/pull/79) | 11/11 pairs agree | Gate of Babylon |
 | The Covenant of Community | [boykopovar/AnyPS5 #12609](https://github.com/boykopovar/AnyPS5/pull/12609) | 0 diffs in 60,000 | Ragnarök |
 | The TensorFlow Rig | [tensorflow/tensorflow #128930](https://github.com/tensorflow/tensorflow/pull/128930) | 0 of 35,000 off | atomic breath |
-| The Zstandard Press | [meta/zstd #4724](https://github.com/meta/zstd/pull/4724) | 51 → 0 wrong deletions | |
-| The NVIDIA Moat | [NVIDIA/warp #2421](https://github.com/NVIDIA/warp/pull/2421) | 179× faster colouring | |
+| The Zstandard Press | [meta/zstd #4724](https://github.com/meta/zstd/pull/4724) | 51 → 0 wrong deletions | the serpent in a marble |
+| The NVIDIA Moat | [NVIDIA/warp #2421](https://github.com/NVIDIA/warp/pull/2421) | 179× faster colouring | lightsabers at warp |
 
 The geology is one story: Triton's glacier feeds **the river**, which runs south
 between Mount MujoRush (three seal faces carved like Rushmore, a PR number on
@@ -70,7 +70,9 @@ pyrefly's 208 floes hang over the outflow as a funnel above a whirlpool. A real
 four-lane **highway** runs from town to MujoRush's car park, cars in lockstep
 lanes. On the east shore the snow gives way to a meadow holding one bronze fish
 on a granite wave; off the north-east coast an oil rig stands in the sea on four
-legs, its flare burning at the end of the boom. Out west two walls of blue ice
+legs, its flare burning at the end of the boom. A warm coast of palms, pastel
+fronts and white sand holds Asmodeus, sigmoid, the zstd press and Uriel, whose
+lighthouse turns its beam over the water. Out west two walls of blue ice
 press a stack of snow and throw out the one bad slab.
 
 **Anomalies you can touch:** ride the river for fast travel; swim into the
@@ -93,8 +95,9 @@ faster.
 | separatrix | Decided by the data, not by rounding. | orbit |
 | planimeter | Exact, or refused. | beam |
 | tangle | It refuses rather than guesses. | orbit |
-| Asmodeus | When an old pattern returns, it remembers instead of relearning. | |
-| sigmoid | Predicting a neural network's next activations from their shape. | |
+| Asmodeus | When an old pattern returns, it remembers instead of relearning. | the devil's true form |
+| sigmoid | Predicting a neural network's next activations from their shape. | water breathing |
+| Uriel | Fewest tokens in, same information out. | the noon sun |
 
 ## 4. The twelfth seat
 
@@ -105,17 +108,17 @@ room for one more.
 Each statue is an earlier return of the pup, and each left an echo running loose
 on the island. Every echo gets away in its own way: one tires, one is always on
 the far side of the igloo, one only comes to a seal that sits still, one walks in
-your own footsteps. Catch one and its seat lights. Light three and the cloud opens.
+your own footsteps. Catch one and its seat lights. Light three, sit under the cloud, and the pup dives.
 
-Under it is **the Underside**: black glass, stars below your flippers, whales made
-of light. It is a flat torus, so whichever way you slide you come home. Sealvin Labs
-stands at its centre, with the papers and the lab's work around it: SameWorld,
+Below is **the domain**: a hell of block rock and lava seas, as wide as the island
+itself, where the pup grows two red horns. It is a flat torus, so whichever way you
+slide you come home. Sealvin Labs stands at its centre, with the papers and the lab's work around it: SameWorld,
 W-JEPA, Weddell, Baikal, Leopard Guard, *π₀ Does Not Lie* and *Topology Is All You
 Need in Latent Spaces*.
 
 And the island no longer waits for you. Stars fall, fish run, penguins stampede, a
 gull brings a letter, time stutters, and now and then something with a very tall fin
-starts to circle.
+starts to circle. Penguins and seals talk among themselves as you pass.
 
 ## 5. The seal
 
