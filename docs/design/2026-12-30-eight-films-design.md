@@ -38,7 +38,7 @@ The project: a bank of small models, one per stretch of time. It answers from on
 
 Hero: Sadao Maou as a seal. First form: red and dark crew shirt, visor cap, messy dark hair, a tired polite smile. True form: two curved horns (one broken short), long black hair, slit red eyes, a high-collared black cloak lined in deep red with gold clasps, larger than the frame. Studio language: thin clean line, two-tone cel, a saturated night city, sodium orange against cold blue, a hard red key on the demon.
 
-1. The pup on the snow; its shadow on the ground grows two horns.
+1. The pup on the warm sand of the new coast; its shadow on the ground grows two horns.
 2. A burger counter at night, close: the cap, the smile, flippers squaring a tray. The street outside goes red, a tray rattles.
 3. The enemy, close: a winged seal with a purple fringe and a smirk, black feathers, over a broken overpass. It has come before.
 4. Fear leaves the windows of the city as red motes and runs to the crew seal. The visor's shadow drops over the eyes. They open red.
@@ -56,14 +56,14 @@ The project: measuring the shape of a trained model's activations as a state, an
 
 Hero: Tanjiro as a seal. Dark burgundy hair swept back, the flame mark on the brow, hanafuda earrings with a rising sun, green and black checked haori, a black blade. Lidded, kind, unstoppable. Studio language: a night forest in snow lit by the moon; the blade's path as a woodblock print, thick black contour round flat bands of water, then of fire, over soft deep air.
 
-1. The pup on the snow; its breath steams; the steam becomes a ribbon of drawn water that wraps it.
+1. The pup on the warm sand of the new coast; a wave runs up past it and does not run back: it stands up as a ribbon of drawn water and wraps it.
 2. Eyes, close: the mark burns in. Portrait, held, earrings swinging.
 3. The enemy, close and huge: a demon of many grasping hands coming through the trees at the lens.
 4. The Transparent World: all sound and colour drop out. The demon turns to glass; inside it only its shape is left, a few nested glowing loops and one bright thread.
 5. The heart of the film: a pale outline of where the demon will be opens ahead of it, before it has moved. Then it moves, and fits the outline exactly. Twice; the second time the hero is already standing there.
 6. One breath. One stroke: water turns to fire along the blade, a dragon's circle that fills the frame, the biggest hit.
 7. The demon comes apart into sparks and the snow falls through them. The blade goes home; click.
-8. The ribbon unwinds and is breath again; the pup.
+8. The ribbon unwinds and is a wave again, running back down the sand; the pup.
 
 Lines: "It has not happened yet." / "I only need its shape." / "0.855 read from the shape. 0.469 for the control." / "One solve."
 Credit: `sigmoid`; sub `Predicting a neural network's next activations from their shape`
@@ -163,7 +163,7 @@ The project: a model reads a small, well-lit view of everything it knows, and ca
 
 Hero: Escanor as a seal. By night a thin stooped seal with round glasses and a drooping moustache, in a barman's waistcoat. By day broad past the edges of the frame, golden hair and moustache, bare chest, a huge moon-bladed axe carried in one flipper. Studio language: storybook night indigo against white-gold noon, heavy ink.
 
-1. The pup on the snow by its tower at dusk; every window of the tower is dark.
+1. The pup on the sand by the lighthouse at dusk; every window of the tower is dark.
 2. Night, inside: a library with no top. The thin seal under a falling heap of paper, one candle, glasses sliding. A page is taller than he is.
 3. The enemy is the heap: it rises like a wave, thousands of sheets, and closes over him. The candle goes out.
 4. One line of light under the paper. The clock hand. The sun comes up inside the pile.
@@ -175,10 +175,11 @@ Hero: Escanor as a seal. By night a thin stooped seal with round glasses and a d
 Lines: "S-so much to read..." / "And who decided that?" / "Fewest tokens in, same information out." / "Recall at 5: 1.000, on 100 frozen queries."
 Credit: `Uriel`; sub `Fewest tokens in, same information out.`
 
-### Task 9: Uriel's place and the wiring
+### Task 9: the wiring
 
-- `p-uriel` becomes a project on the island: an entry in `data/showcase.json` beside sigmoid and Asmodeus, a place in `lib/world/places.js`, a building in `components/world/monuments/Uriel.jsx`, a card, a page at `/projects/p-uriel`. The building is a slim tower of light: a flame in a lantern room, a small graph of lit points inside the flame, windows that are dark except the one that the light is turned to. Pastel and solid like its neighbours; it keeps its own glow (warm white-gold on slate).
-- All the films are listed in `lib/film/films.js`, each of their places fires on arrival, and `FilmCut.jsx` finds places that lie in the Underside.
+Starts when the coast (Task 12) stands and the safety fixes are in.
+
+- `p-uriel` gets its card and its page at `/projects/p-uriel`; the films of all places are listed in `lib/film/films.js`, each fires on arrival, and `FilmCut.jsx` finds places that lie in the Underside.
 - `crossing` plays the first time the pup goes down and `crossing-up` the first time it comes back, each in place of the iris; the world changes under the film while it covers the screen. Later crossings keep the iris. Skip and reduced motion work, a film that cannot play falls back to the iris, and the pup can never be left between the worlds.
 - `scripts/check-world.mjs` and `scripts/check-story.mjs` cover the new entries.
 
@@ -220,3 +221,17 @@ Hero: Zhongli as a seal. Long dark brown hair tied low, its ends fading to glowi
 
 Lines: "The contract is kept. Go home."
 Credit: `Weddell`; sub `finds the way back.`
+
+### Task 12: the palm coast, with sigmoid, Asmodeus and Uriel
+
+The three projects stand together on a new coast that looks like Palm Beach. It is the one warm place on a cold island, and it is warm because of Uriel: its flame is the lighthouse.
+
+**Where.** The empty south-west, about x -65 to -10, z 72 to 116. The camera looks north from the south and never sees the sky, so water has to lie north of the pup to be seen. The real place solves this: a strip of sand between a lagoon and the ocean. From north to south: a shallow turquoise lagoon (behind the buildings, seen past them from every dock), a strip with the three buildings on it, a promenade, open pale sand with the docks, then the ocean running up the beach with a foam line in place of the snow bank and the ice cliff. One low bridge or causeway joins it to the trails.
+
+**What makes it Palm Beach at a glance.** Pale warm sand; water that goes from clear to turquoise to blue in three steps; tall leaning palms in rows with their shade on the ground; clipped green hedges; a promenade in coral and cream tile; striped cabanas and umbrellas in coral, mint and lemon; low Mediterranean villas in shell pink and cream with terracotta tops and arches; a few sun loungers, one flamingo float, a small pier with a sail boat. All of it chunky and toy-like, like the rest of the island. Snow meets sand in a soft melting edge with small streams, never a hard line.
+
+**The buildings.** sigmoid keeps its observatory (dome, rings, the ball that rolls ahead) on a coral terrace. Asmodeus keeps its carousel of four seasons, as a beach carousel under a striped top. Uriel is new, `components/world/monuments/Uriel.jsx`: a slim cream lighthouse with a warm flame in its lantern, a small graph of lit points inside the flame, and dark windows of which one is lit; its beam passes slowly and lights one thing at a time, never the whole beach. Each keeps its own colour. sigmoid and Asmodeus leave their old sites, which go back to clean snow; no trail, sign, prop or echo may still point there.
+
+**Uriel's entry** in `data/showcase.json`, in the words of its public README: name `Uriel`; tagline `Fewest tokens in, same information out.`; claim `A model should read a small, well-lit view of everything it knows, and be able to zoom to the exact line.`; specs `1.000` recall at 5 on 100 frozen queries, `52.7 MiB` server peak; language Rust; link `https://github.com/teerthsharma/uriel`.
+
+**Bars.** `npm run check` passes (flat where the seal walks, docks dry and clear, trails connected); the coast is inside the light bake; at most 45 draw calls and 80,000 triangles for all of it, palms and umbrellas instanced; no full-screen or animated ground shader; frame time at the promenade no worse than at the busiest existing dock on the same tier. The map shows the coast. A seal sliding on sand leaves a sand trail, not a snow one.
