@@ -139,7 +139,7 @@ console.log("story check: ok");
 // every echo stands on open ground, gets away from a pup that only runs at it slowly, and is caught by the one that has understood it
 {
   const { crossPath, echoes, footsteps, openAt, stepEchoes } = await import("../lib/world/echoes.js");
-  const { ev, resetEvents, rewinding, start, stepEvents } = await import("../lib/world/events.js");
+  const { PROWL, ev, resetEvents, rewinding, start, stepEvents } = await import("../lib/world/events.js");
   const { ISLAND_RADIUS, LETTER, NORTH_RIM, SPAWN, dockPoint } = await import("../lib/world/places.js");
   const world = { colliders: [], radius: ISLAND_RADIUS, northRim: NORTH_RIM, props: [], places: null, time: 0 };
   const go = (s, e) => ({ x: (e.x - s.x) / Math.hypot(e.x - s.x, e.z - s.z), z: (e.z - s.z) / Math.hypot(e.x - s.x, e.z - s.z) });
@@ -207,6 +207,12 @@ console.log("story check: ok");
   assert.ok(!step30(20, true) && ev.id === "fin" && Math.abs(at - ev.at - 2) < 0.1, "an event runs on under a panel");
   assert.ok(step30(10, false), "a held event never comes back");
   while (ev.id) step30(1, false);
+  // a fin cut off mid-surfacing (the pup went below) leaves the next orca as sharp as the first
+  assert.ok(start("fin", at, sat, seeded));
+  step30(PROWL + 0.3, false);
+  ev.id = null;
+  Object.assign(sat, { x: 30, z: 40 });
+  assert.ok(start("fin", at, sat, seeded) && step30(10, false), "the orca misses a still pup after an aborted fin");
   console.log("echoes and events: ok");
 
   // THE WANDERER: when things happen to a visitor who only walks about. PACE_SEEDS=200 prints the whole report.
