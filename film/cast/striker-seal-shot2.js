@@ -6,7 +6,7 @@ import { mix } from "../painter.js";
 import { eyes } from "./striker-seal.js";
 import { HOLLOWS, LEVEL, LOOK, loop, pane, WINDOW } from "./striker-seal-kit.js";
 
-export const DROP = 0.95;
+export const DROP = 0.85;
 export const AMP = 215;
 
 const COAST = [
@@ -203,7 +203,7 @@ export function at(eye, x, y, z = 0) {
 // his eyes open in the black glass as it lands, lids half down, and on the last three frames look right, at the wall
 function reflection(P, t, age, top) {
   const mid = [0, 1].map((k) => (top[0][k] + top[1][k] + top[2][k] + top[3][k]) / 4);
-  const open = 0.56 * outCubic(ramp(0.02, 0.2, age)), look = t >= 1.7 - 3.5 / 24 ? 24 : 0;
+  const open = 0.56 * outCubic(ramp(0.02, 0.2, age)), look = t >= 1.6 - 3.5 / 24 ? 24 : 0;
   if (age < 0.02) return;
   // eyes() draws both about x 640, a hundred wide: doubled, and each pushed out from the middle
   const fill = P.fill;
@@ -214,7 +214,7 @@ function reflection(P, t, age, top) {
 
 const [x0, y0, x1, y1] = WINDOW, FOUR = [[x0, y0], [x1, y0], [x1, y1], [x0, y1]];
 export function shot2(F, t) {
-  const u = t / 1.7, eye = { tx: mix(560, 650, u), ty: mix(250, 345, smooth(0, 1, u)), D: mix(1330, 1040, u) - 30 * smooth(DROP, DROP + 0.15, t), tilt: mix(0.8, 0.62, smooth(0, 0.8, u)), f: 900 };
+  const u = t / 1.6, eye = { tx: mix(560, 650, u), ty: mix(250, 345, smooth(0, 1, u)), D: mix(1330, 1040, u) - 30 * smooth(DROP, DROP + 0.15, t), tilt: mix(0.8, 0.62, smooth(0, 0.8, u)), f: 900 };
   const d = ramp(DROP - 0.4, DROP, t) ** 2.4, here = t > DROP - 0.4, age = t - DROP;
   const zw = mix(640, AMP * 0.62, d);
   land(F, t, eye, { zw, shadow: here ? mix(0.35, 1, d) : 0, shock: Math.max(0, age), pitch: 1 });

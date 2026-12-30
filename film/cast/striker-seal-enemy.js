@@ -148,16 +148,20 @@ function back(P, t, burn) {
   P.fill([[-200, 860, 1], [-150, 650], [-20, 588], [150, 580], [340, 612], [462, 690], [530, 860, 1]], { col: "#222a50", col2: "#05070f", grad: [160, 590, 300, 790], hard: 0.5, ink, inkW: 9, rim, rimW: 20, rimDir: [0.6, -0.8] });
   P.line([[-60, 668], [40, 632], [150, 624], [304, 652], [436, 724]], [10, 22, 24, 22, 10], "#1565f0");
   P.line([[-40, 696], [50, 662], [160, 654], [296, 682], [414, 746]], [3, 7, 8, 7, 3], "#bfe8ff");
-  const skull = [[70, 660, 1], [46, 500], [90, 366], [200, 300], [312, 312], [384, 372], [404, 434], [458, 462], [502, 504], [494, 556], [446, 592], [382, 590], [338, 622], [306, 680, 1]];
+  // the head of shot 5 in profile: a broad blunt muzzle under a straight bridge
+  const skull = [[70, 660, 1], [46, 500], [90, 366], [200, 300], [312, 312], [400, 372], [436, 440], [446, 470], [496, 476], [538, 490], [558, 520], [556, 568], [532, 602], [482, 630], [414, 650], [338, 660], [306, 680, 1]];
   P.fill(skull, { col: "#b4b2bc", col2: "#31344e", grad: [470, 430, 190, 600], hard: 0.45, tex: 0.35, jag: 7, ink, inkW: 8, rim, rimW: 19, rimDir: [0.9, -0.45] });
   P.fill([[70, 660], [46, 500], [90, 366], [200, 300], [232, 420], [214, 540], [260, 650]], { clip: skull, col: "#0b1030", a1: 0.55, wob: 0 });
-  P.fill([[376, 506], [446, 482], [500, 516], [494, 560], [444, 588], [388, 584], [354, 548]], { col: "#f2e8dc", col2: "#8b86a0", grad: [490, 500, 380, 590], hard: 0.55, ink, inkW: 4.5 });
-  P.fill([[470, 500], [502, 508], [506, 524], [488, 536], [470, 522]], { col: "#22243a", ink, inkW: 3.5 });
-  P.line([[496, 554], [462, 566], [428, 558]], [0, 6, 2], ink);
-  for (const [x, y] of [[424, 532], [440, 540], [418, 552], [436, 558], [456, 548]]) P.fill(oval(x, y, 3, 3, 6), { col: ink });
-  for (const [x, y, a, L] of [[446, 536, -0.08, 150], [440, 552, 0.18, 138], [428, 566, 0.46, 110]]) P.line([[x, y], [x + L * 0.6 * Math.cos(a), y + L * 0.6 * Math.sin(a) - 7], [x + L * Math.cos(a), y + L * Math.sin(a) + 6 + 3 * Math.sin(t * 3 + L)]], [5, 2.8, 0], "#eaf4ff", { a1: 0.95 });
   P.fill([[34, 690, 1], [44, 586, 1], [120, 628], [230, 650], [336, 618], [402, 580, 1], [378, 680], [300, 732], [150, 740]], { col: "#2a3052", col2: "#080a16", grad: [200, 620, 210, 720], hard: 0.6, ink, inkW: 7 });
   P.line([[44, 588], [120, 629], [230, 651], [336, 619], [401, 581]], [4, 14, 16, 14, 4], "#1f8cff"); P.line([[46, 586], [122, 625], [230, 646], [336, 614], [399, 579]], [1, 4, 5, 4, 1], "#e0f6ff");
+  // over the collar: cream chin, full whisker pad, the big nose pad on its upper front corner, the mouth turned down
+  P.fill([[354, 592], [446, 604], [536, 578], [542, 606], [508, 640], [458, 662], [392, 660], [346, 630]], { col: "#f2e8dc", col2: "#8b86a0", grad: [520, 590, 370, 650], hard: 0.55, ink, inkW: 5 });
+  P.fill([[378, 524], [426, 494], [500, 502], [552, 528], [560, 566], [532, 598], [476, 610], [418, 604], [384, 570]], { col: "#f6ece2", col2: "#8f8aa6", grad: [544, 522, 404, 600], hard: 0.55, ink, inkW: 5 });
+  P.fill([[498, 482], [538, 476], [564, 494], [560, 518], [536, 534], [508, 524], [496, 504]], { col: "#2e3044", col2: "#07080f", grad: [536, 482, 526, 530], hard: 0.6, ink, inkW: 5 });
+  P.fill(oval(537, 491, 11, 5, 10), { col: [1.5, 1.8, 2.2], wob: 0 });
+  P.line([[536, 533], [541, 562], [516, 580], [478, 584], [448, 606]], [4, 7, 7, 6, 0], ink);
+  for (const [x, y] of [[454, 540], [480, 532], [508, 542], [464, 562], [492, 560], [518, 566]]) P.fill(oval(x, y, 4.2, 4.2, 6), { col: ink });
+  for (const [x, y, len, drop] of [[508, 544, 128, 10], [496, 564, 140, 38], [474, 574, 110, 68]]) P.line([[x, y], [x + len * 0.6, y - 5 + drop * 0.4], [x + len, y + drop + 3 * Math.sin(t * 3 + len)]], [5, 2.8, 0], "#eaf4ff", { a1: 0.95 });
   const lid = [[298, 456, 1], [332, 428], [388, 426], [424, 458, 1], [392, 482], [334, 480]];
   P.fill(oval(362, 454, 100, 68), { col: [0.02, 0.22, 0.75], add: 1, a1: 0.8 * burn, soft: 46, wob: 0 });
   P.fill(lid, { col: "#f4fbff", col2: "#9fb8e0", grad: [360, 470, 360, 434], ink, inkW: 4, wob: 0 });
@@ -195,21 +199,22 @@ function known(P, a) {
 }
 
 export function scene(F, t) {
-  const slam = outBack(ramp(0, 0.24, t)), hit = outBack(ramp(1.45, 1.66, t)), thrust = 0.6 * outBack(ramp(0.04, 0.3, t)) - 0.6 + hit;
-  const zoom = mix(0.9, 1.02, slam) + 0.026 * t + 0.07 * hit, cam = { x: 640, y: 360 - 8 * hit, zoom, roll: mix(0.11, 0.045, slam) };
+  const slam = outBack(ramp(0, 0.24, t)), hit = outBack(ramp(1.1, 1.31, t)), thrust = 0.6 * outBack(ramp(0.04, 0.3, t)) - 0.6 + hit;
+  const push = t / 1.75, close = outBack(ramp(0.6, 0.74, t));
+  const zoom = (mix(0.9, 1.02, slam) + 0.07 * hit) * (1 + 0.06 * push), cam = { x: 640 + 14 * push, y: 360 - 8 * hit - 26 * push, zoom, roll: mix(0.11, 0.045, slam) };
   pitch(F, t, { hz: 440, glow: [650, 548], size: 420 }, cam);
-  F.cels((P) => { goal(P, MOUTH, { vp: [640, 420] }); known(P, t - 0.98); }, cam);
+  F.cels((P) => { goal(P, MOUTH, { vp: [640, 420] }); known(P, t - 0.63); }, cam);
   F.cels((P) => {
-    for (let i = 0; i < 9; i++) keeper(P, { x: 40 + 150 * i, y: 578 + (i % 2) * 14, h: 318, far: 0.6, t: t + i, arms: 1 });
+    for (let i = 0; i < 9; i++) keeper(P, { x: 40 + 150 * i, y: 578 + (i % 2) * 14 + 24 * close, h: 318 * (1 + 0.1 * close), lean: -(i - 4) * 0.03 * close, far: 0.6, t: t + i, arms: 1 });
     P.fill(oval(640, 584, 900, 40), { col: "#1256e8", add: 1, a1: 0.3, soft: 50, wob: 0 });
   }, cam);
-  F.cels((P) => { [196, 424, 880, 1110].forEach((x, i) => keeper(P, { x, y: 764 + (i % 2 ? 20 : 0), h: 494, lean: (x - 652) * 0.00016, far: i % 2 ? 0.2 : 0.3, t: t + x, arms: i % 2 ? 0.6 : 0.24 })); }, cam);
-  const lx = 232 - 30 * thrust, rx = 1134 + 30 * thrust, k = 1 + 0.2 * thrust, big = (x, y) => (px, py) => [x + (px - x) * k, y + (py - y) * k, k];
+  F.cels((P) => { [196, 424, 880, 1110].forEach((x, i) => keeper(P, { x, y: 764 + (i % 2 ? 20 : 0) + 44 * close, h: 494 * (1 + 0.1 * close), lean: (x - 652) * (0.00016 - 0.00034 * close), far: i % 2 ? 0.2 : 0.3, t: t + x, arms: i % 2 ? 0.6 : 0.24 })); }, cam);
+  const lx = 232 - 30 * thrust + 70 * close, rx = 1134 + 30 * thrust - 70 * close, k = 1 + 0.2 * thrust, big = (x, y) => (px, py) => [x + (px - x) * k, y + (py - y) * k, k];
   F.cels((P) => { arm(P, lx, 178, 1, t); arm(P, rx, 262, -1, t); }, cam);
-  F.cels((P) => { keeper(P, { x: 658, y: 876, h: 704, t, hands: false, lean: 0.02 * Math.sin(t * 2), shock: outBack(ramp(1.5, 1.66, t)), sweat: ramp(1.55, 2.1, t) }); }, cam);
+  F.cels((P) => { keeper(P, { x: 658, y: 876, h: 704, t, hands: false, lean: 0.02 * Math.sin(t * 2), shock: outBack(ramp(1.15, 1.31, t)), sweat: ramp(1.2, 1.75, t) }); }, cam);
   split(F, t, [mix(1420, 846, outCubic(ramp(0, 0.34, t))) - 70 * hit + 14 * t, 300], 0.6);
   F.cels((P) => { P.with(big(lx, 178), () => reach(P, lx, 178, 1, t, 60)); P.with(big(rx, 262), () => reach(P, rx, 262, -1, t, -40 - 60 * hit)); }, cam);
-  const rise = smooth(0.7, 1.05, t), burn = smooth(0.82, 1.0, t);
+  const rise = smooth(0.35, 0.7, t), burn = smooth(0.47, 0.65, t);
   F.cels((P) => P.with((x, y) => [x * 0.9 - 14 + 14 * rise, y * 0.9 + 52 - 22 * rise, 0.9], () => back(P, t, burn)), { x: 640, y: 360, zoom: 1.0 + 0.016 * t + 0.03 * hit, roll: 0.012 });
   F.cels((P) => {
     for (const [x, y, s, r, v] of [[448, 120, 22, 0.5, 14], [556, 84, 13, -0.3, -9], [866, 116, 27, -0.45, -18], [990, 330, 18, 0.7, 11], [74, 300, 30, 0.3, 22], [1222, 92, 26, -0.6, -12]]) piece(P, x + v * t, y - 12 * t + 6 * Math.sin(t * 2 + x), s * (1 + 0.25 * hit), r + 0.4 * t, { a1: 0.92, lit: 0.9 });
@@ -217,5 +222,5 @@ export function scene(F, t) {
   });
   // the low right falls to navy, so that a line of white text reads over belly and glove
   F.cels((P) => P.fill([[470, 800], [494, 548], [640, 530], [1360, 522], [1360, 800]], { col: "#040a26", a1: 0.9, soft: 22, wob: 0 }));
-  if (t > 0.82 && t < 1.12) F.cels((P) => { const a = (t - 0.82) / 0.3, w = 1 - a; P.line([[380 - 240 * a, 454], [380, 454], [380 + 340 * a, 454]], [0, 10 * w, 0], [1.2, 1.9, 2.4], { add: 1, soft: 6, wob: 0 }); });
+  if (t > 0.47 && t < 0.77) F.cels((P) => { const a = (t - 0.47) / 0.3, w = 1 - a; P.line([[380 - 240 * a, 454], [380, 454], [380 + 340 * a, 454]], [0, 10 * w, 0], [1.2, 1.9, 2.4], { add: 1, soft: 6, wob: 0 }); });
 }

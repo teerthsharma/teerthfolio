@@ -14,9 +14,9 @@ import { shot8 } from "../cast/striker-seal-shot8.js";
 import { shake } from "../fx.js";
 import { strike } from "../strike.js";
 
-export const dur = 20;
+export const dur = 19;
 export const fps = 24;
-const HOME = 19.1;
+const HOME = 18.2;
 const CLEAN = { bloom: 0, vig: 0, grain: 0, fringe: 0, sat: 1, knee: 1.05 };
 const SHOTS = [shot1, shot2, shot3, shot4, shot5, run, shot6, shot7, shot8];
 const KICK = START[6] + HIT;
@@ -29,8 +29,8 @@ const STRIKES = [
   // a hair early, so the ring is already wide on the first frame, and its dark arc drawn light: nothing lands on the blank face
   { t: START[2] - 0.02, x: 640, y: 300, k: 0.7, col: "#cfe8ff", ink: "#cfe8ff", flat: 0, chips: 0 },
   { t: KICK, x: 856, y: 476, k: 1.6, col: "#bfe8ff", ink: "#040a24", flat: 2, cut: 0.44, chips: 26 },
-  // after the two flats the shock is all but gone, so the squashed ball reads in the silence
-  { t: KICK + 2 / 24, x: 856, y: 476, k: 0.001, col: "#bfe8ff", ink: "#040a24", flat: 0, chips: 0, lines: 0 },
+  // after the two flats the shock is gone, off the sheet, so the squashed ball reads clean in the silence
+  { t: KICK + 2 / 24, x: -4000, y: 476, k: 0.001, col: "#bfe8ff", ink: "#040a24", flat: 0, chips: 0, lines: 0 },
   { t: START[7] - 0.02, x: 640, y: 320, k: 1.0, col: "#e8f8ff", flat: 0 },
 ];
 

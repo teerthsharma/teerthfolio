@@ -10,6 +10,8 @@ import { AMP, at, land, shore } from "./striker-seal-shot2.js";
 
 const LIT = [0.18, 0.5, 0.82, 1.14, 1.46], HOLD = [0.42, 0.5, 0.56, 0.64, 0.9];
 const FLY = 0.24, Z = AMP * LEVEL;
+// the first four go out in three frames, each after one drop; the last stays for the ball to lock on it
+const dying = (n, a) => (n < 4 ? ramp(HOLD[n], HOLD[n] + 3 / 24, a) : smooth(HOLD[n], HOLD[n] + 0.22, a));
 const bump = (x, y, r, a0, a1, n = 8) => Array.from({ length: n + 1 }, (_, i) => { const a = a0 + ((a1 - a0) * i) / n; return [x + r * Math.cos(a), y + r * Math.sin(a)]; });
 const bite = (a0, a1) => bump(650, 300, 135, a0, a1, 12);
 const CELLS = [
@@ -48,18 +50,31 @@ function locked(P, eye, t, n) {
   if (a < 0) return;
   const [x, y, r] = HOLLOWS[i], col = BLUES[i], q = flat(eye, CELLS[i]), c = at(eye, x, y, Z), k = c[2];
   if (a < 0.22) { const u = a / 0.22; loop(P, flat(eye, CELLS[i], Z, 34 * outCubic(u)), 12 * (1 - u), [1.6, 2.1, 2.4]); P.fill(q, { col: [0.5, 1.1, 1.8], add: 1, a1: 0.7 * (1 - u) ** 2, wob: 0 }); }
-  const brim = a - 0.24, out = smooth(HOLD[n], HOLD[n] + 0.22, a), live = 1 - out;
+  const brim = a - 0.24, out = dying(n, a), live = 1 - out;
   loop(P, flat(eye, shore(i)), 3 + 3 * live, col, { a1: 0.4 + 0.6 * live });
+  if (n < 4 && out > 0) loop(P, flat(eye, shore(i)), 11, "#020a2a", { a1: 0.94 * out });
   if (brim <= 0) return;
   for (let j = 0; j < 3; j++) { const u = (brim - j * 0.11) / 0.5; if (u > 0 && u < 1) loop(P, flat(eye, shore(i, 1 + 0.55 * outCubic(u))), 6 * (1 - u), col, { a1: (1 - u) * live }); }
   P.fill(oval(c[0], c[1] - 30 * k, r * k * 1.5, r * k), { col, add: 1, a1: 0.3 * live, soft: r * k, wob: 0 });
   P.fill([[c[0] - r * k * 0.55, c[1]], [c[0] - r * k * 0.2, c[1] - 260 * live * outCubic(brim * 5)], [c[0] + r * k * 0.2, c[1] - 260 * live * outCubic(brim * 5)], [c[0] + r * k * 0.55, c[1]]], { col, add: 1, a1: 0.22 * live, soft: 16, wob: 0 });
-  for (let j = 0; j < 22 && brim < HOLD[n]; j++) {
+  for (let j = 0; j < 22 && a < (n < 4 ? HOLD[n] - 5 / 24 : HOLD[n] + 0.24); j++) {
     const s = shore(i, 1, 44)[(j * 2 + i) % 44], u = (brim * 1.7 + hash(j + i * 31)) % 1, up = (30 + 70 * hash(j + 5)) * Math.sin(Math.PI * u), spread = 1 + 0.22 * u;
     const p = at(eye, x + (s[0] - x) * spread, y + (s[1] - y) * spread, Z + up), p0 = at(eye, x + (s[0] - x) * (spread - 0.05), y + (s[1] - y) * (spread - 0.05), Z + up * (u < 0.5 ? 0.6 : 1.35));
     P.line([p0, p], [0, 6 * p[2] * (1 - u)], j % 3 ? col : "#eafaff", { a1: live, wob: 0 });
   }
   burst(P, brim, c[0], c[1] - 10, 12, 300 * k, col, i * 7);
+}
+// one bead of its own light swells inside the near rim, rolls over it and runs off
+function drop(P, eye, t, n) {
+  const i = ORDER[n], u = ramp(-6 / 24, 2 / 24, t - LIT[n] - HOLD[n]);
+  if (n > 3 || u <= 0 || u >= 1) return;
+  const [x, y] = HOLLOWS[i], near = flat(eye, shore(i)).reduce((v, p) => (p[1] > v[1] ? p : v)), mid = at(eye, x, y, Z);
+  const way = (w) => [near[0] + (near[0] - mid[0]) * (w - 0.35) * 0.5, near[1] + (w < 0.35 ? (w - 0.35) * 56 : (w - 0.35) * 110)];
+  const [px, py] = way(u), r = 18 * mid[2] * Math.min(1, 0.45 + u * 2), col = BLUES[i], a1 = 1 - ramp(0.85, 1, u);
+  P.line([way(Math.max(0, u - 0.4)), way(Math.max(0, u - 0.2)), [px, py]], [0, r * 0.6, r * 1.1], col, { a1, wob: 0 });
+  P.fill(oval(px, py, r * 2.6), { col, add: 1, soft: r * 2, a1: 0.6 * a1, wob: 0 });
+  P.fill([[px, py - r * 2, 1], [px + r * 0.82, py - r * 0.35], [px + r, py + r * 0.3], [px, py + r], [px - r, py + r * 0.3], [px - r * 0.82, py - r * 0.35]], { col, col2: col, ink: "#020a2a", inkW: 3, a1, wob: 0 });
+  P.fill(oval(px - r * 0.35, py + r * 0.1, r * 0.3, r * 0.42), { col: "#ffffff", a1, wob: 0 });
 }
 function ball(P, eye, t) {
   const a = t - LIT[4] - 0.1;
@@ -134,7 +149,7 @@ function floodlights(P, eye, t) {
 
 export function shot5(F, t) {
   const eye = eyeAt(t), lit = [0, 0, 0, 0, 0], glow = [0, 0, 0, 0, 0];
-  ORDER.forEach((i, n) => { const a = t - LIT[n]; lit[i] = a < 0 ? 0 : outCubic(ramp(0, 0.2, a)) + 0.001; glow[i] = smooth(0.04, 0.26, a) * (1 - 0.86 * smooth(HOLD[n], HOLD[n] + 0.22, a)); });
+  ORDER.forEach((i, n) => { const a = t - LIT[n]; lit[i] = a < 0 ? 0 : outCubic(ramp(0, 0.2, a)) + 0.001; glow[i] = smooth(0.04, 0.26, a) * (1 - 0.86 * dying(n, a)); });
   land(F, t, eye, { known: 1, lit, glow });
   F.cels((P) => gaze(P, eye, t));
   F.cels((P) => { floodlights(P, eye, t); for (let n = 0; n < 5; n++) locked(P, eye, t, n); });
@@ -145,7 +160,7 @@ export function shot5(F, t) {
     P.fill(oval(s[0], s[1], h * 0.34, h * 0.09), { col: "#01030c", a1: 0.7, soft: 6, wob: 0 });
     keeper(P, { x: s[0], y: s[1], h, far: 0.2 + 0.2 * (y < 300), t: t + i + j, arms: j || i % 2 ? 1 : 0.55, lean: (x - 650) * 0.00025 });
   }));
-  F.cels((P) => { ball(P, eye, t); for (let n = 0; n < 5; n++) flying(P, eye, t, n); });
+  F.cels((P) => { ball(P, eye, t); for (let n = 0; n < 5; n++) { flying(P, eye, t, n); drop(P, eye, t, n); } });
   const lean = 1 + 0.035 * t;
   F.cels((P) => P.with((x, y) => [(x - 36) * 1.07, 736 + (y - 700) * 1.07, 1.07], () => shoulder(P, t)), { x: 640 - 14 * t, y: 360, zoom: lean });
   const thud = ORDER.reduce((v, _, n) => v + (t >= LIT[n] ? Math.exp(-(t - LIT[n]) * 16) : 0), 0);

@@ -5,6 +5,6 @@ import { LOOK } from "./striker-seal-kit.js";
 
 export function shot3(F, t) {
   scene(F, t);
-  const second = Math.exp(-Math.max(0, t - 1.45) * 12) * ramp(1.44, 1.46, t);
+  const second = Math.exp(-Math.max(0, t - 1.1) * 12) * ramp(1.09, 1.11, t);
   return { ...LOOK, bloom: 0.55, zoomBlur: 0.08 * Math.exp(-t * 11) + 0.05 * second };
 }
