@@ -69,9 +69,24 @@ void main() {
 }`;
 
 
-// the same street from the ground: the horizon low, the walls tall
+// the same street from the ground: the horizon low, two dark walls under a lighter sky, their windows in rows to the vanishing point
+const WALLS = `vec3 wall(vec2 q, float walked, float soft) {
+  float z = 600. / max(abs(q.x), 1.), a = z + walked, side = step(0., q.x), wy = q.y * z + 220., roof = -190. - 50. * side;
+  vec3 sky = mix(vec3(.035, .13, .165), vec3(.075, .27, .3), smoothstep(-420., 0., q.y)) + vec3(.02, .08, .09) * fbm(q * vec2(.004, .011) + vec2(walked * .1, 0.));
+  vec2 g = vec2(a * 5., (wy - roof - 45.) / 105.), id = floor(g) + vec2(side * 91., 0.), f = fract(g);
+  float far = 1. / (1. + .45 * max(z - 1., 0.)), e = min(soft * z / 105., .3);
+  float row = smoothstep(.3 - e, .3 + e, f.y) * smoothstep(.68 + e, .68 - e, f.y) * step(0., g.y);
+  float win = row * step(.2, f.x) * step(f.x, .8) * step(.38, hash(id));
+  vec3 b = vec3(.006, .019, .028) + vec3(.008, .03, .038) * row;
+  b += win * mix(vec3(.04, .34, .38), vec3(.22, .5, .5), hash(id + 3.)) * (.35 + .65 * hash(id + 9.)) * far;
+  b += exp(-abs(wy - roof - 14.) / 9.) * vec3(.05, .42, .44) * (.35 + .65 * far);
+  vec3 c = mix(sky, b, smoothstep(roof - soft * z, roof + soft * z, wy));
+  return mix(c, vec3(.05, .2, .22), smoothstep(2.5, 11., z) * .8);
+}
+`;
 const LOW = STREET.replace("vec2 p = sheet(), q = p - vec2(640, 262);", "vec2 p = sheet(), q = p - vec2(560., 540.); q.x /= 1. - .24 * clamp(-q.y / 540., 0., 1.6);")
-  .replace("float base = 330. * abs(q.x) / 600.", "float base = 110. * abs(q.x) / 600.").replace("wy = q.y * z;", "wy = q.y * z + 220.;").replace("float z = 330. / max(q.y, 1.)", "float z = 110. / max(q.y, 1.)");
+  .replace("float base = 330. * abs(q.x) / 600.", "float base = 110. * abs(q.x) / 600.").replace("float z = 330. / max(q.y, 1.)", "float z = 110. / max(q.y, 1.)")
+  .replace(/vec3 wall\([\s\S]*?\n}\n/, WALLS);
 
 const box = (x0, y0, x1, y1) => [[x0, y0, 1], [x1, y0, 1], [x1, y1, 1], [x0, y1, 1]];
 // one frame of film standing across the street: sprocket holes up both posts, a tick on the rail. lit 0..1, pop: the tick's age
@@ -139,8 +154,8 @@ const frames = (t) => Array.from({ length: 12 }, (_, i) => { const z = 1.55 + 0.
 
 // where he stands at t: left of centre, head near the upper third, cut at the hip. crown (y 92 of his sheet) on screen, and his size
 export function stand(t) {
-  const step = twos(t) * 2.3, k = 0.61 + 0.045 * smooth(0, 2, t), bob = 7 * Math.abs(Math.sin(step * Math.PI));
-  return { x: 512, crown: 170 - bob - 14 * smooth(0, 2, t), k, swing: Math.sin(step * Math.PI), rock: 0.022 * Math.sin(step * Math.PI) };
+  const step = twos(t) * 2.3, k = 0.61 + 0.045 * smooth(0, 2, t), sink = 14 * Math.abs(Math.sin(step * Math.PI)), late = (twos(t) - 2 / 24) * 2.3;
+  return { x: 512, crown: 156 + sink - 14 * smooth(0, 2, t), k, swing: Math.sin(step * Math.PI), rock: 0.044 * Math.sin(step * Math.PI), hem: Math.sin(late * Math.PI) };
 }
 
 export function shot9(F, t) {
@@ -155,12 +170,13 @@ export function shot9(F, t) {
   F.cels((P) => P.fill([[-200, 584], [1480, 584], [1480, 900], [-200, 900]], { col: "#010509", a1: 0.9, soft: 40, wob: 0 }));
   const at = stand(t), rim = mixc(TEAL, GREEN, 0.5 + 0.5 * green);
   F.cels((P) => P.with((x, y) => [at.x + (x - 640) * at.k, at.crown + (y - 92) * at.k, at.k], () => {
-    sealBack(P, { t, rim, swing: at.swing, rock: at.rock });
+    sealBack(P, { t, rim, swing: at.swing, rock: at.rock, hem: at.hem });
     whiskers(P, t);
     // the light of the frame going over: a green band from his shoulders down the coat
     for (const g of gates) {
       const q = ramp(1.45, 0.65, g.z); if (q <= 0 || q >= 1) continue;
-      const y = mix(440, 940, q), a = Math.sin(Math.PI * Math.min(0.92, q + 0.08));
+      // below 78 % of the height, where the line is spoken, a fifth of the light
+      const y = mix(440, 940, q), a = Math.sin(Math.PI * Math.min(0.92, q + 0.08)) * (1 - 0.8 * smooth(630, 710, y));
       P.line([[260, y + 66], [640, y - 16], [1020, y + 66]], [40, 66, 40], [0.2, 0.9, 0.5], { clip: COAT, add: 0.9, soft: 40, a1: 0.75 * a, wob: 0 });
       P.line([[260, y + 66], [640, y - 16], [1020, y + 66]], [3, 8, 3], GREEN, { clip: COAT, a1: a, wob: 0 });
     }
