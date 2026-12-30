@@ -5,7 +5,7 @@
 
 import { useFrame, useThree } from "@react-three/fiber";
 import { useLayoutEffect, useMemo, useRef } from "react";
-import { BackSide, BoxGeometry, Color, CylinderGeometry, DoubleSide, Float32BufferAttribute, IcosahedronGeometry, LatheGeometry, MeshBasicMaterial, Object3D, RingGeometry, TorusGeometry, Vector2, Vector3 } from "three";
+import { AdditiveBlending, BackSide, BoxGeometry, Color, CylinderGeometry, DoubleSide, Float32BufferAttribute, IcosahedronGeometry, LatheGeometry, MeshBasicMaterial, Object3D, RingGeometry, TorusGeometry, Vector2, Vector3 } from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { beamTour, SITES } from "../../../lib/world/coast";
 import { dockPoint, PLACE_BY_ID } from "../../../lib/world/places";
@@ -92,12 +92,12 @@ function bodyGeo() {
   return mergeGeometries(parts);
 }
 
-function fade(source, alpha) {
+function fade(source, alpha, tint = () => [1, 1, 1]) {
   const g = source.index ? source.toNonIndexed() : source;
   g.deleteAttribute("uv");
   const at = g.attributes.position;
   const out = new Float32Array(at.count * 4);
-  for (let i = 0; i < at.count; i++) out.set([1, 1, 1, alpha(at.getX(i), at.getY(i), at.getZ(i))], i * 4);
+  for (let i = 0; i < at.count; i++) out.set([...tint(at.getX(i), at.getY(i), at.getZ(i)), alpha(at.getX(i), at.getY(i), at.getZ(i))], i * 4);
   g.setAttribute("color", new Float32BufferAttribute(out, 4));
   return g;
 }
@@ -105,12 +105,12 @@ function fade(source, alpha) {
 function parts() {
   const flame = lathe([[0, 0], [0.32, 0.06], [0.5, 0.24], [0.58, 0.46], [0.53, 0.68], [0.41, 0.84], [0.27, 1.0], [0.13, 1.2], [0, 1.44]], "#ff8a1f", 14);
   const at = flame.attributes.position, col = flame.attributes.color, c = new Color();
-  const foot = new Color("#ffe27a"), mid = new Color("#ff8a1f"), tip = new Color("#ff5a14"), heart = new Color("#fff6b8");
+  const foot = new Color("#ffb52e"), mid = new Color("#ff8a1f"), tip = new Color("#ff5a14"), heart = new Color("#fff6b8");
   for (let i = 0; i < at.count; i++) {
     const y = at.getY(i);
     if (y < 0.62) c.lerpColors(foot, mid, y / 0.62); else c.lerpColors(mid, tip, (y - 0.62) / 0.82);
     const hot = Math.max(0, 1 - Math.abs(y - 0.35) / 0.4) * Math.max(0, 1 - Math.abs(at.getX(i)) / 0.55);
-    col.setXYZ(i, ...c.lerp(heart, Math.min(1, 1.4 * hot)).toArray());
+    col.setXYZ(i, ...c.lerp(heart, Math.min(1, 1.4 * hot) / 2).toArray());
     at.setX(i, at.getX(i) + 0.12 * (y / 1.44) ** 2);
   }
   flame.scale(1, 0.85, 1);
@@ -118,16 +118,17 @@ function parts() {
   const threads = mergeGeometries(EDGES.map(([i, j]) => {
     const a = new Vector3(...NODES[i]), b = new Vector3(...NODES[j]);
     o.quaternion.setFromUnitVectors(up, dir.subVectors(b, a).normalize());
-    return new CylinderGeometry(0.012, 0.012, a.distanceTo(b), 4).applyQuaternion(o.quaternion).translate(...a.add(b).multiplyScalar(0.5).toArray());
+    return new CylinderGeometry(0.019, 0.019, a.distanceTo(b), 4).applyQuaternion(o.quaternion).translate(...a.add(b).multiplyScalar(0.5).toArray());
   }));
+  const core = new Color("#fff6d0"), rim = new Color("#ffc24a");
   return {
     body: bodyGeo(),
     pane: mergeGeometries(arch(0.24, 0.34, 0, 0, 0, "#ffd45e").map((g) => g.translate(0, 0, -shaftR(0)))),
     flame,
     threads,
     node: new IcosahedronGeometry(1, 1),
-    beam: fade(new CylinderGeometry(0.12, 1, 1, 20, 1, true).translate(0, -0.5, 0).rotateX(-Math.PI / 2), (x, y, z) => (z > 0.5 ? 0 : 0.85)),
-    pool: fade(new RingGeometry(0, 1, 32, 9).rotateX(-Math.PI / 2), (x, y, z) => Math.min(1, (1 - Math.hypot(x, z)) / 0.45)),
+    beam: fade(new CylinderGeometry(0.12, 1, 1, 20, 1, true).translate(0, -0.5, 0).rotateX(-Math.PI / 2), (x, y, z) => (z > 0.5 ? 0.4 : 0.85)),
+    pool: fade(new RingGeometry(0, 1, 32, 9).rotateX(-Math.PI / 2), (x, y, z) => Math.min(1, (1 - Math.hypot(x, z)) / 0.45), (x, y, z) => c.lerpColors(core, rim, Math.hypot(x, z)).toArray()),
     halo: fade(new RingGeometry(0, 1.5, 32, 3), (x, y) => [1, 1, 0.45, 0][Math.round(Math.hypot(x, y) * 2)]),
   };
 }
@@ -141,11 +142,11 @@ export default function Uriel({ place }) {
   const look = useMemo(() => ({
     pane: new MeshBasicMaterial({ vertexColors: true, toneMapped: false, side: DoubleSide }),
     flame: glass("#ffffff", { vertexColors: true, side: BackSide }),
-    threads: new MeshBasicMaterial({ color: "#ffe58a", toneMapped: false }),
-    node: new MeshBasicMaterial({ color: "#fff1b0", toneMapped: false }),
+    threads: new MeshBasicMaterial({ color: "#fffbe6", toneMapped: false }),
+    node: new MeshBasicMaterial({ color: "#fffbe6", toneMapped: false }),
     beam: glass("#ffc94a", { vertexColors: true, opacity: 0.72 }),
-    pool: glass("#ffd257", { vertexColors: true, opacity: 0.5 }),
-    halo: glass("#ffb347", { vertexColors: true, opacity: 0.7 }),
+    pool: glass("#ffffff", { vertexColors: true, opacity: 0.85 }),
+    halo: glass("#ffb060", { vertexColors: true, opacity: 0.4, blending: AdditiveBlending }), // laid over blue, orange goes grey
   }), []);
   const pane = useRef(null), flame = useRef(null), graph = useRef(null), nodes = useRef(null), beam = useRef(null), pool = useRef(null), halo = useRef(null);
   const time = useRef(0), pup = useRef({ lap: -1 });
@@ -188,7 +189,7 @@ export default function Uriel({ place }) {
     const length = beam.current.position.distanceTo(pool.current.position);
     beam.current.lookAt(beam.current.parent.localToWorld(aim.copy(pool.current.position)));
     beam.current.scale.set(POOL / S, POOL / S, length);
-    beam.current.material.opacity = 0.72 * (1 - 0.65 * Math.max(0, Math.cos(angle))); // dim in front of the dark windows
+    beam.current.material.opacity = 0.72 * (1 - 0.3 * Math.max(0, Math.cos(angle))); // dim in front of the dark windows
   };
 
   const camera = useThree((s) => s.camera);
@@ -202,7 +203,7 @@ export default function Uriel({ place }) {
       <mesh geometry={geo.body} material={mat("#ffffff", { vertexColors: true, roughness: 0.55 })} castShadow receiveShadow />
       <mesh ref={pane} geometry={geo.pane} material={look.pane} />
       <mesh ref={flame} position={[0, FLAME, 0]} geometry={geo.flame} material={look.flame} />
-      <group ref={graph} position={[0, HEART + 0.02, 0]} scale={0.7}>
+      <group ref={graph} position={[0, HEART + 0.02, 0]} scale={0.8}>
         <mesh geometry={geo.threads} material={look.threads} />
         <instancedMesh ref={nodes} args={[geo.node, look.node, NODES.length]} />
       </group>

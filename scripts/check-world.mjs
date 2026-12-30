@@ -9,7 +9,7 @@ import { execFileSync } from "node:child_process";
 import { tmpdir } from "node:os";
 import { fileURLToPath } from "node:url";
 import showcase from "../data/showcase.json" with { type: "json" };
-import { CAUSEWAY, DEPTH, LAGOON, LEVEL, PROMENADE, SHORE, SITES, SPURS, VILLAS, beamTour, lagoonAt, lagoonDepth, sandAt } from "../lib/world/coast.js";
+import { CAUSEWAY, DEPTH, LAGOON, LEVEL, PROMENADE, SHORE, SITES, SPURS, VILLAS, beamTour, lagoonAt, lagoonDepth, sandAt, sandDepth } from "../lib/world/coast.js";
 import { SITE as ROOKERY } from "../lib/world/rookery.js";
 import { RIDGES as SASTRUGI_RIDGES } from "../lib/world/sastrugi.js";
 import { WILD_COLLIDERS } from "../lib/world/wild.js";
@@ -26,7 +26,7 @@ import { AWAKE, LINE, auraAt, awakeBeat, awakeCredit, liftAt, skyAt } from "../l
 import { cancelTravel, freshInput, gateApproach } from "../lib/world/travel.js";
 import { pathFollower } from "../lib/world/path.js";
 import { MOTION, createSeal, nearestPlace, stepSeal } from "../lib/world/motion.js";
-import { DISTRICTS, ISLAND_RADIUS, LAB_RADIUS, NORTH_RIM, PLACES, PLACE_BY_ID, SPAWN, UPSTREAM_COUNT, UPSTREAM_LEAD, districtAt, dockPoint } from "../lib/world/places.js";
+import { DISTRICTS, ISLAND_RADIUS, LAB_RADIUS, NORTH_RIM, PLACES, PLACE_BY_ID, RADIATION_RADIUS, SPAWN, UPSTREAM_COUNT, UPSTREAM_LEAD, districtAt, dockPoint } from "../lib/world/places.js";
 import { DAM, MOAT, RESERVOIR, RIVER, GLACIER, WATERS, WHIRLPOOL, riverAt, waterGap } from "../lib/world/river.js";
 import { tickSnack } from "../components/world/life/snack.js";
 import { TOYS, blastAt, makeBowling, makeCone, makeStack, makeTnt, tickToys } from "../lib/world/toys.js";
@@ -1595,6 +1595,17 @@ if (process.env.LOOP_TABLE) console.log("loop humans (win = 3 clean in a row wit
     const step = angle(stops[(i + 1) % stops.length]) - angle(p), deg = (Math.abs(Math.atan2(Math.sin(step), Math.cos(step))) * 180) / Math.PI;
     assert.ok(deg <= 70, `Uriel's beam swings ${deg.toFixed(0)} degrees from stop ${i}`);
   });
+  // its open panel keeps the docked look, and no giant snow crystal grows in its warm district
+  const text = (f) => readFileSync(new URL(`../components/world/${f}`, import.meta.url), "utf8");
+  assert.ok(at.look.whole && /look\.whole/.test(text("CameraRig.jsx")), "Uriel's panel drops the lighthouse out of the view");
+  const rule = text("sky/Upfall.jsx").match(/const KEEP_OUT[^]*?(?=\/\/ The flake takes)/)[0];
+  const clear = new Function("PLACES", "LAND_COLLIDERS", "live", "sandDepth", "heightAt", "SITES", "RADIATION_RADIUS", `${rule}return clear;`)(PLACES, LAND_COLLIDERS, { seal: { x: 0, z: 0 } }, sandDepth, heightAt, SITES, RADIATION_RADIUS);
+  let grew = 0;
+  for (let x = -38; x <= 8; x++) for (let z = 76; z <= 112; z++) if (clear(x, z)) {
+    assert.ok(Math.hypot(x - at.x, z - at.z) >= RADIATION_RADIUS + 3, `a snow crystal grows at ${x}, ${z}, beside Uriel`);
+    grew++;
+  }
+  assert.ok(grew > 100, "the snow east of the coast grows no crystals");
   const dir = mkdtempSync(`${tmpdir()}/showcase-`);
   mkdirSync(`${dir}/data`);
   writeFileSync(`${dir}/data/showcase.json`, JSON.stringify(showcase));
