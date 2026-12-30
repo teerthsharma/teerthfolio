@@ -51,6 +51,10 @@ void cutaway(vec3 world) {
   if (p > fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))))) discard;
 }`;
 
+const MOON_GLSL = /* glsl */ `
+const vec3 MOON = vec3(0.2, 0.27, 0.45);
+float moonRim(vec3 n, vec3 v) { return smoothstep(0.35, 0.95, 1.0 - abs(dot(n, v))) * clamp(0.65 + 0.5 * n.y, 0.0, 1.0); }`;
+
 const END = /* glsl */ `
   #include <tonemapping_fragment>
   #include <colorspace_fragment>
@@ -67,7 +71,7 @@ export const stoneMaterial = (shared, options) => make(shared, {
     uniform float uTime;
     varying vec3 vCol, vLamp, vN, vWorld;
     varying vec2 vUv, vFx;
-    varying float vPlate;
+    varying float vPlate, vSleep;
     #include <fog_pars_vertex>
     void main() {
       float w = aSeat < -0.5 ? 1.0 : uWake[int(aSeat + 0.5)];
@@ -78,12 +82,13 @@ export const stoneMaterial = (shared, options) => make(shared, {
       else if (kind == 3) p = aEye.xyz + (p - aEye.xyz) * (smoothstep(0.0, 1.0, w) + 0.12 * sin(w * 3.14159));
       vec3 c = color;
       // unlit: stone goes cool, paper goes dark
-      if (aSeat > -0.5 && aSeat < 10.5) c = mix(aFx.y < 0.0 ? c * vec3(0.12, 0.1, 0.22) + vec3(0.012, 0.0, 0.008) : vec3(dot(c, vec3(0.21, 0.72, 0.07))) * vec3(0.8, 0.86, 1.12), c, w);
+      if (aSeat > -0.5 && aSeat < 10.5) c = mix(aFx.y < 0.0 ? c * vec3(0.12, 0.1, 0.22) + vec3(0.012, 0.0, 0.008) : vec3(dot(c, vec3(0.21, 0.72, 0.07))) * vec3(0.66, 0.72, 0.96), c, w);
       float flash = aSeat < -0.5 ? 0.0 : sin(w * 3.14159);
       float flicker = 0.93 + 0.07 * sin(uTime * 7.0 + aSeat * 2.3) * sin(uTime * 3.1 + aSeat);
       vCol = c;
       vFx = vec2(aFx.x * (aSeat < -0.5 ? 1.0 : w) * flicker + flash * 0.55, aFx.y);
       vPlate = kind == 4 ? 1.0 : 0.0;
+      vSleep = aSeat > -0.5 && aSeat < 10.5 ? 1.0 - w : 0.0;
       vUv = uv;
       vN = normal;
       vec4 world = modelMatrix * vec4(p, 1.0);
@@ -98,9 +103,10 @@ export const stoneMaterial = (shared, options) => make(shared, {
     uniform sampler2D uPlates;
     varying vec3 vCol, vLamp, vN, vWorld;
     varying vec2 vUv, vFx;
-    varying float vPlate;
+    varying float vPlate, vSleep;
     #include <fog_pars_fragment>
     ${CUT_GLSL}
+    ${MOON_GLSL}
     void main() {
 // brass is not lit by the lanterns: it must read the same everywhere
       if (vPlate > 0.5) {
@@ -124,7 +130,7 @@ export const stoneMaterial = (shared, options) => make(shared, {
         vec3 metal = albedo * (0.2 + 0.75 * smoothstep(-0.5, 0.9, r.y) + 0.5 * pow(max(r.z, 0.0), 3.0)) + albedo * vLamp * 0.6 + spec * (albedo + 0.35);
         col = mix(col, metal, vFx.y);
       }
-      col += albedo * vFx.x;
+      col += albedo * vFx.x + MOON * moonRim(n, v) * vSleep;
       gl_FragColor = vec4(col, 1.0);${END}
     }`,
 });
@@ -165,6 +171,7 @@ export const clothMaterial = (shared) => make(shared, {
     #include <fog_pars_fragment>
     ${CUT_GLSL}
     ${CLOUD_GLSL}
+    ${MOON_GLSL}
     float cloud(vec2 at, float size) { return cloudSd(at / size) * size; }
     void main() {
       cutaway(vWorld);
@@ -188,10 +195,12 @@ export const clothMaterial = (shared) => make(shared, {
         AT(2.45, 0.46, 0.34)
         AT(-2.05, 0.95, 0.27)
         float fold = 0.8 + 0.2 * sin(vUv.x * 9.0 + vSeat) * smoothstep(0.9, 0.0, vUv.y);
-        col = vec3(0.017, 0.012, 0.03) * fold;
+        col = mix(vec3(0.017, 0.012, 0.03) + vCol * 0.03, vec3(0.048, 0.054, 0.088), 1.0 - vWake) * fold;
       }
       float aa = fwidth(d) * 0.8 + 0.0015;
       float inRim = 1.0 - smoothstep(0.034 - aa, 0.034 + aa, d);
+      // asleep the cloak is slate in moonlight, a step off the wall, with a cool edge that parts it from its neighbour
+      float sleep = vR < 0.0 ? 0.0 : 1.0 - vWake;
       float inRed = 1.0 - smoothstep(-aa, aa, d);
       vec3 rimCol = mix(vec3(0.78, 0.74, 0.74), vCol, vWake * 0.75);
       col = mix(col, rimCol, inRim);
@@ -207,7 +216,7 @@ export const clothMaterial = (shared) => make(shared, {
         glow = vCol * vWake * pulse * (inRim * (1.0 - inRed) * 1.1 + halo * 0.22) + vec3(0.12, 0.0, 0.006) * inRed * vWake;
       }
       float sheen = pow(1.0 - abs(dot(n, v)), 2.5);
-      col = col * light + glow + sheen * mix(vec3(0.11, 0.08, 0.24), vCol * 0.3, vWake);
+      col = col * light + glow + sheen * mix(vec3(0.11, 0.08, 0.24), vCol * 0.3, vWake) + MOON * moonRim(n, v) * sleep;
       gl_FragColor = vec4(col, 1.0);${END}
     }`,
 });

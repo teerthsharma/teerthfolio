@@ -50,10 +50,13 @@ function wall() {
     g.computeVertexNormals();
   }
   const bands = ["#382236", "#4c2b36", "#2e1f38", "#412638", "#291c34"].map((c) => new Color(c));
+  const MOONLIT = new Color("#7d7aa8");
   let face = -1;
   return part(g, (x, y, z, was, out) => {
     const t = Math.floor(++face / 3);
-    out.copy(bands[Math.abs(Math.floor(y * 1.15 + Math.sin(Math.atan2(z, x) * 3) * 0.8)) % bands.length]).multiplyScalar((0.82 + 0.36 * hash(t)) * (1 - 0.45 * smooth(2.8, 6.2, y)));
+    out.copy(bands[Math.abs(Math.floor(y * 1.15 + Math.sin(Math.atan2(z, x) * 3) * 0.8)) % bands.length]);
+    // moonlight lies on the rock at head height, so every head has something lighter behind it
+    out.lerp(MOONLIT, 0.75 * smooth(0.2, 1.4, y) * (1 - smooth(2.4, 4.2, y)) * (1 - smooth(0, 2.6, z))).multiplyScalar((0.82 + 0.36 * hash(t)) * (1 - 0.45 * smooth(2.8, 6.2, y)));
   });
 }
 
