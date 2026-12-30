@@ -5,7 +5,7 @@ import { oval } from "./hero-kit.js";
 import { hash } from "./seal-head.js";
 
 export const INK = "#0c0a14";
-export const PUP = [652, 545]; // where the pup sits in the plates
+export const PUP = [646, 578]; // where the pup sits in the plates
 export const POST = { bloom: 0.42, knee: 0.98, vig: 0.42, grain: 0.026, fringe: 0.0032, sat: 1.08, bars: 0.085 };
 export const WATER = { edge: "#0b0a1c", body: "#14387e", mid: "#2274cc", light: "#58c2ea", foam: "#f4fcff", line: "#c8f0ff", low: "#4a90d8", claw: "#0b1a48" };
 export const FIRE = { edge: "#1c0306", body: "#a3170f", mid: "#ee5a16", light: "#ffae24", foam: "#fff0a8", line: "#ffe27a", low: "#ff8420", claw: "#3a0604" };
