@@ -46,7 +46,7 @@ import { WATER_Y } from "../../../lib/world/terrain";
 import { C } from "../palette";
 import { HEAD_RADIUS, costume } from "../seal/Outfit";
 import { buildSealD, FLIPPER_REST, PIVOT, SKULL } from "../seal/variants/D-parts";
-import { COLONY, JUMPERS, RING_CENTER } from "./seals-seed";
+import { COLONY, JUMPERS, SWIM_OMEGA, mayLeap, RING_CENTER } from "./seals-seed";
 import { clamp, damp, smoothstep, wrapAngle } from "./util";
 
 // ---- the shared pup rig, built once (D-parts.js; no React, no scene graph) --
@@ -94,7 +94,6 @@ const BREATH_AMP = 0.03;
 
 // Jumper pose
 const PITCH_MAX = 0.75;
-const SWIM_OMEGA = 0.07; // rad/s: a slow cruise round the ring
 const SPLASH_WINDOW = 0.4;
 const JUMPER_COAT = "grey";
 
@@ -273,7 +272,8 @@ export default function SealColony() {
         const yaw = Math.atan2(-Math.sin(theta), Math.cos(theta));
 
         const cyclePos = (t + J.phase0) % J.cycleLen;
-        const airborne = cyclePos < J.leapDur;
+        const leaps = mayLeap(J, t);
+        const airborne = leaps && cyclePos < J.leapDur;
         if (airborne) {
           const u = cyclePos / J.leapDur;
           const h = 4 * J.peak * u * (1 - u);
@@ -323,7 +323,7 @@ export default function SealColony() {
         const distExit = Math.min(cyclePos, J.cycleLen - cyclePos);
         const distEntry = Math.abs(cyclePos - J.leapDur);
         const age = Math.min(distExit, distEntry);
-        if (age < SPLASH_WINDOW) {
+        if (leaps && age < SPLASH_WINDOW) {
           const u = age / SPLASH_WINDOW;
           partPivot.position.set(cx, WATER_Y + 0.015, cz);
           partPivot.rotation.set(0, 0, 0);

@@ -92,7 +92,7 @@ function Buildings() {
             Building && <Building place={place} />
           )}
         </Contain>
-        <PlaceLabel place={place} y={place.id === "pr-warp-2421" ? 1 : undefined} />
+        <PlaceLabel place={place} y={place.open ? 1 : undefined} />
       </group>
     );
   });

@@ -4,7 +4,7 @@
 
 import { useFrame } from "@react-three/fiber";
 import { useLayoutEffect, useMemo, useRef } from "react";
-import { AdditiveBlending, BufferGeometry, Color, CircleGeometry, CylinderGeometry, Float32BufferAttribute, MeshBasicMaterial, MeshStandardMaterial, Object3D, OctahedronGeometry, RingGeometry } from "three";
+import { AdditiveBlending, BufferGeometry, Color, CylinderGeometry, Float32BufferAttribute, InstancedBufferAttribute, MeshBasicMaterial, MeshStandardMaterial, Object3D, OctahedronGeometry, RingGeometry } from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { featuresForTier } from "../../../lib/quality/modes";
 import { litTint } from "../../../lib/world/litTint";
@@ -21,7 +21,8 @@ const TOP = WATER_Y + 0.3;
 const PALE = new Color("#e4f6ff");
 const FROST = new Color("#f6fdff");
 const PAINT = COLOURS.map((c) => new Color(c));
-const GLOW = PAINT.map((c, i) => (i === 1 ? new Color("#ff7a1c") : c));
+// lightened on screen values: the same step in linear light greys the orange over blue water
+const GLOW = PAINT.map((c) => c.clone().convertLinearToSRGB().lerp(new Color(1, 1, 1), 0.35).convertSRGBToLinear());
 const RING_S = 0.34;
 const HOLD = 4.2;
 const DRAIN = 1.6;
@@ -50,23 +51,32 @@ const tint = new Color();
 const ICE_TOP = new Color("#cfeafc");
 const DEEP = new Color("#3f7fc0");
 const flat = () => tint.setScalar(1);
-const floeGeo = () => shade(new CircleGeometry(R * 0.82, 6, Math.PI / 6).rotateX(-Math.PI / 2), flat);
+// five rings of vertices, so the heart's fade can end part way out
+const floeGeo = () => shade(new RingGeometry(0, R * 0.82, 6, 5, Math.PI / 6).rotateX(-Math.PI / 2), flat);
 const frostGeo = () => mergeGeometries([
   shade(new CylinderGeometry(R * 0.82, R, 0.12, 6, 1, true).translate(0, -0.06, 0), flat),
   shade(new CylinderGeometry(R, R * 0.86, 0.46, 6, 1, true).translate(0, -0.35, 0), (x, y) => tint.copy(ICE_TOP).lerp(DEEP, smoothstep(-0.12, -0.5, y))),
 ]);
-// the top fades from the floe's colour at the rim to pale at its heart, as if lit from inside
+// the top is the floe's colour with a pale heart, as if lit from inside; an uncoloured floe stays plain ice
 function lantern(ice) {
   const m = ice.clone();
   m.onBeforeCompile = function (shader) {
     MeshStandardMaterial.prototype.onBeforeCompile.call(this, shader);
     shader.vertexShader = shader.vertexShader.replace("#include <color_vertex>", `#include <color_vertex>
-vColor.rgb = mix(vec3(${PALE.toArray().map((v) => v.toFixed(3))}), vColor.rgb, length(position.xz) / ${(R * 0.82).toFixed(3)});`);
+vColor.rgb = mix(mix(vec3(${PALE.toArray().map((v) => v.toFixed(3))}), vColor.rgb, 0.35), vColor.rgb, smoothstep(0.0, 0.6, length(position.xz) / ${(R * 0.82).toFixed(3)}));`);
   };
   return m;
 }
 const rimGeo = () => shade(new RingGeometry(R * 0.56, R * 0.72, 6, 1, Math.PI / 6).rotateX(-Math.PI / 2), flat);
-const haloGeo = () => shade(new RingGeometry(R * 0.86, R * 1.2, 6, 1, Math.PI / 6).rotateX(-Math.PI / 2), (x, y, z) => tint.setScalar(Math.hypot(x, z) < R ? 1 : 0));
+// solid as far as the floe's edge, gone at 1.35 of it; `glow` is each floe's brightness
+function haloGeo() {
+  const g = new RingGeometry(R * 0.86, R * 1.35, 6, 7, Math.PI / 6).rotateX(-Math.PI / 2);
+  const p = g.attributes.position;
+  const col = Array.from({ length: p.count }, (_, i) => [1, 1, 1, Math.min(1, (R * 1.35 - Math.hypot(p.getX(i), p.getZ(i))) / (R * 0.35))]);
+  g.setAttribute("color", new Float32BufferAttribute(col.flat(), 4));
+  g.setAttribute("glow", new InstancedBufferAttribute(new Float32Array(CELLS.length), 1));
+  return g;
+}
 const glintGeo = () => shade(mergeGeometries([
   new OctahedronGeometry(1, 0).scale(0.3, 0.02, 0.045),
   new OctahedronGeometry(1, 0).scale(0.045, 0.02, 0.3),
@@ -75,7 +85,7 @@ const glintGeo = () => shade(mergeGeometries([
 function nightGeo() {
   const { x: KX, z: KZ } = MOAT.ring;
   const radii = [[8.6, 0], [9.8, 1], [12, 1], [13.6, 1], [15, 0]];
-  const turns = [[122, 0], [136, 1], [142, 1], [156, 1], [170, 1], [184, 1], [198, 1], [210, 0.7], [224, 0]];
+  const turns = [[122, 0], [136, 1], [142, 1], [156, 1], [170, 1], [184, 1], [194, 0.8], [204, 0.3], [212, 0]];
   const pos = [], col = [], index = [];
   turns.forEach(([deg, a]) => radii.forEach(([r, b]) => {
     const t = (deg * Math.PI) / 180;
@@ -97,13 +107,20 @@ function nightGeo() {
 
 const additive = () => new MeshBasicMaterial({ vertexColors: true, transparent: true, blending: AdditiveBlending, depthWrite: false, toneMapped: false });
 // opacity under 0.75: the light bake leaves see-through things out
+function water() {
+  const m = new MeshBasicMaterial({ vertexColors: true, transparent: true, opacity: 0.74, depthWrite: false, toneMapped: false });
+  m.onBeforeCompile = (shader) => {
+    shader.vertexShader = shader.vertexShader.replace("#include <color_vertex>", "#include <color_vertex>\nvColor.a *= glow;").replace("#include <common>", "#include <common>\nattribute float glow;");
+  };
+  return m;
+}
 const dark = () => new MeshBasicMaterial({ color: "#123a7a", vertexColors: true, transparent: true, opacity: 0.74, depthWrite: false });
 
 export default function MoatFloes() {
   const tier = useUi((s) => s.tier);
   const mirror = featuresForTier(tier).shaders;
   const geo = useMemo(() => ({ night: nightGeo(), halo: haloGeo(), floe: floeGeo(), frost: frostGeo(), rim: rimGeo(), glint: glintGeo() }), []);
-  const paint = useMemo(() => ({ light: additive(), solid: new MeshBasicMaterial({ vertexColors: true, toneMapped: false }), night: dark() }), []);
+  const paint = useMemo(() => ({ light: additive(), solid: new MeshBasicMaterial({ vertexColors: true, toneMapped: false }), water: water(), night: dark() }), []);
   // ground, not wall: the camera's cutaway must not open the floes in front of the pup
   const ice = useMemo(() => litTint(mat("#ffffff", { vertexColors: true, roughness: mirror ? 0.36 : 0.85 }).clone(), { cut: false }), [mirror]);
   const top = useMemo(() => lantern(ice), [ice]);
@@ -172,8 +189,10 @@ export default function MoatFloes() {
       a.o.scale.multiplyScalar(HALO[i]);
       a.o.updateMatrix();
       halos.current.setMatrixAt(i, a.o.matrix);
-      halos.current.setColorAt(i, a.g.copy(GLOW[colour[i]]).multiplyScalar(k * 0.3 + lit * 0.18));
+      halos.current.setColorAt(i, GLOW[colour[i]]);
+      geo.halo.attributes.glow.array[i] = k + lit * 0.25;
     }
+    geo.halo.attributes.glow.needsUpdate = true;
     GLINTS.forEach(([i, phase], n) => {
       a.o.position.set(a.x[i] + R * 0.3, a.y[i] + 0.06, a.z[i] + R * 0.3);
       a.o.scale.setScalar(Math.max(0, Math.sin(a.now * 1.9 + phase)) ** 10 * 0.8);
@@ -197,7 +216,7 @@ export default function MoatFloes() {
   return (
     <group name="moat-floes">
       <mesh geometry={geo.night} material={paint.night} renderOrder={-1} />
-      <instancedMesh ref={halos} args={[geo.halo, paint.light, CELLS.length]} />
+      <instancedMesh ref={halos} args={[geo.halo, paint.water, CELLS.length]} />
       <instancedMesh ref={floes} args={[geo.floe, top, CELLS.length]} receiveShadow />
       <instancedMesh ref={frosts} args={[geo.frost, ice, CELLS.length]} castShadow receiveShadow />
       <instancedMesh ref={rims} args={[geo.rim, paint.solid, CELLS.length]} />

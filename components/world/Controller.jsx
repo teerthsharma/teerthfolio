@@ -12,7 +12,7 @@ import { PHYSICS_COLLIDERS } from "../../lib/world/wild";
 import { arrivalHold, arrivalLength, beatAt, cutFor, cutsceneMode } from "../../lib/world/cutscene/timeline";
 import { BELOW_PLACES, BELOW_WORLD, follow as followBelow } from "../../lib/world/below";
 import { crossing, stepCrossing } from "../../lib/world/crossing";
-import { ISLAND_RADIUS, NORTH_RIM, PLACES, PLACE_BY_ID, SPAWN, SPAWN_PLAY, districtAt } from "../../lib/world/places";
+import { ISLAND_RADIUS, NORTH_RIM, PLACES, PLACE_BY_ID, SOLID_PLACES, SPAWN, SPAWN_PLAY, districtAt } from "../../lib/world/places";
 import { AWAKENING, mustFinish } from "../../lib/world/loop";
 import { awakeBeat, awakeMode } from "../../lib/world/awakening";
 import { WHIRLPOOL } from "../../lib/world/river";
@@ -22,7 +22,7 @@ import { cancelTravel, freshInput, gateApproach } from "../../lib/world/travel";
 import { warmTick } from "./cutscene/prewarm";
 import { GROUP, arrivalClock, playsAs, replayArrival, saveSeen, seeAll } from "./replay";
 
-const COLLIDERS = [...PLACES.map(({ x, z, radius }) => ({ x, z, radius })), ...PHYSICS_COLLIDERS];
+const COLLIDERS = [...SOLID_PLACES.map(({ x, z, radius }) => ({ x, z, radius })), ...PHYSICS_COLLIDERS];
 // live.props is created once and never reassigned (store.js), so the world
 // object can be built once too instead of every frame.
 export const WORLD = { colliders: COLLIDERS, radius: ISLAND_RADIUS, northRim: NORTH_RIM, props: live.props, whirlpool: WHIRLPOOL, geyser: GEYSER, fountain: FOUNTAIN_TRAVEL, peak: PEAK_WORLD, hideout: HIDEOUT_WORLD, fountainSeen: false, places: PLACES, time: 0 };

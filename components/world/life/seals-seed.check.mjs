@@ -6,7 +6,7 @@
 // leaves the ring no matter when in its cycle it leaps.
 
 import assert from "node:assert/strict";
-import { COLONY, JUMPERS, RING_CENTER, sealClear } from "./seals-seed.js";
+import { COLONY, JUMPERS, RING_CENTER, SWIM_OMEGA, mayLeap, sealClear } from "./seals-seed.js";
 import { riverAt } from "../../../lib/world/river.js";
 import { PLACE_BY_ID, dockPoint } from "../../../lib/world/places.js";
 
@@ -34,6 +34,20 @@ for (const j of JUMPERS) {
     const z = RING_CENTER.z + Math.sin(rad) * j.radius;
     assert.ok(riverAt(x, z).inside, `jumper radius ${j.radius} leaves the water at angle ${a}`);
   }
+}
+
+// no jumper bursts up through Warp's floes (127 to 203 degrees of the ring), and each still leaps elsewhere
+for (const j of JUMPERS) {
+  let leaps = 0;
+  for (let t = 0; t < 400; t += 0.02) {
+    const cyclePos = (t + j.phase0) % j.cycleLen;
+    const splashing = Math.min(cyclePos, j.cycleLen - cyclePos, Math.abs(cyclePos - j.leapDur)) < 0.2;
+    if ((cyclePos >= j.leapDur && !splashing) || !mayLeap(j, t)) continue;
+    const turn = (((j.theta0 + t * SWIM_OMEGA) * 180) / Math.PI) % 360;
+    assert.ok(turn < 121 || turn > 209, `the jumper on radius ${j.radius} leaps among the floes at ${turn.toFixed(0)} degrees`);
+    leaps++;
+  }
+  assert.ok(leaps > 0, `the jumper on radius ${j.radius} never leaps`);
 }
 
 console.log(`seals-seed: ok (${COLONY.length} Easter-egg pups spread over the island, ${JUMPERS.length} moat jumpers)`);
