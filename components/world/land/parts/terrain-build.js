@@ -143,21 +143,25 @@ const ZG = ZONES.map((z) => col(z.ground));
 const ZS = ZONES.map((z) => col(z.shadow));
 const ZK = ZONES.map((z) => z.strength);
 const ZW = new Float32Array(ZONES.length);
+const PALM = ZONES.findIndex((z) => z.id === "palm-coast");
 const zoneMix = new Color();
 const zoneOne = new Color();
 function zoneTint(out, x, z, shade = 0, scale = 1) {
   const t = zoneWeights(x, z, ZW);
   if (t <= 0) return out;
   let sum = 0;
+  let worn = 0;
   let k = 0;
   zoneMix.setRGB(0, 0, 0);
   for (let i = 0; i < ZW.length; i++) {
     if (ZW[i] <= 0) continue;
+    const w = i === PALM ? ZW[i] * sandAt(x, z) : ZW[i]; // the palm coast's hue stops at the melting edge: snow stays snow
     sum += ZW[i];
-    k += ZW[i] * ZK[i];
-    zoneMix.add(zoneOne.copy(ZG[i]).lerp(ZS[i], shade).multiplyScalar(ZW[i]));
+    worn += w;
+    k += w * ZK[i];
+    zoneMix.add(zoneOne.copy(ZG[i]).lerp(ZS[i], shade).multiplyScalar(w));
   }
-  return out.lerp(zoneMix.multiplyScalar(1 / sum), t * scale * (k / sum));
+  return worn > 0 ? out.lerp(zoneMix.multiplyScalar(1 / worn), t * scale * (k / sum)) : out;
 }
 
 // Metres of sand past the melting edge: the wandering outline broken into rounded tongues and a few loose snow islands.

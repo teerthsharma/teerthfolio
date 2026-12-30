@@ -13,8 +13,8 @@ import { SEA_Y, beachAt, heightAt } from "../../../../lib/world/terrain";
 const STREAMS = [
   [[-58, 60], [-54.5, 64.5], [-54, 69], [-52, 74]],
   [[-33, 67], [-31.5, 71.5], [-34, 75], [-34, 80]],
-  [[-91, 59], [-93, 66], [-98, 72], [-99, 79], [-104, 84]],
-  [[-13, 88], [-16, 87.2], [-18.5, 84.6], [-22.5, 83.4]], // off the east snow into the lagoon
+  [[-92.5, 54.8], [-91, 59], [-93, 66], [-95.5, 70]], // from the snow by the hut into the surf
+  [[-13, 88], [-16, 87.2], [-18.5, 84.6], [-22.5, 83.4], [-26, 82.6]], // off the east snow into the lagoon
 ];
 
 const time = { value: 0 };
@@ -94,23 +94,25 @@ function lagoon() {
       // over the ford the depth reads as the clear, pale step: a light path from bank to bank
       cell.forEach(([a, b], i) => { p.push(a, LEVEL, b); d.push(depth[i] - Math.max(0, depth[i] - 0.9) * fordAt(a, b), 0, 0); });
     }
-  for (const line of STREAMS) {
+  STREAMS.forEach((line, n) => {
+    const mouth = n < 2 ? 0 : 0.9; // the last two spread as they arrive
     const curve = new CatmullRomCurve3(line.map(([x, z]) => new Vector3(x, 0, z)));
     const length = curve.getLength();
-    // thin and faint at the source, gone at the top of the beach and out on the lagoon
+    // thin and faint at the source, gone under the wave and out on the lagoon
     const at = (u) => {
-      const q = curve.getPointAt(u), t = curve.getTangentAt(u), w = (0.2 + 0.45 * u) * clamp01((u * length) / 2.5);
-      const fade = Math.min(clamp01((u * length) / 2), clamp01((R - 0.5 - Math.hypot(q.x, q.z)) / 2.5), clamp01((1.8 - lagoonDepth(q.x, q.z)) / 0.9));
+      const q = curve.getPointAt(u), t = curve.getTangentAt(u), w = (0.2 + 0.45 * u) * clamp01((u * length) / 2.5) * (1 + mouth * clamp01((u - 0.5) / 0.3));
+      const fade = Math.min(clamp01((u * length) / 2), clamp01((R + 1 - Math.hypot(q.x, q.z)) / 2.5), clamp01((1.8 - lagoonDepth(q.x, q.z)) / 0.9));
       return [-1, 1].map((side) => [q.x - t.z * w * side, q.z + t.x * w * side, side, 1 + fade, 0]);
     };
     for (let i = 0; i < 28; i++) {
       const [a, b] = at(i / 28), [c, e] = at((i + 1) / 28);
       for (const [x, z, ...data] of [a, c, b, b, c, e]) {
-        p.push(x, lagoonAt(x, z) < 0.3 ? Math.max(heightAt(x, z), LEVEL) + 0.03 : LEVEL - 0.01, z);
+        // down the sea beach it lies on the sand, past the lagoon's level
+        p.push(x, lagoonAt(x, z) < 0.3 ? Math.max(heightAt(x, z), Math.hypot(x, z) > R - 8 ? SEA_Y : LEVEL) + 0.03 : LEVEL - 0.01, z);
         d.push(...data);
       }
     }
-  }
+  });
   return geometry(p, d);
 }
 
