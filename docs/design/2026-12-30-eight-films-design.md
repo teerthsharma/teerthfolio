@@ -1,6 +1,6 @@
-# Ten films
+# Twelve films
 
-The new places get their scenes. With the letter (`ef-letter`) that makes eleven: two papers, three projects, the way down and the way up between the worlds, three places of the lab, and the invitation.
+The new places get their scenes. With the letter (`ef-letter`) that makes thirteen: two papers, three projects, two merged fixes, the way down and the way up between the worlds, three places of the lab, and the invitation.
 
 | Film | Place | Style, one per film | The seal is |
 |---|---|---|---|
@@ -10,7 +10,9 @@ The new places get their scenes. With the letter (`ef-letter`) that makes eleven
 | `u-collapse` | the first paper, painted again | Detective Conan | the small detective whose glasses flash |
 | `u-latent` | the second paper | the living blackboard | Sealbert Einseal |
 | `crossing` | hideout to Underside | One Piece: the dive | the captain of the letter, on his first voyage |
-| `crossing-up` | Underside to hideout | Genshin Impact: the Geo Archon | Zhongli, who raises the way home in stone |
+| `crossing-up` | Underside to hideout | The Misfit of Demon King Academy | Sealnos Voldiseal, whose purple eyes unmake the wall |
+| `pr-warp-2421` | Warp #2421, on the NVIDIA moat | Star Wars | Sealda, against Penguin Vader |
+| `pr-zstd-4724` | zstd #4724, on the palm coast | Harry Potter | Sealbus Sealburdor |
 | `u-sameworld` | SameWorld | Psycho-Pass | the enforcer with the judging gun |
 | `u-alcyone` | W-JEPA | Blue Lock | the striker who sees the whole field |
 | `u-leopard` | Leopard Guard | Evangelion | the armoured giant behind the field |
@@ -68,23 +70,29 @@ Hero: Tanjiro as a seal. Dark burgundy hair swept back, the flame mark on the br
 Lines: "It has not happened yet." / "I only need its shape." / "0.855 read from the shape. 0.469 for the control." / "One solve."
 Credit: `sigmoid`; sub `Predicting a neural network's next activations from their shape`
 
-### Task 3: u-leopard, Evangelion
+### Task 3: u-leopard, Evangelion, as cosmic horror
 
 The project: Leopard checks every proposed change to an MoE router and keeps it only if it helps more prompts than it hurts. A bad update never reaches the weights.
 
-Hero: a seal inside Unit-01's armour. Violet plates, acid green panels, the single long horn, orange-lit eyes under a heavy brow, the jaw clamp. Then the jaw breaks open. A small round leopard-spotted emblem on the shoulder is the lab's own touch. Studio language: hard black shadow, a red sky over a flat dark sea, power lines and small buildings for size, black and orange warning hexagons with no lettering, cuts to near-stills with one thing moving.
+The owner's word on this one: a bold target, "I want the cosmic horror to etch for real". It has to stay in the head after the site is closed. Dread first, power second. What makes it work: silence and slowness; a thing too large for the frame, never seen whole; beauty that is wrong, symmetry that moves when it should not, geometry that folds the way matter does not; ordinary small things (a power line, a lit window, a stopped railway crossing) under it; the cut held one second longer than is comfortable. No blood, no gore, no jump scare.
 
-1. The pup on the black glass; the glass goes dark red; a huge shape stands up behind it, lit from the chest.
-2. Eyes snap on, close. Then the profile and horn against the red sky, power lines at the ankle.
-3. Up in the clouds a ring opens and drops thousands of spears. Most are black; a few are lit gold.
-4. The first black spear stops in the air a metre from the lens: octagons of orange light open from the point of contact, ring after ring. This is the greatest frame.
-5. The rain: black spears stop and shatter by the hundred; each gold one is let through and becomes a light on the armour. The seal has not moved.
-6. One enormous spear. The field bends, cracks. The jaw clamp breaks; the roar; both flippers take hold of the crack and shut it.
-7. The spear splits along its whole length, up to the ring, and the ring goes out: the biggest hit. A cross of light on the horizon.
-8. The sea is flat. The lights on the armour dim one by one and it folds down into the pup.
+Hero: a seal inside Unit-01's armour. Violet plates, acid green panels, the single long horn, eyes lit under a heavy brow, the jaw clamp. A small round leopard-spotted emblem on the shoulder is the lab's own touch. Studio language: hard black shadow, a red sea under a black sky, near-stills with one thing moving, black and orange warning hexagons with no lettering.
+
+The enemy, an Angel of this film's own making: far up, a perfect pale ring from horizon to horizon. Inside it a sphere of black and white bands that turn against each other. The bands are rows of closed eyes. When it looks, it opens like a flower that has no last petal, and every petal is the same face without a mouth.
+
+1. The pup on the black glass. Every star under the glass goes out, one by one, in order, toward it. The last one is an eye.
+2. The red sea, dead flat. A small town, one lit window, a railway bar blinking without sound. The reflection in the water shows the ring; the sky does not have it yet. Hold. Then it does.
+3. The thing turns. The bands stop. All the eyes open at once and look at the lens. Two full seconds, almost still.
+4. Something stands up out of the sea in front of the town with its back to us: shoulders, horn, the lights along the spine coming on one by one. Its eye, close, enters from the edge of the frame.
+5. The flower opens and rains: thousands of black spears without a sound, falling slowly because they are far away and enormous; a few are gold.
+6. The first one stops a metre from the lens. Octagons of orange light open from the point of contact, ring after ring, to the edges of the frame. Sound comes back here. The greatest frame.
+7. Black spears stop and break by the hundred; each gold one is let through and becomes a light on the armour. The thing leans down until its face is the whole sky, and the field bends inward toward us.
+8. The jaw clamp breaks. The roar. Both flippers go into the field, tear it into a blade of light and drive it up: the biggest hit. The eyes close in a wave from the wound outward, like lamps in a city going dark. A cross of white light stands on the horizon to the top of the sky.
+9. The sea is flat. The window in the town is still lit. The armour's lights dim and it folds down into the pup; the stars under the glass come back, all but one.
 
 Lines: "Halt." / "Each one is judged." / "65,536 updates, gated in 2.8 ms." / "A bad update never reaches the weights."
 Credit: `Leopard Guard`; sub `a gate for MoE training stability.`
+Length 18 to 21 s.
 
 ### Task 4: u-latent, Sealbert Einseal
 
@@ -205,33 +213,73 @@ Credit: `π₀ Does Not Lie · arXiv:2612.32432`; sub `At least n − m answers 
 
 The place in the Underside follows: the red moon over the ring of sleeping seals becomes one large brass magnifying glass hung over them, its lens lit from within, the light falling on the ring; the seals and the pictures over their heads stay. The card in `lib/world/cutscene/cards/u-collapse.js` names the new homage.
 
-### Task 11: crossing-up, Zhongli
+### Task 11: crossing-up, Sealnos Voldiseal
 
 The first time the pup leaves the second world, through Weddell's breathing hole. 9 to 11 s, no facts. It opens on the plates of `crossing-up` (the pup on the black glass beside the hole) and ends on the plates of `crossing-hall` (the pup on the cloud in the hideout's hall), so the two worlds join without a cut.
 
-Hero: Zhongli as a seal. Long dark brown hair tied low, its ends fading to glowing amber, one long lock over the brow; amber eyes with a bright diamond in them and a red line at the corner; one tassel earring; a long dark brown coat with gold trim and a pattern of dragon scales, high collar, black gloves; a gold and black spear held behind the back. Composed, ancient, never in a hurry. Studio language: clean painted cel with soft gradients, amber and gold against deep teal and near-black, stone that carries lines of gold light, drifting gold leaves, tall mountain shapes in mist.
+Hero: Anos Voldigoad as a seal, from The Misfit of Demon King Academy. Short tousled black hair falling over the brow, a sharp calm face with half a smile, the high-collared black coat with white and gold edging and a long cape moving by itself. The power is the eyes: the purple Magic Eyes of Destruction, a violet iris that burns, with a black cross-shaped sigil turning in it and rings of violet script-like marks (invented shapes, no letters) opening round the pupil. He never hurries and never raises his voice; what he looks at comes apart. Studio language: deep black and violet, white rim light, magic circles stacked in depth, glass and stone breaking into clean flakes that burn away from the edge.
 
-1. The pup beside the hole; the black glass around it starts to close over, the light above thins to a coin.
-2. One gold leaf falls past the lens and lands; where it lands the glass turns to stone. The hem of a long coat, out of focus, then the eyes, close: the diamonds light.
-3. Portrait, held, spear behind the back, hair lifting at the amber ends. Behind him the shapes of mountains that are not there.
-4. The spear's foot touches the ground once. A square pillar with lines of gold light rises under the pup and lifts it; then a second, a third, a stair of them through the dark. A shield of amber light closes round the pup.
-5. The ceiling of glass has shut. He raises one open flipper, without looking up. High over it something the size of a mountain begins to glow.
-6. The meteor comes down through the dark with everything lit gold beneath it: the biggest hit. For half a second the whole frame is stone and nothing moves. Then the glass goes, in one ring of gold squares.
-7. Up through the ring, past leaves and falling sparks. The pillar becomes the floor of the hall, the gold runs out along its lines into the red cloud, the coat falls away as leaves; the pup on the cloud, the eleven round it.
+1. The pup beside the hole; the black glass closes over it, and closes again, layer on layer. The light above goes out. The whole second world leans in to keep it.
+2. In the black, one violet eye opens; the frame is only that. The sigil turns once. The greatest frame.
+3. Portrait: the hair, the half smile, the cape lifting. He stands with his flippers at his sides.
+4. The world's answer: walls of black glass, a hundred deep, slam shut one behind another toward the lens.
+5. He looks up. Both eyes burn; violet circles open one behind another through all the walls. For a moment nothing. Then every wall at once is cracks, and the cracks are light: the biggest hit. It is unmade, without a touch.
+6. He walks up through the falling flakes as if they were a stair, each one burning out under him; the red cloud opens above.
+7. The hall. The cape settles round the pup and is smoke; the last violet fades out of the pup's eyes, last of all; the eleven round it.
 
-Lines: "The contract is kept. Go home."
+Lines: "A wall between two worlds?" / "Did you think that would hold me?"
 Credit: `Weddell`; sub `finds the way back.`
 
-### Task 12: the palm coast, with sigmoid, Asmodeus and Uriel
+### Task 12: the palm coast, with sigmoid, Asmodeus, Uriel and zstd #4724
 
-The three projects stand together on a new coast that looks like Palm Beach. It is the one warm place on a cold island, and it is warm because of Uriel: its flame is the lighthouse.
+The three projects and one merged fix stand together on a new coast that looks like Palm Beach. It is the one warm place on a cold island, and it is warm because of Uriel: its flame is the lighthouse.
 
-**Where.** The empty south-west, about x -65 to -10, z 72 to 116. The camera looks north from the south and never sees the sky, so water has to lie north of the pup to be seen. The real place solves this: a strip of sand between a lagoon and the ocean. From north to south: a shallow turquoise lagoon (behind the buildings, seen past them from every dock), a strip with the three buildings on it, a promenade, open pale sand with the docks, then the ocean running up the beach with a foam line in place of the snow bank and the ice cliff. One low bridge or causeway joins it to the trails.
+**Where.** The empty south-west, about x -65 to -10, z 72 to 116. The camera looks north from the south and never sees the sky, so water has to lie north of the pup to be seen. The real place solves this: a strip of sand between a lagoon and the ocean. From north to south: a shallow turquoise lagoon (behind the buildings, seen past them from every dock), a strip with the buildings on it, a promenade, open pale sand with the docks, then the ocean running up the beach with a foam line in place of the snow bank and the ice cliff. One low bridge or causeway joins it to the trails.
 
 **What makes it Palm Beach at a glance.** Pale warm sand; water that goes from clear to turquoise to blue in three steps; tall leaning palms in rows with their shade on the ground; clipped green hedges; a promenade in coral and cream tile; striped cabanas and umbrellas in coral, mint and lemon; low Mediterranean villas in shell pink and cream with terracotta tops and arches; a few sun loungers, one flamingo float, a small pier with a sail boat. All of it chunky and toy-like, like the rest of the island. Snow meets sand in a soft melting edge with small streams, never a hard line.
 
-**The buildings.** sigmoid keeps its observatory (dome, rings, the ball that rolls ahead) on a coral terrace. Asmodeus keeps its carousel of four seasons, as a beach carousel under a striped top. Uriel is new, `components/world/monuments/Uriel.jsx`: a slim cream lighthouse with a warm flame in its lantern, a small graph of lit points inside the flame, and dark windows of which one is lit; its beam passes slowly and lights one thing at a time, never the whole beach. Each keeps its own colour. sigmoid and Asmodeus leave their old sites, which go back to clean snow; no trail, sign, prop or echo may still point there.
+**The buildings.** sigmoid keeps its observatory (dome, rings, the ball that rolls ahead) on a coral terrace. Asmodeus keeps its carousel of four seasons, as a beach carousel under a striped top. Uriel is new, `components/world/monuments/Uriel.jsx`: a slim cream lighthouse with a warm flame in its lantern, a small graph of lit points inside the flame, and dark windows of which one is lit; its beam passes slowly and lights one thing at a time, never the whole beach. Each keeps its own colour. The zstd #4724 landform moves here from the open west (`lib/world/places.js`, its builder `components/world/land/Press.jsx`): the same press that drops the right slab, now a beach one, coral stone and brass at the west end beside the pier. sigmoid, Asmodeus and zstd #4724 leave their old sites, which go back to clean snow; no trail, sign, prop or echo may still point there.
 
 **Uriel's entry** in `data/showcase.json`, in the words of its public README: name `Uriel`; tagline `Fewest tokens in, same information out.`; claim `A model should read a small, well-lit view of everything it knows, and be able to zoom to the exact line.`; specs `1.000` recall at 5 on 100 frozen queries, `52.7 MiB` server peak; language Rust; link `https://github.com/teerthsharma/uriel`.
 
-**Bars.** `npm run check` passes (flat where the seal walks, docks dry and clear, trails connected); the coast is inside the light bake; at most 45 draw calls and 80,000 triangles for all of it, palms and umbrellas instanced; no full-screen or animated ground shader; frame time at the promenade no worse than at the busiest existing dock on the same tier. The map shows the coast. A seal sliding on sand leaves a sand trail, not a snow one.
+**Bars.** `npm run check` passes (flat where the seal walks, docks dry and clear, trails connected); the coast is inside the light bake; at most 50 draw calls and 90,000 triangles for all of it, palms and umbrellas instanced; no full-screen or animated ground shader; frame time at the promenade no worse than at the busiest existing dock on the same tier. The map shows the coast. A seal sliding on sand leaves a sand trail, not a snow one.
+
+### Task 13: pr-warp-2421, Star Wars
+
+The fix, merged into NVIDIA/warp: colouring a simulation's graph, so that no two neighbours have the same colour, took seconds and now takes milliseconds. The colouring resumes at the last hit instead of starting again.
+
+Heroes and enemy: Sealda, the seal as the old green master: very small, moss green and wrinkled, enormous pointed ears, a few white hairs, heavy-lidded eyes, a rough brown robe, a knotted stick, a short blade of green light. Penguin Vader: a tall penguin in a black flared helmet with a triangular grille over the beak, a chest plate with three small lights, a cape to the floor, breath that fogs the frame, a red blade. He is menacing and played straight; he loses. Style: a space opera of the seventies: black polished halls, one huge window of stars, hard light from the blades alone, wipes between scenes. No logo, no title crawl, no real names in the picture.
+
+1. The pup on the bank of the moat; the water goes still and is full of stars; the stars stretch into lines and pull the frame in: warp speed.
+2. A black hall over the stars. Breathing. The red blade opens and draws Penguin Vader out of the dark, grille first.
+3. Far below his chin, two ears. Sealda, close, eyes shut. They open. Portrait, held, leaning on the stick.
+4. The stick is dropped. The green blade snaps on; he is gone from the frame before it lands.
+5. The duel, all in close-ups: blades locked, sparks across the grille, the small shape spinning over a slow red arc. The floor is hexagons; each place a blow lands takes a colour, and the colours run out from it, and no two that touch are alike.
+6. The enemy tears the hall apart with one raised wing: columns, plates, glass, all of it thrown. Sealda lifts one flipper. Everything stops in the air.
+7. Warp: the stars outside stretch, he stretches with them, one green line through the whole hall: the biggest hit. He stands behind the enemy. The red blade falls in two. The whole floor is coloured.
+8. The helmet's face plate slides: a small, astonished penguin. The lines shorten into stars, the stars are the moat; the pup.
+
+Lines: "No two neighbours alike." / "Slow, you are." / "2.36 s → 13.2 ms." / "Finished, the floor is."
+Credit: `NVIDIA Warp #2421`; sub `179× faster colouring`
+
+### Task 14: pr-zstd-4724, Harry Potter
+
+The fix, merged into zstd: the dictionary trainer deleted the wrong piece of data; now it deletes the right one. 51 wrong deletions to 0.
+
+Hero: Sealbus Sealburdor, the seal as the old headmaster: a silver beard to the belt, long silver hair, half-moon glasses low on the muzzle, very bright blue eyes over them, plum robes with small gold stars, a tall soft hat, a thin knotted wand. Gentle, and then suddenly the most dangerous one there. Enemy: a serpent of black smoke. Style: candle gold and midnight blue, stone and old books, drifting candles, magic as fine threads and heavy light. No school crest, no names or lettering from the books or the films.
+
+1. The pup on the sand; the tide goes out and keeps going; a candle floats past, lit, in daylight. Night falls behind it.
+2. A round library on a rock in the sea, shelves up into the dark, on every shelf a small glass with a thread of silver light in it.
+3. The serpent slides along the shelves, close, and swallows lights. It takes the bright ones. It leaves the dead grey ones. Glass after glass goes out.
+4. The glasses, the eyes over them; the beard; portrait, held. The candles all lean toward him.
+5. He draws one thread from his own temple with the wand; it shows which light belongs to which glass. The duel: smoke strikes, he turns it aside with one small move, then a larger one.
+6. The sea stands up round the rock at his call and closes on the serpent in a sphere: the biggest hit. It shrinks, and shrinks, and is a black marble; he sets it down among the dead grey ones, which go out with it.
+7. Every swallowed light flies back to its glass. The whole library folds, shelf into shelf, smaller and smaller, into one small book; the clasp closes.
+8. The tide comes in over the sand; the hat settles; the pup beside a small book that the water takes.
+
+Lines: "That one was still needed." / "Take the right one." / "51 wrong deletions → 0." / "49/49 round-trips, byte-identical."
+Credit: `zstd #4724`; sub `51 → 0 wrong deletions`
+
+### Task 15: Warp #2421 moves to the NVIDIA moat
+
+Starts when the coast (Task 12) is merged: both edit `lib/world/places.js` and `lib/world/land.js`. The salt flat on the open west goes. Its idea stays (hexagons that colour themselves outward from a seed, no two neighbours alike, `lib/world/saltflat.js`), now as hexagonal floes of pale ice on the moat round the NVIDIA keep (`MOAT` in `lib/world/river.js`), on a stretch of the ring that NeMo-Relay and topograph do not use, with its dock on the outer bank so that the water and the keep lie north of the pup. The current still runs between and around the floes; swimming, riding and the bridge are unchanged. The colours glow a little at night-dark water, in the four the flat has now. The open west goes back to clean snow, and no trail, sign or prop points there. `npm run check` passes with its salt-flat test moved to the floes.
