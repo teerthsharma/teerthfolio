@@ -19,7 +19,7 @@ const STRATA = ["#f4605f", "#ff9a3d", "#ffd23f", null, "#3fcf94", "#35aef0", "#8
 const BAD = 3;
 const BRASS = "#e2a63c";
 const COPING = "#fff0df";
-const SHELLS = ["#fff4e6", "#ffd9a8", "#ffc4c4"];
+const SHELLS = ["#fffaf2", "#ffe2b8", "#ffdeda"];
 const SLAB = { w: 4.2, h: 0.43, d: 2.5 };
 const JAW_X = 4.6;
 const CYCLE = 9;
@@ -73,7 +73,7 @@ function shell(r, hex) {
   const rim = (i) => {
     const a = Math.PI * (-0.04 + (1.08 * i) / 12);
     const k = i % 2 ? 1 : 0.93;
-    return [Math.cos(a) * r * k, Math.sin(a) * r * k - r * 0.3, i % 2 ? r * 0.28 : r * 0.02];
+    return [Math.cos(a) * r * k, Math.sin(a) * r * k - r * 0.3, i % 2 ? r * 0.2 : r * 0.12];
   };
   const fan = [];
   for (let i = 0; i < 12; i++) fan.push(...hinge, ...rim(i), ...rim(i + 1));
@@ -85,7 +85,7 @@ function shell(r, hex) {
   g.computeVertexNormals();
   paint(g, hex);
   const c = g.attributes.color;
-  for (let i = 0; i < 36; i++) if (Math.floor(i / 3) % 2) c.setXYZ(i, c.getX(i) * 0.78, c.getY(i) * 0.62, c.getZ(i) * 0.6);
+  for (let i = 0; i < 36; i++) if (Math.floor(i / 3) % 2) c.setXYZ(i, c.getX(i) * 0.93, c.getY(i) * 0.8, c.getZ(i) * 0.76);
   return g;
 }
 
@@ -140,14 +140,14 @@ function chimeGeo() {
   }).flat());
 }
 
-// Everything that never moves: the deep rose back wall the bright stack reads against, the coral towers, talus and the rubble ramp.
+// Everything that never moves: the coral-rose back wall the bright stack reads against, the coral towers, talus and the rubble ramp.
 function standingGeo() {
   const parts = [];
   for (let i = 0; i < 11; i++) {
     const x = -5 + i;
     const h = 2.3 + rand(i, 10) * 1.3;
     const z = -2.5 - rand(i, 11) * 0.6;
-    parts.push(paint(rough(new BoxGeometry(1.25, h, 1.3, 2, 3, 2).translate(x, h / 2 - 0.1, z).toNonIndexed(), 0.16), i % 2 ? "#ad5866" : "#be6870"));
+    parts.push(paint(rough(new BoxGeometry(1.25, h, 1.3, 2, 3, 2).translate(x, h / 2 - 0.1, z).toNonIndexed(), 0.16), i % 2 ? "#d9808a" : "#e2918f"));
     parts.push(lump(x, h - 0.05, -2.6, 0.75, 0.3, 0.8, COPING, i + 20));
   }
   for (const side of [-1, 1]) {
@@ -305,7 +305,7 @@ export default function Press() {
       const side = wave === 1 ? 1 : -1;
       const drift = 1 - (1 - clamp(age, 0, 1)) ** 2;
       if (wave === 3) dummy.position.set(4.3 + (rand(i, 36) - 0.5) * 2.4 * drift, 0.3 + rand(i, 37) * drift, 3.5 + (rand(i, 38) - 0.5) * 1.6 * drift);
-      else if (wave === 2) dummy.position.set((rand(i, 36) - 0.5) * 4.4, 0.2 + rand(i, 37) * 0.3 * drift, 1.3 + drift * (0.6 + rand(i, 38)));
+      else if (wave === 2) dummy.position.set((i & 4 ? 1 : -1) * (2.3 + rand(i, 36) * 0.9 + drift * 0.8), 0.15, 1.3 + drift * 0.6); // past the stack's two ends
       else dummy.position.set(side * (1.3 + drift * rand(i, 36) * 1.6), 1.6 + (rand(i, 37) - 0.3) * 1.8 * drift, 0.9 + rand(i, 38) * 1.4 * drift);
       dummy.rotation.set(i, i * 2, 0);
       dummy.scale.setScalar(size * 0.67);
