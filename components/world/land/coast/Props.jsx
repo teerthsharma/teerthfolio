@@ -5,8 +5,9 @@
 
 import { useFrame } from "@react-three/fiber";
 import { useLayoutEffect, useMemo, useRef } from "react";
-import { DoubleSide, DynamicDrawUsage, InstancedBufferAttribute, MeshBasicMaterial, Object3D, Vector3 } from "three";
+import { DoubleSide, DynamicDrawUsage, InstancedBufferAttribute, MeshBasicMaterial, MeshStandardMaterial, Object3D, Vector3 } from "three";
 import { BOAT, FLAMINGO, PALMS, UMBRELLAS } from "../../../../lib/world/coast-props";
+import { litTint } from "../../../../lib/world/litTint";
 import { live } from "../../../../lib/world/store";
 import { SEA_Y, heightAt } from "../../../../lib/world/terrain";
 import { flatShadow, groundPlane } from "../../MoverShadow";
@@ -45,6 +46,8 @@ export default function Props() {
   })), []);
   const trunks = useRef(null), crowns = useRef(null), shades = useRef(null), umbrellas = useRef([]), bird = useRef(null), ship = useRef(null);
   const skin = mat("#ffffff", { vertexColors: true, roughness: 0.75 });
+  // a trunk never hides the pup, so the cutaway leaves it whole; the crowns still open
+  const bark = useMemo(() => litTint(new MeshStandardMaterial({ color: "#ffffff", flatShading: true, vertexColors: true, roughness: 0.75, metalness: 0 }), { cut: false }), []);
   const leaf = mat("#ffffff", { vertexColors: true, roughness: 0.7, side: DoubleSide });
 
   useLayoutEffect(() => {
@@ -90,7 +93,7 @@ export default function Props() {
     <>
       <mesh geometry={stat} material={skin} castShadow receiveShadow />
       <mesh geometry={lit} material={PANES} />
-      <instancedMesh ref={trunks} args={[trunk, skin, PALMS.length]} castShadow receiveShadow />
+      <instancedMesh ref={trunks} args={[trunk, bark, PALMS.length]} castShadow receiveShadow />
       <instancedMesh ref={crowns} args={[crown, leaf, PALMS.length]} castShadow receiveShadow />
       <instancedMesh ref={shades} args={[shadeGeo, shade, PALMS.length]} onBeforeRender={shade.userData.lay} renderOrder={1.5} frustumCulled={false} raycast={() => null} />
       {parasols.map((g, tint) => (
