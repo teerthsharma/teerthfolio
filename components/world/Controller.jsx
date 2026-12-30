@@ -11,8 +11,8 @@ import { FOUNTAIN_TRAVEL, GEYSER } from "../../lib/world/land";
 import { PHYSICS_COLLIDERS } from "../../lib/world/wild";
 import { arrivalHold, arrivalLength, beatAt, cutFor, cutsceneMode } from "../../lib/world/cutscene/timeline";
 import { BELOW_PLACES, BELOW_WORLD, follow as followBelow } from "../../lib/world/below";
-import { crossing, stepCrossing } from "../../lib/world/crossing";
-import { ISLAND_RADIUS, NORTH_RIM, PLACES, PLACE_BY_ID, SOLID_PLACES, SPAWN, SPAWN_PLAY, districtAt } from "../../lib/world/places";
+import { carry, crossing, stepCrossing } from "../../lib/world/crossing";
+import { ISLAND_RADIUS, LETTER, NORTH_RIM, PLACES, PLACE_BY_ID, SOLID_PLACES, SPAWN, SPAWN_PLAY, districtAt, dockPoint } from "../../lib/world/places";
 import { AWAKENING, mustFinish } from "../../lib/world/loop";
 import { engineActive } from "../../lib/anime/live";
 import { awakeBeat, awakeMode } from "../../lib/world/awakening";
@@ -133,6 +133,14 @@ export default function Controller() {
         const { x, z } = AWAKENING.at, a = live.engineCover ? 1 : 1 - k;
         Object.assign(live.seal, { x: live.seal.x + (x - live.seal.x) * a, z: live.seal.z + (z - live.seal.z) * a, heading: Math.PI });
       }
+    }
+
+    // the letter is read at the statue, wherever the gull let it fall: its film opens and closes there
+    if (arrival.id === LETTER.id && live.engineCover) {
+      const { x, z } = dockPoint(PLACE_BY_ID[SPAWN_PLAY]);
+      carry(x, z);
+      Object.assign(live.seal, { vx: 0, vz: 0, speed: 0, heading: Math.PI });
+      awayFromSpawn = false;
     }
 
     CONTROLS.input = input;
