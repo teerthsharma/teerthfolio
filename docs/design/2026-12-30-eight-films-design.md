@@ -1,14 +1,15 @@
-# Eight films
+# Nine films
 
-The new places get their scenes. With the letter (`ef-letter`) and the first paper (`u-collapse`) that makes ten: two papers, three projects, the way between the worlds, three places of the lab, and the invitation.
+The new places get their scenes. With the letter (`ef-letter`) that makes ten: two papers, three projects, the way between the worlds, three places of the lab, and the invitation.
 
 | Film | Place | Style, one per film | The seal is |
 |---|---|---|---|
 | `p-sigmoid` | sigmoid | Demon Slayer: the Transparent World | the boy with the earrings |
 | `p-asmodeus` | Asmodeus | The Devil Is a Part-Timer! (issue 47) | the demon lord in a crew cap |
 | `p-uriel` | Uriel | The Seven Deadly Sins: the sun in the palm | the pride of the morning |
-| `u-latent` | the second paper | Gurren Lagann | two pilots and a drill |
-| `crossing` | hideout to Underside | Naruto: Kamui | the masked one with one eye |
+| `u-collapse` | the first paper, painted again | Detective Conan | the small detective whose glasses flash |
+| `u-latent` | the second paper | the living blackboard | Sealbert Einseal |
+| `crossing` | hideout to Underside | One Piece: the dive | the captain of the letter, on his first voyage |
 | `u-sameworld` | SameWorld | Psycho-Pass | the enforcer with the judging gun |
 | `u-alcyone` | W-JEPA | Blue Lock | the striker who sees the whole field |
 | `u-leopard` | Leopard Guard | Evangelion | the armoured giant behind the field |
@@ -24,8 +25,9 @@ The new places get their scenes. With the letter (`ef-letter`) and the first pap
 7. **Words.** Bubbles sit in the lower half (`y` 0.78 to 0.84), at most five, each readable at 0.05 s a character. Facts are quoted below and are used as written: no other number, name or claim. No real brand, logo or lettering in the picture.
 8. **Hand-written GLSL and JS only.** No image, model or sound files, no generated art. `draw(F, t)` depends on `t` alone.
 9. **Files.** A film owns `film/scenes/<dock>.js`, its own new `film/cast/<name>*.js` and `lib/film/<dock>.js`. Kits are imported, never edited. `lib/film/films.js` belongs to the wiring task.
-10. **Manifest.** `dur, home, still, bubbles, credit { t, text, sub }, cues`, cues only from `lib/world/cutscene/cues.js`, in order. Length 15 to 19 s, except `crossing`, 8 to 9 s.
-11. Comments: at most two lines per sixty. Colour encodes the story, not decoration.
+10. **Manifest.** `dur, home, still, bubbles, credit { t, text, sub }, cues`, cues only from `lib/world/cutscene/cues.js`, in order. Length 15 to 19 s, except `crossing`, 9 to 11 s.
+11. **No anime twice.** A show that another film already uses is not used again; the captain of the letter is the one hero who returns, in `crossing`, because it is his voyage. Gurren Lagann is not used at all.
+12. Comments: at most two lines per sixty. Colour encodes the story, not decoration.
 
 A film passes when its contact sheet can stand beside `p-epsilon-hollow` and `spawn-seal` without being the weak one, and all of the above hold.
 
@@ -83,37 +85,39 @@ Hero: a seal inside Unit-01's armour. Violet plates, acid green panels, the sing
 Lines: "Halt." / "Each one is judged." / "65,536 updates, gated in 2.8 ms." / "A bad update never reaches the weights."
 Credit: `Leopard Guard`; sub `a gate for MoE training stability.`
 
-### Task 4: u-latent, Gurren Lagann
+### Task 4: u-latent, Sealbert Einseal
 
 The paper: "Topology Is All You Need in Latent Spaces: Exact Predictive Shape from Hamiltonian Rollouts to Zeta Arithmetic", with Aman Bhardwaj. The results concern exact task sufficiency, not the performance of a trained model.
 
-Heroes: two seals. The pilot is Simon: spiky dark blue hair, goggles, a red jacket, a small glowing drill on a cord. The second stands behind his shoulder: a tall dark-haired seal with pointed orange shades and a ragged red cape, arms folded; he is a presence and is never named in the picture. Studio language: thick uneven line, hot red against spiral green, enormous foreshortening, figures drawn as flat black and white at the peaks.
+Hero: Sealbert Einseal, the seal as Albert Einstein: a storm of white hair standing out from the head, a full grey moustache over the muzzle, heavy soft brows, dark kind eyes with folds under them, a baggy grey sweater, a stub of chalk in the flipper. Named from one still by anyone. Not a cartoon professor: quiet, amused, the strongest mind in the room. Style: chalk on slate that becomes real space. Near-black slate, chalk white with grain and dust, one gold for light, one violet for depth; real glow only where chalk has turned into the thing it drew. No written equation and no invented formula; the letter ζ may appear, because it is in the title.
 
-1. The pup on the black glass; a small spiral of green light turns under its flipper; it digs up a drill the size of a key.
-2. Goggles down, close. The second seal's shades slide into frame behind him. Two grins, one held.
-3. The enemy: a flat grey grid from edge to edge of the sky, every cell the same blank face. It presses down and flattens hills.
-4. The drill turns. Its thread draws closed orbits, one inside another, like planets; the orbits become the ribs of a machine with a face on its chest.
-5. Both flippers slam the controls together. The machine stands, shades and all, and points straight up.
-6. The drill grows: larger than the machine, than the hill, than the clouds. Galaxies bend round it into its spiral.
-7. Through the grid: the biggest hit. The grid tears into one clean ring and the ring keeps the shape of the drill that made it.
-8. Stars again. Two small silhouettes on the machine's shoulder. The drill is a key on a cord; the pup.
+1. The pup on the black glass; chalk dust falls like snow and a chalk circle draws itself round it.
+2. Out of the dark, close: the white hair opens like a corona round an eclipse, then the brows, the moustache, the eyes. Portrait, held, chalk raised.
+3. A blackboard with no edges. One stroke makes a grid. He taps it once: the grid sinks under a chalk sun, stops being a board and is space, and chalk planets roll round it on closed paths that go gold.
+4. The enemy: a storm of smeared, half-erased scribble pours over the sky, pulling everything out of shape. Paths stretch, planets shear. He has not moved; only the hair has.
+5. He shuts his eyes. Size, place and angle peel off everything, layer by layer. What was a planet's path, a ring, a coil of ζ: each is one loop with one hole, turning in the dark. The loops did not break. This is the heart of the film.
+6. One stroke of chalk on the storm: anticipation, contact, the biggest hit. The stroke closes into a circle and is a black hole; light bends round it in a gold ring and the storm runs into it as one long thread.
+7. Silence. The gold ring lies on his flipper. For eight frames, a flat black and white photograph: the tongue out.
+8. The chalk falls as stars under the glass; the hair settles; the pup.
 
-Lines: "They flattened it. The shape is still there." / "Together, then." / "Topology is all you need." / "Exact predictive shape."
+Lines: "Bend it. Stretch it." / "What is left is the shape." / "Topology is all you need." / "Exact predictive shape."
 Credit: `Topology Is All You Need in Latent Spaces · arXiv:2612.32411`; sub `with Aman Bhardwaj`
 
-### Task 5: crossing, Kamui
+### Task 5: crossing, One Piece
 
-The first time the red cloud in the hideout opens, the pup goes through it. 8 to 9 s, no facts. It opens on the plates of `crossing` (the hall, the pup on the cloud) and ends on the plates of `crossing-below` (the pup on the black glass of the second world), so the two worlds join without a cut.
+The first time the red cloud in the hideout opens, the pup goes through it. 9 to 11 s, no facts. It opens on the plates of `crossing` (the hall, the pup beside the open cloud) and ends on the plates of `crossing-below` (the pup on the black glass of the second world), so the two worlds join without a cut.
 
-Hero: Obito as a seal, seen only in pieces: the orange mask with its one eye hole at the centre of a spiral, a black high-collared cloak with red clouds.
+Hero: the captain of `ef-letter`, the same drawing: import `film/cast/straw-seal*.js`. The letter made him a captain; this is his first voyage, and the way down is a dive with a coated ship. Studio language: thick confident ink, sail white and straw yellow over a blue that falls to indigo, huge shapes, spray, speed lines.
 
-1. The eleven sleeping statues; the red cloud under the pup begins to turn. The candles lean toward it.
-2. The mask rises out of the dark beside the lens. In the hole, one red eye opens and its three marks spin into a pinwheel. Extreme close-up, the greatest frame.
-3. Space twists. The hall, statues and light are drawn into the eye as one long spiral smear, the pup last, a blink of it stretched like ribbon.
-4. Between: a grey silence of endless square blocks at different heights, the masked seal standing on one, very small, then very near. One beat of nothing moving.
-5. The blocks tip over and are the black glass, stars switching on beneath it. The spiral lets go and the pup drops out of it, lands, shakes.
+1. The eleven statues; the cloud under the pup turns, and is a whirlpool of blue light that lights them all from below.
+2. A ship's bow comes up through the cloud with the pup on it, a round seal's head with a mane of sun rays for a figurehead. The straw hat drops onto the head in close-up; the change; portrait, lidded, held.
+3. A skin of soap light closes over the whole ship, mast to keel, and rings once.
+4. One flipper points straight down. The ship tips over the edge of the world: the biggest hit. The dive: ropes, spray and hat brim streaming up past the lens.
+5. The deep, blue to indigo. Something the size of a mountain opens one eye beside the ship, very slowly. He does not look at it.
+6. Light ahead: roots of green and violet light, then stars, below. The ship goes through the surface of the second world from underneath; the bubble bursts in one ring.
+7. The spray falls as stars; the hat goes up with the wind; the pup on the black glass.
 
-Lines: "This side was always here."
+Lines: "There is another sea under this one."
 Credit: `Sealvin Labs`; sub `An independent AI research lab.`
 
 ### Task 6: u-sameworld, Psycho-Pass
@@ -173,6 +177,28 @@ Credit: `Uriel`; sub `Fewest tokens in, same information out.`
 ### Task 9: Uriel's place and the wiring
 
 - `p-uriel` becomes a project on the island: an entry in `data/showcase.json` beside sigmoid and Asmodeus, a place in `lib/world/places.js`, a building in `components/world/monuments/Uriel.jsx`, a card, a page at `/projects/p-uriel`. The building is a slim tower of light: a flame in a lantern room, a small graph of lit points inside the flame, windows that are dark except the one that the light is turned to. Pastel and solid like its neighbours; it keeps its own glow (warm white-gold on slate).
-- All eight films are listed in `lib/film/films.js`, each of their places fires on arrival, and `FilmCut.jsx` finds places that lie in the Underside.
+- All the films are listed in `lib/film/films.js`, each of their places fires on arrival, and `FilmCut.jsx` finds places that lie in the Underside.
 - `crossing` plays the first time the pup goes down, in place of the iris; the world changes under the film while it covers the screen. Later crossings, and the way up, keep the iris. Skip and reduced motion work, a film that cannot play falls back to the iris, and the pup can never be left between the worlds.
 - `scripts/check-world.mjs` and `scripts/check-story.mjs` cover the new entries.
+
+### Task 10: u-collapse, Detective Conan
+
+This film was first painted as the Infinite Tsukuyomi. Caustic's own film already has that hero, so it is painted again from nothing: no red moon, no rings and marks in eyes, no red armour.
+
+The paper: "π₀ Does Not Lie: Caustic and Kernel-Checked Hallucination Certificates from the Topology of Answer Collapse". Ask a model about n entities whose answers must all differ. If it gives only m distinct answers, at least n − m of them are wrong, and no answer key was needed. In the story: a row of suspects is asked a row of different questions, and too many of them give the same answer.
+
+Hero: Conan as a seal. Big round-cornered glasses that flash solid white, dark hair with the one cowlick at the back, blue blazer, white shirt, large red bow tie. Small, still, and the one person in the room who knows. Enemy: the culprit of that show, a figure of flat black with only two white eyes and a white grin. Studio language: a mansion at night, lightning through tall windows, warm lamp against deep blue, the thought that crosses the dark behind his head as one white spark, the slam of a great door between scenes.
+
+1. The pup before the ring of little seals; one beam of lamplight sweeps across them and stops on it.
+2. The hall. Lightning. A line of small seals on a long carpet, each holding a card with a different picture.
+3. The glasses, close, sliding up the muzzle; they flash white. Portrait, held.
+4. The answers. One opens a bubble: a star. The next: a star. Then star, star, star, faster, down the whole line. Behind them, leaning to each ear in turn, the black figure, grinning. The greatest frame is all of them, one star, and it.
+5. Everything drops to black; the white spark goes through behind his eyes.
+6. The count, seen from above: he sets one seal on each answer there is. The seals left over have nowhere to stand. No digits.
+7. The great door slams; the flipper points at the lens: the biggest hit. The lamp turns full on the black figure and there is nobody in it; the black falls empty like a coat.
+8. The false stars go out. The seals that told the truth keep their own pictures, lit. The glasses clear; the pup.
+
+Lines: "Different questions. One answer." / "Then at least n − m of you are wrong." / "And I needed no answer key."
+Credit: `π₀ Does Not Lie · arXiv:2612.32432`; sub `At least n − m answers are wrong, with no answer key.`
+
+The place in the Underside follows: the red moon over the ring of sleeping seals becomes one large brass magnifying glass hung over them, its lens lit from within, the light falling on the ring; the seals and the pictures over their heads stay. The card in `lib/world/cutscene/cards/u-collapse.js` names the new homage.
