@@ -4,7 +4,7 @@ import { glsl } from "../gl.js";
 import { finger } from "./hero-kit.js";
 import { INK, ring } from "./noon-seal.js";
 
-export const PUP = [652, 540]; // where the pup sits in the plates
+export const PUP = [641, 594]; // where the pup sits in the plates
 export const LOOK = { bloom: 0.34, knee: 1.02, vig: 0.36, grain: 0.025, fringe: 0.002, sat: 1.06 };
 export const SHEET = [[-90, -90, 1], [1370, -90, 1], [1370, 810, 1], [-90, 810, 1]];
 
@@ -128,8 +128,8 @@ export function fist(P, x, y, s, a1 = 1) {
 }
 
 export const WINDOWS = [[-0.34, 0.17], [0.3, 0.29], [-0.12, 0.41], [0.34, 0.52], [-0.3, 0.63], [0.08, 0.74]];
-export function tower(P, x, y, h, { lit = 0, one = 2 } = {}) {
-  const w = (v) => h * (0.135 - 0.05 * v), at = (u, v) => [x + u * w(v), y - v * h];
+export function tower(P, x, y, h, { lit = 0, one = 2, fat = 1 } = {}) {
+  const w = (v) => fat * h * (0.135 - 0.05 * v), at = (u, v) => [x + u * w(v), y - v * h];
   const cyl = (v0, v1, col, col2, k = 1) => P.fill([[...at(-k, v0), 1], [...at(0, v0 - 0.006)], [...at(k, v0), 1], [...at(k, v1), 1], [...at(0, v1 - 0.006)], [...at(-k, v1), 1]], { col, col2, grad: [x - w(v0) * 0.1, y, x + w(v0) * 0.5, y], hard: 0.7, ink: INK, inkW: h * 0.006, tex: 0.12 });
   P.fill(ring(x, y + h * 0.012, h * 0.28, h * 0.045), { col: "#c9707a", col2: "#56305a", grad: [x - h * 0.2, y, x + h * 0.24, y], ink: INK, inkW: h * 0.006 });
   cyl(0, 0.84, "#f3d6b4", "#8c6486");
