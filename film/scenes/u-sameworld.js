@@ -22,7 +22,7 @@ const SHOTS = [[0, shot1, H1], [2.8, shot2], [4.2, shot3, H3], [6.0, shot4, H4],
 const HITS = SHOTS.flatMap(([at, , hits = []]) => hits.map(([t, ...rest]) => [at + t, ...rest]));
 const STRIKES = SHOTS.flatMap(([at, , , list = []]) => list.map((s) => ({ ...s, t: at + s.t })));
 
-export async function load(F) { loadKit(F); K.load(F); await F.loadPlates("u-sameworld"); }
+export async function load(F) { loadKit(F); K.load(F); await F.loadPlates("u-sameworld-bare"); F.empty = F.plates; await F.loadPlates("u-sameworld"); }
 export function draw(F, t) {
   const [at, shot] = SHOTS.findLast(([s]) => t >= s - 1e-6);
   F.jolt = t < 2.3 || t > 17.4 ? [0, 0] : shake(t, HITS);

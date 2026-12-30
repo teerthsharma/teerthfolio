@@ -2,13 +2,13 @@
 import { GREEN, PUP, sealBack } from "./enforcer-seal-kit.js";
 import { stand, whiskers } from "./enforcer-seal-shot9.js";
 import { oval } from "./enforcer-seal.js";
-import { INK } from "./instinct-seal.js";
+import { blade, INK } from "./instinct-seal.js";
 import { hash } from "./seal-head.js";
-import { inCubic, outBack, outCubic, ramp, smooth } from "../fx.js";
-import { mix } from "../painter.js";
+import { inCubic, outCubic, ramp, smooth } from "../fx.js";
+import { curve, mix } from "../painter.js";
 
-// the pup's outline in the plate, clockwise from the crown
-export const PUPS = [[650, 469], [668, 473], [684, 487], [692, 498], [690, 515], [697, 530], [697, 548], [700, 566], [690, 572], [691, 585], [680, 583], [668, 566], [660, 556], [640, 555], [626, 547], [614, 537], [590, 545], [572, 545], [574, 539], [592, 532], [612, 525], [607, 505], [610, 490], [622, 477], [636, 470]];
+// the pup's outline in the plate, clockwise from the tip of its left horn
+export const PUPS = [[600, 477], [599, 487], [597, 500], [603, 512], [611, 520], [628, 516], [646, 520], [653, 512], [658, 500], [657, 490], [654, 478], [657, 477], [664, 485], [669, 497], [669, 510], [664, 528], [675, 536], [684, 543], [693, 545], [701, 550], [697, 556], [688, 555], [688, 565], [682, 577], [675, 582], [693, 590], [708, 604], [711, 611], [702, 613], [687, 608], [672, 600], [662, 593], [650, 596], [630, 598], [610, 594], [598, 585], [593, 578], [580, 577], [569, 571], [575, 565], [585, 564], [584, 553], [587, 542], [595, 531], [589, 518], [585, 505], [588, 490], [595, 482]];
 const N = 120;
 export function even(q) {
   const len = q.map((p, i) => Math.hypot(q[(i + 1) % q.length][0] - p[0], q[(i + 1) % q.length][1] - p[1])), all = len.reduce((a, b) => a + b, 0);
@@ -20,60 +20,73 @@ export function even(q) {
     return [mix(a[0], b[0], u), mix(a[1], b[1], u)];
   });
 }
-// the plate with the pup taken out (uK 1): its place is filled from the floor beside it. uA: a colour laid over, and how much
+// uA: a colour laid over the plate, and how much
 const BARE = `
 uniform sampler2D uTex;
-vec3 plate(vec2 p) { vec2 u = p / vec2(1280, 720); u.y = 1. - u.y; return texture(uTex, u).rgb; }
 void main() {
-  vec2 p = sheet();
-  float hole = max(1. - smoothstep(.85, 1.15, length((p - vec2(642., 531.)) / vec2(80., 70.))), 1. - smoothstep(.8, 1.25, length((p - vec2(648., 456.)) / vec2(46., 18.)))) * uK;
-  vec3 c = plate(p);
-  if (hole > 0.) c = mix(c, mix(plate(p - vec2(168., -4.)), plate(p + vec2(176., 6.)), smoothstep(590., 700., p.x)), hole);
+  vec2 u = sheet() / vec2(1280, 720); u.y = 1. - u.y;
+  vec3 c = texture(uTex, u).rgb;
   o = vec4(mix(c, c * uA.rgb + uA.rgb * .02, uA.a), 1);
 }`;
 
-// one swirl of the coat: the cloth wound into a round bundle, its hems trailing, the collar and the two rings going round with it
+// one swirl of the coat: the cloth wound into a round bundle. A tail and a sleeve with its white cuff trail from it, a notched lapel and two
+// black locks ride its edge, so it is a coat going round somebody
 function swirl(P, x, y, r, spin, a) {
   const at = (q, k) => [x + Math.cos(q) * r * k, y + Math.sin(q) * r * k * 1.1], cloth = { col2: "#060912", hard: 0.5, tex: 0.3, ink: INK, inkW: 4, a1: a };
-  for (let i = 0; i < 3; i++) {
-    const q = spin + i * 2.094;
-    P.fill([at(q, 0.5), at(q + 0.7, 0.98), at(q + 1.5, 1.12), at(q + 2.3, 1.36), at(q + 2.62, 1.22), at(q + 2.2, 1.04), at(q + 1.6, 0.72), at(q + 0.9, 0.5)], { ...cloth, col: "#1a2336", grad: [...at(q, 0.4), ...at(q + 1.6, 1.2)] });
-    P.line([at(q + 0.75, 0.98), at(q + 1.5, 1.12), at(q + 2.3, 1.35)], [0, 7, 3], GREEN, { a1: a, wob: 0 });
-  }
+  const on = (q, k, c) => [...at(spin + q, k), ...(c ? [c] : [])];
+  P.fill([on(0, 0.5), on(0.7, 0.98), on(1.5, 1.12), on(2.3, 1.42), on(2.66, 1.24), on(2.2, 1.04), on(1.6, 0.72), on(0.9, 0.5)], { ...cloth, col: "#1a2336", grad: [...on(0, 0.4), ...on(1.6, 1.2)] });
+  P.line([on(0.75, 0.98), on(1.5, 1.12), on(2.3, 1.41)], [0, 7, 3], GREEN, { a1: a, wob: 0 });
+  // the sleeve: an elbow, the cuff, the flipper's tips
+  const sleeve = [on(2.7, 0.6), on(3.4, 1.08), on(3.95, 1.16), on(4.6, 1.42, 1), on(4.78, 1.14, 1), on(4.2, 0.92), on(3.7, 0.56)];
+  P.fill(sleeve, { ...cloth, col: "#2a354e", grad: [...on(3, 0.6), ...on(4.4, 1.3)] });
+  P.line([on(3.4, 1.08), on(3.95, 1.16), on(4.6, 1.41)], [0, 7, 5], GREEN, { a1: a, wob: 0 });
+  P.fill([on(4.6, 1.42, 1), on(4.75, 1.52), on(4.79, 1.34), on(4.89, 1.42), on(4.9, 1.22), on(4.78, 1.14, 1)], { col: "#c3c7ce", col2: "#41465c", grad: [...on(4.6, 1.2), ...on(4.9, 1.5)], hard: 0.5, ink: INK, inkW: 3, a1: a });
+  P.fill([on(4.52, 1.38, 1), on(4.62, 1.46, 1), on(4.82, 1.15, 1), on(4.7, 1.1, 1)], { col: "#eef6f4", col2: "#8ea2b8", grad: [...on(4.5, 1.4), ...on(4.8, 1.1)], hard: 0.6, ink: INK, inkW: 3, a1: a });
   P.fill(Array.from({ length: 14 }, (_, i) => at(spin + i * 0.449, 0.92 + 0.08 * Math.sin(i * 2.7 + spin))), { ...cloth, col: "#232e46", grad: [x - r, y - r, x + r, y + r] });
   for (let i = 0; i < 3; i++) {
     const q = spin * 1.2 + i * 2.094, fold = [at(q, 0.86), at(q + 0.9, 0.62), at(q + 1.9, 0.36), at(q + 2.9, 0.1)];
-    P.line(fold, [0, 22, 14, 0], "#02040a", { a1: a, wob: 0 });
+    P.line(fold, [0, 22 - 7 * i, 14 - 4 * i, 0], "#02040a", { a1: a, wob: 0 });
     P.line([at(q + 0.1, 0.72), at(q + 0.9, 0.48), at(q + 1.9, 0.24)], [0, 5, 0], i ? "#3a4a6c" : GREEN, { a1: a, wob: 0 });
   }
-  const [cx, cy] = at(spin * 0.8, 0.54);
-  for (const m of [-9, 9]) { const o = oval(cx + m, cy, 13, 13, 20); o.push(o[0]); P.line(o, [7, 7], INK, { a1: a, wob: 0 }); P.line(o, [3.6, 3.6], "#e9c878", { a1: a, wob: 0 }); }
+  // a notched lapel with the white shirt showing along its inner edge, the two rings pinned on it
+  const q = spin + 5.6, [ax, ay] = at(q, 0.56), flat = (l) => l.map(([u, v, c]) => { const rr = r * 1.15; return [ax + (u * Math.cos(q) - v * Math.sin(q)) * rr, ay + (u * Math.sin(q) + v * Math.cos(q)) * rr, ...(c ? [c] : [])]; });
+  P.fill(flat([[-0.14, -0.52, 1], [-0.34, -0.14], [-0.02, 0.6, 1], [-0.12, 0.04]]), { col: "#f1f6f4", col2: "#7b8ea6", grad: [ax - r * 0.3, ay - r * 0.3, ax, ay + r * 0.4], hard: 0.6, ink: INK, inkW: 3, a1: a });
+  const lapel = flat([[-0.14, -0.52, 1], [0.3, -0.36, 1], [0.12, -0.24, 1], [0.34, -0.14, 1], [0.2, 0.16], [-0.02, 0.6, 1], [-0.12, 0.04]]);
+  P.fill(lapel, { ...cloth, col: "#46557a", col2: "#141b2c", grad: [ax - r * 0.2, ay - r * 0.4, ax + r * 0.3, ay + r * 0.4] });
+  P.line(lapel.slice(0, 6), [2, 4, 4, 4, 4, 2], GREEN, { a1: a, wob: 0 });
+  const [cx, cy] = flat([[0.08, 0]])[0];
+  for (const m of [-7, 7]) { const o = oval(cx + m, cy, 10, 10, 20); o.push(o[0]); P.line(o, [6, 6], INK, { a1: a, wob: 0 }); P.line(o, [3, 3], "#e9c878", { a1: a, wob: 0 }); }
+  // two black locks swept round with the turn, at the top edge
+  for (const [t0, len, w, bow] of [[-2.3, 0.95, 46, 46], [-1.75, 0.8, 34, 34]]) {
+    const u = t0 + spin * 0.12, root = at(u, 0.78), tip = at(u + len, 1.42);
+    blade(P, [root, tip, w * (r / 150), -bow * (r / 150)], { t: spin, wind: 0.4, i: 3, pal: ["#27344a", "#10151f", "#080a12", "#040509", "#9df0e2"], ink: 4, a1: a });
+    P.line([at(u + len * 0.35, 1.12), at(u + len * 0.66, 1.3), at(u + len * 0.9, 1.4)], [0, 5 * (r / 150), 0], "#9df0e2", { a1: a, wob: 0 });
+  }
 }
 
 export function shot10(F, t) {
   if (!F.air.US10_BARE) F.shader("US10_BARE", BARE);
   const a = t, back = smooth(0.85, 1.3, a), q = 1 - smooth(0.7, 1.18, a), shown = a >= 0.6 - 1e-6;
   const cam = { x: mix(PUP[0], 640, back), y: mix(PUP[1] - 60, 360, back), zoom: mix(1.9, 1, back) };
-  F.sky("US10_BARE", { t, tex: F.plate(t), k: shown ? 0 : 1, a: [0.08, 0.3, 0.34], aa: 0.82 * (1 - smooth(0.55, 0.95, a)), ...cam });
+  F.sky("US10_BARE", { t, tex: shown ? F.plate(t) : F.empty[Math.floor(t * 8) % F.empty.length], a: [0.08, 0.3, 0.34], aa: 0.82 * (1 - smooth(0.55, 0.95, a)), ...cam });
   // where the pup's crown and soles are on screen while the camera is close
   const on = (y) => 360 + (y - (PUP[1] - 60)) * 1.9, mid = 640, gy = on(PUP[1] + 62);
-  // one frame of film, tilted, closing round him
-  const u = ramp(0.06, 0.52, a);
+  // one frame of film, tilted, closing round him, and him inside it: cut at the hip by its lower edge, his head in the upper half
+  const u = ramp(0.06, 0.52, a), w = mix(720, 190, outCubic(u)), h = w * 0.74, ang = -0.17, c = Math.cos(ang), n = Math.sin(ang), fy = mix(360, 482, u);
+  const p = (x, y) => [mid + x * c - y * n, fy + x * n + y * c, 1], box = (x, y) => [p(-x, -y), p(x, -y), p(x, y), p(-x, y), p(-x, -y)];
   if (u > 0 && a < 0.5) F.cels((P) => {
-    const w = mix(720, 190, outCubic(u)), h = w * 0.74, ang = -0.17, c = Math.cos(ang), n = Math.sin(ang), cy = mix(360, 482, u);
-    const p = (x, y) => [mid + x * c - y * n, cy + x * n + y * c, 1], box = (x, y) => [p(-x, -y), p(x, -y), p(x, y), p(-x, y), p(-x, -y)], lit = Math.min(1, u * 5);
-    const out = box(w * 1.16, h * 1.16), in_ = box(w, h);
+    const lit = Math.min(1, u * 5), out = box(w * 1.16, h * 1.16), in_ = box(w, h);
     for (let j = 0; j < 4; j++) P.fill([out[j], out[j + 1], in_[j + 1], in_[j]], { col: "#03201c", a1: 0.85 * lit, wob: 0 });
     P.line(in_, Array(5).fill(5), "#d6ffe8", { a1: lit, wob: 0 });
     P.line(out, Array(5).fill(3), GREEN, { a1: lit, wob: 0 });
     for (const m of [-1, 1]) for (let j = 0; j < 9; j++) { const x = m * w * 1.08, y = h * (j / 4.4 - 0.9), r = w * 0.03; P.fill([p(x - r, y - r * 1.3), p(x + r, y - r * 1.3), p(x + r, y + r * 1.3), p(x - r, y + r * 1.3)], { col: GREEN, a1: 0.9 * lit, wob: 0 }); }
   });
-  // his back to us all the way, solid: from the last shot's size to the pup's own
-  const from = stand(2), s = smooth(0.04, 0.5, a), k = from.k * Math.pow(0.245 / from.k, s), crown = mix(from.crown, on(PUP[1] - 56), s), sx = mix(from.x, mid, s);
-  if (a < 0.54) F.cels((P) => {
-    const squash = 1 - 0.12 * Math.sin(Math.PI * ramp(0.4, 0.54, a)), foot = crown + 1038 * k;
-    P.fill(oval(sx, foot, 420 * k, 56 * k), { col: "#000000", a1: 0.7, soft: 30 * k, wob: 0 });
-    P.with((x, y) => [sx + (x - 640) * k, foot + (y - 1130) * k * squash, k], () => { sealBack(P, { t, rim: GREEN }); if (k > 0.3) whiskers(P, t); });
+  // his back to us all the way, never whole: clipped to the inside of the frame, the hip (y 780 of his sheet) on its lower edge
+  const from = stand(2), k = Math.min(from.k, h / 420), crown = mix(from.crown, fy + h / c - 688 * k, smooth(0.04, 0.2, a)), sx = mix(from.x, mid, smooth(0.04, 0.3, a));
+  if (a < 0.5) F.cels((P) => {
+    const first = P.queue.length;
+    P.with((x, y) => [sx + (x - 640) * k, crown + (y - 92) * k, k], () => { sealBack(P, { t, rim: GREEN }); whiskers(P, t); });
+    if (u > 0) { const clip = P.put(curve(box(w - 3, h - 3).slice(0, 4), true)).r; for (const d of P.queue.slice(first)) d.clip = clip; }
   });
   // the last frame's top bar goes past the lens and covers the picture: a wipe in the dark, not a flash
   if (a < 2 / 24 - 1e-3) F.cels((P) => {
@@ -86,9 +99,11 @@ export function shot10(F, t) {
   });
   // the coat drops in one swirl, and is a ring of water
   const d = ramp(0.6, 0.78, a);
-  if (a > 0.4 && d < 1) F.cels((P) => {
-    const form = outBack(ramp(0.4, 0.49, a)), y0 = on(PUP[1] + 2), y = mix(y0, gy, outCubic(d));
-    P.with((x, yy) => [mid + (x - mid) * (1 + 0.5 * outCubic(d)), y + (yy - y) * (1 - 0.93 * outCubic(d)), 1], () => swirl(P, mid, y, 142 * form, a * 17, 1 - inCubic(ramp(0.5, 1, d))));
+  // from 17.65 his coat comes up from the lower right, while he is still large, and its cloth covers him
+  if (a > 0.25 - 1e-6 && d < 1) F.cels((P) => {
+    const come = outCubic(ramp(0.24, 0.47, a)), r = mix(70, 142, come) + 78 * Math.sin(Math.PI * ramp(0.27, 0.62, a)), y0 = on(PUP[1] + 2), y = mix(mix(640, y0, come), gy, outCubic(d));
+    const x = mix(mid + 250, mid, come);
+    P.with((px, yy) => [mid + (px - mid) * (1 + 0.5 * outCubic(d)), y + (yy - y) * (1 - 0.93 * outCubic(d)), 1], () => swirl(P, x, y, r, a * 17, 1 - inCubic(ramp(0.5, 1, d))));
   });
   if (a >= 0.64 && a < 1.3) F.cels((P) => {
     const gone = 1 - smooth(0.95, 1.25, a);

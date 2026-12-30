@@ -4,7 +4,7 @@ import { city, LOOK, rain, redKey, RED } from "./enforcer-seal-kit.js";
 import { oval, TEAL } from "./enforcer-seal.js";
 import { INK } from "./instinct-seal.js";
 import { hash } from "./seal-head.js";
-import { burst, inCubic, outBack, outCubic, ramp, smooth, twos } from "../fx.js";
+import { burst, inCubic, outBack, outCubic, ramp, smooth } from "../fx.js";
 import { mix, mixc } from "../painter.js";
 
 const CLACKS = [0.18, 0.42, 0.66, 0.9], HEAD_ON = 1.05;
@@ -52,15 +52,22 @@ function plate(i, t) {
   // w: across the plate, h: its thickness. It slides forward, lifts off its side and tips out at the front
   const shut = (a, w, h) => { const lift = 33 + h + out * k + (a - A0) * tip * k * 0.55; return at3(a + slide * k, su * lift + sv * w, sv * lift - su * w); };
   let map = shut;
+  // no plate stops: after its swing it drifts on and turns a few degrees until the cut; the upper left one leaves the picture
+  const age = Math.max(0, t - CLACKS[i] - 0.08), gone = i === 1 ? ramp(0.5, 0.7, t) ** 1.4 : 0;
   if (to) {
-    const [x, y, f, ang, long, wide] = to, F = mix(f, 4, go), c = [mix(x, 640, go), mix(y, 390, go)], len = mix(long, 2200, go) / F, wid = mix(wide, 1500, go) / F;
+    const [x0, y0, f, a0, long, wide] = to, x = x0 - 70 * age * (i === 1) - 760 * gone, y = y0 - 50 * age * (i === 1) - 480 * gone, ang = a0 - 0.09 * age, F = mix(f, 4, go), c = [mix(x, 640, go), mix(y, 390, go)], len = mix(long, 2200, go) / F, wid = mix(wide, 1500, go) / F;
     const open = (a, w, h) => { const u = ((a - A0) / (A1 - A0) - 0.5) * len, v = (w / 66) * wid, [X, Y, Z] = deep(c, F); return [X + u * Math.cos(ang) - v * Math.sin(ang), Y + u * Math.sin(ang) + v * Math.cos(ang), Z - h - u * 0.12]; };
     map = (a, w, h) => { const p = shut(a, w, h), q = open(a, w, h); return p.map((v, j) => mix(v, q[j], k)); };
   }
+  else {
+    const still = map, m0 = corners([A0, A1], [-33, 33], [-9, 9], still).reduce((m, p) => sum(m, by(p, 1 / 8)), [0, 0, 0]);
+    const d = unit([m0[0] - O[0], m0[1] - O[1], 0]), turn = (i === 2 ? -0.13 : 0.13) * age, cs = Math.cos(turn), sn = Math.sin(turn);
+    map = (a, w, h) => { const [px, py, pz] = still(a, w, h), u = px - m0[0], v = py - m0[1]; return [m0[0] + u * cs - v * sn + 150 * age * d[0], m0[1] + u * sn + v * cs + 150 * age * d[1], pz]; };
+  }
   const c = corners([A0, A1], [-33, 33], [-9, 9], map), mid = c.reduce((m, p) => sum(m, by(p, 1 / 8)), [0, 0, 0]);
-  return { i, k, map, c, mid, A0, A1, near: !!to && k > 0.35, f: scr(mid)[2] };
+  return { i, k, gone, map, c, mid, A0, A1, near: !!to && k > 0.35, f: scr(mid)[2] };
 }
-function drawPlate(P, g) {
+function drawPlate(P, g, plain) {
   const { map, c, A0, A1, f, near } = g, soft = near ? (f - 1.4) * 13 : 0;
   solid(P, c, { lit: near ? "#35425e" : "#52627f", ink: 5 + 2 * f, soft, edge: "#d6fff8" });
   const q = (l) => l.map(([a, w]) => pt(map(a, w, 10)));
@@ -70,16 +77,31 @@ function drawPlate(P, g) {
     for (let j = 0; j < 4; j++) { const a = A0 + 34 + 42 * j; P.line(q([[a, -16], [a + 22, 18]]), [9 * f, 9 * f], "#8ff6e6", { a1: 0.5, soft, wob: 0 }); }
     return;
   }
-  for (let j = 0; j < 4; j++) { const a = A0 + 34 + 42 * j; P.line(q([[a, -18], [a + 22, 18]]), [8 * f, 8 * f], "#05070c", { wob: 0 }); P.line(q([[a + 2, -15], [a + 20, 15]]), [3 * f, 3 * f], "#8ff6e6", { wob: 0 }); }
+  for (let j = 0; j < 4 && !plain; j++) { const a = A0 + 34 + 42 * j; P.line(q([[a, -18], [a + 22, 18]]), [8 * f, 8 * f], "#05070c", { wob: 0 }); P.line(q([[a + 2, -15], [a + 20, 15]]), [3 * f, 3 * f], "#8ff6e6", { wob: 0 }); }
   P.line(q([[A0 + 8, 26], [A1 - 8, 26]]), [3 * f, 3 * f], "#c3d8ec", { a1: 0.8, wob: 0 });
   for (const [a, w] of [[A0 + 16, -20], [A1 - 16, -20], [A1 - 16, 20]]) { const [x, y] = pt(map(a, w, 10)); P.fill(oval(x, y, 5 * f), { col: "#b4c4d8", col2: "#1c2433", grad: [x - 4, y - 4, x + 4, y + 4], hard: 0.7, ink: INK, inkW: 2, wob: 0 }); }
 }
 
+// a dark jointed arm from the barrel to the plate that has left it
+function hinge(P, g) {
+  if (g.k <= 0.05 || (g.i === 1 && g.gone > 0.05)) return;
+  const { side: [su, sv] } = PLATES[g.i], from = pt(at3(128 + 22 * g.i, su * 22, sv * 22)), to = pt(g.map(g.A0 + 46, 0, -8));
+  const elbow = [mix(from[0], to[0], 0.55) - 22, mix(from[1], to[1], 0.55) + 14, 1], q = [[from[0], from[1], 1], elbow, [to[0], to[1], 1]];
+  P.line(q, [30, 26, 22], INK, { wob: 0 });
+  P.line(q, [17, 14, 11], "#2b3649", { wob: 0 });
+  P.line(q.map(([x, y]) => [x - 3, y - 5, 1]), [3, 3, 3], "#8ff6e6", { a1: 0.8, wob: 0 });
+  for (const [x, y] of q.slice(0, 2)) P.fill(oval(x, y, 12), { col: "#8ea2bd", col2: "#1c2433", grad: [x - 8, y - 8, x + 8, y + 8], hard: 0.7, ink: INK, inkW: 4, wob: 0 });
+}
+
 // the core: a cold rod ringed in dark, and the light standing between it and each plate that has left it
-function core(P, cold, plates, open) {
+function core(P, cold, plates, open, t) {
   solid(cold, corners([50, 300], [-19, 19], [-19, 19]), { lit: "#d8fff8", dark: "#2fc8bc", ink: 4 });
   cold.line([pt(at3(60, 6, 8)), pt(at3(294, 6, 8))], [12, 16], [2, 2.8, 2.7], { soft: 5, wob: 0 });
   cold.line([pt(at3(60, 0, 0)), pt(at3(300, 0, 0))], [90, 120], [0.06, 0.55, 0.52], { add: 1, soft: 50, a1: 0.3 + 0.45 * open, wob: 0 });
+  // the barrel's light jumps a step with each plate
+  CLACKS.forEach((at) => {
+    const a = t - at - 0.04; if (a >= 0) cold.line([pt(at3(70, 0, 0)), pt(at3(296, 0, 0))], [60, 80], [0.1, 0.8, 0.74], { add: 1, soft: 34, a1: 0.14 + 0.4 * Math.exp(-a * 14), wob: 0 });
+  });
   for (let a = 84; a < 290; a += 44) solid(P, corners([a, a + 12], [-23, 23], [-23, 23]), { ink: 3 });
   for (const g of plates) {
     if (g.k <= 0.05) continue;
@@ -102,11 +124,12 @@ function flipper(P) {
   P.line([g(-160, -156), g(-138, -108), g(-102, -88), g(-44, -86)], [0, 7, 7, 0], "#e6fffa");
 }
 
-function body(P, cold, t) {
-  const plates = PLATES.map((_, i) => plate(i, t));
+// shut: the same pistol closed to a slab with one slit (0..1) along it, and no hand (shot 3 draws its own)
+export function body(P, cold, t, { shut = false, slit = 1 } = {}) {
+  const plates = PLATES.map((_, i) => plate(i, shut ? -1 : t));
   const open = plates.reduce((v, g) => v + 0.25 * g.k, 0), front = scr(at3(150, 0, 0))[2];
-  const behind = plates.filter((g) => !g.near && g.f < front).sort((a, b) => a.f - b.f), ahead = plates.filter((g) => g.near || g.f >= front).sort((a, b) => a.f - b.f);
-  for (const g of behind) drawPlate(P, g);
+  const behind = shut ? [] : plates.filter((g) => !g.near && g.f < front).sort((a, b) => a.f - b.f), ahead = shut ? [] : plates.filter((g) => g.near || g.f >= front).sort((a, b) => a.f - b.f);
+  for (const g of behind) { hinge(P, g); drawPlate(P, g); }
   // trigger in its guard, then the grip
   const loop = [[-6, -46], [58, -58], [56, -118], [-20, -132], [-66, -122]].map(([a, v]) => pt(at3(a, 0, v)));
   P.line(loop, Array(5).fill(19), INK, { wob: 0 }); P.line(loop, Array(5).fill(9), "#8ea2bd", { wob: 0 });
@@ -116,21 +139,28 @@ function body(P, cold, t) {
   solid(P, corners([-128, 54], [-40, 40], [-52, 40]), { lit: "#5a6b88", ink: 7, edge: "#c3d8ec" });
   const wave = Array.from({ length: 9 }, (_, j) => pt(at3(-112 + 20 * j, 41, j % 2 ? 2 : -18)));
   P.line(wave, [0, ...Array(7).fill(6), 0], "#8ff6e6", { wob: 0 });
-  core(P, cold, plates, open);
+  if (!shut) core(P, cold, plates, open, t);
+  else {
+    solid(P, corners([66, 300], [-37, 37], [-37, 37]), { lit: "#35425c", ink: 6 });
+    for (const g of [...plates].sort((a, b) => a.f - b.f)) drawPlate(P, g, true);
+    const q = [pt(at3(78, 44, 0)), pt(at3(284, 44, 0))];
+    if (slit > 0) { cold.line(q, [30 * slit, 36 * slit], [0.05, 0.7, 0.64], { add: 1, soft: 16, a1: 0.7, wob: 0 }); cold.line(q, [13 * slit, 15 * slit], [0.9, 2.4, 2.2], { wob: 0 }); }
+  }
   solid(P, corners([-108, 66], [-13, 13], [40, 56]), { lit: "#8a9ab8", ink: 4 });
   // muzzle cap, a cold ring in it
   solid(P, corners([298, 330], [-30, 30], [-30, 30]), { lit: "#6a7d9c", ink: 6, edge: "#d6fff8" });
   cold.line(ring3(332, 0, 0, 18), Array(3).fill(6), [0.5, 1.9, 1.75], { wob: 0 });
   // the sight: the two linked rings, gold
-  for (const u of [-13, 13]) { const o = ring3(314, u, 56, 20); P.line(o, Array(3).fill(13), INK, { wob: 0 }); P.line(o, Array(3).fill(7), "#e9c878", { wob: 0 }); }
-  for (const g of ahead) drawPlate(P, g);
-  flipper(P);
+  for (const u of shut ? [] : [-13, 13]) { const o = ring3(314, u, 56, 20); P.line(o, Array(3).fill(13), INK, { wob: 0 }); P.line(o, Array(3).fill(7), "#e9c878", { wob: 0 }); }
+  for (const g of ahead) { hinge(P, g); drawPlate(P, g); }
+  if (!shut) flipper(P);
   return { plates, open };
 }
 
 function unfold(F, t) {
   const push = inCubic(ramp(0.9, HEAD_ON, t)), in_ = smooth(0, HEAD_ON, t);
-  const cam = { x: mix(628, 656, in_) + 70 * push, y: mix(356, 366, in_) + 60 * push, zoom: 1.0 + 0.07 * in_ + 0.5 * push, roll: mix(-0.07, -0.01, in_) };
+  const near = ramp(0.18, 1.0, t);
+  const cam = { x: mix(628, 656, in_) + 30 * near + 70 * push, y: mix(356, 366, in_) + 18 * near + 60 * push, zoom: (1.0 + 0.5 * push) * (1 + 0.06 * near), roll: mix(-0.07, -0.01, in_) };
   city(F, t, { red: 1, win: [150, 140], cam: { zoom: 1.7 + 0.5 * push, x: 760 } });
   F.cels((P) => {
     P.fill(oval(1300, 360, 420, 500), { col: RED, add: 1, soft: 300, a1: 0.28, wob: 0 });
@@ -139,7 +169,7 @@ function unfold(F, t) {
   F.cels((P) => rain(redKey(P), t, 40, 0.25, { seed: 2 }), cam);
   F.cels((cold) => {
     const P = redKey(cold);
-    const { plates, open } = body(P, cold, twos(t));
+    const { plates, open } = body(P, cold, t);
     CLACKS.forEach((at, i) => {
       const a = t - at - 0.09;
       if (a < 0 || a > 0.3) return;
