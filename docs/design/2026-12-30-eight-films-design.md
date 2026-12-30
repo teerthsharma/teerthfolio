@@ -1,6 +1,6 @@
-# Twelve films
+# Thirteen films and a talking island
 
-The new places get their scenes. With the letter (`ef-letter`) that makes thirteen: two papers, three projects, two merged fixes, the way down and the way up between the worlds, three places of the lab, and the invitation.
+The new places get their scenes. With the letter (`ef-letter`) that makes fourteen: two papers, three projects, two merged fixes, the way down and the way up between the worlds, the prize of the Loop, three places of the lab, and the invitation.
 
 | Film | Place | Style, one per film | The seal is |
 |---|---|---|---|
@@ -13,6 +13,7 @@ The new places get their scenes. With the letter (`ef-letter`) that makes thirte
 | `crossing-up` | Underside to hideout | The Misfit of Demon King Academy | Sealnos Voldiseal, whose purple eyes unmake the wall |
 | `pr-warp-2421` | Warp #2421, on the NVIDIA moat | Star Wars | Sealda, against Penguin Vader |
 | `pr-zstd-4724` | zstd #4724, on the palm coast | Harry Potter | Sealbus Sealburdor |
+| `loop-awakening` | the Loop, after three clean rides | Genshin Impact: the Geo Archon | Zhongli, farming aura |
 | `u-sameworld` | SameWorld | Psycho-Pass | the enforcer with the judging gun |
 | `u-alcyone` | W-JEPA | Blue Lock | the striker who sees the whole field |
 | `u-leopard` | Leopard Guard | Evangelion | the armoured giant behind the field |
@@ -30,7 +31,8 @@ The new places get their scenes. With the letter (`ef-letter`) that makes thirte
 9. **Files.** A film owns `film/scenes/<dock>.js`, its own new `film/cast/<name>*.js` and `lib/film/<dock>.js`. Kits are imported, never edited. `lib/film/films.js` belongs to the wiring task.
 10. **Manifest.** `dur, home, still, bubbles, credit { t, text, sub }, cues`, cues only from `lib/world/cutscene/cues.js`, in order. Length 15 to 19 s, except `crossing` and `crossing-up`, 9 to 11 s.
 11. **No anime twice.** A show that another film already uses is not used again; the captain of the letter is the one hero who returns, in `crossing`, because it is his voyage. Gurren Lagann is not used at all.
-12. Comments: at most two lines per sixty. Colour encodes the story, not decoration.
+12. **Jokes.** Any film but `u-leopard` may swap one of its lines that carries no fact for a joke in the hero's own voice, with a seal, fish or penguin in it ("Would you like krill with that?"). The hero says it with a straight face. Facts stay as written.
+13. Comments: at most two lines per sixty. Colour encodes the story, not decoration.
 
 A film passes when its contact sheet can stand beside `p-epsilon-hollow` and `spawn-seal` without being the weak one, and all of the above hold.
 
@@ -283,3 +285,36 @@ Credit: `zstd #4724`; sub `51 → 0 wrong deletions`
 ### Task 15: Warp #2421 moves to the NVIDIA moat
 
 Starts when the coast (Task 12) is merged: both edit `lib/world/places.js` and `lib/world/land.js`. The salt flat on the open west goes. Its idea stays (hexagons that colour themselves outward from a seed, no two neighbours alike, `lib/world/saltflat.js`), now as hexagonal floes of pale ice on the moat round the NVIDIA keep (`MOAT` in `lib/world/river.js`), on a stretch of the ring that NeMo-Relay and topograph do not use, with its dock on the outer bank so that the water and the keep lie north of the pup. The current still runs between and around the floes; swimming, riding and the bridge are unchanged. The colours glow a little at night-dark water, in the four the flat has now. The open west goes back to clean snow, and no trail, sign or prop points there. `npm run check` passes with its salt-flat test moved to the floes.
+
+### Task 16: loop-awakening, Zhongli
+
+The prize of the Loop minigame: three clean rides in a row. Today a violet awakening plays (`lib/world/awakening.js`, `components/world/LoopAwakening.jsx`); this film takes its place and that scene stays as what plays when the film cannot. 13 to 16 s. It opens and ends on the plates of `loop-awakening` (the pup at the loop's exit by the water).
+
+It is an aura farm: he does almost nothing, and that is the whole joke and the whole power. The world does the work. Every shot is held longer than it needs to be.
+
+Hero: Zhongli as a seal. Long dark brown hair tied low, its ends fading to glowing amber, one long lock over the brow; amber eyes with a bright diamond in them and a red line at the corner; one tassel earring; a long dark brown coat with gold trim and a pattern of dragon scales, high collar, black gloves; a gold and black spear held behind the back. Composed, ancient, never in a hurry. Studio language: clean painted cel with soft gradients, amber and gold against deep teal, stone that carries lines of gold light, drifting gold leaves, tall mountains in mist, slow motion.
+
+1. The pup slides out of the loop; the spray hangs in the air and does not fall. It turns amber.
+2. The hem of a long coat passes the lens in slow motion, out of focus; a gold leaf lands on the water and the water is stone.
+3. From below, walking toward us and not looking at us: coat, hair and tassel moving in a wind nobody else feels. Every step lights a gold line.
+4. The enemy: a wave as high as a mountain, the river's own, rises behind him. He is pouring tea.
+5. The eyes, very close, half shut. The diamonds light. Held for a full second and a half.
+6. The wave falls. He lifts one flipper, back still turned. The whole wave is stone, drops and all: the greatest frame, held in silence.
+7. He takes a sip. Far above something the size of a city comes down through the clouds, gold; he does not look up. It lands behind him: the biggest hit. The wave is gone in one ring of gold squares. His hair moves a little.
+8. Portrait, spear behind the back, gold leaves, the mountains. He looks at us at last, for the first time. Held.
+9. The cup is set down; the ring it leaves on the stone is the loop. The spray falls; the pup.
+
+Lines: "Three clean rides." / "I have waited longer for tea." / "The contract is complete."
+Credit: `The Loop · three clean rides`; no sub.
+
+### Task 17: the island talks
+
+Bystanders say things as the pup goes by: the lines in `data/banter.json`, by place, as written. Two lines are two speakers in turn, three are A, B, A.
+
+- The speaker is the nearest penguin to that place when one is within 14 m, else the place itself; in the Underside the small seals of the place. The last line of an exchange may be the pup's own.
+- Small comic bubbles over the speaker's head, in the look of the site's own bubbles, one at a time, each up for 0.06 s a character and at least 1.4 s, never over the pup, never under the bars and buttons, never during a film, a panel, a crossing or a chase. The first exchange of a place comes after the pup has been near it for 3 s and is not opening it; the next not before 25 s; none repeats until all of a place's have been said.
+- A penguin that speaks hops once. A soft two-note voice from the sounds the site already has, off with the sound.
+- Read out to screen readers at most once each, politely. Under reduced motion they appear without a pop.
+- Three catches make the echoes chatty: a woken statue in the hideout mutters one line to a pup that sits near it.
+- A pure `stepBanter` in `lib/world/banter.js` holds the rules, with a check in `scripts/check-story.mjs` seen failing first.
+- The film of `p-aether-lang` gains the first exchange about the strongest, if its manifest has room for it without overlapping another line (`lib/film/p-aether-lang.js`; the picture is not painted again).
