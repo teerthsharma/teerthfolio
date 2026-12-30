@@ -104,6 +104,15 @@ a {
   background: radial-gradient(ellipse 112.5vh 90vh, rgba(20, 70, 200, 0) 33.3%, rgba(20, 70, 200, 0.035) 50%, rgba(20, 70, 200, 0.11) 66.7%, rgba(20, 70, 200, 0.186) 83.3%, rgba(20, 70, 200, 0.22) 100%);
 }
 
+/* the air holding its breath for the finale (life/Finale.jsx): a deeper rim of the same disc, never on the pup */
+.world-shade::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  opacity: var(--hush, 0);
+  background: radial-gradient(ellipse 112.5vh 90vh, rgba(44, 36, 120, 0) 17%, rgba(44, 36, 120, 0.16) 33%, rgba(44, 36, 120, 0.3) 66%, rgba(44, 36, 120, 0.34) 100%);
+}
+
 /* ============================================================
    HUD layering — nothing here unmounts. [data-state] plays the
    enter/exit transition; each component sets its own --from.
