@@ -33,8 +33,9 @@ import { forbidden, mulberry32 } from "./spawn";
 import { C } from "../palette";
 
 const MOTES_PER_DISTRICT = 8;
-const HOT_DISTRICTS = DISTRICTS.filter((d) => d.radiation); // the igloo is neutral
-const MOTE_COUNT = HOT_DISTRICTS.length * MOTES_PER_DISTRICT; // 19 * 8 = 152
+// the igloo is neutral, and on the palm coast's pale sand additive motes clip to white and read as snow
+const HOT_DISTRICTS = DISTRICTS.filter((d) => d.radiation && d.zone !== "palm-coast");
+const MOTE_COUNT = HOT_DISTRICTS.length * MOTES_PER_DISTRICT;
 // Every lab district plus the three set pieces the brief names.
 const SIGN_DISTRICT_IDS = [...DISTRICTS.filter((d) => d.id.startsWith("p-")).map((d) => d.id), "triton", "mujorush", "moat"];
 

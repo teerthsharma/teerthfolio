@@ -69,7 +69,7 @@ const K = {
   scoriaRim: col("#e9a36b"),
   sand: col("#f9e3ae"),
   sandWarm: col("#f8d9a2"),
-  sandWet: col("#d9b47c"),
+  sandWet: col("#d8c09a"),
   lagoonBed: col("#d9cb8e"),
 };
 const BAND = [col("#6f7dff"), col("#b79bff"), col("#ffb39a"), col("#ffe2a8")];

@@ -6,7 +6,8 @@ import assert from "node:assert/strict";
 import { CatmullRomCurve3, Color, SRGBColorSpace, Vector3 } from "three";
 import { existsSync, readFileSync, readdirSync } from "node:fs";
 import showcase from "../data/showcase.json" with { type: "json" };
-import { DEPTH, LAGOON, PROMENADE, SHORE, SITES, VILLAS, lagoonAt, sandAt } from "../lib/world/coast.js";
+import { CAUSEWAY, DEPTH, LAGOON, LEVEL, PROMENADE, SHORE, SITES, VILLAS, lagoonAt, lagoonDepth, sandAt } from "../lib/world/coast.js";
+import { SITE as ROOKERY } from "../lib/world/rookery.js";
 import { RIDGES as SASTRUGI_RIDGES } from "../lib/world/sastrugi.js";
 import { WILD_COLLIDERS } from "../lib/world/wild.js";
 import { buildGroups } from "../components/world/life/props-seed.js";
@@ -1157,7 +1158,6 @@ function humanPlay(kind, skill, seed, opts = {}) {
       if (Math.hypot(px - w[0], pz - w[1]) < w[2]) { leg++; if (leg >= route.length) phase = "stage"; }
     }
     if (phase === "stage") { goal = [xd, -46.4, 0.6]; if (px >= xd - 0.4) phase = "dive"; }
-    let want = null; // analog want vector
     if (t >= nextDecide) {
       nextDecide = t + react * (0.6 + 0.8 * r());
       tapAt = t;
@@ -1489,7 +1489,7 @@ if (process.env.LOOP_TABLE) console.log("loop humans (win = 3 clean in a row wit
       assert.ok(R(T.move[0]) - R(T.enter) >= BREATH && R(T.collapse[0]) - R(T.lineB) >= BREATH, `${id}: beats need ${BREATH} s of breath`);
       const total = realLength(id, T.duration);
       assert.ok(total >= 20 && total <= 30, `${id}: ${total.toFixed(1)} s, not 20 to 30`);
-      console.log(`pace ${id}: ${total.toFixed(1)} s; ` + wins.map(([l, f, t]) => (R(t) - R(f)).toFixed(2)).join("/") + (c.credit ? ` credit ${(R(T.collapse[0]) - R(T.credit)).toFixed(2)}` : ""));
+      console.log(`pace ${id}: ${total.toFixed(1)} s; ` + wins.map(([, f, t]) => (R(t) - R(f)).toFixed(2)).join("/") + (c.credit ? ` credit ${(R(T.collapse[0]) - R(T.credit)).toFixed(2)}` : ""));
     }
     // THE RETURN LAW: the pocket holds through the credit and the wipe is the last EXIT s of the clock
     const H = HOLD[id];
@@ -1828,7 +1828,15 @@ console.log(`world check passed: quality ladder, cutscene cards and moves, bridg
   const at = (t, d) => t.findIndex((p) => Math.hypot(p.x - d.x, p.z - d.z) < 0.6);
   const link = trails.find((t) => at(t, mono) >= 0 && at(t, toolkit) > at(t, mono));
   assert.ok(link && link.slice(at(link, mono), at(link, toolkit) + 1).every((p) => lagoonAt(p.x, p.z) === 0), "the trail from Monodromy to the toolkit wades the lagoon");
+  // the ford stays under the water from bank to bank and starts and ends on dry sand
+  const [[ax, az], [bx, bz]] = CAUSEWAY;
+  for (let i = 0; i <= 40; i++) {
+    const x = ax + ((bx - ax) * i) / 40, z = az + ((bz - az) * i) / 40;
+    if (lagoonDepth(x, z) > 0.8) assert.ok(heightAt(x, z) <= LEVEL - 0.03, `the ford breaks the water at ${x.toFixed(1)}, ${z.toFixed(1)} (${heightAt(x, z).toFixed(3)})`);
+    if (i === 0 || i === 40) assert.ok(lagoonDepth(x, z) < 0.6, `the ford ends in the water at ${x}, ${z}`);
+  }
   const toys = buildToys();
+  for (const p of [...toys.tnt, ...toys.stacks.flatMap((q) => q.base), ...toys.bowling.pins, ...toys.cones]) assert.ok(Math.hypot(p.x - ROOKERY.x, p.z - ROOKERY.z) >= ROOKERY.radius + 3, `a ${p.kind} stands in the rookery at ${p.x.toFixed(1)}, ${p.z.toFixed(1)}`);
   const snowy = [...Object.values(buildGroups()).flat(), ...buildFlock(), ...toys.cones, ...toys.tnt, ...SASTRUGI_RIDGES, ...WILD_COLLIDERS];
   for (const p of snowy) assert.ok(sandAt(p.x, p.z) < 0.3, `a snow thing (${p.kind ?? p.land ?? "ridge"}) stands on the sand at ${p.x.toFixed(1)}, ${p.z.toFixed(1)}`);
 }
