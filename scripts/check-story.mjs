@@ -29,7 +29,7 @@ story.finale = false; // reduced motion goes straight to what stays
 assert.ok(stepFinale(null, 0.1, true, true) === null && story.finale);
 
 // the red cloud takes no pup down off the island while the ring's finale is due or playing; the way up always works
-const { crossing, stepCrossing } = await import("../lib/world/crossing.js");
+const { crossTo, crossing, stepCrossing } = await import("../lib/world/crossing.js");
 const { getUi, live, setUi } = await import("../lib/world/store.js");
 const { HIDEOUT } = await import("../lib/world/hideout.js");
 let clock = 0;
@@ -54,6 +54,15 @@ sitOn(WAY_BACK);
 assert.ok(!getUi().below, "a due finale holds the pup below");
 run(2);
 story.finale = true;
+
+// a click made as the iris closes belongs to the side being left: the pup does not swim to it on the other side
+crossTo(true, null, clock);
+Object.assign(live, { target: { x: 30, z: 60 }, travelTo: "rimuru" });
+run(2);
+assert.ok(getUi().below && live.target === null && live.travelTo === null, "a click made as the iris closed survives the crossing");
+crossTo(false, null, clock);
+run(3);
+assert.ok(!getUi().below && !crossing());
 
 // the Underside ships with the world: a script that fails to arrive later cannot take the page down (Below.jsx)
 assert.match(readFileSync("components/world/Below.jsx", "utf8"), /^import Underside from "\.\/below\/Underside";$/m, "the Underside is a second download again");
