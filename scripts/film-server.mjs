@@ -15,10 +15,11 @@ const OWN = /^(film\/([\w-]+\/)?[\w-]+\.js|film\/index\.html|lib\/film\/[\w-]+\.
 
 // one pool for every request, a tenth of the machine left free
 let free = Math.max(1, Math.floor((cpus().length * 0.9) / THREADS));
-const waiting = [];
-async function slot(fn) {
-  if (free > 0) free--; else await new Promise((r) => waiting.push(r));
-  try { return await fn(); } finally { const next = waiting.shift(); if (next) next(); else free++; }
+const waiting = [], late = []; // whole films get every fourth free painter, stills the rest
+let turn = 0;
+async function slot(fn, queue) {
+  if (free > 0) free--; else await new Promise((r) => queue.push(r));
+  try { return await fn(); } finally { const next = ++turn % 4 ? waiting.shift() ?? late.shift() : late.shift() ?? waiting.shift(); if (next) next(); else free++; }
 }
 const run = (cmd, args, cwd, ms = 15 * 60e3) => new Promise((done) => {
   let log = "";
@@ -42,7 +43,7 @@ function workspace({ dock, files }) {
   }
   return dir;
 }
-const bake = (dir, dock, args) => slot(() => run("node", ["scripts/film-bake.mjs", dock, "--gpu", "cpu", ...args], dir));
+const bake = (dir, dock, args) => slot(() => run("node", ["scripts/film-bake.mjs", dock, "--gpu", "cpu", ...args], dir), args[0] === "--frames" ? late : waiting);
 const text = (rs) => [...new Set(rs.flatMap((r) => r.log.split("\n")))].filter((l) => l && !l.includes("404")).join("\n");
 const b64 = (f) => readFileSync(f).toString("base64");
 
@@ -69,7 +70,7 @@ async function film(q, dir) {
 
 createServer((req, res) => {
   const send = (code, o) => res.writeHead(code, { "content-type": "application/json" }).end(JSON.stringify(o));
-  if (req.method === "GET") return send(200, { free, waiting: waiting.length });
+  if (req.method === "GET") return send(200, { free, waiting: waiting.length, late: late.length });
   const chunks = [];
   req.on("data", (c) => chunks.push(c)).on("end", async () => {
     let dir;
