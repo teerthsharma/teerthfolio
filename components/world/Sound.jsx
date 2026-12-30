@@ -80,6 +80,7 @@ function createEngine() {
   let prevBoom = 0;
   let prevFizz = 0;
   let prevCheer = 0;
+  let prevHail = 0;
   let prevStroke = 0;
   let prevWhoosh = false;
   let prevStarted = false;
@@ -861,6 +862,11 @@ function createEngine() {
     prevFizz = live.fizz;
     if (audible && live.cheer.n !== prevCheer) playCheer();
     prevCheer = live.cheer.n;
+    if (audible && live.hail !== prevHail && beginVoice(0.45)) {
+      fireSqueakChirp(0, 880); // the first echo's two notes, low then high
+      fireSqueakChirp(0.2, 1175);
+    }
+    prevHail = live.hail;
 
     for (const p of live.props || []) {
       const hit = p.hit ?? 0;

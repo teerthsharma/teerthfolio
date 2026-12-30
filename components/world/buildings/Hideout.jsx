@@ -101,6 +101,13 @@ export default function Hideout() {
     u.uTime.value = state.clock.elapsedTime;
     u.uDoor.value = live.door ?? 0;
     u.uSink.value = live.sink ?? 0;
+    // the cloud leans a little toward a pup in the hall, more with every echo home
+    let home = 0;
+    for (let i = 0; i < 11; i++) home += lit(i) ? 1 : 0;
+    u.uHome.value = home;
+    const reach = far < hall.r ? (Math.min(1, far) * (0.36 + 0.04 * home)) / (far || 1) : 0, ease = Math.min(1, dt * 1.5);
+    u.uLean.value.x += ((s.x - hall.x) * reach - u.uLean.value.x) * ease;
+    u.uLean.value.y += ((s.z - hall.z) * reach - u.uLean.value.y) * ease;
     u.uScale.value = state.gl.getDrawingBufferSize(size).y * 0.5 * state.camera.projectionMatrix.elements[5];
 
     // a seat wakes over a second if the pup is there to see it; otherwise it is simply found awake

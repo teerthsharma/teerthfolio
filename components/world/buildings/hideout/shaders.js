@@ -1,7 +1,7 @@
 // The hideout's four programs: carved stone and everything on it, cloth with the cloud painted in its own metres, the floor
 // that opens, and the motes. They share one light: a lantern per seat, burning as that seat wakes.
 
-import { AdditiveBlending, DoubleSide, ShaderMaterial, UniformsLib, UniformsUtils, Vector3 } from "three";
+import { AdditiveBlending, DoubleSide, ShaderMaterial, UniformsLib, UniformsUtils, Vector2, Vector3 } from "three";
 import { TINT } from "../../../../lib/world/litTint";
 import { CLOUD_GLSL } from "./parts";
 import { LAMPS, RING_R } from "./seats";
@@ -14,6 +14,8 @@ export function uniforms(plates) {
     uLampCol: { value: LAMPS.map(() => new Vector3()) },
     uDoor: { value: 0 },
     uSink: { value: 0 },
+    uLean: { value: new Vector2() }, // m the red cloud leans toward the pup, on the floor
+    uHome: { value: 0 }, // echoes in their seats
     uScale: { value: 600 },
     uPlates: { value: plates },
     uPup: TINT.uPup,
@@ -237,6 +239,7 @@ export const floorMaterial = (shared) => make(shared, {
     }`,
   fragmentShader: /* glsl */ `
     uniform float uTime, uDoor, uSink, uWake[12];
+    uniform vec2 uLean;
     uniform vec3 uLampPos[11], uLampCol[11];
     varying vec3 vP, vLamp, vWorld;
     #include <fog_pars_fragment>
@@ -304,7 +307,9 @@ export const floorMaterial = (shared) => make(shared, {
 
       // the cloud, inlaid: white stone rim, red stone, a thread of gold round both
       // deeper than wide on the floor, so the lens sees it in proportion
-      vec2 c = vec2(q.x / 1.32, -q.y / 1.85);
+      // it leans toward the pup: the near edge goes further than the far one
+      vec2 lean = uLean * clamp(0.65 + 0.35 * dot(q, uLean) / (length(uLean) * 1.6 + 1e-4), 0.0, 1.2);
+      vec2 c = vec2((q.x - lean.x) / 1.32, -(q.y - lean.y) / 1.85);
       float d = cloudSd(c);
       float aa = fwidth(d) + 0.002;
       float breathe = 0.5 + 0.5 * sin(uTime * 1.6);
@@ -362,7 +367,8 @@ export const moteMaterial = (shared) => make(shared, {
   blending: AdditiveBlending,
   vertexShader: /* glsl */ `
     attribute vec4 aData;
-    uniform float uTime, uScale, uDoor, uWake[12];
+    uniform float uTime, uScale, uDoor, uHome, uWake[12];
+    uniform vec2 uLean;
     varying vec3 vCol;
     varying float vHard;
     #include <fog_pars_vertex>
@@ -386,10 +392,21 @@ export const moteMaterial = (shared) => make(shared, {
         float R = 0.9 + (mod(ph * 28.0, 4.0) < 0.5 ? 0.22 : 0.08 * sin(t * 6.0 + uTime));
         p.xy += vec2(cos(t), sin(t)) * R;
         alpha = w * (0.8 + 0.3 * sin(uTime * 2.0 + ph * 20.0));
-      } else {
+      } else if (type == 4) {
         float t = fract(uTime * 0.22 + ph);
         p += vec3(sin(t * 6.0 + ph * 20.0) * 0.12, t * 1.5, 0.0);
         alpha = smoothstep(0.35, 0.9, uDoor) * sin(t * 3.14159);
+      } else if (type == 5) {
+        // the twelfth cushion, empty and warm
+        alpha = (1.0 - w) * (0.48 + 0.12 * sin(uTime * 1.3));
+        vHard = 0.0;
+      } else {
+        // the cloud pulls single flakes down to itself, two more for every echo home
+        float t = fract(uTime * (0.09 + 0.05 * fract(ph * 5.0)) + ph);
+        float k = t * t, turn = (1.0 - k) * 2.4;
+        vec2 from = mat2(cos(turn), sin(turn), -sin(turn), cos(turn)) * p.xz;
+        p = vec3(mix(from, uLean, k), mix(p.y, 0.12, k)).xzy;
+        alpha = float(float(seat) < 3.0 + 2.0 * uHome) * smoothstep(0.0, 0.15, t) * (1.0 - smoothstep(0.92, 1.0, t)) * 0.95;
       }
       vCol = color * alpha;
       vec4 mvPosition = modelViewMatrix * vec4(p, 1.0);
