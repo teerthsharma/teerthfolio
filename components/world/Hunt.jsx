@@ -37,7 +37,7 @@ export default function Hunt() {
   useFrame(({ clock }, delta) => {
     const t = (live.now = clock.elapsedTime), dt = Math.min(delta, 0.05), s = live.seal, ui = getUi();
     if (!ui.started || !ui.ready || ui.below) { ev.id = null; return; }
-    const busy = Boolean(ui.cutscene || ui.open || ui.list || ui.crossing || live.travelTo);
+    const busy = Boolean(ui.cutscene || ui.open || ui.list || ui.crossing || live.travelTo || live.finale !== null);
     if (!rewinding(t)) footsteps(t, s.x, s.z);
     if (!busy) {
       played += dt;

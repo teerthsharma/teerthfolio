@@ -49,6 +49,7 @@ import EngineCut from "../anime/EngineCut";
 import FilmCut from "../film/FilmCut";
 import Echoes from "./life/Echoes";
 import Events from "./life/Events";
+import Finale from "./life/Finale";
 import Hunt from "./Hunt";
 import Seal from "./Seal";
 import Sound from "./Sound";
@@ -265,6 +266,7 @@ export default function Scene() {
           <Penguins />
           <Echoes />
           <Events />
+          <Finale />
         </Above>
         <Below />
         <Seal />

@@ -2,15 +2,29 @@
 import assert from "node:assert/strict";
 import { ARRIVE, BELOW_PLACES, BELOW_WORLD, HOLD, ORIGIN, PERIOD, follow, setBack, wrap } from "../lib/world/below.js";
 import { MOTION, createSeal, nearestPlace, stepSeal } from "../lib/world/motion.js";
-import { OPEN_AT, SEATS, complete, doorOpen, light, parse, story } from "../lib/world/story.js";
+import { FINALE, OPEN_AT, SEATS, complete, doorOpen, light, parse, stepFinale, story } from "../lib/world/story.js";
 
-assert.deepEqual(parse("{oops"), { caught: [], below: false, letter: false });
+assert.deepEqual(parse("{oops"), { caught: [], below: false, letter: false, finale: false });
 assert.deepEqual(parse('{"caught":[2,2,99,-1,"x",0],"below":1}').caught, [2, 0]);
 for (let i = 0; i < SEATS; i++) {
   assert.equal(doorOpen(), i >= OPEN_AT);
   assert.ok(light(i) && !light(i), "a seat lights once");
 }
 assert.ok(complete() && !light(SEATS) && story.caught.length === SEATS);
+
+// the finale: not before the ring is whole, not while the pup is busy, held through a scene, once, and still once after a reload
+story.caught.pop();
+assert.equal(stepFinale(null, 0.1, true), null, "the finale plays with ten");
+assert.ok(light(SEATS - 1));
+assert.ok(stepFinale(null, 0.1, false) === null && !story.finale, "the finale starts during a scene");
+assert.equal(stepFinale(null, 0.1, true), 0);
+assert.equal(stepFinale(1, 0.1, false), 1, "the finale runs on through a scene");
+let end = 0;
+for (let i = 0; end !== null; i++) { assert.ok(i < FINALE * 10 + 2, "the finale never ends"); end = stepFinale(end, 0.1, true); }
+assert.equal(stepFinale(null, 0.1, true), null, "the finale plays twice");
+assert.equal(parse(JSON.stringify(story)).finale, true, "a reload forgets the finale was played");
+story.finale = false; // reduced motion goes straight to what stays
+assert.ok(stepFinale(null, 0.1, true, true) === null && story.finale);
 
 // no two places touch, on the torus rather than on the plane, and the seal comes up clear of them all
 for (const a of BELOW_PLACES) {
