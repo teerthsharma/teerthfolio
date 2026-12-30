@@ -20,7 +20,7 @@ export function shot6(F, t) {
       if (rock && big) P.line([[x - r * 0.8, y + 2], [x, y - r * 0.2], [x + r * 0.3, y + r * 0.7]], [0, 3.4, 0], [2.3, 1.35, 0.28], { wob: 0 });
     }
     if (t > HIT && !flat) {
-      const r = 1300 * outCubic(ramp(HIT, HIT + 0.5, t)); if (r > 90 && r < 1290) P.line(oval(830, 300, r, r * 0.8, 48).concat([[830 + r, 300]]), Array(49).fill(14 * (1 - r / 1300)), [2.6, 2, 0.9]);
+      const r = 1300 * outCubic(ramp(HIT, HIT + 0.5, t)); if (r > 500 && r < 1290) P.line(oval(830, 300, r, r * 0.8, 48).concat([[830 + r, 300]]), Array(49).fill(14 * (1 - r / 1300)), [2.6, 2, 0.9]);
       burst(P, t - HIT, 830, 300, 20, 800, "#ffe7a0", 12);
     }
   }, cam);

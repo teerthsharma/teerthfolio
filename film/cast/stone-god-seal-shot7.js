@@ -88,7 +88,7 @@ export function shot7(F, t) {
   F.sg2 ??= F.g.target(F.paint.w, F.paint.h);
   const u = ramp(CUT, IMPACT, t), drop = 0.35 * u + 0.65 * inCubic(u), age = t - IMPACT, hit = age >= 0;
   // in the hold it settles, its belts turning, and its light runs down him
-  const settle = smooth(0.45, 1.0, age), bounce = hit ? 12 * Math.exp(-age * 7) * Math.cos(age * 46) : 0, bottom = mix(176, HY, drop) + bounce + 25 * settle;
+  const settle = smooth(0.35, 0.98, age), bounce = hit ? 12 * Math.exp(-age * 7) * Math.cos(age * 46) : 0, bottom = mix(176, HY, drop) + bounce + 40 * settle;
   const push = hit ? 0.035 * Math.exp(-age * 5) + 0.035 * age : 0, cam = { x: 640 + 90 * push, y: 360, zoom: 1.005 + 0.02 * u + push };
   const ring = hit ? 70 + 1110 * ramp(0.01, 0.8, age) ** 0.68 : 0;
   sky(F, t, { sun: [HX + 190, 372], storm: hit ? 0.55 * (1 - smooth(0, 0.3, age)) : 0.55, y: 372, zoom: 1.05 });
@@ -135,7 +135,7 @@ export function shot7(F, t) {
   F.jolt = [0, 0];
   F.cels((P) => {
     P.with((x, y) => [330 + (x - 640) * s, 500 + (y - 300) * s, s], () => {
-      H.portrait(P, { t, open: 0, pitch: -0.09, roll: -0.02 - 0.016 * blow, wind: -blow, a: [150, 610], b: [1170, 340], creep: ramp(0.45, 0.95, age) });
+      H.portrait(P, { t, open: 0, pitch: -0.09, roll: -0.02 - 0.016 * blow, wind: -blow, a: [150, 610], b: [1170, 340], creep: ramp(0.35, 0.96, age) });
       drink(P, t, 692, 374, age);
     });
   }, cam);

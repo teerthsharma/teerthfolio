@@ -149,10 +149,13 @@ function creep(P, { t = 0, wind = 0, creep: u = 0 }) {
   const X = hang(t, wind), jaw = [[801, 214], [800, 268], [785, 326], [752, 358], [720, 379], [682, 393], [644, 397]];
   for (const path of [jaw, [268, 300, 340, 372, 420, 466].map((y) => [X(y) + 17, y])]) {
     const end = u * (path.length - 1), i = Math.min(path.length - 2, Math.floor(end)), tip = [0, 1].map((k) => mix(path[i][k], path[i + 1][k], end - i)), q = [...path.slice(0, i + 1), tip];
-    const w = q.map((_, j) => (j && j < q.length - 1 ? 7 : 1));
+    const w = q.map((_, j) => (j && j < q.length - 1 ? 9 : 1));
+    // on the jaw the light has width: it warms the cheek behind the bright edge
+    if (path === jaw && u > 0.02) P.fill([...q.map(([x, y]) => [x, y]), ...q.map(([x, y], j) => [x - 62 * (j / q.length), y - 30 * (j / q.length)]).reverse()], { z: 36, col: [0.62, 0.3, 0.03], add: 1, soft: 16, wob: 0 });
     P.line(q, w.map((v) => v * 2.6), [0.9, 0.4, 0.03], { z: 36, add: 1, soft: 14, wob: 0 });
     P.line(q, w, [2.6, 1.45, 0.3], { z: 36, wob: 0 });
-    P.fill(circle(tip[0], tip[1], 7), { z: 36, col: [1.2, 0.8, 0.25], add: 1, soft: 9, wob: 0 });
+    P.fill(circle(tip[0], tip[1], 12), { z: 36, col: [1.5, 1.0, 0.3], add: 1, soft: 14, wob: 0 });
+    if (u > 0 && u < 1) for (const [dx, dy] of [[30, 0], [0, 30]]) P.line([[tip[0] - dx, tip[1] - dy], tip, [tip[0] + dx, tip[1] + dy]], [0, 5, 0], [3, 2.4, 1.1], { z: 36, add: 1, wob: 0 });
   }
 }
 function earring(P, { t = 0, wind = 0 }) {

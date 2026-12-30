@@ -8,11 +8,17 @@ import { burst, hash, outCubic, ramp, smooth } from "../fx.js";
 import { glsl } from "../gl.js";
 
 const STEP = 0.5, HIT = 0.2, YH = 466, CAMH = 0.95, FX = 640, FY = 620, FZ = (760 * CAMH) / (FY - YH);
-// him, cut off at the hem. uB: its height, tilt, the arch, the foot it is over
+// him, cut off at the hem, the coat's own border sewn along the cut. uB: its height, tilt, the arch, the foot it is over
 const HEM = glsl`
 uniform sampler2D uTex;
-void main() { vec2 p = sheet(); o = texture(uTex, vUv) * smoothstep(1.5, -1.5, p.y - clamp(uB.x + uB.y * (p.x - 700.) / 420. - uB.z * exp(-pow((p.x - uB.w) / 120., 2.)) + 8. * sin(p.x * .022 + uT * 6.), 560., 640.)); }`;
-const hemY = (x, t, y, tilt, arch, foot) => Math.max(560, Math.min(640, y + (tilt * (x - 700)) / 420 - arch * Math.exp(-(((x - foot) / 120) ** 2)) + 8 * Math.sin(x * 0.022 + t * 6)));
+void main() {
+  vec2 p = sheet(); vec4 c = texture(uTex, vUv);
+  float d = clamp(uB.x + uB.y * (p.x - 700.) / 420. - uB.z * exp(-pow((p.x - uB.w) / 120., 2.)) + 8. * sin(p.x * .022 + uT * 6.), 540., 640.) - p.y;
+  float in_ = step(abs(p.x - 700.), 340.);
+  c.rgb *= 1. - .35 * smoothstep(22., 8., d) * in_;
+  c.rgb = mix(c.rgb, (d > 3.5 && d < 8.5 ? vec3(.8, .55, .16) : vec3(.085, .042, .03)) * c.a, smoothstep(10.5, 9., d) * in_);
+  o = c * smoothstep(-1.5, 1.5, d);
+}`;
 function wind(P, t, dy) {
   const w = (x, k = 0) => 52 * Math.sin(t * 6 - x * 0.011 + k) * ramp(900, 1340, x);
   const q = (k) => (p) => p.map(([x, y, c]) => [x, y + dy + w(x, k), c]);
@@ -26,12 +32,12 @@ function wind(P, t, dy) {
     P.line(path.slice(2), [5, 0], [2.0, 0.9, 0.1]);
   }
 }
-// the toes of a hind flipper from under the hem, webbed, gold claws; (0, 0) the middle of the sole
+// a hind flipper stepping out from under the hem, grey as the rest of him; (0, 0) the middle of the sole
 function toes(P) {
-  const q = [[-56, -66, 1], [56, -66, 1], [66, -22], [100, 8, 1], [66, 2], [52, 30, 1], [20, 10], [0, 36, 1], [-22, 10], [-54, 30, 1], [-66, 0], [-100, 6, 1], [-64, -24]];
-  P.fill(q, { col: "#e4dce0", col2: "#8a828e", grad: [30, -40, -40, 36], hard: 0.55, ink: INK, inkW: 7, rim: "#ffd070", rimW: 12, rimDir: [0.55, -0.83] });
-  for (const [ex, ey] of [[84, 4], [44, 20], [0, 24], [-46, 20], [-82, 3]]) P.line([[ex * 0.3, -44], [ex * 0.6, -14], [ex, ey]], [0, 8, 3], "#2a2430", { clip: q });
-  for (const [x, y, d] of [[100, 8, 0.8], [52, 30, 0.4], [0, 36, 0], [-54, 30, -0.4], [-100, 6, -0.8]]) P.fill([[x - 8, y - 7, 1], [x + 8, y - 7, 1], [x + 9 * d, y + 11, 1]], { col: "#ffe08a", col2: "#8a5416", grad: [x - 8, y - 8, x + 8, y + 8], ink: INK, inkW: 3 });
+  const q = [[-44, -92, 1], [44, -92, 1], [52, -30], [92, 8], [88, 34], [62, 30], [42, 46], [18, 34], [-4, 48], [-26, 34], [-50, 46], [-68, 28], [-92, 32], [-94, 6], [-54, -30]];
+  P.fill(q, { col: "#8d8793", col2: "#423d4a", grad: [30, -50, -40, 44], hard: 0.55, ink: INK, inkW: 8, rim: "#ffc050", rimW: 8, rimDir: [0.55, -0.83] });
+  for (const [ex, ey] of [[40, 38], [-4, 42], [-50, 38]]) P.line([[ex * 0.4, -26], [ex * 0.8, 6], [ex, ey]], [0, 7, 4], "#1c1824", { clip: q });
+  for (const [x, y] of [[66, 24], [20, 30], [-27, 30], [-72, 22]]) P.fill(oval(x, y, 7, 9, 8), { col: "#2a2430", ink: INK, inkW: 2.5 });
 }
 // one coat, shoulder to hem: each side a straight fall to x 400 and 1000 at the hem, fish scales fading upward
 function robe(P, M, y, t) {
@@ -44,7 +50,7 @@ function robe(P, M, y, t) {
   for (const [s, hx] of [[ls, 400], [rs, 1000]]) { const k = hx < 700 ? 1 : -1, side = [[s[0] + 16 * k, s[1] + 6], [...foot(s, hx).slice(0, 2)].map((v, i) => (i ? v : v + 20 * k))]; P.line(side, [13, 15], INK, { clip: q }); P.line(side, [6, 8], [1.6, 1.0, 0.3], { clip: q }); }
   const [cx, cy] = M(640, 540), front = [[cx - 30, cy, 1], [cx + 30, cy, 1], [800, 700, 1], [600, 700, 1]];
   P.fill(front, { clip: q, col: "#2a2430", col2: "#0d0a12", grad: [cx, cy, cx, 660], hard: 0.5 });
-  for (const k of [-1, 1]) { const edge = [[cx + k * 32, cy + 6], [(cx + 700) / 2 + k * 62, (cy + 700) / 2], [700 + k * 102, 700]]; P.line(edge, [14, 18, 22], INK); P.line(edge, [7, 9, 12], [1.6, 1.0, 0.3]); }
+  for (const k of [-1, 1]) { const edge = [[cx + k * 32, cy + 6], [(cx + 700) / 2 + k * 62, (cy + 700) / 2], [700 + k * 102, 700]]; P.line(edge, [9, 11, 13], INK); P.line(edge, [4, 5, 6], GOLD); }
   for (const [x, hx] of [[490, 478], [426, 520], [854, 896], [900, 966]]) { const [u, v] = M(x, 560); P.line([[u, v], [(u + hx) / 2, (v + 690) / 2], [hx + 12 * Math.sin(t * 5 + x), 690]], [0, 22, 10], "#0c0504", { clip: q, a1: 0.8 }); }
 }
 export function shot3(F, t) {
@@ -66,7 +72,7 @@ export function shot3(F, t) {
   const held = { t: t * 2.4, yaw: -0.55, pitch: -0.24, roll: 0.05 + 0.002 * lean, look: [-6, 0], open: 0.55, a: [90, 660], b: [1210, 170] };
   const bust = (P) => H.portrait(P, { ...held, robe: true });
   const cam = { x: 640, y: 360, zoom: 1, roll: 0.045 };
-  const tilt = 30 * Math.sin((Math.PI * (t - HIT)) / STEP), y = 604 + jolt - bob * 0.3, arch = 34 * out, foot = footX(Math.max(0, n));
+  const tilt = 30 * Math.sin((Math.PI * (t - HIT)) / STEP), y = 590 + jolt - bob * 0.3, arch = 46 * out, foot = footX(Math.max(0, n));
   F.cels((P) => {
     P.fill(oval(1022, 190, 320), { col: [0.6, 0.35, 0.06], add: 1, soft: 290, wob: 0 });
     for (let i = 0; i < 12; i++) { const a = -3.3 + i * 0.34 + 0.05 * Math.sin(t + i), k = 0.02 + 0.016 * hash(i); P.fill([[1022 + 90 * Math.cos(a), 190 + 90 * Math.sin(a), 1], [1022 + 900 * Math.cos(a - k), 190 + 900 * Math.sin(a - k), 1], [1022 + 900 * Math.cos(a + k), 190 + 900 * Math.sin(a + k), 1]], { col: [0.3, 0.18, 0.04], add: 1, soft: 14, a1: 0.7, wob: 0 }); }
@@ -77,7 +83,7 @@ export function shot3(F, t) {
       const line = [0, 0.33, 0.66, 1].map((u) => [from + (ex - from) * u * k + 10 * Math.sin(u * 9 + i), 618 + (ey - 618) * u * k + jolt]), th = [6, 14, 22, 30].map((v) => v * (i === n ? 1 + Math.exp(-since * 8) : 0.75));
       P.line(line, th.map((v) => v * 2.2), [0.9, 0.42, 0.05], { add: 1, soft: 18, a1: 0.8 }); P.line(line, th, [2.7, 1.7, 0.4]); P.line(line, th.map((v) => v * 0.35), [3, 2.7, 1.6]);
     }
-    if (out > 0) P.with((x, v) => [fx + x, 604 + jolt - 56 * (1 - out) + v * (1 - 0.14 * thud)], () => toes(P));
+    if (out > 0) P.with((x, v) => [fx + x, 598 + jolt - 56 * (1 - out) + v * (1 - 0.14 * thud)], () => toes(P));
   }, cam);
   const main = F.paint; F.g.clear(F.sg2); F.paint = F.sg2;
   F.cels((P) => {
@@ -86,12 +92,9 @@ export function shot3(F, t) {
     robe(P, (x, v) => place(0, 0)(640 + (x - 640) * 1.14 * (0.91 + (0.2 * v) / 720), v), y, t);
     P.with(place(9, -8), () => bust(flat(P, "#ffa83a")));
     P.with(place(0, 0), () => bust(backlit(P, 0.24)));
-  }, cam);
+  }, { ...cam, roll: cam.roll + 0.0011 * lean }); // he rocks over the foot that takes him
   F.paint = main; F.sky("SG3_HEM", { t, tex: F.sg2, b: [y, tilt, arch, foot], blend: "alpha" });
   F.cels((P) => {
-    const x0 = 396, x1 = 1004, hem = Array.from({ length: 33 }, (_, i) => { const x = x0 + ((x1 - x0) * i) / 32; return [x, hemY(x, t, y, tilt, arch, foot) - 6]; });
-    P.line(hem, hem.map(() => 26), INK); P.line(hem, hem.map(() => 17), [1.7, 1.05, 0.3]); P.line(hem.map(([x, v]) => [x, v - 3]), hem.map(() => 4), [2.8, 2.2, 0.9]);
-    P.line(hem.map(([x, v]) => [x, v - 28]), hem.map(() => 6), GOLD);
     if (n >= 0 && since < 0.34) {
       const q = outCubic(since / 0.3), f = 1 - since / 0.34;
       for (let i = 0; i < 14; i++) { const d = i % 2 ? 1 : -1, x = foot + d * (80 + (50 + 190 * hash(i)) * q), v = 640 - 46 * hash(i + 3) * q + jolt; P.fill(oval(x, v, (16 + 26 * hash(i + 5)) * (0.5 + q), (10 + 10 * hash(i + 6)) * (0.5 + q), 9), { col: "#c9a060", col2: "#5a3a18", grad: [x, v - 20, x, v + 20], hard: 0.6, a1: 0.8 * f, soft: 5, wob: 2 }); }
