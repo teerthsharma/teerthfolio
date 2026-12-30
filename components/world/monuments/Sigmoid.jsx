@@ -56,13 +56,13 @@ function terraceGeo() {
   const GAP = 0.46; // rad either side of the door
   const parts = [["#e2735f", 2.72], ["#ec8a72", 2.53], ["#f6a68c", 2.34]].map(([hex, r], i) => cyl(r, r, STEP, 0, i * STEP, 0, hex, 32));
   parts.push(cyl(1.86, 1.86, 0.012, 0, top, 0, "#fde0cd", 32));
-  const rail = new TorusGeometry(R, 0.065, 6, 48, TAU - 2 * GAP).rotateZ(Math.PI / 2 + GAP).rotateX(Math.PI / 2);
-  parts.push(paint(rail.translate(0, top + 0.27, 0), "#d9604f"));
-  for (let i = 0; i <= 24; i++) {
-    const a = GAP + (i / 24) * (TAU - 2 * GAP);
+  const rail = new TorusGeometry(R, 0.05, 6, 48, TAU - 2 * GAP).rotateZ(Math.PI / 2 + GAP).rotateX(Math.PI / 2);
+  parts.push(paint(rail.translate(0, top + 0.27, 0), "#e8b04a"));
+  for (let i = 0; i <= 36; i++) {
+    const a = GAP + (i / 36) * (TAU - 2 * GAP);
     const [x, z] = [Math.sin(a) * R, Math.cos(a) * R];
-    if (i === 0 || i === 24) parts.push(cyl(0.085, 0.1, 0.36, x, top, z, "#d9604f", 8), paint(new IcosahedronGeometry(0.1, 1).translate(x, top + 0.43, z), "#e8b04a"));
-    else parts.push(cyl(0.045, 0.075, 0.13, x, top, z, "#fff0e2", 8), cyl(0.075, 0.045, 0.12, x, top + 0.13, z, "#fff0e2", 8));
+    if (i === 0 || i === 36) parts.push(cyl(0.085, 0.1, 0.36, x, top, z, "#ec8a72", 8), paint(new IcosahedronGeometry(0.1, 1).translate(x, top + 0.43, z), "#e8b04a"));
+    else parts.push(cyl(0.075, 0.045, 0.13, x, top, z, "#f08c74", 8), cyl(0.045, 0.075, 0.12, x, top + 0.13, z, "#f08c74", 8));
   }
   return mergeGeometries(parts);
 }

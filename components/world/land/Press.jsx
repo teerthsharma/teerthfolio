@@ -18,7 +18,7 @@ const SITE = { x: DOCK.x, z: DOCK.z - 6 }; // the press stands behind its readin
 const STRATA = ["#f4605f", "#ff9a3d", "#ffd23f", null, "#3fcf94", "#35aef0", "#8a76f2", "#f573b8"];
 const BAD = 3;
 const BRASS = "#e2a63c";
-const COPING = "#ffdcc0";
+const COPING = "#fff0df";
 const SHELLS = ["#fff4e6", "#ffd9a8", "#ffc4c4"];
 const SLAB = { w: 4.2, h: 0.43, d: 2.5 };
 const JAW_X = 4.6;
@@ -90,7 +90,7 @@ function shell(r, hex) {
 }
 
 // a fossil hole in the coral stone
-const pit = (x, y, z, r) => paint(new IcosahedronGeometry(r, 0).scale(1.3, 0.7, 0.25).translate(x, y, z), "#cd6e61");
+const pit = (x, y, z, r) => paint(new IcosahedronGeometry(r, 0).scale(1.3, 0.7, 0.25).translate(x, y, z), "#e08d7d");
 
 function slabGeo() {
   const g = new BoxGeometry(1, 1, 1, 6, 2, 4);
@@ -109,18 +109,17 @@ function jawGeo() {
   const shape = new Shape();
   PROFILE.forEach(([x, y], i) => (i ? shape.lineTo(x, y) : shape.moveTo(x, y)));
   const body = new ExtrudeGeometry(shape, { depth: 2.8, bevelThickness: 0.25, bevelSize: 0.18, bevelSegments: 1 }).translate(0, 0, -1.4);
-  const parts = [paint(body, (y) => (y < 1.4 ? "#d96a5c" : y < 2.8 ? "#ea8a74" : "#f5ad92"))];
+  const parts = [paint(body, (y) => (y < 1.4 ? "#ee9482" : y < 2.8 ? "#f6b09a" : "#fdd2bd"))];
   [[-1.45, 0.6, 1.25], [-0.35, 1.8, 1.5], [-0.7, 3.05, 2.1]].forEach(([x, y, w], i) => {
     const tilt = 0.05 - i * 0.04;
     const on = (g) => g.rotateZ(tilt).translate(x, y, 0);
-    parts.push(paint(rough(on(new BoxGeometry(w * 1.7, 0.62, 0.6, 5, 2, 2)).translate(0, 0, 1.55).toNonIndexed(), 0.1), ["#e57f6b", "#ee947b", "#f3a58b"][i]));
+    parts.push(paint(rough(on(new BoxGeometry(w * 1.7, 0.62, 0.6, 5, 2, 2)).translate(0, 0, 1.55).toNonIndexed(), 0.1), ["#f3a28e", "#f8b8a3", "#fcc9b5"][i]));
     parts.push(brass(on(new BoxGeometry(w * 1.74, 0.2, 0.72).translate(0, 0.36, 1.6))));
     parts.push(paint(on(new BoxGeometry(w * 1.74, 0.06, 0.74).translate(0, 0.48, 1.6)), "#ffe391"));
     for (let k = 0; k < 4; k++) parts.push(rivet(x + (k / 3 - 0.5) * w * 1.4, y + 0.36 + Math.sin(tilt) * (k / 3 - 0.5) * w * 1.4, 1.98));
-    parts.push(shell(0.33, SHELLS[i]).translate(x + (i - 1) * 0.5, y + 0.02, 1.9));
   });
   [[0.35, 0.8], [1.35, 2.55], [1.6, 3.8], [-1.6, 4.25]].forEach(([x, y], i) =>
-    parts.push(shell(0.55 - (i % 2) * 0.1, SHELLS[i % 3]).rotateZ((rand(i, 3) - 0.5) * 0.7).translate(x, y, 1.68)));
+    parts.push(shell(i === 1 ? 0.75 : 0.45, SHELLS[i % 3]).rotateZ((rand(i, 3) - 0.5) * 0.7).translate(x, y, 1.68)));
   [[-2.1, 1.2], [-1.85, 2.5], [-2.3, 3.7], [-0.4, 4.45], [0.6, 3.85], [0.55, 2.45], [-0.9, 1.15], [-1.7, -0.05], [0.1, -0.1], [2.25, 4.15], [1.1, 4.55], [-0.2, 2.45]].forEach(([x, y], i) =>
     parts.push(pit(x, y, 1.66, 0.05 + rand(i, 4) * 0.07)));
   [[2.3, 4.75], [1.2, 5.15], [0, 5.35], [-1.2, 5.15], [-2.2, 4.5]].forEach(([x, y], i) => {
@@ -150,7 +149,6 @@ function standingGeo() {
     const z = -2.5 - rand(i, 11) * 0.6;
     parts.push(paint(rough(new BoxGeometry(1.25, h, 1.3, 2, 3, 2).translate(x, h / 2 - 0.1, z).toNonIndexed(), 0.16), i % 2 ? "#ad5866" : "#be6870"));
     parts.push(lump(x, h - 0.05, -2.6, 0.75, 0.3, 0.8, COPING, i + 20));
-    if (i % 2) parts.push(shell(0.34, SHELLS[i % 3]).translate(x, h - 0.6, z + 0.75));
   }
   for (const side of [-1, 1]) {
     [[6.4, -0.9, 8.6, 1.5], [7.7, 0.4, 5.6, 1.15], [5.3, -2.7, 7, 1.25], [7.9, -2.4, 6.2, 1.3]].forEach(([x, z, h, r], i) => {
@@ -158,11 +156,11 @@ function standingGeo() {
       const turn = rand(seed, 12) - 0.5;
       const on = (g) => g.rotateY(turn).translate(side * x, 0, z);
       const rows = Math.round(h / 1.25);
-      parts.push(paint(on(new BoxGeometry(r * 1.55, h - 0.4, r * 1.35).translate(0, h / 2 - 0.2, 0)), "#b4554f"));
+      parts.push(paint(on(new BoxGeometry(r * 1.55, h - 0.4, r * 1.35).translate(0, h / 2 - 0.2, 0)), "#d98476"));
       for (let k = 0; k < rows; k++) {
         const tall = h / rows;
         const block = on(new BoxGeometry(r * (1.62 + rand(seed + k, 2) * 0.16), tall - 0.08, r * (1.42 + rand(seed + k, 3) * 0.16), 3, 2, 3)).translate(0, (k + 0.5) * tall - 0.2, 0);
-        parts.push(paint(rough(block.toNonIndexed(), 0.13), ["#d9685a", "#e57f6b", "#ee947b", "#f5ac91"][Math.min(3, Math.floor((k / rows) * 3) + (k % 2))]));
+        parts.push(paint(rough(block.toNonIndexed(), 0.13), ["#ee9482", "#f3a28e", "#f8b8a3", "#fdd2bd"][Math.min(3, Math.floor((k / rows) * 3) + (k % 2))]));
         parts.push(on(pit((rand(seed + k, 4) - 0.5) * r * 1.2, (k + 0.3 + rand(seed + k, 5) * 0.4) * tall, r * 0.8, 0.06 + rand(seed + k, 9) * 0.07)));
       }
       parts.push(brass(on(new BoxGeometry(r * 1.92, 0.34, r * 1.72).translate(0, h * 0.66, 0))));
@@ -170,8 +168,7 @@ function standingGeo() {
       parts.push(brass(new CylinderGeometry(0.14, 0.3, 0.45, 8).translate(side * x, h + 0.26, z)));
       parts.push(rivet(side * x, h + 0.75, z, 0.34));
       for (let k = -1; k < 2; k++) parts.push(on(rivet(k * r * 0.55, h * 0.66, r * 0.88, 0.11)));
-      [0.3, 0.83].forEach((u, k) =>
-        parts.push(on(shell(0.55 + rand(seed + k, 6) * 0.2, SHELLS[(i + k) % 3]).rotateZ((rand(seed + k, 7) - 0.5) * 0.7).translate((rand(seed + k, 8) - 0.5) * r * 0.7, h * u, r * 0.8 + 0.08))));
+      parts.push(on(shell(0.55 + rand(seed + 1, 6) * 0.2, SHELLS[(i + 1) % 3]).rotateZ((rand(seed + 1, 7) - 0.5) * 0.7).translate((rand(seed + 1, 8) - 0.5) * r * 0.7, h * 0.83, r * 0.8 + 0.08)));
     });
     for (let i = 0; i < 7; i++) {
       const x = side * (4.4 + rand(i, 13 + side) * 4);
@@ -229,7 +226,7 @@ export default function Press() {
   const ground = useMemo(() => heightAt(SITE.x, SITE.z), []);
   const stone = mat("#ffffff", { vertexColors: true, roughness: 0.55 });
   const strata = mat("#ffffff", { roughness: 0.75 });
-  const sand = mat("#f3d9a8", { roughness: 0.9 });
+  const sand = mat("#fff1d8", { roughness: 0.9, opacity: 0.7 });
   const jaws = useRef([]);
   const chimes = useRef([]);
   const slabs = useRef(null);
@@ -311,7 +308,7 @@ export default function Press() {
       else if (wave === 2) dummy.position.set((rand(i, 36) - 0.5) * 4.4, 0.2 + rand(i, 37) * 0.3 * drift, 1.3 + drift * (0.6 + rand(i, 38)));
       else dummy.position.set(side * (1.3 + drift * rand(i, 36) * 1.6), 1.6 + (rand(i, 37) - 0.3) * 1.8 * drift, 0.9 + rand(i, 38) * 1.4 * drift);
       dummy.rotation.set(i, i * 2, 0);
-      dummy.scale.setScalar(size);
+      dummy.scale.setScalar(size * 0.67);
       dummy.updateMatrix();
       puffs.current.setMatrixAt(i, dummy.matrix);
     }

@@ -9,7 +9,7 @@ import { BoxGeometry, CatmullRomCurve3, CircleGeometry, Color, ConeGeometry, Cyl
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { live } from "../../../lib/world/store";
 import { clamp, easeOutBack, smoothstep, wrapAngle } from "../life/util";
-import { mat } from "../palette";
+import { mat, lamp } from "../palette";
 
 const TAU = Math.PI * 2;
 const RING = 1.98; // m (local; the scene scales monuments 1.7): hub to alcove centre
@@ -57,7 +57,7 @@ function horn(side, root, out, rise, z, r, hex, tip) {
 }
 
 // the beach top: stripes in the place's colour and cream, a scalloped hem, small flags, horns
-const TOP = { r: 1.5, y: 2.82, h: 0.55, z: -0.2, n: 12 };
+const TOP = { r: 1.3, y: 3.02, h: 0.38, z: -0.2, n: 12 };
 const flag = (x, y, z, hex, pole = 0.42) => [
   cyl(0.018, 0.018, pole, x, y, z, "#e8b650", 5),
   paint(new ConeGeometry(0.11, 0.3, 3).rotateZ(-Math.PI / 2).scale(1, 1, 0.2).translate(x + 0.16, y + pole - 0.09, z), hex),
@@ -73,15 +73,15 @@ function topGeo(colour) {
     parts.push(
       paint(new ConeGeometry(r, h, 2, 1, true, k * wedge, wedge).translate(0, y + h / 2, z), hex),
       paint(new CylinderGeometry(r, r, 0.1, 2, 1, true, k * wedge, wedge).translate(0, y - 0.05, z), hex),
-      paint(new CircleGeometry(r * Math.sin(wedge / 2), 8, Math.PI, Math.PI).scale(1, 0.6, 1).rotateY(mid).translate(Math.sin(mid) * r * 0.985, y - 0.1, z + Math.cos(mid) * r * 0.985), hex),
+      paint(new CircleGeometry(r * Math.sin(wedge / 2), 8, Math.PI, Math.PI).scale(1, 0.3, 1).rotateY(mid).translate(Math.sin(mid) * r * 0.985, y - 0.1, z + Math.cos(mid) * r * 0.985), hex),
     );
     if (k % 2) parts.push(...flag(Math.sin(k * wedge) * r, y - 0.02, z + Math.cos(k * wedge) * r, k % 4 === 1 ? "#ff5a52" : "#ffc43d"));
   }
   parts.push(
     cyl(0.14, 0.2, 0.14, 0, y + h - 0.05, z, "#e8b650", 8),
-    ...flag(0, y + h + 0.05, z, "#ff5a52", 0.22), // short, so the dock view keeps it in frame
-    ...horn(-1, [0.8, y + 0.2], 0.62, 0.62, z, 0.19, "#c8313f", "#ffd9a0"),
-    ...horn(1, [0.8, y + 0.2], 0.62, 0.62, z, 0.19, "#c8313f", "#ffd9a0"),
+    ...flag(0, y + h + 0.05, z, "#ff5a52", 0.16), // short, so the dock view keeps it in frame
+    ...horn(-1, [0.7, y + 0.2], 0.62, 0.44, z, 0.19, "#c8313f", "#ffd9a0"),
+    ...horn(1, [0.7, y + 0.2], 0.62, 0.44, z, 0.19, "#c8313f", "#ffd9a0"),
   );
   return parts;
 }
@@ -91,16 +91,16 @@ function bulbAt(i, drop = 0) {
   const { r, y, z, n } = TOP;
   const a = (i / (n * 4)) * TAU;
   const sag = Math.sin((Math.PI * (i % 4)) / 4);
-  return [Math.sin(a) * (r + 0.05), y - 0.09 - sag * 0.21 - drop, z + Math.cos(a) * (r + 0.05)];
+  return [Math.sin(a) * (r + 0.05), y - 0.09 - sag * 0.1 - drop, z + Math.cos(a) * (r + 0.05)];
 }
-const bulbGeo = () => mergeGeometries(Array.from({ length: TOP.n * 4 }, (_, i) => paint(new IcosahedronGeometry(0.052, 1).translate(...bulbAt(i, 0.05)), "#ffc456")));
+const bulbGeo = () => mergeGeometries(Array.from({ length: TOP.n * 4 }, (_, i) => new IcosahedronGeometry(0.06, 0).translate(...bulbAt(i, 0.03))));
 
 function pavilionGeo(colour) {
   const parts = [
-    cyl(2.82, 2.9, 0.12, 0, 0, 0, "#3d2f6b", 24),
-    cyl(2.6, 2.66, 0.08, 0, 0.12, 0, "#5b4795", 24),
+    cyl(2.82, 2.9, 0.12, 0, 0, 0, "#8a74cf", 24),
+    cyl(2.6, 2.66, 0.08, 0, 0.12, 0, "#b9a6ea", 24),
     cyl(0.7, 0.82, 0.2, 0, 0.2, 0, "#e8b650"),
-    cyl(0.6, 0.66, 0.62, 0, 0.4, 0, "#4b3784"),
+    cyl(0.6, 0.66, 0.62, 0, 0.4, 0, "#9a83da"),
     cyl(0.76, 0.66, 0.14, 0, 1.02, 0, "#e8b650"),
     cyl(0.58, 0.62, 0.1, 0, 1.16, 0, "#c8313f"),
   ];
@@ -180,7 +180,6 @@ export default function Asmodeus({ place }) {
   const geo = useMemo(() => ({ pavilion: pavilionGeo(place.color), bulbs: bulbGeo(), ...carouselGeo(), flake: new IcosahedronGeometry(1, 0), petal: new OctahedronGeometry(1, 0).scale(1, 0.32, 0.62) }), [place.color]);
   const flakeMat = useMemo(() => new MeshBasicMaterial(), []);
   const glowMat = useMemo(() => new MeshBasicMaterial({ vertexColors: true }), []);
-  const bulbMat = useMemo(() => new MeshBasicMaterial({ vertexColors: true, toneMapped: false }), []);
   const body = mat("#ffffff", { vertexColors: true, roughness: 0.55 });
   const glass = mat("#bfe6ff", { opacity: 0.2, roughness: 0.08, metalness: 0.05, side: DoubleSide, flat: false });
   const wheel = useRef(null);
@@ -257,7 +256,7 @@ export default function Asmodeus({ place }) {
   return (
     <group>
       <mesh geometry={geo.pavilion} material={body} castShadow receiveShadow />
-      <mesh geometry={geo.bulbs} material={bulbMat} />
+      <mesh geometry={geo.bulbs} material={lamp()} />
       <group ref={wheel}>
         <mesh geometry={geo.lit} material={body} castShadow receiveShadow />
         <mesh geometry={geo.glowing} material={glowMat} />
