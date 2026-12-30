@@ -23,6 +23,7 @@ import { BUILDINGS } from "./buildings";
 import { groundPending } from "./land/ground";
 import Atmosphere from "./Atmosphere";
 import Banter from "./life/Banter";
+import { IslandGossips } from "./below/Gossips";
 import { openBoot } from "./boot";
 import CameraRig from "./CameraRig";
 import Districts from "./Districts";
@@ -265,6 +266,7 @@ export default function Scene() {
           <LoopCounter />
           <Blast />
           <Penguins />
+          <IslandGossips />
           <Echoes />
           <Events />
           <Finale />
