@@ -67,7 +67,6 @@ export default function Hunt() {
     }
     if (LETTER.down && !story.letter && !busy && Math.hypot(s.x - LETTER.x, s.z - LETTER.z) < 1.8) {
       mark({ letter: true });
-      live.keys.clear();
       unread = true;
       if (FILMS[LETTER.id]) replayArrival(LETTER.id);
     }
