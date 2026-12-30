@@ -42,9 +42,9 @@ vec3 eyeAt(vec2 e, float open, vec2 look) {
   return vec3(inside, iris, clamp(line, 0., 1.));
 }
 // spin: how far the bands have turned. first: the one yellow eye
-vec3 orb(vec2 d, float R, float r, float open, float spin, float first) {
+vec3 orb(vec2 d, float R, float r, float open, float spin, float first, float roll) {
     vec3 n = vec3(d / R, sqrt(max(0., 1. - r * r / (R * R))));
-    float tl = -.42, ro = -.16;
+    float tl = -.42, ro = -.16 + roll;
     n.xy = mat2(cos(ro), sin(ro), -sin(ro), cos(ro)) * n.xy;
     n.yz = mat2(cos(tl), sin(tl), -sin(tl), cos(tl)) * n.yz;
     float lat = asin(clamp(n.y, -1., 1.)), lon = atan(n.x, n.z);
@@ -92,12 +92,39 @@ const ANGEL = SKYLINE + glsl`
 // too large for the frame: never seen whole. uB: the yellow eye, the bands' turn, the petals' opening, the radius gone dark from the wound
 const vec2 O = vec2(752, 104), WOUND = vec2(700, 470);
 const float R = 410., HZ = 600.;
+vec3 petal(vec2 p, vec2 out_, float a, float s, float w, float wide) {
+  float lit = smoothstep(-.03, .03, .55 + dot(out_, vec2(.8, -.6)) * .8 - w * .35 * sin(a));
+  vec3 bone = mix(vec3(.07, .035, .11), vec3(.33, .23, .33), lit);
+  bone *= .8 + .35 * smoothstep(.5, .9, noise(vec2(w * 9. / max(wide, .2), s * 3.)));
+  vec2 f = vec2(w / .7, (s - .55) / .34);
+  float jawW = 1. - .42 * smoothstep(0., 1., f.y);
+  float fd = length(vec2(f.x / jawW, f.y)) - 1.;
+  if (fd < 0.) {
+    float side = smoothstep(-.03, .03, .62 + dot(out_, vec2(.8, -.6)) - f.x * sin(a) * .45);
+    vec3 skin = mix(vec3(.46, .38, .52), vec3(.9, .86, .8), side);
+    skin *= 1. - .22 * smoothstep(-.3, -.02, fd);
+    skin *= 1. - .85 * step(length(p - WOUND), uB.w);
+    for (int m = -1; m <= 1; m += 2) {
+      vec2 e = (f - vec2(float(m) * .42, -.2)) / vec2(.34, .3);
+      skin *= 1. - .62 * smoothstep(1.35, .55, length(e * vec2(.9, 1.)));
+      float lid = abs(e.y - .32 * (1. - e.x * e.x) + .06);
+      skin = mix(skin, vec3(.04, .0, .06), smoothstep(.2, .09, lid) * step(abs(e.x), 1.));
+      skin += .2 * smoothstep(.3, .1, abs(e.y + .25 - .3 * e.x * e.x)) * step(abs(e.x), .8) * side;
+    }
+    float nw = .045 + .1 * smoothstep(-.3, .35, f.y), nose = step(-.3, f.y) * step(f.y, .38);
+    skin *= 1. - .34 * nose * smoothstep(.07, 0., abs(f.x - nw) - .03);
+    skin *= 1. - .4 * smoothstep(.07, .02, length((f - vec2(0, .4)) * vec2(.8, 1.5)));
+    skin *= 1. - .55 * smoothstep(.09, .03, length((f - vec2(0, .41)) * vec2(.55, 1.6)));
+    bone = mix(skin, vec3(.05, .0, .07), smoothstep(-.07, -.01, fd));
+  }
+  return bone;
+}
 void main() {
   vec2 p = sheet();
   vec3 c = sky(p, HZ, vec2(640, 640), vec2(664, 560));
-  vec2 d = p - O; float r = length(d), a = atan(d.y, d.x);
-  if (r > R * .9 && p.y < HZ) {
-    float u = log(r / R), du = .31, N = 13.;
+  float S = R * uA.x; vec2 d = p - O - uA.yz; float r = length(d), a = atan(d.y, d.x);
+  if (r > S * .9 && p.y < HZ) {
+    float u = log(r / S), du = .31, N = 13.;
     float shadow = 1.;
     int hit = 0;
     for (int k0 = 0; k0 < 3 && hit == 0; k0++) {
@@ -109,30 +136,7 @@ void main() {
       float edge = min(wide * 1.14 - abs(w), (1. - s) * 2.2);
       if (edge <= 0.) { shadow *= 1. - .6 * smoothstep(.25, 0., -edge) * step(s, 1.); continue; }
       hit = 1;
-      float lit = smoothstep(-.03, .03, .55 + dot(d / r, vec2(.8, -.6)) * .8 - w * .35 * sin(a));
-      vec3 bone = mix(vec3(.07, .035, .11), vec3(.33, .23, .33), lit);
-      bone *= .8 + .35 * smoothstep(.5, .9, noise(vec2(w * 9. / max(wide, .2), s * 3.)));
-      vec2 f = vec2(w / .7, (s - .55) / .34);
-      float jawW = 1. - .42 * smoothstep(0., 1., f.y);
-      float fd = length(vec2(f.x / jawW, f.y)) - 1.;
-      if (fd < 0.) {
-        float side = smoothstep(-.03, .03, .62 + dot(d / r, vec2(.8, -.6)) - f.x * sin(a) * .45);
-        vec3 skin = mix(vec3(.46, .38, .52), vec3(.9, .86, .8), side);
-        skin *= 1. - .22 * smoothstep(-.3, -.02, fd);
-        skin *= 1. - .85 * step(length(p - WOUND), uB.w);
-        for (int m = -1; m <= 1; m += 2) {
-          vec2 e = (f - vec2(float(m) * .42, -.2)) / vec2(.34, .3);
-          skin *= 1. - .62 * smoothstep(1.35, .55, length(e * vec2(.9, 1.)));
-          float lid = abs(e.y - .32 * (1. - e.x * e.x) + .06);
-          skin = mix(skin, vec3(.04, .0, .06), smoothstep(.2, .09, lid) * step(abs(e.x), 1.));
-          skin += .2 * smoothstep(.3, .1, abs(e.y + .25 - .3 * e.x * e.x)) * step(abs(e.x), .8) * side;
-        }
-        float nw = .045 + .1 * smoothstep(-.3, .35, f.y), nose = step(-.3, f.y) * step(f.y, .38);
-        skin *= 1. - .34 * nose * smoothstep(.07, 0., abs(f.x - nw) - .03);
-        skin *= 1. - .4 * smoothstep(.07, .02, length((f - vec2(0, .4)) * vec2(.8, 1.5)));
-        skin *= 1. - .55 * smoothstep(.09, .03, length((f - vec2(0, .41)) * vec2(.55, 1.6)));
-        bone = mix(skin, vec3(.05, .0, .07), smoothstep(-.07, -.01, fd));
-      }
+      vec3 bone = petal(p, d / r, a, s, w, wide);
       bone = mix(vec3(.01, .0, .018), bone, smoothstep(.02, .07, edge));
       bone += vec3(.6, .05, .09) * smoothstep(.17, .06, edge) * smoothstep(.0, .9, sin(a)) * .9;
       bone *= shadow * (1. - .2 * k);
@@ -140,12 +144,29 @@ void main() {
     }
     if (hit == 0) c *= shadow;
   }
-  if (r < R) {
+  if (r < S) {
     float shutBy = smoothstep(-70., 0., uB.w - length(p - WOUND));
-    vec3 ball = orb(d, R, r, uK * (1. - shutBy), uB.y, uB.x * (1. - shutBy)) * (1. - .7 * shutBy);
-    c = mix(ball, vec3(.0), smoothstep(R - 5., R - 2.5, r));
+    vec3 ball = orb(d, S, r, uK * (1. - shutBy), uB.y, uB.x * (1. - shutBy), uA.w) * (1. - .7 * shutBy);
+    c = mix(ball, vec3(.0), smoothstep(S - 5., S - 2.5, r));
   } else c += vec3(.0) * r;
-  c *= 1. - .85 * smoothstep(20., 0., abs(r - R - 8.)) * step(R, r);
+  c *= 1. - .85 * smoothstep(20., 0., abs(r - S - 8.)) * step(S, r);
+  if (uA.x > 1.2) { // brought close, it fills the upper corners, so two petals a side reach in over its limb as they open
+    vec2 sc = (p - uCam.xy - vec2(640, 360)) * uCam.z + vec2(640, 360);
+    for (int i = 0; i < 4; i++) {
+      float m = i < 2 ? 1. : -1., j = mod(float(i), 2.), turn_ = j < 1. ? .24 : .92;
+      vec2 root = vec2(640. - m * 700., 6. + 40. * j), ax = vec2(m * cos(turn_), sin(turn_));
+      vec2 q = sc - root; float len = (j < 1. ? 430. : 360.) * (.25 + .75 * smoothstep(.05, .95 + .1 * j, uB.z));
+      float s = dot(q, ax) / len, w = dot(q, vec2(-ax.y, ax.x) * m) / 92.;
+      if (s < 0. || s > 1.) continue;
+      float wide = sin(3.14159 * clamp(s * .8 + .14, 0., 1.)) * (1. - .7 * smoothstep(.68, 1., s)), edge = min(wide * 1.14 - abs(w), (1. - s) * 2.2);
+      c *= 1. - .55 * smoothstep(.34, 0., -edge) * step(edge, 0.);
+      if (edge <= 0.) continue;
+      vec3 bone = petal(p, -ax, atan(-ax.y, -ax.x), s, w, wide);
+      bone = mix(vec3(.01, .0, .018), bone, smoothstep(.02, .07, edge));
+      bone += vec3(.6, .05, .09) * smoothstep(.17, .06, edge) * .5;
+      c = bone * .85;
+    }
+  }
   if (p.y > HZ) {
     float y = p.y - HZ;
     vec2 m = vec2(p.x + 2.5 * (noise(vec2(p.x * .03, y * .35)) - .5), HZ - y * 3.2);
@@ -200,7 +221,8 @@ vec4 ball(vec2 p) {
   vec3 n = vec3(w / RW, sqrt(max(0., 1. - r * r / (RW * RW))));
   float ld = dot(n, normalize(vec3(.75, -.4, .45)));
   c *= mix(.22, 1., smoothstep(-.02, .06, ld)) * mix(vec3(.75, .68, 1.), vec3(1), smoothstep(0., .1, ld));
-  c *= (1. - .5 * shut) * mix(1., .5, smoothstep(.75, 1.35, a));
+  float stain = smoothstep(-.6, .6, (a - .465) / .2 - length(uv) / .9 - .6 * (fbm(uv * 3.) - .5));
+  c *= (1. - .5 * stain) * mix(1., .5, smoothstep(.75, 1.35, a));
   float l = length(d), ca = atan(d.y, d.x);
   c *= 1. - clamp(uB.w * 2.2, 0., 1.) * smoothstep(.62, .78, noise(vec2(ca * 13., l * .006))) * smoothstep(330., 90., l);
   c += vec3(.55, .04, .07) * smoothstep(.8, .99, r / RW) * smoothstep(-.1, .7, w.y / RW);
@@ -230,4 +252,5 @@ export const struck = (F, t, { at, size, buckle, a }) => F.sky("UE_HIT", { t, b:
 
 export function loadEnemy(F) { F.shader("UE_ANGEL", ANGEL); F.shader("UE_HIT", STRUCK); }
 // open: the eyes on the bands, 0..1. first: the yellow one. spin: the bands' turn (0.5 puts the yellow eye dead ahead). bloom: petals. wave: px gone dark
-export function angel(F, t, { open = 1, first = 0, spin = 0.5, bloom = 1, wave = 0, cam } = {}) { F.sky("UE_ANGEL", { t, k: open, b: [first, spin, bloom, wave], aa: 0, ...cam }); }
+// size: [times as large, shift x, shift y] of the sphere in the sky's own px; roll: its bands turned over
+export function angel(F, t, { open = 1, first = 0, spin = 0.5, bloom = 1, wave = 0, size = [1, 0, 0], roll = 0, cam } = {}) { F.sky("UE_ANGEL", { t, k: open, b: [first, spin, bloom, wave], a: size, aa: roll, ...cam }); }

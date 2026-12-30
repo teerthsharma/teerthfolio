@@ -3,7 +3,7 @@ import { back } from "./unit-seal.js";
 import { angel, SKYLINE } from "./unit-seal-enemy.js";
 import { keep } from "./hero-kit.js";
 import { LOOK, oval } from "./unit-seal-kit.js";
-import { hash, inCubic, outCubic, ramp, smooth } from "../fx.js";
+import { burst, hash, inCubic, outCubic, ramp, smooth } from "../fx.js";
 import { mix } from "../painter.js";
 
 const HZ = 590; // the sea's horizon on screen: it stays while the face comes down behind it
@@ -43,6 +43,15 @@ void main() {
   c += vec3(.9, .2, .18) * smoothstep(1.6, .2, abs(y - 1.));
   o = vec4(c, 1);
 }`;
+// an opened cell is a real hole: the sky as painted before the field and the spears, a fifth brighter. uA uB uC: its corners on screen
+const HOLE = `
+uniform sampler2D uTex; uniform vec4 uV0, uV1, uV2;
+void main() {
+  vec2 p = vec2(vUv.x, 1. - vUv.y) * vec2(1280, 720), v[6] = vec2[6](uV0.xy, uV0.zw, uV1.xy, uV1.zw, uV2.xy, uV2.zw);
+  float in_ = 0.;
+  for (int i = 0, j = 5; i < 6; j = i++) if ((v[i].y > p.y) != (v[j].y > p.y) && p.x < (v[j].x - v[i].x) * (p.y - v[i].y) / (v[j].y - v[i].y) + v[i].x) in_ = 1. - in_;
+  o = vec4(texture(uTex, vUv).rgb * 1.2, 1) * in_;
+}`;
 // the field overhead: hexagons on a ceiling seen from below, sagging toward us by uB.x
 const DOME = `
 float H(vec2 w) { return 1. - uB.x * exp(-dot(w - vec2(0, ${ZC}), w - vec2(0, ${ZC})) / ${(RAD * RAD).toFixed(2)}); }
@@ -68,12 +77,12 @@ void main() {
 const REFUSED = [
   [160, 165, 0.02], [500, 262, 0.1], [1150, 140, 0.16],
   [190, 320, 0.24], [455, 130, 0.3], [330, 350, 0.4],
-  [1120, 270, 0.56], [830, 290, 0.64], [1080, 100, 0.72], [760, 150, 0.8], [1210, 340, 0.86],
+  [1130, 282, 0.55, 1.5], [830, 290, 0.64], [1080, 100, 0.72], [760, 150, 0.8], [1210, 340, 0.86],
   [560, 120, 0.98], [260, 110, 1.04], [700, 270, 1.12], [960, 120, 1.2],
 ];
 // let through: when its hexagon opens, where on the screen, and the place on the armour it lands
-const GOLD = [[0.2, 330, 215, 468, 540], [0.65, 950, 205, 822, 530], [1.1, 540, 190, 572, 470]];
-const SLIDE = 0.27;
+const GOLD = [[0.2, 320, 262, 468, 540], [0.65, 958, 254, 822, 530], [1.1, 540, 190, 572, 470]];
+const SLIDE = 0.27, THRU = [-0.08, 0.15], LEN = 240;
 const FALL = 1700;
 const VP = [640, -1100];
 const toward = (x, y) => Math.atan2(VP[1] - y, VP[0] - x);
@@ -112,27 +121,43 @@ function shatter(P, x, y, ang, s, a, seed) {
   piece(330, [[-95, -9], [80, -13], [62, 12], [-70, 14]], 3);
   piece(540, [[-110, -10], [100, -7], [120, 8], [-90, 11]], 4);
 }
-// the accepted spear: the only gold in the shot, its point at (x, y)
-function lance(P, x, y, ang, s, glowK = 1) {
-  const c = Math.cos(ang) * s, sn = Math.sin(ang) * s, at = (a) => a.map(([d, w]) => [x + c * d - sn * w, y + sn * d + c * w, 1]);
-  P.line(at([[0, 0], [150, 0], [520, 0]]), [30 * s, 60 * s, 0], [1.2, 0.72, 0.03], { add: 1, soft: 26 * s + 2, a1: glowK, wob: 0 });
-  P.fill(at([[0, 0], [86, -24], [130, -10], [520, -5], [520, 5], [130, 10], [86, 24]]), { col: [2.6, 1.6, 0.16], col2: [1.3, 0.7, 0.02], grad: [...at([[0, 0]])[0].slice(0, 2), ...at([[420, 0]])[0].slice(0, 2)], hard: 0.3, ink: "#1a0c02", inkW: 4 * s, wob: 0 });
-  P.line(at([[6, 0], [130, 0], [360, 0]]), [0, 7 * s, 0], [3, 2.9, 1.8], { wob: 0 });
+// the accepted spear, the only gold in the shot, its middle at (x, y) heading along (dx, dy). What has passed the hole's
+// plane (`plane` px from the tail) is on our side and drawn larger; side picks that part (1), the rest (-1) or all (0)
+function lance(P, x, y, dx, dy, k, plane, side = 0) {
+  const lo = side > 0 ? Math.max(0, plane) : 0, hi = side < 0 ? Math.min(LEN, plane) : LEN;
+  if (hi - lo < 2 || k < 0.03) return;
+  const us = [...new Set([lo, ...[0, 40, 80, 120, 146, 160, 178, 202, 224, LEN].filter((u) => u > lo && u < hi), hi])].sort((a, b) => a - b);
+  const half = (u) => (u <= 40 ? mix(13, 5, u / 40) : u <= 146 ? 5 + 3 * ((u - 40) / 106) : u <= 160 ? mix(8, 25, (u - 146) / 14) : 25 * (1 - (u - 160) / (LEN - 160))) * (1 + 0.95 * smooth(0, 90, u - plane));
+  const at = (u, w) => { const d = (u - LEN / 2) * k; return [x + dx * d - dy * w * k, y + dy * d + dx * w * k, 1]; };
+  P.line(us.map((u) => at(u, 0)), us.map((u) => half(u) * 2.2 * k), [1.1, 0.66, 0.03], { add: 1, soft: 16 * k + 2, a1: 0.7, wob: 0 });
+  const q = [...us.map((u) => at(u, -half(u))), ...us.slice().reverse().map((u) => at(u, half(u)))];
+  P.fill(q, { col: [2.6, 1.6, 0.16], col2: [1.3, 0.7, 0.02], grad: [...at(LEN, 0).slice(0, 2), ...at(0, 0).slice(0, 2)], hard: 0.3, ink: "#1a0c02", inkW: 3.4 * k, wob: 0 });
+  if (hi - lo > 30) P.line(us.map((u) => at(u, 0)), us.map((u, i) => (i && i < us.length - 1 ? 6 * k : 0)), [3, 2.9, 1.8], { wob: 0 });
 }
+const round = (q, f) => { const n = q.length - 1, u = (((f % 1) + 1) % 1) * n, i = Math.floor(u); return [mix(q[i][0], q[i + 1][0], u - i), mix(q[i][1], q[i + 1][1], u - i), 1]; };
 const hexOn = (x, z, r, b, rot = 0) => Array.from({ length: 7 }, (_, i) => [...proj(x + r * Math.cos(rot + i * 1.0472), z + r * Math.sin(rot + i * 1.0472), b), 1]);
 export function shot8(F, t) {
   if (!F.air.UL8_DOME) {
     const fix = (s) => s.replaceAll("HZ_", `${HZ}.`);
-    F.shader("UL8_LEAN", fix(LEAN)); F.shader("UL8_SHORE", SKYLINE + fix(SHORE)); F.shader("UL8_DOME", DOME);
+    F.shader("UL8_LEAN", fix(LEAN)); F.shader("UL8_SHORE", SKYLINE + fix(SHORE)); F.shader("UL8_DOME", DOME); F.shader("UL8_HOLE", HOLE);
   }
   const lean = smooth(0.0, 1.35, t), heave = smooth(0.15, 1.4, t) ** 1.2;
   const bend = 0.16 + 0.34 * heave + 0.07 * REFUSED.reduce((v, [, , t0]) => v + (t > t0 ? Math.exp(-(t - t0) * 9) * 0.25 : 0), 0);
   for (const [, , t0] of REFUSED) if (t >= t0 && t < t0 + 0.25) { const k = 6 * Math.exp(-(t - t0) * 22); F.jolt = [F.jolt[0] + k * (hash(t0 * 50 + t * 24) - 0.5), F.jolt[1] + k * (hash(t0 * 90 + t * 24) * 2)]; }
-  angel(F, t, { open: 1, cam: { x: mix(700, 748, lean), y: mix(345, 205, lean), zoom: mix(1.0, 1.42, lean) } });
+  angel(F, t, { open: 1, size: [750 / 410, -32, -309], roll: 0.36, cam: { x: mix(700, 748, lean), y: mix(345, 205, lean), zoom: mix(1.0, 1.42, lean) } });
   F.sky("UL8_LEAN", { t, tex: keep(F).tex, b: [0.55 * lean, -0.085 * lean, 46 * lean, 0] });
   const sky = keep(F);
   F.sky("UL8_SHORE", { t, tex: sky.tex, k: 0.45 + 0.55 * ramp(0.1, 1.2, t), blend: "over" });
   F.sky("UL8_DOME", { t, b: [bend, 0, 0, 0], k: 0.95, blend: "add" });
+  const gates = GOLD.map(([t0, gx, gy, lx, ly]) => {
+    const a = t - t0, [x, z] = under(gx, gy, 0.4), h = proj(x, z, bend), open = outCubic(ramp(-0.2, -0.06, a)) * (1 - smooth(SLIDE, SLIDE + 0.18, a));
+    return { a, h, lx, ly, open, out: hexOn(x, z, 0.27, bend), hole: hexOn(x, z, 0.21 * open, bend, open * 1.0472) };
+  });
+  for (const { open, hole } of gates) {
+    if (open <= 0.01) continue;
+    const v = hole.slice(0, 6).flatMap(([x, y]) => [x + F.jolt[0], y + F.jolt[1]]);
+    F.g.draw(F.air.UL8_HOLE, F.paint, { uTex: sky.tex, uV0: v.slice(0, 4), uV1: v.slice(4, 8), uV2: v.slice(8) }, "over");
+  }
 
   F.cels((P) => {
     for (let i = 0; i < 130; i++) {
@@ -144,8 +169,8 @@ export function shot8(F, t) {
         for (let j = 0; j < 3; j++) { const th = -0.4 - 1.2 * j + hash(i + j), d = r * 2 + 260 * a * s; P.line([[px + Math.cos(th) * d * 0.5, py + Math.sin(th) * d * 0.5 + 500 * a * a], [px + Math.cos(th) * d, py + Math.sin(th) * d + 500 * a * a]], [8 * s * f, 0], "#06020a", { wob: 0 }); }
       }
     }
-    REFUSED.forEach(([sx, sy, t0], i) => {
-      const a = t - t0, [x, z] = under(sx, sy, 0.4), [px, py] = proj(x, z, bend), s = 1.22 / z, ang = toward(px, py);
+    REFUSED.forEach(([sx, sy, t0, k = 1], i) => {
+      const a = t - t0, [x, z] = under(sx, sy, 0.4), [px, py] = proj(x, z, bend), s = (1.22 * k) / z, ang = toward(px, py);
       if (a < 0) {
         if (a < -0.62) return;
         const d = -a * 960 * (0.6 + 0.4 * s), bx = px + Math.cos(ang) * d, by = py + Math.sin(ang) * d;
@@ -154,10 +179,13 @@ export function shot8(F, t) {
       }
       const f = 1 - smooth(0.3, 0.6, a);
       if (f > 0) {
-        P.fill(hexOn(x, z, 0.15, bend, i).slice(0, 6), { col: "#4e0710", a1: 0.92 * f, wob: 0 });
-        P.line(hexOn(x, z, 0.15, bend, i), [3.4 * s, 3.4 * s], "#8a1620", { a1: f, wob: 0 });
-        P.fill(hexOn(x, z, 0.068, bend, i).slice(0, 6), { col: "#030004", a1: f, wob: 0 });
+        P.fill(hexOn(x, z, 0.15 * k, bend, i).slice(0, 6), { col: "#4e0710", a1: 0.92 * f, wob: 0 });
+        P.line(hexOn(x, z, 0.15 * k, bend, i), [3.4 * s, 3.4 * s], "#8a1620", { a1: f, wob: 0 });
+        P.fill(hexOn(x, z, 0.068 * k, bend, i).slice(0, 6), { col: "#030004", a1: f, wob: 0 });
       }
+      // the one that breaks beside an open cell is struck white at the point
+      const hit = a - 2.5 / 24;
+      if (k > 1 && hit >= 0 && hit < 0.17) { const f = 1 - hit / 0.17; burst(P, hit, px, py, 14, 700, [2.8, 0.5, 0.2], 7); P.fill(oval(px, py, 70 - 20 * f), { col: [1.6 * f, 0.5 * f, 0.3 * f], add: 1, soft: 34, wob: 0 }); }
       if (a < 2.5 / 24) black(P, px, py, ang, s * 1.05);
       else shatter(P, px, py, ang, s * 1.1, a - 2.5 / 24, i * 31);
     });
@@ -171,21 +199,22 @@ export function shot8(F, t) {
       rim([[262, 608], [300, 500], [430, 446], [552, 452]], 8, k);
       rim([[544, 300], [524, 270], [590, 226], [640, 214]], 6, k);
     });
-    GOLD.forEach(([t0, gx, gy, lx, ly]) => {
-      const a = t - t0, [x, z] = under(gx, gy, 0.4), [hx, hy] = proj(x, z, bend);
-      const open = outCubic(ramp(-0.14, 0.04, a)) * (1 - smooth(SLIDE, SLIDE + 0.18, a));
+    gates.forEach(({ a, h: [hx, hy], lx, ly, open, out, hole }) => {
+      const d = Math.hypot(lx - hx, ly - hy), dx = (lx - hx) / d, dy = (ly - hy) / d;
+      const off = a < THRU[0] ? -55 - (THRU[0] - a) * 900 : mix(-55, 62, ramp(...THRU, a)), plane = LEN / 2 - off;
+      const x = hx + dx * off, y = hy + dy * off, passing = a > -0.42 && a < THRU[1];
+      if (passing) lance(P, x, y, dx, dy, 1, plane, -1);
       if (open > 0.01) {
-        const out = hexOn(x, z, 0.27, bend), hole = hexOn(x, z, 0.21 * open, bend, open * 1.0472);
-        P.fill(out.slice(0, 6), { col: "#140802", a1: Math.min(1, open * 1.4), wob: 0 });
-        for (let j = 0; j < 6; j++) P.line([out[j], hole[(j + 1) % 6]], [2.4, 2.4], [1.5, 0.9, 0.08], { a1: open, wob: 0 });
-        P.fill(hole.slice(0, 6), { col: "#000000", a1: open, wob: 0 });
+        for (let j = 0; j < 6; j++) P.line([out[j], hole[(j + 5) % 6]], [2.4, 2.4], [1.5, 0.9, 0.08], { a1: open, wob: 0 });
         P.line(hole, [5, 5], [2.1, 1.2, 0.06], { a1: open, wob: 0 });
         P.line(out, [6, 6], [1.9, 1.05, 0.04], { a1: open, wob: 0 });
+        const run = ramp(THRU[0] - 0.03, THRU[1] + 0.05, a);
+        if (run > 0 && run < 1) P.line([0, 0.04, 0.08, 0.12, 0.16].map((v) => round(hole, run - v)), [0, 6, 8, 5, 0], [3, 2.7, 1.3], { wob: 0 });
       }
-      if (a > -0.42 && a < 0) { const d = -a * 620, ang = toward(hx, hy); lance(P, hx + Math.cos(ang) * d, hy + Math.sin(ang) * d, ang, 0.74); }
-      else if (a >= 0 && a < SLIDE) {
-        const u = outCubic(a / SLIDE), at = [mix(hx, lx, u), mix(hy, ly, u * u * 0.4 + u * 0.6)];
-        lance(P, ...at, Math.atan2(hy - ly, hx - lx), 0.74 * (1 - u) + 0.05, 1 - 0.6 * u);
+      if (passing) lance(P, x, y, dx, dy, 1, plane, 1);
+      else if (a >= THRU[1] && a < SLIDE) {
+        const u = outCubic((a - THRU[1]) / (SLIDE - THRU[1])), at = [mix(x, lx, u), mix(y, ly, u)];
+        lance(P, ...at, dx, dy, 1 - u, plane);
         P.fill(oval(...at, 6 + 6 * u), { col: [3, 2.4, 0.9], wob: 0 });
       }
       const b = a - SLIDE;

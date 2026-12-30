@@ -186,9 +186,11 @@ const quarter = (yaw) => (x, y) => [640 + (x - 640) * (1 - 0.42 * yaw * Math.sig
 export function bust(P, o = {}) {
   EDGE = o.key ?? KEY;
   const yaw = o.yaw ?? 0, D = shaded(P, o.dim ?? 0), q = { ...o, raw: P };
-  D.with(quarter(yaw), () => { armour(D, q); D.line([[772, 450], [866, 434], [960, 466], [1018, 540]], [0, 7, 7, 0], EDGE, {}); });
-  D.with((x, y) => [640 + (x - 640) * 1.1, 392 + (y - 392) * 1.1, 1.1], () => D.with(turn(o), () => D.with(quarter(yaw * 0.55), () => head(D, q))));
+  if (!o.headOnly) D.with(quarter(yaw), () => { armour(D, q); D.line([[772, 450], [866, 434], [960, 466], [1018, 540]], [0, 7, 7, 0], EDGE, {}); });
+  onHead(D, o, () => head(D, q));
 }
+export function onHead(P, o, draw) { P.with((x, y) => [640 + (x - 640) * 1.1, 392 + (y - 392) * 1.1, 1.1], () => P.with(turn(o), () => P.with(quarter((o.yaw ?? 0) * 0.55), draw))); }
+export function onArmour(P, o, draw) { P.with(quarter(o.yaw ?? 0), draw); }
 
 // the flipper gauntlet, palm to the lens: wrist at (x, y), s its size, a its lean
 export function flipper(P, x, y, s = 1, a = 0, key = KEY) {

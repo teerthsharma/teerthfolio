@@ -50,86 +50,12 @@ void main() {
   o = vec4(col, a);
 }`;
 
-// The armour as eight plates, each swung or slid into its place. uP0, uP1: each plate's own clock, 0 away .. 1 home, past 1 the time since
-const PLATES = `
-uniform sampler2D uTex; uniform vec3 uO; uniform vec4 uP0, uP1; uniform vec2 uJ; uniform float uFold;
-bool region(int i, float m, vec2 s) {
-  float du = s.x - 640., a = abs(du);
-  bool horn = a < 95. && s.y < 96., jaw = a < 150. && s.y >= 300. && s.y < 440., side = du * m >= 0.;
-  if (i == 0) return side && a > 215. && s.y < 440.;
-  if (i == 1) return side && a > 140. && s.y >= 440.;
-  if (i == 2) return side && a <= 215. && s.y < 440. && !horn && !jaw;
-  if (i == 3) return horn;
-  if (i == 4) return jaw;
-  return side && a <= 140. && s.y >= 440.;
-}
-vec2 from(int i, float m, vec2 q, float e, out float c, out float seam) {
-  float k = 1. - pow(1. - e, 3.), away = 1. - k; c = max(sin(k * 1.5708), .035);
-  vec2 s = q;
-  if (i == 0) { s = vec2(q.x - m * away * 120., 470. + (q.y - 470.) / c); seam = 440. - s.y; }
-  else if (i == 1 || i == 2 || i == 5) {
-    float H = 640. + m * (i == 1 ? 430. : i == 2 ? 215. : 140.), mid = i == 2 ? 230. : 620.;
-    float x = q.x - m * away * (i == 1 ? 130. : i == 2 ? 150. : 190.);
-    s = vec2(H + (x - H) / c, mid + (q.y - mid) / (1. + .4 * (1. - c) * clamp(abs(x - H) / (200. * c), 0., 1.)));
-    seam = i == 1 ? abs(s.x - 640.) - 140. : abs(s.x - 640.);
-  }
-  else if (i == 3) { s = vec2(q.x, 130. + (q.y - 130.) / c); seam = 96. - s.y; }
-  else { s = vec2(q.x, q.y - away * 210.); seam = s.y - 300.; }
-  return s;
-}
-vec4 tap(vec2 s) {
-  vec2 v = (s - vec2(640, 760)) * uO.z + uO.xy + uJ;
-  if (v.x < 0. || v.x > 1280. || v.y < 0. || v.y > 720.) return vec4(0);
-  return texture(uTex, vec2(v.x / 1280., 1. - v.y / 720.));
-}
-void main() {
-  vec2 scr = vec2(vUv.x, 1. - vUv.y) * vec2(1280, 720), q = (scr - uJ - uO.xy) / uO.z + vec2(640, 760);
-  float clock[8] = float[8](uP0.x, uP0.y, uP0.z, uP0.z, uP0.w, uP1.x, uP1.y, uP1.y);
-  int kind[8] = int[8](0, 1, 2, 2, 3, 4, 5, 5);
-  vec4 sum = vec4(0); vec3 light = vec3(.75, 1.35, .55);
-  for (int n = 0; n < 8; n++) {
-    int i = kind[n]; float p = clock[n]; if (p <= 0.) continue;
-    float m0 = n == 2 || n == 6 ? -1. : 1.;
-    for (int j = 0; j < 2; j++) {
-      if (j == 1 && n > 1) break;
-      float m = j == 1 ? -1. : m0, c, seam, e = clamp(p, 0., 1.);
-      if (p < 1.) {
-        vec2 g = from(i, m, q, max(e - .24, .01), c, seam);
-        if (region(i, m, g)) { float a = tap(g).a * .34 * smoothstep(.05, .3, e) * (1. - e); sum = vec4(light * .55, 1) * a + sum * (1. - a); }
-      }
-      vec2 s = from(i, m, q, e, c, seam);
-      if (!region(i, m, s)) continue;
-      vec4 t = tap(s) * smoothstep(0., .1, e);
-      t.rgb *= mix(.28, 1., smoothstep(.2, .95, c));
-      if (uFold > 0. && p < 1.) {
-        float d = e * 1.5 - fbm(s * .022) * 1.05 - .02, lum = dot(t.rgb, vec3(.3, .55, .15));
-        t.rgb = mix(t.rgb, mix(vec3(.04, .2, .06) * t.a, vec3(1.2, 2.1, .85) * t.a, smoothstep(.04, .5, lum)), smoothstep(1., .5, e));
-        t.rgb += vec3(2.2, 2.6, 1.1) * t.a * (1. - smoothstep(.0, .09, d));
-        t *= smoothstep(-.015, .015, d);
-      }
-      float hot = (1. - uFold) * (1. - smoothstep(.9, 1., e)) + step(1., p) * exp(-(p - 1.) * 2.6);
-      t.rgb += light * t.a * hot * (exp(-max(seam, 0.) / 7.) + .1 * step(1., p) * (1. - uFold)) * (1. - uFold * .6);
-      sum = t + sum * (1. - t.a);
-    }
-  }
-  o = sum;
-}`;
-
-export function loadArmour(F) {
+export function loadEye(F) {
   if (F.u1) return;
-  F.shader("U1_EYE", EYEGLSL); F.shader("U1_PLATES", PLATES);
-  F.u1 = F.g.target(F.paint.w, F.paint.h);
+  F.shader("U1_EYE", EYEGLSL);
+  F.u1 = true;
 }
-export function armour(F, cam, [x, y], k, clocks, draw, fold = 0) {
-  loadArmour(F);
-  const paint = F.paint;
-  F.paint = F.u1; F.g.clear(F.paint, [0, 0, 0, 0]);
-  F.cels((P) => P.with((u, v) => [x + (u - 640) * k, y + (v - 760) * k, k], () => draw(P)), cam);
-  F.paint = paint;
-  const z = cam.zoom, uO = [(x - cam.x) * z + 640, (y - cam.y) * z + 360, k * z];
-  F.g.draw(F.air.U1_PLATES, F.paint, { uTex: F.u1, uO, uP0: clocks.slice(0, 4), uP1: [...clocks.slice(4), 0, 0].slice(0, 4), uJ: F.jolt, uFold: fold }, "over");
-}
-export function eye(F, t, cam, open, slit, a = 1, dk = 0) { loadArmour(F); F.sky("U1_EYE", { t, b: [...EYE, open, slit], k: a, a: [PUP[0], PUP[1] - 6, dk], blend: "over", ...cam }); }
+export function eye(F, t, cam, open, slit, a = 1, dk = 0) { loadEye(F); F.sky("U1_EYE", { t, b: [...EYE, open, slit], k: a, a: [PUP[0], PUP[1] - 6, dk], blend: "over", ...cam }); }
 export function glint(P, x, y, r, col = [2.2, 2.3, 3], halo = [0.12, 0.16, 0.36]) {
   if (r <= 0.3) return;
   P.fill(oval(x, y, r * 2.2), { col: halo, add: 1, soft: r * 2, wob: 0 });
@@ -140,7 +66,8 @@ export function glint(P, x, y, r, col = [2.2, 2.3, 3], halo = [0.12, 0.16, 0.36]
 // cut to the face; the armour's plates slam round the lens from inside: left shoulder, right shoulder, jaw clamp, brow
 const CUT = 2.32, SNAP = 2.875, HEAD = 2.958, IGNITE = 3.04, FACE = 2.75;
 const onFace = (x, y) => [640 + (x - 640) * FACE, 318 + (y - 235) * FACE, FACE];
-const PUPFUR = { fur: "#cfc9d4", dark: "#948da2", light: "#e6e1e8", pale: "#f8f3f2" };
+const PUPFUR = { fur: "#67646a", dark: "#484551", light: "#747176", pale: "#7c7979" };
+const QUIVER = [0, 8, -7, 5, -2];
 const hard = (q) => q.map(([x, y]) => [x, y, 1]);
 // shape, where it comes from, when it starts, the edge that catches the green, where its sparks fly
 const PLATE = [
@@ -156,21 +83,30 @@ function closeUp(F, t) {
   F.cels((P) => {
     const D = Object.create(P);
     D.fill = (q, o = {}) => P.fill(q, o.inkW ? { ...o, inkW: o.inkW * 2.4 } : o);
-    P.fill(oval(640, 800, 760, 300), { col: [0.55, 0.23, 0.02], add: 1, soft: 260, wob: 0 });
-    D.line = (...a) => P.line(...a);
+    P.fill(oval(640, 800, 760, 300), { col: [0.3, 0.12, 0.01], add: 1, soft: 260, wob: 0 });
+    const quiver = QUIVER[Math.round((t - 2.375) * 24)] ?? 0;
+    D.line = (q, w, c, f) => {
+      const xs = q.map((p) => p[0]), ys = q.map((p) => p[1]);
+      if (c === "#17131a" && w[0] !== 1.8 && Math.max(...w) >= 1.8 && Math.min(...xs) > 545 && Math.max(...xs) < 735 && Math.max(...xs) - Math.min(...xs) > 4 && Math.min(...ys) > 270 && Math.max(...ys) < 336) return;
+      P.line(w[0] === 1.8 && w[1] === 1.4 ? q.map(([x, y], i) => [x, y + quiver * i]) : q, w, c, f);
+    };
     D.with(onFace, () => {
       sealHead(D, { t, grin: 0, four: false, open: 0, brow: -8, pal: PUPFUR });
       D.fill(SKULL, { col: "#0a0414", a1: 0.3, wob: 0 });
-      D.fill(oval(640, 70, 250, 130), { col: "#05020c", a1: 0.8, soft: 60, clip: SKULL, wob: 0 });
-      for (const [y, a1] of [[420, 0.3], [395, 0.2], [370, 0.12]]) D.fill(oval(640, y + 40, 200, 100), { col: [1, 0.46, 0.04], add: 1, soft: 90, a1, clip: SKULL, wob: 0 });
+      D.fill(oval(640, 66, 300, 120), { col: "#010003", a1: 0.97, soft: 84, wob: 0 });
+      for (const m of [-1, 1]) D.fill(oval(640 + m * 182, 232, 86, 214), { col: "#010003", a1: 0.98, soft: 84, wob: 0 });
+      D.line([[611, 293], [630, 293.5], [650, 293.5], [669, 293]], [2, 4.6, 4.6, 2], "#0a0610", { wob: 0 });
+      const under = (q, w) => { D.line(q, [0, w * 3, w * 3, 0], [0.5, 0.2, 0.01], { add: 1, soft: 9, wob: 0 }); D.line(q, [0, w, w, 0], [1.25, 0.62, 0.07], { wob: 0 }); };
+      under([[588, 334], [616, 347], [640, 350], [664, 347], [692, 334]], 4.4);
+      under([[618, 260], [629, 269], [640, 273.5], [651, 269], [662, 260]], 2.6);
       for (const m of [-1, 1]) {
         const x = 640 + m * 60;
-        D.fill(oval(x, 205, 40, 27), { col: "#a9a1b4", a1: 0.75, soft: 16, wob: 0 });
+        D.fill(oval(x, 205, 40, 27), { col: "#57525f", a1: 0.7, soft: 20, wob: 0 });
         D.line([[x - 29, 200], [x - 10, 214], [x + 10, 214], [x + 29, 200]], [2, 5.4, 5.4, 2], "#140c1e", { wob: 0 });
         D.line([[x + m * 27, 203], [x + m * 40, 208]], [4, 0], "#140c1e", { wob: 0 });
-        D.fill(oval(x + m * 24, 236, 21, 11), { col: "#d85a58", a1: 0.55, soft: 9, wob: 0 });
+        D.fill(oval(x + m * 24, 236, 21, 11), { col: "#d85a58", a1: 0.18, soft: 9, wob: 0 });
+        under([[x - 25, 217], [x - 9, 224], [x + 9, 224], [x + 25, 217]], 2);
       }
-      D.line([[510, 268], [522, 340], [566, 378], [640, 392], [714, 378], [758, 340], [770, 268]], [0, 4, 6, 7, 6, 4, 0], [1.7, 0.82, 0.1], { wob: 0 });
     });
     const open = outBack(ramp(2.8, 2.86, t)), [ex, ey] = onFace(701, 199);
     if (open > 0) {
@@ -218,7 +154,7 @@ function armoured(F, t) {
 }
 
 export function shot1(F, t) {
-  loadArmour(F);
+  loadEye(F);
   if (t >= HEAD) return armoured(F, t);
   if (t >= SNAP) { F.begin([0, 0, 0, 1]); return CLEAN; }
   if (t >= CUT) return closeUp(F, t);
