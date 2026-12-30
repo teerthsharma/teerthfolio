@@ -25,6 +25,7 @@ import {
   Vector3,
 } from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
+import { sandAt } from "../../../lib/world/coast";
 import { packVisible } from "../../../lib/world/cull";
 import { DISTRICTS, districtAt } from "../../../lib/world/places";
 import { live } from "../../../lib/world/store";
@@ -162,7 +163,7 @@ function buildSigns() {
     const tiltAxisAngle = rand() * Math.PI * 2;
     const sink = 0.2 + rand() * 0.3;
     return { x: spot.x, z: spot.z, faceAngle: spot.angle + Math.PI, tiltDeg, tiltAxisAngle, sink };
-  });
+  }).filter((s) => sandAt(s.x, s.z) < 0.1); // no tilted warning signs on the beach
 }
 
 // ---- component --------------------------------------------------------------

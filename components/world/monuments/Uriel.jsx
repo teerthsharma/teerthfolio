@@ -3,10 +3,12 @@
 // URIEL: the palm coast's lighthouse. A flame in the lantern holds a small graph; one window of the shaft is lit, and it
 // changes slowly; the beam turns one way, stops on one thing at a time and never washes the whole beach.
 
-import { useFrame } from "@react-three/fiber";
+import { useFrame, useThree } from "@react-three/fiber";
 import { useLayoutEffect, useMemo, useRef } from "react";
-import { BackSide, BoxGeometry, CircleGeometry, Color, ConeGeometry, CylinderGeometry, DoubleSide, Float32BufferAttribute, IcosahedronGeometry, LatheGeometry, MeshBasicMaterial, Object3D, TorusGeometry, Vector2, Vector3 } from "three";
+import { AdditiveBlending, BackSide, BoxGeometry, CircleGeometry, Color, CylinderGeometry, DoubleSide, Float32BufferAttribute, IcosahedronGeometry, LatheGeometry, MeshBasicMaterial, Object3D, RingGeometry, TorusGeometry, Vector2, Vector3 } from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
+import { BEAM_STOPS, SITES } from "../../../lib/world/coast";
+import { dockPoint, PLACE_BY_ID } from "../../../lib/world/places";
 import { live } from "../../../lib/world/store";
 import { smoothstep } from "../life/util";
 import { mat } from "../palette";
@@ -14,15 +16,18 @@ import { mat } from "../palette";
 const TAU = Math.PI * 2;
 const S = 1.7; // the scene's LAB_SCALE: beam targets are read in world metres
 const FOOT = 0.45;
-const DECK = 6.3;
+const DECK = 5.4;
 const FLAME = DECK + 0.2;
 const HEART = FLAME + 0.62;
 const shaftR = (y) => 1.04 - ((y - FOOT) / (DECK - FOOT)) * 0.42;
 // [angle from the camera side, height]: the dark windows, a loose spiral up the front
-const WINDOWS = [[-0.5, 1.75], [0.45, 2.55], [-0.15, 3.3], [0.62, 3.95], [-0.55, 4.55], [0.1, 5.35]];
+const WINDOWS = [[-0.5, 1.7], [0.45, 2.35], [-0.15, 3.0], [0.62, 3.55], [-0.55, 4.1], [0.1, 4.65]];
 const ORDER = [2, 4, 1, 5, 0, 3];
-// [angle, reach in world metres]: what the beam stops on, round the lighthouse
-const STOPS = [[0.1, 8], [1.6, 11], [3.47, 12], [4.55, 9.6], [4.9, 19], [5.6, 13]]; // pup's dock, east sand, lagoon, villa, sigmoid, promenade
+// [angle from the camera side, reach in world metres] of each thing the beam stops on: the dock first, where the pup is
+const polar = (x, z) => [Math.atan2(x - SITES["p-uriel"][0], z - SITES["p-uriel"][1]), Math.hypot(x - SITES["p-uriel"][0], z - SITES["p-uriel"][1])];
+const dock = dockPoint(PLACE_BY_ID["p-uriel"]);
+const STOPS = [[dock.x, dock.z], ...BEAM_STOPS].map(([x, z]) => polar(x, z));
+const POOL = 2.2;
 const DWELL = 2.6;
 const TURN = 2.8;
 const NODES = [[0, 0.02, 0], [-0.27, -0.2, 0.08], [0.25, -0.24, -0.08], [0.3, 0.1, 0.12], [-0.28, 0.14, -0.1], [0.06, 0.4, 0.02], [-0.04, -0.4, -0.12], [0.02, 0.18, 0.28], [0, -0.1, -0.3]];
@@ -59,7 +64,7 @@ function bodyGeo() {
     lathe([[2.5, 0.25], [1.62, 0.26], [1.6, 0.4], [1.48, FOOT], [0, FOOT]], "#fbe7cc", 20),
     lathe([[1.22, FOOT], [1.2, 0.68], [1.08, 0.76], [1.0, 0.78]], "#e2735c"),
     lathe([[shaftR(FOOT), FOOT], [shaftR(2), 2], [shaftR(3.5), 3.5], [shaftR(5), 5], [shaftR(DECK), DECK]], "#f6d3ae", 14, "#fffaec"),
-    ...[2.12, 4.14].map((y) => cyl(shaftR(y + 0.24) + 0.035, shaftR(y) + 0.035, 0.24, 0, y, 0, "#f08a72", 14)),
+    ...[1.95, 3.7].map((y) => cyl(shaftR(y + 0.24) + 0.035, shaftR(y) + 0.035, 0.24, 0, y, 0, "#f08a72", 14)),
     lathe([[shaftR(DECK - 0.5), DECK - 0.5], [0.78, DECK - 0.22], [1.08, DECK - 0.04], [1.14, DECK + 0.06], [1.08, DECK + 0.14], [0, DECK + 0.14]], "#f08a72"),
     paint(new TorusGeometry(1.06, 0.035, 5, 28).rotateX(Math.PI / 2).translate(0, DECK + 0.5, 0), "#7d4f5c"),
     cyl(0.56, 0.62, 0.12, 0, DECK + 0.12, 0, "#e8b04a", 8),
@@ -85,20 +90,25 @@ function bodyGeo() {
   return mergeGeometries(parts);
 }
 
-function fade(source, near, far) {
-  const g = source.toNonIndexed();
+function fade(source, near, far, end = 0) {
+  const g = source.index ? source.toNonIndexed() : source;
   g.deleteAttribute("uv");
   const at = g.attributes.position;
   const out = new Float32Array(at.count * 4);
-  for (let i = 0; i < at.count; i++) out.set([1, 1, 1, far(at.getX(i), at.getY(i), at.getZ(i)) ? 0 : near], i * 4);
+  for (let i = 0; i < at.count; i++) out.set([1, 1, 1, far(at.getX(i), at.getY(i), at.getZ(i)) ? end : near], i * 4);
   g.setAttribute("color", new Float32BufferAttribute(out, 4));
   return g;
 }
 
 function parts() {
-  const flame = lathe([[0, 0], [0.3, 0.06], [0.5, 0.26], [0.55, 0.52], [0.46, 0.84], [0.28, 1.14], [0.1, 1.34], [0, 1.44]], "#ff7a1f", 12);
-  const at = flame.attributes.position, col = flame.attributes.color, base = new Color("#ff4a0a"), tip = new Color("#ffb81a"), c = new Color();
-  for (let i = 0; i < at.count; i++) col.setXYZ(i, ...c.lerpColors(base, tip, at.getY(i) / 1.44).toArray());
+  const flame = lathe([[0, 0], [0.32, 0.06], [0.5, 0.24], [0.55, 0.46], [0.44, 0.68], [0.25, 0.84], [0.14, 1.0], [0.07, 1.2], [0, 1.44]], "#ff8a1f", 14);
+  const at = flame.attributes.position, col = flame.attributes.color, c = new Color();
+  const foot = new Color("#ffe27a"), mid = new Color("#ff8a1f"), tip = new Color("#ff5a14");
+  for (let i = 0; i < at.count; i++) {
+    const y = at.getY(i);
+    col.setXYZ(i, ...(y < 0.62 ? c.lerpColors(foot, mid, y / 0.62) : c.lerpColors(mid, tip, (y - 0.62) / 0.82)).toArray());
+    at.setX(i, at.getX(i) + 0.12 * (y / 1.44) ** 2);
+  }
   const up = new Vector3(0, 1, 0), dir = new Vector3(), o = new Object3D();
   const threads = mergeGeometries(EDGES.map(([i, j]) => {
     const a = new Vector3(...NODES[i]), b = new Vector3(...NODES[j]);
@@ -111,8 +121,9 @@ function parts() {
     flame,
     threads,
     node: new IcosahedronGeometry(1, 1),
-    beam: fade(new ConeGeometry(1, 1, 20, 1, true).translate(0, -0.5, 0).rotateX(-Math.PI / 2), 0.85, (x, y, z) => z > 0.5),
-    pool: fade(new CircleGeometry(1, 28).rotateX(-Math.PI / 2), 0.95, (x, y, z) => Math.hypot(x, z) > 0.5),
+    beam: fade(new CylinderGeometry(0.3, 1, 1, 20, 1, true).translate(0, -0.5, 0).rotateX(-Math.PI / 2), 0.85, (x, y, z) => z > 0.5, 0.3),
+    pool: fade(new RingGeometry(0, 1, 32, 5).rotateX(-Math.PI / 2), 1, (x, y, z) => Math.hypot(x, z) > 0.9),
+    halo: fade(new CircleGeometry(1.5, 32), 0.6, (x, y) => Math.hypot(x, y) > 0.5),
   };
 }
 
@@ -124,16 +135,17 @@ export default function Uriel({ place }) {
   const geo = useMemo(parts, []);
   const look = useMemo(() => ({
     pane: new MeshBasicMaterial({ vertexColors: true, toneMapped: false, side: DoubleSide }),
-    flame: glass("#ffffff", { vertexColors: true, opacity: 0.95, side: BackSide }),
+    flame: glass("#ffffff", { vertexColors: true, side: BackSide }),
     threads: new MeshBasicMaterial({ color: "#ffe58a", toneMapped: false }),
     node: new MeshBasicMaterial({ color: "#fff1b0", toneMapped: false }),
     beam: glass("#ffc94a", { vertexColors: true, opacity: 0.72 }),
-    pool: glass("#ffc445", { vertexColors: true, opacity: 0.7 }),
+    pool: glass("#ffe9a8", { vertexColors: true, opacity: 0.45, blending: AdditiveBlending }), // added light: a normal blend is lost on pale sand
+    halo: glass("#ffb347", { vertexColors: true, blending: AdditiveBlending }),
   }), []);
-  const pane = useRef(null), flame = useRef(null), graph = useRef(null), nodes = useRef(null), beam = useRef(null), pool = useRef(null);
+  const pane = useRef(null), flame = useRef(null), graph = useRef(null), nodes = useRef(null), beam = useRef(null), pool = useRef(null), halo = useRef(null);
   const time = useRef(0);
 
-  const draw = (dt) => {
+  const draw = (dt, camera) => {
     const t = (time.current += dt);
     const k = Math.floor(t / 9), s = t - k * 9;
     const [a, y] = WINDOWS[ORDER[k % ORDER.length]];
@@ -157,21 +169,24 @@ export default function Uriel({ place }) {
     const stop = Math.floor(t / (DWELL + TURN)), u = smoothstep(DWELL, DWELL + TURN, t - stop * (DWELL + TURN));
     const dx = live.seal.x - place.x, dz = live.seal.z - place.z;
     const where = (n) => (n % STOPS.length === 0 && Math.hypot(dx, dz) < 11 ? [Math.atan2(dx, dz), Math.hypot(dx, dz)] : STOPS[n % STOPS.length]);
+    halo.current.quaternion.copy(camera.quaternion);
     const [a0, d0] = where(stop), [a1, d1] = where(stop + 1);
     const angle = a0 + ((((a1 - a0) % TAU) + TAU) % TAU) * u, reach = (d0 + (d1 - d0) * u) / S;
     pool.current.position.set(Math.sin(angle) * reach, 0.06, Math.cos(angle) * reach);
-    pool.current.scale.setScalar(1.5 / S);
-    beam.current.position.set(Math.sin(angle) * 1.18, HEART, Math.cos(angle) * 1.18);
+    pool.current.scale.setScalar(POOL / S);
+    beam.current.position.set(Math.sin(angle) * 0.7, HEART, Math.cos(angle) * 0.7);
     const length = beam.current.position.distanceTo(pool.current.position);
     beam.current.lookAt(beam.current.parent.localToWorld(aim.copy(pool.current.position)));
-    beam.current.scale.set(1.15 / S, 1.15 / S, length);
+    beam.current.scale.set(POOL / S, POOL / S, length);
+    beam.current.material.opacity = 0.72 * (1 - 0.65 * Math.max(0, Math.cos(angle))); // dim on the camera side: the dark windows stay dark
   };
 
+  const camera = useThree((s) => s.camera);
   useLayoutEffect(() => {
-    draw(0);
+    draw(0, camera);
     beam.current.frustumCulled = pool.current.frustumCulled = nodes.current.frustumCulled = false;
   });
-  useFrame((_, dt) => draw(Math.min(dt, 0.05)));
+  useFrame((state, dt) => draw(Math.min(dt, 0.05), state.camera));
 
   return (
     <group>
@@ -184,6 +199,7 @@ export default function Uriel({ place }) {
       </group>
       <mesh ref={beam} geometry={geo.beam} material={look.beam} />
       <mesh ref={pool} geometry={geo.pool} material={look.pool} />
+      <mesh ref={halo} position={[0, HEART, 0]} geometry={geo.halo} material={look.halo} renderOrder={-1} />
     </group>
   );
 }

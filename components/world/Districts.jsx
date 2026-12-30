@@ -9,6 +9,8 @@ import Basalt from "./land/Basalt";
 import Bergs from "./land/Bergs";
 import BlueIce from "./land/BlueIce";
 import Cenotes from "./land/Cenotes";
+import CoastWater from "./land/coast/Water";
+import Promenade from "./land/coast/Promenade";
 import Covenant from "./land/Covenant";
 import Crevasse from "./land/Crevasse";
 import Delta from "./land/Delta";
@@ -72,6 +74,8 @@ export default function Districts() {
       <Basalt />
       <SeaStacks />
       <Atoll />
+      <CoastWater />
+      <Promenade />
       <LabAnomalies />
       <SealColony />
     </>

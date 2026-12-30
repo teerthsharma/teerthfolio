@@ -25,9 +25,9 @@ function paint(g, hex) {
 }
 
 const dent = () => mergeGeometries([
-  paint(new CircleGeometry(0.78, 14), "#8c86d8"),
-  paint(new CircleGeometry(0.5, 12).translate(0, 0.12, 0.001), "#6d66c4"),
-  paint(new RingGeometry(0.78, 1, 14, 1, Math.PI * 1.1, Math.PI * 0.8), "#ffffff"),
+  paint(new CircleGeometry(0.78, 14), "#d9ab69"),
+  paint(new CircleGeometry(0.5, 12).translate(0, 0.12, 0.001), "#c08d4f"),
+  paint(new RingGeometry(0.78, 1, 14, 1, Math.PI * 1.1, Math.PI * 0.8), "#fff0cc"),
 ]).rotateX(-Math.PI / 2).scale(0.8, 1, 1.15);
 
 export default function FootAhead({ place }) {

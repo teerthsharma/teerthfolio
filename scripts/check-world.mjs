@@ -8,8 +8,12 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, 
 import { execFileSync } from "node:child_process";
 import { tmpdir } from "node:os";
 import { fileURLToPath } from "node:url";
-import { SITES } from "../lib/world/coast.js";
 import showcase from "../data/showcase.json" with { type: "json" };
+import { BEAM_STOPS, DEPTH, LAGOON, PROMENADE, SHORE, SITES, VILLAS, lagoonAt, sandAt } from "../lib/world/coast.js";
+import { RIDGES as SASTRUGI_RIDGES } from "../lib/world/sastrugi.js";
+import { WILD_COLLIDERS } from "../lib/world/wild.js";
+import { buildGroups } from "../components/world/life/props-seed.js";
+import { buildFlock } from "../components/world/life/penguins-seed.js";
 import { LOOK_BY_ID } from "../lib/world/looks.js";
 import { CUE_NAMES } from "../lib/world/cutscene/cues.js";
 import { CARDS, cardFor } from "../lib/world/cutscene/cards/index.js";
@@ -21,7 +25,7 @@ import { AWAKE, LINE, auraAt, awakeBeat, awakeCredit, liftAt, skyAt } from "../l
 import { cancelTravel, freshInput, gateApproach } from "../lib/world/travel.js";
 import { pathFollower } from "../lib/world/path.js";
 import { MOTION, createSeal, nearestPlace, stepSeal } from "../lib/world/motion.js";
-import { DISTRICTS, ISLAND_RADIUS, NORTH_RIM, PLACES, PLACE_BY_ID, SPAWN, UPSTREAM_COUNT, UPSTREAM_LEAD, districtAt, dockPoint } from "../lib/world/places.js";
+import { DISTRICTS, ISLAND_RADIUS, LAB_RADIUS, NORTH_RIM, PLACES, PLACE_BY_ID, SPAWN, UPSTREAM_COUNT, UPSTREAM_LEAD, districtAt, dockPoint } from "../lib/world/places.js";
 import { DAM, MOAT, RESERVOIR, RIVER, GLACIER, WATERS, WHIRLPOOL, riverAt, waterGap } from "../lib/world/river.js";
 import { tickSnack } from "../components/world/life/snack.js";
 import { TOYS, blastAt, makeBowling, makeCone, makeStack, makeTnt, tickToys } from "../lib/world/toys.js";
@@ -1156,7 +1160,6 @@ function humanPlay(kind, skill, seed, opts = {}) {
       if (Math.hypot(px - w[0], pz - w[1]) < w[2]) { leg++; if (leg >= route.length) phase = "stage"; }
     }
     if (phase === "stage") { goal = [xd, -46.4, 0.6]; if (px >= xd - 0.4) phase = "dive"; }
-    let want = null; // analog want vector
     if (t >= nextDecide) {
       nextDecide = t + react * (0.6 + 0.8 * r());
       tapAt = t;
@@ -1488,7 +1491,7 @@ if (process.env.LOOP_TABLE) console.log("loop humans (win = 3 clean in a row wit
       assert.ok(R(T.move[0]) - R(T.enter) >= BREATH && R(T.collapse[0]) - R(T.lineB) >= BREATH, `${id}: beats need ${BREATH} s of breath`);
       const total = realLength(id, T.duration);
       assert.ok(total >= 20 && total <= 30, `${id}: ${total.toFixed(1)} s, not 20 to 30`);
-      console.log(`pace ${id}: ${total.toFixed(1)} s; ` + wins.map(([l, f, t]) => (R(t) - R(f)).toFixed(2)).join("/") + (c.credit ? ` credit ${(R(T.collapse[0]) - R(T.credit)).toFixed(2)}` : ""));
+      console.log(`pace ${id}: ${total.toFixed(1)} s; ` + wins.map(([, f, t]) => (R(t) - R(f)).toFixed(2)).join("/") + (c.credit ? ` credit ${(R(T.collapse[0]) - R(T.credit)).toFixed(2)}` : ""));
     }
     // THE RETURN LAW: the pocket holds through the credit and the wipe is the last EXIT s of the clock
     const H = HOLD[id];
@@ -1574,6 +1577,10 @@ if (process.env.LOOP_TABLE) console.log("loop humans (win = 3 clean in a row wit
   assert.deepEqual(u.specs, [{ value: "1.000", label: "recall at 5 on 100 frozen queries" }, { value: "52.7 MiB", label: "server peak" }]);
   assert.deepEqual([at.x, at.z], SITES["p-uriel"]);
   assert.ok(readFileSync(new URL("../components/world/monuments/index.js", import.meta.url), "utf8").includes(`${at.figure.name}: Uriel`), "Uriel has no building");
+  // its beam rests only on the sand and turns one way from the dock: an angle that goes back would sweep a full circle
+  const stops = [[at.x, dockPoint(at).z], ...BEAM_STOPS], turn = stops.map(([x, z]) => (Math.atan2(x - at.x, z - at.z) + Math.PI * 2) % (Math.PI * 2));
+  for (const [x, z] of stops) assert.ok(sandAt(x, z) > 0.9 && Math.hypot(x - at.x, z - at.z) > LAB_RADIUS, `Uriel's beam rests on nothing at ${x}, ${z}`);
+  assert.ok(turn.every((a, i) => i === 0 || a > turn[i - 1]), "Uriel's stops are not in turning order");
   const dir = mkdtempSync(`${tmpdir()}/showcase-`);
   mkdirSync(`${dir}/data`);
   writeFileSync(`${dir}/data/showcase.json`, JSON.stringify(showcase));
@@ -1815,3 +1822,37 @@ for (const [k, g] of Object.entries(buildConcreteWall())) assert.ok(g, `dam-wall
 }
 
 console.log(`world check passed: quality ladder, cutscene cards and moves, bridges, ${PLACES.length} places, dry docks, river source to sea, dam holds, moat fed from the reservoir, districts, radiation everywhere, river between MujoRush and the Google range, trails and bridges, motion, walls, rim, docks, props, toys (TNT, stack, pins, cones), throttle, glide, skid, reaction, bump, arrival, drift, yaw cap, river ride, river exit, island river ride, the whirlpool, the geyser, the highway, MujoRush is solid, mutation looks, the Covenant's meadow and the rig at sea, ${UPSTREAM_COUNT.toLowerCase()} landings in every copy`);
+
+// The palm coast (lib/world/coast.js): sites on sand, a wading lagoon, a beach, a joined promenade, no snow things.
+{
+  for (const [id, [x, z]] of Object.entries(SITES)) {
+    const p = PLACE_BY_ID[id];
+    if (p) {
+      assert.deepEqual([p.x, p.z], [x, z], `${id} is not at its site on the coast`);
+      assert.equal(p.district.zone, "palm-coast", `${id} is not in the palm coast's zone`);
+    }
+    const dock = p ? dockPoint(p) : { x, z: z + 6.6 }; // a lab building's dock
+    assert.ok(sandAt(x, z) > 0.9 && sandAt(dock.x, dock.z) > 0.9, `${id} does not stand on sand`);
+    assert.ok(Math.abs(heightAt(x, z)) <= 0.05 && Math.abs(heightAt(dock.x, dock.z)) <= 0.05, `${id} is not on flat sand`);
+  }
+  for (const [x, z] of LAGOON) assert.ok(Math.abs(heightAt(x, z) + DEPTH) <= 0.03, `the lagoon at ${x}, ${z} is ${heightAt(x, z).toFixed(2)} m deep, not ${DEPTH}`);
+  for (let a = SHORE.from + 0.08; a < SHORE.to - 0.08; a += 0.02) {
+    const at = (r) => heightAt(Math.cos(a) * r, Math.sin(a) * r);
+    assert.ok(at(ISLAND_RADIUS) <= -0.2 && at(ISLAND_RADIUS) >= -0.3 && at(ISLAND_RADIUS + 3) < SEA_Y, `no beach into the sea at ${a.toFixed(2)} rad`);
+    for (let r = ISLAND_RADIUS - 6; r < ISLAND_RADIUS + 16; r += 1) assert.ok(at(r) <= 0.05, `a bank stands on the beach at ${a.toFixed(2)} rad, ${r} m`);
+  }
+  const trails = PATHS.map((wp) => new CatmullRomCurve3(wp.map(([x, z]) => new Vector3(x, 0, z))).getPoints(63));
+  const near = (x, z) => Math.min(...trails.flat().map((p) => Math.hypot(p.x - x, p.z - z)));
+  for (const [x, z] of PROMENADE.line) assert.ok(near(x, z) < 1, `the promenade at ${x}, ${z} is not a trail`);
+  for (const [id, [x, z]] of Object.entries(SITES)) if (id !== "pr-zstd-4724") assert.ok(near(x, z + 6.6) <= 1.5, `${id}'s dock is on no trail`);
+  for (const t of trails) for (const p of t) for (const [x, z, r] of VILLAS) assert.ok(Math.hypot(p.x - x, p.z - z) >= r + 1.1, `a trail runs into the villa at ${x}, ${z} (${p.x.toFixed(1)}, ${p.z.toFixed(1)})`);
+  for (const [ox, oz] of [[-55, -5], [-60, 24], [-98, 14]]) assert.ok(near(ox, oz) > 8, `a trail still leads to the old site at ${ox}, ${oz}`);
+  const toolkit = dockPoint(PLACE_BY_ID["p-topological-ml-toolkit"]), mono = dockPoint(PLACE_BY_ID["p-monodromy"]);
+  const at = (t, d) => t.findIndex((p) => Math.hypot(p.x - d.x, p.z - d.z) < 0.6);
+  const link = trails.find((t) => at(t, mono) >= 0 && at(t, toolkit) > at(t, mono));
+  assert.ok(link && link.slice(at(link, mono), at(link, toolkit) + 1).every((p) => lagoonAt(p.x, p.z) === 0), "the trail from Monodromy to the toolkit wades the lagoon");
+  const toys = buildToys();
+  const snowy = [...Object.values(buildGroups()).flat(), ...buildFlock(), ...toys.cones, ...toys.tnt, ...SASTRUGI_RIDGES, ...WILD_COLLIDERS];
+  for (const p of snowy) assert.ok(sandAt(p.x, p.z) < 0.3, `a snow thing (${p.kind ?? p.land ?? "ridge"}) stands on the sand at ${p.x.toFixed(1)}, ${p.z.toFixed(1)}`);
+}
+console.log("coast check passed: sites on sand, the lagoon's depth, the beach, the promenade, nothing snowy on the sand");

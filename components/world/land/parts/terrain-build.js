@@ -14,8 +14,9 @@
 
 // No React and no DOM here: ground.worker.js runs it off the main thread.
 import { BufferAttribute, BufferGeometry, Color, Float32BufferAttribute } from "three";
+import { sandAt } from "../../../../lib/world/coast";
 import { ISLAND_RADIUS, ZONES } from "../../../../lib/world/places";
-import { fbm, groundAt, KEEP_TOP } from "../../../../lib/world/terrain";
+import { beachAt, fbm, groundAt, KEEP_TOP } from "../../../../lib/world/terrain";
 import { regionChannels, regionWeights, zoneWeights } from "../../../../lib/world/regions";
 import { HIDEOUT } from "../../../../lib/world/hideout";
 import { C } from "../../palette";
@@ -66,6 +67,10 @@ const K = {
   crust: col("#f4f6fb"),
   scoria: col("#b86a4a"),
   scoriaRim: col("#e9a36b"),
+  sand: col("#f9e3ae"),
+  sandWarm: col("#f8d9a2"),
+  sandWet: col("#d9b47c"),
+  lagoonBed: col("#d9cb8e"),
 };
 const BAND = [col("#6f7dff"), col("#b79bff"), col("#ffb39a"), col("#ffe2a8")];
 const TRAV = [col("#fff4e6"), col("#ff9aa2"), col("#fff4e6"), col("#ffc933")];
@@ -154,6 +159,17 @@ function zoneTint(out, x, z, shade = 0, scale = 1) {
   return out.lerp(zoneMix.multiplyScalar(1 / sum), t * scale * (k / sum));
 }
 
+// Sand over whatever the ground wears, snow melting into it in wet patches. Returns how much sand lies here.
+function sandTint(out, x, z, h) {
+  const s = sandAt(x, z);
+  if (s <= 0) return 0;
+  const melt = s01(0.05, 0.95, s + (fbm(x / 1.9, z / 1.9) - 0.5) * 1.3);
+  dry.copy(K.sand).lerp(K.sandWarm, s01(0.4, 0.65, fbm(x / 9, z / 6 + 4))).lerp(K.sandWet, s01(-0.14, -0.25, h)).lerp(K.lagoonBed, s01(-0.16, -0.28, h) * s01(110, 104, Math.hypot(x, z)));
+  out.lerp(K.sandWet, 0.55 * s01(0, 0.5, melt)).lerp(dry, s01(0.3, 0.8, melt));
+  return s;
+}
+const dry = new Color();
+
 // Smooth colour for a plain vertex.
 function plainColor(out, x, z, h, g) {
   if (g.gap < 0 && !g.coast) return out.copy(K.wet).lerp(K.bed, s01(-0.3, -0.8, h)).lerp(K.bedDeep, s01(-0.8, -2.6, h));
@@ -226,17 +242,27 @@ export function buildTerrain() {
   const N = Array.from(gridNormal);
   const COL = new Array(n * 3);
   const RG = new Array(n * 4);
+  const SAND = new Array(n); // ripple strength: sand near the sea
   const c = new Color();
   const g = {};
   const at = (i) => INFO_KEYS.forEach((k, j) => (g[k] = info[i * INFO_KEYS.length + j]));
   for (let i = 0; i < n; i++) {
     at(i);
     regionWeights(pos[i * 3], pos[i * 3 + 2], W);
-    plainColor(c, pos[i * 3], pos[i * 3 + 2], pos[i * 3 + 1], g);
+    const x = pos[i * 3], z = pos[i * 3 + 2];
+    plainColor(c, x, z, pos[i * 3 + 1], g);
+    const s = sandTint(c, x, z, pos[i * 3 + 1]);
     COL[i * 3] = c.r;
     COL[i * 3 + 1] = c.g;
     COL[i * 3 + 2] = c.b;
     regionChannels(W, RGF, 0);
+    if (s > 0) { // on sand: no snow glitter, a grain, a wet sheen at the water
+      RGF[0] = Math.max(RGF[0], 0.3 * s * s01(-0.04, -0.15, pos[i * 3 + 1]));
+      RGF[1] *= 1 - s;
+      RGF[2] = Math.max(RGF[2], 0.45 * s);
+      RGF[3] = Math.max(RGF[3], s);
+    }
+    SAND[i] = Math.round(255 * s * beachAt(x, z) * s01(100, 110, Math.hypot(x, z)));
     for (let k = 0; k < 4; k++) RG[i * 4 + k] = Math.round(RGF[k] * 255);
   }
   const index = [];
@@ -279,6 +305,7 @@ export function buildTerrain() {
         const cx = (pos[i0 * 3] + pos[i1 * 3] + pos[i2 * 3]) / 3;
         const cz = (pos[i0 * 3 + 2] + pos[i1 * 3 + 2] + pos[i2 * 3 + 2]) / 3;
         zoneTint(c, cx, cz, s01(0.9, 0.6, ny), s01(0.55, 0.8, (c.r + c.g + c.b) / 3));
+        sandTint(c, cx, cz, (y(i0) + y(i1) + y(i2)) / 3);
       }
       for (const i of [i0, i1, i2]) {
         index.push(P.length / 3);
@@ -286,6 +313,7 @@ export function buildTerrain() {
         N.push(fx, fy, fz);
         COL.push(c.r, c.g, c.b);
         RG.push(RG[i * 4], RG[i * 4 + 1], RG[i * 4 + 2], RG[i * 4 + 3]);
+        SAND.push(SAND[i]);
       }
     }
   }
@@ -295,6 +323,7 @@ export function buildTerrain() {
   geo.setAttribute("normal", new Float32BufferAttribute(N, 3));
   geo.setAttribute("color", new Float32BufferAttribute(COL, 3));
   geo.setAttribute("aRegion", new BufferAttribute(new Uint8Array(RG), 4, true));
+  geo.setAttribute("aSand", new BufferAttribute(new Uint8Array(SAND), 1, true));
   geo.setIndex(index);
   return tiles(geo);
 }
@@ -311,6 +340,7 @@ function tiles(geo) {
   const N = geo.attributes.normal.array;
   const K = geo.attributes.color.array;
   const R = geo.attributes.aRegion.array;
+  const S = geo.attributes.aSand.array;
   const idx = geo.index.array;
   const by = new Map();
   for (let t = 0; t < idx.length; t += 3) {
@@ -328,6 +358,7 @@ function tiles(geo) {
     const n = [];
     const k = [];
     const r = [];
+    const sa = [];
     const ix = list.map((v) => {
       let j = remap.get(v);
       if (j === undefined) {
@@ -337,6 +368,7 @@ function tiles(geo) {
         n.push(N[v * 3], N[v * 3 + 1], N[v * 3 + 2]);
         k.push(K[v * 3], K[v * 3 + 1], K[v * 3 + 2]);
         r.push(R[v * 4], R[v * 4 + 1], R[v * 4 + 2], R[v * 4 + 3]);
+        sa.push(S[v]);
       }
       return j;
     });
@@ -345,6 +377,7 @@ function tiles(geo) {
     g.setAttribute("normal", new Float32BufferAttribute(n, 3));
     g.setAttribute("color", new Float32BufferAttribute(k, 3));
     g.setAttribute("aRegion", new BufferAttribute(new Uint8Array(r), 4, true));
+    g.setAttribute("aSand", new BufferAttribute(new Uint8Array(sa), 1, true));
     g.setIndex(new BufferAttribute(remap.size < 65536 ? new Uint16Array(ix) : new Uint32Array(ix), 1));
     g.computeBoundingSphere();
     out.push(g);
