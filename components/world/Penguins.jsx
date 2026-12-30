@@ -18,6 +18,7 @@ import { buildFlock } from "./life/penguins-seed";
 import { damp, easeOutBack, smoothstep, wrapAngle } from "./life/util";
 import { tickSnack } from "./life/snack";
 import { C } from "./palette";
+import { deckY } from "../../lib/world/bridges";
 
 const SIDES = [-1, 1];
 const WANDER_EDGE = ISLAND_RADIUS - 5; // penguins turn back this far from the rim
@@ -396,21 +397,22 @@ export default function Penguins() {
       const u = p.edible ? (t - p.edibleAt) / 0.6 : 0;
       const scale = p.gone ? 0 : size * (p.edible ? Math.max(0, 1 - u * 4) : p.respawnAt !== undefined ? easeOutBack(Math.min(1, (t - p.respawnAt) / 0.35)) : 1);
       const snackScale = p.edible ? size * easeOutBack(Math.min(1, Math.max(0, (u - 0.2) / 0.8))) : 0;
-      dummy.position.set(p.x, 0.08 + Math.abs(Math.sin(t * 3 + i)) * 0.1 * (p.edible ? 1 : 0), p.z);
+      const deck = deckY(p.x, p.z);
+      dummy.position.set(p.x, deck + 0.08 + Math.abs(Math.sin(t * 3 + i)) * 0.1 * (p.edible ? 1 : 0), p.z);
       dummy.rotation.set(0, p.yaw + Math.sin(t * 2 + i) * 0.25, 0);
       dummy.scale.setScalar(snackScale);
       dummy.updateMatrix();
       snacks.setMatrixAt(i, dummy.matrix);
       for (let s = 0; s < 2; s++) {
         const a = t * 2.2 + s * Math.PI + i;
-        dummy.position.set(p.x + Math.cos(a) * 0.55 * size, (0.9 + 0.15 * Math.sin(t * 4 + s)) * size, p.z + Math.sin(a) * 0.55 * size);
+        dummy.position.set(p.x + Math.cos(a) * 0.55 * size, deck + (0.9 + 0.15 * Math.sin(t * 4 + s)) * size, p.z + Math.sin(a) * 0.55 * size);
         dummy.rotation.set(0, a, 0);
         dummy.scale.setScalar(snackScale > 0.05 ? size * (0.8 + 0.4 * Math.sin(t * 6 + s * 2)) : 0);
         dummy.updateMatrix();
         sparkles.setMatrixAt(i * 2 + s, dummy.matrix);
       }
 
-      dummy.position.set(p.x, bob + p.hop, p.z);
+      dummy.position.set(p.x, deck + bob + p.hop, p.z);
       // Default Euler order 'XYZ' tips pitch/roll about world X, sideways
       // for a penguin facing +-x; 'YXZ' keeps pitch and roll on the body's
       // own axes regardless of yaw.
@@ -440,7 +442,7 @@ export default function Penguins() {
         const lift = Math.max(0, Math.sin(stepPhase)) * 0.05;
         dummy.position.set(
           p.x + localX * Math.cos(p.yaw) + localZ * Math.sin(p.yaw),
-          0.03 * scale + lift,
+          deck + 0.03 * scale + lift,
           p.z - localX * Math.sin(p.yaw) + localZ * Math.cos(p.yaw),
         );
         dummy.rotation.set(0, p.yaw, 0);

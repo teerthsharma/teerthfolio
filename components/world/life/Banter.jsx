@@ -6,7 +6,8 @@
 import { useFrame, useThree } from "@react-three/fiber";
 import { useEffect, useRef } from "react";
 import { Vector3 } from "three";
-import { createBanter, drop, gossipAt, hushed, layBubble, spotsFor, stepBanter, upFor, voiceOf } from "../../../lib/world/banter";
+import { TROLL_SPOT, createBanter, drop, gossipAt, hushed, layBubble, spotsFor, stepBanter, upFor, voiceOf } from "../../../lib/world/banter";
+import { TROLL, troll } from "../../../lib/world/bridges";
 import { echoes } from "../../../lib/world/echoes";
 import { ev } from "../../../lib/world/events";
 import { plinthLift } from "../../../lib/world/plinth";
@@ -24,7 +25,8 @@ const seen = (x, y, size, pad) => x >= pad && x <= size.width - pad && y >= pad 
 
 function head(who, spot, below) {
   const s = live.seal;
-  if (who === "pup") return [s.x, stand(s.x, s.z, below) + 1.85, s.z];
+  if (who === "pup") return [s.x, stand(s.x, s.z, below) + (s.lift > 0 ? s.lift : 0) + 1.85, s.z];
+  if (spot.troll) return troll.head;
   if (spot.statue !== undefined) return [spot.at.x, 2.6, spot.at.z];
   const g = gossipAt(spot.at, who === "b" ? 1 : 0);
   return [g.x, below ? 1.1 : stand(g.x, g.z) + 1.25, g.z];
@@ -72,7 +74,11 @@ export default function Banter() {
       const [x, y, heard] = mouth(who, spot);
       return heard && !b.chrome.some((r) => x > r.left && x < r.right && y > r.top && y < r.top + 0.7 * (r.bottom - r.top) && r.bottom < size.height * 0.75);
     });
-    const talk = stepBanter(b.state, t, s, spotsFor({ below: ui.below, caught: story.caught, speed: s.speed }), hushed(ui, live, chased(s)), b.shown, ready);
+    const spots = spotsFor({ below: ui.below, caught: story.caught, speed: s.speed });
+    // the troll is heard only while its head is over the rail, and nobody talks over it
+    const up = !ui.below && troll.at !== null && t - troll.at > TROLL.eyes + TROLL.rise && t - troll.at < TROLL.down;
+    if (up && b.state.talk && !b.state.talk.spot.troll) drop(b.state, t);
+    const talk = stepBanter(b.state, t, s, up ? [TROLL_SPOT] : spots, hushed(ui, live, chased(s)), b.shown, ready);
     const hush = () => {
       b.box.dataset.on = "false";
       Object.assign(b, { talk: null, shown: false });

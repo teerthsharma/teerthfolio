@@ -26,6 +26,7 @@ import { AWAKE, LINE, auraAt, awakeBeat, awakeCredit, liftAt, skyAt } from "../l
 import { cancelTravel, freshInput, gateApproach } from "../lib/world/travel.js";
 import { pathFollower } from "../lib/world/path.js";
 import { MOTION, createSeal, nearestPlace, stepSeal } from "../lib/world/motion.js";
+import { ARCH, SPANS, TROLL_BRIDGE, across, along, profile, stepTroll, xAt, zAt } from "../lib/world/bridges.js";
 import { DISTRICTS, ISLAND_RADIUS, LAB_RADIUS, NORTH_RIM, PLACES, PLACE_BY_ID, RADIATION_RADIUS, SPAWN, UPSTREAM_COUNT, UPSTREAM_LEAD, districtAt, dockPoint } from "../lib/world/places.js";
 import { DAM, MOAT, RESERVOIR, RIVER, GLACIER, WATERS, WHIRLPOOL, riverAt, waterGap } from "../lib/world/river.js";
 import { tickSnack } from "../components/world/life/snack.js";
@@ -830,6 +831,83 @@ for (const b of RIVER.bridges) {
   const past = (walker.x - b.x) * across.x + (walker.z - b.z) * across.z;
   assert.ok(wettest === 0, `${b.name}: the seal got wet crossing the deck (${wettest.toFixed(2)})`);
   assert.ok(past > at.half, `${b.name}: the seal never reached the far bank`);
+}
+
+// The arches (lib/world/bridges.js): a walker is on the wood at every sample both ways, a dash hops the crest and lands with
+// a thump, a swimmer passes under by its own height and leaps out beyond, and nothing climbs a deck from the water or a side.
+{
+  const open = { colliders: [], radius: 1000 };
+  const drive = (seal, seconds, controls, each) => {
+    for (let t = 0; t < seconds; t += 1 / 120) {
+      stepSeal(seal, controls, 1 / 120, open);
+      each?.(seal);
+    }
+  };
+  const inside = (b, p) => Math.abs(along(b, p.x, p.z)) <= b.width / 2 && Math.abs(across(b, p.x, p.z)) < b.span / 2;
+  const at = (b, a, s) => createSeal(xAt(b, a, s), zAt(b, a, s));
+  let flanks = 0;
+  for (const b of SPANS) {
+    for (const way of [1, -1]) {
+      for (const boost of [false, true]) {
+        const seal = at(b, -way * (b.span / 2 + 2), 0), input = { x: way * b.fz, z: -way * b.fx };
+        let samples = 0, worst = 0, air = 0, high = 0, notes = [];
+        drive(seal, 4, { input, boost }, (p) => {
+          air = Math.max(air, p.jump);
+          if (p.plank !== notes.length && p.note !== undefined && p.deck) notes.push(p.note);
+          if (!inside(b, p)) return;
+          samples++;
+          high = Math.max(high, p.lift);
+          worst = Math.max(worst, Math.abs(p.lift - profile(b.span, across(b, p.x, p.z))) + p.water);
+        });
+        assert.ok(samples > 20 && worst < 1e-9, `${b.name}: the walker left the wood by ${worst.toFixed(3)} m (${samples} samples)`);
+        assert.ok(high > 1.3, `${b.name}: the crest is only ${high.toFixed(2)} m`);
+        assert.ok(way * across(b, seal.x, seal.z) > b.half && seal.lift === 0, `${b.name}: the walker never came off the far bank`);
+        assert.equal(air > 0.3, boost, `${b.name}: ${boost ? "a dash did not hop" : "a walk hopped"} (${air.toFixed(2)} m)`);
+        if (!boost) assert.deepEqual(notes, way > 0 ? [...notes].sort((p, q) => p - q) : [...notes].sort((p, q) => q - p), `${b.name}: the planks do not run up one way and down the other`);
+        if (!boost) assert.ok(new Set(notes).size >= 5, `${b.name}: only ${new Set(notes).size} notes across`);
+      }
+    }
+    // walking into the side of the arch from dry land, a pup stays beside it
+    for (const [end, flank] of [[1, 1], [1, -1], [-1, 1], [-1, -1]]) {
+      const a = end * (b.half + 0.2);
+      if ([0, 1, 2].some((k) => riverAt(xAt(b, a, flank * (b.width / 2 + k)), zAt(b, a, flank * (b.width / 2 + k))).inside) || profile(b.span, a) <= 0.35) continue;
+      flanks++;
+      drive(at(b, a, flank * (b.width / 2 + 2)), 1.5, { input: { x: -flank * b.fx, z: -flank * b.fz } }, (p) => assert.ok(!p.deck, `${b.name}: climbed the arch through its rail`));
+    }
+  }
+  assert.ok(flanks >= 4, `only ${flanks} dry flanks were walked into`);
+  for (const name of ["Planimeter Bridge", "Moat Road Bridge", "Beach Bridge"]) {
+    const b = SPANS.find((x) => x.name === name);
+    for (const [a, paddle] of [[0, 0], [0.55, 0], [-0.55, 0], [0.8, 0], [0, 1], [0, -1]]) {
+      const run = `${name}, swimming ${a} of a half-width off centre, paddling ${paddle}`;
+      const seal = at(b, a * b.half, -b.width / 2 - 6);
+      let under = 0, gap = Infinity, leapt = 0, sank = 0, last = 0;
+      drive(seal, 0.3, {});
+      last = seal.lift + seal.jump;
+      drive(seal, 2.5, paddle ? { input: { x: paddle * b.fz, z: -paddle * b.fx } } : {}, (p) => {
+        const s = along(b, p.x, p.z), y = p.lift + p.jump;
+        assert.ok(!p.deck, `${run}: popped on top of the deck`);
+        assert.ok(Math.abs(y - last) < 0.45, `${run}: the pup jumped ${(y - last).toFixed(2)} m in a step`);
+        last = y;
+        if (s > b.width / 2) leapt = Math.max(leapt, y);
+        if (!inside(b, p)) return;
+        under++;
+        sank = Math.min(sank, y);
+        gap = Math.min(gap, profile(b.span, across(b, p.x, p.z)) - (y + ARCH.tall));
+      });
+      if (paddle && !under) continue; // paddled ashore before it got there
+      assert.ok(under > 5 && gap >= 0, `${run}: ${under} samples under the deck, ${gap.toFixed(2)} m to spare`);
+      assert.ok(along(b, seal.x, seal.z) > b.width / 2 + 3, `${run}: stuck at ${along(b, seal.x, seal.z).toFixed(1)}`);
+      assert.ok(leapt > 0.5 && seal.splash >= 2 && sank < -1.5, `${run}: no leap out (${leapt.toFixed(2)} m)`);
+    }
+  }
+  // the troll draws once an approach, whatever the frames
+  const state = { at: null, near: false };
+  let draws = 0;
+  const rand = () => (draws++, 0);
+  for (let t = 0; t < 20; t += 0.1) stepTroll(state, t, { x: TROLL_BRIDGE.x, z: TROLL_BRIDGE.z }, rand);
+  assert.equal(draws, 1, "the troll was drawn again without the pup going away");
+  assert.equal(state.at, null, "the troll never goes back under");
 }
 
 // Click-to-move: an 8 m straight move doesn't overshoot much, and doesn't

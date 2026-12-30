@@ -15,6 +15,7 @@ import { buildGroups } from "./life/props-seed";
 import { easeOutBack } from "./life/util";
 import { Blobs } from "./MoverShadow";
 import { C } from "./palette";
+import { deckY } from "../../lib/world/bridges";
 
 // ---- geometry, built once -------------------------------------------------
 
@@ -166,7 +167,7 @@ function rollBall(p, mesh, i, dt) {
     tmpQ.setFromAxisAngle(tmpAxis, (s * dt) / p.radius);
     p.q.premultiply(tmpQ);
   }
-  dummy.position.set(p.x, p.radius * (p.kind === "snowball" ? 0.92 : 1), p.z);
+  dummy.position.set(p.x, deckY(p.x, p.z) + p.radius * (p.kind === "snowball" ? 0.92 : 1), p.z);
   dummy.quaternion.copy(p.q);
   dummy.scale.setScalar(p.radius);
   dummy.updateMatrix();
@@ -221,7 +222,7 @@ export default function Props() {
       for (let i = 0; i < groups.ring.length; i++) {
         const p = groups.ring[i];
         p.yaw += p.spin * dt;
-        dummy.position.set(p.x, 0.15, p.z);
+        dummy.position.set(p.x, deckY(p.x, p.z) + 0.15, p.z);
         dummy.rotation.set(0, p.yaw, 0);
         dummy.scale.setScalar(1);
         dummy.updateMatrix();
@@ -235,7 +236,7 @@ export default function Props() {
       for (let i = 0; i < groups.crate.length; i++) {
         const p = groups.crate[i];
         p.yaw += p.spin * dt * 0.5;
-        dummy.position.set(p.x, 0, p.z);
+        dummy.position.set(p.x, deckY(p.x, p.z), p.z);
         dummy.rotation.set(0, p.yaw, 0);
         dummy.scale.setScalar(1);
         dummy.updateMatrix();
@@ -280,7 +281,7 @@ export default function Props() {
             if (idx !== -1) live.props.splice(idx, 1);
             live.gulp = (live.gulp ?? 0) + 1;
           } else {
-            dummy.position.set(p.x, flopY, p.z);
+            dummy.position.set(p.x, deckY(p.x, p.z) + flopY, p.z);
             // Roll about the long (Z) axis in the body's own frame, not
             // world X: 'YXZ' order keeps that true regardless of yaw.
             dummy.rotation.set(0, p.yaw, flopRoll + p.side, "YXZ");
@@ -310,7 +311,7 @@ export default function Props() {
             p.respawnAt = undefined;
           }
         }
-        dummy.position.set(p.x, 0, p.z);
+        dummy.position.set(p.x, deckY(p.x, p.z), p.z);
         dummy.rotation.set(0, p.yaw, 0);
         dummy.scale.setScalar(p.scale);
         dummy.updateMatrix();

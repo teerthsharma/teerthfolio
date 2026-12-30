@@ -16,6 +16,7 @@ import { live } from "../../lib/world/store";
 import { WORLD } from "./Controller";
 import { solidProps, buildToys } from "./life/toys-seed";
 import { easeOutBack } from "./life/util";
+import { deckY } from "../../lib/world/bridges";
 
 // ---- geometry, built once ---------------------------------------------------
 
@@ -174,7 +175,7 @@ export default function Toys() {
         const k = lit ? 1 + 0.06 * Math.sin(t * 38) : 1;
         const s = easeOutBack(p.pop);
         p.yaw += p.spin * dt * 0.5;
-        dummy.position.set(p.x, 0, p.z);
+        dummy.position.set(p.x, deckY(p.x, p.z), p.z);
         dummy.rotation.set(0, p.yaw + (lit ? Math.sin(t * 46) * 0.07 : 0), 0);
         dummy.scale.set(s * k, s / k, s * k);
         tnt.setColorAt(i, lit && Math.sin(t * 24) > 0 ? HOT : WHITE);
@@ -190,7 +191,7 @@ export default function Toys() {
     cubes.forEach((p, i) => {
       p.yaw += p.spin * dt;
       const tilt = p.tilt ?? 0;
-      dummy.position.set(p.x, p.y ?? 0, p.z);
+      dummy.position.set(p.x, deckY(p.x, p.z) + (p.y ?? 0), p.z);
       dummy.rotation.set(tilt * 0.6 * Math.sin(p.yaw), p.yaw, tilt * 0.5 * Math.cos(p.yaw));
       dummy.scale.setScalar(easeOutBack(p.pop));
       dummy.updateMatrix();
@@ -202,7 +203,7 @@ export default function Toys() {
     const pin = pinRef.current;
     toys.bowling.pins.forEach((p, i) => {
       p.yaw += p.spin * dt;
-      dummy.position.set(p.x, p.lie * 0.11, p.z);
+      dummy.position.set(p.x, deckY(p.x, p.z) + p.lie * 0.11, p.z);
       dummy.rotation.set(p.lie * 1.5, p.down ? p.fallDir : p.yaw, 0, "YXZ");
       dummy.scale.setScalar(easeOutBack(p.pop));
       dummy.updateMatrix();
@@ -219,7 +220,7 @@ export default function Toys() {
       axis.set(b.vz, 0, -b.vx).divideScalar(sp);
       b.q.premultiply(spin.setFromAxisAngle(axis, (sp * dt) / b.radius));
     }
-    dummy.position.set(b.x, b.radius, b.z);
+    dummy.position.set(b.x, deckY(b.x, b.z) + b.radius, b.z);
     dummy.quaternion.copy(b.q);
     dummy.scale.setScalar(b.radius * easeOutBack(b.pop));
     dummy.updateMatrix();
@@ -229,7 +230,7 @@ export default function Toys() {
     // Cones: tip over and slide, then stand up again with a spring.
     const cone = coneRef.current;
     toys.cones.forEach((p, i) => {
-      dummy.position.set(p.x, p.lie * 0.22, p.z);
+      dummy.position.set(p.x, deckY(p.x, p.z) + p.lie * 0.22, p.z);
       dummy.rotation.set(p.lie * 1.3, p.down ? p.fallDir : p.yaw, 0, "YXZ");
       dummy.scale.setScalar(easeOutBack(p.pop));
       dummy.updateMatrix();

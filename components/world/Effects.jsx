@@ -236,6 +236,7 @@ export default function Effects() {
     jumpAt: -1,
     jumped: true,
     water: 0,
+    splash: 0,
     ride: 0,
     foamSide: 1,
   });
@@ -446,6 +447,8 @@ export default function Effects() {
     if (riding && !st.ride) splashBurst(spray, seal.x, seal.z, 2);
     else if (!riding && st.ride) splashBurst(spray, seal.x, seal.z, 2 + 1.5 * (seal.loopClean ? seal.loopStreak || 3 : 0));
     else if (wetNow !== st.water > 0.05) splashBurst(spray, seal.x, seal.z);
+    if ((seal.splash || 0) !== st.splash) splashBurst(spray, seal.x, seal.z, 2); // out from under a bridge, and back in
+    st.splash = seal.splash || 0;
     st.water = wetNow || st.ride ? 1 : 0; // the frame it leaves the ribbon still counts as wet
     st.ride = riding;
     if (riding) {
