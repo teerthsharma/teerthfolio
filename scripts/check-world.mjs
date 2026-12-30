@@ -9,7 +9,7 @@ import { execFileSync } from "node:child_process";
 import { tmpdir } from "node:os";
 import { fileURLToPath } from "node:url";
 import showcase from "../data/showcase.json" with { type: "json" };
-import { BEAM_STOPS, DEPTH, LAGOON, PROMENADE, SHORE, SITES, VILLAS, lagoonAt, sandAt } from "../lib/world/coast.js";
+import { beamTour, DEPTH, LAGOON, PROMENADE, SHORE, SITES, VILLAS, lagoonAt, sandAt } from "../lib/world/coast.js";
 import { RIDGES as SASTRUGI_RIDGES } from "../lib/world/sastrugi.js";
 import { WILD_COLLIDERS } from "../lib/world/wild.js";
 import { buildGroups } from "../components/world/life/props-seed.js";
@@ -1577,10 +1577,13 @@ if (process.env.LOOP_TABLE) console.log("loop humans (win = 3 clean in a row wit
   assert.deepEqual(u.specs, [{ value: "1.000", label: "recall at 5 on 100 frozen queries" }, { value: "52.7 MiB", label: "server peak" }]);
   assert.deepEqual([at.x, at.z], SITES["p-uriel"]);
   assert.ok(readFileSync(new URL("../components/world/monuments/index.js", import.meta.url), "utf8").includes(`${at.figure.name}: Uriel`), "Uriel has no building");
-  // its beam rests only on the sand and turns one way from the dock: an angle that goes back would sweep a full circle
-  const stops = [[at.x, dockPoint(at).z], ...BEAM_STOPS], turn = stops.map(([x, z]) => (Math.atan2(x - at.x, z - at.z) + Math.PI * 2) % (Math.PI * 2));
+  // its beam rests only on the sand and goes there and back by the short way: no long swing round the tower
+  const d = dockPoint(at), stops = beamTour([d.x, d.z]), angle = ([x, z]) => Math.atan2(x - at.x, z - at.z);
   for (const [x, z] of stops) assert.ok(sandAt(x, z) > 0.9 && Math.hypot(x - at.x, z - at.z) > LAB_RADIUS, `Uriel's beam rests on nothing at ${x}, ${z}`);
-  assert.ok(turn.every((a, i) => i === 0 || a > turn[i - 1]), "Uriel's stops are not in turning order");
+  stops.forEach((p, i) => {
+    const step = angle(stops[(i + 1) % stops.length]) - angle(p), deg = (Math.abs(Math.atan2(Math.sin(step), Math.cos(step))) * 180) / Math.PI;
+    assert.ok(deg <= 70, `Uriel's beam swings ${deg.toFixed(0)} degrees from stop ${i}`);
+  });
   const dir = mkdtempSync(`${tmpdir()}/showcase-`);
   mkdirSync(`${dir}/data`);
   writeFileSync(`${dir}/data/showcase.json`, JSON.stringify(showcase));
