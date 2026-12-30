@@ -94,7 +94,7 @@ export default function Seal() {
     else groundPlane(under, s.x, s.z, Math.max(floor, heightAt(s.x, s.z)) + 0.02);
     pupShadow.uniforms.uOn.value = s.ride || !groundShown(state.scene) ? 0 : 1;
     root.current.rotation.order = "YXZ";
-    root.current.rotation.x = s.ride ? -s.ridePitch : s.pitch || 0;
+    root.current.rotation.x = s.ride ? -s.ridePitch : calm && s.leap > 0 ? 0 : s.pitch || 0;
     root.current.rotation.y = s.heading + drive.bodyYaw;
     // cutscene moves roll and scale the pup; clear it every frame so none can leave it on its side
     root.current.rotation.z = s.ride ? 0 : s.roll || 0;

@@ -100,7 +100,9 @@ export default function Banter() {
     const g = stand(s.x, s.z, ui.below), [left] = screen(s.x - 0.85, g + 0.6, s.z), [right] = screen(s.x + 0.85, g + 0.6, s.z);
     const pup = { left, right, top: screen(s.x, g + 1.65, s.z)[1], bottom: screen(s.x, g, s.z)[1] };
     const w = b.box.offsetWidth, h = b.box.offsetHeight;
-    let at = w ? layBubble(x, y, w, h, size.width, size.height, [...b.chrome, pup], b.shown ? b.at.n : 0) : null;
+    const low = talk.spot.troll ? Math.max(y, Math.max(size.height / 2, pup.bottom) + h + 16) : y; // the troll's words stay in the lower half, with no tail once they leave its head
+    b.box.dataset.tail = low > y + h ? "none" : "";
+    let at = w ? layBubble(x, low, w, h, size.width, size.height, [...b.chrome, pup], b.shown ? b.at.n : 0) : null;
     if (!at && b.shown) { // a line once shown stays up: where it was, lifted off the pup
       at = { ...b.at, left: Math.max(8, Math.min(size.width - w - 8, b.at.left)) };
       if (at.left < pup.right && at.left + w > pup.left && at.top < pup.bottom && at.top + h > pup.top) at.top = Math.max(8, pup.top - h - 6);

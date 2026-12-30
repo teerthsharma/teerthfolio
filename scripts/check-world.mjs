@@ -901,6 +901,34 @@ for (const b of RIVER.bridges) {
       assert.ok(leapt > 0.5 && seal.splash >= 2 && sank < -1.5, `${run}: no leap out (${leapt.toFixed(2)} m)`);
     }
   }
+  // swimming in from a bank beside a deck, the duck is a dive and never a drop
+  for (const b of SPANS) {
+    for (const side of [-1, 1]) {
+      for (let s0 = -8; s0 <= -2.5; s0 += 0.5) {
+        const seal = at(b, side * (b.half + 1.6), s0), input = { x: b.fx - side * b.fz, z: b.fz + side * b.fx };
+        let last = 0;
+        drive(seal, 1.5, { input }, (p) => {
+          const y = p.lift + p.jump;
+          assert.ok(last - y < 0.2 && y - last < 0.4, `${b.name}: swimming in at ${s0} m the pup's height stepped ${(y - last).toFixed(2)} m`); // up: the ramp foot is a kerb
+          last = y;
+        });
+      }
+    }
+  }
+  // paddling with the current, the leap out of one bridge never lands the pup on top of the next
+  for (const b of SPANS.filter((x) => ["Planimeter Bridge", "Moat Road Bridge", "Beach Bridge"].includes(x.name))) {
+    for (const a of [0, 0.4, -0.4]) {
+      const seal = at(b, a * b.half, -b.width / 2 - 6);
+      let last = 0;
+      drive(seal, 0.3, {});
+      last = seal.lift + seal.jump;
+      drive(seal, 3, { input: { x: Math.round(b.fx), z: Math.round(b.fz) } }, (p) => {
+        const y = p.lift + p.jump;
+        assert.ok(Math.abs(y - last) < 0.45, `${b.name}: paddling with the current from ${a}, the pup stepped ${(y - last).toFixed(2)} m`);
+        last = y;
+      });
+    }
+  }
   // the troll draws once an approach, whatever the frames
   const state = { at: null, near: false };
   let draws = 0;

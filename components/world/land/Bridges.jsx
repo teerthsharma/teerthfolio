@@ -123,7 +123,7 @@ export default function Bridges() {
 
     const b = TROLL_BRIDGE;
     spot.set(b.x, 1, b.z).project(camera);
-    const u = stepTroll(troll, clock.elapsedTime, seal, rand, Math.abs(spot.x) < 0.7 && spot.y < 0.4 && spot.y > -0.7 && spot.z < 1);
+    const u = stepTroll(troll, clock.elapsedTime, seal, rand, !live.film && !live.arrival.id && Math.abs(spot.x) < 0.7 && spot.y < 0.4 && spot.y > -0.7 && spot.z < 1); // never behind a dock's film
     const watching = u >= 0 && u < TROLL.eyes, up = u >= TROLL.eyes && u < TROLL.gone;
     eyes.current.visible = watching || up;
     if (watching) { // in the shade under the south side, where the lens can see in; two blinks
