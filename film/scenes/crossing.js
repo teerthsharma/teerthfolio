@@ -1,5 +1,5 @@
 // The dive: the red cloud turns to a whirlpool, the letter's captain takes a coated ship over the edge of the world and comes up under the second.
-// Laid over the plates: whirlpool blue rgb(.1,.5,1.3) in the hall; on the last plate a tint rgb(.12,.2,.55), a glow rgb(.2,.7,1) and pale stars.
+// Laid over the plates: whirlpool blue rgb(.1,.5,1.3) in the hall; on the last plate a tint rgb(.42,.08,.06), a glow rgb(1.1,.5,.1) and embers.
 import { shake } from "../fx.js";
 import { strike } from "../strike.js";
 import { shot1 } from "../cast/voyage-shot1.js";
