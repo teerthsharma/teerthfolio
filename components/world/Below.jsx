@@ -10,6 +10,7 @@ import { BELOW_PLACES } from "../../lib/world/below";
 import { HIDEOUT } from "../../lib/world/hideout";
 import { getUi, live, useUi } from "../../lib/world/store";
 import { doorOpen } from "../../lib/world/story";
+import { walkTo } from "../../lib/world/travel";
 import PlaceLabel from "./PlaceLabel";
 import { goTo } from "./goto";
 import Underside from "./below/Underside";
@@ -48,9 +49,7 @@ export default function Below() {
     if (floor.current) floor.current.position.set(live.seal.x, 0, live.seal.z);
   });
   const walk = (e) => {
-    if (e.delta > 8) return;
-    live.target = { x: e.point.x, z: e.point.z };
-    live.pendingOpen = null;
+    if (e.delta <= 8) walkTo(live, e.point);
   };
   return (
     <group ref={group} visible={below}>

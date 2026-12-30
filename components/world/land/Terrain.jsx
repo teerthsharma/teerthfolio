@@ -6,16 +6,14 @@ import { MeshStandardMaterial } from "three";
 import { litTint } from "../../../lib/world/litTint";
 import { TINT, patch } from "../../../lib/world/shading";
 import { live } from "../../../lib/world/store";
+import { walkTo } from "../../../lib/world/travel";
 import { REGION_KEY, regionShade } from "./Regions";
 import { SURFACE } from "../palette";
 import { useGround } from "./ground";
 
 // Click or tap on the land: the seal slides there.
 function walkHere(event) {
-  if (event.delta > 8) return;
-  live.target = { x: event.point.x, z: event.point.z };
-  live.pendingOpen = null;
-  live.travelTo = null;
+  if (event.delta <= 8) walkTo(live, event.point);
 }
 
 // Snow sparkle: the one terrain mesh keeps its draw call; the stock lit shader

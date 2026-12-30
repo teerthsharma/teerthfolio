@@ -64,6 +64,14 @@ crossTo(false, null, clock);
 run(3);
 assert.ok(!getUi().below && !crossing());
 
+// a tap on the ground, above or below, ends a trip picked from the list (lib/world/travel.js): a left-over one blocks the way up
+const { walkTo } = await import("../lib/world/travel.js");
+Object.assign(live, { travelTo: "rimuru", pendingOpen: "rimuru" });
+walkTo?.(live, { x: 3, y: 9, z: 4 });
+assert.deepEqual([live.target, live.travelTo, live.pendingOpen], [{ x: 3, z: 4 }, null, null], "a tap on the ground keeps a list trip");
+for (const file of ["components/world/Below.jsx", "components/world/land/Terrain.jsx"]) assert.match(readFileSync(file, "utf8"), /walkTo\(live, /, `${file} walks without ending the trip`);
+live.target = null;
+
 // the Underside ships with the world: a script that fails to arrive later cannot take the page down (Below.jsx)
 assert.match(readFileSync("components/world/Below.jsx", "utf8"), /^import Underside from "\.\/below\/Underside";$/m, "the Underside is a second download again");
 
