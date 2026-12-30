@@ -170,8 +170,34 @@ const motes = (P, t) => {
   }
 };
 
+// the bust from the side, facing right: a narrow body with the hood down its back and the collar's V at the front edge
+function profile(P, o, rig) {
+  cloth(P, [[566, 478], [508, 490], [474, 540], [486, 592], [536, 580], [600, 510]], [480, 480, 590, 590], { col: "#8a6a47", col2: "#201815", rim: COLD, rimW: 6, rimDir: [-0.9, -0.4] });
+  P.fill(oval(596, 716, 150, 20), { col: "#020208", a1: 0.75, soft: 16 });
+  P.fill([[644, 696], [682, 708], [720, 728], [688, 724], [676, 736], [656, 724], [636, 734], [612, 708]], { col: "#7f9152", col2: "#2b3b2a", grad: [624, 700, 704, 732], hard: 0.55, ink: INK, inkW: 5, rim: "#b6ffb0", rimW: 5, rimDir: [0.6, 0.7] });
+  const q = [[548, 505], [506, 545], [488, 620], [472, 716, 1], [540, 704], [606, 720], [668, 706], [712, 716, 1], [704, 640], [716, 566], [706, 505]];
+  cloth(P, q, [490, 600, 710, 660]);
+  P.line([[470, 668], [600, 684], [716, 668]], [22, 26, 22], INK, { clip: q }); P.line([[470, 668], [600, 684], [716, 668]], [14, 18, 14], "#4a3324", { clip: q });
+  P.line([[546, 512], [506, 552], [490, 624], [478, 708]], [0, 7, 7, 0], [0.5, 1.3, 0.55], { add: 0.6 });
+  const sleeve = [[566, 556], [608, 552], [648, 606], [668, 650], [634, 670], [590, 640], [558, 592]];
+  cloth(P, sleeve, [570, 560, 660, 660], { col: "#8a6c4a", col2: "#2a1d18" });
+  P.fill(oval(651, 658, 18, 12, 14), { col: "#120c0c", ink: INK, inkW: 5 });
+  P.with(seat, () => (rig ? P.with(rig, () => side(P, o)) : side(P, o)));
+  cloth(P, [[500, 488], [540, 516], [602, 530], [670, 512], [716, 480], [726, 520], [716, 566], [660, 560], [566, 548], [506, 524]], [520, 490, 700, 570], { col: "#6e5334", inkW: 7 });
+  for (const [f, lip, col] of [
+    [[[716, 480], [728, 522], [724, 560], [708, 608, 1], [690, 560], [690, 510]], [[716, 484], [724, 528], [708, 600]], "#94744a"],
+    [[[526, 512], [590, 530], [660, 556], [708, 608, 1], [656, 592], [590, 560], [520, 540]], [[532, 516], [650, 556], [704, 602]], "#b8955f"],
+  ]) {
+    cloth(P, f, [520, 500, 720, 600], { col, inkW: 6 });
+    P.line(lip, [0, 7, 0], "#e4c38c", { a1: 0.85 });
+  }
+  P.line([[506, 520], [566, 548], [650, 588], [704, 606]], [0, 8, 8, 0], [0.5, 1.5, 0.6], { add: 0.6 });
+  motes(P, o.t ?? 0);
+}
+
 // o.saber false: the hilt stays dark; o.stick false: he has let go of it; o.arm false: no stick arm
 export function bust(P, o = {}, rig) {
+  if (o.face === side) return profile(P, o, rig);
   if (o.stick !== false) stick(P);
   hood(P);
   robe(P);
@@ -195,25 +221,27 @@ export function bust(P, o = {}, rig) {
 }
 
 // from behind, mid-turn: a plain moss dome, the white hairs, both tufts flung right as long smears, one seam down the robe
-export function back(P) {
+export function back(P, k = 0.5) {
+  // k: how far round he is; the seam and the hair roots cross from left of the middle to right, the smears shorten
+  const dx = 60 * k - 30, smear = 1 - 0.4 * k;
   P.with(seat, () => {
     [[[560, 196], [700, 104], [930, 92], [1190, 66], [1010, 134], [880, 150], [1040, 160], [760, 214]], [[700, 190], [900, 168], [1080, 190], [1260, 236], [1060, 236], [1150, 276], [900, 262], [690, 300]]].forEach((q, far) => {
-      const shape = q.map((v, i) => (i === 3 || i === 5 ? [...v, 1] : v));
+      const shape = q.map(([x, y], i) => [q[0][0] + (x - q[0][0]) * smear, y, i === 3 || i === 5 ? 1 : 0]);
       P.fill(shape, { col: GREEN[far ? 0 : 1][1], col2: GREEN[far ? 0 : 1][3], grad: [700, 150, 1200, 240], hard: 0.6, jag: 20, tex: 0.3, ink: INK, inkW: 7, rim: "#a6ff9c", rimW: 9, rimDir: [0, 1] });
-      for (const d of [-22, 4, 30]) P.line([[q[0][0] + 60, q[0][1] + d * 0.6 + 40], [q[2][0], q[2][1] + 46 + d], [q[3][0] + 30, q[3][1] + 6 + d * 0.3]], [0, 7, 0], d ? "#c6d292" : "#eef8c4", { a1: 0.85 });
+      for (const d of [-22, 4, 30]) P.line([[q[0][0] + 60, q[0][1] + d * 0.6 + 40], [q[2][0], q[2][1] + 46 + d], [q[3][0] + 30, q[3][1] + 6 + d * 0.3]].map(([x, y]) => [q[0][0] + (x - q[0][0]) * smear, y]), [0, 7, 0], d ? "#c6d292" : "#eef8c4", { a1: 0.85 });
     });
     // wider than tall from behind: a seal's round head, not a post
     const dome = SKULL.map(([x, y, c]) => [640 + (x - 640) * 1.18, 330 + (y - 330) * 0.86, c]);
     P.fill(dome, { col: "#71864c", col2: "#2b3b2a", grad: [560, 120, 720, 360], hard: 0.55, tex: 0.3, ink: INK, inkW: 7, rim: "#b6ffb0", rimW: 16, rimDir: [-0.9, -0.3] });
-    for (const q of [[[600, 142], [636, 106], [702, 96]], [[636, 132], [690, 80], [770, 68]], [[668, 140], [722, 122], [778, 130]]]) { P.line(q, [13, 8, 0], INK); P.line(q, [8, 5, 0], "#eef4ea"); }
+    for (const q of [[[600, 142], [636, 106], [702, 96]], [[636, 132], [690, 80], [770, 68]], [[668, 140], [722, 122], [778, 130]]]) { const h = q.map(([x, y]) => [x + dx + 5, y]); P.line(h, [13, 8, 0], INK); P.line(h, [8, 5, 0], "#eef4ea"); }
   });
   // sloped shoulders and a torn hem: a cloak, with the hood hanging down it
   // sloped shoulders and a torn hem: a cloak, with the hood hanging down it
   const q = [[540, 428], [446, 468], [376, 548], [340, 650], [280, 732, 1], [382, 704, 1], [456, 744, 1], [542, 710, 1], [628, 746, 1], [716, 708, 1], [804, 740, 1], [920, 726, 1], [858, 640], [826, 540], [756, 464], [664, 428], [602, 436]];
   cloth(P, q, [420, 440, 800, 660], { col: "#8a6a47", col2: "#201815", rim: "#b6ffb0", rimW: 10, rimDir: [-0.9, -0.2], inkW: 7 });
-  const hood = [[506, 446, 1], [602, 436], [702, 444, 1], [682, 540], [634, 628, 1], [552, 548]];
+  const hood = [[506, 446, 1], [602, 436], [702, 444, 1], [682, 540], [602 + dx, 628, 1], [552, 548]];
   P.fill(hood, { col: "#6e5334", col2: "#2a1d18", grad: [540, 450, 660, 590], hard: 0.45, jag: 12, tex: 0.6, ink: INK, inkW: 7, rim: "#b6ffb0", rimW: 9, rimDir: [-0.8, 0.3] });
-  P.line([[602, 440], [622, 540], [634, 624], [624, 724]], [2, 7, 6, 2], INK);
+  P.line([[602 + dx, 440], [612 + dx, 540], [606 + dx, 624], [600 + dx, 724]], [2, 7, 6, 2], INK);
 }
 
 // the head in profile, facing right, mid-turn: one heavy lid, the muzzle out in front, the near tuft flung back

@@ -28,13 +28,9 @@ function flipper(P, k) {
   P.with(arm(k), () => {
     P.fill(WING, { col: "#1a1622", col2: "#040309", grad: [...at(0.5, 66), ...at(0.5, 6)], hard: 0.35, ink: INK, inkW: 9 });
     const on = { clip: WING };
-    P.fill([...along(-0.24, 1.06, (u) => 0.16 * half(Math.min(1.05, u))), ...along(1.1, -0.24, () => -150, 5)], { ...on, col: "#716c82", col2: "#413d4f", grad: [...at(0.6, 0), ...at(0.55, -60)], hard: 0.3, tex: 0.2 });
-    [-0.08, -0.37, -0.66].forEach((f, row) => {
-      for (let i = 0; i < 9 - row; i++) {
-        const u = 0.2 + 0.074 * i + 0.028 * row, v = Math.max(f * half(u), 23 - half(u)), lip = [at(u, v + 8), at(u + 0.03, v + 4), at(u + 0.045, v - 4)];
-        P.line(lip, [0, 9, 1], "#2b2739", { ...on, a1: 0.8 }); P.line(lip.map(([x, y]) => [x - 5, y + 5]), [0, 4.4, 0], "#a8a3bc", { ...on, a1: 0.75 });
-      }
-    });
+    P.fill([...along(-0.24, 1.06, (u) => 0.16 * half(Math.min(1.05, u))), ...along(1.1, -0.24, () => -150, 5)], { ...on, col: "#4a4658", col2: "#716c82", grad: [...at(0.3, -30), ...at(1, -30)], hard: 0, tex: 0.2 });
+    // five long soft feathers from the root, running with the bend
+    for (const f of [-0.04, -0.24, -0.43, -0.62, -0.8]) P.line(along(0, 0.8, (u) => f * half(u), 16), [0, 6, 0], "#241640", { ...on, a1: 0.4, soft: 1 });
     P.line(along(0.3, 0.88, (u) => half(u) * 0.55), [0, 13, 11, 0], "#8d86a8", on);
     P.line(along(0.02, 1.02, (u) => half(u) - 5, 18), [8, 15, 18, 18, 14, 6], HOT, on);
     P.line(along(0.45, 0.9, (u) => half(u) - 11), [0, 5, 6, 0], [2.4, 0.9, 0.6], on);
@@ -44,15 +40,19 @@ function flipper(P, k) {
 function drape(P, k, t) {
   const a = arm(k), lag = 1 - ramp(0.1, 0.55, t), sw = 16 * Math.sin(t * 15) * (1 - t);
   const [p, m, r] = [0.52, 0.34, 0.17].map((u) => a(...at(u, 12 - half(u))));
-  const top = [[668, 474], [580, 462], a(...at(0.13, half(0.13) + 8)), a(...at(0.1, -4)), r];
+  const join = a(...at(0.05, half(0.05) - 2)), brim = [652, 368], fall = [brim, [mix(brim[0], join[0], 0.5), mix(brim[1], join[1], 0.5) + 4], [...join, 1]];
+  const top = [...fall, a(...at(0.1, -4)), r];
   const q = [...top, m, p, [p[0] - 30, p[1] + 110 + 80 * lag], [p[0] - 6 + sw, p[1] + 330 + 60 * lag, 1], [m[0] - 50, 660 + sw], [m[0] + 10 + sw, 750, 1], [r[0] - 10, 690], [520 - sw, 766, 1], [668, 700]];
-  P.fill(q, { col: "#1c1826", col2: "#05040b", grad: [520, 470, 330, 640], hard: 0.4, jag: 8, tex: 0.35, ink: INK, inkW: 5 });
+  P.fill(q, { col: "#1c1826", col2: "#05040b", grad: [520, 470, 330, 640], hard: 0.4, jag: 8, tex: 0.35 });
+  P.line(q.slice(q.indexOf(m)), [9, 9], INK);
+  P.line(fall, [9, 9], INK);
   for (const [top, mid, end] of [[m, [m[0] - 30, m[1] + 160], [m[0] - 50 + sw, 720]], [a(...at(0.1, -20)), [r[0] + 44, r[1] + 100], [r[0] + 40 + sw, 740]]]) {
     P.line([top, mid, end], [8, 62, 30], "#030207", { clip: q });
     P.line([top, mid, end].map(([x, y]) => [x + 42, y - 4]), [0, 30, 14], "#41365a", { clip: q });
     P.line([top, mid, end].map(([x, y]) => [x + 56, y - 6]), [0, 7, 3], "#6a5a80", { clip: q, a1: 0.85 });
   }
-  P.line(top.map(([x, y]) => [x, y + 11]), [0, 6, 8, 6, 0], "#4a3f62", { clip: q });
+  // the red rim of the leading edge goes on along it, so shoulder and flipper are one shape
+  P.line(fall.map(([x, y]) => [x, y + 9]), [6, 10, 12], HOT, { clip: q });
 }
 // a thing thrown from behind him out past the lens: u its flight 0..1
 function chunk(P, i, u, from, to) {

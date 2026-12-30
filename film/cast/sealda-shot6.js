@@ -152,7 +152,7 @@ function spin(F, t) {
   const phase = t < 0.1 ? 0 : t < 0.27 ? 1 : t < 0.4 ? 2 : 3;
   const hero = { t: twos(u), open: 0.36, stick: false, arm: false, saber: false, face: phase === 2 ? side : undefined };
   const rig = turn({ yaw: [-0.62, 0, 0, -0.7][phase], pitch: 0.05, roll: mix(0.12, -0.1, q) }), sx = phase === 1 ? 0.78 : 0.8 - 0.16 * Math.sin(Math.min(1, q) * 3.1416);
-  const put = (P, dx, stretch) => P.with((a, b) => { const w = (a - 602) * sx * stretch, d = (b - 500) + 0.12 * Math.max(0, w) * (stretch - 1); return [x + dx + w * 1.5, y + d * 1.5, 1.5]; }, () => { const G = dx ? flat(P, [0.14, 0.34, 0.17], { a1: 0.34 - dx / 1000 }) : P; if (phase === 1) back(G); else bust(G, hero, rig); });
+  const put = (P, dx, stretch) => P.with((a, b) => { const w = (a - 602) * sx * stretch, d = (b - 500) + 0.12 * Math.max(0, w) * (stretch - 1); return [x + dx + w * 1.5, y + d * 1.5, 1.5]; }, () => { const G = dx ? flat(P, [0.14, 0.34, 0.17], { a1: 0.34 - dx / 1000 }) : P; if (phase === 1) back(G, ramp(0.125, 0.25, u)); else bust(G, hero, rig); });
   F.cels((P) => {
     for (const [dx, k] of [[150, 1.08], [74, 1.04]]) put(P, dx, k);
     for (let i = 0; i < 14; i++) { const v = y - 230 + 31 * i + 12 * hash(i + 5), from = x + 170 + 240 * hash(i + 9), len = 200 + 330 * hash(i + 2); P.line([[from, v], [from + len * 0.5, v - 16], [from + len, v - 40]], [0, 5 + 16 * hash(i + 7), 0], i % 3 ? (i % 2 ? "#7f9152" : "#b08f5e") : "#d8ffe0", { a1: 0.8, wob: 0 }); }
