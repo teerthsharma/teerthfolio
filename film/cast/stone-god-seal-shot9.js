@@ -8,7 +8,8 @@ import { mix, mixc, rgb } from "../painter.js";
 import { glsl } from "../gl.js";
 
 export const T0 = 14.0, TINT = [0.36, 0.2, 0.1], LIGHT = [1.12, 0.98, 0.7]; // dusk over the plate, the light he turns into
-const DOWN = 0.24, GONE = 0.4, RING = 494; // the cup lands, the glove is away, the height of the cup's foot
+// the cup lands, the glove is away, the water starts and has come round (held from there to T0), the height of the cup's foot
+const DOWN = 0.24, GONE = 0.4, FLOW = 0.53, FULL = 0.73, RING = 494;
 const arc = (cx, cy, rx, ry, a0, a1, n = 48) => Array.from({ length: n + 1 }, (_, i) => { const a = mix(a0, a1, i / n); return [cx + rx * Math.cos(a), cy + ry * Math.sin(a)]; });
 const ring = (P, y, r, w, col, o) => { const q = arc(640, y, r, r * 0.4, 0, 6.2832, 60); P.line(q, q.map(() => w), col, o); };
 // the drawing above a torn line. uK: its height on the screen
@@ -55,7 +56,7 @@ function close(F, t) {
   const open = rise(DOWN + 0.02, DOWN + 0.09, t), away = inCubic(ramp(DOWN + 0.07, GONE - 0.01, t));
   // one angle throughout: the lens only pulls back, once the ring is out
   const back = smooth(GONE, 0.76, t), cam = { x: 640, y: mix(420, 444, back), zoom: mix(mix(1.55, 1.46, outCubic(ramp(0, GONE, t))), 0.92, back), roll: -0.05 };
-  const out = outCubic(ramp(GONE, GONE + 0.17, t)), r = mix(72, 440, out), sweep = 6.2832 * ramp(GONE + 0.05, 0.75, t);
+  const out = outCubic(ramp(GONE, GONE + 0.17, t)), r = mix(72, 440, out), sweep = 6.2832 * ramp(FLOW, FULL, t);
   F.jolt = shake(t, [[DOWN, 12, 0.07]]);
   floor(F, t, { h: -120, x: 640, y: 470, r: 2000, glow: 0.25, cam });
   F.cels((P) => {
@@ -133,5 +134,5 @@ export function shot9(F, t) {
   F.sg2 ??= F.g.target(F.paint.w, F.paint.h);
   if (T >= T0) return home(F, T);
   close(F, t);
-  return { ...LOOK, bloom: 0.55, vig: 0.52, flash: Math.max(t >= DOWN ? 0.22 * (1 - ramp(DOWN, DOWN + 0.08, t)) : 0, 0.7 * inCubic(ramp(0.74, 0.8, t))), flashC: [1, 0.86, 0.5] };
+  return { ...LOOK, bloom: 0.55, vig: 0.52, flash: Math.max(t >= DOWN ? 0.22 * (1 - ramp(DOWN, DOWN + 0.08, t)) : 0, 0.7 * inCubic(ramp(0.9, 0.96, t))), flashC: [1, 0.86, 0.5] };
 }

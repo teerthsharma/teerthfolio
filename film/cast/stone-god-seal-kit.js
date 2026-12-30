@@ -6,7 +6,7 @@ import { glsl } from "../gl.js";
 import { mix, mixc } from "../painter.js";
 import { hash } from "./seal-head.js";
 
-export const AT = [0, 2, 3.2, 4.7, 6.2, 7.9, 9.4, 11.4, 13.2];
+export const AT = [0, 2, 3.2, 4.7, 6.2, 7.9, 9.4, 11.4, 13.05];
 export const HOME = 15.2;
 export const PUP = [640, 455]; // where the pup sits in the plates
 export const INK = "#0a0810", GOLD = "#e8b64a", LIT = [1.9, 1.15, 0.36], AMBER = [2.4, 1.3, 0.2];

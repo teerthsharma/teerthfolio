@@ -143,8 +143,20 @@ export function eyes(P, { open = 0.75, glow = 1, look = [0, 0], fine = 1, tide =
     });
   }
 }
+const hang = (t, wind) => { const sw = 6 * Math.sin(t * 2.3) + 70 * wind; return (y) => 813 + sw * ((y - 262) / 200) ** 2; };
+// hot light from above, run a part u of the way down the edge of the jaw and down the tassel
+function creep(P, { t = 0, wind = 0, creep: u = 0 }) {
+  const X = hang(t, wind), jaw = [[801, 214], [800, 268], [785, 326], [752, 358], [720, 379], [682, 393], [644, 397]];
+  for (const path of [jaw, [268, 300, 340, 372, 420, 466].map((y) => [X(y) + 17, y])]) {
+    const end = u * (path.length - 1), i = Math.min(path.length - 2, Math.floor(end)), tip = [0, 1].map((k) => mix(path[i][k], path[i + 1][k], end - i)), q = [...path.slice(0, i + 1), tip];
+    const w = q.map((_, j) => (j && j < q.length - 1 ? 7 : 1));
+    P.line(q, w.map((v) => v * 2.6), [0.9, 0.4, 0.03], { z: 36, add: 1, soft: 14, wob: 0 });
+    P.line(q, w, [2.6, 1.45, 0.3], { z: 36, wob: 0 });
+    P.fill(circle(tip[0], tip[1], 7), { z: 36, col: [1.2, 0.8, 0.25], add: 1, soft: 9, wob: 0 });
+  }
+}
 function earring(P, { t = 0, wind = 0 }) {
-  const sw = 6 * Math.sin(t * 2.3) + 70 * wind, X = (y) => 813 + sw * ((y - 262) / 200) ** 2;
+  const X = hang(t, wind);
   const c = { z: 20, ink: INK, inkW: 3.6 }, gold = (q, y0, y1) => P.fill(q, { ...c, col: "#ffe487", col2: "#a5650e", grad: [X(y0) - 12, y0, X(y1) + 14, y1], hard: 0.65 });
   gold(circle(X(262), 262, 8), 256, 270);
   gold(diamond(X(282), 282, 9, 13), 274, 292);
@@ -169,11 +181,11 @@ function scales(P, clip, x0, y0, nx, ny, r, col, a1 = 0.8) {
   for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) { const x = x0 + i * r * 2 + (j % 2) * r, y = y0 + j * r * 1.15; P.line([[x - r, y], [x - r * 0.7, y + r * 0.75], [x, y + r], [x + r * 0.7, y + r * 0.75], [x + r, y]], [1, 2.6, 3.4, 2.6, 1], col, { clip, a1 }); }
 }
 export function coat(P, o = {}) {
-  brown(P, HULL.map(([x, y]) => [640 + (x - 640) * 1.14, y]));
+  if (!o.robe) brown(P, HULL.map(([x, y]) => [640 + (x - 640) * 1.14, y]));
   P.fill([[556, 350], [724, 350], [750, 470], [640, 590], [530, 470]], { col: "#f6e7c6", col2: "#8a6c64", grad: [700, 420, 560, 470], hard: 0.7, ink: INK, inkW: 4 });
   P.fill([[556, 350], [608, 350], [598, 470], [616, 590], [530, 470]], { col: "#35241f", a1: 0.45, soft: 6, wob: 0 });
-  cloth(P, [[548, 486], [640, 548], [732, 486], [770, 780], [510, 780]], "#34303c", "#141118", { grad: [760, 520, 520, 700] });
-  for (const y of [628, 692]) for (const x of [612, 668]) P.fill(circle(x, y, 9), { col: "#ffdc78", col2: GOLD2, grad: [x - 6, y - 6, x + 6, y + 6], ink: INK, inkW: 3 });
+  if (!o.robe) cloth(P, [[548, 486], [640, 548], [732, 486], [770, 780], [510, 780]], "#34303c", "#141118", { grad: [760, 520, 520, 700] });
+  for (const y of o.robe ? [] : [628, 692]) for (const x of [612, 668]) P.fill(circle(x, y, 9), { col: "#ffdc78", col2: GOLD2, grad: [x - 6, y - 6, x + 6, y + 6], ink: INK, inkW: 3 });
   for (const m of sides) cloth(P, m([[566, 428, 1], [640, 500, 1], [606, 552, 1], [556, 470]]), "#fff4e2", "#a898a8", { inkW: 4 });
   for (const s of [0, 1]) {
     const m = s ? flip : id, lit = s ? "#351d13" : "#1c0f0b";
@@ -181,6 +193,7 @@ export function coat(P, o = {}) {
     cloth(P, lap, lit, "#0c0505", { grad: [930, 440, 430, 700], rim: s ? "#ffb858" : undefined, rimW: 9, rimDir: [1, -0.3] });
     scales(P, lap, s ? 660 : 440, 500, 7, 13, 17, GOLD, s ? 0.55 : 0.35);
     gold(P, m([[528, 424], [438, 470], [478, 518], [448, 548], [520, 658], [600, 774]]), 8);
+    if (o.robe) continue; // the walk paints one coat of its own, with no cape over it
     const sh = m([[470, 448], [390, 472], [300, 512], [230, 590], [300, 600], [372, 560], [462, 524]]);
     cloth(P, sh, s ? "#3c2115" : "#1f100c", "#0e0606", { grad: [930, 440, 430, 700] });
     scales(P, sh, s ? 780 : 210, 462, 11, 8, 17, GOLD, s ? 0.95 : 0.6);
@@ -241,8 +254,7 @@ export function stones(P) {
 // the whole held pose: stones, spear behind the back, the coat, the low tail over it, the head
 export function portrait(P, o = {}) {
   const light = P.light; P.light = [0.72, -0.7];
-  stones(P);
-  spear(P, o);
+  if (!o.robe) { stones(P); spear(P, o); }
   P.with((x, y) => [640 + (x - 640) * (0.91 + 0.2 * Math.max(0, Math.min(1.1, y / 720))), y], () => {
     P.with(rig(o), () => hairBack(P, o));
     coat(P, o);
@@ -250,6 +262,7 @@ export function portrait(P, o = {}) {
     tail(P, o);
     P.with(rig(o), () => headFront(P, o));
     P.with(rig(o), () => earring(P, o));
+    if (o.creep > 0) P.with(rig(o), () => creep(P, o));
   });
   P.light = light;
 }

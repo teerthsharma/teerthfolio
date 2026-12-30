@@ -50,10 +50,10 @@ export function shot4(F, t) {
   sky(F, t, { sun: [1012, 440 - 22 * up], storm: 0.3 + 0.35 * up, zoom: 1.1 - 0.06 * up, y: 392 - 40 * up });
   F.cels((P) => sun(P, t, up), { x: 640, y: 372 - 14 * up, zoom: 1 + 0.02 * t });
   F.cels((P) => far(P, t, outCubic(ramp(0.05, 0.8, t))), { x: 640, y: 344 + 24 * up, zoom: 1.0 + 0.02 * t });
-  const at = (x, y) => { const k = 1 + 0.07 * loom; return [700 + (x - 695 - 150 * (1 - up)) * k, 720 + (y - 720 + 400 * (1 - up) + 50 * sink) * k, k]; };
+  const at = (x, y) => { const k = 1 + 0.07 * loom; return [700 + (x - 695 - 420 * (1 - up)) * k, 720 + (y - 720 + 400 * (1 - up) + 50 * sink) * k, k]; };
   const cam = { x: 690, y: 306 - 14 * loom, zoom: 0.95 + 0.04 * t, roll: 0.02 * (1 - up) - 0.012 * loom };
   F.cels((P) => P.with(at, () => {
-    wave(P, { t: t * 1.3 });
+    wave(P, { t: t * 1.3, arch: true });
     for (const [x, y] of [[712, 356], [832, 338]]) {
       const ey = 720 + (y - 720) * 0.86, s = t < EYES ? 0 : 1 + 1.4 * flare;
       if (!s) continue;

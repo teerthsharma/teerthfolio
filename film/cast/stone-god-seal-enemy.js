@@ -1,5 +1,6 @@
 // The river's own wave, as high as a mountain, and the one it came for. wave(P, { t, stone }): stone 0..1 turns it to rock.
 import { cup } from "./stone-god-seal.js";
+import { oval } from "./hero-kit.js";
 import { curve, mixc, rgb } from "../painter.js";
 import { hash } from "./seal-head.js";
 
@@ -15,6 +16,13 @@ const petrified = (S, k) => {
   P.line = (q, w, col, o) => S.line(q, w, c(col), o);
   return P;
 };
+// the frame the wave turns: two flat tones, pale gold and near black
+export const twoTone = (S) => {
+  const P = Object.create(S), c = (v) => { if (!v) return v; const [r, g, b] = rgb(v); return 0.3 * r + 0.59 * g + 0.11 * b < 0.3 ? "#0d0908" : "#f2d896"; };
+  P.fill = (q, o) => { if (!o.add) S.fill(q, { ...o, col: c(o.col), col2: c(o.col), ...(o.ink && { ink: "#0d0908" }), rim: undefined, tex: 0 }); };
+  P.line = (q, w, col, o = {}) => { if (!o.add) S.line(q, w, c(col), o); };
+  return P;
+};
 const FOAM = { col: "#f4fbf8", col2: "#8fc3cc", hard: 0.7, jag: 10, ink: "#123049", inkW: 3 };
 // a finger of foam: root, how it bends, tip
 function claw(P, [x, y], a, L, w, bend = 0.9) {
@@ -23,9 +31,10 @@ function claw(P, [x, y], a, L, w, bend = 0.9) {
 }
 // the whole curl sits below the letterbox: heights are drawn in toward the foot
 export function wave(S, o = {}) { S.with((x, y) => [x, 720 + (y - 720) * 0.86], () => water(S, o)); }
-function water(S, { t = 0, stone = 0, eyeAt = [0, 0] } = {}) {
+// face: nothing hangs in front of the eyes and brows. arch: the crest ends high, over the head of the one who pours
+function water(S, { t = 0, stone = 0, eyeAt = [0, 0], face = false, arch = false } = {}) {
   const P = stone ? petrified(S, stone) : S, s = Math.sin(t * 1.4);
-  const wall = [[-90, 800, 1], [-90, 330], [90, 176], [270, 36], [460, -38 + 5 * s], [690, -40], [900, 36], [1002, 112], [1040, 232], [1026, 330, 1], [964, 262], [884, 236], [832, 262], [790, 334], [788, 432], [834, 512], [916, 580], [1070, 640], [1370, 668], [1370, 800, 1]];
+  const wall = [[-90, 800, 1], [-90, 330], [90, 176], [270, 36], [460, -38 + 5 * s], [690, -40], [900, 36], ...(arch ? [[1046, 46], [1130, 92, 1], [1030, 94], [900, 156], [832, 246]] : [[1002, 112], [1040, 232], [1026, 330, 1], [964, 262], [884, 236], [832, 262]]), [790, 334], [788, 432], [834, 512], [916, 580], [1070, 640], [1370, 668], [1370, 800, 1]];
   P.fill(wall, { col: "#1f8f94", col2: "#06162e", grad: [720, 80, 380, 720], hard: 0.35, jag: 40, tex: 0.3, ink: INK, inkW: 6 });
   // the hollow under the curl
   const rock = stone > 0.5, hollow = rock ? [[1010, 290], [900, 212], [820, 250], [794, 336], [790, 432], [840, 540], [660, 540], [470, 500], [400, 380], [430, 240], [560, 150], [760, 120], [940, 176]] : [[1000, 290], [890, 236], [820, 260], [792, 336], [790, 432], [840, 516], [740, 480], [650, 420], [616, 330], [660, 246], [780, 196], [930, 206]];
@@ -39,9 +48,11 @@ function water(S, { t = 0, stone = 0, eyeAt = [0, 0] } = {}) {
   }
   for (let i = 0; i < 90; i++) { const x = hash(i + 7) * 700, y = 150 + 520 * hash(i + 8), r = 1.5 + 4 * hash(i + 9) ** 3; P.fill([[x - r, y], [x, y - r], [x + r, y], [x, y + r]], { clip: wall, col: "#c8fff0", a1: 0.6, wob: 0 }); }
   if (rock) S.fill(hollow, { clip: wall, col: "#080504", ink: "#080504", inkW: 3, rim: "#3a2a1a", rimW: 10, rimDir: [-0.3, 0.95], wob: 0.5 });
-  if (rock) for (const q of [[[640, 420], [700, 392], [716, 420], [790, 448], [800, 520]], [[930, 212], [884, 262], [904, 290], [846, 318]], [[660, 262], [714, 270], [704, 232], [770, 214]], [[746, 478], [760, 432], [826, 420], [880, 462]]]) S.line(q.map(([x, y]) => [x + eyeAt[0], y, 1]), [0, 8, 6, 4, 0].slice(0, q.length), [2.3, 1.35, 0.26], { clip: hollow, wob: 0 });
+  if (rock) for (const q of [[[640, 420], [700, 392], [716, 420], [790, 448], [800, 520]], face ? [[960, 330], [900, 344], [920, 382], [846, 404]] : [[930, 212], [884, 262], [904, 290], [846, 318]], face ? [[600, 262], [654, 270], [644, 232], [690, 204]] : [[660, 262], [714, 270], [704, 232], [770, 214]], [[746, 478], [760, 432], [826, 420], [880, 462]]]) S.line(q.map(([x, y]) => [x + eyeAt[0], y, 1]), [0, 8, 6, 4, 0].slice(0, q.length), [2.3, 1.35, 0.26], { clip: hollow, wob: 0 });
+  // behind the eyes the hollow runs on to the falling lip, so that both stand against black
+  if (face) S.fill([[742, 236], [800, 176], [920, 158], [1020, 196], [1032, 300], [984, 326, 1], [938, 300], [886, 334, 1], [830, 312], [790, 346, 1], [752, 300]], { col: rock ? "#080504" : "#020a14", ink: rock ? "#080504" : "#020a14", inkW: 3, wob: 0.5 });
   // the crest: a band of foam along the top edge, clawing down over the hollow
-  const lip = curve([[-90, 318], [40, 214], [270, 38], [460, -36 + 5 * s], [690, -38], [900, 38], [1000, 112], [1038, 232], [1024, 318]], false, 30);
+  const lip = curve([[-90, 318], [40, 214], [270, 38], [460, -36 + 5 * s], [690, -38], [900, 38], ...(arch ? [[1032, 44], [1126, 90]] : [[1000, 112], [1038, 232], [1024, 318]])], false, 30);
   const band = [...lip.map(([x, y], i) => [x, y - 6 - 16 * hash(i + 40) * (i % 2)]), ...lip.slice().reverse().map(([x, y], i) => [x - 8 + 16 * hash(i), y + 18 + 44 * ((lip.length - i) / lip.length) * (0.4 + 1.3 * hash(i + 2))])];
   P.fill(band, { ...FOAM, grad: [500, 30, 640, 190], inkW: 3 });
   // as rock, one lit edge runs along the whole crest
@@ -51,9 +62,11 @@ function water(S, { t = 0, stone = 0, eyeAt = [0, 0] } = {}) {
   const len = lip.reduce((a, p, i) => [...a, i ? a[i - 1] + Math.hypot(p[0] - lip[i - 1][0], p[1] - lip[i - 1][1]) : 0], []);
   [0.07, 0.175, 0.3, 0.47, 0.66, 0.84].forEach((u, n) => {
     const i = Math.max(1, len.findIndex((v) => v >= u * len[len.length - 1])), [x, y] = lip[i], [px, py] = lip[i - 1], dir = Math.atan2(y - py, x - px);
-    for (let k = 2; k >= 0; k--) claw(P, [x - (20 + 20 * u) * k * Math.cos(dir), y - (20 + 20 * u) * k * Math.sin(dir) + 14 + 30 * u], dir + 0.22 + 0.26 * k + 0.07 * Math.sin(t * 4 + n + k), (56 + 140 * u) * (1 - 0.18 * k), (13 + 26 * u) * (1 - 0.14 * k), 1.35);
+    if ((face || arch) && u > 0.8) return;
+    const reach = arch && u > 0.6 ? 0.4 : 1;
+    for (let k = 2; k >= 0; k--) claw(P, [x - (20 + 20 * u) * k * Math.cos(dir), y - (20 + 20 * u) * k * Math.sin(dir) + 14 + 30 * u], dir + 0.22 + 0.26 * k + 0.07 * Math.sin(t * 4 + n + k), (56 + 140 * u) * reach * (1 - 0.18 * k), (13 + 26 * u) * (1 - 0.14 * k), 1.35);
   });
-  for (const [x, y, a, L, w] of [[1022, 262, 1.9, 176, 32], [1000, 300, 2.25, 120, 24], [968, 214, 2.0, 140, 28]]) claw(P, [x, y], a + 0.08 * Math.sin(t * 3 + x), L, w, 1.45);
+  for (const [x, y, a, L, w, bend = 1.45] of arch ? [] : face ? [[1038, 130, 0.9, 150, 30, 0.9], [1050, 220, 1.3, 170, 32, -0.5], [1052, 296, 1.5, 120, 24, -0.6]] : [[1022, 262, 1.9, 176, 32], [1000, 300, 2.25, 120, 24], [968, 214, 2.0, 140, 28]]) claw(P, [x, y], a + 0.08 * Math.sin(t * 3 + x), L, w, bend);
   // two eyes set deep in the throat, water running in front of them, the fold of the wave for a brow
   const dull = rock;
   for (const [x, y, d] of [[712 + eyeAt[0], 356 + eyeAt[1], -1], [832 + eyeAt[0], 338 + eyeAt[1], 1]]) {
@@ -65,10 +78,10 @@ function water(S, { t = 0, stone = 0, eyeAt = [0, 0] } = {}) {
     if (dull) S.fill(brow, { col: "#a68c64", col2: "#4c3824", grad: [x, y - 50, x, y - 8], hard: 0.6, ink: "#0d0908", inkW: 5 });
     else P.fill(brow, { col: "#0c3a52", col2: "#020b16", grad: [x, y - 50, x, y - 8], hard: 0.6, ink: "#010810", inkW: 3 });
     P.line([[x - 56 * d, y - 5], [x - 20 * d, y - 30], [x + 30 * d, y - 53], [x + 74 * d, y - 57]], [0, 4, 4, 0], "#4fc0b8", { a1: 0.9 });
-    for (const [k, w] of [[-4, 2.6], [20, 1.8]]) P.line([[x + k - 52, y + 56], [x + k - 14, y + 4], [x + k + 36, y - 40]], [0, w, 0], "#3fa8a4", { a1: 0.7 });
+    for (const [k, w] of face ? [] : [[-4, 2.6], [20, 1.8]]) P.line([[x + k - 52, y + 56], [x + k - 14, y + 4], [x + k + 36, y - 40]], [0, w, 0], "#3fa8a4", { a1: 0.7 });
   }
   // spray thrown off the lip
-  for (let i = 0; i < 170; i++) { const u = hash(i + 100), v = hash(i + 200), x = 360 + 900 * u + 30 * Math.sin(t + i), y = 10 + 430 * v * v * (0.3 + u) - 24 * u, r = 1.6 + 8 * hash(i + 300) ** 4; if (y < 60 + 90 * u || x > 900) P.fill(Array.from({ length: 7 }, (_, k) => [x + r * Math.cos(k * 0.9), y + r * Math.sin(k * 0.9)]), { col: "#eefaf8", ink: "#3a7488", inkW: 1.4, wob: 0 }); }
+  for (let i = 0; i < 170; i++) { const u = hash(i + 100), v = hash(i + 200), x = 360 + 900 * u + 30 * Math.sin(t + i), y = 10 + 430 * v * v * (0.3 + u) - 24 * u, r = 1.6 + 8 * hash(i + 300) ** 4; if ((y < 60 + 90 * u || x > 900) && !(face && x < 1060 && y > 150 && y < 360)) P.fill(Array.from({ length: 7 }, (_, k) => [x + r * Math.cos(k * 0.9), y + r * Math.sin(k * 0.9)]), { col: "#eefaf8", ink: "#3a7488", inkW: 1.4, wob: 0 }); }
   // the foot: two ranks of hooked breakers thrown back off the wall, spray over them
   for (const [base, high, seed, lit, dim] of [[604, 100, 3, "#bfe2e4", "#4f94a8"], [662, 78, 41, "#f4fbf8", "#8fc3cc"]]) {
     const top = [];
@@ -96,12 +109,15 @@ export function watcher(S, { t = 0 } = {}) {
   shape(tl);
   P.fill([[-118, -130], [-118, -30], [-220, -30], [-220, -130]], { clip: tl, col: [2.2, 1.05, 0.14], soft: 26, wob: 0 });
   // a smooth round head, the muzzle well out and a shade off the hair, no ears
-  shape([[-30, -148], [-25, -172], [-8, -187], [15, -188], [34, -178], [47, -164], [62, -162], [80, -160], [94, -150], [94, -136], [82, -127], [66, -124], [50, -123], [38, -112], [18, -103], [-16, -104]]);
-  P.fill([[14, -176], [34, -172], [47, -160], [78, -157], [90, -147], [89, -137], [78, -130], [46, -128], [26, -120], [8, -132], [6, -158]], { col: "#3a3440", col2: "#1c1824", grad: [60, -170, 40, -115], hard: 0.6, ink: lit, inkW: 1.6 });
-  P.fill([[82, -161], [96, -153], [94, -145], [83, -150]], { col: "#000000", ink: lit, inkW: 2 });
-  P.line([[30, -150], [42, -147], [54, -153]], [0, 4, 0], [2.4, 1.6, 0.4]);
-  P.line([[64, -134], [76, -133], [88, -137]], [0, 2.4, 0], lit);
-  for (const [y, k] of [[-141, -8], [-134, 8]]) P.line([[78, y], [104, y + k * 0.3], [122, y + k]], [0, 1.6, 0], lit);
+  shape([[-30, -148], [-25, -172], [-8, -187], [15, -188], [34, -178], [47, -165], [62, -165], [75, -159], [81, -147], [77, -134], [66, -126], [50, -123], [38, -112], [18, -103], [-16, -104]]);
+  P.fill([[14, -176], [34, -173], [47, -161], [62, -161], [73, -156], [78, -146], [74, -135], [64, -129], [46, -127], [26, -120], [8, -132], [6, -158]], { col: "#85808c", col2: "#4c4756", grad: [60, -172, 36, -116], hard: 0.6, ink: dark, inkW: 2 });
+  P.fill([[48, -146, 1], [58, -153], [72, -150], [77, -141], [71, -132], [58, -130], [49, -135]], { col: "#b0a8ae", col2: "#77717e", grad: [70, -152, 56, -130], hard: 0.6, ink: dark, inkW: 1.8 });
+  for (const [x, y] of [[58, -142], [65, -144], [61, -136], [69, -137]]) P.fill(oval(x, y, 1.5, 1.5, 7), { col: dark, wob: 0 });
+  P.fill([[67, -163, 1], [79, -158], [81, -152], [73, -151], [68, -155]], { col: "#14101a", ink: lit, inkW: 1.6 });
+  P.line([[30, -155], [40, -151], [52, -156]], [0, 4.5, 0], dark);
+  P.line([[30, -151], [41, -147], [51, -151]], [0, 1.6, 0], [2.4, 1.6, 0.4]);
+  P.line([[52, -130], [62, -126], [73, -130]], [0, 2.6, 0], dark);
+  for (const [y, k] of [[-142, -9], [-136, 3], [-132, 12]]) P.line([[70, y], [90, y + k * 0.3], [106, y + k]], [0, 1.4, 0], [2.0, 1.5, 0.8]);
   // one mass of hair from the crown down to the tie, and one lock falling before the brow
   shape([[30, -184], [12, -195], [-14, -194], [-36, -176], [-46, -150], [-48, -122], [-42, -94, 1], [-22, -98, 1], [-10, -122], [2, -150], [10, -170], [22, -178]], { ink: lit, inkW: 2.2 });
   shape([[12, -192], [38, -184], [52, -168], [56, -152], [52, -138, 1], [44, -158], [30, -172], [12, -180]], { ink: lit, inkW: 2.2 });

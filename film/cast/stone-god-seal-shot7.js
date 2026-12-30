@@ -15,7 +15,7 @@ const HX = 740, HY = 452, R = 900; // where it lands, and how big it is
 // the blow's second half, over the background alone: he is painted after it and stays sharp
 const BLOWN = [{ t: IMPACT + 2 / 24, x: HX, y: HY, k: 1.25, col: "#ffe49a", ink: "#180c04", flat: 0 }];
 
-// uB: centre x, y, radius, heat. One smooth dark ball, three engraved gold belts bending with it, a hot rim along its underside
+// uB: centre x, y, radius, heat. uK: how far the belts have rolled. One smooth dark ball, three engraved gold belts bending with it, a hot rim along its underside
 const STAR = glsl`
 void main() {
   vec2 p = sheet(), q = (p - uB.xy) / uB.z; float d = length(q), px = 1.4 / (uB.z * uCam.z);
@@ -33,7 +33,7 @@ void main() {
     for (int k = 0; k < 3; k++) {
       float lat = k == 0 ? .0 : k == 1 ? .36 : .7, w = k == 1 ? .06 : .03, v = (uv.y - lat) / w;
       if (abs(v) < 1.3) {
-        float cell = fract(uv.x * (k == 1 ? 9. : 17.)) - .5, gem = abs(cell) * 3.2 + abs(v) * 1.15;
+        float cell = fract((uv.x + uK) * (k == 1 ? 9. : 17.)) - .5, gem = abs(cell) * 3.2 + abs(v) * 1.15;
         vec3 gold = lit > .3 ? vec3(1.35, .86, .22) : lit > -.1 ? vec3(.68, .37, .06) : vec3(.3, .15, .03);
         vec3 belt = mix(gold, gold * .34, step(abs(abs(v) - .62), .1));
         belt = mix(belt, vec3(.03, .015, .006), step(gem, .92));
@@ -87,11 +87,12 @@ export function shot7(F, t) {
   if (!F.air.SG7_STAR) { F.shader("SG7_STAR", STAR); F.shader("SG7_HOLE", HOLE); }
   F.sg2 ??= F.g.target(F.paint.w, F.paint.h);
   const u = ramp(CUT, IMPACT, t), drop = 0.35 * u + 0.65 * inCubic(u), age = t - IMPACT, hit = age >= 0;
-  const bounce = hit ? 12 * Math.exp(-age * 7) * Math.cos(age * 46) : 0, bottom = mix(176, HY, drop) + bounce;
+  // in the hold it settles, its belts turning, and its light runs down him
+  const settle = smooth(0.45, 1.0, age), bounce = hit ? 12 * Math.exp(-age * 7) * Math.cos(age * 46) : 0, bottom = mix(176, HY, drop) + bounce + 25 * settle;
   const push = hit ? 0.035 * Math.exp(-age * 5) + 0.035 * age : 0, cam = { x: 640 + 90 * push, y: 360, zoom: 1.005 + 0.02 * u + push };
   const ring = hit ? 70 + 1110 * ramp(0.01, 0.8, age) ** 0.68 : 0;
   sky(F, t, { sun: [HX + 190, 372], storm: hit ? 0.55 * (1 - smooth(0, 0.3, age)) : 0.55, y: 372, zoom: 1.05 });
-  F.sky("SG7_STAR", { t, b: [HX, bottom - R, R, 0.5 + 0.4 * u + (hit ? 0.35 * Math.exp(-age * 3) - 0.3 * rise(0, 0.5, age) : 0)], blend: "alpha", ...cam });
+  F.sky("SG7_STAR", { t, k: 0.13 * settle, b: [HX, bottom - R, R, 0.5 + 0.4 * u + (hit ? 0.35 * Math.exp(-age * 3) - 0.3 * rise(0, 0.5, age) : 0)], blend: "alpha", ...cam });
   if (ring < 1180) {
     const main = F.paint; F.g.clear(F.sg2); F.paint = F.sg2;
     F.cels((P) => { P.with((x, y) => [HX - 690 + x * 0.64, HY + 58 + (y - 720) * 0.66, 0.66], () => wave(P, { t: 0.95, stone: 1 })); }, cam);
@@ -134,7 +135,7 @@ export function shot7(F, t) {
   F.jolt = [0, 0];
   F.cels((P) => {
     P.with((x, y) => [330 + (x - 640) * s, 500 + (y - 300) * s, s], () => {
-      H.portrait(P, { t, open: 0, pitch: -0.09, roll: -0.02 - 0.016 * blow, wind: -blow, a: [150, 610], b: [1170, 340] });
+      H.portrait(P, { t, open: 0, pitch: -0.09, roll: -0.02 - 0.016 * blow, wind: -blow, a: [150, 610], b: [1170, 340], creep: ramp(0.45, 0.95, age) });
       drink(P, t, 692, 374, age);
     });
   }, cam);
