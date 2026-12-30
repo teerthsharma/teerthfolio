@@ -89,6 +89,14 @@ crossTo(false, null, clock);
 run(3);
 assert.ok(story.below, "a direct visit below leaves the cloud shut on the island");
 
+// a list pick made mid loop ride crosses over: the ride does not come with it
+Object.assign(live.seal, { ride: 1, rideY: 6, ridePitch: 3, fnFlight: true });
+crossTo(true, null, clock);
+run(3);
+assert.deepEqual([live.seal.ride, live.seal.rideY, live.seal.ridePitch, live.seal.fnFlight], [0, 0, 0, false], "a ride survives the crossing");
+crossTo(false, null, clock);
+run(3);
+
 // the Underside ships with the world: a script that fails to arrive later cannot take the page down (Below.jsx)
 assert.match(readFileSync("components/world/Below.jsx", "utf8"), /^import Underside from "\.\/below\/Underside";$/m, "the Underside is a second download again");
 
