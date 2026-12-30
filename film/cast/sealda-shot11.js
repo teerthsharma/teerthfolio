@@ -95,7 +95,7 @@ export function shot11(F, t) {
     // cold light behind the helmet so that its outline is all there from the first frame
     P.fill(oval(372, 190, 250, 190), { col: [0.1, 0.2, 0.42], add: 1, soft: 130, a1: 0.8, wob: 0 });
     P.fill(oval(FOOT[0], FOOT[1] + 6, 250, 30), { col: "#000004", a1: 0.8, soft: 18 });
-    P.with((x, y) => [FOOT[0] + (x - 640) * S, FOOT[1] + (y - 736) * S, S], () => vaderBack(P, { t, nod: (48 / S) * nod, slump: (30 / S) * slump, settle, swing: 74 * Math.sin(Math.PI * ramp(13.1, 13.75, now)), red }));
+    P.with((x, y) => [FOOT[0] + (x - 640) * S, FOOT[1] + (y - 736) * S, S], () => vaderBack(P, { t, nod: (48 / S) * nod, slump: (30 / S) * slump, settle, swing: 74 * Math.sin(Math.PI * ramp(13.1, 13.75, now)), red, flare: age >= 0 && age < 0.3 ? 1 - age / 0.3 : 0 }));
     arm(P, sink, red);
     P.with((x, y) => (age < 0 ? [x, y] : [x, y + sink]), () => sabre(P, now, t));
     if (settle > 0 && settle < 1) for (let i = 0; i < 12; i++) { const s = i % 2 ? 1 : -1; P.fill(oval(FOOT[0] + s * (150 + 110 * hash(i) * settle), FOOT[1] - 6 - 26 * hash(i + 3) * settle, 22 + 30 * settle, 9 + 12 * settle, 12), { col: "#8a94b8", a1: 0.4 * Math.sin(Math.PI * settle), soft: 14, wob: 14 }); }
@@ -104,9 +104,9 @@ export function shot11(F, t) {
     const [x, y] = along(MID);
     if (age > -0.09 && age < 0.05) P.line([[x - 130, y - 92], [x + 130, y + 92]], [0, 12, 0], [2.4, 3.2, 2.6], { wob: 0 });
     if (age >= 0 && age < 0.3) {
-      // the light of the cut stays where it falls: on the helmet and on the small one's near tuft
+      // the light of the cut stays where it falls: on the helmet's red edge (flare, below) and on the small one's near tuft
       const k = 1 - age / 0.3;
-      for (const [u, v] of [[402, 210], [850, 436]]) P.fill(oval(u, v, 200, 200), { col: [0.75, 0.3, 0.24], add: 1, soft: 150, a1: 0.6 * k, wob: 0 });
+      P.fill(oval(850, 436, 110, 110), { col: [0.75, 0.3, 0.24], add: 1, soft: 82, a1: 0.3 * k, wob: 0 });
       sparks(P, t, x, y, 0.3 * k, 34); burst(P, age, x, y, 18, 420, "#ff6a4a", 9);
     }
   }, cam);

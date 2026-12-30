@@ -1,15 +1,16 @@
 // Shot 10, 12.1 to 13.1 s: warp. The eyes; the stars stretch and he stretches with them; one green line through the whole hall.
-// An eye close-up, a wind-up held two frames, three frames of smear across Vader, then the line: the biggest hit, 0.45 s in.
+// An eye close-up, a wind-up over three frames, three frames of smear across Vader, then the line: the biggest hit, 0.45 s in.
 import { mix } from "../painter.js";
 import { outBack, outCubic, ramp, smooth, twos } from "../fx.js";
 import { INK } from "./instinct-seal.js";
-import { head, whiskers } from "./sealda.js";
+import { head, side, whiskers } from "./sealda.js";
 import { vader } from "./sealda-enemy.js";
 import { beam, debris, dust, GREEN, hall, hash, hilt, HIT, LOOK, oval, place, sparks, warp } from "./sealda-kit.js";
 
 const STILL = 0.42; // 12.97 s
 const FROM = [1060, 225], TO = [230, 540], L = Math.hypot(TO[0] - FROM[0], TO[1] - FROM[1]), D = [(TO[0] - FROM[0]) / L, (TO[1] - FROM[1]) / L], N = [-D[1], D[0]];
-const CY = 420; // the line's height in mid frame: through his brim, his chest plate and his blade
+// the cut: flatter than the path, so that it crosses both sides of the helmet's outline and the step shows there
+const CY = 292, E = [-0.981, 0.196], EN = [-E[1], E[0]];
 const at = (u) => [mix(FROM[0], TO[0], u), mix(FROM[1], TO[1], u)];
 // a point so far behind (back) and aside (off) of one on the path
 const trail = (h, back, off) => [h[0] - D[0] * back + N[0] * off, h[1] - D[1] * back + N[1] * off];
@@ -33,8 +34,9 @@ function face(P, t, h, s) {
 }
 // the wind-up: crouched and seen from the side, tufts flat, only the eyes lit; the blade drawn back on a patch with no rays
 const HUNCH = [940, 325], BIG = 1.35;
-function windup(P, go) {
-  const [cx, cy] = HUNCH, grip = [cx + 90, cy + 6], tip = [grip[0] + 132, grip[1] - 148];
+// f: which of the three frames: he sinks, the blade goes further back, and only on the last he stretches down the path
+function windup(P, f) {
+  const [cx, cy] = HUNCH, grip = [cx + 90, cy + 6], back = Math.atan2(-148, 132) + [0, 8, 14][f] * (Math.PI / 180), tip = [grip[0] + 198 * Math.cos(back), grip[1] + 198 * Math.sin(back)];
   // the rays round him bend in toward him, wide far out and thinning as they are drawn in
   for (let i = 0; i < 13; i++) {
     const a = -2.2 + (i / 13) * 3 + 0.15 * hash(i), r = 430 + 160 * hash(i + 3);
@@ -43,46 +45,48 @@ function windup(P, go) {
   }
   P.fill(oval(cx + 180, cy - 100, 300, 190), { col: "#01030a", a1: 0.96, soft: 80, wob: 0 });
   P.fill(oval(cx, cy + 14, 270, 160), { col: "#01030a", a1: 0.88, soft: 70, wob: 0 });
+  const sink = [0, 12, 20][f], go = f === 2 ? 1 : 0, at = (q) => q.map(([x, y, c]) => [cx + x, cy + y, c]);
   // stretched along the path by a fifth on the last frame, the rump staying where it was
-  P.with((x, y) => { const X = cx + (x - cx) * BIG, Y = cy + (y - cy) * BIG, d = (X - cx) * D[0] + (Y - cy) * D[1] + 200; return [X + D[0] * d * 0.2 * go, Y + D[1] * d * 0.2 * go, BIG]; }, () => {
+  P.with((x, y) => { const X = cx + (x - cx) * BIG, Y = cy + (y - cy) * BIG + sink, d = (X - cx) * D[0] + (Y - cy) * D[1] + 200; return [X + D[0] * d * 0.2 * go, Y + D[1] * d * 0.2 * go, BIG]; }, () => {
     beam(P, grip, tip, GREEN, 18);
-    const body = [[-78, 58], [-60, 14], [-6, -28], [62, -46], [128, -24], [156, 24], [138, 64, 1], [96, 54], [74, 82, 1], [40, 66], [0, 86, 1], [-40, 68]].map(([x, y, c]) => [cx + x, cy + y, c]);
-    P.fill(body, { col: "#6a4c2e", col2: "#140e0a", grad: [cx, cy - 44, cx + 10, cy + 56], hard: 0.5, jag: 14, tex: 0.5, ink: INK, inkW: 8, rim: "#6dff8a", rimW: 11, rimDir: [0.55, -0.83] });
-    for (const l of [[[-10, -14], [30, 24], [34, 66]], [[58, -30], [92, 12], [100, 52]]]) { const c = l.map(([x, y]) => [cx + x, cy + y]); P.line(c, [0, 10, 4], "#050302", { clip: body }); P.line(c.map(([x, y]) => [x - 9, y]), [0, 4, 2], "#c79c68", { clip: body }); }
-    const head = [[-160, 40], [-150, 16], [-124, 8], [-116, -30], [-88, -56], [-46, -62], [-10, -44], [8, -6], [2, 36], [-28, 62], [-76, 70], [-124, 66], [-150, 60]].map(([x, y]) => [cx + x, cy + y]);
-    P.fill(head, { col: "#1d2a18", col2: "#080d08", grad: [cx - 80, cy - 34, cx - 90, cy + 60], hard: 0.5, tex: 0.3, ink: INK, inkW: 8, rim: "#6dff8a", rimW: 8, rimDir: [0.55, -0.83] });
-    P.fill(oval(cx - 152, cy + 34, 11, 8, 10), { col: "#040604" });
-    // both tufts laid back flat
-    for (const [q, col] of [[[[-52, -46], [20, -58], [96, -56], [184, -28, 1], [94, -40], [26, -34], [-34, -28]], "#44572f"], [[[-30, -20], [26, -22], [90, -12], [162, 20, 1], [84, 2], [28, -2], [-24, 2]], "#31412a"]]) {
-      const shape = q.map(([x, y, c]) => [cx + x, cy + y, c]);
-      P.fill(shape, { col, col2: "#131c10", grad: [cx - 40, cy - 40, cx + 180, cy], hard: 0.55, jag: 18, tex: 0.3, ink: INK, inkW: 7, rim: "#8dffa0", rimW: 6, rimDir: [0.2, -1] });
-      P.line([q[0], q[1], q[2], q[3]].map(([x, y]) => [cx + x, cy + y + 4]), [0, 5, 4, 0], "#7f9152", { clip: shape });
-    }
-    for (const q of [[[-80, -40], [-58, -66], [-20, -76]], [[-62, -50], [-34, -62], [0, -58]]]) P.line(q.map(([x, y]) => [cx + x, cy + y]), [6, 4, 0], "#aebdb0");
-    for (const [x, y, w] of [[-106, 14, 34], [-60, 2, 26]]) {
-      const q = [[cx + x - w / 2, cy + y - 1], [cx + x, cy + y - 1], [cx + x + w / 2, cy + y - 8]];
-      P.line(q, [2, 16, 2], [0.5, 0.22, 0.02], { add: 1, soft: 9, wob: 0 });
-      P.line(q, [1, 7, 1], [3.2, 1.9, 0.3], { wob: 0 });
-    }
-    // the pale muzzle and its whiskers, swept back by the wind: a seal's face even in the shadow
-    P.fill([[-150, 40], [-132, 26], [-108, 28], [-92, 46], [-104, 64], [-136, 62]].map(([x, y]) => [cx + x, cy + y]), { col: "#4d5a3a", col2: "#1a2414", grad: [cx - 120, cy + 26, cx - 120, cy + 66], hard: 0.4, ink: INK, inkW: 4 });
-    P.fill(oval(cx - 146, cy + 34, 12, 9, 10), { col: "#040604", ink: INK, inkW: 3 });
-    for (const w of [[[-128, 44], [-84, 56], [-34, 84]], [[-126, 50], [-92, 76], [-62, 112]], [[-130, 54], [-124, 84], [-108, 116]]]) P.line(w.map(([x, y]) => [cx + x, cy + y]), [4.4, 3, 0], "#a9c4ae");
-    hilt(P, grip, Math.atan2(tip[1] - grip[1], tip[0] - grip[0]), 0.7);
-    P.fill(oval(grip[0] - 24, grip[1] + 14, 30, 24, 14), { col: "#3d4c2c", col2: "#131c10", grad: [grip[0], grip[1] - 10, grip[0] - 30, grip[1] + 40], hard: 0.55, ink: INK, inkW: 7, rim: "#8dffa0", rimW: 8, rimDir: [0.5, -0.86] });
+    const body = at([[-70, 48], [-44, 18], [-4, -8], [62, -44], [128, -24], [156, 24], [138, 64, 1], [96, 54], [74, 82, 1], [40, 66], [0, 86, 1], [-40, 68]]);
+    P.fill(body, { col: "#9a764c", col2: "#2a1d14", grad: [cx, cy - 30, cx + 20, cy + 80], hard: 0.5, jag: 14, tex: 0.5, ink: INK, inkW: 8, rim: "#6dff8a", rimW: 11, rimDir: [0.55, -0.83] });
+    for (const l of [[[-10, -6], [30, 24], [34, 66]], [[88, -24], [112, 16], [110, 52]]]) { const c = at(l); P.line(c, [0, 10, 4], "#050302", { clip: body }); P.line(c.map(([x, y]) => [x - 9, y]), [0, 4, 2], "#c79c68", { clip: body }); }
+    // our seal's own profile, mirrored to face the enemy; the nose goes further down as he sinks
+    const nod = -[0, 7, 12][f] * (Math.PI / 180), c = Math.cos(nod), n = Math.sin(nod), hx = cx - 36, hy = cy - 20;
+    P.with((x, y) => { // the muzzle drawn in, so that it stays short and blunt at this size
+      const u = (640 - Math.min(x, 756 + (x - 756) * 0.6)) * 0.56, v = (y - 250) * 0.56; return [hx + u * c - v * n, hy + u * n + v * c, 0.56]; }, () => {
+      side(P, { t: 0 });
+      P.fill([[668, 204, 1], [700, 188], [738, 196, 1], [712, 214], [688, 214]], { col: [0.5, 0.22, 0.02], add: 1, soft: 9, wob: 0 });
+    });
+    // the heavy collar, standing round the back of his neck
+    const band = at([[-52, 40], [-18, 38], [12, 16], [34, -16], [62, -22], [58, 16], [34, 50], [-6, 70], [-44, 66]]);
+    P.fill(band, { col: "#b8955f", col2: "#4a3524", grad: [cx, cy, cx + 20, cy + 64], hard: 0.55, jag: 8, tex: 0.5, ink: INK, inkW: 6, rim: "#8dffa0", rimW: 8, rimDir: [0.4, -0.9] });
+    P.line(at([[-40, 52], [-6, 50], [24, 30], [46, -4]]), [0, 7, 7, 0], "#e4c38c", { clip: band });
+    // the short brown sleeve from the shoulder to the fist
+    const sleeve = at([[-8, 20], [20, 8], [56, 2], [76, -4], [86, 34], [58, 40], [24, 54], [-4, 48]]);
+    P.fill(sleeve, { col: "#8a6a47", col2: "#2a1d14", grad: [cx + 30, cy + 4, cx + 36, cy + 52], hard: 0.55, jag: 6, tex: 0.5, ink: INK, inkW: 6, rim: "#8dffa0", rimW: 8, rimDir: [0.3, -0.95] });
+    P.line(at([[4, 34], [34, 28], [68, 20]]), [0, 6, 2], "#140d08", { clip: sleeve });
+    hilt(P, grip, back, 0.7);
+    P.fill(oval(grip[0] - 24, grip[1] + 14, 30, 24, 14), { col: "#5c7440", col2: "#1c2a18", grad: [grip[0], grip[1] - 10, grip[0] - 30, grip[1] + 40], hard: 0.55, ink: INK, inkW: 7, rim: "#8dffa0", rimW: 8, rimDir: [0.5, -0.86] });
     for (const d of [-32, -18]) P.line([[grip[0] + d, grip[1] - 2], [grip[0] + d + 6, grip[1] + 14]], [4, 0], INK);
   });
 }
 export function shot10(F, t) {
   const hit = HIT - 12.1, now = 12.1 + t;
-  if (t < 0.24) {
+  if (t < 0.23) {
     const cam = { x: 602, y: 396, zoom: mix(4.3, 5.1, t / 0.24), roll: 0.02 };
     hall(F, now, { hor: 700, R: 260, win: [602, 390], warp: ramp(0, 0.24, t), broke: 1, cam });
     F.cels((P) => {
       const thin = Object.create(P);
       thin.line = (q, w, c, o) => P.line(q, Array.isArray(w) ? w.map((v) => v * 0.45) : w * 0.45, c, o);
+      thin.fill = (q, o) => P.fill(q, o);
+      // without the muzzle's grey pores, which read as specks this close
+      const clean = Object.create(thin);
+      clean.line = (q, w, c, o) => P.line(q, w, c, o);
+      clean.fill = (q, o) => { if (!(o?.z === 30 && q.length === 4)) P.fill(q, o); };
       P.with((x, y) => [602 + (x - 640) * 0.8, 422 + (y - 235) * 0.8, 0.8], () => {
-        head(P, { t: twos(t), open: mix(0.3, 0.72, outCubic(ramp(0.04, 0.12, t))), noWhisk: true });
+        head(clean, { t: twos(t), open: mix(0.3, 0.72, outCubic(ramp(0.04, 0.12, t))), noWhisk: true });
         whiskers(thin, twos(t));
         const g = Math.max(0, 1 - Math.abs(t - 0.16) * 14);
         if (g > 0) for (const x of [588, 716]) { P.fill(oval(x, 194, 16 * g, 16 * g), { col: [0.25, 1.1, 0.4], add: 1, soft: 14, wob: 0 }); for (const [a, b] of [[52, 2.4], [2.4, 22]]) P.fill([[x - a * g, 194, 1], [x, 194 - b * g, 1], [x + a * g, 194, 1], [x, 194 + b * g, 1]], { col: [3, 3.4, 3], wob: 0 }); }
@@ -103,19 +107,19 @@ export function shot10(F, t) {
   const apart = took ? 18 * (1 - ramp(0.15, 0.29, b)) : 0, sink = smooth(12.74, 13.0, now), lamps = [12.8, 12.88, 12.96].filter((v) => now >= v - 0.02).length, jerk = took ? outBack(ramp(0, 0.1, b)) : 0, a = -0.14 * jerk, c = Math.cos(a), s = Math.sin(a);
   const helm = (x, y) => { const dx = x - 640, dy = y - 340; return [640 + dx * c - dy * s - 12 * jerk, 340 + (dx * s + dy * c) * (1 - 0.03 * jerk) - 8 * jerk]; };
   const flick = took && b < 0.17 && hash(Math.floor(t * 24) + 2) > 0.5 ? 0.6 : 1;
-  const foe = (P) => P.with(place(640, 330, 0.72, 640, 330), () => vader(P, { t: took ? HIT - 12.1 : t, saber: 1, dim: flick, drop: sink, lamps, breath: took ? 0 : 1, fog: !took, halo: 1 - 0.55 * still, blow: gust * (1 - 0.35 * smooth(0.1, 0.3, b)), helm: took ? helm : undefined, out: took ? ramp(0.02, 0.21, b) : 0 }));
+  const foe = (P) => P.with(place(640, 330, 0.72, 640, 330), () => vader(P, { t: took ? HIT - 12.1 : t, saber: 1, dim: flick, drop: sink, lamps, breath: took ? 0 : 1, fog: !took, halo: 1 - 0.55 * still, blow: gust * (1 - 0.35 * smooth(0.1, 0.3, b)), helm: took ? helm : undefined, lit: took ? 1 : 0, out: took ? ramp(0.02, 0.21, b) : 0 }));
   F.cels((P) => {
     if (apart < 0.5) return foe(P);
     // two copies, each cut away beyond the line and slid its own way along it, so that the step is clean
     for (const s of [1, -1]) {
-      const from = P.queue.length, q = [[-1, 0], [1, 0], [1, -s], [-1, -s]].map(([u, v]) => [640 + D[0] * 2000 * u + N[0] * 2000 * v, CY + D[1] * 2000 * u + N[1] * 2000 * v]);
-      P.with((x, y) => [x + D[0] * apart * s, y + D[1] * apart * s], () => foe(P));
+      const from = P.queue.length, q = [[-1, 0], [1, 0], [1, -s], [-1, -s]].map(([u, v]) => [640 + E[0] * 2000 * u + EN[0] * 2000 * v, CY + E[1] * 2000 * u + EN[1] * 2000 * v]);
+      P.with((x, y) => [x + E[0] * apart * s, y + E[1] * apart * s], () => foe(P));
       const cut = P.put(q).r;
       for (let i = from; i < P.queue.length; i++) P.queue[i].cut = cut;
     }
   }, cam);
   if (t < 0.33) {
-    F.cels((P) => windup(P, ramp(0.27, 0.31, t)), cam);
+    F.cels((P) => windup(P, t < 0.27 ? 0 : t < 0.31 ? 1 : 2), cam);
   } else if (after < 0) {
     const f = Math.floor((t - 0.33) * 24 + 1e-3), h = at([0.24, 0.54, 0.85][Math.min(2, f)]);
     F.cels((P) => {
@@ -129,7 +133,7 @@ export function shot10(F, t) {
       for (const [b, o] of [[-40, -153], [-42, -172]]) P.line([trail(h, b, o), trail(h, b + 34, o + 2)], [5, 0], INK);
     }, cam);
   } else {
-    const w = apart > 0.5 ? 10 : mix(46, 3.5, smooth(0.02, 0.48, after) ** 0.6), A = [1420, CY - 310], B = [-140, CY + 310], on = (u) => [mix(A[0], B[0], u), mix(A[1], B[1], u)];
+    const w = apart > 0.5 ? 10 : mix(46, 3.5, smooth(0.02, 0.48, after) ** 0.6), A = [1420, CY - 156], B = [-140, CY + 156], on = (u) => [mix(A[0], B[0], u), mix(A[1], B[1], u)];
     F.cels((P) => {
       beam(P, A, B, GREEN, w, apart > 0.5 ? 0.25 : 1);
       const f = Math.floor(t * 24), fade = 1 - smooth(0.1, 0.55, after);

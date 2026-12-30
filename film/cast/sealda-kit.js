@@ -7,7 +7,7 @@ import { hash } from "./seal-head.js";
 
 export const DUR = 18.4, HOME = 17.7;
 export const CUT = [0, 2.0, 4.0, 5.2, 7.2, 8.1, 9.0, 10.5, 11.3, 12.1, 13.1, 15.1, 16.1]; // start of shot n is CUT[n - 1]
-export const PUP = [646, 436]; // where the pup sits in the plates
+export const PUP = [642, 590]; // where the pup sits in the plates
 export const HIT = 12.55; // the green line: the biggest hit
 export const GREEN = [0.45, 2.1, 0.7], RED = [2.2, 0.12, 0.08];
 export const LOOK = { bloom: 0.5, knee: 0.95, vig: 0.45, grain: 0.028, fringe: 0.003, bars: 0.085 };

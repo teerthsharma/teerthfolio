@@ -57,12 +57,12 @@ export function shot13(F, t) {
       const k = smooth(0.02, 0.1, pop) * (1 - smooth(0.34, 0.5, pop));
       if (pop >= 0.02 && k > 0) F.cels((P) => {
         for (const m of [-1, 1]) {
-          const flick = 3 * Math.sin(t * 17 + m), at = ([x, y]) => [648 + m * (29 + (548 - x) * 0.21 * k), 396 + (y - 196) * 0.2 * k + flick * (548 - x) / 340, ...(x < 210 ? [1] : [])];
-          P.fill(EAR.map(at), { col: "#a9bd6e", col2: "#4f6236", grad: [648, 386, 648, 414], hard: 0.6, ink: "#1c2414", inkW: 2.6 });
-          P.fill(INNER.map(at), { col: "#e8c3a4", col2: "#a9806a", grad: [648, 392, 648, 408], hard: 0.6 });
+          const flick = 3 * Math.sin(t * 17 + m), at = ([x, y]) => [626 + m * (44 + (548 - x) * 0.3 * k), 566 + (y - 196) * 0.29 * k + flick * (548 - x) / 340, ...(x < 210 ? [1] : [])];
+          P.fill(EAR.map(at), { col: "#a9bd6e", col2: "#4f6236", grad: [626, 552, 626, 592], hard: 0.6, ink: "#1c2414", inkW: 2.6 });
+          P.fill(INNER.map(at), { col: "#e8c3a4", col2: "#a9806a", grad: [626, 560, 626, 584], hard: 0.6 });
         }
       }, cam);
-      if (pop >= 0.34 && pop < 0.55) F.cels((P) => { const g = 1 - Math.abs(pop - 0.445) / 0.105; for (const x of [606, 690]) star(P, x, 396, 16 * g, [2.6, 3, 2.4]); }, cam);
+      if (pop >= 0.34 && pop < 0.55) F.cels((P) => { const g = 1 - Math.abs(pop - 0.445) / 0.105; for (const x of [562, 690]) star(P, x, 566, 16 * g, [2.6, 3, 2.4]); }, cam);
     },
   });
   // less of the kit's opening white, so that he is seen standing
