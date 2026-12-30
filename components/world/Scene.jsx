@@ -93,7 +93,7 @@ function Buildings() {
             Building && <Building place={place} />
           )}
         </Contain>
-        <PlaceLabel place={place} />
+        <PlaceLabel place={place} y={place.open ? 1 : undefined} />
       </group>
     );
   });
