@@ -5,7 +5,7 @@ import { inCubic, outBack, outCubic, ramp, smooth, hash } from "../fx.js";
 import { glsl } from "../gl.js";
 import { mix } from "../painter.js";
 import { fillAll, leaf, lib, LOOK } from "./noon-seal-kit.js";
-import { axe, INK, ring, sun } from "./noon-seal.js";
+import { AXE, axe, BLADE, INK, LAMP, ring, sun } from "./noon-seal.js";
 import { backlit, cup, embers, eyeAt, flipper, giant, heat, sunfire } from "./noon-seal-shot8.js";
 
 // one aisle with no top, running to the horizon uB.x; uB.y how far down it the light has run
@@ -125,8 +125,14 @@ function hallShot(F, t) {
         P.fill(ring(ex, ey, 56, 30), { col: [0.5, 0.28, 0.03], add: 1, soft: 28, wob: 0 });
       }
     });
-    P.with((x, y) => [1020 + (x - 1085) * 0.5, 566 + (y - 420) * 0.5, 0.5], () => { axe(flat(P, "#1c0a20", { a1: 1 }), { t }); P.line([[962, 380], [1112, 236], [1122, 308], [1072, 346]], [0, 14, 10, 0], "#ffc860"); P.fill(ring(1085, 420, 66), { col: [2.4, 1.7, 0.6], wob: 0 }); });
-    glint(P, 1020, 566, 90 + 20 * Math.sin(t * 20));
+    const held = (x, y) => [1090 + (x - 1085) * 0.62, 520 + (y - 420) * 0.62, 0.62], lamp = held(...LAMP);
+    P.with(held, () => {
+      axe(flat(P, "#1c0a20", { a1: 1 }), { t });
+      // one gold edge round the whole crescent and down the haft, so the dark shape reads as an axe
+      P.with(AXE, () => { for (const q of [BLADE.slice(0, 9), [[1006, 100], [950, 440], [884, 846]]]) P.line(q, [20, 20], "#ffc860"); });
+      P.fill(ring(...LAMP, 40), { col: [2.4, 1.7, 0.6], wob: 0 });
+    });
+    glint(P, lamp[0], lamp[1], 30 + 7 * Math.sin(t * 20));
     embers(P, t + 0.5, 70, 9);
   }, cam);
   F.cels((P) => embers(P, t * 2, 8, 612), { zoom: 2.3 });

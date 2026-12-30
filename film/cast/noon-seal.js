@@ -28,21 +28,22 @@ export function lock(P, [ax, ay, bx, by, tx, ty, bow], o = {}) {
   P.line([p(u, v, 0.14), p(u, v, 0.44), p(u, v, 0.76, 0.6)], [0, 10, 0], pal[4], { z, clip: q });
 }
 
-const HAIRLINE = [[516, 214], [532, 170], [564, 143], [603, 131], [640, 143], [677, 131], [716, 143], [748, 170], [764, 214]];
-const MASS = [[488, 174], [496, 118], [534, 74], [598, 48], [676, 40], [744, 58], [788, 98], [806, 152], [798, 200]];
-const CREST = [[0, 2, 508, 100, -20], [1, 3, 560, 62, -30], [2, 4, 632, 42, -34], [3, 5, 706, 40, -32], [4, 6, 764, 66, -26], [5, 7, 798, 112, -18], [6, 8, 804, 186, -8]];
-const BAR = [[640, 272, 1], [668, 266], [704, 278], [742, 288], [782, 288], [818, 276], [862, 246, 1], [862, 278], [836, 306], [796, 324], [744, 334], [696, 322], [662, 308], [640, 298, 1]];
+const HAIRLINE = [[518, 206], [528, 168], [552, 132], [590, 112], [640, 150], [690, 112], [728, 132], [752, 168], [762, 206]];
+const MASS = [[518, 196], [512, 150], [530, 104], [566, 66], [622, 44], [690, 40], [744, 62], [768, 104], [768, 150], [764, 196]];
+// five locks [root a, root b, tip, bow], brow to crown
+const CREST = [[528, 168, 545, 140, 519, 90, -16], [546, 138, 618, 134, 582, 40, -32], [620, 138, 660, 140, 660, 27, -18], [650, 148, 726, 130, 734, 40, -34], [728, 132, 754, 172, 772, 90, -12]];
+const BAR = [[640, 272, 1], [668, 266], [704, 278], [742, 288], [782, 288], [818, 274], [858, 244], [872, 222, 1], [866, 262], [838, 300], [796, 324], [744, 334], [696, 322], [662, 308], [640, 298, 1]];
 
-export function moustache(P, t = 0) {
+export function moustache(P, t = 0, bare = false) {
   const sw = 1.5 * Math.sin(t * 4);
-  P.with((x, y) => [640 + (x - 640) * 0.93, 286 + (y - 286) * 0.9, 0.93], () => wings(P, sw));
+  P.with((x, y) => [640 + (x - 640) * 0.93, 286 + (y - 286) * 0.9, 0.93], () => wings(P, sw, bare));
 }
-function wings(P, sw) {
+function wings(P, sw, bare) {
   for (const [k, m] of sides.entries()) {
     const q = m(BAR).map(([x, y, c]) => [x, y + (x > 790 || x < 490 ? sw : 0), c]);
-    P.fill(m(BAR).map(([x, y, c]) => [x + (k ? -8 : 8), y + 12, c]), { z: 37, col: "#3a1204", a1: 0.55, soft: 4 });
+    if (!bare) P.fill(m(BAR).map(([x, y, c]) => [x + (k ? -8 : 8), y + 12, c]), { z: 37, col: "#3a1204", a1: 0.55, soft: 4 });
     P.fill(q, { z: 38, col: GOLD[k ? 1 : 0], col2: GOLD[k ? 2 : 1], grad: m([[660, 280], [720, 336]]).flat(), hard: 0.7, jag: 14, tex: 0.2, ink: INK, inkW: 5 });
-    P.fill(m([[636, 290], [696, 304], [752, 314], [806, 300], [846, 272], [864, 240], [910, 250], [890, 360], [636, 360]]), { z: 38, clip: q, col: GOLD[2], wob: 0.2 });
+    P.fill(m([[636, 290], [696, 304], [752, 314], [806, 300], [848, 276], [868, 248], [910, 250], [890, 360], [636, 360]]), { z: 38, clip: q, col: GOLD[2], wob: 0.2 });
     P.line(m([[654, 278], [700, 288], [748, 296], [794, 288], [842, 262]]), [0, 9, 10, 8, 0], GOLD[4], { z: 38, clip: q });
     P.line(m([[668, 294], [716, 310], [766, 312], [816, 292]]), [0, 3.6, 0], GOLD[3], { z: 38, clip: q });
   }
@@ -54,35 +55,34 @@ function whiskers(P, t) {
   }
 }
 
-// o: { t, shut, open, yaw, pitch, roll, grow }, grow 0..1 is the crest springing up
+// o: { t, shut, open, yaw, pitch, roll, grow, bare }, grow 0..1 is the crest springing up, bare leaves off shadow and whiskers
 export function head(P, o = {}) {
   const t = o.t ?? 0, T = turn(o), s = 1.13, g = o.grow ?? 1;
   P.with((x, y, z) => { const [a, b] = T(x, y, z); return [626 + (a - 640) * s, 460 + (b - 392) * s, s]; }, () => {
     P.with((x, y) => sober(...muzzle(x, y)), () => sealHead(P, { t, grin: 0, four: false, open: 0, low: 0, pal: FUR }));
     P.fill([[730, 100], [742, 180], [734, 226], [756, 262], [748, 300], [754, 326], [716, 364], [676, 396], [800, 400], [800, 100]], { z: 2, clip: SKULL, col: "#4a2c4c", a1: 0.42, wob: 0 });
     for (const m of sides) P.line(m([[522, 186], [508, 236], [508, 298], [524, 340], [560, 372]]), [0, 8, 9, 7, 0], "#ffdc9a", { z: 2, clip: SKULL });
-    whiskers(P, t);
+    if (!o.bare) whiskers(P, t);
     P.fill(ring(640, 352, 104, 46), { z: 4, clip: SKULL, col: "#bbb1b4", soft: 20, wob: 0 });
     P.line([[606, 339], [640, 337], [674, 339]], [0, 5, 0], INK, { z: 24 });
     P.line([[614, 364], [640, 370], [666, 364]], [0, 3, 0], "#655d6c", { z: 3, a1: 0.7 });
     for (const [k, m] of sides.entries()) {
-      const q = m([[518, 176, 1], [552, 158, 1], [542, 214], [552, 262], [590, 292, 1], [574, 318], [534, 304], [510, 264], [507, 216]]);
+      const q = m([[515, 178, 1], [534, 168, 1], [532, 236], [527, 290, 1], [516, 252], [514, 212]]);
       P.fill(q, { z: 13, col: GOLD[k ? 2 : 1], col2: GOLD[k ? 1 : 0], grad: m([[500, 250], [556, 200]]).flat(), hard: 0.6, jag: 12, tex: 0.2, ink: INK, inkW: 4.6 });
-      P.line(m([[522, 196], [520, 248], [538, 284], [566, 300]]), [0, 8, 7, 0], GOLD[4], { z: 13, clip: q });
+      P.line(m([[523, 188], [522, 236], [526, 276]]), [0, 5, 0], GOLD[4], { z: 13, clip: q });
     }
     const lift = ([x, y]) => [640 + (x - 640) * (0.9 + 0.1 * g), 170 + (y - 170) * (0.55 + 0.45 * g)];
     P.fill([...MASS.map(lift), ...[...HAIRLINE].reverse().map(([x, y]) => [x, y, 1])], { z: 14, col: GOLD[1], col2: GOLD[0], grad: [640, 150, 680, 50], hard: 0.45, jag: 14, tex: 0.16, ink: INK, inkW: 5 });
-    CREST.forEach(([i, j, x, y, bow], n) => {
+    CREST.forEach(([ax, ay, bx, by, x, y, bow], n) => {
       const [tx, ty] = lift([x, y]);
-      lock(P, [...HAIRLINE[i], ...HAIRLINE[j], tx + 1.2 * Math.sin(t * 5 + n * 1.7), ty, bow * g], { z: 14.2 + n * 0.2, ink: 3.6 });
+      lock(P, [ax, ay, bx, by, tx + 1.2 * Math.sin(t * 5 + n * 1.7), ty, bow * g], { z: 14.2 + n * 0.2, ink: 3.6 });
     });
-    P.line(HAIRLINE, [0, 5, 6, 5, 5, 5, 6, 5, 0], INK, { z: 17 });
     for (const m of sides) {
       const q = m([[520, 162, 1], [554, 150], [592, 164], [628, 188, 1], [592, 181], [556, 171], [534, 172]]);
       P.fill(q, { z: 17, col: GOLD[0], col2: GOLD[2], grad: [560, 156, 584, 184], hard: 0.8, ink: INK, inkW: 3.4 });
     }
     eyes(P, { open: o.open ?? 0.66, shut: o.shut, look: o.look ?? [0, 3], iris: { col: "#ffc02a", dark: "#a83a06", ink: "#4a1602", glow: [0.14, 0.07, 0.01] } });
-    moustache(P, t);
+    moustache(P, t, o.bare);
   });
 }
 
@@ -128,7 +128,8 @@ function rag(P, t) {
     P.line([[(q[0][0] + q[1][0]) / 2, (q[0][1] + q[1][1]) / 2], [q[3][0] + (q[3][0] < 640 ? -12 : -18), q[3][1] + 18]], [3, 6, 0], INK, { a1: 0.8 });
   }
 }
-export const bust = (P, o = {}) => P.with(quarter, () => { chest(P); rag(P, o.t ?? 0); });
+// part: "chest" or "rag", so that a neck can go between them
+export const bust = (P, o = {}) => P.with(quarter, () => { if (o.part !== "rag") chest(P); if (o.part !== "chest") rag(P, o.t ?? 0); });
 
 export const BLADE = [[962, 148, 1], [1096, 122], [1226, 176], [1312, 290], [1330, 420], [1286, 546], [1180, 640], [1020, 672], [930, 656, 1], [1070, 590], [1136, 520], [1130, 462], [1070, 420], [962, 408, 1], [968, 352, 1], [1072, 346], [1122, 308], [1112, 236], [1050, 176]];
 const OUT = [[1000, 148], [1100, 140], [1208, 190], [1286, 292], [1304, 412], [1264, 528], [1170, 612], [990, 658]];
@@ -159,7 +160,7 @@ function blade(P, o) {
   const g = 1 + 0.15 * Math.sin(t * 9), gx = 1262, gy = 262;
   P.fill([[gx - 58 * g, gy], [gx - 5, gy - 5], [gx, gy - 46 * g], [gx + 5, gy - 5], [gx + 58 * g, gy], [gx + 5, gy + 5], [gx, gy + 46 * g], [gx - 5, gy + 5]].map((p) => [...p, 1]), { col: [3, 2.8, 2.2], wob: 0 });
 }
-const AXE = (x, y) => [1085 + (x - 1130) * 0.785, 420 + (y - 397) * 0.785, 0.785];
+export const AXE = (x, y) => [1085 + (x - 1130) * 0.785, 420 + (y - 397) * 0.785, 0.785];
 export const LAMP = AXE(962, 380).slice(0, 2);
 export const SUN = [1096, 108];
 export const axe = (P, o = {}) => P.with(AXE, () => blade(P, o));
@@ -189,7 +190,7 @@ export function grip(P, close = 1) {
       const at = (x, dy) => [x - 70 * lift * Math.max(0, (x - 900) / 100), y + dy - (x - 930) * 0.1 - 60 * lift * Math.max(0, (x - 900) / 100)];
       const q = [at(850, -6), at(900, -26), at(958, -25), at(994, -10), at(998, 10), at(976, 24), at(920, 24), at(856, 30)];
       P.fill(q, { ...HIDE, col: "#d6ccca", col2: "#62566e", grad: [at(950, -24), at(930, 30)].flat(), inkW: 8 });
-      P.line([at(890, -20), at(940, -20), at(982, -10)], [0, 6, 0], [1.7, 1.45, 0.95]);
+      P.line([at(890, -20), at(940, -20), at(982, -10)], [0, 6, 0], [1.7, 1.45, 0.95], { a1: c });
       P.fill([[...at(988, -6), 1], [...at(1026, 6 + i), 1], [...at(992, 14), 1]], { col: "#2a2038", ink: INK, inkW: 4 });
     }
   });
@@ -252,8 +253,11 @@ export function night(P, o = {}) {
     for (const [k, m] of sides.entries()) {
       const x = k ? 704 : 576, q = ring(x, 204, 27, 24);
       if (o.shut) {
-        P.fill(q, { z: 14, col: COAT.light, col2: COAT.fur, grad: [x, 186, x, 224], soft: 4, wob: 0 });
-        P.line([[x - 27, 200], [x - 15, 211], [x, 215], [x + 15, 211], [x + 27, 200]], [1.5, 5.5, 6.5, 5.5, 1.5], INK, { z: 15 });
+        const d = k ? 1 : -1;
+        P.fill(ring(x, 204, 31, 28), { z: 14, col: "#a49ca2", col2: "#6c6478", grad: [x, 188, x, 228], soft: 5, wob: 0 });
+        P.line([[x - 27, 200], [x - 15, 211], [x, 215], [x + 15, 211], [x + 27, 200]], [2, 7, 8, 7, 2], INK, { z: 15 });
+        for (const [u, v, a, b] of [[26, 201, 38, 204], [21, 208, 31, 217], [13, 213, 18, 225]]) P.line([[x + d * u, v], [x + d * a, b]], [5, 0], INK, { z: 15 });
+        P.line([[x - 20, 192], [x, 196], [x + 20, 191]], [0, 3, 0], INK, { z: 15, a1: 0.7 });
       } else {
         P.fill(q, { z: 14, col: "#f4f1ee", col2: "#a8a4bc", grad: [x, 214, x, 184], hard: 0.6, ink: INK, inkW: 4 }); P.fill(ring(x + (k ? -5 : 7), 203, 7.5), { z: 15, col: "#2c160a" }); P.fill(ring(x + (k ? -8 : 4), 200, 2.4), { z: 15, col: [1.4, 1.4, 1.45] }); }
       P.line(m([[543, 196], [566, 178], [600, 182]]), [3, 7, 3], INK, { z: 15 });

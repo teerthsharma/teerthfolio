@@ -92,15 +92,16 @@ export function giant(P, o = {}) {
   const rim = flat(P, "#ffb22e", { a1: 1, wob: 0 }); rim.line = () => {};
   const ink = flat(P, INK, { a1: 1, wob: 0 }); ink.line = () => {};
   P.with(low, () => {
-    for (const [dx, dy] of [[-8, 0], [8, 0], [-5, -7], [5, -7], [0, -9]]) P.with((x, y) => [x + dx, y + dy, 1], () => P.with(hat, () => head(ink, { ...H, t })));
+    for (const [dx, dy] of [[-8, 0], [8, 0], [-5, -7], [5, -7], [0, -9]]) P.with((x, y) => [x + dx, y + dy, 1], () => P.with(hat, () => head(ink, { ...H, t, bare: true })));
     for (const dx of [-11, 11]) P.with((x, y) => [x + dx, y - 3, 1], () => {
       rim.fill(NECK);
       P.with(wide, () => bust(rim, { t }));
     });
-    P.with(wide, () => bust(P, { t }));
+    P.with(wide, () => bust(P, { t, part: "chest" }));
     P.fill(ring(640, 640, 270, 190), { col: "#4a1420", a1: 0.62, soft: 110, wob: 0 });
     for (const x of [130, 1150]) P.fill(ring(x, 700, 250, 170), { col: "#1e0a26", a1: 0.55, soft: 100, wob: 0 });
     neck(P);
+    P.with(wide, () => bust(P, { t, part: "rag" }));
     P.fill(ring(628, 452, 190, 36), { col: "#2c0c1c", a1: 0.6, soft: 20, wob: 0 });
     P.with(hat, () => {
       head(P, { ...H, t });

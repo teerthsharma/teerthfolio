@@ -67,7 +67,8 @@ const almond = [[250, 272], [390, 160], [610, 112], [840, 152], [1010, 262], [85
 const IRIS = [636, 262];
 // very close: one half-shut eye; the burning line and its thread are mirrored in the gold iris, and the lid sinks
 function eye(F, t) {
-  const sink = 30 * smooth(0.1, 0.8, t), cam = { x: 640, y: mix(352, 344, t), zoom: 1 + 0.08 * t };
+  // the bead runs home, the book flares, the pupil narrows, the lid sinks
+  const run = ramp(0.05, 0.45, t), home = ramp(0.45, 0.55, t), flare = home * (1 - 0.6 * ramp(0.55, 0.9, t)), sink = 75 * smooth(0.5, 0.85, t), cam = { x: 640, y: mix(352, 344, t), zoom: 1 + 0.08 * t };
   const fur = { col: "#a89da8", col2: "#3c2a4a", grad: [330, 40, 900, 620], hard: 0.6, wob: 0 };
   F.cels((P) => {
     P.fill([[-90, -90, 1], [1370, -90, 1], [1370, 810, 1], [-90, 810, 1]], { ...fur, tex: 0.3 });
@@ -77,21 +78,36 @@ function eye(F, t) {
     P.fill(ring(x, y, 176, 176, 40), { ...o, col: "#5a1c04", wob: 0 });
     P.fill(ring(x, y, 164, 164, 40), { ...o, col: "#ffd24a", col2: "#b44606", grad: [x, y + 110, x, y - 150], hard: 0.4, ink: "#3a0e02", inkW: 6 });
     for (let i = 0; i < 46; i++) { const a = i * 0.1366 + 0.05 * hash(i), r = 86 + 30 * hash(i + 3); P.line([[x + r * Math.cos(a), y + r * Math.sin(a)], [x + 154 * Math.cos(a), y + 154 * Math.sin(a)]], [6, 0], i % 2 ? "#ffe894" : "#a83a04", { ...o, a1: 0.8 }); }
-    P.fill(ring(x, y, 70), { ...o, col: "#240a04", wob: 0 });
-    // the page in the eye, mirrored: the line burning on it, the thread running back the other way to the book
-    const at = (u, v) => [x + 66 + (u - v * 0.1) * 1.15, y + 42 + (v + u * 0.06) * 1.15, 1];
-    P.fill([at(-44, -62), at(48, -58), at(44, 66), at(-48, 62)], { ...o, col: "#fff2d2", col2: "#c99a78", grad: [x + 50, y - 30, x + 90, y + 100], wob: 0.4 });
-    for (const v of [-36, -16, 26, 44]) P.line([at(-30, v).slice(0, 2), at(12 + 22 * hash(v + 90), v).slice(0, 2)], [5, 5], "#6a4a6a", { ...o, a1: 0.7 });
-    P.line([at(-46, 6).slice(0, 2), at(46, 6).slice(0, 2)], [34, 34], [0.6, 0.34, 0.05], { ...o, add: 1, soft: 18 });
-    P.line([at(-40, 6).slice(0, 2), at(40, 6).slice(0, 2)], [11, 11], [2.8, 2.0, 0.45], o);
-    for (let i = 0; i < 4; i++) { const u = -30 + 20 * i, h = 22 + 10 * hash(i + Math.floor(t * 12)); P.fill([at(u - 9, 2), at(u + 1, -h), at(u + 9, 2)], { ...o, col: [2.4, 1.2, 0.2], wob: 0.6 }); }
-    const way = Array.from({ length: 20 }, (_, i) => bez([x + 18, y + 36], [x - 40, y + 96], [x - 104, y - 34], i / 19));
-    P.line(way, way.map(() => 9), INK, o); P.line(way, way.map(() => 4.5), [2.6, 1.8, 0.5], o);
-    bead(P, [x - 104, y - 34], 0.8 + 0.15 * Math.sin(t * 14));
-    P.fill(ring(x - 70, y - 40 + sink, 30, 20), { ...o, col: [1.7, 1.65, 1.5], wob: 0 });
-    P.fill(ring(x + 122, y + 92, 14, 11), { ...o, col: "#fff6e0", wob: 0 });
+    P.fill(ring(x, y, 70 - 26 * outCubic(ramp(0.45, 0.62, t))), { ...o, col: "#240a04", wob: 0 });
+    // the page mirrored low in the iris and bent round it: u in degrees down from the right, r out from the centre
+    const at = (u, r) => [x + r * Math.cos(u * 0.01745), y + r * Math.sin(u * 0.01745)];
+    const arc = (u0, u1, r) => Array.from({ length: 7 }, (_, i) => at(mix(u0, u1, i / 6), r));
+    const leafQ = [...arc(19, 60, 154), ...arc(60, 19, 88)].map((p, i) => ([0, 6, 7, 13].includes(i) ? [...p, 1] : p));
+    P.fill(leafQ.map(([a, b, c]) => [a + 7, b + 9, c]), { ...o, col: "#3a0e02", a1: 0.55, soft: 8 });
+    P.fill(leafQ, { ...o, col: "#fff6cc", col2: "#d8922c", grad: [...at(30, 90), ...at(48, 156)], a1: 0.74, ink: "#2a0802", inkW: 6, wob: 0.4 });
+    for (const [r, u1] of [[99, 44], [109, 52], [138, 50], [147, 38]]) P.line(arc(25, u1, r), [5, 5], "#6a2e0c", { ...o, a1: 0.85 });
+    const burn = arc(23, 56, 123);
+    P.line(burn, [30, 30], "#5a1a02", o);
+    P.line(burn, [40, 40], [0.7, 0.36, 0.04], { ...o, add: 1, soft: 20 });
+    P.line(burn, [15, 15], [3.6, 3.2, 1.8], o);
+    for (let i = 0; i < 4; i++) { const u = 29 + 7 * i, h = 14 + 9 * hash(i + Math.floor(t * 12)); P.fill([at(u - 3.4, 119), at(u + 1, 119 - h - 6), at(u + 3.4, 119)].map((p) => [...p, 1]), { ...o, col: [2.8, 1.7, 0.3], wob: 0.6 }); }
+    const B = [x - 100, y + 32], way = Array.from({ length: 24 }, (_, i) => bez(at(56, 123), [x - 48, y + 148], [B[0], B[1] + 18], i / 23));
+    P.line(way, way.map(() => 14), INK, o); P.line(way, way.map(() => 7), [2.2, 1.5, 0.45], o);
+    // the book on its shelf, small and open
+    const big = 1 + 0.25 * flare;
+    const page = (d) => [[0, -10], [d * 17, -19], [d * 36, -15], [d * 36, 14], [d * 17, 10], [0, 19]].map(([u, v]) => [B[0] + u * big, B[1] + v * big, 1]);
+    P.fill(ring(...B, 50, 40), { ...o, col: [0.5 + flare, 0.3 + 0.7 * flare, 0.06 + 0.2 * flare], add: 1, soft: 26 + 20 * flare, wob: 0 });
+    P.fill([[-42, -17], [0, -12], [42, -17], [42, 18], [0, 25], [-42, 18]].map(([u, v]) => [B[0] + u * big, B[1] + v * big, 1]), { ...o, col: "#7a2c28", ink: INK, inkW: 4 });
+    for (const d of [-1, 1]) {
+      P.fill(page(d), { ...o, col: "#fff2d0", col2: "#d8a878", grad: [B[0] + d * 30, B[1], B[0], B[1] + 6], ink: INK, inkW: 2.6 });
+      for (const v of [-7, 1]) P.line([[B[0] + d * 8 * big, B[1] + (v + 1) * big], [B[0] + d * 28 * big, B[1] + (v - 2) * big]], [3, 3], "#8a5a4a", { ...o, a1: 0.8 });
+    }
+    if (flare > 0) star(P, B[0], B[1], 92 * flare, [3, 2.5, 1.3]);
+    if (run > 0 && home < 1) bead(P, way[Math.round(run * 23)], 1.15 * (1 - home));
+    P.fill(ring(x + 66, y - 34 + sink, 22, 15), { ...o, col: [1.35, 1.3, 1.2], wob: 0 });
+    P.fill(ring(x - 66, y + 70, 10, 8), { ...o, col: "#fff6e0", wob: 0 });
     // the upper lid, the same fur as round it, half over the iris
-    const lid = [[250, 272], [390, 214 + sink], [610, 196 + sink], [840, 214 + sink], [1010, 262]];
+    const lid = [[250, 272], [390, 214 + 0.7 * sink], [610, 196 + sink], [840, 214 + sink], [1010, 262]];
     P.fill([[250, 272, 1], ...lid.slice(1, 4), [1010, 262, 1], [900, 60], [620, 20], [350, 70]], fur);
     P.fill(ring(630, 130 + sink * 0.5, 310, 46), { col: "#5a3450", a1: 0.4, soft: 26, wob: 0 });
     P.line(lid, [6, 24, 30, 24, 6], INK);
@@ -107,7 +123,7 @@ function eye(F, t) {
     // muzzle and nose at the edge, and one end of the moustache curling up
     P.fill(ring(1270, 450, 320, 200), { col: "#cbbcc2", a1: 0.38, soft: 80, wob: 0 });
     for (let i = 0; i < 9; i++) P.fill(ring(1050 + (i % 3) * 34 + 12 * Math.floor(i / 3), 396 + 30 * Math.floor(i / 3), 5), { col: "#3a2a48", wob: 0 });
-    P.with((a, b) => [a - 90, b, 1], () => {
+    P.with((a, b) => [1072 + (a - 1188) * 1.5, 404 + (b - 372) * 1.5, 1.5], () => {
       P.fill([[1188, 352], [1262, 322], [1350, 340], [1340, 404], [1270, 424], [1212, 398]], { col: "#453456", col2: "#0e0818", grad: [1240, 330, 1310, 420], ink: INK, inkW: 8 });
       P.line([[1220, 354], [1256, 340], [1292, 342]], [0, 9, 0], "#e8d4e0");
       const tache = [[1420, 440], [1320, 466], [1232, 470], [1172, 446], [1150, 396, 1], [1112, 446], [1116, 506], [1176, 546], [1290, 560], [1420, 540]];
