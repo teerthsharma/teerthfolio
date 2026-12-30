@@ -4,7 +4,7 @@ import { glsl } from "../gl.js";
 import { finger } from "./hero-kit.js";
 import { INK, ring } from "./noon-seal.js";
 
-export const PUP = [652, 540]; // where the pup sits in the plates
+export const PUP = [641, 594]; // where the pup sits in the plates
 export const LOOK = { bloom: 0.34, knee: 1.02, vig: 0.36, grain: 0.025, fringe: 0.002, sat: 1.06 };
 export const SHEET = [[-90, -90, 1], [1370, -90, 1], [1370, 810, 1], [-90, 810, 1]];
 
