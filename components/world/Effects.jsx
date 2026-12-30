@@ -16,6 +16,7 @@ import {
   RingGeometry,
   Shape,
 } from "three";
+import { isBelow } from "../../lib/world/below";
 import { sandAt } from "../../lib/world/coast";
 import { packVisible } from "../../lib/world/cull";
 import { JUMP_IN, SKIP_WINDOW } from "../../lib/world/moments";
@@ -185,7 +186,7 @@ const CONFETTI_LIFE = 2.2;
 // ---- component -----------------------------------------------------------------
 
 const dummy = new Object3D();
-const PUFF_SNOW = new Color("#ffffff"), PUFF_SAND = new Color("#fbdc9e");
+const PUFF_SNOW = new Color("#ffffff"), PUFF_SAND = new Color("#fbdc9e"), PUFF_ASH = new Color("#ff9a3c");
 
 export default function Effects() {
   const reduced = useMemo(
@@ -328,7 +329,7 @@ export default function Effects() {
       st.strokeFbX = null;
     }
     if (strokeFired) {
-      if (seal.speed > 1) {
+      if (seal.speed > 1 && !(seal.surf > 0.2)) { // no snow off the lava (below/Hell.jsx throws its own)
         const n = Math.max(1, Math.round(3 * puffMul));
         for (let s = 0; s < 2; s++) {
           const side = SIDES[s];
@@ -353,7 +354,7 @@ export default function Effects() {
     // Skid: outward from the flank on the outside of the turn. Size and
     // spawn offset are both randomised per puff so a sustained turn drops a
     // scatter of kicked-up snow, not a uniform ring of matching pearls.
-    const skid = live.seal.skid ?? 0;
+    const skid = live.seal.surf > 0.2 ? 0 : live.seal.skid ?? 0;
     if (skid > 0.25) {
       const cross = forwardX * seal.vz - forwardZ * seal.vx;
       const side = cross > 0 ? -1 : 1;
@@ -377,7 +378,7 @@ export default function Effects() {
 
     // Glide: throttle 0, coasting fast.
     const throttle = live.seal.throttle ?? 0;
-    if (throttle === 0 && seal.speed > 5) {
+    if (throttle === 0 && seal.speed > 5 && !(seal.surf > 0.2)) {
       puffs.glideAccum += 10 * puffMul * dt;
       while (puffs.glideAccum >= 1) {
         puffs.glideAccum -= 1;
@@ -579,7 +580,7 @@ export default function Effects() {
         dummy.position.set(puffs.pos[b], puffs.pos[b + 1], puffs.pos[b + 2]);
         dummy.rotation.set(0, 0, 0);
         dummy.scale.setScalar(scale);
-        mesh.setColorAt(i, sandAt(puffs.pos[b], puffs.pos[b + 2]) > 0.5 ? PUFF_SAND : PUFF_SNOW);
+        mesh.setColorAt(i, isBelow(puffs.pos[b]) ? PUFF_ASH : sandAt(puffs.pos[b], puffs.pos[b + 2]) > 0.5 ? PUFF_SAND : PUFF_SNOW);
         dummy.updateMatrix();
         mesh.setMatrixAt(i, dummy.matrix);
       }

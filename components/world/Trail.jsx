@@ -8,6 +8,7 @@
 import { useFrame } from "@react-three/fiber";
 import { useMemo } from "react";
 import { BufferAttribute, BufferGeometry, Color, DoubleSide, DynamicDrawUsage, Uint16BufferAttribute } from "three";
+import { isBelow } from "../../lib/world/below";
 import { sandAt } from "../../lib/world/coast";
 import { live } from "../../lib/world/store";
 import { smoothstep } from "./life/util";
@@ -129,7 +130,7 @@ export default function Trail() {
   useFrame((state) => {
     const t = state.clock.elapsedTime;
     const seal = live.seal;
-    const water = seal.water ?? 0;
+    const water = seal.water || (seal.surf > 0.2 || (isBelow(seal.x) && seal.flight > 0) ? 1 : 0); // no snow groove on lava or through hell's air
 
     if (bufs.lastX === null) {
       bufs.lastX = seal.x;

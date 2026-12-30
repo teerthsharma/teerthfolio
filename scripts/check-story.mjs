@@ -907,3 +907,102 @@ if ((await import("node:worker_threads")).isMainThread) {
   assert.match(hud, /nextId === "home" && !getUi\(\)\.met && !story\.caught\.length/, "the igloo's title opens before the hello");
   console.log("first minute: ok");
 }
+
+// hell: the pup surfs the lava, five vents throw it where they say, and the director's three events keep the island's rules
+{
+  const { MAZE, VENT, VENTS, dryDisc, followVents } = await import("../lib/world/vents.js");
+  const { groundOf, inLava } = await import("../lib/world/hell.js");
+  const { CLAW, COMET, FIRST, IDS, hev, resetHell, startHell, stepHell, stepRide } = await import("../lib/world/hell-events.js");
+  const run = (s, seconds, input) => { for (let i = 0; i < seconds * 120; i++) stepSeal(s, { input, target: null, boost: false }, 1 / 120, BELOW_WORLD); return s; };
+
+  const rock = run(createSeal(ORIGIN.x + ARRIVE.x, ORIGIN.z + ARRIVE.z), 1, { x: 0, z: -1 });
+  assert.equal(rock.surf, 0, "the pup surfs on rock");
+  const sea = createSeal(ORIGIN.x - 22, ORIGIN.z - 9);
+  run(sea, 1.4, { x: 0, z: 1 });
+  assert.ok(inLava(sea.x, sea.z) && sea.surf > 0.9, `the lava does not take the pup (${sea.surf.toFixed(2)})`);
+  assert.ok(sea.speed > MOTION.maxSpeed * 1.15 && sea.speed <= MOTION.maxSpeed * 1.41, `surfing at ${sea.speed.toFixed(1)} m/s`);
+  const from = sea.z, v0 = sea.speed;
+  run(sea, 1.2, null);
+  assert.ok((sea.z - from) / v0 > 1.35 / MOTION.brake, `no longer glide on lava (${(sea.z - from).toFixed(1)} m from ${v0.toFixed(1)} m/s)`);
+
+  assert.equal(VENTS.length, VENT.count, "not five vents");
+  const local = (x, z) => [wrap(x - ORIGIN.x), wrap(z - ORIGIN.z)];
+  const open = (x, z, pad) => BELOW_PLACES.every((p) => Math.hypot(wrap(x - p.x), wrap(z - p.z)) > p.radius + pad);
+  const maze = (u, w) => Math.abs(wrap(u - MAZE.x)) < MAZE.half && Math.abs(wrap(w - MAZE.z)) < MAZE.half;
+  for (const v of VENTS) {
+    const [u, w] = local(v.x, v.z);
+    assert.ok(dryDisc(u, w, VENT.rim) && open(v.x, v.z, 4) && !maze(u, w), `a vent stands badly at ${u}, ${w}`);
+    assert.ok(VENTS.every((o) => o === v || Math.hypot(wrap(o.x - v.x), wrap(o.z - v.z)) >= VENT.apart), "two vents crowd each other");
+    assert.ok(v.landings.length, `the vent at ${u}, ${w} throws nowhere`);
+    for (const [lx, lz] of v.landings) {
+      assert.ok(dryDisc(...local(lx, lz), 3) && open(lx, lz, 1.5) && !maze(...local(lx, lz)), `a landing is not clear at ${local(lx, lz)}`);
+      // the pup on the side toward a landing, as the vent goes off, comes down there
+      followVents(v.x, v.z);
+      const d = Math.hypot(lx - v.x, lz - v.z), s = createSeal(v.x + ((lx - v.x) / d) * 1.2, v.z + ((lz - v.z) / d) * 1.2);
+      let up = 0;
+      for (let i = 0; i < 120 * (v.period + 4); i++) {
+        BELOW_WORLD.time = v.phase + 1 + i / 120;
+        stepSeal(s, { input: null, target: null, boost: false }, 1 / 120, BELOW_WORLD);
+        if (s.flight > 0) up = i;
+        else if (up && i - up > 180) break;
+        else if (!up) assert.ok(i < 120 * v.period, "the vent never throws");
+      }
+      assert.ok(Math.hypot(s.x - lx, s.z - lz) < 4 && !inLava(s.x, s.z) && open(s.x, s.z, 0), `thrown for ${local(lx, lz)}, came to rest at ${local(s.x, s.z)}`);
+    }
+  }
+  BELOW_WORLD.time = 0;
+  assert.ok(new Set(VENTS.map((v) => v.phase)).size === VENTS.length, "the vents go off together");
+
+  // the director
+  let n = 11;
+  const rand = () => (n = (n * 16807) % 2147483647) / 2147483647;
+  const at = (x, z) => Object.assign(createSeal(ORIGIN.x + x, ORIGIN.z + z), { surf: 0 });
+  resetHell();
+  const s = Object.assign(at(0, 22), { speed: 8 });
+  const seen = [];
+  let first = null;
+  for (let t = 0; t < 600; t += 1 / 30) {
+    const before = hev.id, busy = t % 90 < 15;
+    stepHell(t, 1 / 30, s, { busy, wide: 14 }, rand);
+    if (before && hev.id) assert.equal(hev.id, before, "two events at once");
+    if (!before && hev.id) { assert.ok(!busy, "an event started during a scene"); seen.push(hev.id); first ??= t; }
+  }
+  assert.ok(first >= FIRST && first < FIRST + 25, `the first came at ${first?.toFixed(0)} s`);
+  assert.ok(seen.every((id, i) => id !== seen[i - 1]), "the same one twice running");
+  assert.deepEqual([...new Set(seen)].sort(), [...IDS].sort(), "an event never came up");
+  const play = (id, pup, moving) => {
+    resetHell();
+    assert.ok(startHell(id, 0, pup, rand), `${id} does not start on open ground`);
+    const got = { shove: null, boost: 0 };
+    for (let t = 1 / 60; hev.id; t += 1 / 60) {
+      moving?.(pup, t);
+      const r = stepHell(t, 1 / 60, pup, { busy: false }, rand);
+      got.shove = r.shove ?? got.shove;
+      got.boost += r.boost;
+    }
+    return got;
+  };
+  assert.ok(play("claw", at(0, 22)).shove && hev.hit, "the claw misses a pup that never moved");
+  const swerve = play("claw", Object.assign(at(0, 22), { vx: 8 }), (p, t) => { if (t < CLAW.ring + 0.1) p.x += 8 / 60; else p.z += 8 / 60; });
+  assert.ok(!swerve.shove && hev.won, "the claw catches a pup that swerved");
+  assert.ok(play("imps", at(0, 22)).shove, "the magma ball rolls past a still pup");
+  const touch = play("comet", at(0, 22), (p, t) => { if (t > COMET.fall) Object.assign(p, { x: hev.x, z: hev.z }); });
+  assert.ok(touch.boost > 0 && !groundOf(hev.x - ORIGIN.x, hev.z - ORIGIN.z).lava, "the comet gives nothing");
+  resetHell();
+  const held = at(0, 22);
+  startHell("claw", 0, held, rand);
+  for (let i = 1; i < 600; i++) assert.ok(!stepHell(i / 60, 1 / 60, held, { busy: true, paused: true }, rand).shove, "it strikes under a panel");
+  assert.ok(hev.id === "claw" && hev.u === 0, "an event runs on under a panel");
+  resetHell();
+
+  // the leap out of the lava
+  const leaper = Object.assign(at(-22, 3), { surf: 1, speed: 12 });
+  assert.ok(inLava(leaper.x, leaper.z));
+  stepRide(leaper, 1);
+  assert.ok(leaper.heave < -0.5, "the pup does not sit in the lava");
+  Object.assign(leaper, { x: ORIGIN.x, z: ORIGIN.z + 17, surf: 0.7 });
+  stepRide(leaper, 1.02);
+  stepRide(leaper, 1.3);
+  assert.ok(leaper.hops === 1 && leaper.heave > 0, "no leap at the shore");
+  console.log("hell: ok");
+}

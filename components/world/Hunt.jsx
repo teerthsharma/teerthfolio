@@ -7,6 +7,7 @@ import { useFrame, useThree } from "@react-three/fiber";
 import { useEffect, useMemo } from "react";
 import { ECHOES, echoes, footsteps, greet, layWay, stepEchoes, stepWay, way } from "../../lib/world/echoes";
 import { ev, rewinding, start, stepEvents } from "../../lib/world/events";
+import { IDS as HELL, startHell } from "../../lib/world/hell-events";
 import { MOTION } from "../../lib/world/motion";
 import { LETTER, SPAWN } from "../../lib/world/places";
 import { getUi, live, setUi } from "../../lib/world/store";
@@ -23,7 +24,7 @@ let called = 0;
 let said = 0;
 let unread = false; // the letter's film is playing: its panel opens after it
 
-const boost = (s, by) => {
+export const boost = (s, by) => {
   const v = Math.hypot(s.vx, s.vz), [x, z] = v > 0.5 ? [s.vx / v, s.vz / v] : [Math.sin(s.heading), Math.cos(s.heading)], to = Math.min(TOP, v + by);
   s.vx = x * to;
   s.vz = z * to;
@@ -35,7 +36,7 @@ export default function Hunt() {
   useEffect(() => {
     setUi({ caught: story.caught.length });
     if (story.caught.length && !story.hall) layWay(story.caught[0], SPAWN, true);
-    if (/[?&]debug\b/.test(window.location.search)) Object.assign(window, { __event: (id) => start(id, live.now, live.seal, Math.random), __hunt: { ev, echoes, LETTER, way } });
+    if (/[?&]debug\b/.test(window.location.search)) Object.assign(window, { __event: (id) => (HELL.includes(id) ? startHell : start)(id, live.now, live.seal, Math.random), __hunt: { ev, echoes, LETTER, way } });
   }, []);
   // after Controller (-1.5) has moved the pup, before the camera and the pup are drawn
   useFrame(({ clock }, delta) => {

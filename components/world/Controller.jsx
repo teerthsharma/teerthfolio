@@ -149,7 +149,7 @@ export default function Controller() {
     if (!below && live.target && !holding && !CONTROLS.target) cancelTravel(live); // the route was given up
     CONTROLS.boost = live.boost;
 
-    WORLD.time = t;
+    WORLD.time = BELOW_WORLD.time = t; // the domain's vents keep the same clock
     WORLD.places = live.travelTo ? null : PLACES; // a list trip does not slow past other docks
     WORLD.fountainSeen = live.seen.has(FOUNTAIN_TRAVEL.seenId); // the fountain's fast travel is armed once its arrival has played
     WORLD.hold = Boolean(holding); // an arrival hold: penguin bumps and bites wait (snack.js)
@@ -174,7 +174,7 @@ export default function Controller() {
     const seal = live.seal;
     if (seal.bursts !== seenBursts) {
       seenBursts = seal.bursts;
-      live.geyser.burstAt = t; // the geyser erupts as it throws the seal
+      if (!below) live.geyser.burstAt = t; // the geyser erupts as it throws the seal; a vent is not the geyser
     }
     if (live.target && Math.hypot(live.target.x - seal.x, live.target.z - seal.z) < 0.3 && seal.speed < 0.3) {
       live.target = null;

@@ -7,7 +7,7 @@ import { useFrame } from "@react-three/fiber";
 import { useMemo, useRef } from "react";
 import { BackSide, BufferAttribute, BufferGeometry, CatmullRomCurve3, Color, ConeGeometry, CylinderGeometry, MeshBasicMaterial, Vector3 } from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
-import { getUi } from "../../../lib/world/store";
+import { getUi, live } from "../../../lib/world/store";
 import { story } from "../../../lib/world/story";
 import { SOFT, T, merge, part } from "../below/kit";
 
@@ -73,7 +73,9 @@ export default function Horns() {
   const ref = useRef();
   const [plain, king] = useMemo(() => {
     const line = new MeshBasicMaterial({ color: "#2c0610", side: BackSide });
-    return [[pair(0), pair(0.02), SOFT, line], [crowned(0), crowned(0.015), burning(SOFT), burning(line)]];
+    // their own material: they burn brighter as the pup surfs
+    const hide = Object.assign(SOFT.clone(), { onBeforeCompile: SOFT.onBeforeCompile, customProgramCacheKey: SOFT.customProgramCacheKey });
+    return [[pair(0), pair(0.02), hide, line], [crowned(0), crowned(0.015), burning(SOFT), burning(line)]];
   }, []);
   const red = useRef(), ink = useRef();
   const spring = useRef({ s: 0, v: 0 });
@@ -82,6 +84,7 @@ export default function Horns() {
     for (let i = 0; i < 4; i++) { const h = Math.min(dt, 0.1) / 4; p.v += ((to - p.s) * 120 - p.v * 10) * h; p.s = Math.max(0, p.s + p.v * h); }
     ref.current.visible = p.s > 0.01;
     const [body, edge, skin, line] = story.maze ? king : plain;
+    skin.emissiveIntensity = 0.16 + 0.5 * (live.seal.surf || 0); // past about 0.9 the red washes out to pink
     Object.assign(red.current, { geometry: body, material: skin });
     Object.assign(ink.current, { geometry: edge, material: line });
     ref.current.scale.setScalar(p.s);

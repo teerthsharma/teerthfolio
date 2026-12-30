@@ -12,13 +12,14 @@ import { echoes } from "../../../lib/world/echoes";
 import { ev } from "../../../lib/world/events";
 import { plinthLift } from "../../../lib/world/plinth";
 import { getUi, live } from "../../../lib/world/store";
+import { hev } from "../../../lib/world/hell-events";
 import { story } from "../../../lib/world/story";
 import { heightAt } from "../../../lib/world/terrain";
 
 const CHROME = ".hud-top-left > *, .hud-nav, .minimap, .minimap-toggle, .hud-near[data-state=open], .coach, .seats[data-on=true], .echo-say[data-on=true], .cut-title[data-on=true], .privacy-link, .hud-banner[data-state=open] > :not(.hud-banner-band), .place-label[data-close=true]:not([data-hidden=true]) .place-label-name";
 const v = new Vector3();
 
-const chased = (s) => ev.id !== null || (s.speed > 1 && echoes.some((e) => e.on && e.speed > 1.5 && Math.hypot(e.x - s.x, e.z - s.z) < 14));
+const chased = (s) => ev.id !== null || hev.id !== null || (s.speed > 1 && echoes.some((e) => e.on && e.speed > 1.5 && Math.hypot(e.x - s.x, e.z - s.z) < 14));
 
 const stand = (x, z, below) => (below ? 0 : heightAt(x, z) + plinthLift(x, z));
 const seen = (x, y, size, pad) => x >= pad && x <= size.width - pad && y >= pad && y <= size.height - pad;

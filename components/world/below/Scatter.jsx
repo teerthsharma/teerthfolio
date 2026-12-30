@@ -10,6 +10,7 @@ import { ARRIVE, BELOW_PLACES, ORIGIN, PERIOD, WAY_BACK, wrap } from "../../../l
 import { REACH, ROCK, off, sownGround } from "../../../lib/world/hell";
 import { keepClear } from "../../../lib/world/maze";
 import { live } from "../../../lib/world/store";
+import { VENTS } from "../../../lib/world/vents";
 import { mulberry32 } from "../life/spawn";
 import { GEM, GLOW, LIT, SOLID, T, merge, part, quads } from "./kit";
 
@@ -34,7 +35,8 @@ function sow(n, lane, space, on = (g) => !g.lava && g.shore > 0.5) {
     if (space) taken.push([x, z, space]);
     out.push({ x, z, turn: rand() * Math.PI * 2, s: 0.75 + rand() * 0.6 });
   }
-  return out.filter((it) => !keepClear(ORIGIN.x + it.x, it.z));
+  // cleared after the sowing, so the rest of the garden stands where it always has (u-collapse's film was shot in it)
+  return out.filter((p) => !keepClear(ORIGIN.x + p.x, p.z) && VENTS.every((v) => [[v.home.x, v.home.z], ...v.landings].every(([x, z], i) => Math.hypot(wrap(p.x + ORIGIN.x - x), wrap(p.z - z)) > (i ? 3 : 4.2))));
 }
 
 const cube = new BoxGeometry(1, 1, 1);
