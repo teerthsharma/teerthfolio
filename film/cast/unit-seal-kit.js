@@ -57,8 +57,8 @@ void main() {
       float n = 8. + 2. * fk, st = 6.28318 / n, a = (floor(an / st) + .5) * st;
       vec2 dir = vec2(cos(a), sin(a)), h = q - dir * r / oct(dir);
       float R = 7. + 2.1 * fk, l = length(h), ha = atan(h.y, h.x);
-      ros += smoothstep(R * .34, R * .2, abs(l - R)) * step(.3, fract((ha + a * 3.) * .4775)) * fade;
-      core += smoothstep(R * .5, R * .36, l) * fade;
+      ros += smoothstep(R * .4, R * .24, abs(l - R * (1. + .18 * sin(ha * 3. + a * 5.)))) * smoothstep(.36, .46, noise(vec2(ha * 2.3 + a * 7., fk * 3.))) * fade;
+      core += .7 * smoothstep(R * .56, R * .4, length(h - R * .16 * vec2(cos(a * 5.), sin(a * 3.))) * (1. + .3 * sin(ha * 2. + a * 11.))) * fade;
     }
   }
   vec2 h = q / 30.; vec2 a = mod(h, vec2(1, 1.732)) - vec2(.5, .866), b = mod(h - vec2(.5, .866), vec2(1, 1.732)) - vec2(.5, .866);
@@ -122,7 +122,7 @@ export function spear(P, x, y, ang, s = 1, gold = false) {
   P.fill(at([[250, -13], [1500, -3], [1500, 3], [250, 13]]), { col: gold ? "#8a5a10" : "#050209", ink: "#000000", inkW: 3 * s });
   for (const k of [-1, 1]) P.fill(at([[236, 12 * k], [330, 58 * k], [296, 20 * k], [290, 10 * k]]), { col: gold ? "#c88a18" : "#08030e", ink: "#000000", inkW: 3 * s });
   P.fill(head, { col: gold ? "#ffc648" : "#030106", ink: "#000000", inkW: 4 * s, wob: 0.3 });
-  P.fill(at([[0, 0], [60, 30], [140, 48], [214, 34], [262, 12, 0], [200, 0], [60, 0]]), { col: gold ? "#fff0b0" : "#5a1a06", col2: gold ? "#d88a10" : "#c8520e", grad: [...at([[220, 30]])[0].slice(0, 2), ...at([[10, 6]])[0].slice(0, 2)], hard: 0.6 });
+  P.fill(at([[0, 0], [60, 30], [140, 48], [214, 34], [262, 12, 0], [200, 0], [60, 0]]), { col: gold ? "#fff0b0" : "#2a0610", col2: gold ? "#d88a10" : "#7a1a0a", grad: [...at([[220, 30]])[0].slice(0, 2), ...at([[10, 6]])[0].slice(0, 2)], hard: 0.6 });
   P.line(at([[4, 2], [60, 30], [140, 48], [214, 34], [258, 12]]), [0, 5 * s, 6 * s, 3 * s, s], KEY, { wob: 0 });
   P.line(at([[4, 0], [130, 1], [258, 0]]), [0, 3 * s, 0], "#ffd9a0", { wob: 0 });
   P.line(at([[20, -12], [140, -46], [210, -33]]), [0, 2 * s, 0], "#8a2c40", { wob: 0 });

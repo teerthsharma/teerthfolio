@@ -18,11 +18,11 @@ import { strike } from "../strike.js";
 export const dur = 20.8;
 export const fps = 24;
 const HOME = 19.9, CLEAN = { bloom: 0, vig: 0, grain: 0, fringe: 0, sat: 1, knee: 1.05 };
-const CUTS = [[0, shot1], [3.0, shot2], [4.8, shot3], [5.5, shot4], [8.2, shot5], [9.6, shot6], [10.7, shot7], [11.8, shot8], [13.2, shot9], [15.8, shot10], [18.0, shot11]];
+const CUTS = [[0, shot1], [3.25, (F, t) => shot2(F, t + 0.15)], [4.8, shot3], [5.5, shot4], [8.2, shot5], [9.6, shot6], [10.7, shot7], [11.8, shot8], [13.2, shot9], [15.8, shot10], [17.9, shot11]];
 const HITS = [[10.7 + CONTACT, 24, 0.2], [13.2 + BREAK, 26], [13.7, 18, 0.3], [13.2 + BLADE, 54, 0.3]];
 const STRIKES = [
-  { t: 10.7 + CONTACT, x: 985, y: 215, k: 0.8, col: "#ffb040", ink: "#12040a", flat: 1, lines: 0 },
-  { t: 13.2 + BLADE, x: 660, y: 440, k: 1.5, col: "#fff0c0", ink: "#14041c", flat: 2, cut: 0.4 },
+  { t: 10.7 + CONTACT, x: 893, y: 241, k: 0.8, col: "#ffb040", ink: "#12040a", flat: 1, lines: 0 },
+  { t: 13.2 + BLADE + 2 / 24, x: 660, y: 470, k: 1.1, col: "#fff0c0", ink: "#14041c", flat: 2, cut: 0.7 },
 ];
 
 export async function load(F) { K.load(F); await F.loadPlates("u-leopard"); }
