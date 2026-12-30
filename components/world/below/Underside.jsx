@@ -9,6 +9,7 @@ import Alcyone from "./Alcyone";
 import Baikal from "./Baikal";
 import Collapse from "./Collapse";
 import Floor from "./Floor";
+import Gossips from "./Gossips";
 import Lab from "./Lab";
 import Latent from "./Latent";
 import Leopard from "./Leopard";
@@ -36,6 +37,7 @@ export default function Underside() {
       <Leopard />
       <Collapse />
       <Latent />
+      <Gossips />
       <Air />
     </group>
   );

@@ -136,6 +136,74 @@ for (const p of BELOW_PLACES) assert.ok(sameSide(p.look, pupDown) && !sameSide(p
 assert.match(readFileSync("components/world/CameraRig.jsx", "utf8"), /!sameSide\(lookRef\.current, seal\)\) \{ lookRef\.current = null; lookK\.current = 0;/);
 console.log("story check: ok");
 
+// the island talks (lib/world/banter.js): who is heard, when, for how long, and where the bubble may stand
+{
+  const { EARSHOT, GAP, PUP_LINES, WAIT, createBanter, layBubble, spotsFor, stepBanter, upFor, voiceOf, voices } = await import("../lib/world/banter.js");
+  assert.equal(upFor("Hi."), 1.4);
+  assert.equal(upFor("x".repeat(50)), 3);
+  const spot = { id: "here", at: { x: 0, z: 0 }, reach: 10, lines: [["one", "two", "three"], ["four"]] };
+  const b = createBanter(), pup = { x: 3, z: 0 };
+  let t = 0;
+  const listen = (seconds, busy = false, where = pup) => {
+    const said = [];
+    for (let i = 0; i < seconds * 10; i++) {
+      t += 0.1;
+      const k = stepBanter(b, t, where, [spot], busy), text = k?.lines[k.i];
+      if (text && said.at(-1)?.text !== text) said.push({ text, from: t, to: t, who: voiceOf(k) });
+      else if (text) said.at(-1).to = t;
+    }
+    return said;
+  };
+  assert.deepEqual(listen(WAIT - 0.2), [], "a place talks before the pup has been near it for 3 s");
+  assert.deepEqual(listen(5, true), [], "a place talks during a film, a panel, a crossing or a chase");
+  assert.deepEqual(listen(WAIT - 0.2), [], "time spent busy counts as time near");
+  const first = listen(8);
+  assert.deepEqual(first.map((l) => [l.text, l.who]), [["one", "a"], ["two", "b"], ["three", "a"]], "three lines are A, B, A");
+  for (const l of first) assert.ok(Math.abs(l.to - l.from - 1.4) < 0.25, `"${l.text}" was up ${(l.to - l.from).toFixed(1)} s`);
+  const again = listen(GAP + 3);
+  assert.deepEqual(again.map((l) => l.text), ["four"], "a place repeats before all its exchanges were said");
+  assert.ok(again[0].from - first.at(-1).to >= GAP - 0.2, "the next exchange comes before 25 s");
+  assert.deepEqual(listen(GAP + 3).map((l) => l.text).slice(0, 1), ["one"], "the exchanges do not come round again");
+  t += GAP;
+  listen(1);
+  assert.equal(stepBanter(b, (t += 0.1), pup, [spot], true), null, "a film does not shut a bubble");
+  t += GAP;
+  listen(WAIT + 0.5);
+  assert.ok(b.talk && stepBanter(b, (t += 0.1), { x: 60, z: 0 }, [spot], false) === null, "a bubble follows a pup that has gone");
+  assert.deepEqual(listen(9, false, { x: 40, z: 0 }), [], "a far place talks");
+
+  assert.equal(voiceOf({ lines: ["Oh? You're approaching me?", "I can't get the fish without coming closer."], i: 1 }), "pup");
+  const written = JSON.parse(readFileSync("data/banter.json", "utf8"));
+  for (const line of PUP_LINES) assert.ok(Object.values(written.lines).flat().some((x) => x.at(-1) === line), `"${line}" ends no exchange`);
+
+  const flock = [{ x: 9, z: 0 }, { x: 4, z: 0 }, { x: 1, z: 0, edible: true }, { x: 0, z: EARSHOT + 1 }];
+  assert.deepEqual(voices({ x: 0, z: 0 }, flock).map((p) => p.x), [4, 9]);
+
+  const island = spotsFor({ below: false, caught: [], speed: 0 }), under = spotsFor({ below: true, caught: [], speed: 0 });
+  assert.ok(island.some((s) => s.id === "home") && island.some((s) => s.id === "spawn-seal") && !island.some((s) => s.id.startsWith("u-")));
+  assert.ok(under.length === 8 && under.every((s) => s.id.startsWith("u-")), "the Underside's places are silent");
+  const statues = (caught, speed) => spotsFor({ below: false, caught, speed }).filter((s) => s.statue !== undefined);
+  assert.equal(statues([0, 1], 0).length, 0, "a statue mutters before the third catch");
+  assert.equal(statues([0, 1, 2], 4).length, 0, "a statue mutters to a pup running past");
+  assert.deepEqual(statues([0, 4, 7], 0).map((s) => s.statue), [0, 4, 7]);
+  assert.equal(statues([0, 4, 7], 0)[1].lines[0].length, 1, "a statue says more than one line");
+
+  const over = (a, r) => a.left < r.right && a.left + 200 > r.left && a.top < r.bottom && a.top + 40 > r.top;
+  const free = layBubble(640, 360, 200, 40, 1280, 720, []);
+  assert.ok(free.left === 540 && free.top + 40 < 360 && free.tail === 100);
+  const pupBox = { left: 600, right: 680, top: 300, bottom: 420 };
+  const aside = layBubble(640, 360, 200, 40, 1280, 720, [pupBox]);
+  assert.ok(aside && !over(aside, pupBox), "a bubble lies on the pup");
+  const bar = { left: 0, right: 1280, top: 0, bottom: 80 };
+  assert.equal(layBubble(640, 100, 200, 40, 1280, 720, [bar]), null, "a bubble stands under the top bar");
+  assert.ok(layBubble(5, 360, 200, 40, 390, 844, []).left >= 8, "a bubble leaves a phone's screen");
+
+  const film = (await import("../lib/film/p-aether-lang.js")).default.bubbles;
+  assert.deepEqual(film.slice(0, 2).map((x) => x.text), written.lines["p-aether-lang"][0], "the film does not ask who is the strongest");
+  film.forEach((x, i) => assert.ok(x.t[1] - x.t[0] >= 0.049 * x.text.length && x.t[0] >= (film[i - 1]?.t[1] ?? 0.25), `"${x.text}" is hurried, or over the line before it`));
+  console.log("banter: ok");
+}
+
 // every echo stands on open ground, gets away from a pup that only runs at it slowly, and is caught by the one that has understood it
 {
   const { crossPath, echoes, footsteps, openAt, stepEchoes } = await import("../lib/world/echoes.js");
