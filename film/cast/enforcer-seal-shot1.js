@@ -73,8 +73,60 @@ function furniture(P, t, k) {
   P.line([[384, 262 + up], [384, 620 + up]], [2.4, 2.4], "#2f9fa8", { a1: 0.8 * a, wob: 0 });
 }
 
+// the water: a membrane with a rolled upper edge, holes, threads and beads, the street bent behind it. uA: foot, size; uA.a: how risen;
+// uB.x: how much is left, uB.y: seconds since it left, which puts it out of focus as it reaches the lens
+const SPLASH = STREET.split("void main()")[0] + `
+float cap(vec2 p, vec2 a, vec2 b, float ra, float rb) { vec2 e = b - a, w = p - a; float h = clamp(dot(w, e) / dot(e, e), 0., 1.); return length(w - e * h) - mix(ra, rb, h); }
+float join(float a, float b, float k) { float h = clamp(.5 + .5 * (b - a) / k, 0., 1.); return mix(b, a, h) - k * h * (1. - h); }
+float water(vec2 q) {
+  q += 9. * (vec2(noise(q * .035 + uB.y * 9.), noise(q * .035 + 7. - uB.y * 7.)) - .5);
+  vec2 v[22] = vec2[](vec2(-112, 0), vec2(-90, 30), vec2(-70, 62), vec2(-52, 38), vec2(-30, 16), vec2(-6, 14), vec2(8, 62), vec2(12, 100), vec2(36, 70), vec2(60, 158), vec2(82, 108), vec2(102, 148),
+    vec2(130, 258), vec2(148, 148), vec2(172, 138), vec2(226, 198), vec2(222, 92), vec2(272, 108), vec2(240, 24), vec2(150, 26), vec2(96, -10), vec2(30, -16));
+  float d = 1e9, s = 1.;
+  for (int i = 0, j = 21; i < 22; j = i, i++) {
+    vec2 e = v[j] - v[i], w = q - v[i], n = w - e * clamp(dot(w, e) / dot(e, e), 0., 1.); d = min(d, dot(n, n));
+    bvec3 k = bvec3(q.y >= v[i].y, q.y < v[j].y, e.x * w.y > e.y * w.x); if (all(k) || all(not(k))) s = -s;
+  }
+  d = s * sqrt(d) - 3.;
+  for (int i = 0; i < 17; i++) d = join(d, cap(q, v[i], v[i + 1], 9., 9.), 10.);
+  float c = uB.y * 190.;
+  d = join(d, cap(q, v[2], v[2] + vec2(-18., 34. + c), 6., 1.5), 12.); d = min(d, length(q - v[2] - vec2(-22., 46. + c)) - 8.);
+  d = join(d, cap(q, v[12], v[12] + vec2(16., 44. + c), 8., 2.), 14.); d = min(d, length(q - v[12] - vec2(22., 62. + c * 1.3)) - 12.);
+  d = join(d, cap(q, v[15], v[15] + vec2(34., 34. + c), 7., 1.5), 12.); d = min(d, length(q - v[15] - vec2(46., 48. + c)) - 9.);
+  d = join(d, cap(q, v[17], v[17] + vec2(40, 16), 6., 2.), 10.); d = min(d, length(q - v[17] - vec2(58. + c, 26.)) - 7.);
+  for (int i = 0; i < 9; i++) { float f = float(i); vec2 b = vec2(-90. + 420. * hash(vec2(f, 3.)), 90. + 250. * hash(vec2(f, 4.)) + c); d = min(d, length((q - b) * vec2(1, .8)) - 3. - 8. * hash(vec2(f, 5.))); }
+  vec3 h[6] = vec3[](vec3(70, 66, 16), vec3(142, 100, 25), vec3(204, 70, 13), vec3(108, 34, 9), vec3(-62, 26, 9), vec3(196, 134, 8));
+  for (int i = 0; i < 6; i++) d = -join(-d, length((q - h[i].xy) * vec2(1, .75)) - h[i].z * (.7 + uB.y * 2.5), 7.);
+  return d;
+}
+vec3 behind(vec2 p) {
+  vec2 q = p - vec2(645., 392.); float base = 330. * abs(q.x) / 600.;
+  if (q.y > base) q.y = 2. * base - q.y;
+  return wall(q, 0., 3.);
+}
+void main() {
+  vec2 p = sheet(); float k = uA.b, g = uA.a;
+  float h = (uA.g - p.y) / (k * g);
+  vec2 q = vec2((p.x - uA.r) / k - h * g * .55, h);
+  float d = water(q), blur = (1.2 + 46. * smoothstep(.06, .27, uB.y)) / k;
+  float a = smoothstep(blur, -blur, d);
+  if (a <= 0.) discard;
+  vec2 n = normalize(vec2(water(q + vec2(3, 0)) - d, water(q + vec2(0, 3)) - d) + 1e-5);
+  float deep = clamp(-d / 30., 0., 1.), lip = exp(-max(-d, 0.) / 9.);
+  vec2 bend = vec2(n.x, -n.y) * (80. * (1. - deep) + 14.) * min(k, 2.);
+  vec3 c = behind(p - bend) * 1.5 + behind(p - bend * 1.4) * .5;
+  c = mix(c, vec3(.1, .5, .55), .22);
+  c += vec3(.25, .75, .75) * lip * (.45 + .55 * max(n.y, 0.));
+  c += vec3(1.2, 1.5, 1.45) * smoothstep(.45, .95, n.y) * smoothstep(12., 5., -d) * smoothstep(0., 3., -d);
+  c += vec3(.7, 1., .97) * smoothstep(.62, .8, noise(q * vec2(.09, .025) + 3.)) * deep * .35;
+  c *= 1. - .35 * smoothstep(.3, .9, -n.y) * smoothstep(20., 4., -d);
+  a *= mix(.74, .96, lip) * uB.x;
+  o = vec4(c * a, a);
+}`;
+
 export function shot1(F, t) {
   if (!F.air.US1_BLACK) F.shader("US1_BLACK", BLACK);
+  if (!F.air.US1_SPLASH) F.shader("US1_SPLASH", SPLASH);
   const push = smooth(0.22, 1.05, t), out = smooth(1.3, 1.9, t), close = lens(PUP, push, 1.9), cam = { x: mix(close.x, WIDE.x, out), y: mix(close.y, WIDE.y, out), zoom: mix(close.zoom, WIDE.zoom, out) };
   const R = t < HIT ? 0 : 330 * outCubic(ramp(HIT, HIT + 0.5, t)) + 1000 * smooth(1.05, 1.6, t), rise = smooth(1.28, 1.86, t), solid = t >= 2.35;
   if (!solid) {
@@ -128,22 +180,12 @@ export function shot1(F, t) {
       P.fill(oval(x, y, 13, 9), { col: [2.2, 2.6, 2.5], a1: d, wob: 0 });
     }
   });
-  // one torn sheet of water, low on the left and tall on the right, thrown past the lens to the right
+  // one torn sheet of water, low on the left and tall on the right, thrown past the lens to the right: gone by 2.2
   const c = t - 1.9;
-  if (c > 0 && c < 0.3) F.cels((P) => {
-    const [bx, by] = screen([647, 575], WIDE), k = 1 + 8 * c, g = outCubic(ramp(0, 0.12, c)), fade = 1 - ramp(0.19, 0.3, c);
-    P.with((x, y) => [bx + (x - bx) * k + 500 * c + 4200 * c * c, by + (y - by) * k + 260 * c, k], () => {
-      const at = (dx, h) => [bx + dx + h * g * 0.55, by - h * g];
-      const sheet = (q) => { P.fill(q, { col: "#63c6c2", col2: "#062a33", grad: [bx, by - 170, bx + 60, by + 20], hard: 0.35, ink: "#d8fff8", inkW: 2, a1: 0.82 * fade, wob: 2 }); };
-      sheet([at(-104, 0), at(-92, 26), [...at(-74, 62)], at(-60, 24), [...at(-44, 40)], at(-30, 10), at(-6, 0)]);
-      sheet([at(6, 0), [...at(4, 96)], at(26, 54), [...at(52, 176)], at(70, 82), at(82, 108), [...at(128, 268)], at(132, 140), [...at(150, 118)], at(170, 130), [...at(226, 196)], at(214, 78), [...at(268, 108)], at(236, 24), at(150, 34), at(96, -8), at(46, 14)]);
-      for (const [dx, h0, h1] of [[14, 24, 78], [56, 50, 150], [118, 60, 232], [208, 40, 170]]) P.line([at(dx, h0), at(dx + 6, (h0 + h1) / 2), at(dx - 2, h1)], [0, 5, 0], "#f4fffd", { a1: fade, wob: 0 });
-      for (const [dx, h, r] of [[-80, 92, 5], [8, 134, 7], [58, 214, 9], [96, 176, 4], [146, 312, 11], [188, 280, 6], [256, 222, 8], [300, 132, 5], [318, 74, 9], [-20, 58, 3]]) {
-        const [x, y] = at(dx, h + 60 * c);
-        P.fill([[x - r, y + r * 0.5], [x - r * 0.2, y - r * 0.9], [x + r * 1.7, y - r * 2.1, 1], [x + r * 0.9, y + r * 0.2]], { col: "#e6fffc", col2: "#3f8f9a", grad: [x - r, y - r, x + r, y + r], hard: 0.5, a1: fade, wob: 0 });
-      }
-    });
-  });
+  if (c > 0 && c < 0.3) {
+    const [bx, by] = screen([647, 575], WIDE);
+    F.sky("US1_SPLASH", { t, a: [bx + 500 * c + 4200 * c * c, by + 260 * c, 1 + 8 * c], aa: Math.max(0.2, outCubic(ramp(0, 0.12, c))), b: [1 - ramp(0.19, 0.3, c), c, 0, 0], blend: "over", ...cam });
+  }
   if (solid) F.cels((P) => {
     const a = t - 2.35, r = 430 + 900 * outCubic(a * 2.6);
     P.fill(oval(640, 800, 640, 250), { col: [0.03, 0.34, 0.32], add: 1, soft: 240, wob: 0 });

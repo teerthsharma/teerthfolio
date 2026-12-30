@@ -35,7 +35,7 @@ function umbrella(P, x, y, s, rim, o = {}) {
 }
 
 // sign: drawn on the screen outside the warp, so that a glitch or a swell never bends a word
-export function place(F, t, { red = 0, cam, toys = [], split = 0, tear = 0, warp = (x, y) => [x, y, 1], gone = false, wet: drizzle = 1, extra, sign } = {}) {
+export function place(F, t, { calm = false, red = 0, cam, toys = [], split = 0, tear = 0, warp = (x, y) => [x, y, 1], gone = false, wet: drizzle = 1, extra, sign } = {}) {
   const glow = mixc("#41d9d2", "#ff2b45", red), tube = mixc("#8ffff0", "#ff5a68", red), far = { ...cam, zoom: 1 + ((cam?.zoom ?? 1) - 1) * 0.55 };
   city(F, t, { red, rain: drizzle, cam: { zoom: 1.02 + ((cam?.zoom ?? 1) - 1) * 0.3, y: 360 + Math.max(0, (cam?.y ?? 360) - 400) }, win: [1050, 40] });
   const cels = (draw, view) => F.cels((P) => draw(redKey(P, red)), view);
@@ -71,7 +71,7 @@ export function place(F, t, { red = 0, cam, toys = [], split = 0, tear = 0, warp
   }, cam);
   cels((P) => {
     if (!gone) P.with(bill, () => { P.with(warp, () => { screen(P, t, { toys, red, split, tear }); extra?.(P); }); sign?.(P); });
-    for (const [x, y, s, v] of [[236, 590, 0.86, 16], [318, 576, 0.66, 11], [1010, 578, 0.7, -13], [430, 572, 0.5, 7]]) umbrella(P, x + v * t * (1 - red), y, s, glow);
+    for (const [x, y, s, v] of calm ? [] : [[236, 590, 0.86, 16], [318, 576, 0.66, 11], [1010, 578, 0.7, -13], [430, 572, 0.5, 7]]) umbrella(P, x + v * t * (1 - red), y, s, glow);
   }, cam);
 }
 
@@ -181,7 +181,7 @@ export function shot4(F, t) {
   } });
   F.cels((P) => puddle(P, t, [[x, 1]], 1 - 0.75 * tilt), cam);
   F.cels((P) => rain(P, t, 90, 0.34, { seed: 2 }), cam);
-  if (tilt > 0) F.cels((P) => profile(P, t, { x: 1170 - 16 * push + slide, y: 404 - 8 * push, s: 1.08 + 0.05 * push, rim: found > 0.5 ? "#a8ffd4" : TEAL, a: -0.02 }));
+  if (tilt > 0) F.cels((P) => profile(P, t, { x: 1276 - 16 * push + slide, y: 404 - 8 * push, s: 1.08 + 0.05 * push, rim: found > 0.5 ? "#a8ffd4" : TEAL, a: -0.02 }));
   F.cels((P) => umbrella(P, mix(20, 230, t / 2), 800 + slide, 3.3, mixc("#41d9d2", "#8fffc0", found), { soft: 5 }));
   F.cels((P) => rain(P, t, 24, 0.5, { seed: 6 }));
   return { ...LOOK, bloom: 0.55, flash: t > 1.55 ? 0.14 * Math.exp(-(t - 1.55) * 12) : 0, flashC: [0.5, 1, 0.75] };

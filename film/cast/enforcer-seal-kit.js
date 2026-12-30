@@ -1,8 +1,8 @@
 // What u-sameworld's shots share: palette, the wet night city, rain, the seal from behind.
 import { LOOK as HERO } from "./hero-kit.js";
-import { INK } from "./instinct-seal.js";
+import { blade, INK } from "./instinct-seal.js";
 import { hash } from "./seal-head.js";
-import { TEAL, WARM } from "./enforcer-seal.js";
+import { BLACK, TEAL, WARM } from "./enforcer-seal.js";
 import { mix, rgb } from "../painter.js";
 import { glsl } from "../gl.js";
 
@@ -87,40 +87,64 @@ export function redKey(P, k = 1) {
   return Q;
 }
 
-// him from behind, a seal: the head runs into sloped shoulders with no neck, flippers out at the sides, the coat tapering to two hind
-// flippers. Crown near y 48, soles near 1222. rim: the light of the frames on him. sway: the flippers' swing, -1..1
-export const BACK = [[640, 330], [548, 350], [486, 410], [424, 500], [376, 620], [356, 760], [366, 890], [414, 1000], [492, 1080], [574, 1108], [640, 1064, 1], [706, 1108], [788, 1080], [866, 1000], [914, 890], [924, 760], [904, 620], [856, 500], [794, 410], [732, 350]];
-export function sealBack(P, { t = 0, rim = TEAL, sway = 0 } = {}) {
-  const fur = { col: "#8a8f9c", col2: "#2c2f3e", hard: 0.55, tex: 0.3, ink: INK, inkW: 6 }, cloth = { col: "#1d2535", col2: "#04060c", hard: 0.55, tex: 0.22, ink: INK, inkW: 6 };
-  for (const m of [-1, 1]) {
-    const X = (u) => 640 + m * u;
-    // hind flipper: a fan of three toes
-    P.fill([[X(20), 1060], [X(84), 1074], [X(198), 1160], [X(236), 1204, 1], [X(172), 1188], [X(160), 1224, 1], [X(112), 1186], [X(76), 1214, 1], [X(40), 1150]], { ...fur, grad: [X(60), 1070, X(160), 1210] });
-    for (const q of [[[X(70), 1100], [X(186), 1188]], [[X(56), 1116], [X(140), 1198]]]) P.line(q, [0, 7, 0], INK);
-    // front flipper: a long paddle out from under the shoulder
-    const w = 26 * sway * m, side = [[X(180), 510], [X(310), 592], [X(440 + w), 696], [X(530 + w), 756, 1], [X(462 + w), 768], [X(452 + w), 812, 1], [X(392 + w), 780], [X(344 + w), 800, 1], [X(290), 746], [X(214), 680]];
-    P.fill(side, { ...fur, grad: [X(200), 540, X(460), 800] });
-    P.fill([[X(160), 490], [X(314), 588], [X(402), 672], [X(316), 744], [X(196), 660]], { ...cloth, grad: [X(160), 510, X(360), 720] });
-    P.line([[X(186), 512], [X(310), 592], [X(440 + w), 696], [X(524 + w), 752]], [0, 12, 11, 5], rim);
-    for (const [u, v] of [[446, 790], [388, 776]]) P.line([[X(u - 62), v - 60], [X(u + w), v]], [0, 6, 0], INK);
-  }
-  P.fill(BACK, { ...cloth, grad: [470, 420, 800, 900] });
-  P.line(BACK.slice(0, 9), [0, 14, 17, 17, 15, 12, 8, 4, 0], rim);
-  P.line(BACK.slice(11).reverse(), [0, 6, 9, 11, 11, 10, 9, 5, 0], rim, { a1: 0.85 });
-  P.line([[640, 440], [630, 700], [640, 1060]], [0, 8, 10], "#010308");
-  for (const m of [-1, 1]) for (const q of [[[150, 560], [112, 700], [150, 870]], [[196, 800], [162, 930], [110, 1030]], [[64, 830], [84, 940], [52, 1050]]]) P.line(q.map(([u, v]) => [640 + m * u, v]), [0, 11, 0], "#010308", { a1: 0.85 });
-  const head = [[640, 150], [560, 164], [508, 228], [500, 318], [530, 400], [640, 432], [750, 400], [780, 318], [772, 228], [720, 164]];
-  P.fill(head, { col: "#5b6070", col2: "#23252f", grad: [560, 250, 720, 380], hard: 0.55, ink: INK, inkW: 5 });
-  // the same untidy hair as from the front: long pointed locks that hang, three tufts that will not lie down
-  const hairT = [[640, 76], [672, 82], [736, 52, 1], [734, 98], [780, 130], [802, 186], [810, 244], [848, 322, 1], [800, 296], [810, 362, 1], [768, 320], [768, 388, 1], [730, 322], [704, 404, 1], [678, 326], [642, 420, 1], [614, 330], [580, 400, 1], [558, 322], [520, 388, 1], [510, 318], [470, 356, 1], [480, 292], [438, 324, 1], [476, 232], [488, 170], [524, 116], [568, 90], [552, 48, 1], [610, 80]];
-  P.fill(hairT, { col: "#27344a", col2: "#080a12", grad: [590, 130, 690, 330], hard: 0.55, tex: 0.2, ink: INK, inkW: 5 });
-  for (const q of [[[636, 92], [566, 150], [522, 242], [472, 326]], [[640, 92], [598, 190], [576, 292], [580, 376]], [[646, 92], [652, 200], [646, 320], [642, 398]], [[650, 92], [704, 190], [722, 290], [706, 382]], [[658, 92], [738, 156], [776, 246], [810, 332]]]) P.line(q, [0, 11, 8, 0], INK, { a1: 0.9 });
-  for (const q of [[[560, 118], [610, 94], [650, 100]], [[532, 150], [500, 220], [492, 284]], [[706, 112], [752, 160], [776, 232]], [[612, 160], [596, 252], [598, 318]]]) P.line(q, [0, 7, 0], "#9df0e2", { a1: 0.85 });
-  // the turned-up collar sits straight on the shoulders
-  for (const m of [-1, 1]) {
-    const c = [[640 + m * 8, 462, 1], [640 + m * 122, 372, 1], [640 + m * 158, 408], [640 + m * 108, 470], [640 + m * 26, 506]];
-    P.fill(c, { ...cloth, col: "#2a344c", grad: [640, 380, 640 + m * 130, 500], inkW: 4 });
-    P.line(c.slice(0, 3), [2, 9, 4], rim);
-  }
-  for (let i = 0; i < 26; i++) { const x = 420 + 440 * hash(i + 4), y = 480 + 280 * hash(i + 19) + 8 * ((t * 2 + hash(i)) % 1), r = 2 + 2.4 * hash(i + 2); P.fill([[x, y - r * 2.4, 1], [x + r, y], [x, y + r], [x - r, y]], { col: "#dcfffa", a1: 0.75, wob: 0 }); }
+// him from behind: a seal in the suit. Head centre near (640, 260), collar y 420, the coat's hem y 930; dark below it, never feet.
+// rim: the frames' light on him. swing: the hem and arms with each step, -1..1. rock: the shoulders
+export const COAT = [[566, 420], [496, 442], [408, 488], [346, 540], [336, 640], [350, 740], [326, 880], [640, 898], [954, 880], [930, 740], [944, 640], [934, 540], [872, 488], [784, 442], [714, 420]];
+const HEAD = [[640, 140], [566, 158], [524, 214], [512, 300], [492, 344], [518, 386], [574, 406], [640, 414], [706, 406], [762, 386], [788, 344], [768, 300], [756, 214], [714, 158]];
+const LOCKS = [[[560, 160], [388, 252], 88, 26], [[548, 232], [424, 396], 70, -22], [[720, 154], [906, 214], 92, -28], [[738, 242], [858, 392], 66, 20], [[636, 130], [636, 372], 118, 8], [[596, 214], [560, 462], 92, 16], [[684, 232], [706, 446], 72, -14], [[596, 122], [482, 46], 58, 20], [[680, 118], [790, 58], 48, -18]];
+export const bigHead = (x, y) => [640 + (x - 640) * 1.13, 400 + (y - 400) * 1.13 - 36, 1.1];
+export function sealBack(P, { t = 0, rim = TEAL, swing = 0, rock = 0 } = {}) {
+  const cloth = { col: "#232d42", col2: "#070a13", hard: 0.55, tex: 0.22, ink: INK, inkW: 6 }, fur = { col: "#8a8f9c", col2: "#3a3e50", hard: 0.55, tex: 0.3, ink: INK, inkW: 5 };
+  const sway = (x, y) => [x + 34 * swing * Math.max(0, (y - 540) / 340) ** 1.6, y];
+  const lean = (x, y) => { const k = Math.min(1, Math.max(0, (900 - y) / 500)), c = Math.cos(rock * k), n = Math.sin(rock * k), dx = x - 640, dy = y - 900; return [640 + dx * c - dy * n, 900 + dx * n + dy * c]; };
+  P.with(lean, () => {
+    // below the hem: shadow to the floor
+    P.fill([[420, 830], [860, 830], [842, 1080], [720, 1130], [560, 1130], [438, 1080]], { col: "#05080f", col2: "#010205", grad: [640, 900, 640, 1100], hard: 0.2, soft: 3 });
+    P.with(sway, () => {
+      P.fill(COAT, { ...cloth, grad: [430, 430, 820, 900] });
+      // the vent is open to the dark, its two flaps swinging apart
+      P.fill([[640, 700, 1], [694 + 12 * swing, 904, 1], [586 + 12 * swing, 904, 1]], { col: "#010306", ink: INK, inkW: 4 });
+      P.line([[640, 450], [634, 580], [640, 704]], [3, 7, 7], "#010308");
+      P.line([[648, 456], [642, 580], [648, 698]], [0, 3, 0], "#4d5c7c");
+      P.line([[640, 704], [694 + 12 * swing, 896]], [3, 4], rim, { a1: 0.6 });
+      for (const q of [[[470, 610], [500, 720], [456, 852]], [[810, 610], [776, 730], [826, 862]], [[540, 760], [520, 830], [540, 882]], [[560, 510], [600, 620], [596, 670]]]) P.line(q, [0, 12, 0], "#02040a", { a1: 0.85 });
+      for (const m of [-1, 1]) P.line([[640 + m * 66, 476], [640 + m * 170, 518], [640 + m * 214, 610]], [0, 9, 0], "#3d4a68");
+      P.line([[328, 876], [480, 890], [586, 888]], [3, 7, 2], rim, { a1: 0.7 });
+      P.line([[698, 888], [820, 890], [952, 876]], [2, 7, 3], rim, { a1: 0.7 });
+    });
+    // sleeves, white cuffs, grey flippers; the gun hangs from the right one with one thin line of light
+    for (const m of [-1, 1]) {
+      const X = (u) => 640 + m * u, sw = 14 * swing * m, w = (u, v, c) => [X(u) + sw * Math.max(0, (v - 520) / 260), v, ...(c ? [c] : [])];
+      if (m > 0) {
+        P.fill([w(326, 700, 1), w(408, 708, 1), w(466, 930, 1), w(392, 946, 1)], { col: "#2b3447", col2: "#070a12", grad: [X(330), 720, X(450), 930], hard: 0.6, ink: rim, inkW: 3 });
+        for (let i = 0; i < 4; i++) P.line([w(362 + 13 * i, 746 + 44 * i), w(404 + 13 * i, 738 + 44 * i)], [9, 9], "#02050a", { wob: 0 });
+        P.fill([w(390, 926, 1), w(470, 910, 1), w(482, 958, 1), w(402, 976, 1)], { col: "#3a455c", col2: "#0a0e18", grad: [X(400), 920, X(470), 970], hard: 0.6, ink: rim, inkW: 3 });
+        P.line([w(346, 812), w(316, 850), w(360, 880)], [9, 9, 9], "#3a455c");
+        P.line([w(394, 732), w(444, 920)], [8, 8], TEAL, { wob: 0 });
+        P.line([w(394, 732), w(444, 920)], [44, 44], [0.1, 0.8, 0.75], { add: 1, soft: 22, a1: 0.5, wob: 0 });
+      }
+      P.fill([w(234, 690), w(330, 682), w(372, 742), w(368, 806, 1), w(342, 776), w(326, 818, 1), w(298, 784), w(268, 806, 1), w(238, 758)], { ...fur, grad: [X(230), 690, X(350), 800] });
+      for (const q of [[[318, 730], [336, 782]], [[282, 732], [284, 784]]]) P.line(q.map(([u, v]) => w(u, v)), [0, 6, 0], INK);
+      const sleeve = [w(206, 494), w(292, 526), w(350, 596), w(366, 672, 1), w(232, 684, 1), w(240, 620), w(214, 580)];
+      P.fill(sleeve, { ...cloth, col: "#2a354e", grad: [X(220), 520, X(340), 760] });
+      P.line([w(214, 496), w(292, 530), w(346, 598), w(362, 668)], [0, 10, 11, 7], rim, { a1: m < 0 ? 1 : 0.8 });
+      P.line([w(232, 560), w(266, 620), w(254, 668)], [0, 9, 0], "#02040a");
+      P.fill([w(230, 668, 1), w(368, 660, 1), w(366, 692, 1), w(234, 702, 1)], { col: "#eef6f4", col2: "#566a80", grad: [X(230), 668, X(366), 700], hard: 0.6, ink: INK, inkW: 4 });
+    }
+    // grey neck, the white shirt collar, the coat's collar turned down over it
+    P.fill([[584, 310], [696, 310], [712, 436], [568, 436]], { ...fur, grad: [590, 370, 690, 420] });
+    P.fill([[556, 400, 1], [640, 418], [724, 400, 1], [732, 434, 1], [640, 462], [548, 434, 1]], { col: "#f1f6f4", col2: "#7b8ea6", grad: [580, 400, 720, 450], hard: 0.6, ink: INK, inkW: 4 });
+    P.fill([[548, 430, 1], [640, 456], [732, 430, 1], [724, 480], [640, 502], [556, 480]], { ...cloth, col: "#34405c", grad: [570, 430, 710, 490], inkW: 5 });
+    P.line([[550, 434], [640, 459], [730, 434]], [2, 6, 2], rim);
+    P.with(bigHead, () => {
+    P.fill(HEAD, { ...fur, col: "#777c8a", col2: "#2c2f3d", grad: [540, 250, 740, 390] });
+    for (const m of [-1, 1]) for (let i = 0; i < 7; i++) { const x = 640 + m * (138 - 8 * i + 6 * hash(i)), y = 344 + 9 * i; P.line([[x - m * 14, y - 8], [x, y], [x + m * 10, y + 10]], [0, 5, 0], "#c3c7cf", { a1: 0.8 }); }
+    // the hair: a dome to hide the crown, then nine uneven locks, two over the collar, the top ones untidy
+    P.fill([[640, 92], [706, 102], [756, 142], [782, 206], [786, 278], [766, 318, 1], [736, 296], [718, 356, 1], [690, 314], [664, 380, 1], [634, 320], [592, 368, 1], [570, 304], [528, 332, 1], [496, 270], [500, 190], [532, 134], [584, 100]], { col: BLACK[0], col2: BLACK[2], grad: [590, 110, 690, 340], hard: 0.55, tex: 0.2, ink: INK, inkW: 5 });
+    LOCKS.forEach((b, i) => blade(P, b, { t, wind: 0.6, i: i + 50, pal: BLACK, ink: 4 }));
+    P.fill([[534, 214, 1], [548, 164], [590, 128], [640, 116], [606, 134], [598, 152, 1], [586, 140], [570, 172, 1], [562, 160], [548, 192, 1]], { col: "#7fdcd2", a1: 0.9, wob: 0 });
+    for (const [[x0, y0], [x1, y1]] of LOCKS.slice(0, 7)) P.line([[mix(x0, x1, 0.5), mix(y0, y1, 0.5)], [mix(x0, x1, 0.86), mix(y0, y1, 0.86)]], [0, 6, 0], rim, { a1: 0.8, wob: 0 });
+    });
+    for (let i = 0; i < 30; i++) { const x = 380 + 520 * hash(i + 4), y = 500 + 320 * hash(i + 19) + 8 * ((t * 2 + hash(i)) % 1), r = 2 + 2.4 * hash(i + 2); P.fill([[x, y - r * 2.4, 1], [x + r, y], [x, y + r], [x - r, y]], { col: "#dcfffa", a1: 0.65, wob: 0 }); }
+  });
 }

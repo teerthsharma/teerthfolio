@@ -49,9 +49,16 @@ function behind(F, t, u) {
   city(F, t, { cam: { zoom: 1.3, x: 700 }, win: [1120, 130] });
   F.cels((P) => {
     P.fill(oval(770, 300, 300, 260), { col: [0.05, 0.34, 0.34], add: 1, soft: 200, a1: 0.7, wob: 0 });
+    P.fill([[-80, 566, 1], [1360, 558, 1], [1360, 800, 1], [-80, 800, 1]], { col: "#092630", col2: "#010408", grad: [640, 560, 640, 660], hard: 0.1, soft: 9 });
+    // his coat on down to the street behind the bust, so no edge crosses his chest; lost in the dark at the foot
+    P.fill([[600, 412], [940, 412], [950, 500], [964, 580], [874, 590], [770, 578], [668, 592], [578, 582], [590, 500]], { col: "#0a0e18", col2: "#02040a", grad: [770, 440, 770, 576], hard: 0.1, tex: 0.2 });
     P.with((x, y) => [770 + (x - 640) * 0.36, 232 + (y - 210) * 0.36, 0.36], () => bust(P, { t, prop: false, sight: null, open: 0.9 }));
-    P.fill([[-80, 448, 1], [1360, 440, 1], [1360, 800, 1], [-80, 800, 1]], { col: "#092630", col2: "#010408", grad: [640, 440, 640, 640], hard: 0.1 });
-    for (let i = 0; i < 9; i++) { const y = 454 + i * 17, w = 100 - i * 7; P.line([[770 - w, y], [770 + w, y]], [0, 6, 0], "#010408", { a1: 0.9, wob: 0 }); P.line([[560 + 46 * i, 448], [560 + 46 * i, 470 + 110 * hash(i)]], [5, 0], TEAL, { a1: 0.3, wob: 0 }); }
+    P.fill([[604, 430], [700, 438], [842, 436], [936, 428], [944, 466], [770, 474], [596, 468]], { col: "#080b14", soft: 14, wob: 0 });
+    P.line([[776, 422], [768, 500], [774, 580]], [7, 4, 0], "#1d2a44", { soft: 2, wob: 0 });
+    for (const [a, b, c] of [[600, 590, 578], [940, 950, 964]]) P.line([[a, 424], [b, 500], [c, 578]], [3, 4, 0], TEAL, { a1: 0.75, wob: 0 });
+    for (const q of [[[716, 470], [700, 520], [706, 574]], [[668, 440], [650, 520], [656, 586]], [[876, 450], [894, 520], [886, 580]]]) P.line(q, [0, 7, 0], "#01040a", { wob: 0 });
+    for (let i = 0; i < 9; i++) { const x = 600 + 42 * i + 10 * Math.sin(t * 5 + i); P.line([[x, 590], [x + 3, 610 + 50 * hash(i)]], [i % 3 ? 16 : 5, 0], i % 3 ? "#182236" : TEAL, { a1: i % 3 ? 0.8 : 0.35, soft: 3, wob: 0 }); }
+    for (let i = 0; i < 6; i++) { const y = 592 + i * 11; P.line([[600, y], [940, y]], [0, 4, 0], "#010408", { a1: 0.9, wob: 0 }); }
     rain(P, t, 110, 0.5, { seed: 17 });
   }, push);
   F.cels((P) => oncoming(P, mix(806, 790, u), mix(352, 372, u), mix(5, 214, inCubic(u)), t), push);
@@ -93,7 +100,7 @@ export function shot5(F, t) {
   const toys = t < SPLIT ? [[mix(380, 652, smooth(0, 0.3, t)), 1]] : [[mix(652, 430, out), 1], [mix(652, 874, out), -1]];
   const rip = 90 * jerk + 70 * slam + (t > SPLIT ? 7 : 0), f = Math.floor(t * 12);
   const warp = (x, y) => { const b = Math.floor((y + 9 * f) / 34); return [x + (hash(b * 7 + f) > 0.66 ? (hash(b + f * 3) - 0.5) * rip : 0), y, 1]; };
-  place(F, t, { cam, red, toys, split: smooth(SPLIT, 0.95, t), tear: 0.25 * ramp(0.3, SPLIT, t) + 0.75 * smooth(SPLIT, 0.9, t), warp, extra: (P) => {
+  place(F, t, { calm: t >= KEY, cam, red, toys, split: smooth(SPLIT, 0.95, t), tear: 0.25 * ramp(0.3, SPLIT, t) + 0.75 * smooth(SPLIT, 0.9, t), warp, extra: (P) => {
     const clip = SCREEN, lit = mixc("#bffff2", RED, red);
     if (t < SPLIT) brackets(P, toys[0][0], TEAL, { guess: t > 0.3 });
     else {
@@ -118,8 +125,9 @@ export function shot5(F, t) {
   } });
   F.cels((P) => rain(redKey(P, red), t, 90, 0.36, { seed: 5 }), cam);
   if (back > 0) F.cels((P) => profile(redKey(P, red), t, { x: mix(1560, 1152, back), y: 410, s: 1.12, rim: mixc("#ff6a70", "#ffd0c8", slam), a: -0.03 - 0.03 * slam }));
-  F.cels((P) => splitting(P, t, red), { zoom: 1 + 0.04 * back });
+  if (t < KEY) F.cels((P) => splitting(P, t, red), { zoom: 1 });
   F.cels((P) => rain(redKey(P, red), t, 20, 0.45, { seed: 8 }));
+  if (back > 0) F.cels((P) => P.fill([[-200, 566, 1], [620, 558], [820, 580], [900, 800, 1], [-200, 800, 1]], { col: "#1c0309", soft: 26, wob: 0 }));
   const hit = Math.max(jerk, slam);
   return { ...LOOK, bloom: 0.52 + 0.2 * hit, fringe: 0.0022 + 0.012 * jerk + 0.002 * slam, zoomBlur: 0.07 * Math.max(0, jerk - 0.25), zoomAt: [0.48, 0.55], flash: 0.2 * Math.exp(-Math.abs(t - SPLIT - 0.02) * 26), flashC: [1, 0.82, 0.8] };
 }

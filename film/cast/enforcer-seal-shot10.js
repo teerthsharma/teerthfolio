@@ -1,6 +1,6 @@
 // 10, the change back: his back to us, down to the pup's size; the coat swirls over him, falls as a ring of water, and there is the pup.
 import { GREEN, PUP, sealBack } from "./enforcer-seal-kit.js";
-import { whiskers } from "./enforcer-seal-shot9.js";
+import { stand, whiskers } from "./enforcer-seal-shot9.js";
 import { oval } from "./enforcer-seal.js";
 import { INK } from "./instinct-seal.js";
 import { hash } from "./seal-head.js";
@@ -68,12 +68,21 @@ export function shot10(F, t) {
     P.line(out, Array(5).fill(3), GREEN, { a1: lit, wob: 0 });
     for (const m of [-1, 1]) for (let j = 0; j < 9; j++) { const x = m * w * 1.08, y = h * (j / 4.4 - 0.9), r = w * 0.03; P.fill([p(x - r, y - r * 1.3), p(x + r, y - r * 1.3), p(x + r, y + r * 1.3), p(x - r, y + r * 1.3)], { col: GREEN, a1: 0.9 * lit, wob: 0 }); }
   });
-  // his back to us all the way: from the last shot's size to the pup's own
-  const s = smooth(0.04, 0.5, a), k = 0.83 * Math.pow(0.104 * 1.9 / 0.83, s), crown = mix(132, on(PUP[1] - 56), s);
+  // his back to us all the way, solid: from the last shot's size to the pup's own
+  const from = stand(2), s = smooth(0.04, 0.5, a), k = from.k * Math.pow(0.245 / from.k, s), crown = mix(from.crown, on(PUP[1] - 56), s), sx = mix(from.x, mid, s);
   if (a < 0.54) F.cels((P) => {
-    const squash = 1 - 0.12 * Math.sin(Math.PI * ramp(0.4, 0.54, a));
-    P.fill(oval(mid, crown + 1176 * k, 420 * k, 46 * k), { col: "#000000", a1: 0.6, soft: 26 * k, wob: 0 });
-    P.with((x, y) => [mid + (x - 640) * k, crown + 1176 * k + (y - 1224) * k * squash, k], () => { sealBack(P, { t, rim: GREEN }); if (k > 0.3) whiskers(P, t); });
+    const squash = 1 - 0.12 * Math.sin(Math.PI * ramp(0.4, 0.54, a)), foot = crown + 1038 * k;
+    P.fill(oval(sx, foot, 420 * k, 56 * k), { col: "#000000", a1: 0.7, soft: 30 * k, wob: 0 });
+    P.with((x, y) => [sx + (x - 640) * k, foot + (y - 1130) * k * squash, k], () => { sealBack(P, { t, rim: GREEN }); if (k > 0.3) whiskers(P, t); });
+  });
+  // the last frame's top bar goes past the lens and covers the picture: a wipe in the dark, not a flash
+  if (a < 2 / 24 - 1e-3) F.cels((P) => {
+    const up = a < 1 / 24 - 1e-3 ? 0 : 250, y0 = -90 - up, y1 = 800 - up;
+    P.fill([[-80, y0, 1], [1360, y0 - 40, 1], [1360, y1 - 40, 1], [-80, y1, 1]], { col: "#062019", col2: "#01070a", grad: [640, y0, 640, y1], hard: 0.2 });
+    for (const [y, d] of [[y0 + 30, 0], [y1 - 30, 1]]) {
+      P.line([[-80, y], [1360, y - 40]], [16, 16], GREEN, { wob: 0 });
+      for (let x = -40; x < 1360; x += 150) { const yy = y + (d ? -90 : 90) - 40 * (x + 80) / 1440; P.fill([[x, yy - 34, 1], [x + 78, yy - 36, 1], [x + 78, yy + 34, 1], [x, yy + 36, 1]], { col: "#2fbf83", col2: "#0b4a3a", grad: [x, yy - 34, x, yy + 34], hard: 0.4, ink: INK, inkW: 5 }); }
+    }
   });
   // the coat drops in one swirl, and is a ring of water
   const d = ramp(0.6, 0.78, a);
@@ -93,5 +102,5 @@ export function shot10(F, t) {
       if (r > 0.4 && y < gy + 26) P.fill(oval(x, y, r * 0.75, r * 1.3, 10), { col: "#c4f4f2", a1: gone, wob: 0 });
     }
   });
-  return { flash: 0.3 * (1 - smooth(0, 0.1, a)), flashC: [0.3, 1, 0.7], bloom: 0.5 * q, knee: 0.95, vig: 0.3 * q, grain: 0.025 * q, fringe: 0, sat: 1, bars: 0.085 * (1 - smooth(0.4, 0.7, a)) };
+  return { bloom: 0.5 * q, knee: 0.95, vig: 0.3 * q, grain: 0.025 * q, fringe: 0, sat: 1, bars: 0.085 * (1 - smooth(0.4, 0.7, a)) };
 }

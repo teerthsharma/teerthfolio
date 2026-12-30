@@ -1,5 +1,6 @@
-// 9, one huge place: his coat sweeps past the lens and opens on the green street; then low behind him as the certified frames pass over.
-import { BACK, GREEN, LOOK, rain, sealBack } from "./enforcer-seal-kit.js";
+// 9, one huge place: his coat sweeps past the lens and opens on the green street, seen from the ground behind him as the certified frames
+// come over his head.
+import { bigHead, COAT, GREEN, LOOK, rain, sealBack } from "./enforcer-seal-kit.js";
 import { oval, TEAL } from "./enforcer-seal.js";
 import { INK } from "./instinct-seal.js";
 import { hash } from "./seal-head.js";
@@ -7,7 +8,10 @@ import { glsl } from "../gl.js";
 import { outBack, ramp, smooth, twos } from "../fx.js";
 import { mix, mixc } from "../painter.js";
 
-const VX = 640, VY = 262, GY = 330, SPEED = 1.35, CUT = 0.8;
+const SPEED = 1.5;
+// the low camera: horizon at 75% of the height, the street off centre, everything above it drawn in towards the top
+const HZ = 540, LX = 560, LEAN = 0.24;
+const lean = (x, y) => [LX + (x - LX) * (1 - LEAN * Math.min(1.6, Math.max(0, (HZ - y) / HZ))), y];
 // the street in one-point perspective: two walls at +-600, a wet floor GY below the eye. uB.x: metres walked, uB.y: green on the floor,
 // uB.z: the floor gives back straight upright smears and nothing else, uB.w: the line under which it is dark
 export const STREET = glsl`
@@ -64,11 +68,16 @@ void main() {
   o = vec4(c, 1);
 }`;
 
+
+// the same street from the ground: the horizon low, the walls tall
+const LOW = STREET.replace("vec2 p = sheet(), q = p - vec2(640, 262);", "vec2 p = sheet(), q = p - vec2(560., 540.); q.x /= 1. - .24 * clamp(-q.y / 540., 0., 1.6);")
+  .replace("float base = 330. * abs(q.x) / 600.", "float base = 110. * abs(q.x) / 600.").replace("wy = q.y * z;", "wy = q.y * z + 220.;").replace("float z = 330. / max(q.y, 1.)", "float z = 110. / max(q.y, 1.)");
+
 const box = (x0, y0, x1, y1) => [[x0, y0, 1], [x1, y0, 1], [x1, y1, 1], [x0, y1, 1]];
 // one frame of film standing across the street: sprocket holes up both posts, a tick on the rail. lit 0..1, pop: the tick's age
 function gate(P, z, lit, pop) {
-  const s = 1 / z, at = (u, v) => [VX + u * s, VY + v * s], fade = 1 - smooth(3.4, 4.8, z);
-  const W = 540, T = -310, B = GY, w = 62, rect = (x0, y0, x1, y1) => box(...at(x0, y0), ...at(x1, y1));
+  const s = 1 / z, at = (u, v) => [LX + u * s, HZ + v * s], fade = 1 - smooth(3.4, 4.8, z);
+  const W = 540, T = -520, B = 120, w = 62, rect = (x0, y0, x1, y1) => box(...at(x0, y0), ...at(x1, y1));
   const a = fade, dark = { col: "#03131a", a1: 0.92 * a, wob: 0 }, glow = mixc("#1c4a52", GREEN, lit);
   for (const [x0, y0, x1, y1] of [[-W - w, T - w, -W, B], [W, T - w, W + w, B], [-W, T - w, W, T]]) P.fill(rect(x0, y0, x1, y1), dark);
   for (const u of [-W, W]) for (let i = 0; i < 9; i++) {
@@ -80,7 +89,7 @@ function gate(P, z, lit, pop) {
   P.line(frame, Array(4).fill(Math.min(70, 46 * s)), GREEN, { a1: 0.22 * lit * a, add: 1, soft: Math.min(40, 24 * s), wob: 0 });
   P.line([[...at(-W - w, B), 1], [...at(-W - w, T - w), 1], [...at(W + w, T - w), 1], [...at(W + w, B), 1]], Array(4).fill(Math.min(10, 4 * s)), glow, { a1: 0.6 * a, wob: 0 });
   if (lit > 0) {
-    const k = outBack(ramp(0, 0.22, pop)), c = at(W - 130, T + 90), r = 58 * s * k, ring = r * (1.3 + 2.4 * ramp(0, 0.4, pop));
+    const k = outBack(ramp(0, 0.22, pop)), c = at(W - 130, T + 120), r = 58 * s * k, ring = r * (1.3 + 2.4 * ramp(0, 0.4, pop));
     P.line([...oval(c[0], c[1], ring), [c[0] + ring, c[1]]], [3, 3], GREEN, { a1: a * (1 - ramp(0.1, 0.4, pop)), wob: 0 });
     const tick = [[c[0] - r * 0.85, c[1], 1], [c[0] - r * 0.2, c[1] + r * 0.65, 1], [c[0] + r, c[1] - r * 0.75, 1]];
     P.line(tick, [22 * s, 26 * s, 12 * s], "#03131a", { a1: a, wob: 0 });
@@ -89,14 +98,16 @@ function gate(P, z, lit, pop) {
   }
 }
 
-// from behind he is still a seal: the whiskers stand out past the hair, and the rain hangs on them
+// from behind he is still a seal: the whiskers stand out past the hair, and the rain runs off them
 export function whiskers(P, t) {
+  P.with(bigHead, () => {
   for (const m of [-1, 1]) for (let i = 0; i < 3; i++) {
-    const sw = 6 * Math.sin(t * 5 + i + m), tip = [640 + m * (268 - 14 * i), 322 + 34 * i + sw];
-    P.line([[640 + m * 128, 322 + 14 * i], [640 + m * 196, 304 + 24 * i], tip], [6, 4, 1], "#e8fff8", { a1: 0.95 });
+    const sw = 6 * Math.sin(t * 5 + i + m), tip = [640 + m * (290 - 12 * i), 290 + 36 * i + sw];
+    P.line([[640 + m * 138, 298 + 12 * i], [640 + m * 212, 278 + 26 * i], tip], [6, 4, 1], "#e8fff8", { a1: 0.95 });
     const fall = (t * 1.6 + i * 0.37 + (m > 0 ? 0.5 : 0)) % 1, x = tip[0] - m * 6, y = tip[1] + 12 + 70 * fall * fall;
     P.fill([[x, y - 18, 1], [x + 8, y], [x, y + 8], [x - 8, y]], { col: "#dcfffa", a1: 1 - fall * 0.6, wob: 0 });
   }
+  });
 }
 
 // his coat, close enough to fill the lens, going by from left to right. x: its leading edge
@@ -123,59 +134,38 @@ function sweep(P, x) {
   for (let i = 0; i < 70; i++) { const [a, b] = at(-1800 * hash(i + 2), 720 * hash(i + 8)), r = 3 + 8 * hash(i + 4) ** 2; P.fill([[a, b - r * 2, 1], [a + r, b], [a, b + r], [a - r, b]], { col: "#c8fff0", a1: 0.55, wob: 0 }); }
 }
 
-// the street the frames cross: a frame comes at us every third of a second and lights as it comes near
-const frames = (t, z0, step, speed, from) => Array.from({ length: 10 }, (_, i) => { const z = z0 + step * i - speed * (t - from); return { z, lit: smooth(1.62, 1.36, z), pop: (1.56 - z) / speed }; }).filter((g) => g.z > 0.3 && g.z < 4.8).reverse();
+// the street the frames cross: a frame comes over every third of a second and lights as it comes near
+const frames = (t) => Array.from({ length: 12 }, (_, i) => { const z = 1.55 + 0.45 * i - SPEED * t; return { z, lit: smooth(1.75, 1.45, z), pop: (1.66 - z) / SPEED }; }).filter((g) => g.z > 0.3 && g.z < 4.8).reverse();
 
-// 9a: far down the street, waddling away, while the coat that was at the lens goes by
-function away(F, t) {
-  const gates = frames(t, 1.75, 0.55, 1.35, 0), green = Math.min(1, gates.reduce((a, g) => a + g.lit, 0) / 3);
-  const step = twos(t) * 2.3, k = 0.4 - 0.05 * t, foot = 600 - 18 * t, rock = 0.05 * Math.sin(step * Math.PI), bob = 9 * Math.abs(Math.sin(step * Math.PI));
-  const cam = { x: 640, y: 350, zoom: 1.04 + 0.04 * t, roll: 0.012 };
-  F.sky("US9_STREET", { t, b: [SPEED * t, green, 1, 575], ...cam });
-  const rim = mixc(TEAL, GREEN, 0.5 + 0.5 * green);
-  F.cels((P) => {
-    P.fill(oval(VX, VY + 30, 190, 150), { col: [0.08, 0.42, 0.28], add: 1, soft: 140, a1: 0.6, wob: 0 });
-    for (const g of gates) if (g.z >= 1) gate(P, g.z, g.lit, g.pop);
-    // him in the wet floor: upright streaks only
-    for (let i = 0; i < 9; i++) { const x = 640 + (i - 4) * 30, len = 50 + 70 * hash(i + 3); P.line([[x, foot + 4], [x, foot + len]], [9, 0], i % 3 ? "#010409" : rim, { a1: i % 3 ? 0.8 : 0.3, wob: 0 }); }
-    P.with((x, y) => { const dx = (x - 640) * k, dy = (y - 1200) * k; return [640 + dx * Math.cos(rock) - dy * Math.sin(rock), foot - bob + dx * Math.sin(rock) + dy * Math.cos(rock), k]; }, () => { sealBack(P, { t, rim, sway: Math.sin(step * Math.PI) }); whiskers(P, t); });
-    for (const g of gates) if (g.z < 1) gate(P, g.z, g.lit, g.pop);
-  }, cam);
-  F.cels((P) => { rain(P, t, 60, 0.34, { seed: 13 }); if (t < 0.6) sweep(P, 300 + 3700 * t); });
-  return { ...LOOK, bloom: 0.55 };
-}
-
-// 9b: low behind him, cut at the hip; each frame passes overhead, lights his back from the crown down and shows its tick
-function under(F, t) {
-  const u = t - CUT, gates = frames(u, 1.72, 0.6, 1.5, 0), push = smooth(0, 1.2, u);
-  const green = Math.min(1, gates.reduce((a, g) => a + g.lit, 0) / 3), pulse = Math.max(0, ...gates.map((g) => g.lit * Math.max(0, 1 - Math.abs(g.z - 1) * 2.4)));
-  const cam = { x: 640, y: mix(206, 190, push), zoom: 1.02 + 0.03 * push, roll: -0.01 };
-  F.sky("US9_STREET", { t, b: [SPEED * t, green, 1, cam.y + 205], ...cam });
-  F.cels((P) => {
-    P.fill(oval(VX, VY + 20, 220, 170), { col: [0.08, 0.42, 0.28], add: 1, soft: 160, a1: 0.6, wob: 0 });
-    for (const g of gates) if (g.z >= 1.05) gate(P, g.z, g.lit, g.pop);
-  }, cam);
-  const k = 0.63 + 0.04 * push, breath = 4 * Math.sin(t * 4);
-  const place = (x, y) => [640 + (x - 640) * k, 150 - 16 * push + (y - 48) * k + breath * (1 - y / 900), k];
-  F.cels((P) => P.with(place, () => {
-    const rim = mixc(TEAL, GREEN, 0.5 + 0.5 * green);
-    sealBack(P, { t, rim, sway: 0.4 * Math.sin(t * 3) });
-    whiskers(P, t);
-    // the light of the frame going over, travelling down his back
-    for (const g of gates) {
-      const q = ramp(1.5, 0.55, g.z); if (q <= 0 || q >= 1) continue;
-      const y = mix(40, 900, q), a = Math.sin(Math.PI * q);
-      for (const clip of [BACK, [[640, 70], [520, 130], [480, 260], [508, 340], [772, 340], [800, 260], [760, 130]]])
-        P.line([[330, y + 70], [640, y - 20], [950, y + 70]], [46, 70, 46], [0.2, 0.9, 0.5], { clip, add: 0.9, soft: 44, a1: 0.55 * a, wob: 0 });
-    }
-    for (const q of [BACK.slice(0, 6), BACK.slice(14).reverse()]) if (pulse > 0) P.line(q, [0, 22, 24, 22, 14, 0], [0.5, 1.5, 0.9], { add: 0.8, a1: pulse, soft: 8, wob: 0 });
-  }));
-  F.cels((P) => { for (const g of gates) if (g.z < 1.05) gate(P, g.z, g.lit, g.pop); }, cam);
-  F.cels((P) => rain(P, t, 45, 0.28, { seed: 13 }));
-  return { ...LOOK, bloom: 0.55 };
+// where he stands at t: left of centre, head near the upper third, cut at the hip. crown (y 92 of his sheet) on screen, and his size
+export function stand(t) {
+  const step = twos(t) * 2.3, k = 0.61 + 0.045 * smooth(0, 2, t), bob = 7 * Math.abs(Math.sin(step * Math.PI));
+  return { x: 512, crown: 170 - bob - 14 * smooth(0, 2, t), k, swing: Math.sin(step * Math.PI), rock: 0.022 * Math.sin(step * Math.PI) };
 }
 
 export function shot9(F, t) {
-  if (!F.air.US9_STREET) F.shader("US9_STREET", STREET);
-  return t < CUT ? away(F, t) : under(F, t);
+  if (!F.air.US9_LOW) F.shader("US9_LOW", LOW);
+  const gates = frames(t), green = Math.min(1, gates.reduce((a, g) => a + g.lit, 0) / 3), pulse = Math.max(0, ...gates.map((g) => g.lit * Math.max(0, 1 - Math.abs(g.z - 1.05) * 2.4)));
+  F.sky("US9_LOW", { t, b: [SPEED * t, green, 1, 570] });
+  F.cels((P) => P.with(lean, () => {
+    P.fill(oval(LX, HZ - 30, 260, 200), { col: [0.08, 0.42, 0.28], add: 1, soft: 190, a1: 0.6, wob: 0 });
+    for (const g of gates) gate(P, g.z, g.lit, g.pop);
+  }));
+  // the lower band stays dark for the line
+  F.cels((P) => P.fill([[-200, 584], [1480, 584], [1480, 900], [-200, 900]], { col: "#010509", a1: 0.9, soft: 40, wob: 0 }));
+  const at = stand(t), rim = mixc(TEAL, GREEN, 0.5 + 0.5 * green);
+  F.cels((P) => P.with((x, y) => [at.x + (x - 640) * at.k, at.crown + (y - 92) * at.k, at.k], () => {
+    sealBack(P, { t, rim, swing: at.swing, rock: at.rock });
+    whiskers(P, t);
+    // the light of the frame going over: a green band from his shoulders down the coat
+    for (const g of gates) {
+      const q = ramp(1.45, 0.65, g.z); if (q <= 0 || q >= 1) continue;
+      const y = mix(440, 940, q), a = Math.sin(Math.PI * Math.min(0.92, q + 0.08));
+      P.line([[260, y + 66], [640, y - 16], [1020, y + 66]], [40, 66, 40], [0.2, 0.9, 0.5], { clip: COAT, add: 0.9, soft: 40, a1: 0.75 * a, wob: 0 });
+      P.line([[260, y + 66], [640, y - 16], [1020, y + 66]], [3, 8, 3], GREEN, { clip: COAT, a1: a, wob: 0 });
+    }
+    for (const q of [[[566, 418], [500, 436], [420, 474], [352, 528]], [[714, 418], [780, 436], [860, 474], [928, 528]]]) if (pulse > 0) P.line(q, [6, 20, 18, 0], [0.5, 1.5, 0.9], { add: 0.8, a1: pulse, soft: 8, wob: 0 });
+  }));
+  F.cels((P) => { rain(P, t, 55, 0.3, { seed: 13 }); if (t < 0.6) sweep(P, 300 + 3700 * t); });
+  return { ...LOOK, bloom: 0.55 };
 }

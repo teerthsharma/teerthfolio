@@ -1,6 +1,6 @@
 // 8, a screen of fog with a shape in it: he looks, lowers the gun, REFUSED, and then only the weather moves. Light: the fog, from the right.
 import { city, LOOK, PALE, rain } from "./enforcer-seal-kit.js";
-import { gun, head, oval, suit, TEAL, verdict } from "./enforcer-seal.js";
+import { gun, hairRim, head, oval, suit, verdict } from "./enforcer-seal.js";
 import { turn } from "./seal-head.js";
 import { glsl } from "../gl.js";
 import { outCubic, ramp, smooth } from "../fx.js";
@@ -54,9 +54,6 @@ void main() {
   o = vec4(col, max(inside, max(band, spill * .5)));
 }`;
 
-// his head without the gun-side rim: in this shot the light is all on the other side
-const unlit = (P) => { const Q = Object.create(P); Q.line = (q, w, col, f) => { if (col !== "#dcfff8") P.line(q, w, col, f); }; Q.fill = (q, f = {}) => { if (f.col !== TEAL) P.fill(q, f); }; return Q; };
-
 export function shot8(F, t) {
   if (!F.air.US_FOG8) F.shader("US_FOG8", FOG);
   const hush = Math.min(t, STILL), look = smooth(0.04, 0.3, t), low = smooth(DOWN, DOWN + 0.46, t), k = outCubic(ramp(0, STILL, t));
@@ -69,11 +66,12 @@ export function shot8(F, t) {
   F.cels((P) => {
     suit(P);
     P.with(hold, () => {
-      head(unlit(P), o);
-      const on = { clip: FACE, wob: 0 };
-      P.fill([[480, 90], [600, 90], [584, 190], [602, 280], [560, 420], [480, 420]], { ...on, col: "#020611", a1: 0.62 * look, soft: 22, z: 42 });
-      P.fill(oval(782, 252, 92, 190), { ...on, col: [0.34, 0.5, 0.54], add: 1, soft: 64, a1: 0.85, z: 42 });
-      for (const q of [[[690, 62], [728, 74], [754, 98]], [[764, 118], [786, 148], [794, 180]], [[786, 214], [796, 240], [806, 262]]]) P.line(q, [0, 7, 0], [1.1, 1.45, 1.5], { a1: look, z: 43 });
+      head(P, { ...o, gunLit: false, lit: (Q) => {
+        const on = { clip: FACE, wob: 0 };
+        Q.fill([[480, 90], [600, 90], [584, 190], [602, 280], [560, 420], [480, 420]], { ...on, col: "#020611", a1: 0.62 * look, soft: 22, z: 42 });
+        Q.fill(oval(782, 252, 92, 190), { ...on, col: [0.34, 0.5, 0.54], add: 1, soft: 64, a1: 0.85, z: 42 });
+      } });
+      hairRim(P, [1.1, 1.45, 1.5], look, [[[690, 82], [806, 270], 62, -18], [[640, 66], [796, 214], 84, -34]]);
     });
     P.line([[730, 388], [796, 426], [870, 456], [930, 478]], [0, 7, 7, 0], [1.1, 1.4, 1.45], { a1: 0.9 });
     P.line([[734, 396], [796, 434], [890, 470]], [0, 44, 0], [0.35, 0.55, 0.6], { add: 1, soft: 34, a1: 0.3 });

@@ -10,7 +10,7 @@ const FUR = { fur: "#83858c", dark: "#565866", light: "#b0b2b7", pale: "#e4ded6"
 export const TEAL = "#8ff6e6", WARM = "#ffb257";
 const TEAL2 = "#2f9fa8", NIGHT = "#060a16";
 // hair: lit, body, shade, deep, gleam
-const BLACK = ["#27344a", "#10151f", "#080a12", "#040509", "#9df0e2"];
+export const BLACK = ["#27344a", "#10151f", "#080a12", "#040509", "#9df0e2"];
 export const oval = (x, y, rx, ry = rx, n = 20, a = 0) => Array.from({ length: n }, (_, i) => { const q = (i / n) * 6.2832, c = Math.cos(a), s = Math.sin(a), u = rx * Math.cos(q), v = ry * Math.sin(q); return [x + u * c - v * s, y + u * s + v * c]; });
 const drop = (P, x, y, r, z) => { P.fill([[x, y - r * 2.4, 1], [x + r, y], [x, y + r], [x - r, y]], { z, col: "#e6fffc", col2: "#4f9ca6", grad: [x - r, y - r, x + r, y + r], hard: 0.6, ink: INK, inkW: 1, a1: 0.95, wob: 0 }); };
 
@@ -95,6 +95,15 @@ export function eyes(P, { open = 1, look = [0, 0] } = {}) {
 
 // ---- hair -------------------------------------------------------------------------------------------------------------------------
 const lock = (P, list, o) => list.forEach((b, i) => blade(P, b, { ...o, i: i + (o.seed ?? 0), pal: BLACK, ink: 3.8 }));
+const FAR = [[[690, 82], [806, 270], 62, -18], [[640, 66], [796, 214], 84, -34], [[594, 72], [668, 208], 62, -18], [[606, 66], [752, 262], 104, -30], [[598, 76], [712, 250], 100, -20], [[628, 70], [672, 236], 56, -8]];
+const TIPS = [...FAR.filter((_, i) => i !== 2), [[584, 80], [500, 266], 56, 22], [[598, 70], [520, 188], 66, 22]];
+// the light on the hair: one short hard stroke down the end of a lock, never an arc round the head
+export function hairRim(P, col, a = 1, list = TIPS) {
+  for (const [[x0, y0], [x1, y1], , bow] of list) {
+    const dx = x1 - x0, dy = y1 - y0, L = Math.hypot(dx, dy), at = (u) => [x0 + dx * u - (dy / L) * bow * Math.sin(Math.PI * u), y0 + dy * u + (dx / L) * bow * Math.sin(Math.PI * u)];
+    P.line([at(0.6), at(0.76), at(0.91)], [0, 6, 0], col, { z: 26, a1: a, wob: 0 });
+  }
+}
 export function hairBack(P, { t = 0 } = {}) {
   P.fill([[506, 268], [490, 160], [534, 80], [640, 40], [748, 80], [792, 164], [776, 276], [640, 200]], { z: -26, col: BLACK[2], ink: INK, inkW: 3 });
   lock(P, [[[534, 236], [462, 356], 68, -20], [[748, 236], [812, 356], 74, 20], [[524, 196], [434, 286], 76, 24], [[756, 196], [842, 272], 76, -20], [[532, 152], [440, 190], 78, 22], [[752, 150], [830, 184], 76, -22], [[564, 112], [486, 92], 72, -26], [[660, 92], [722, 38], 70, 28], [[718, 118], [814, 108], 74, 24]], { z: -20, t, wind: 0.6 });
@@ -107,17 +116,17 @@ export function hairFront(P, { t = 0 } = {}) {
   lock(P, [[[630, 74], [556, 40], 40, 18], [[660, 66], [640, 14], 30, -14], [[690, 78], [770, 46], 36, 16]], { ...w, z: 13, seed: 10 });
   // the near side stays clear of the eye
   lock(P, [[[584, 80], [500, 266], 56, 22], [[598, 70], [520, 188], 66, 22], [[614, 68], [566, 164], 54, 10]], { ...w, z: 18, seed: 20 });
-  // the far side: one heavy sweep from the parting, down over the eye
-  lock(P, [[[690, 82], [806, 270], 62, -18], [[640, 66], [796, 214], 84, -34], [[594, 72], [668, 208], 62, -18], [[606, 66], [752, 262], 104, -30], [[598, 76], [712, 250], 100, -20], [[628, 70], [672, 236], 56, -8]], { ...w, z: 22, seed: 30 });
-  for (const q of [[[600, 84], [662, 108], [712, 170]], [[650, 74], [730, 108], [772, 176]], [[598, 78], [556, 100], [532, 150]]]) P.line(q, [0, 7, 0], BLACK[4], { z: 26, a1: 0.9 });
-  P.line([[552, 62], [608, 36], [640, 34]], [0, 2.6, 0], BLACK[4], { z: 26 });
+  // the far side: one heavy sweep from the parting, down over the eye, on a solid mass so no skull shows between the locks
+  P.fill([[622, 66], [716, 58], [776, 116], [792, 184], [774, 232, 1], [756, 200], [736, 246, 1], [716, 190], [686, 222, 1], [668, 168], [634, 186, 1], [630, 118]], { z: 21, col: BLACK[1], col2: BLACK[2], grad: [660, 80, 750, 210], hard: 0.5, tex: 0.2 });
+  lock(P, FAR, { ...w, z: 22, seed: 30 });
+  hairRim(P, BLACK[4], 0.9);
   for (const [x, y] of [[752, 262], [672, 236], [498, 258]]) drop(P, x, y + 10 + 46 * ((t * 0.5 + hash(x)) % 1), 3.6, 28);
 }
 
 // ---- the head ---------------------------------------------------------------------------------------------------------------------
 const level = (x, y) => { const [a, b] = sober(...muzzle(x, y)), d = Math.abs(a - 640); return [a, b + 14 * Math.min(1, Math.max(0, (d - 28) / 48)) * Math.max(0, 1 - Math.abs(d - 90) / 45) * (b > 270 && b < 325 ? 1 : 0)]; };
 export function head(P, o = {}) {
-  const { t = 0 } = o;
+  const { t = 0, gunLit = true, lit } = o;
   hairBack(P, o);
   const Q = Object.create(P);
   Q.line = (q, w, col, f = {}) => P.line(q, w, f.z < 0 && q[0][0] > 640 && col !== "#17131a" ? "#3b3d4b" : col, f);
@@ -127,15 +136,16 @@ export function head(P, o = {}) {
   P.fill([[480, 90], [800, 90], [800, 176], [730, 162], [640, 168], [566, 176], [480, 200]], { z: 6, clip: FACE, col: NIGHT, a1: 0.6, soft: 2 });
   // one soft round shadow over the shared head's square jaw shade
   P.fill(oval(646, 372, 112, 58, 40), { z: 30, clip: FACE, col: "#4a5160", soft: 24, wob: 0 });
-  // and the near side takes the gun's light, a rim that thins as it follows the jaw
-  P.fill([[480, 176], [522, 182], [524, 224], [534, 252], [532, 288], [540, 318], [556, 346], [576, 366], [604, 386, 1], [566, 392], [480, 372]], { z: 30, clip: FACE, col: TEAL, a1: 0.55, wob: 0 });
-  P.line([[524, 164], [508, 222], [507, 272], [516, 324], [536, 352], [562, 374], [596, 388]], [0, 8, 9, 8, 6, 3, 0], "#dcfff8", { z: 30 });
+  // the near cheek and jaw take the gun's light: a broken rim on the outer edge, under the locks
+  if (gunLit) {
+    P.fill([[480, 244], [530, 250], [532, 288], [540, 318], [556, 346], [576, 366], [604, 386, 1], [566, 392], [480, 372]], { z: 30, clip: FACE, col: TEAL, a1: 0.45, wob: 0 });
+    for (const q of [[[509, 256], [507, 286], [511, 316]], [[520, 336], [536, 353], [556, 370]]]) P.line(q, [0, 7, 0], "#dcfff8", { z: 30 });
+  }
   P.line([[616, 214], [606, 234], [612, 246]], [0, 5, 0], "#c9fff4", { z: 40, a1: 0.85 });
-  P.line([[762, 196], [774, 256], [764, 318], [732, 358]], [0, 3.6, 3.6, 0], WARM, { z: 8, a1: 0.85 });
-  // one inked chin line and a few ticks of fur off the edge
+  // one inked chin line, and short fur inside the jaw's shadow above it
   P.line([[556, 370], [586, 385], [640, 393], [690, 385], [724, 368]], [0, 3.2, 4.6, 3.2, 0], INK, { z: 40 });
-  for (const [x, y, dx] of [[548, 366, -9], [566, 378, -7], [592, 389, -5], [612, 392, -3], [668, 392, 3], [690, 387, 5], [712, 376, 7]])
-    P.line([[x - dx * 0.4, y - 8], [x + dx * 0.4, y], [x + dx, y + 9]], [0, 3.4, 0], INK, { z: 40, a1: 0.9 });
+  for (const [x, y, dx] of [[574, 357, -5], [590, 368, -4], [608, 374, -2], [668, 374, 3], [688, 366, 4], [704, 355, 5]])
+    P.line([[x, y], [x + dx * 0.4, y + 6], [x + dx, y + 12]], [0, 2.2, 0], "#2b2e3c", { z: 40, a1: 0.8 });
   eyes(P, o);
   // whiskers long enough to hold the rain
   for (const [k, m] of sides.entries()) for (let i = 0; i < 3; i++) {
@@ -146,6 +156,7 @@ export function head(P, o = {}) {
   }
   drop(P, 478, 386 + 90 * ((t * 0.7) % 1), 4.2, 37);
   for (const [x, y, r] of [[640, 272, 3.2], [590, 372, 3]]) drop(P, x, y, r, 38);
+  lit?.(P); // a shot's own light on the face: drawn here so the locks lie over it
   hairFront(P, o);
 }
 
@@ -229,7 +240,7 @@ export function verdict(P, { x, y, rx, ry = rx, word = "", h = 20, t = 0, col = 
   P.line(ring, [w, w], col, { wob: 0 });
   for (let i = 0; i < 60; i++) {
     const a = (i / 60) * 6.2832 + t * 0.6, u = Math.atan2(Math.sin(a - up), Math.cos(a - up));
-    if (Math.abs(u) > half && k >= 1) P.line([at(a, w / 2 + 2), at(a, w / 2 + (i % 5 ? 8 : 15))], [w * 0.55, w * 0.55], col, { wob: 0 });
+    if (Math.abs(u) > half && ((((a - up - Math.PI) / 6.2832) % 1) + 1) % 1 <= k) P.line([at(a, w / 2 + 2), at(a, w / 2 + (i % 5 ? 8 : 15))], [w * 0.55, w * 0.55], col, { wob: 0 });
   }
   if (!shown) return;
   P.fill([...arc(up - half, up + half, band, 30), ...arc(up + half, up - half, -band, 30)], { col: "#021014", a1: 0.96, wob: 0 });
