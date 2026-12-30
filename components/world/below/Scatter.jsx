@@ -7,7 +7,8 @@ import { useFrame } from "@react-three/fiber";
 import { useLayoutEffect, useMemo, useRef } from "react";
 import { AdditiveBlending, BoxGeometry, Color, DoubleSide, DynamicDrawUsage, IcosahedronGeometry, MeshBasicMaterial, Object3D, PlaneGeometry, TorusGeometry } from "three";
 import { ARRIVE, BELOW_PLACES, ORIGIN, PERIOD, WAY_BACK, wrap } from "../../../lib/world/below";
-import { REACH, ROCK, groundOf, off } from "../../../lib/world/hell";
+import { REACH, ROCK, off, sownGround } from "../../../lib/world/hell";
+import { keepClear } from "../../../lib/world/maze";
 import { live } from "../../../lib/world/store";
 import { mulberry32 } from "../life/spawn";
 import { GEM, GLOW, LIT, SOLID, T, merge, part, quads } from "./kit";
@@ -24,7 +25,7 @@ function sow(n, lane, space, on = (g) => !g.lava && g.shore > 0.5) {
   const out = [];
   for (let tries = 0; out.length < n && tries < n * 90; tries++) {
     const x = (rand() - 0.5) * PERIOD, z = (rand() - 0.5) * PERIOD;
-    if (!on(groundOf(x, z))) continue;
+    if (!on(sownGround(x, z))) continue;
     if (HOMES.some(([px, pz, r]) => Math.hypot(wrap(x - px), wrap(z - pz)) < r)) continue;
     if (HOMES.some(([px, pz, r]) => Math.hypot(wrap(x - px), wrap(z - pz - r)) < 3.5)) continue;
     if (Math.hypot(wrap(x - ARRIVE.x), wrap(z - ARRIVE.z)) < 4.5) continue;
@@ -33,7 +34,7 @@ function sow(n, lane, space, on = (g) => !g.lava && g.shore > 0.5) {
     if (space) taken.push([x, z, space]);
     out.push({ x, z, turn: rand() * Math.PI * 2, s: 0.75 + rand() * 0.6 });
   }
-  return out;
+  return out.filter((it) => !keepClear(ORIGIN.x + it.x, it.z));
 }
 
 const cube = new BoxGeometry(1, 1, 1);

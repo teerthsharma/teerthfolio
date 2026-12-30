@@ -13,6 +13,7 @@ import Gossips from "./Gossips";
 import Lab from "./Lab";
 import Latent from "./Latent";
 import Leopard from "./Leopard";
+import Maze from "./Maze";
 import SameWorld from "./SameWorld";
 import Scatter from "./Scatter";
 import Weddell from "./Weddell";
@@ -37,6 +38,7 @@ export default function Underside() {
       <Leopard />
       <Collapse />
       <Latent />
+      <Maze />
       <Gossips />
       <Air />
     </group>

@@ -91,6 +91,7 @@ function createEngine() {
   let prevBanter = 0;
   let prevPlank = 0;
   let prevSplash = 0;
+  const prevMaze = { eat: 0, caught: 0, flame: 0, bonk: 0, win: 0 };
   let jumpPending = false; // set on the started edge, resolved once the ctx is audible
   let jumpEdgeMs = 0; // performance.now() of that edge, anchors the whoosh's t0
 
@@ -902,6 +903,14 @@ function createEngine() {
     prevPlank = seal.plank || 0;
     if (audible && (seal.splash || 0) !== prevSplash) noiseBurst(now, "bandpass", 1100, 0.6, 0.3, 0.12);
     prevSplash = seal.splash || 0;
+
+    const maze = live.maze; // the tick climbs as the maze empties
+    if (audible && maze.eat !== prevMaze.eat && beginVoice(0.08)) toneBurst(now, "square", 520 * 2 ** (1.5 * maze.share), 0.07, 0.05);
+    if (audible && maze.flame !== prevMaze.flame && beginVoice(0.5)) sweepTone(now, 220, 880, 0.45, 0.14);
+    if (audible && maze.bonk !== prevMaze.bonk && beginVoice(0.25)) sweepTone(now, 500, 140, 0.18, 0.2);
+    if (audible && maze.caught !== prevMaze.caught && beginVoice(0.6)) sweepTone(now, 600, 90, 0.55, 0.18);
+    if (audible && maze.win !== prevMaze.win) playCheer();
+    for (const k in prevMaze) prevMaze[k] = maze[k];
 
     for (const p of live.props || []) {
       const hit = p.hit ?? 0;
