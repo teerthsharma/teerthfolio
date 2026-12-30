@@ -47,14 +47,15 @@ function chest(P, t, dark = 0) {
   for (let k = 0; k < 2; k++) P.line([[580, 503 + 15 * k], [700, 503 + 15 * k]], [6, 6], "#05040a");
 }
 
-function helmet(P) {
+function helmet(P, lit = 0) {
   const shell = [[640, 22], [562, 36], [500, 92], [470, 178], [462, 250], [438, 306], [396, 348], [346, 378, 1], [420, 384], [508, 362], [562, 334], [640, 322], [718, 334], [772, 362], [860, 384], [934, 378, 1], [884, 348], [842, 306], [818, 250], [810, 178], [780, 92], [718, 36]];
   P.fill(shell, { col: "#1c1826", col2: "#030209", grad: [760, 60, 560, 320], hard: 0.45, tex: 0.15, ink: INK, inkW: 7, wob: 0.3 });
   const on = { clip: shell, wob: 0.2 };
   P.fill([[694, 52], [742, 68], [772, 108], [788, 160], [766, 150], [746, 110], [712, 78], [680, 62]], { ...on, col: [2.4, 0.9, 0.8] });
   P.fill(oval(788, 184, 7, 11, 10), { ...on, col: [2.2, 0.8, 0.7] });
   rim(P, [[722, 40], [780, 94], [808, 180], [816, 250], [840, 308], [884, 350], [928, 376]], [0, 13, 15, 12, 10, 8, 0]);
-  rim(P, [[560, 40], [502, 94], [474, 178], [466, 250], [442, 306], [402, 346], [356, 374]], [0, 3, 4, 4, 3, 3, 0], { a1: 0.6 });
+  rim(P, [[560, 40], [502, 94], [474, 178], [466, 250], [442, 306], [402, 346], [356, 374]], [0, 3, 4, 4, 3, 3, 0].map((w) => w * (1 + 3 * lit)), { a1: 0.6 + 0.4 * lit });
+  if (lit) rim(P, [[360, 378], [430, 377], [508, 358], [556, 338]], [0, 12, 12, 8]);
   rim(P, [[774, 354], [850, 374], [920, 374]], [0, 5, 0]);
   P.line([[470, 250], [520, 296], [640, 306], [760, 296], [810, 250]], [0, 5, 5, 5, 0], "#000000", on);
   P.line([[640, 28], [640, 90], [640, 146]], [0, 5, 3], "#4a3a52", on);
@@ -176,7 +177,7 @@ export function vader(P, o = {}) {
     if (o.feet) feet(P);
     chest(P, t, o.lamps);
     const helm = o.helm ?? ((x, y) => [x, y]);
-    P.with(helm, () => helmet(P));
+    P.with(helm, () => helmet(P, o.lit));
     const k = o.plate ?? 0;
     if (k > 0) chick(P);
     P.with(helm, () => P.with((x, y) => [x, y - 335 * k], () => {
@@ -197,7 +198,11 @@ export function vader(P, o = {}) {
 // nod and slump: how far head and shoulders have sunk; settle 0..1: the cloth pooling; swing: the hem to one side; red: its red light
 // flare 0..1: the red edge on his right catches a light, twice as wide and warm white at its core
 export function vaderBack(P, { t = 0, nod = 0, slump = 0, settle = 0, swing = 0, red = 1, flare = 0 } = {}) {
-  const edge = (q, w, o) => { rim(P, q, w.map((v) => v * (1 + flare)), o); if (flare) P.line(q, w.map((v) => v * 0.7 * flare), [3, 2.4, 1.8], { ...o, a1: flare }); };
+  const edge = (q, w, o) => {
+    if (!flare) return rim(P, q, w, o);
+    const free = { ...o, clip: undefined };
+    rim(P, q, w.map((v) => v * (1 + 1.6 * flare)), free); P.line(q, w.map((v) => v * 1.1 * flare), [3, 2.4, 1.8], { ...free, a1: Math.min(1, 1.3 * flare) });
+  };
   const sag = ([x, y, c]) => [640 + (x - 640) * (1 + 0.09 * settle * Math.max(0, Math.min(1, (y - 450) / 280))) + swing * Math.max(0, Math.min(1, (y - 420) / 310)) ** 2, y + slump * Math.max(0, Math.min(1, (560 - y) / 220)), c];
   const sway = 7 * Math.sin(t * 1.7);
   const q = [[640, 306], [540, 320], [462, 356], [420, 440], [372, 570], [300, 682], [228 - sway, 730, 1], [330, 716], [420, 740, 1], [530, 718], [640, 738, 1], [752, 718], [862, 740, 1], [950, 716], [1054 + sway, 730, 1], [980, 682], [908, 570], [860, 440], [818, 356], [740, 320]].map(sag);

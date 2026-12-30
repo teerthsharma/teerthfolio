@@ -230,12 +230,24 @@ export function back(P, k = 0.5) {
       P.fill(shape, { col: GREEN[far ? 0 : 1][1], col2: GREEN[far ? 0 : 1][3], grad: [700, 150, 1200, 240], hard: 0.6, jag: 20, tex: 0.3, ink: INK, inkW: 7, rim: "#a6ff9c", rimW: 9, rimDir: [0, 1] });
       for (const d of [-22, 4, 30]) P.line([[q[0][0] + 60, q[0][1] + d * 0.6 + 40], [q[2][0], q[2][1] + 46 + d], [q[3][0] + 30, q[3][1] + 6 + d * 0.3]].map(([x, y]) => [q[0][0] + (x - q[0][0]) * smear, y]), [0, 7, 0], d ? "#c6d292" : "#eef8c4", { a1: 0.85 });
     });
+    // his face on the far side shows past the outline: cheek and muzzle go out of sight on the left, then come round on the right
+    const turned = Math.abs(2 * k - 1);
+    if (turned > 0.1) {
+      const out = k < 0.5 ? -1 : 1, q = (l) => l.map(([u, y, c]) => [640 + out * (148 + (u > 0 ? u * turned : u)), y, c]);
+      const cheek = q([[-60, 176], [0, 184], [44, 200], [88, 222], [96, 250], [78, 278], [36, 292], [-30, 300]]);
+      P.fill(cheek, { col: FUR.fur, col2: FUR.dark, grad: [640 + out * 150, 200, 640 + out * 200, 290], hard: 0.55, tex: 0.3, ink: INK, inkW: 7, rim: "#b6ffb0", rimW: 10, rimDir: [out, -0.4] });
+      P.fill(q([[4, 232], [56, 222], [94, 244], [76, 276], [34, 288], [0, 280]]), { clip: cheek, col: "#e6e7c6", col2: "#a5b27a", grad: [640 + out * 170, 230, 640 + out * 190, 290], hard: 0.5 });
+      P.fill(q([[72, 222], [92, 226], [98, 240], [82, 246], [70, 236]]), { col: FUR.nose, ink: INK, inkW: 4 });
+      for (const [a, b] of [[[120, 252], [150, 282]], [[108, 280], [126, 326]], [[78, 296], [72, 350]]]) { const w = q([[60, 260], a, b]); P.line(w, [8, 5.6, 0], INK); P.line(w, [5, 3.2, 0], "#f8ffe8"); }
+      const brow = q([[-20, 196], [30, 168], [86, 182]]);
+      P.line(brow, [22, 14, 0], INK); P.line(brow, [15, 9, 0], "#f6f8ea");
+      if (turned > 0.6) P.fill(q([[8, 206, 1], [36, 198], [52, 210, 1], [28, 218]]), { col: "#f2a93c", ink: INK, inkW: 4 });
+    }
     // wider than tall from behind: a seal's round head, not a post
     const dome = SKULL.map(([x, y, c]) => [640 + (x - 640) * 1.18, 330 + (y - 330) * 0.86, c]);
     P.fill(dome, { col: "#71864c", col2: "#2b3b2a", grad: [560, 120, 720, 360], hard: 0.55, tex: 0.3, ink: INK, inkW: 7, rim: "#b6ffb0", rimW: 16, rimDir: [-0.9, -0.3] });
     for (const q of [[[600, 142], [636, 106], [702, 96]], [[636, 132], [690, 80], [770, 68]], [[668, 140], [722, 122], [778, 130]]]) { const h = q.map(([x, y]) => [x + dx + 5, y]); P.line(h, [13, 8, 0], INK); P.line(h, [8, 5, 0], "#eef4ea"); }
   });
-  // sloped shoulders and a torn hem: a cloak, with the hood hanging down it
   // sloped shoulders and a torn hem: a cloak, with the hood hanging down it
   const q = [[540, 428], [446, 468], [376, 548], [340, 650], [280, 732, 1], [382, 704, 1], [456, 744, 1], [542, 710, 1], [628, 746, 1], [716, 708, 1], [804, 740, 1], [920, 726, 1], [858, 640], [826, 540], [756, 464], [664, 428], [602, 436]];
   cloth(P, q, [420, 440, 800, 660], { col: "#8a6a47", col2: "#201815", rim: "#b6ffb0", rimW: 10, rimDir: [-0.9, -0.2], inkW: 7 });

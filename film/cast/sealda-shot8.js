@@ -39,20 +39,20 @@ function flipper(P, k) {
 // the cloak hauled up after it from the shoulder: over the flipper's root, then hanging off its back edge in two big folds
 function drape(P, k, t) {
   const a = arm(k), lag = 1 - ramp(0.1, 0.55, t), sw = 16 * Math.sin(t * 15) * (1 - t);
-  const [p, m, r] = [0.52, 0.34, 0.17].map((u) => a(...at(u, 12 - half(u))));
+  const r = a(...at(0.03, 12 - half(0.03)));
   const join = a(...at(0.05, half(0.05) - 2)), brim = [652, 368], fall = [brim, [mix(brim[0], join[0], 0.5), mix(brim[1], join[1], 0.5) + 4], [...join, 1]];
   const top = [...fall, a(...at(0.1, -4)), r];
-  const q = [...top, m, p, [p[0] - 30, p[1] + 110 + 80 * lag], [p[0] - 6 + sw, p[1] + 330 + 60 * lag, 1], [m[0] - 50, 660 + sw], [m[0] + 10 + sw, 750, 1], [r[0] - 10, 690], [520 - sw, 766, 1], [668, 700]];
+  const q = [...top, [r[0] - 34, r[1] + 90 + 50 * lag], [r[0] - 86 + sw, r[1] + 260 + 60 * lag], [r[0] - 130 + sw, 760, 1], [520 - sw, 766, 1], [668, 700]];
   P.fill(q, { col: "#1c1826", col2: "#05040b", grad: [520, 470, 330, 640], hard: 0.4, jag: 8, tex: 0.35 });
-  P.line(q.slice(q.indexOf(m)), [9, 9], INK);
+  P.line(q.slice(top.length - 1, -2), [9, 9], INK);
   P.line(fall, [9, 9], INK);
-  for (const [top, mid, end] of [[m, [m[0] - 30, m[1] + 160], [m[0] - 50 + sw, 720]], [a(...at(0.1, -20)), [r[0] + 44, r[1] + 100], [r[0] + 40 + sw, 740]]]) {
+  for (const [top, mid, end] of [[r, [r[0] - 30, r[1] + 170], [r[0] - 70 + sw, 740]], [a(...at(0.1, -20)), [r[0] + 44, r[1] + 100], [r[0] + 40 + sw, 740]]]) {
     P.line([top, mid, end], [8, 62, 30], "#030207", { clip: q });
     P.line([top, mid, end].map(([x, y]) => [x + 42, y - 4]), [0, 30, 14], "#41365a", { clip: q });
     P.line([top, mid, end].map(([x, y]) => [x + 56, y - 6]), [0, 7, 3], "#6a5a80", { clip: q, a1: 0.85 });
   }
   // the red rim of the leading edge goes on along it, so shoulder and flipper are one shape
-  P.line(fall.map(([x, y]) => [x, y + 9]), [6, 10, 12], HOT, { clip: q });
+  P.line([...fall.map(([x, y]) => [x, y + 6]), a(...at(0.11, half(0.11) - 5))], [6, 10, 13, 13], HOT);
 }
 // a thing thrown from behind him out past the lens: u its flight 0..1
 function chunk(P, i, u, from, to) {
