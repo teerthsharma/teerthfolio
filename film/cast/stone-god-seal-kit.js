@@ -98,38 +98,63 @@ export function spray(P, t, { amber = 0, fall = 0, out = 1 } = {}) {
   }
 }
 
-// him from behind: coat, long hair tied low with burning ends, the spear level behind the back, one flipper. lift 0..1
+// him from behind, the head turned a little: muzzle and whiskers past the hair, the long lock, the collar points, the herring,
+// the tail tied low with burning ends, the spear level behind the back, one flipper. lift 0..1
 export function back(S, { x = 640, y = 760, s = 1, t = 0, lift = 0, wind = 0 } = {}) {
   S.with((u, v) => [x + u * s, y + v * s, s], () => {
     const P = S, dark = "#0b080d", rim = { ink: INK, inkW: 4.5, rim: "#ffc050", rimW: 7, rimDir: [0.55, -0.83] };
     const w = Math.sin(t * 1.8) * 6 + wind * 34;
-    for (const k of [-1, 1]) for (const [dy, len] of [[-352, 80], [-336, 92], [-320, 74]]) P.line([[k * 66, dy], [k * (66 + len * 0.55), dy - 8], [k * (66 + len), dy + 8]], [2.6, 1.8, 0], LIT);
-    const hand = [mix(196, 236, lift), mix(-70, -430, lift)];
-    P.fill([[92, -270], [mix(180, 186, lift), mix(-220, -350, lift)], [hand[0] - 34, hand[1] + 40], [hand[0] + 30, hand[1] + 52], [mix(236, 214, lift), mix(-150, -270, lift)], [150, -180]], { col: "#2a170f", col2: "#120a08", grad: [220, -360, 120, -180], hard: 0.6, ...rim });
-    P.fill([[hand[0] - 34, hand[1] + 44, 1], [hand[0] - 46, hand[1] - 14], [hand[0] - 30, hand[1] - 62], [hand[0] - 6, hand[1] - 30], [hand[0] + 8, hand[1] - 76], [hand[0] + 26, hand[1] - 26], [hand[0] + 50, hand[1] - 50], [hand[0] + 46, hand[1] + 6], [hand[0] + 30, hand[1] + 52, 1]], { col: "#1d1922", col2: dark, grad: [hand[0], hand[1] - 70, hand[0], hand[1] + 50], ...rim });
-    P.line([[hand[0] - 34, hand[1] + 44], [hand[0] + 30, hand[1] + 52]], [9, 9], GOLD);
-    const coat = [[-330, 40, 1], [-236, -90], [-168, -214], [-112, -268], [-52, -296], [52, -296], [112, -268], [168, -214], [236, -90], [330 + w, 40, 1]];
-    P.fill(coat, { col: "#321c10", col2: "#110907", grad: [200, -290, -120, 40], hard: 0.6, ...rim, rimW: 10 });
-    for (let j = 0; j < 5; j++) for (let i = -5 + (j % 2); i <= 5; i++) { const cx = i * 38 + (j % 2) * 4, cy = -96 + j * 30; P.line([[cx - 17, cy], [cx, cy + 17], [cx + 17, cy]], [1, 3.6, 1], GOLD, { clip: coat, a1: 0.25 + 0.14 * j }); }
-    P.line([[-316, 18], [0, -2], [316 + w, 18]], [8, 9, 8], GOLD, { clip: coat });
-    for (const k of [-1, 1]) P.line([[k * 52, -294], [k * 120, -260], [k * 176, -204], [k * 244, -84]], [7, 7, 6, 4], GOLD);
-    H.spear(P, { a: [-430, -96], b: [430, -250], t });
-    P.fill([[-64, -300, 1], [-50, -336], [50, -336], [64, -300, 1], [34, -280], [-34, -280]], { col: "#2c180f", col2: dark, ...rim });
-    // the cheeks of a seal stand wider than the hair, grey, on both sides
-    for (const k of [-1, 1]) P.fill([[k * 60, -404, 1], [k * 96, -372], [k * 104, -340], [k * 92, -312], [k * 56, -300, 1]], { col: "#8d8991", col2: "#3c3844", grad: [k * 104, -390, k * 60, -300], hard: 0.6, ...rim });
-    const head = [[0, -458], [56, -442], [88, -398], [88, -346], [66, -296], [26 + w * 0.3, -250, 1], [-26 + w * 0.3, -250, 1], [-66, -296], [-88, -346], [-88, -398], [-56, -442]];
-    P.fill(head, { col: "#3c2115", col2: "#150b09", grad: [40, -450, -20, -260], hard: 0.6, ...rim, rimW: 10 });
-    for (const [a, b, c] of [[-60, -40, -12], [-18, -20, -4], [30, 26, 8], [66, 48, 16]]) P.line([[a * 0.4, -446], [a, -376], [b, -316], [c + w * 0.3, -254]], [0, 5, 4, 0], "#0c0605", { clip: head });
-    P.line([[-70, -396], [-30, -418], [24, -422], [68, -402]], [0, 9, 11, 0], "#c9854a", { clip: head });
-    const tail = [[-28 + w * 0.3, -240, 1], [28 + w * 0.3, -240, 1], [62 + w, -170], [56 + w * 1.6, -96], [40 + w * 2.4, -24, 1], [12 + w * 1.7, -70], [-6 + w * 2.2, -6, 1], [-24 + w * 1.6, -74], [-52 + w * 2, -36, 1], [-60 + w, -150]];
-    P.fill(tail, { col: "#3c2115", col2: "#160b08", grad: [0, -240, 0, -40], ...rim });
-    P.fill([[-140, -118], [140, -136], [140, 40], [-140, 40]], { clip: tail, col: [1.5, 0.55, 0.04], soft: 26, wob: 0 });
-    P.fill([[-140, -74], [140, -90], [140, 40], [-140, 40]], { clip: tail, col: [2.6, 1.4, 0.2], soft: 20, wob: 0 });
-    // the herring earring, at his right cheek
-    const e = 106 + w * 0.4;
-    P.line([[98, -344], [e, -322]], [4, 4], GOLD); P.fill([[e, -326, 1], [e + 13, -302], [e + 2, -278], [e + 12, -264, 1], [e, -270, 1], [e - 12, -264, 1], [e - 2, -278], [e - 13, -302]], { col: "#ffe487", col2: "#a5650e", grad: [e - 10, -320, e + 10, -270], hard: 0.65, ink: INK, inkW: 3.5 });
-    P.line([[e, -268], [e + 6 + w * 0.3, -228], [e + 2 + w * 0.5, -196]], [8, 12, 0], "#e0621c");
-    P.fill([[-36, -262, 1], [36, -262, 1], [32, -234, 1], [-32, -234, 1]], { col: "#ffe08a", col2: "#8a5416", grad: [-30, -262, 30, -234], hard: 0.6, ink: INK, inkW: 4 });
+    const gold = (q, wd) => { P.line(q, q.map(() => wd + 5), INK); P.line(q, q.map(() => wd), GOLD); };
+    const hand = [mix(226, 268, lift), mix(-60, -450, lift)];
+    P.fill([[100, -250], [mix(200, 214, lift), mix(-206, -350, lift)], [hand[0] - 34, hand[1] + 40], [hand[0] + 30, hand[1] + 52], [mix(266, 248, lift), mix(-140, -262, lift)], [160, -160]], { col: "#2a170f", col2: "#120a08", grad: [220, -360, 120, -180], hard: 0.6, ...rim });
+    P.fill([[hand[0] - 34, hand[1] + 44, 1], [hand[0] - 50, hand[1] - 16], [hand[0] - 32, hand[1] - 70], [hand[0] - 6, hand[1] - 34], [hand[0] + 8, hand[1] - 86], [hand[0] + 28, hand[1] - 30], [hand[0] + 56, hand[1] - 56], [hand[0] + 50, hand[1] + 6], [hand[0] + 30, hand[1] + 52, 1]], { col: "#1d1922", col2: dark, grad: [hand[0], hand[1] - 70, hand[0], hand[1] + 50], ...rim });
+    gold([[hand[0] - 34, hand[1] + 44], [hand[0] + 30, hand[1] + 52]], 10);
+    const coat = [[-330, 40, 1], [-240, -90], [-190, -220], [-118, -268], [-52, -290], [52, -290], [118, -268], [190, -220], [240, -90], [330 + w, 40, 1]];
+    P.fill(coat, { col: "#3c2214", col2: "#110907", grad: [200, -290, -120, 40], hard: 0.6, ...rim, rimW: 10 });
+    for (let j = 0; j < 7; j++) for (let i = -8 + (j % 2); i <= 8; i++) { const cx = i * 36 + (j % 2) * 2, cy = -172 + j * 30; P.line([[cx - 17, cy], [cx - 12, cy + 12], [cx, cy + 17], [cx + 12, cy + 12], [cx + 17, cy]], [1, 3, 3.8, 3, 1], GOLD, { clip: coat, a1: 0.18 + 0.12 * j }); }
+    for (const k of [-1, 1]) gold([[k * 70, -282], [k * 134, -256], [k * 190, -216], [k * 250, -78]], 7);
+    H.spear(P, { a: [-440, -88], b: [444, -262], t });
+    // the collar stands: two tall points beside the neck, gold along their edges
+    for (const k of [-1, 1]) {
+      const q = [[k * 6, -286, 1], [k * 70, -306], [k * 160, -396, 1], [k * 146, -300], [k * 104, -256], [k * 30, -250, 1]];
+      P.fill(q, { col: "#44261a", col2: "#130a08", grad: [k * 140, -390, k * 30, -260], hard: 0.6, ...rim });
+      gold([[k * 8, -285], [k * 70, -305], [k * 157, -391], [k * 145, -302], [k * 104, -258]], 8);
+    }
+    // the seal's head past the hair: cheek, muzzle, nose, whiskers, the corner of one lidded eye
+    const skull = [[20, -516], [84, -494], [122, -456], [134, -430], [176, -422], [208, -400, 1], [206, -370], [180, -346], [126, -336], [84, -310], [30, -300], [-20, -330], [-30, -480]];
+    P.fill(skull, { col: "#96919a", col2: "#46414e", grad: [150, -430, 40, -320], hard: 0.6, ...rim, rimW: 9 });
+    P.fill([[144, -406], [198, -398], [204, -370], [168, -350], [128, -358], [120, -388]], { clip: skull, col: "#d8d0cc", wob: 0.3 });
+    P.fill([[188, -412, 1], [214, -402], [210, -384], [194, -386]], { col: "#14101a", ink: INK, inkW: 3 });
+    P.line([[207, -374], [184, -364], [156, -368]], [0, 3.6, 0], INK);
+    for (const [dy, len, drop] of [[-386, 92, -6], [-374, 104, 12], [-362, 84, 26]]) P.line([[168, dy], [168 + len * 0.55, dy + drop * 0.3], [168 + len, dy + drop]], [3.4, 2, 0], [2.2, 1.6, 0.8]);
+    for (const [u, v] of [[162, -384], [172, -372], [154, -370], [180, -382]]) P.fill(oval(u, v, 2.6, 2.6, 8), { col: INK, wob: 0 });
+    P.line([[112, -438], [134, -443], [150, -435]], [3, 8, 3], INK);
+    P.line([[124, -433], [134, -431], [144, -433]], [0, 6, 0], AMBER);
+    P.line([[148, -438], [160, -443], [170, -453]], [6, 4, 0], [1.0, 0.07, 0.03]);
+    // the hair over the back of the head, swept down to the tie
+    const hair = [[8, -532], [72, -518], [108, -478], [112, -446], [90, -466], [70, -444], [74, -398], [62, -350], [34, -300, 1], [-34, -300, 1], [-86, -336], [-112, -398], [-108, -466], [-66, -516]];
+    P.fill(hair, { col: "#3c2115", col2: "#150b09", grad: [50, -520, -30, -310], hard: 0.6, ...rim, rimW: 11 });
+    for (const [a, b, c] of [[-84, -96, -24], [-44, -58, -12], [-4, -14, 0], [40, 36, 12], [78, 60, 24]]) P.line([[a * 0.35 + 8, -522], [a, -454], [b, -376], [c, -306]], [0, 6, 5, 0], "#0c0605", { clip: hair });
+    P.line([[-92, -446], [-48, -486], [18, -496], [86, -470]], [0, 12, 15, 0], "#c9854a", { clip: hair });
+    // the one long lock, down past the far cheek
+    P.fill([[40, -526], [92, -504], [112, -462], [112, -406], [104 + w * 0.3, -350], [84 + w * 0.6, -306, 1], [90, -356], [92, -412], [82, -456], [62, -492]], { col: "#43251a", col2: "#1b0f0c", grad: [80, -510, 130, -330], hard: 0.6, ...rim, rim: "#ffd070" });
+    // the herring, hung clear of the cheek
+    const ex = 100 + w * 0.5;
+    P.line([[86, -342], [ex, -312]], [4.5, 4.5], GOLD);
+    P.fill(oval(ex, -308, 9, 9, 12), { col: "#ffe487", ink: INK, inkW: 3 });
+    P.fill([[ex, -298, 1], [ex + 19, -266], [ex + 4, -232], [ex + 19, -212, 1], [ex, -221, 1], [ex - 19, -212, 1], [ex - 4, -232], [ex - 19, -266]], { col: "#ffe487", col2: "#a5650e", grad: [ex - 14, -290, ex + 14, -220], hard: 0.65, ink: INK, inkW: 4 });
+    P.fill(oval(ex + 4, -276, 3.4, 3.4, 8), { col: INK, wob: 0 });
+    P.line([[ex, -214], [ex + 8 + w * 0.3, -170], [ex + 2 + w * 0.6, -132]], [9, 14, 0], "#e0621c");
+    // the tail: one long gathering from the tie, its locks parting, the ends burning like coals
+    const tail = [[-30, -296, 1], [30, -296, 1], [64 + w * 0.4, -230], [78 + w, -150], [104 + w * 2, -84], [96 + w * 2.6, -4, 1], [58 + w * 1.6, -62], [44 + w * 2.2, 34, 1], [8 + w * 1.4, -50], [-34 + w * 2.4, 22, 1], [-46 + w * 1.5, -60], [-100 + w * 2.6, -20, 1], [-88 + w * 1.6, -100], [-70 + w, -160], [-52 + w * 0.4, -234]];
+    P.fill([[-190, -200], [190, -200], [190, 60], [-190, 60]], { col: [0.5, 0.2, 0.01], add: 1, soft: 90, a1: 0.5, wob: 0 });
+    P.fill(tail, { col: "#4a2a1a", col2: "#1e100b", grad: [-40, -290, 30, -120], ...rim, rimW: 9 });
+    P.fill([[-210, -130], [210, -150], [210, 80], [-210, 80]], { clip: tail, col: [1.35, 0.46, 0.035], soft: 40, wob: 0 });
+    P.fill([[-210, -66], [210, -90], [210, 80], [-210, 80]], { clip: tail, col: [2.5, 1.3, 0.16], soft: 30, wob: 0 });
+    for (const [a, b, c, d] of [[-18, -48, -62, -92], [-6, -16, -24, -34], [6, 14, 22, 42], [18, 46, 66, 92]]) P.line([[a, -288], [b + w * 0.5, -210], [c + w * 1.2, -116], [d + w * 2.4, -10]], [0, 6, 5, 0], "#180a04", { clip: tail, a1: 0.85 });
+    P.line([[10, -270], [30 + w * 0.6, -200], [40 + w * 1.3, -130]], [0, 9, 0], "#a86a3c", { clip: tail });
+    P.fill([[-46, -316, 1], [46, -316, 1], [40, -280, 1], [-40, -280, 1]], { col: "#ffe08a", col2: "#8a5416", grad: [-40, -316, 40, -280], hard: 0.6, ink: INK, inkW: 4.5 });
+    P.fill([[0, -312, 1], [12, -298, 1], [0, -284, 1], [-12, -298, 1]], { col: AMBER, ink: INK, inkW: 2.6 });
   });
 }
 // the drawing against the light: every tone pulled into dusk, what glows left glowing

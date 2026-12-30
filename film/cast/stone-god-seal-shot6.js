@@ -12,8 +12,9 @@ export function shot6(F, t) {
   F.cels((P) => { P.with((x, y) => [x + (720 - y) * 0.3 * fall - 60, 720 + (y - 720) * (1.02 - 0.06 * fall)], () => wave(P, { t: still * 1.4, stone: stone * 1.15 })); }, cam);
   F.cels((P) => {
     for (let i = 0; i < 90; i++) {
-      const x = 420 + 920 * hash(i + 3) + 90 * still * hash(i), y = 60 + 520 * hash(i + 4) ** 1.4 + 130 * still * still, r = 3 + 13 * hash(i + 5) ** 3;
-      P.fill([[x - r, y, 1], [x - r * 0.2, y - r * 1.2, 1], [x + r, y - r * 0.1, 1], [x + r * 0.2, y + r, 1]], { col: stone > 0.5 ? "#9a825c" : "#e8fbfa", col2: stone > 0.5 ? "#43362c" : "#77c0c8", grad: [x + r, y - r, x - r, y + r], hard: 0.8, ink: "#06121c", inkW: 1.8, wob: 0 });
+      const big = i % 7 === 0, x = 420 + 920 * hash(i + 3) + 90 * still * hash(i), y = 60 + 520 * hash(i + 4) ** 1.4 + 130 * still * still, r = big ? 15 + 16 * hash(i + 5) : 3 + 13 * hash(i + 5) ** 3, rock = stone > 0.5;
+      P.fill(rock ? [[x - r, y, 1], [x - r * 0.2, y - r * 1.2, 1], [x + r, y - r * 0.1, 1], [x + r * 0.2, y + r, 1]] : [[x - r * 1.5, y - r * 1.1, 1], [x + r * 0.1, y - r * 0.6], [x + r * 0.8, y + r * 0.2], [x + r * 0.3, y + r * 0.8], [x - r * 0.4, y + r * 0.3]], { col: rock ? "#94774e" : "#e8fbfa", col2: rock ? "#2e2119" : "#77c0c8", grad: [x + r, y - r, x - r, y + r], hard: 0.8, ink: rock ? "#140c06" : "#06121c", inkW: big ? 3.4 : 1.8, wob: 0, ...(rock && { rim: "#ffd27a", rimW: big ? 6 : 3, rimDir: [0.55, -0.83] }) });
+      if (rock && big) P.line([[x - r * 0.8, y + 2], [x, y - r * 0.2], [x + r * 0.3, y + r * 0.7]], [0, 3.4, 0], [2.3, 1.35, 0.28], { wob: 0 });
     }
     if (t > HIT) {
       for (let i = 0; i < 7; i++) {
@@ -26,6 +27,6 @@ export function shot6(F, t) {
       burst(P, t - HIT, 830, 300, 20, 800, "#ffe7a0", 12);
     }
   }, cam);
-  F.cels((P) => { back(P, { x: 360, y: 738, s: 1.04, t: still, lift: outBack(ramp(0.42, HIT, t)), wind: 0.5 * (1 - stone) * fall }); });
+  F.cels((P) => { back(P, { x: 350, y: 704, s: 1.08, t: still, lift: outBack(ramp(0.42, HIT, t)), wind: 0.5 * (1 - stone) * fall }); });
   return { ...LOOK, bloom: 0.45, flash: 0.55 * Math.max(0, 1 - Math.abs(t - HIT - 0.02) * 16), flashC: [1, 0.92, 0.7], zoomBlur: 0.05 * fall * (1 - stone) };
 }

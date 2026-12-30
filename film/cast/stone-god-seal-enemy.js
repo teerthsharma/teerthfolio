@@ -1,14 +1,18 @@
 // The river's own wave, as high as a mountain, and the one it came for. wave(P, { t, stone }): stone 0..1 turns it to rock.
 import { cup } from "./stone-god-seal.js";
-import { curve, mixc } from "../painter.js";
+import { curve, mixc, rgb } from "../painter.js";
 import { hash } from "./seal-head.js";
 
-// every colour of a drawing pulled toward warm rock; light added on top goes out
+// every tone of a drawing cut in warm rock, its bright water lines turned to seams of gold; light added on top goes out
 const INK = "#031018";
 const petrified = (S, k) => {
-  const P = Object.create(S), c = (v) => v && mixc(v, "#8a7658", 0.75 * k);
-  P.fill = (q, o) => S.fill(q, o.add ? { ...o, a1: (o.a1 ?? 1) * (1 - k) } : { ...o, col: c(o.col), col2: c(o.col2) });
-  P.line = (q, w, col, o) => S.line(q, w, c(col), o);
+  const P = Object.create(S), m = Math.min(1, k), c = (v) => {
+    if (!v) return v;
+    const [r, g, b] = rgb(v), l = 0.3 * r + 0.59 * g + 0.11 * b;
+    return mixc(v, l < 0.1 ? "#1c1512" : l < 0.22 ? "#37291f" : l < 0.42 ? "#5c4730" : l < 0.7 ? "#94774e" : "#d2b27a", m);
+  };
+  P.fill = (q, o) => S.fill(q, o.add ? { ...o, a1: (o.a1 ?? 1) * (1 - m) } : { ...o, col: c(o.col), col2: c(o.col2), ...(m > 0.5 && o.ink && { ink: "#140c06" }) });
+  P.line = (q, w, col, o) => (col === "#79e0d0" && m > 0.5 ? S.line(q, w, [2.1, 1.25, 0.26], { ...o, a1: 1 }) : S.line(q, w, c(col), o));
   return P;
 };
 const FOAM = { col: "#f4fbf8", col2: "#8fc3cc", hard: 0.7, jag: 10, ink: "#123049", inkW: 3 };

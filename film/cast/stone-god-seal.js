@@ -14,17 +14,11 @@ const id = (p) => p, sides = [id, flip];
 const circle = (x, y, rx, ry = rx, n = 16) => Array.from({ length: n }, (_, i) => [x + rx * Math.cos((i / n) * 6.2832), y + ry * Math.sin((i / n) * 6.2832)]);
 const diamond = (x, y, rx, ry) => [[x, y - ry, 1], [x + rx, y, 1], [x, y + ry, 1], [x - rx, y, 1]];
 
-// one flat lock: a second tone under its inner edge and one inked flow line
-const lock = (P, q, edge, o = {}) => {
-  P.fill(q, { col: HAIR[1], col2: HAIR[0], grad: o.grad ?? [470, 300, 790, 60], hard: 0.7, jag: 8, tex: 0.08, ink: INK, inkW: 3.4, ...o });
-  P.line(edge, [0, 22, 18, 0], HAIR[3], { z: o.z, clip: q, a1: 0.85 });
-  P.line(edge.map(([x, y]) => [x - (x < 640 ? 7 : -7), y - 9]), [0, 2.4, 1.6, 0], INK, { z: o.z, clip: q, a1: 0.7 });
-};
 // one unbroken tail: gathered at the nape, clasped under the jaw, down over his right shoulder, the ends burning like coals
 // [root x, outer x, mid y, tip x, tip y, inner x]
 const LOCKS = [[482, 378, 534, 386, 598, 486], [540, 602, 520, 570, 588, 516], [496, 408, 554, 436, 622, 520], [524, 556, 552, 510, 616, 462], [508, 436, 510, 472, 580, 516]];
-export function tail(P, { t = 0 } = {}) {
-  const w = (i, y) => 5 * Math.sin(t * 1.6 + i) * Math.max(0, (y - 430) / 220);
+export function tail(P, { t = 0, wind = 0 } = {}) {
+  const w = (i, y) => (5 * Math.sin(t * 1.6 + i) + wind * (150 + 40 * Math.sin(t * 17 + i * 2))) * Math.max(0, (y - 430) / 220);
   const neck = [[566, 292, 1], [636, 330], [572, 418, 1], [484, 418, 1], [488, 356]];
   const glow = (x, y, rx, ry, a) => P.fill(circle(x, y, rx, ry), { col: [1.4, 0.6, 0.05], add: 1, soft: Math.min(rx, ry), a1: a, wob: 0 });
   glow(470, 604, 170, 110, 0.34);
@@ -72,10 +66,10 @@ function mane(P, st, sun, z = 14) {
   P.line([a, ...at(0.7), b], [0, 4, 3.2, 0], HAIR[3], { z, clip: q });
   P.fill(BAND, { z, clip: q, col: sun ? "#ffcc80" : "#d29058", wob: 0.2 });
 }
-const sway = (t) => (st) => st.map((p, i) => (i === st.length - 1 ? [p[0] + 3 * Math.sin((t ?? 0) * 1.4), p[1]] : p));
-function hairSides(P, o) { SIDES.forEach((st, i) => mane(P, sway(o.t)(st), i === 0, -20)); }
+const sway = (t, wind = 0) => (st) => st.map((p, i) => (i === st.length - 1 ? [p[0] + 3 * Math.sin((t ?? 0) * 1.4) + 62 * wind, p[1] + 16 * wind] : i === st.length - 2 && wind ? [p[0] + 30 * wind, p[1], p[2] + 30 * wind, p[3]] : p));
+function hairSides(P, o) { SIDES.forEach((st, i) => mane(P, sway(o.t, o.wind)(st), i === 0, -20)); }
 function hairFront(P, o) {
-  const w = sway(o.t);
+  const w = sway(o.t, o.wind);
   CROWN.forEach((st, i) => mane(P, w(st), i === 1));
   // the sun's edge down the lit side
   P.line([[700, 57], [742, 56], [794, 96], [822, 164], [824, 230], [794, 272], [748, 304]], [0, 5, 7, 7, 7, 5, 0], [1.9, 1.15, 0.4], { z: 15, wob: 0.3 });
@@ -137,8 +131,8 @@ export function eyes(P, { open = 0.75, glow = 1, look = [0, 0], fine = 1 }) {
     });
   }
 }
-function earring(P, { t = 0 }) {
-  const sw = 6 * Math.sin(t * 2.3), X = (y) => 813 + sw * ((y - 262) / 200) ** 2;
+function earring(P, { t = 0, wind = 0 }) {
+  const sw = 6 * Math.sin(t * 2.3) + 70 * wind, X = (y) => 813 + sw * ((y - 262) / 200) ** 2;
   const c = { z: 20, ink: INK, inkW: 3.6 }, gold = (q, y0, y1) => P.fill(q, { ...c, col: "#ffe487", col2: "#a5650e", grad: [X(y0) - 12, y0, X(y1) + 14, y1], hard: 0.65 });
   gold(circle(X(262), 262, 8), 256, 270);
   gold(diamond(X(282), 282, 9, 13), 274, 292);

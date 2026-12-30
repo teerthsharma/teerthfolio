@@ -17,7 +17,7 @@ export const dur = 15.8;
 export const fps = 24;
 const SHOTS = [shot1, shot2, shot3, shot4, shot5, shot6, shot7, shot8, shot9];
 const HITS = [[8.58, 12], [10.4, 52, 0.3]];
-const STRIKES = [{ t: 10.4, x: 640, y: 500, k: 1.5, col: "#ffe49a", ink: "#180c04", flat: 2, cut: 0.5 }];
+const STRIKES = [{ t: 10.4, x: 860, y: 452, k: 1.25, col: "#ffe49a", ink: "#180c04", flat: 2, cut: 0.5 }];
 
 export const load = loadKit;
 export function draw(F, t) {
