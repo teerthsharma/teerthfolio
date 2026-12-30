@@ -310,7 +310,8 @@ export default function Effects() {
         st.strokeFbX = seal.x;
         st.strokeFbZ = seal.z;
       }
-      st.strokeFbDist += Math.hypot(seal.x - st.strokeFbX, seal.z - st.strokeFbZ);
+      const swum = Math.hypot(seal.x - st.strokeFbX, seal.z - st.strokeFbZ);
+      if (swum < 3) st.strokeFbDist += swum; // a wrap of the torus or a crossing is no swimming (as Trail.jsx)
       st.strokeFbX = seal.x;
       st.strokeFbZ = seal.z;
       if (st.strokeFbDist >= 1.3) {
