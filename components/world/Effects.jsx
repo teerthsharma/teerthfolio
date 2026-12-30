@@ -16,6 +16,7 @@ import {
   RingGeometry,
   Shape,
 } from "three";
+import { sandAt } from "../../lib/world/coast";
 import { packVisible } from "../../lib/world/cull";
 import { JUMP_IN, SKIP_WINDOW } from "../../lib/world/moments";
 import { PLACE_BY_ID } from "../../lib/world/places";
@@ -184,6 +185,7 @@ const CONFETTI_LIFE = 2.2;
 // ---- component -----------------------------------------------------------------
 
 const dummy = new Object3D();
+const PUFF_SNOW = new Color("#ffffff"), PUFF_SAND = new Color("#fbdc9e");
 
 export default function Effects() {
   const reduced = useMemo(
@@ -573,9 +575,11 @@ export default function Effects() {
         dummy.position.set(puffs.pos[b], puffs.pos[b + 1], puffs.pos[b + 2]);
         dummy.rotation.set(0, 0, 0);
         dummy.scale.setScalar(scale);
+        mesh.setColorAt(i, sandAt(puffs.pos[b], puffs.pos[b + 2]) > 0.5 ? PUFF_SAND : PUFF_SNOW);
         dummy.updateMatrix();
         mesh.setMatrixAt(i, dummy.matrix);
       }
+      if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
       mesh.instanceMatrix.needsUpdate = true;
     }
 

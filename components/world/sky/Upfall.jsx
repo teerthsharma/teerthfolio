@@ -13,6 +13,7 @@ import { useFrame } from "@react-three/fiber";
 import { useLayoutEffect, useMemo, useRef } from "react";
 import { Color, Euler, ExtrudeGeometry, MeshStandardMaterial, Object3D, Shape } from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
+import { sandAt } from "../../../lib/world/coast";
 import { LAND_COLLIDERS } from "../../../lib/world/land";
 import { DISTRICTS, PLACES } from "../../../lib/world/places";
 import { TINT, patch } from "../../../lib/world/shading";
@@ -89,7 +90,7 @@ const KEEP_OUT = [
   ...LAND_COLLIDERS.map((c) => [c.x, c.z, c.radius + 1]),
 ];
 function clear(x, z) {
-  if (Math.hypot(x - live.seal.x, z - live.seal.z) < 3.5) return false;
+  if (Math.hypot(x - live.seal.x, z - live.seal.z) < 3.5 || sandAt(x, z) > 0.2) return false; // snow grows no crystal on sand
   for (const [cx, cz, r] of KEEP_OUT) if ((x - cx) ** 2 + (z - cz) ** 2 < r * r) return false;
   const h = heightAt(x, z);
   return h > -0.15 && h < 0.35;

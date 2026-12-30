@@ -6,6 +6,11 @@ import assert from "node:assert/strict";
 import { CatmullRomCurve3, Color, SRGBColorSpace, Vector3 } from "three";
 import { existsSync, readFileSync, readdirSync } from "node:fs";
 import showcase from "../data/showcase.json" with { type: "json" };
+import { DEPTH, LAGOON, PROMENADE, SHORE, SITES, VILLAS, lagoonAt, sandAt } from "../lib/world/coast.js";
+import { RIDGES as SASTRUGI_RIDGES } from "../lib/world/sastrugi.js";
+import { WILD_COLLIDERS } from "../lib/world/wild.js";
+import { buildGroups } from "../components/world/life/props-seed.js";
+import { buildFlock } from "../components/world/life/penguins-seed.js";
 import { LOOK_BY_ID } from "../lib/world/looks.js";
 import { CUE_NAMES } from "../lib/world/cutscene/cues.js";
 import { CARDS, cardFor } from "../lib/world/cutscene/cards/index.js";
@@ -156,7 +161,7 @@ for (const p of PLACES) {
   const dock = dockPoint(p);
   assert.ok(p.district, `${p.id} has no district`);
   assert.equal(districtAt(dock.x, dock.z)?.id, p.district.id, `${p.id}'s dock is not in its district`);
-  assert.ok(p.id === "pr-polychrom-79" || dock.z <= 88, `${p.id}'s dock at z ${dock.z} puts the follow camera (21 m behind it) in the cloud bank that starts at z 108`);
+  assert.ok(p.id === "pr-polychrom-79" || p.id in SITES || dock.z <= 88, `${p.id}'s dock at z ${dock.z} puts the follow camera (21 m behind it) in the cloud bank that starts at z 108`);
   if (p.section === "lab") assert.match(p.radiation ?? "", /^#[0-9a-f]{6}$/i, `${p.id} has no radiation colour`);
 }
 for (const a of DISTRICTS) {
@@ -1794,3 +1799,37 @@ for (const [k, g] of Object.entries(buildConcreteWall())) assert.ok(g, `dam-wall
 }
 
 console.log(`world check passed: quality ladder, cutscene cards and moves, bridges, ${PLACES.length} places, dry docks, river source to sea, dam holds, moat fed from the reservoir, districts, radiation everywhere, river between MujoRush and the Google range, trails and bridges, motion, walls, rim, docks, props, toys (TNT, stack, pins, cones), throttle, glide, skid, reaction, bump, arrival, drift, yaw cap, river ride, river exit, island river ride, the whirlpool, the geyser, the highway, MujoRush is solid, mutation looks, the Covenant's meadow and the rig at sea, ${UPSTREAM_COUNT.toLowerCase()} landings in every copy`);
+
+// The palm coast (lib/world/coast.js): sites on sand, a wading lagoon, a beach, a joined promenade, no snow things.
+{
+  for (const [id, [x, z]] of Object.entries(SITES)) {
+    const p = PLACE_BY_ID[id];
+    if (p) {
+      assert.deepEqual([p.x, p.z], [x, z], `${id} is not at its site on the coast`);
+      assert.equal(p.district.zone, "palm-coast", `${id} is not in the palm coast's zone`);
+    }
+    const dock = p ? dockPoint(p) : { x, z: z + 6.6 }; // a lab building's dock
+    assert.ok(sandAt(x, z) > 0.9 && sandAt(dock.x, dock.z) > 0.9, `${id} does not stand on sand`);
+    assert.ok(Math.abs(heightAt(x, z)) <= 0.05 && Math.abs(heightAt(dock.x, dock.z)) <= 0.05, `${id} is not on flat sand`);
+  }
+  for (const [x, z] of LAGOON) assert.ok(Math.abs(heightAt(x, z) + DEPTH) <= 0.03, `the lagoon at ${x}, ${z} is ${heightAt(x, z).toFixed(2)} m deep, not ${DEPTH}`);
+  for (let a = SHORE.from + 0.08; a < SHORE.to - 0.08; a += 0.02) {
+    const at = (r) => heightAt(Math.cos(a) * r, Math.sin(a) * r);
+    assert.ok(at(ISLAND_RADIUS) <= -0.2 && at(ISLAND_RADIUS) >= -0.3 && at(ISLAND_RADIUS + 3) < SEA_Y, `no beach into the sea at ${a.toFixed(2)} rad`);
+    for (let r = ISLAND_RADIUS - 6; r < ISLAND_RADIUS + 16; r += 1) assert.ok(at(r) <= 0.05, `a bank stands on the beach at ${a.toFixed(2)} rad, ${r} m`);
+  }
+  const trails = PATHS.map((wp) => new CatmullRomCurve3(wp.map(([x, z]) => new Vector3(x, 0, z))).getPoints(63));
+  const near = (x, z) => Math.min(...trails.flat().map((p) => Math.hypot(p.x - x, p.z - z)));
+  for (const [x, z] of PROMENADE.line) assert.ok(near(x, z) < 1, `the promenade at ${x}, ${z} is not a trail`);
+  for (const [id, [x, z]] of Object.entries(SITES)) if (id !== "pr-zstd-4724") assert.ok(near(x, z + 6.6) <= 1.5, `${id}'s dock is on no trail`);
+  for (const t of trails) for (const p of t) for (const [x, z, r] of VILLAS) assert.ok(Math.hypot(p.x - x, p.z - z) >= r + 1.1, `a trail runs into the villa at ${x}, ${z} (${p.x.toFixed(1)}, ${p.z.toFixed(1)})`);
+  for (const [ox, oz] of [[-55, -5], [-60, 24], [-98, 14]]) assert.ok(near(ox, oz) > 8, `a trail still leads to the old site at ${ox}, ${oz}`);
+  const toolkit = dockPoint(PLACE_BY_ID["p-topological-ml-toolkit"]), mono = dockPoint(PLACE_BY_ID["p-monodromy"]);
+  const at = (t, d) => t.findIndex((p) => Math.hypot(p.x - d.x, p.z - d.z) < 0.6);
+  const link = trails.find((t) => at(t, mono) >= 0 && at(t, toolkit) > at(t, mono));
+  assert.ok(link && link.slice(at(link, mono), at(link, toolkit) + 1).every((p) => lagoonAt(p.x, p.z) === 0), "the trail from Monodromy to the toolkit wades the lagoon");
+  const toys = buildToys();
+  const snowy = [...Object.values(buildGroups()).flat(), ...buildFlock(), ...toys.cones, ...toys.tnt, ...SASTRUGI_RIDGES, ...WILD_COLLIDERS];
+  for (const p of snowy) assert.ok(sandAt(p.x, p.z) < 0.3, `a snow thing (${p.kind ?? p.land ?? "ridge"}) stands on the sand at ${p.x.toFixed(1)}, ${p.z.toFixed(1)}`);
+}
+console.log("coast check passed: sites on sand, the lagoon's depth, the beach, the promenade, nothing snowy on the sand");

@@ -7,12 +7,14 @@ import { useFrame } from "@react-three/fiber";
 import { useLayoutEffect, useMemo, useRef } from "react";
 import { BoxGeometry, Color, ConeGeometry, DodecahedronGeometry, ExtrudeGeometry, Float32BufferAttribute, IcosahedronGeometry, Object3D, Shape } from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
+import { PLACE_BY_ID } from "../../../lib/world/places";
 import { live } from "../../../lib/world/store";
 import { heightAt } from "../../../lib/world/terrain";
 import { clamp, easeOutBack, smoothstep } from "../life/util";
 import { mat } from "../palette";
 
-const SITE = { x: -98, z: 8 };
+const DOCK = PLACE_BY_ID["pr-zstd-4724"];
+const SITE = { x: DOCK.x, z: DOCK.z - 6 }; // the press stands behind its reading point, wherever places.js puts it
 const STRATA = ["#f4605f", "#ff9a3d", "#ffd23f", null, "#3fcf94", "#35aef0", "#8a76f2", "#f573b8"];
 const BAD = 3;
 const SLAB = { w: 4.2, h: 0.43, d: 2.5 };

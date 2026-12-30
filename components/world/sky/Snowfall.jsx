@@ -42,6 +42,9 @@ const vertexShader = /* glsl */ `
     gl_PointSize = clamp(${FLAKE.toFixed(2)} * uPx / -mv.z, 1.5, 9.0);
     // during a cutscene arrival a flake within 8 m of the lens would cross the shot as a giant snowflake
     if (uHide > 0.5 && length(mv.xyz) < 8.0) gl_PointSize = 0.0;
+    // no snow falls on the palm coast (lib/world/coast.js's north edge, roughly)
+    float shore = p.x < -26.0 ? clamp(61.0 + (p.x + 70.0) * 0.31, 61.0, 74.5) : 74.5 + (p.x + 26.0) * 1.7;
+    if (p.x > -105.0 && p.x < -15.0 && p.z > shore) gl_PointSize = 0.0;
   }
 `;
 

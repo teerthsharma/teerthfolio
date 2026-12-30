@@ -106,6 +106,7 @@ function cloudLayers() {
       pos[i * 3 + 2] = FUTURE_Z + 3 + L * 4 + hash(i, L + 30) * 20;
       const e = Math.min(1, Math.max(0, (Math.abs(pos[i * 3] - PEAK.x) - 22) / 16));
       pos[i * 3 + 2] += 30 * (1 - e * e * (3 - 2 * e));
+      if (pos[i * 3] < -5) pos[i * 3 + 2] += 70; // the palm coast has the cloud bank's west half
     }
     const g = new BufferGeometry();
     g.setAttribute("position", new Float32BufferAttribute(pos, 3));

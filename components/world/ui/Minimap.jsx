@@ -10,6 +10,7 @@
 // to get the map out of the way, is itself a real control.
 
 import { useEffect, useRef, useState } from "react";
+import { LAGOON, PROMENADE, SAND } from "../../../lib/world/coast";
 import { HIGHWAY } from "../../../lib/world/land";
 import { DISTRICTS, ISLAND_RADIUS, PLACES, PLACE_BY_ID, ZONE_BY_ID } from "../../../lib/world/places";
 import { WATERS } from "../../../lib/world/river";
@@ -124,6 +125,8 @@ export default function Minimap({ onSelect }) {
             const [x, y] = project(d.x, d.z);
             return <circle key={`zone-${d.id}`} cx={x} cy={y} r={(d.radius + 14) * SCALE} style={{ fill: ZONE_BY_ID[d.zone].ground, opacity: 0.5 }} />;
           })}
+          <clipPath id="minimap-shore"><circle cx={CENTER} cy={CENTER} r={RIM} /></clipPath>
+          <polygon points={waterPoints(SAND)} className="minimap-sand" clipPath="url(#minimap-shore)" />
           {DISTRICTS.map((d) => {
             const [x, y] = project(d.x, d.z);
             return (
@@ -145,6 +148,8 @@ export default function Minimap({ onSelect }) {
               style={{ strokeWidth: (line.width ?? 8) * SCALE }}
             />
           ))}
+          <polyline points={waterPoints(LAGOON)} className="minimap-water" style={{ strokeWidth: 8 * SCALE }} />
+          <polyline points={waterPoints(PROMENADE.line)} className="minimap-promenade" style={{ strokeWidth: PROMENADE.width * SCALE }} />
           {HIGHWAY.legs.map((leg, i) => (
             <polyline key={`hw${i}`} points={waterPoints(leg)} className="minimap-road" style={{ strokeWidth: HIGHWAY.width * SCALE }} />
           ))}

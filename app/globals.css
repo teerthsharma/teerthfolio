@@ -926,6 +926,14 @@ html[data-hud="off"] .place-label {
   pointer-events: none;
 }
 
+.minimap-sand {
+  fill: #f6cf74;
+}
+.minimap-promenade {
+  fill: none;
+  stroke: #f58c75;
+  stroke-linecap: round;
+}
 .minimap-water {
   fill: none;
   stroke: #1fa3c4;
