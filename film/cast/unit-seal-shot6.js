@@ -74,7 +74,7 @@ export function shot6(F, t) {
   const k = ramp(0, 1.1, t), o = ramp(0, 0.95, t), bloom = 0.05 + 1.05 * (o * o * (3 - 2 * o));
   const cam = { x: 672, y: 318 + 36 * outCubic(k), zoom: 1.08 - 0.25 * outCubic(ramp(0, 1.25, t)) };
   // cut by three sides of the frame, its lowest point just over the roofs, and only ever growing
-  const Rs = 678 + 56 * ramp(0, 1.1, t), foot = (580 - cam.y) * cam.zoom + 360 - 40;
+  const Rs = 678 + 66 * ramp(0, 1.1, t), foot = (580 - cam.y) * cam.zoom + 360 - 40;
   const O = [cam.x, cam.y + (foot - Rs - 360) / cam.zoom], size = [Rs / cam.zoom / 410, O[0] - 752, O[1] - 104];
   angel(F, t + 2.6 * bloom, { open: 1, bloom, size, roll: 0.36, cam });
   F.sky("U6_RAIN", { t: 2 + t, k: smooth(0.12, 1.05, t), b: [o, 0, 0, 0], blend: "over", ...cam });

@@ -150,23 +150,6 @@ void main() {
     c = mix(ball, vec3(.0), smoothstep(S - 5., S - 2.5, r));
   } else c += vec3(.0) * r;
   c *= 1. - .85 * smoothstep(20., 0., abs(r - S - 8.)) * step(S, r);
-  if (uA.x > 1.2) { // brought close, it fills the upper corners, so two petals a side reach in over its limb as they open
-    vec2 sc = (p - uCam.xy - vec2(640, 360)) * uCam.z + vec2(640, 360);
-    for (int i = 0; i < 4; i++) {
-      float m = i < 2 ? 1. : -1., j = mod(float(i), 2.), turn_ = j < 1. ? .24 : .92;
-      vec2 root = vec2(640. - m * 700., 6. + 40. * j), ax = vec2(m * cos(turn_), sin(turn_));
-      vec2 q = sc - root; float len = (j < 1. ? 430. : 360.) * (.25 + .75 * smoothstep(.05, .95 + .1 * j, uB.z));
-      float s = dot(q, ax) / len, w = dot(q, vec2(-ax.y, ax.x) * m) / 92.;
-      if (s < 0. || s > 1.) continue;
-      float wide = sin(3.14159 * clamp(s * .8 + .14, 0., 1.)) * (1. - .7 * smoothstep(.68, 1., s)), edge = min(wide * 1.14 - abs(w), (1. - s) * 2.2);
-      c *= 1. - .55 * smoothstep(.34, 0., -edge) * step(edge, 0.);
-      if (edge <= 0.) continue;
-      vec3 bone = petal(p, -ax, atan(-ax.y, -ax.x), s, w, wide);
-      bone = mix(vec3(.01, .0, .018), bone, smoothstep(.02, .07, edge));
-      bone += vec3(.6, .05, .09) * smoothstep(.17, .06, edge) * .5;
-      c = bone * .85;
-    }
-  }
   if (p.y > HZ) {
     float y = p.y - HZ;
     vec2 m = vec2(p.x + 2.5 * (noise(vec2(p.x * .03, y * .35)) - .5), HZ - y * 3.2);
@@ -222,7 +205,7 @@ vec4 ball(vec2 p) {
   float ld = dot(n, normalize(vec3(.75, -.4, .45)));
   c *= mix(.22, 1., smoothstep(-.02, .06, ld)) * mix(vec3(.75, .68, 1.), vec3(1), smoothstep(0., .1, ld));
   float stain = smoothstep(-.6, .6, (a - .465) / .2 - length(uv) / .9 - .6 * (fbm(uv * 3.) - .5));
-  c *= (1. - .5 * stain) * mix(1., .5, smoothstep(.75, 1.35, a));
+  c *= (1. - .68 * stain) * mix(1., .5, smoothstep(.75, 1.35, a));
   float l = length(d), ca = atan(d.y, d.x);
   c *= 1. - clamp(uB.w * 2.2, 0., 1.) * smoothstep(.62, .78, noise(vec2(ca * 13., l * .006))) * smoothstep(330., 90., l);
   c += vec3(.55, .04, .07) * smoothstep(.8, .99, r / RW) * smoothstep(-.1, .7, w.y / RW);

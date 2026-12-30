@@ -10,7 +10,7 @@ import { mix } from "../painter.js";
 
 const CAM = { x: PUP[0], y: PUP[1] - 60, zoom: 2.02 }, HOME = [PUP[0], PUP[1] - 8];
 const POP = 1.12;
-const NEAR = { x: PUP[0], y: PUP[1] - 23, zoom: 3 }, FACE = [PUP[0], PUP[1] - 10], AT = [PUP[0], PUP[1] - 2], KH = 0.55;
+const NEAR = { x: PUP[0], y: PUP[1] + 7, zoom: 3 }, FACE = [PUP[0], PUP[1] - 10], AT = [PUP[0], PUP[1] + 28], KH = 0.55; // helmet eyes level with the pup's
 
 // The armour is a grid of hexagons that let go from the chin up; each chip hangs two frames, then curls into the pup
 const CHIPS = glsl`#version 300 es
@@ -81,7 +81,7 @@ function helmet(F, t, cam) {
   if (!F.u11) { F.u11 = F.g.target(F.paint.w, F.paint.h); F.u11chips = F.g.pass(CHIPS); }
   const paint = F.paint, world = (u, v) => [AT[0] + (u - 640) * KH, AT[1] + (v - 260) * KH, KH];
   F.paint = F.u11; F.g.clear(F.paint, [0, 0, 0, 0]);
-  F.cels((P) => P.with(world, () => bust(P, { t: 0, headOnly: true, broken: 0.66, shut: true, lid: 0.3, yaw: 0.1, key: "#e8904a" })), cam);
+  F.cels((P) => P.with(world, () => bust(P, { t: 0, headOnly: true, broken: 4, shut: true, lid: 0.3, yaw: 0.1, key: "#e8904a" })), cam);
   F.paint = paint;
   const on = ([x, y]) => [(x - cam.x) * cam.zoom + 640, (y - cam.y) * cam.zoom + 360];
   F.g.draw(F.u11chips, F.paint, { uTex: F.u11, uO: [...on(AT), KH * cam.zoom], uTo: on(FACE), uS: t }, "over");
@@ -114,12 +114,15 @@ export function shot11(F, t) {
     }
     const warm = smooth(0.5, POP, t) * (1 - smooth(POP, 1.6, t));
     if (warm > 0) P.fill(oval(HOME[0], HOME[1], 96, 76), { col: [0.35, 0.62, 0.26], add: 1, soft: 66, a1: warm, wob: 0 });
-    const lit = smooth(0.22, 0.34, t) * (1 - smooth(0.56, 0.74, t));
-    if (lit > 0) P.fill(oval(FACE[0], FACE[1], 54, 44), { col: [0.3, 0.55, 0.22], add: 1, soft: 36, a1: 0.22 * lit, wob: 0 });
+    const lit = smooth(0.18, 0.28, t) * (1 - smooth(0.56, 0.74, t));
+    if (lit > 0) P.fill(oval(FACE[0], FACE[1], 70, 60), { col: [0.3, 0.75, 0.16], add: 1, soft: 34, a1: 0.3 * lit, wob: 0 });
   }, cam);
   const neck = 1 - smooth(0.2, 0.4, t);
   if (neck > 0) F.cels((P) => P.fill(oval(FACE[0], FACE[1] + 74, 120, 64), { col: "#04030b", a1: 0.97 * neck, soft: 34, wob: 0 }), cam);
   if (t < 0.74) helmet(F, t, cam);
+  // neck and shoulders stay in black until the chin lets go
+  const chin = 1 - smooth(0.17, 0.3, t);
+  if (chin > 0) F.cels((P) => P.fill([[-80, 560], [1360, 560], [1360, 800], [-80, 800]].map(([x, y]) => [x, y, 1]), { col: "#04030b", a1: chin, soft: 90, wob: 0 }));
   F.cels((P) => {
     for (let i = 0; i < 120; i++) {
       const t0 = 0.26 + 0.55 * hash(i), d = 0.3 + 0.24 * hash(i + 40), u = (t - t0) / d;

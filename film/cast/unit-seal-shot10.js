@@ -42,7 +42,7 @@ function lamps(P, t, o) {
     const slot = (w, h) => [[-w, -h], [w, -h], [w, h], [-w, h]].map(([u, v]) => [x + u * c - v * s, y + u * s + v * c, 1]);
     (onSkull ? onHead : onArmour)(P, o, () => {
       if (on < 1) P.fill(plate, { col: "#020106", a1: 0.9 * (1 - on), wob: 0 });
-      if (on > 0) P.fill(oval(x, y, 46), { col: [0.6, 0.27, 0.01], add: 1, soft: 36, a1: on, clip: plate, wob: 0 });
+      if (on > 0) P.fill(oval(x, y, 26), { col: [0.6, 0.27, 0.01], add: 1, soft: 22, a1: on * (x < 640 ? 0.3 : 0.7), clip: plate, wob: 0 });
       P.fill(slot(12.5, 5.6), { col: "#08040e", ink: "#030107", inkW: 2.4, wob: 0 });
       P.fill(slot(9.3, 2.9), { col: on > 0 ? [mix(0.1, 1.8, on), mix(0.03, 0.66, on), mix(0.02, 0.03, on)] : "#1c0b05", wob: 0 });
     });
