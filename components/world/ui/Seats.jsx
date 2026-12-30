@@ -14,6 +14,8 @@ export default function Seats() {
   const say = useUi((s) => s.say);
   const busy = useUi((s) => Boolean(s.cutscene || s.open || s.list));
   const [quiet, setQuiet] = useState(null);
+  const [way, setWay] = useState(null); // kept while the iris opens again, or the white one turns red as it goes
+  if (crossing && crossing !== way) setWay(crossing);
   useEffect(() => {
     if (!say) return undefined;
     const id = setTimeout(() => setQuiet(say), SAID_MS);
@@ -28,7 +30,7 @@ export default function Seats() {
         <b data-lit={caught === SEATS} />
       </div>
       <p className="echo-say" data-on={Boolean(say) && say !== quiet && !busy} aria-live="polite">{say?.text}</p>
-      <div className="crossing" data-on={Boolean(crossing)} data-way={crossing ?? undefined} aria-hidden="true" />
+      <div className="crossing" data-on={Boolean(crossing)} data-way={way ?? undefined} aria-hidden="true" />
     </>
   );
 }

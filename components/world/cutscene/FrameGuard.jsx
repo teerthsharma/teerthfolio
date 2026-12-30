@@ -305,7 +305,7 @@ function probe(k, cam, out) {
 
 export default function FrameGuard() {
   const st = useRef(null);
-  st.current ??= { root: null, flipAt: -9, frame: 0, lastId: null, M: { ...M_OUT }, raw: { ...M_OUT }, occ: [0, 0, 0, 0, 0], island: false, goodSince: -1, fg: new Array(24).fill(0), fgSince: -1, fgShare: 0, pickedAt: -9, d: 0, near: 1, u: 0, pushed: false, on: false, swing: 0, rise: 0, phase: "" };
+  st.current ??= { below: null, crossedAt: -9, root: null, flipAt: -9, frame: 0, lastId: null, M: { ...M_OUT }, raw: { ...M_OUT }, occ: [0, 0, 0, 0, 0], island: false, goodSince: -1, fg: new Array(24).fill(0), fgSince: -1, fgShare: 0, pickedAt: -9, d: 0, near: 1, u: 0, pushed: false, on: false, swing: 0, rise: 0, phase: "" };
   const debug = typeof window !== "undefined" ? new URLSearchParams(window.location.search) : null;
   const dbg = debug?.get("debug") === "frame";
   const off = dbg && debug.get("guard") === "off";
@@ -343,7 +343,17 @@ export default function FrameGuard() {
       s.rise = 0;
       s.near = 1;
       s.occ.fill(0);
+      s.fg.fill(0);
+      s.fgSince = -1;
     };
+    // a crossing set the pup down 4 km off: drop the swing held for the old spot and compose the new one at once, while
+    // the iris is still opening (the holds below are for a passing bird)
+    const below = getUi().below;
+    if (below !== s.below) {
+      if (s.below !== null) { reset(); s.crossedAt = now; s.pickedAt = -9; }
+      s.below = below;
+    }
+    const fresh = follow && now - s.crossedAt < 1;
     if (id !== s.lastId) {
       s.lastId = id;
       reset();
@@ -415,7 +425,7 @@ export default function FrameGuard() {
       s.fgShare = 0;
     }
     // occlusion of the authored (or held) shot: one probe a frame, each with its own hold clock
-    if (guarding && have && !cover && (!follow || s.frame % FOLLOW_PROBE_EVERY === 0)) {
+    if (guarding && have && !cover && (!follow || fresh || s.frame % FOLLOW_PROBE_EVERY === 0)) {
       const k = s.frame % 5;
       const h = blocker(scene, camera.position, probe(k, camera, P), root);
       s.occ[k] = h ? s.occ[k] || now : 0;
@@ -426,7 +436,7 @@ export default function FrameGuard() {
     let blockedFor = many ? Math.max(...s.occ.map((_, i) => held(i))) : Math.max(held(0), held(1));
     // the foreground: six grid rays a frame (two on the island follow); a mesh nearer than the pup over FG_MAX of the frame is a block too
     if (guarding && have && raw.ok && !cover) {
-      const rays = follow ? FOLLOW_GRID_RAYS : 6;
+      const rays = follow && !fresh ? FOLLOW_GRID_RAYS : 6;
       for (let j = 0; j < rays; j++) {
         const i = (s.frame * rays + j) % GRID.length;
         s.fg[i] = front(scene, camera, GRID[i][0], GRID[i][1], raw.depth, box.min.y, root) ? 1 : 0;
@@ -454,7 +464,7 @@ export default function FrameGuard() {
     // the dead zone: is the authored shot good?
     const sized = raw.ok && raw.f >= floor && raw.f <= SAFE.maxH;
     const framed = raw.ok && raw.cx - raw.hw > -1 + MARGIN - DEAD && raw.cx + raw.hw < 1 - MARGIN + DEAD && raw.cy + raw.hh < 1 - MARGIN + DEAD && raw.cy - raw.hh > low - DEAD;
-    const occHold = follow ? FOLLOW_OCC_HOLD : OCC_HOLD;
+    const occHold = fresh ? 0.001 : follow ? FOLLOW_OCC_HOLD : OCC_HOLD;
     const clear = blockedFor < occHold;
     const good = !have || (sized && framed && clear);
     if (!guarding || s.phase === "wide") s.on = false;
@@ -580,7 +590,7 @@ export default function FrameGuard() {
       QCUR.copy(camera.quaternion).multiply(QINV.copy(Q0).invert());
       camera.updateMatrixWorld(true);
     } else if (s.on || CUR.lengthSq() > 1e-8 || Math.abs(QCUR.w) < 0.99999) {
-      const time = s.on && raw.ok && (raw.f < 0.5 * floor || raw.f > 1) ? SNAP : SMOOTH;
+      const time = fresh || (s.on && raw.ok && (raw.f < 0.5 * floor || raw.f > 1)) ? SNAP : SMOOTH;
       smoothDamp(CUR, VEL, TGT, dt, time);
       QCUR.slerp(QOFF, 1 - Math.exp((-dt * 2.5) / time));
       camera.position.copy(E0).add(CUR);

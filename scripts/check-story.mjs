@@ -1,7 +1,9 @@
 // The twelfth seat's rules (lib/world/story.js) and the Underside's torus (lib/world/below.js).
 import assert from "node:assert/strict";
-import { ARRIVE, BELOW_PLACES, BELOW_WORLD, HOLD, ORIGIN, PERIOD, follow, setBack, wrap } from "../lib/world/below.js";
+import { readFileSync } from "node:fs";
+import { ARRIVE, BELOW_PLACES, BELOW_WORLD, HOLD, ORIGIN, PERIOD, WAY_BACK, follow, sameSide, setBack, wrap } from "../lib/world/below.js";
 import { MOTION, createSeal, nearestPlace, stepSeal } from "../lib/world/motion.js";
+import { PLACES } from "../lib/world/places.js";
 import { FINALE, OPEN_AT, SEATS, complete, doorOpen, light, parse, stepFinale, story } from "../lib/world/story.js";
 
 assert.deepEqual(parse("{oops"), { caught: [], below: false, letter: false, finale: false });
@@ -25,6 +27,78 @@ assert.equal(stepFinale(null, 0.1, true), null, "the finale plays twice");
 assert.equal(parse(JSON.stringify(story)).finale, true, "a reload forgets the finale was played");
 story.finale = false; // reduced motion goes straight to what stays
 assert.ok(stepFinale(null, 0.1, true, true) === null && story.finale);
+
+// the red cloud takes no pup down off the island while the ring's finale is due or playing; the way up always works
+const { crossTo, crossing, stepCrossing } = await import("../lib/world/crossing.js");
+const { getUi, live, setUi } = await import("../lib/world/store.js");
+const { HIDEOUT } = await import("../lib/world/hideout.js");
+let clock = 0;
+const run = (s) => { for (let i = 0; i < s * 10; i++) stepCrossing((clock += 0.1), 0.1); };
+const sitOn = (at) => { Object.assign(live.seal, { x: at.x + 3, z: at.z, speed: 0 }); run(0.5); Object.assign(live.seal, { x: at.x, z: at.z }); run(4); };
+setUi({ started: true });
+live.belowReady = true;
+story.finale = false;
+sitOn(HIDEOUT.hall);
+assert.ok(!crossing() && !getUi().below, "the cloud takes the pup down while the finale is due");
+Object.assign(live, { finale: 2 });
+story.finale = true;
+sitOn(HIDEOUT.hall);
+assert.ok(!crossing() && !getUi().below, "the cloud takes the pup down while the finale plays");
+live.finale = null;
+sitOn(HIDEOUT.hall);
+assert.ok(getUi().below, "the cloud no longer works after the finale");
+run(2);
+story.finale = false; // due, and the pup below: the finale cannot play there, so the way up must work
+follow(ORIGIN.x, ORIGIN.z);
+sitOn(WAY_BACK);
+assert.ok(!getUi().below, "a due finale holds the pup below");
+run(2);
+story.finale = true;
+
+// a click made as the iris closes belongs to the side being left: the pup does not swim to it on the other side
+crossTo(true, null, clock);
+Object.assign(live, { target: { x: 30, z: 60 }, travelTo: "rimuru" });
+run(2);
+assert.ok(getUi().below && live.target === null && live.travelTo === null, "a click made as the iris closed survives the crossing");
+crossTo(false, null, clock);
+run(3);
+assert.ok(!getUi().below && !crossing());
+
+// a tap on the ground, above or below, ends a trip picked from the list (lib/world/travel.js): a left-over one blocks the way up
+const { walkTo } = await import("../lib/world/travel.js");
+Object.assign(live, { travelTo: "rimuru", pendingOpen: "rimuru" });
+walkTo?.(live, { x: 3, y: 9, z: 4 });
+assert.deepEqual([live.target, live.travelTo, live.pendingOpen], [{ x: 3, z: 4 }, null, null], "a tap on the ground keeps a list trip");
+for (const file of ["components/world/Below.jsx", "components/world/land/Terrain.jsx"]) assert.match(readFileSync(file, "utf8"), /walkTo\(live, /, `${file} walks without ending the trip`);
+live.target = null;
+
+// a capture's shortcut (?echoes=n) is never written over the visitor's own progress
+const kept = Object.getOwnPropertyDescriptor(globalThis, "localStorage"), stored = [];
+Object.defineProperty(globalThis, "localStorage", { configurable: true, value: { getItem: () => '{"caught":[1]}', setItem: (k, v) => stored.push(v) } });
+globalThis.window = { location: { search: "?echoes=11" } };
+const quick = await import("../lib/world/story.js?shortcut");
+quick.mark({ below: true });
+assert.deepEqual([quick.story.caught.length, quick.story.below, stored.length], [11, true, 0], "the ?echoes shortcut is saved over real progress");
+delete globalThis.window;
+Object.defineProperty(globalThis, "localStorage", kept);
+
+// a visit that starts below (/projects/u-*) has reached the Underside: after the way up the cloud stays open
+setUi({ below: true });
+story.below = false;
+crossTo(false, null, clock);
+run(3);
+assert.ok(story.below, "a direct visit below leaves the cloud shut on the island");
+
+// a list pick made mid loop ride crosses over: the ride does not come with it
+Object.assign(live.seal, { ride: 1, rideY: 6, ridePitch: 3, fnFlight: true });
+crossTo(true, null, clock);
+run(3);
+assert.deepEqual([live.seal.ride, live.seal.rideY, live.seal.ridePitch, live.seal.fnFlight], [0, 0, 0, false], "a ride survives the crossing");
+crossTo(false, null, clock);
+run(3);
+
+// the Underside ships with the world: a script that fails to arrive later cannot take the page down (Below.jsx)
+assert.match(readFileSync("components/world/Below.jsx", "utf8"), /^import Underside from "\.\/below\/Underside";$/m, "the Underside is a second download again");
 
 // no two places touch, on the torus rather than on the plane, and the seal comes up clear of them all
 for (const a of BELOW_PLACES) {
@@ -54,13 +128,19 @@ for (const input of [{ x: 1, z: 0 }, { x: 0, z: -1 }, { x: 1, z: 0.6 }]) {
 assert.equal(setBack(HOLD - 1), 0);
 for (const d of [HOLD + 5, -HOLD - 70]) assert.ok(Math.abs(setBack(d) % PERIOD) < 1e-9 && Math.abs(d + setBack(d)) <= PERIOD / 2);
 follow(ORIGIN.x, ORIGIN.z);
+
+// the camera keeps no dock from the other side of the ice: an island dock is forgotten below, the breathing hole's up above
+const pupUp = createSeal(44.5, 59.2), pupDown = createSeal(ORIGIN.x, ORIGIN.z + 17);
+for (const p of PLACES) assert.ok(sameSide(p.look, pupUp) && !sameSide(p.look, pupDown), `${p.id} is on the wrong side`);
+for (const p of BELOW_PLACES) assert.ok(sameSide(p.look, pupDown) && !sameSide(p.look, pupUp), `${p.id} is on the wrong side`);
+assert.match(readFileSync("components/world/CameraRig.jsx", "utf8"), /!sameSide\(lookRef\.current, seal\)\) \{ lookRef\.current = null; lookK\.current = 0;/);
 console.log("story check: ok");
 
 // every echo stands on open ground, gets away from a pup that only runs at it slowly, and is caught by the one that has understood it
 {
   const { crossPath, echoes, footsteps, openAt, stepEchoes } = await import("../lib/world/echoes.js");
-  const { ev, resetEvents, rewinding, start, stepEvents } = await import("../lib/world/events.js");
-  const { ISLAND_RADIUS, LETTER, NORTH_RIM, PLACES, SPAWN, dockPoint } = await import("../lib/world/places.js");
+  const { PROWL, ev, resetEvents, rewinding, start, stepEvents } = await import("../lib/world/events.js");
+  const { ISLAND_RADIUS, LETTER, NORTH_RIM, SPAWN, dockPoint } = await import("../lib/world/places.js");
   const world = { colliders: [], radius: ISLAND_RADIUS, northRim: NORTH_RIM, props: [], places: null, time: 0 };
   const go = (s, e) => ({ x: (e.x - s.x) / Math.hypot(e.x - s.x, e.z - s.z), z: (e.z - s.z) / Math.hypot(e.x - s.x, e.z - s.z) });
   const PLAN = {
@@ -119,6 +199,20 @@ console.log("story check: ok");
   assert.ok(start("fin", 0, sat, seeded));
   for (let u = 0; ev.id; u += 1 / 30) thrown = stepEvents(u, 1 / 30, sat, { busy: false }, seeded).shove ?? thrown;
   assert.ok(thrown && Math.hypot(...thrown) > 10, "the orca lands on a still pup and does not throw it");
+  // under a panel, a film or a crossing a running event holds its phase: the pup is not thrown, and it resumes where it was
+  assert.ok(start("fin", 0, sat, seeded));
+  let at = 0;
+  const step30 = (seconds, paused) => { for (let i = 0; i < seconds * 30; i++) if (stepEvents((at += 1 / 30), 1 / 30, sat, { busy: paused, paused }, seeded).shove) return true; return false; };
+  step30(2, false);
+  assert.ok(!step30(20, true) && ev.id === "fin" && Math.abs(at - ev.at - 2) < 0.1, "an event runs on under a panel");
+  assert.ok(step30(10, false), "a held event never comes back");
+  while (ev.id) step30(1, false);
+  // a fin cut off mid-surfacing (the pup went below) leaves the next orca as sharp as the first
+  assert.ok(start("fin", at, sat, seeded));
+  step30(PROWL + 0.3, false);
+  ev.id = null;
+  Object.assign(sat, { x: 30, z: 40 });
+  assert.ok(start("fin", at, sat, seeded) && step30(10, false), "the orca misses a still pup after an aborted fin");
   console.log("echoes and events: ok");
 
   // THE WANDERER: when things happen to a visitor who only walks about. PACE_SEEDS=200 prints the whole report.
@@ -127,7 +221,7 @@ console.log("story check: ok");
   const { PEAK_WORLD } = await import("../lib/world/peak.js");
   const { HIDEOUT_WORLD } = await import("../lib/world/hideout.js");
   const { FOUNTAIN_TRAVEL, GEYSER } = await import("../lib/world/land.js");
-  const { WHIRLPOOL } = await import("../lib/world/river.js");
+  const { WHIRLPOOL, waterGap } = await import("../lib/world/river.js");
   const colliders = [...PLACES.map(({ x, z, radius }) => ({ x, z, radius })), ...PHYSICS_COLLIDERS];
   const island = { colliders, radius: ISLAND_RADIUS, northRim: NORTH_RIM, props: [], whirlpool: WHIRLPOOL, geyser: GEYSER, fountain: FOUNTAIN_TRAVEL, fountainSeen: false, peak: PEAK_WORLD, hideout: HIDEOUT_WORLD, places: PLACES, time: 0 };
   const follow = pathFollower(island);
@@ -207,7 +301,7 @@ console.log("story check: ok");
       }
       const before = ev.id;
       const halted = busy || s.ride || s.flight > 0 || s.water > 0;
-      const did = stepEvents(t, dt, s, { busy: halted, letter: !letter && !LETTER.down, reduced: false }, luck);
+      const did = stepEvents(t, dt, s, { busy: halted, paused: u < reading, letter: !letter && !LETTER.down, reduced: false }, luck);
       if (before && ev.id) assert.equal(ev.id, before, `seed ${seed}: two events at once`);
       if (!before && ev.id) {
         assert.ok(!halted, `seed ${seed}: "${ev.id}" started while the visitor was busy`);
@@ -244,6 +338,25 @@ console.log("story check: ok");
   const { Worker, isMainThread, parentPort, workerData } = await import("node:worker_threads");
   if (!isMainThread) parentPort.postMessage(workerData.map(wander));
   else {
+    // openAt names only places the pup can be: not past the north shore, not in the hideout's hill
+    assert.ok(!openAt(0, -83.5) && !openAt(38, 54), "openAt counts a place the pup cannot be");
+    // the gull's letter lands where the pup can swim to it: drops from a sample of standing pups, swum with the real walls
+    const drop = mulberry(9);
+    let stood = 0, drops = 0, stranded = 0;
+    while (stood < 600) {
+      const x = (drop() - 0.5) * 232, z = (drop() - 0.5) * 232, s = createSeal(x, z);
+      stepSeal(s, { input: null, target: null, boost: false }, 1 / 120, island);
+      if (Math.hypot(s.x - x, s.z - z) > 0.01 || waterGap(x, z) < 0) continue; // nothing starts while the pup is in the river
+      stood++;
+      if (!start("gull", 0, s, drop)) continue;
+      drops++;
+      const near = () => Math.hypot(s.x - ev.x, s.z - ev.z) < 1.8;
+      for (let i = 0; i < 600 && !near(); i++) stepSeal(s, { input: null, target: { x: ev.x, z: ev.z }, boost: false }, 1 / 60, island);
+      if (!near()) stranded++;
+    }
+    assert.equal(stranded, 0, `${stranded} of ${drops} letters land where the pup cannot swim to them`);
+    assert.ok(drops > stood * 0.8, `the gull finds room for only ${drops} of ${stood} drops`);
+
     const seeds = Number(process.env.PACE_SEEDS) || 32;
     const threads = Math.min(8, (await import("node:os")).availableParallelism());
     const share = (k) => Array.from({ length: seeds }, (_, i) => i + 1).filter((n) => n % threads === k);

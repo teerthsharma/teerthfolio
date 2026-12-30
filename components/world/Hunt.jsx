@@ -54,7 +54,8 @@ export default function Hunt() {
         setUi({ caught: story.caught.length, say: { text: ECHOES[seat].say, n: ++said } });
       }
     }
-    const did = stepEvents(t, Math.min(delta, 0.25), s, { busy: busy || s.ride || s.flight > 0 || s.water > 0, letter: !story.letter && !LETTER.down, reduced });
+    const paused = Boolean(ui.cutscene || ui.open || ui.list || ui.crossing);
+    const did = stepEvents(t, Math.min(delta, 0.25), s, { busy: busy || s.ride || s.flight > 0 || s.water > 0, paused, letter: !story.letter && !LETTER.down, reduced });
     if (did.boost) boost(s, did.boost);
     if (did.fish) live.gulp += did.fish;
     if (did.squeak) live.squeak += did.squeak;
@@ -67,7 +68,6 @@ export default function Hunt() {
     }
     if (LETTER.down && !story.letter && !busy && Math.hypot(s.x - LETTER.x, s.z - LETTER.z) < 1.8) {
       mark({ letter: true });
-      live.keys.clear();
       unread = true;
       if (FILMS[LETTER.id]) replayArrival(LETTER.id);
     }

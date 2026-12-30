@@ -94,12 +94,16 @@ function tile(gl, size, type, body, uNoise) {
     depthTest: false, depthWrite: false,
   }));
   quad.frustumCulled = false;
-  const before = gl.getRenderTarget();
-  gl.setRenderTarget(target);
-  gl.render(quad, new Camera());
-  gl.setRenderTarget(before);
-  quad.geometry.dispose();
-  quad.material.dispose();
+  const draw = () => {
+    const before = gl.getRenderTarget();
+    gl.setRenderTarget(target);
+    gl.render(quad, new Camera());
+    gl.setRenderTarget(before);
+    quad.geometry.dispose();
+    quad.material.dispose();
+  };
+  draw();
+  gl.domElement.addEventListener("webglcontextrestored", draw); // a target comes back empty; three's own handler has run by now
   return { value: target.texture };
 }
 let painted = null; // once a page: a second visit finds it ready
