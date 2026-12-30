@@ -80,8 +80,9 @@ const at = (v, a, out = 1) => [L(v) + half(v) * (1 + out * Math.sin(a)), foot(v)
 const band = (v, a0 = -1.5708, a1 = 1.5708, out = 1, n = 17) => Array.from({ length: n }, (_, i) => at(v, mix(a0, a1, i / (n - 1)), out));
 const FLOORS = [0.03, 0.26, 0.46, 0.63, 0.77, 0.89, 1];
 // one coil of black smoke round the middle: its front half, climbing to the right, both ends turning in behind the wall
+const coilPts = (t, v, rise) => Array.from({ length: 21 }, (_, i) => { const a = mix(-1.66, 1.66, i / 20), [x, y] = at(v + rise * (i / 20 - 0.5), a, 1.1); return [x, y + 5 * Math.sin(t * 7 + i * 0.6)]; });
 function ringSnake(P, t, v, rise, w) {
-  const q = Array.from({ length: 21 }, (_, i) => { const a = mix(-1.66, 1.66, i / 20), [x, y] = at(v + rise * (i / 20 - 0.5), a, 1.1); return [x, y + 5 * Math.sin(t * 7 + i * 0.6)]; });
+  const q = coilPts(t, v, rise);
   const wd = q.map((_, i) => w * (0.62 + 0.38 * Math.sin((Math.PI * (i + 1.5)) / 23)));
   P.line(q.map(([x, y]) => [x + 2, y + w * 0.16]), wd.map((k) => k * 1.04), "#01020a", { a1: 0.9, soft: 14, wob: 0 });
   P.line(q.map(([x, y]) => [x + 3, y - 6]), wd, [0.34, 0.52, 1.35], { wob: 0.6 });
@@ -99,10 +100,8 @@ function window_(P, v, dv, a, da, gold) {
   P.line([at(v - 0.008, a - da * 1.3), at(v - 0.008, a + da * 1.3)], [5, 5], gold ? "#c98a44" : "#111737", { wob: 0 });
 }
 function lowTower(P) {
-  P.fill([[...at(0.3, -1.57), 1], [330, 232, 1], [412, 214, 1], [...at(0.62, -1.4), 1]], { col: "#04061a", ink: "#1b2a5c", inkW: 3 });
-  P.fill([[312, 236, 1], [378, 112, 1], [434, 212, 1], [374, 226]], { col: "#0a0720", ink: "#31458c", inkW: 3 });
   const eave = band(1, -1.5708, 1.5708, 1.16);
-  P.fill([...band(1), [...at(0, 1.5708), 1], ...band(0).reverse(), [...at(0, -1.5708), 1]], { col: "#070b24", col2: "#02030c", grad: [860, 200, 420, 420], hard: 0.35, tex: 0.35, ink: "#01020a", inkW: 6 });
+  P.fill([...band(1), [...at(0, 1.5708), 1], [1012, 780, 1], [214, 780, 1]], { col: "#070b24", col2: "#02030c", grad: [860, 200, 420, 420], hard: 0.35, tex: 0.35, ink: "#01020a", inkW: 6 });
   const lit = (a) => [...band(0, a, a, 1, 2).slice(0, 1), ...Array.from({ length: 7 }, (_, i) => at(i / 6, a)), ...Array.from({ length: 7 }, (_, i) => at(1 - i / 6, 1.5708)), at(0, 1.5708)];
   P.fill(lit(0.98).slice(1), { col: "#1a2760", a1: 0.85 });
   P.fill(lit(1.3).slice(1), { col: "#4a68c0", col2: "#2a3c84", grad: [900, 90, 1000, 640] });
@@ -126,27 +125,29 @@ function crag(P) {
   for (const [x, y, d] of [[960, 598, 1.2], [1092, 624, 1], [842, 634, 0.8]]) P.fill([[x, y + 3, 1], [x + 40 * d, y + 30 * d, 1], [x + 22 * d, y + 46 * d, 1], [x + 58 * d, y + 92 * d, 1], [x + 8, y + 64 * d, 1]], { col: "#3a539c", col2: "#1a2658", grad: [x, y, x + 40, y + 90] });
   P.line(top, top.map((q) => (q[0] > 700 ? 4.5 : 1.6)), "#7d9ae8");
 }
-// a wave breaks on the rock: one crown of water, ragged at the top, foam heaped where it struck
+// one wave bursts on the rock: a single ragged fan thrown up and left by the wind, white at its torn edge
 function breaker(P, a) {
   if (a < 0) return;
-  const up = outCubic(ramp(0, 0.18, a)), down = inCubic(ramp(0.22, 0.62, a));
+  const up = outCubic(ramp(0, 0.18, a)), down = inCubic(ramp(0.22, 0.66, a));
   if (down >= 1) return;
-  // tongues of water thrown up and curling outward, thin at their tips
-  const tongue = (i, k, wd, col, dy) => {
-    const u = i / 10 - 0.5, h = (150 + 300 * hash(i + 4)) * (1 - 2 * u * u) * up * k, x = 950 + u * 300, out = Math.sign(u || 1) * (0.25 + Math.abs(u)) * h, y = 700 + 340 * down + dy;
-    P.line([[x, y], [x + out * 0.18, y - h * 0.6], [x + out * 0.46, y - h * 0.95], [x + out * 0.74, y - h * 0.86], [x + out * 0.86, y - h * 0.66]], [wd * 1.3, wd * 0.8, wd * 0.46, wd * 0.22, 0], col, { wob: 1.5 });
-  };
-  for (let i = 0; i <= 10; i++) tongue(i, 1.08, 84, "#0b2458", 4);
-  for (let i = 0; i <= 10; i++) tongue(i, 1.05, 70, "#3f78bc", 0);
-  for (let i = 0; i <= 10; i++) tongue(i, 0.82, 52, "#a6d6f6", 0);
-  for (let i = 0; i <= 10; i += 2) tongue(i, 0.6, 30, "#f6fdff", 0);
-  const puffs = Array.from({ length: 34 }, (_, i) => { const u = hash(i + 40) - 0.5, h = (1 - 4 * u * u) * 170 * hash(i + 41) * up; return [950 + u * 420, 690 - h + 260 * down, (16 + 30 * hash(i + 42)) * (1 - h / 300) * smooth(0, 0.07, a) * (1 - down)]; });
-  for (const [x, y, r] of puffs) if (r > 2) P.fill(oval(x, y, r + 5), { col: "#0b2458", wob: 0.6 });
-  for (const [x, y, r] of puffs) if (r > 2) P.fill(oval(x, y, r), { col: "#f4fbff", col2: "#7cc0e8", grad: [x - r * 0.2, y - r * 0.3, x + r * 0.4, y + r], hard: 0.6, wob: 0.6 });
-  for (let i = 0; i < 70; i++) {
-    const g = -3.14 * hash(i + 71), h = (120 + 400 * hash(i + 72)) * up, x = 950 + Math.cos(g) * h * 0.9, y = 680 + Math.sin(g) * h + 420 * down, r = (2 + 9 * hash(i + 73) ** 2) * (1 - down);
-    P.line([[x, y], [x - Math.cos(g) * r * 4, y - Math.sin(g) * r * 4]], [r * 1.6, 0], "#d8f2ff", { wob: 0 });
-    P.fill(oval(x, y, r), { col: "#ffffff", wob: 0 });
+  const h = 440 * up * (1 - 0.5 * down), drop = 330 * down, lean = 150 + 230 * a;
+  // height over the rock, u from left to right across the wide foot: a heavy mass, its crest thrown left
+  const put = (u, k) => { const y = h * k; return [960 + 270 * u * (0.75 + 0.5 * k) - lean * k ** 1.7, 730 - y + drop]; };
+  const ends = [[-1, 0.16], [-0.9, 0.52], [-0.78, 0.44], [-0.62, 0.86], [-0.48, 0.7], [-0.28, 1.08], [-0.14, 0.82], [0.04, 0.98], [0.18, 0.72], [0.36, 0.84], [0.5, 0.6], [0.7, 0.66], [0.82, 0.4], [1, 0.14]];
+  const rim = ends.flatMap(([u, k], i) => { const q = [...put(u, k * (1 + 0.05 * Math.sin(a * 30 + i))), i % 2 ? 0 : 1], n = ends[i + 1]; return n ? [q, put((u + n[0]) / 2 + 0.06, (k + n[1]) / 2)] : [q]; });
+  const foot = (k) => [[960 + 250 * k, 800, 1], [960 - 250 * k, 800, 1]];
+  P.fill([...foot(1).slice(1), ...rim, foot(1)[0]], { col: "#e8f7ff", col2: "#7fb6e8", grad: [960 - lean, 730 - h, 990, 740], hard: 0.3, ink: "#0b2458", inkW: 4, jag: 17, wob: 2 });
+  const body = rim.map(([x, y, c]) => [970 + (x - 970) * 0.88, 760 + drop + (y - 760 - drop) * 0.83, c]);
+  P.fill([foot(0.82)[1], ...body, foot(0.82)[0]], { col: "#1f55a0", col2: "#06143a", grad: [960 - lean * 0.6, 730 - h * 0.8, 1040, 700], hard: 0.25, jag: 14, tex: 0.5 });
+  for (let i = 0; i < 11; i++) {
+    const u = -0.66 + 0.13 * i, k = 0.3 + 0.38 * hash(i + 21);
+    P.line([put(u * 0.8, 0.02), put(u * 0.85, k * 0.6), put(u - 0.1, k)], [0, 6 + 8 * hash(i + 22), 0], i % 3 ? "#3a7cc4" : "#a8d6fa", { wob: 2 });
+  }
+  // fine spray torn off the top, carried left
+  for (let i = 0; i < 220; i++) {
+    const n = 2 * (1 + Math.floor(11 * hash(i + 71))), [tx, ty] = rim[2 * n < rim.length ? 2 * n : n], far = (8 + 190 * hash(i + 72) ** 2) * (0.3 + 2 * a);
+    const x = tx - far * (0.7 + 0.4 * hash(i + 74)) + 30 * (hash(i + 76) - 0.5), y = ty - far * (0.5 - hash(i + 75) * 0.45), r = (1 + 2.6 * hash(i + 73) ** 2) * (1 - down) * up;
+    P.line([[x, y], [x + r * 5, y + r * 3]], [r * 1.5, 0], "#e4f5ff", { a1: 0.9, wob: 0 });
   }
 }
 function spray(P, a) {
@@ -161,10 +162,18 @@ function spray(P, a) {
   }
 }
 // the head lies out from the upper coil to the left, and opens its eye
+const headAt = (t) => [322 + 5 * Math.sin(t * 3), 296 + 4 * Math.cos(t * 2.4)];
+function neckPts(t) {
+  const [x, y] = headAt(t), q = coilPts(t, 0.57, 0.15);
+  return [[x + 58, y - 12], [x + 130, y - 46], [x + 216, y - 56], [x + 300, y - 34], q[11], q[14]];
+}
+const NECK_W = [54, 56, 61, 68, 58, 30];
+const neckRim = (P, t) => P.line(neckPts(t).map(([x, y]) => [x + 3, y - 7]), NECK_W, [0.34, 0.52, 1.35], { wob: 0.6 });
 function watcher(P, t, open) {
-  const x = 318 + 5 * Math.sin(t * 3), y = 244 + 4 * Math.cos(t * 2.4), s = 0.5;
-  P.line([[x + 66, y - 16], [x + 172, y - 8], [x + 232, y + 56], [x + 316, y + 92]], [78, 76, 70, 62], [0.34, 0.52, 1.35], { wob: 0.6 });
-  P.line([[x + 66, y - 9], [x + 172, y], [x + 232, y + 64], [x + 318, y + 98]], [70, 70, 66, 58], "#07040e", { wob: 0.6 });
+  const [x, y] = headAt(t), s = 0.5, q = neckPts(t);
+  P.line(q, NECK_W.map((w) => w * 0.97), "#07040e", { wob: 0.6 });
+  P.line(q.slice(0, 5).map(([u, v], i) => [u, v + NECK_W[i] * 0.2]), [20, 24, 26, 26, 0], "#150c2e", { wob: 0.6 });
+  for (let i = 1; i < 4; i++) { const [u, v] = q[i], r = NECK_W[i] * 0.34; P.line([[u - 9, v - r], [u + 9, v], [u - 9, v + r]], [0, 3.6, 0], "#43347c", { wob: 0 }); }
   P.with((u, v) => [x + s * u, y + s * v, s], () => {
     headSerpent(flat(P, "#07040e"), t, 0.35);
     P.line([[-330, -38], [-286, -76], [-200, -100], [-100, -142], [30, -184], [96, -176], [160, -140], [258, -58]], [3, 10, 9, 13, 14, 11, 8, 3], [0.34, 0.52, 1.35], { wob: 0 });
@@ -176,6 +185,9 @@ function watcher(P, t, open) {
 }
 const cloud = (P, x, y, w, a, col) => P.fill([[x - w, y + 8], [x - w * 0.6, y - 10], [x - w * 0.2, y - 6], [x + w * 0.1, y - 26], [x + w * 0.45, y - 8], [x + w, y + 4], [x + w * 0.4, y + 16], [x - w * 0.4, y + 18]], { col, a1: a, soft: 18, wob: 5 });
 
+// the tower leans 12 degrees to the right about its foot, everything on it too
+const LC = Math.cos(0.21), LS = Math.sin(0.21);
+const lean = (x, y) => [640 + (x - 640) * LC - (y - 650) * LS, 650 + (x - 640) * LS + (y - 650) * LC];
 function outside(F, t) {
   const k = outCubic(ramp(0, 0.6, t)), hit = t < 0.3 ? 0 : Math.exp(-(t - 0.3) * 10);
   const cam = { x: mix(628, 644, k), y: mix(416, 362, k) + 6 * hit * Math.sin(t * 90), zoom: mix(1.13, 1.0, k) + 0.035 * ramp(0.4, 0.95, t), roll: mix(-0.025, 0.006, k) };
@@ -185,7 +197,7 @@ function outside(F, t) {
     P.fill(oval(1164, 176, 190), { col: [0.06, 0.11, 0.3], add: 1, soft: 170, wob: 0 });
     cloud(P, 230 + 90 * t, 250, 300, 0.85, "#141d4a"); cloud(P, 1100 + 60 * t, 300, 230, 0.8, "#10183e"); cloud(P, 190 + 130 * t, 470, 300, 0.75, "#0c1434");
   }, far);
-  F.cels((P) => { lowTower(P); ringSnake(P, t, 0.36, 0.18, 82); ringSnake(P, t, 0.57, 0.15, 68); watcher(P, t, outBack(ramp(0.6, 0.72, t))); crag(P); }, cam);
+  F.cels((P) => { P.with(lean, () => { lowTower(P); ringSnake(P, t, 0.36, 0.18, 82); neckRim(P, t); ringSnake(P, t, 0.57, 0.15, 68); watcher(P, t, outBack(ramp(0.6, 0.72, t))); }); crag(P); }, cam);
   F.cels((P) => breaker(P, t - 0.3), cam);
   motes(F, t, K.COLD, 30, cam);
   F.cels((P) => [[-1, 694, 0], [1, 716, 2.4]].forEach(([d, base, o], j) => {
@@ -194,7 +206,7 @@ function outside(F, t) {
     if (!j) for (let i = 0; i < 26; i++) { const x = 420 + 440 * hash(i) + 8 * Math.sin(t * 7 + i), y = base + 8 + 40 * hash(i + 20), w = 6 + 18 * hash(i + 40); P.line([[x - w, y], [x, y - 1], [x + w, y]], [0, 3, 0], [1.4, 0.8, 0.22], { wob: 0 }); }
   }), cam);
   F.cels((P) => spray(P, t - 0.3));
-  return { ...K.LOOK, vig: 0.5, flash: 0.3 * (1 - smooth(0, 0.12, t)), zoomBlur: 0.06 * (1 - k) * smooth(0, 0.1, t) + 0.04 * hit };
+  return { ...K.LOOK, vig: 0.5, zoomBlur: 0.06 * (1 - k) * smooth(0, 0.1, t) + 0.04 * hit };
 }
 
 function gallery(P, y, bow, s) {

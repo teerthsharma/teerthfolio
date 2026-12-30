@@ -1,7 +1,8 @@
 // Shot 8, 2.0 s. PUP, whole. He turns to light and the light is the pup again; the hat settles by it, the small book drops beside it, and the
 // tide comes in over the sand and takes them. Light: candle gold into the day. Moves: threads winding in, the hat falling, the water.
 import * as K from "./sealburdor-kit.js";
-import { gleam, hat, lock, oval, sealburdor, star } from "./sealburdor.js";
+import { glasses, gleam, hat, lock, oval, sealburdor, star } from "./sealburdor.js";
+import { turn } from "./seal-head.js";
 import { glint, lit } from "./sealburdor-shot5.js";
 import { homeward, motes } from "./hero-kit.js";
 import { INK } from "./instinct-seal.js";
@@ -53,17 +54,19 @@ function things(F, t, cam, edge) {
 }
 const CLOSE = 0.45; // seconds: the farewell's close-up, his eyes shut at 0.2
 // what the wind takes: beard and hair below the muzzle stream to the left
-const blown = (t) => (x, y) => { const d = Math.max(0, y - 268); return [x - d * (1.15 + 0.12 * Math.sin(t * 9 + y * 0.03)), y - d * 0.3 + d * 0.05 * Math.sin(t * 11 + x * 0.02)]; };
+const swing = (t) => -20 * Math.cos((t * Math.PI) / 0.2); // the ends go 40 px over and back every 0.2 s
+const blown = (t) => (x, y) => { const d = Math.max(0, y - 268), e = smooth(30, 200, d) * swing(t); return [x - d * (1.15 + 0.12 * Math.sin(t * 9 + y * 0.03)) + 0.4 * e, y - d * 0.3 + d * 0.05 * Math.sin(t * 11 + x * 0.02) + e]; };
 function farewell(F, t) {
   const gold = smooth(0.26, CLOSE, t), cam = { x: mix(636, 620, t / CLOSE), y: 244, zoom: 2.06 + 0.3 * t, roll: 0.04 };
-  const o = { t: twos(t), yaw: -0.5, pitch: 0.02, roll: -0.05, open: t < 0.2 ? 0.6 : 0, shut: t >= 0.2, look: [-6, 1], wand: false };
+  const o = { t: twos(t), yaw: -0.5, pitch: 0.02, roll: -0.05, open: t < 0.2 ? 0.6 : 0, shut: t >= 0.2, look: [-6, 1], wand: false, wear: { glasses: 0 } }; // the wind must not bend them
   K.sea(F, t, { h: 610, moon: [150, 150] });
   F.cels((P) => { for (let i = 0; i < 16; i++) { const x = 1280 * hash(i + 3) - 90 * t, y = 90 + 420 * hash(i + 8), r = 4 + 9 * hash(i + 1); P.fill(oval(x, y, r * 4), { col: [0.34, 0.17, 0.04], add: 1, soft: r * 4, wob: 0 }); P.fill(oval(x, y, r * 0.5, r), { col: [2.2, 1.4, 0.45], soft: r * 0.6, wob: 0 }); } });
   const D = (P) => (gold > 0 ? gilt(P, 0, gold) : P), wind = blown(t);
-  const stream = (P) => [[[800, 196], [478, 150], 40, 26], [[812, 262], [392, 250], 58, 30], [[806, 312], [350, 372], 76, -34], [[770, 350], [384, 436], 66, -26], [[690, 356], [396, 400], 54, -30]].forEach(([a, b, w, bend], i) => lock(P, [a, b, w, bend], { t, i: i + 70, wind: 2.4, z: 0 }));
-  lit(F, (P) => { if (gold < 1) stream({ fill: (q, f) => D(P).fill(q, f), line: (q, w, c, f) => D(P).line(q, w, c, f) }); else stream(D(P)); P.with(wind, () => sealburdor(D(P), o)); }, cam, { key: [180, 160], edge: 790, gold, far: [2.3, 1.3, 0.3], k: 1.35 });
+  const stream = (P) => [[[800, 196], [478, 150], 40, 26], [[812, 262], [392, 250], 58, 30], [[806, 312], [350, 372], 76, -34], [[770, 350], [384, 436], 66, -26], [[690, 356], [396, 400], 54, -30]].forEach(([a, [x, y], w, bend], i) => lock(P, [a, [x + 0.4 * swing(t), y + swing(t)], w, bend], { t, i: i + 70, wind: 2.4, z: 0 }));
+  lit(F, (P) => { if (gold < 1) stream({ fill: (q, f) => D(P).fill(q, f), line: (q, w, c, f) => D(P).line(q, w, c, f) }); else stream(D(P)); P.with(wind, () => sealburdor(D(P), o)); P.with(turn(o), () => glasses(D(P))); }, cam, { key: [180, 160], edge: 790, gold, far: [2.3, 1.3, 0.3], k: 1.35 });
   F.cels((P) => {
     P.with(wind, () => gleam(gold > 0.5 ? gilt(P, 0, gold) : P, o));
+    P.with(turn(o), () => { for (const x of [576, 704]) P.fill([[x - 30, 250, 1], [x - 15, 249, 1], [x - 29, 270, 1], [x - 35, 265, 1]], { z: 44, col: gold > 0.5 ? [2.4, 1.9, 0.9] : [2.2, 2.3, 2.4], wob: 0 }); });
     if (t > 0.2) glint(P, [548, 250], 54 * Math.exp(-(t - 0.2) * 9), [2.8, 2.4, 1.4]);
   }, cam);
   motes(F, t, K.GOLD, 26);

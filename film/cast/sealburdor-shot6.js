@@ -95,32 +95,37 @@ function coil(P, t, pts, w, lift) {
 }
 function serpentRound(F, t, x, y, cam) {
   const at = (u, v) => [640 + (u - 640) * 0.46 - 30, 640 + (v - 560) * 0.46, 0.46], dy = y - 222;
+  // at 12.2 the head swings from the left wave to the right one; k is its facing, never edge-on, and the neck follows
+  const g = mix(1, -1, smooth(0.52, 0.68, t)), k = Math.sign(g || -1) * Math.max(0.3, Math.abs(g));
+  const hx = x - 24 * (1 - k); // turned, it stands clear of the right wave
+  const neck = NECK.map(([u, v], i) => [u - ((1 - k) * (u - x) + 24 * (1 - k)) * ([1, 0.85, 0.5, 0.15][i] ?? 0), v + dy * Math.max(0, 1 - i / 3)]);
   F.cels((P) => {
     P.fill(oval(660, 330, 250, 220), { col: [0.05, 0.02, 0.12], add: 0, a1: 0.45, soft: 150, wob: 0 });
-    coil(P, t, NECK.map(([u, v], i) => [u, v + dy * Math.max(0, 1 - i / 3)]), [70, 78, 74, 68, 62, 58, 56], 0);
+    coil(P, t, neck, [70, 78, 74, 68, 62, 58, 56], 0);
     coil(P, t, BEHIND, [52, 46, 44, 44, 42], 0);
     P.with(at, () => tower(P, t));
     coil(P, t, FRONT, [56, 60, 58, 56, 52], 0);
     coil(P, t, TAIL, [42, 46, 44, 36, 26, 14, 0], 0);
-    P.with((u, v) => [x + 0.38 * u, y + 0.38 * v, 0.38], () => headSerpent(P, t, 1));
+    P.with((u, v) => [hx + 0.38 * k * u, y + 0.38 * v, 0.38], () => headSerpent(P, t, 1));
   }, cam);
 }
 // ---- A: the sea stands up ---------------------------------------------------------------------------------------------------------------
 const stand = (P, o) => { hairBack(P, o); robe(P); head(P, o); };
 function rise(F, t) {
   const up = outCubic(ramp(0, 0.2, t)), close = inCubic(ramp(SHUT - 0.14, SHUT, t)), d = twos(t);
+  const build = smooth(0.2, SHUT - 0.1, t), creep = 60 * build; // the held picture keeps gathering
   const cam = { x: 640, y: mix(318, 352, up), zoom: mix(1.14, 1.01, up) + 0.09 * ramp(0.2, SHUT, t), roll: -0.02 * up };
   K.sea(F, t, { h: 540, moon: [640, 92], up: 0, cam });
   F.cels((P) => { for (const side of [0, 1]) wave(P, t * 0.8 + 3, mix(120, 400, up) + 60 * close, mix(900, 480, up), 0.5, side, 0.55); }, cam);
   serpentRound(F, t, 668, 262 - 40 * up + 60 * close, cam);
-  F.cels((P) => { for (const side of [0, 1]) wave(P, t, mix(-60, 214, up) + 130 * close, mix(1100, 380, up), mix(0.82, 1.04, up), side); }, cam);
+  F.cels((P) => { for (const side of [0, 1]) wave(P, t, mix(-60, 214, up) + creep + 130 * close, mix(1100, 380, up), mix(0.82, 1.04, up), side); }, cam);
   const lift = outBack(ramp(0.04, 0.26, t)), o = { t: d, open: 0.62, look: [-7, -4], yaw: -0.3, pitch: -0.05, roll: 0.05 };
   const to = (x, y) => [1112 + (x - 640) * 0.47, 500 + (y - 235) * 0.47 + 22 * (1 - lift), 0.47], low = below(0.16);
-  const rot = 0.34 * (1 - lift) - 0.2 * close, c = Math.cos(rot), n = Math.sin(rot), arm = (x, y) => [424 + (x - 424) * c - (y - 560) * n - 40, 560 + (x - 424) * n + (y - 560) * c - 90 * lift];
+  const rot = 0.34 * (1 - lift) - 0.2 * close, c = Math.cos(rot), n = Math.sin(rot), arm = (x, y) => [424 + (x - 424) * c - (y - 560) * n - 40, 560 + (x - 424) * n + (y - 560) * c - 90 * lift - 80 * build];
   const tip = to(...low(...arm(...TIP)));
   K.light(F, (P) => P.with(to, () => P.with(low, () => { stand(P, o); P.with(arm, () => wand(P)); })), {}, { key: tip, edge: 1125, rim: 1.4 });
   F.cels((P) => {
-    P.with(to, () => P.with(low, () => { gleam(P, o); P.with(arm, () => spark(P, { t, glow: 0.9 + 0.8 * close })); }));
+    P.with(to, () => P.with(low, () => { gleam(P, o); P.with(arm, () => spark(P, { t, glow: 0.8 + 0.9 * build + 0.8 * close })); }));
     const slack = 1 - smooth(SHUT - 0.12, SHUT, t);
     silk(P, [tip, [tip[0] - 140, tip[1] - 170], [720, 130], [520, 70], [320, 40]], 3.6 * slack, outCubic(ramp(0.08, 0.36, t)), t, true);
     silk(P, [tip, [tip[0] + 6, tip[1] - 190], [1020, 130], [990, 50]], 3.6 * slack, outCubic(ramp(0.14, 0.4, t)), t + 2, true);
@@ -238,6 +243,6 @@ function setDown(F, t) {
     }
   }, cam);
   motes(F, t, K.COLD, 16, cam);
-  return { ...K.LOOK, flash: 0.3 * (1 - smooth(DOWN, DOWN + 0.12, t)), vig: 0.44 + 0.3 * out, bloom: 0.5 };
+  return { ...K.LOOK, vig: 0.44 + 0.3 * out, bloom: 0.5 };
 }
 export const shot6 = (F, t) => (t < SHUT ? rise(F, t) : t < DOWN ? ball(F, t) : setDown(F, t));
