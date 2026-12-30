@@ -117,3 +117,11 @@ export const JUMPERS = [
   { theta0: 260 * DEG, radius: 12.9, cycleLen: 5.6, leapDur: 1.15, phase0: 4.0, peak: 1.4, scale: 1.0 },
 ];
 export const RING_CENTER = { x: RING.x, z: RING.z };
+export const SWIM_OMEGA = 0.07; // rad/s: a slow cruise round the ring
+// No leap, and so no splash, starts among Warp's floes (lib/world/moat-floes.js): 115 to 210 degrees of the ring.
+export function mayLeap(J, t) {
+  const cyclePos = (t + J.phase0) % J.cycleLen;
+  const start = t - (cyclePos < J.cycleLen / 2 ? cyclePos : cyclePos - J.cycleLen); // this leap's, or the next one's
+  const turn = (((J.theta0 + start * SWIM_OMEGA) / DEG) % 360 + 360) % 360;
+  return turn < 115 || turn > 210;
+}

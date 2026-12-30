@@ -36,7 +36,7 @@ const frac = (x) => x - Math.floor(x);
 // ---- the ice islands -------------------------------------------------------
 
 // Each place floats on the island-sized collider straight behind it.
-const FLOES = MINE.map((place) => {
+const FLOES = MINE.filter((p) => p.id !== "pr-warp-2421").map((place) => { // Warp's floes are MoatFloes.jsx
   let best = null;
   for (const c of LAND_COLLIDERS) {
     if (c.land !== "moat" || c.radius > 3) continue;

@@ -34,6 +34,8 @@ const NOTE = Object.fromEntries([...PLACES, ...BELOW_PLACES, LETTER].map((p, i) 
 const C6 = 1046.5;
 
 const MAX_ONE_SHOTS = 10;
+// a bystander's two notes (lib/world/banter.js): the first speaker, the second, the pup
+const VOICES = { a: [783.99, 659.26], b: [523.25, 587.33], pup: [880, 1046.5] };
 
 function makeNoiseBuffer(ctx) {
   const buffer = ctx.createBuffer(1, ctx.sampleRate * 2, ctx.sampleRate);
@@ -66,7 +68,7 @@ function createEngine() {
 
   const counts = {
     thump: 0, pluck: 0, chime: 0, discovery: 0, squeak: 0, gulp: 0, knock: 0,
-    stroke: 0, whoosh: 0, jumpin: 0, zoom: 0, tick: 0, calm: 0,
+    stroke: 0, whoosh: 0, jumpin: 0, zoom: 0, tick: 0, calm: 0, banter: 0,
   };
   const openedOnce = new Set();
   const propHit = new WeakMap();
@@ -80,9 +82,11 @@ function createEngine() {
   let prevBoom = 0;
   let prevFizz = 0;
   let prevCheer = 0;
+  let prevHail = 0;
   let prevStroke = 0;
   let prevWhoosh = false;
   let prevStarted = false;
+  let prevBanter = 0;
   let jumpPending = false; // set on the started edge, resolved once the ctx is audible
   let jumpEdgeMs = 0; // performance.now() of that edge, anchors the whoosh's t0
 
@@ -548,6 +552,14 @@ function createEngine() {
     toneBurst(t0 + 0.03, "triangle", 130, 0.2, 0.22 * m);
   }
 
+  function playVoice(who) {
+    if (!beginVoice(0.25)) return;
+    counts.banter++;
+    const t0 = ctx.currentTime, [first, second] = VOICES[who];
+    toneBurst(t0, "triangle", first, 0.09, 0.07);
+    toneBurst(t0 + 0.1, "triangle", second, 0.13, 0.06);
+  }
+
   function playCheer() {
     pluckTone(C6);
     pluckTone(C6 * 1.25, 0.12);
@@ -861,6 +873,13 @@ function createEngine() {
     prevFizz = live.fizz;
     if (audible && live.cheer.n !== prevCheer) playCheer();
     prevCheer = live.cheer.n;
+    if (audible && live.hail !== prevHail && beginVoice(0.45)) {
+      fireSqueakChirp(0, 880); // the first echo's two notes, low then high
+      fireSqueakChirp(0.2, 1175);
+    }
+    prevHail = live.hail;
+    if (audible && live.banter.n !== prevBanter) playVoice(live.banter.voice);
+    prevBanter = live.banter.n;
 
     for (const p of live.props || []) {
       const hit = p.hit ?? 0;

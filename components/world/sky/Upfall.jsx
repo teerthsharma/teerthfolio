@@ -13,8 +13,9 @@ import { useFrame } from "@react-three/fiber";
 import { useLayoutEffect, useMemo, useRef } from "react";
 import { Color, Euler, ExtrudeGeometry, MeshStandardMaterial, Object3D, Shape } from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
+import { SITES, sandDepth } from "../../../lib/world/coast";
 import { LAND_COLLIDERS } from "../../../lib/world/land";
-import { DISTRICTS, PLACES } from "../../../lib/world/places";
+import { DISTRICTS, PLACES, RADIATION_RADIUS } from "../../../lib/world/places";
 import { TINT, patch } from "../../../lib/world/shading";
 import { live } from "../../../lib/world/store";
 import { heightAt } from "../../../lib/world/terrain";
@@ -87,9 +88,10 @@ function buildFlake() {
 const KEEP_OUT = [
   ...PLACES.map((p) => [p.x, p.z, p.radius + 3.5]),
   ...LAND_COLLIDERS.map((c) => [c.x, c.z, c.radius + 1]),
+  [...SITES["p-uriel"], RADIATION_RADIUS + 3], // no giant flake in Uriel's colour by the warm tower
 ];
 function clear(x, z) {
-  if (Math.hypot(x - live.seal.x, z - live.seal.z) < 3.5) return false;
+  if (Math.hypot(x - live.seal.x, z - live.seal.z) < 3.5 || sandDepth(x, z) > -4) return false; // snow grows no crystal on or beside the sand
   for (const [cx, cz, r] of KEEP_OUT) if ((x - cx) ** 2 + (z - cz) ** 2 < r * r) return false;
   const h = heightAt(x, z);
   return h > -0.15 && h < 0.35;

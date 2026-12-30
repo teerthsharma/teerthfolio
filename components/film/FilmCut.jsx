@@ -5,8 +5,12 @@ import { useEffect, useRef, useState } from "react";
 import { Overlay } from "../../lib/anime/cutscenes/framework/overlay.js";
 import { engineOwns } from "../../lib/anime/live.js";
 import { CREDIT_STYLE, FILMS } from "../../lib/film/films.js";
+import { BELOW_PLACES, WAY_BACK, sameSide } from "../../lib/world/below.js";
+import { HIDEOUT } from "../../lib/world/hideout.js";
+import { AWAKENING, CLEAN } from "../../lib/world/loop.js";
 import { LETTER, PLACES, PLACE_BY_ID, SPAWN_PLAY } from "../../lib/world/places.js";
 import { getUi, live, setUi, useUi } from "../../lib/world/store";
+import { doorOpen, story } from "../../lib/world/story.js";
 import { registerEngineProvider } from "../world/cutscene/prewarm.js";
 import { arrivalClock } from "../world/replay.js";
 
@@ -31,14 +35,24 @@ function homeward() {
   return away && vx * (home.x - x) + vz * (home.z - z) > 0;
 }
 
+const fetchNear = (id) => { if (!navigator.connection?.saveData) prefetch(id); };
+
+// the films no place plays are fetched when their moment is close
+function comingUp() {
+  const near = (p) => Math.hypot(live.seal.x - p.x, live.seal.z - p.z) < 14;
+  if (!story.below && doorOpen() && near(HIDEOUT.hall)) fetchNear("crossing");
+  if (!story.up && near(WAY_BACK)) fetchNear("crossing-up");
+  if (live.seal.loopStreak >= CLEAN.need - 1) fetchNear("loop-awakening");
+}
+
 registerEngineProvider({
   jobs() {
+    comingUp();
     const back = homeward();
-    return [...PLACES, PLACE_BY_ID["u-collapse"], LETTER, PLACE_BY_ID[SPAWN_PLAY]].filter((p) => FILMS[p.id] && (p.id !== SPAWN_PLAY || back));
+    // the pup's own side of the ice only: the island never fetches what plays under it
+    return [...PLACES, ...BELOW_PLACES, LETTER, PLACE_BY_ID[SPAWN_PLAY]].filter((p) => FILMS[p.id] && sameSide(p, live.seal) && (p.id !== SPAWN_PLAY || back));
   },
-  step(place) {
-    if (!navigator.connection?.saveData) prefetch(place);
-  },
+  step: fetchNear,
 });
 
 export default function FilmCut() {
@@ -61,21 +75,30 @@ function Run({ dock, done }) {
       console.error(`[film ${dock}]`, e);
       release();
       dead = true; // the cleanup must not end the arrival: the live move plays it, from its start
-      if (mine()) Object.assign(live.arrival, { len: null, start: arrivalClock.t });
+      // the awakening's live scene keeps its own length
+      if (mine()) Object.assign(live.arrival, { len: dock === AWAKENING.id ? AWAKENING.duration : null, start: arrivalClock.t });
       setUi({ engineFail: { ...getUi().engineFail, [dock]: true } });
       done();
     };
     const guard = setTimeout(() => fail(new Error(`no picture after ${START_MS} ms`)), START_MS);
+    let held = false; // one frame at `home` in full, so that whoever waits on the film's clock sees it before the picture thins
     // a skip leaves the video's clock, so that a stalled picture cannot hold the visitor; before the first picture it ends the arrival
-    const jump = () => { if (!raf) { if (mine()) live.arrival.len = 0; return; } free = true; t = Math.max(t, film.home); if (!still) v.currentTime = t; };
+    const jump = () => {
+      if (!raf) { if (mine()) live.arrival.len = 0; return; }
+      free = held = true;
+      t = Math.max(t, film.home);
+      if (!still) v.currentTime = t;
+      if (live.film) live.film = { id: dock, t };
+    };
     const tick = (now) => {
       raf = requestAnimationFrame(tick);
       const dt = Math.min(0.1, (now - last) / 1000); last = now;
-      t = free || v.ended || over ? t + dt : Math.max(t, v.currentTime);
+      t = held ? t : free || v.ended || over ? t + dt : Math.max(t, v.currentTime);
+      held = false;
       if (!over && !mine()) { over = true; release(); v.pause(); t = Math.max(t, film.credit.t[0] + 0.3); } // the visitor walked on
       const a = over ? 0 : Math.min(1, t / IN_S, Math.max(0, (film.dur - t) / (film.dur - film.home)));
       v.style.opacity = a;
-      live.engineCover = a >= 1;
+      live.engineCover = a >= 1 && !(still && v.seeking); // a still covers once its own frame is up
       if (!over && !still) live.film = { id: dock, t }; // the still starts late: its cues would all fire at once
       overlay.update(still ? Math.max(t, film.credit.t[0]) : t);
       if (!over && t >= film.dur - 0.02) { over = true; release(); }

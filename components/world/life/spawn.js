@@ -4,6 +4,7 @@
 // dodging buildings, docks, spawn and the name in the snow on its own.
 
 import { CatmullRomCurve3, Vector3 } from "three";
+import { sandAt } from "../../../lib/world/coast.js";
 import { PLACES, ISLAND_RADIUS, SPAWN, dockPoint } from "../../../lib/world/places.js";
 import { RIVER, riverAt, waterGap } from "../../../lib/world/river.js";
 import { LAND_COLLIDERS, PATHS } from "../../../lib/world/land.js";
@@ -62,6 +63,7 @@ function forbiddenOnLand(x, z, clearance = 0) {
   }
   if (Math.hypot(x - SPAWN.x, z - SPAWN.z) < 6 + clearance) return true;
   if (inNameBox(x, z, clearance)) return true;
+  if (sandAt(x, z) > 0.2) return true; // nothing snowy stands on the palm coast
   for (const c of LAND_COLLIDERS) {
     if (Math.hypot(x - c.x, z - c.z) < c.radius + 2 + clearance) return true;
   }

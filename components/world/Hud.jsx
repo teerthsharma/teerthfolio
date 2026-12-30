@@ -19,6 +19,7 @@ import { usePathname } from "next/navigation";
 import showcase from "../../data/showcase.json" with { type: "json" };
 import { BELOW_PLACES } from "../../lib/world/below";
 import { crossTo } from "../../lib/world/crossing";
+import { echoes, way } from "../../lib/world/echoes";
 import { doorOpen, story } from "../../lib/world/story";
 import { LETTER, PLACE_BY_ID, PLACES, PROFILE, UPSTREAM_LEAD, districtAt, dockPoint } from "../../lib/world/places";
 import { getUi, live, setUi, useUi } from "../../lib/world/store";
@@ -62,6 +63,8 @@ function sendTo(place) {
 const BANNER_POLL = 300;
 const BANNER_HOLD = 2800; // ms the banner stays up
 const BANNER_COOLDOWN = 20000; // ms before the same district can announce again
+const LOW = "p-epsilon-hollow"; // its name stands under the pup, clear of the mouth, and leaves when the pup goes on
+const LOW_READ = 900; // ms it stays before a moving pup sends it away
 
 function useDistrictBanner(active) {
   const [district, setDistrict] = useState(null);
@@ -69,6 +72,7 @@ function useDistrictBanner(active) {
   const shownId = useRef(null);
   const lastShown = useRef(new Map());
   const hideTimer = useRef(null);
+  const upAt = useRef(0);
 
   useEffect(() => {
     if (!active) return undefined;
@@ -77,11 +81,19 @@ function useDistrictBanner(active) {
       const seal = live.seal;
       const d = districtAt(seal.x, seal.z);
       const nextId = d?.id ?? null;
+      // the hello and the lit way hold every title but the hideout's, and the igloo's waits for the hello; each comes later
+      if (((echoes[0].phase || way.on) && nextId !== LOW) || (nextId === "home" && !getUi().met && !story.caught.length)) {
+        setDistrict(null);
+        return;
+      }
       if (nextId !== pendingId.current) {
         pendingId.current = nextId;
         return; // wait for the next poll to confirm
       }
-      if (nextId === shownId.current) return;
+      if (nextId === shownId.current) {
+        if (nextId === LOW && seal.speed > 1 && Date.now() - upAt.current > LOW_READ) setDistrict(null);
+        return;
+      }
       shownId.current = nextId;
       clearTimeout(hideTimer.current);
       if (!nextId) {
@@ -92,6 +104,7 @@ function useDistrictBanner(active) {
       const last = lastShown.current.get(nextId);
       if (last && now - last < BANNER_COOLDOWN) return;
       lastShown.current.set(nextId, now);
+      upAt.current = now;
       setDistrict(d);
       hideTimer.current = setTimeout(() => setDistrict(null), BANNER_HOLD);
     }, BANNER_POLL);
@@ -169,6 +182,7 @@ function DistrictBanner({ district: current, open, list }) {
     <div
       className="hud-banner"
       data-state={show ? "open" : "closed"}
+      data-low={district?.id === LOW}
       style={district ? { "--accent": district.radiation ?? district.color } : undefined}
       aria-live="polite"
     >
@@ -449,7 +463,7 @@ function LabPanel({ place, titleRef }) {
       <Links items={place.links} />
       {place.id === "p-caustic" && (
         <button type="button" className="btn btn-ghost" onClick={() => sendTo(PLACE_BY_ID[doorOpen() ? PAPER : "p-epsilon-hollow"])}>
-          {PLACE_BY_ID[PAPER].name}, under the ice
+          {PLACE_BY_ID[PAPER].name}, in the domain
         </button>
       )}
     </>
@@ -559,7 +573,7 @@ function UnderTheIce() {
         </button>
       )}
       <h3 className="list-group-head">
-        Under the ice <span className="list-group-count">{found ? BELOW_PLACES.length : "?"}</span>
+        The domain <span className="list-group-count">{found ? BELOW_PLACES.length : "?"}</span>
       </h3>
       {found ? (
         <ul className="list-rows">
@@ -617,7 +631,7 @@ function List({ list, failed, titleRef }) {
             ))}
           </div>
           <h3 className="list-group-head">
-            Under the ice <span className="list-group-count">{BELOW_PLACES.length}</span>
+            The domain <span className="list-group-count">{BELOW_PLACES.length}</span>
           </h3>
           <div className="fallback-grid">
             {BELOW_PLACES.map((place) => (

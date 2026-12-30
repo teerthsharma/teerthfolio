@@ -1,6 +1,6 @@
 "use client";
 
-// SIGMOID: a small observatory with an S-curved spine over its dome and a brass orrery on the roof.
+// SIGMOID: a small observatory with an S-curved spine over its dome and a brass orrery on the roof, on a round coral terrace.
 // The orrery's ghost moves first and the solid follows into the same pose; now and then the ghost trembles, dissolves and waits.
 
 import { useFrame } from "@react-three/fiber";
@@ -22,6 +22,8 @@ const ARMS = [
 ];
 const PACE = 2.4;
 const DOUBT = 5;
+const STEP = 0.12; // one of the terrace's three steps
+const LIFT = 3 * STEP - 0.12; // the observatory's floor stood at 0.12
 
 function paint(source, hex) {
   const g = source.index ? source.toNonIndexed() : source;
@@ -47,10 +49,26 @@ function spineAt(u, lift = 1.03) {
 }
 const SPINE = new CatmullRomCurve3(Array.from({ length: 21 }, (_, i) => spineAt(i / 10 - 1)));
 
+// Three coral steps and a balustrade with its gap at the door (+z), in the ground's frame.
+function terraceGeo() {
+  const top = 3 * STEP;
+  const R = 2.22;
+  const GAP = 0.46; // rad either side of the door
+  const parts = [["#e2735f", 2.72], ["#ec8a72", 2.53], ["#f6a68c", 2.34]].map(([hex, r], i) => cyl(r, r, STEP, 0, i * STEP, 0, hex, 32));
+  parts.push(cyl(1.86, 1.86, 0.012, 0, top, 0, "#fde0cd", 32));
+  const rail = new TorusGeometry(R, 0.05, 6, 48, TAU - 2 * GAP).rotateZ(Math.PI / 2 + GAP).rotateX(Math.PI / 2);
+  parts.push(paint(rail.translate(0, top + 0.27, 0), "#e8b04a"));
+  for (let i = 0; i <= 36; i++) {
+    const a = GAP + (i / 36) * (TAU - 2 * GAP);
+    const [x, z] = [Math.sin(a) * R, Math.cos(a) * R];
+    if (i === 0 || i === 36) parts.push(cyl(0.085, 0.1, 0.36, x, top, z, "#ec8a72", 8), paint(new IcosahedronGeometry(0.1, 1).translate(x, top + 0.43, z), "#e8b04a"));
+    else parts.push(cyl(0.075, 0.045, 0.13, x, top, z, "#f08c74", 8), cyl(0.045, 0.075, 0.12, x, top + 0.13, z, "#f08c74", 8));
+  }
+  return mergeGeometries(parts);
+}
+
 function houseGeo() {
   const parts = [
-    cyl(2.5, 2.6, 0.12, 0, 0, 0, "#17465c", 24),
-    paint(new TorusGeometry(2.34, 0.05, 4, 32).rotateX(Math.PI / 2).translate(0, 0.13, 0), "#e8b04a"),
     cyl(1.34, 1.46, 0.5, 0, 0.12, 0, "#fbeedb"),
     cyl(1.42, 1.42, 0.1, 0, BASE - 0.05, 0, "#e8b04a"),
     paint(new SphereGeometry(DOME, 18, 9, 0, TAU, 0, Math.PI / 2).translate(0, BASE, 0), "#1d7896"),
@@ -63,6 +81,7 @@ function houseGeo() {
     paint(new BoxGeometry(0.52, 0.42, 0.2).translate(0, 0.32, 1.38), "#17465c"),
   ];
   for (const a of ARMS) parts.push(paint(new TorusGeometry(a.r, 0.022, 4, 48).rotateX(Math.PI / 2).translate(0, HUB - 0.06, 0), "#d99a35"));
+  parts.push(terraceGeo().translate(0, -LIFT, 0));
   return mergeGeometries(parts);
 }
 
@@ -151,7 +170,7 @@ export default function Sigmoid({ place }) {
 
   const brass = mat("#ffffff", { roughness: 0.4 });
   return (
-    <group>
+    <group position-y={LIFT}>
       <mesh geometry={geo.house} material={mat("#ffffff", { vertexColors: true, roughness: 0.5 })} castShadow receiveShadow />
       <mesh geometry={geo.glow} material={glowMat} />
       <instancedMesh ref={rods} args={[geo.rod, brass, ARMS.length]} />

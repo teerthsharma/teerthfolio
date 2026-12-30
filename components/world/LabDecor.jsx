@@ -10,8 +10,9 @@
 
 import { useFrame } from "@react-three/fiber";
 import { useMemo, useRef } from "react";
-import { BoxGeometry, Color, ConeGeometry, CylinderGeometry, DynamicDrawUsage, Float32BufferAttribute, MeshBasicMaterial, Object3D, Sphere, SphereGeometry, Vector3 } from "three";
+import { BoxGeometry, Color, ConeGeometry, CylinderGeometry, DynamicDrawUsage, Float32BufferAttribute, MeshStandardMaterial, Object3D, Sphere, SphereGeometry, Vector3 } from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
+import { patch } from "../../lib/world/shading";
 import { live } from "../../lib/world/store";
 import { C, mat } from "./palette";
 
@@ -31,6 +32,14 @@ const PUFFS = 4;
 const smokeGeo = new SphereGeometry(0.5, 8, 6);
 const smokeMat = mat("#f4f6fb", { roughness: 1, opacity: 0.8 });
 const dummy = new Object3D();
+
+// window glass: its own vertex colour, unshaded, on the island's lit program so the cutaway opens it with the tower
+const glowMat = mat("#ffffff", { vertexColors: true, flat: false }).clone();
+glowMat.toneMapped = false;
+glowMat.onBeforeCompile = function (shader) {
+  MeshStandardMaterial.prototype.onBeforeCompile.call(this, shader);
+  shader.fragmentShader = patch(shader.fragmentShader, [["#include <opaque_fragment>", "outgoingLight = diffuseColor.rgb;\n#include <opaque_fragment>"]]);
+};
 
 export default function LabDecor({ place, radius }) {
   const R = radius;
@@ -127,7 +136,6 @@ export default function LabDecor({ place, radius }) {
   const smoke = useRef(null);
   const litMat = useMemo(() => mat("#ffffff", { vertexColors: true, roughness: 0.8 }), []);
   const metalMat = useMemo(() => mat("#ffffff", { vertexColors: true, roughness: 0.3, metalness: 0.7 }), []);
-  const glowMat = useMemo(() => new MeshBasicMaterial({ vertexColors: true, toneMapped: false }), []); // unlit: the glass keeps its place colour
 
   useFrame(({ clock }) => {
     const m = smoke.current;

@@ -1,117 +1,57 @@
 "use client";
 
-// The black glass. One plane that follows the pup; the view ray is carried down through it to ice, bubbles, caustics,
-// aurora, stars and a galaxy, each at its own depth. Everything is periodic in PERIOD, so the torus closes, and so what stands
-// still (galaxy, frost, where the cracks run) is painted once into tiles, and the noise comes from one small atlas.
+// The domain's ground: blocks of rock with seas of lava one block lower. One plane that follows the pup and lights itself; which
+// cell is what comes from lib/world/hell.js, and over lava the view ray is walked down to the wall or the surface it meets.
 
-import { useFrame, useThree } from "@react-three/fiber";
+import { useFrame } from "@react-three/fiber";
 import { useMemo, useRef } from "react";
-import {
-  Camera, Color, DataTexture, HalfFloatType, LinearFilter, Mesh, PlaneGeometry, RedFormat, RepeatWrapping, RGFormat, ShaderMaterial,
-  UniformsLib, UniformsUtils, UnsignedByteType, Vector2, Vector4, WebGLRenderTarget,
-} from "three";
+import { Color, DataTexture, LinearFilter, LinearMipmapLinearFilter, PlaneGeometry, RepeatWrapping, ShaderMaterial, UniformsLib, UniformsUtils, Vector2, Vector4 } from "three";
 import { BELOW_BY_ID, ORIGIN, PERIOD } from "../../../lib/world/below";
+import { MAP, ROADS, hash } from "../../../lib/world/hell";
 import { live } from "../../../lib/world/store";
 import { SEAL, T } from "./kit";
 
-const PROGRAMMES = ["u-sameworld", "u-alcyone", "u-weddell", "u-baikal", "u-leopard"];
-const POOLS = ["u-lab", ...PROGRAMMES, "u-collapse", "u-latent"];
-const POOL_POWER = { "u-lab": 0.85, "u-weddell": 1.15 };
+const POOLS = Object.keys(BELOW_BY_ID);
 const RINGS = 6;
 const STEP = 1.7;
+const ROCKS = [
+  "#5f1226", "#7f1b2d", "#9d2835", "#bd3b3c", // crimson
+  "#2a2136", "#382c46", "#473957", "#5b4a6b", // basalt
+  "#0c454e", "#125d62", "#1a7876", "#2c988c", // fungus floor
+  "#45292a", "#583534", "#6b4240", "#80524d", // soul sand
+];
 
-const home = (id) => new Vector2(BELOW_BY_ID[id].home.x - ORIGIN.x, BELOW_BY_ID[id].home.z - ORIGIN.z);
-const num = (v) => v.toFixed(1);
-
-// Value noise as a picture: for every lattice size n a block of (n + 1)^2 texels, its first row and column repeated at the end so
-// that the sampler's own blend closes the period. HASH is the shader's hash().
-const LATTICES = [396, 220, 132, 120, 90, 88, 57, 40, 36, 33, 24, 23, 18, 12, 11, 9, 7, 5];
-const CELLS = [16, 29]; // of the two crack webs
-const fract = (v) => v - Math.floor(v);
-const HASH = (x, y) => {
-  const a = fract(x * 0.1031), b = fract(y * 0.1031), d = a * (b + 33.33) + b * (a + 33.33) + a * (a + 33.33);
-  return fract((a + b + 2 * d) * (a + d));
-};
-const at = {};
-const [AW, AH] = (() => {
-  let x = 0, y = 0, row = 0;
-  for (const n of LATTICES) {
-    if (x + n + 1 > 640) { x = 0; y += row; row = 0; }
-    at[n] = [x, y];
-    x += n + 1;
-    row = Math.max(row, n + 1);
-  }
-  return [640, y + row];
-})();
-function atlas() {
-  const data = new Uint8Array(AW * AH);
-  for (const n of LATTICES) for (let j = 0; j <= n; j++) for (let i = 0; i <= n; i++) data[(at[n][1] + j) * AW + at[n][0] + i] = HASH(i % n, j % n) * 255;
-  const t = new DataTexture(data, AW, AH, RedFormat);
-  t.minFilter = t.magFilter = LinearFilter;
+function cells() {
+  const t = new DataTexture(MAP, PERIOD, PERIOD);
+  t.wrapS = t.wrapT = RepeatWrapping;
   t.needsUpdate = true;
   return t;
 }
-function seeds() {
-  const w = CELLS[0] + CELLS[1], data = new Uint8Array(w * CELLS[1] * 2);
-  CELLS.forEach((n, k) => { for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) data.set([HASH(i, j) * 255, HASH(i + 19.19, j + 19.19) * 255], (j * w + i + k * CELLS[0]) * 2); });
-  const t = new DataTexture(data, w, CELLS[1], RGFormat);
-  t.unpackAlignment = 1;
-  t.needsUpdate = true;
-  return t;
-}
-
-const NOISE = /* glsl */ `
-uniform sampler2D uNoise;
-const float P = ${num(PERIOD)};
-const float TAU = 6.2831853;
-${LATTICES.map((n) => `const vec3 N${n} = vec3(${num(n)}, ${num(at[n][0])}, ${num(at[n][1])});`).join("\n")}
-float noise(vec2 x, vec3 n) {
-  x *= n.x / P;
-  vec2 i = floor(x), f = fract(x);
-  return texture2D(uNoise, (n.yz + mod(i + 0.5, n.x) + f * f * (3.0 - 2.0 * f)) / vec2(${num(AW)}, ${num(AH)})).r;
-}`;
-
-const SKY = /* glsl */ `
-  float s = (p.x + 2.0 * p.y) / P + 0.07 * sin(p.x * TAU / P * 3.0);
-  float band = exp(-pow((fract(s) - 0.5) * 4.6, 2.0));
-  float cloud = noise(p, N24) * 0.6 + noise(p, N57) * 0.4;
-  float lane = smoothstep(0.35, 0.65, noise(p + 40.0, N36));
-  vec3 milk = mix(vec3(0.16, 0.05, 0.3), vec3(0.05, 0.2, 0.34), noise(p, N12));
-  milk = mix(milk, vec3(0.55, 0.28, 0.34), smoothstep(0.62, 0.95, cloud) * band);
-  gl_FragColor = vec4(milk * band * (0.12 + 1.15 * cloud * cloud) * (0.35 + 0.65 * lane), band);`;
-// r: frost, g: which web of cracks, b: where the upper one shows, a: where the caustics do
-const GROUND = /* glsl */ `
-  vec2 bend = vec2(noise(p, N88), noise(p + 31.0, N88)) - 0.5;
-  gl_FragColor = vec4(smoothstep(0.62, 0.92, noise(p + bend * 3.0, N33) * 0.65 + noise(p, N120) * 0.35), smoothstep(0.42, 0.62, noise(p, N11)),
-    smoothstep(0.45, 0.8, noise(p + 70.0, N23)), smoothstep(0.3, 0.8, noise(p, N18)));`;
-
-function tile(gl, size, type, body, uNoise) {
-  const target = new WebGLRenderTarget(size, size, { type, wrapS: RepeatWrapping, wrapT: RepeatWrapping, depthBuffer: false });
-  const quad = new Mesh(new PlaneGeometry(2, 2), new ShaderMaterial({
-    uniforms: { uNoise },
-    vertexShader: "varying vec2 vUv; void main() { vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }",
-    fragmentShader: `varying vec2 vUv;${NOISE}\nvoid main() { vec2 p = vUv * P;${body}\n}`,
-    depthTest: false, depthWrite: false,
-  }));
-  quad.frustumCulled = false;
-  const draw = () => {
-    const before = gl.getRenderTarget();
-    gl.setRenderTarget(target);
-    gl.render(quad, new Camera());
-    gl.setRenderTarget(before);
-    quad.geometry.dispose();
-    quad.material.dispose();
+// 29 m of clouds (r, g) and of cracked plates (b: distance to the nearest crack); eight of them make one period
+const TILE = PERIOD / 8;
+function clouds(n = 128) {
+  const data = new Uint8Array(n * n * 4), soft = (f) => f * f * (3 - 2 * f), web = 11;
+  const value = (x, y, k, seed) => {
+    const i = Math.floor(x * k), j = Math.floor(y * k), u = soft(x * k - i), v = soft(y * k - j);
+    const h = (a, b) => hash(((i + a) % k) + seed, ((j + b) % k) + seed);
+    return (h(0, 0) * (1 - u) + h(1, 0) * u) * (1 - v) + (h(0, 1) * (1 - u) + h(1, 1) * u) * v;
   };
-  draw();
-  gl.domElement.addEventListener("webglcontextrestored", draw); // a target comes back empty; three's own handler has run by now
-  return { value: target.texture };
-}
-let painted = null; // once a page: a second visit finds it ready
-function paint(gl) {
-  if (painted?.gl === gl) return painted.maps;
-  const uNoise = { value: atlas() };
-  painted = { gl, maps: { uNoise, uSeeds: { value: seeds() }, uSky: tile(gl, 1024, HalfFloatType, SKY, uNoise), uGround: tile(gl, 1024, UnsignedByteType, GROUND, uNoise) } };
-  return painted.maps;
+  for (let y = 0; y < n; y++) {
+    for (let x = 0; x < n; x++) {
+      const u = x / n, v = y / n, ci = Math.floor(u * web), cj = Math.floor(v * web);
+      let a = 9, b = 9;
+      for (let q = -1; q < 2; q++) for (let r = -1; r < 2; r++) {
+        const i = (ci + r + web) % web, j = (cj + q + web) % web;
+        const d = Math.hypot(ci + r + 0.15 + 0.7 * hash(i, j) - u * web, cj + q + 0.15 + 0.7 * hash(i + 19, j + 19) - v * web);
+        if (d < a) { b = a; a = d; } else if (d < b) b = d;
+      }
+      const fbm = (s) => value(u, v, 4, s) * 0.5 + value(u, v, 9, s) * 0.3 + value(u, v, 21, s) * 0.2;
+      data.set([fbm(3) * 255, fbm(57) * 255, Math.min(1, b - a) * 255, 255], (y * n + x) * 4);
+    }
+  }
+  const t = new DataTexture(data, n, n);
+  Object.assign(t, { wrapS: RepeatWrapping, wrapT: RepeatWrapping, magFilter: LinearFilter, minFilter: LinearMipmapLinearFilter, generateMipmaps: true, needsUpdate: true });
+  return t;
 }
 
 const vertexShader = /* glsl */ `
@@ -126,208 +66,154 @@ void main() {
 }`;
 
 const fragmentShader = /* glsl */ `
+const float P = ${PERIOD.toFixed(1)}, DEEP = 1.0;
 uniform float uTime;
 uniform vec2 uOrigin, uSeal;
+uniform vec3 uRock[16];
 uniform vec4 uRing[${RINGS}];
-uniform vec2 uPool[${POOLS.length}], uVein[${PROGRAMMES.length}];
-uniform vec3 uPoolColor[${POOLS.length}], uVeinColor[${PROGRAMMES.length}];
-uniform vec2 uPoolShape[${POOLS.length}];
+uniform vec2 uPool[${POOLS.length}], uRoad[${ROADS.length}];
+uniform vec3 uPoolColor[${POOLS.length}], uRoadColor[${ROADS.length}];
+uniform float uPoolSize[${POOLS.length}];
+uniform sampler2D uMap, uClouds;
 varying vec3 vWorld;
 #include <fog_pars_fragment>
-uniform sampler2D uSky, uGround;
-uniform highp sampler2D uSeeds;
-${NOISE}
 
+vec4 cell(vec2 c) { return texelFetch(uMap, ivec2(mod(c, P)), 0); }
+vec3 cloud(vec2 q) { return texture2D(uClouds, q / ${TILE.toFixed(1)}).rgb; }
+vec2 wrapP(vec2 d) { return d - P * floor(d / P + 0.5); }
 float hash(vec2 c) {
   vec3 q = fract(vec3(c.xyx) * 0.1031);
   q += dot(q, q.yzx + 33.33);
   return fract((q.x + q.y) * q.z);
 }
-vec2 hash2(vec2 c) { return vec2(hash(c), hash(c + 19.19)); }
-vec2 wrapP(vec2 d) { return d - P * floor(d / P + 0.5); }
+vec3 rock(vec4 c, float level) { return uRock[int(c.g * 3.0 + 0.5) * 4 + int(clamp(level, 0.0, 3.0) + 0.5)]; }
 
-float cracks(vec2 x, float n, int from) {
-  x *= n / P;
-  vec2 i = floor(x), f = fract(x);
-  float a = 8.0, b = 8.0;
-  for (int k = 0; k < 9; k++) {
-    vec2 g = vec2(float(k % 3) - 1.0, float(k / 3) - 1.0);
-    vec2 r = g + texelFetch(uSeeds, ivec2(mod(i + g + 0.5, n)) + ivec2(from, 0), 0).rg - f;
-    float d = dot(r, r);
-    if (d < a) { b = a; a = d; } else if (d < b) b = d;
-  }
-  return sqrt(b) - sqrt(a);
-}
-
-vec3 stars(vec2 q, float n, float keep, float rad, float soft) {
-  vec2 x = q * n / P, i = mod(floor(x), n), f = fract(x);
-  float h = hash(i + n);
-  if (h < keep) return vec3(0.0);
-  float m = (h - keep) / (1.0 - keep);
-  vec2 d = f - 0.2 - 0.6 * hash2(i);
-  float aa = max(length(fwidth(x)) * 0.6, 0.001);
-  float r = rad * (0.45 + 0.75 * m);
-  float l = length(d);
-  float core = smoothstep(r + aa, r * 0.2, l) * min(1.0, r / aa);
-  // the halo dies inside its own cell, or it would be cut square
-  float halo = soft * exp(-l * l / (r * r * 7.0)) * smoothstep(0.2, 0.06, l);
-  float tw = 0.7 + 0.3 * sin(uTime * (0.6 + 2.0 * m) + h * 90.0);
-  vec3 tint = mix(vec3(0.55, 0.75, 1.0), vec3(1.0, 0.82, 0.55), step(0.72, hash(i + 7.0)));
-  tint = mix(tint, vec3(0.9, 0.6, 1.0), step(0.88, hash(i + 3.0)));
-  return tint * (core * (0.35 + 1.5 * m * m) + halo * m) * tw;
-}
-
-float bubbles(vec2 q, float n, float keep) {
-  vec2 x = q * n / P, i = mod(floor(x), n), f = fract(x);
-  float h = hash(i + 3.3);
-  if (h < keep) return 0.0;
-  vec2 d = f - 0.25 - 0.5 * hash2(i + 5.0);
-  float r = 0.05 + 0.13 * hash(i + 9.0);
-  float l = length(d), aa = length(fwidth(x)) + 0.01;
-  float rim = smoothstep(aa, 0.0, abs(l - r) - 0.012);
-  float glint = smoothstep(r * 0.35, 0.0, length(d + vec2(r * 0.4, r * 0.4)));
-  float body = smoothstep(r, r * 0.2, l) * 0.12;
-  return rim * 0.6 + glint + body;
-}
-
-vec3 curtain(vec2 p, vec2 slope, float z0, float k, float speed, vec3 low, vec3 high) {
-  float w = TAU / P;
-  float x = p.x + slope.x * 5.0;
-  float z = z0 + 7.0 * sin(x * w * k + uTime * speed) + 3.0 * sin(x * w * (k + 3.0) - uTime * speed * 1.6);
-  float turn = mod(p.y - z, P * 0.5);
-  float h = turn / max(-slope.y, 0.3);
-  float rays = noise(vec2(x + uTime * speed * 2.0, z0), N220);
-  rays = 0.25 + rays * rays * 1.5 + 0.35 * noise(vec2(x - uTime * speed * 4.0, z0 + 9.0), N90);
-  float hem = 2.2 + 1.6 * sin(x * w * 7.0 + uTime * 0.21) + noise(vec2(x, 3.0), N40) * 2.0;
-  float fall = smoothstep(hem - 0.5, hem + 0.5, h) * exp(-max(h - hem, 0.0) / 6.5);
-  float edge = exp(-pow((h - hem - 0.4) * 1.5, 2.0));
-  float patchy = smoothstep(0.2, 0.75, noise(vec2(x + uTime * 1.3, z0 * 3.0), N18));
-  vec3 c = mix(low, high, smoothstep(hem, hem + 8.0, h));
-  return (c * fall * rays + low * edge * 0.8) * patchy * smoothstep(P * 0.5, P * 0.32, turn);
+vec3 lava(vec2 q, float shore) {
+  vec2 run = vec2(0.32, 0.2) * uTime;
+  vec3 a = cloud(q + run), b = cloud(q * 2.0 - run.yx * 1.4 + a.rg * 5.0);
+  float heat = a.r * 0.62 + b.g * 0.5;
+  float plate = cloud(q + run * 0.45 + (a.gr - 0.5) * 2.4).b;
+  float crust = smoothstep(0.52, 0.535, heat) * smoothstep(0.07, 0.13, plate) * smoothstep(0.2, 0.6, shore);
+  vec3 c = mix(vec3(1.0, 0.17, 0.012), vec3(1.25, 0.46, 0.045), smoothstep(0.51, 0.495, heat));
+  c = mix(c, vec3(1.4, 0.68, 0.1), smoothstep(0.445, 0.43, heat));
+  c = mix(c, vec3(1.6, 1.0, 0.3), smoothstep(0.375, 0.36, heat));
+  c = mix(c, vec3(0.42, 0.024, 0.018), crust * 0.9);
+  c = mix(c, vec3(0.2, 0.012, 0.022), crust * smoothstep(0.24, 0.3, plate) * 0.75);
+  float pop = hash(floor(q * 0.7) + floor(uTime * 0.7 + hash(floor(q * 0.7)) * 9.0));
+  vec2 f = fract(q * 0.7) - 0.5;
+  float age = fract(uTime * 0.7 + hash(floor(q * 0.7)) * 9.0);
+  return c + vec3(1.0, 0.6, 0.15) * step(0.93, pop) * smoothstep(0.05, 0.0, abs(length(f) - age * 0.42)) * (1.0 - age);
 }
 
 void main() {
   vec3 ray = vWorld - cameraPosition;
   float dist = length(ray);
   vec3 v = ray / dist;
-  vec2 p = vWorld.xz - uOrigin;
-  vec2 slope = v.xz / max(-v.y, 0.14);
-  float graze = smoothstep(0.62, 0.14, -v.y);
+  vec2 p = vWorld.xz - uOrigin, slope = v.xz / max(-v.y, 0.2);
+  float px = length(fwidth(p));
+  float near = 1.0 - smoothstep(26.0, 56.0, dist);
+  vec4 c = cell(floor(p));
+  vec3 fog3 = cloud(p * 0.25);
+  vec3 col;
+  float hot = 0.0;
+  if (c.r < 0.5) {
+    vec2 f = fract(p);
+    float grain = hash(mod(floor(p * 4.0), P * 4.0));
+    col = rock(c, c.b * 1.9 + (grain - 0.5) * 0.95 * near + (fog3.r - 0.35) * 3.0);
+    float edge = min(min(f.x, 1.0 - f.x), min(f.y, 1.0 - f.y));
+    col *= 1.0 - 0.42 * smoothstep(0.05 + px, 0.015, edge) * near;
+    col *= 1.0 + 0.32 * smoothstep(0.17, 0.09, f.y) * smoothstep(0.03, 0.06, f.y) * near;
+    float light = 1.0 - c.a;
+    col = mix(col, vec3(0.95, 0.2, 0.022) * (0.55 + 1.6 * dot(col, vec3(0.6, 1.0, 1.0))), light * light * (0.62 + 0.08 * sin(uTime * 0.9 + p.x * 0.4)));
+    // an ember block now and then, its cracks alight
+    float ember = step(0.965, c.b) * step(abs(c.g - 0.667), 1.0) * step(0.1, abs(c.g - 0.667));
+    col = mix(col, vec3(1.3, 0.38, 0.04), ember * smoothstep(0.62, 0.7, hash(floor(p * 5.0))) * (0.75 + 0.25 * sin(uTime * 1.5 + c.b * 900.0)));
+  } else {
+    vec2 g = floor(p), way = vec2(slope.x < 0.0 ? -1.0 : 1.0, slope.y < 0.0 ? -1.0 : 1.0);
+    vec2 s = way * max(abs(slope), vec2(1e-3));
+    float h = 0.0;
+    vec4 w = c;
+    for (int i = 0; i < 4; i++) {
+      vec2 t = (g + max(way, 0.0) - p) / s;
+      if (t.x < t.y) { h = t.x; g.x += way.x; } else { h = t.y; g.y += way.y; }
+      if (h > DEEP) break;
+      w = cell(g);
+      if (w.r < 0.5) break;
+    }
+    if (h < DEEP && w.r < 0.5) {
+      vec2 hit = p + s * h;
+      float up = h / DEEP, along = abs(fract(hit.x) - 0.5) > abs(fract(hit.y) - 0.5) ? hit.y : hit.x;
+      col = rock(w, 0.3 + (hash(floor(vec2(along * 4.0, h * 4.0)) + g * 4.0) - 0.4) * 1.6) * 0.62;
+      col += vec3(1.1, 0.26, 0.03) * up * up * 0.95;
+    } else {
+      vec2 q = p + s * DEEP;
+      col = lava(q, cell(floor(q)).a);
+      hot = 1.0;
+    }
+  }
+  col *= mix(0.62 + 0.85 * fog3.g, 1.0, hot * 0.75);
 
-  vec3 col = mix(vec3(0.0045, 0.008, 0.036), vec3(0.028, 0.012, 0.085), graze);
-  float wash = noise(p + slope * 30.0 + uTime * 0.5, N7), wash2 = noise(p + slope * 50.0 - uTime * 0.35, N5);
-  col += vec3(0.0, 0.035, 0.055) * smoothstep(0.35, 0.95, wash) + vec3(0.04, 0.005, 0.07) * smoothstep(0.4, 0.95, wash2);
-
-  vec2 g = p + slope * 70.0;
-  vec4 sky = texture2D(uSky, g / P);
-  col += sky.rgb;
-  col += stars(g, 190.0, 0.93 - 0.3 * sky.a, 0.07, 0.0) * 0.6;
-  col += stars(p + slope * 34.0, 100.0, 0.86, 0.075, 0.1) * 0.9;
-  col += stars(p + slope * 13.0, 46.0, 0.86, 0.06, 0.45) * 1.3;
-
-  col += curtain(p, slope, 4.0, 2.0, 0.11, vec3(0.02, 0.5, 0.3), vec3(0.16, 0.04, 0.4)) * 0.3;
-  col += curtain(p, slope, 37.0, 3.0, -0.08, vec3(0.03, 0.3, 0.5), vec3(0.4, 0.03, 0.26)) * 0.27;
-
-  vec4 ground = texture2D(uGround, p / P);
-  vec2 cw = (p + slope * 2.4) * (TAU / P);
-  cw += vec2(sin(cw.y * 23.0 + uTime * 0.5), sin(cw.x * 19.0 - uTime * 0.4)) * 0.035;
-  float web = abs(sin(cw.x * 31.0 + sin(cw.y * 17.0 + uTime * 0.7)) + sin(cw.y * 29.0 + sin(cw.x * 21.0 - uTime * 0.6)));
-  web = pow(clamp(1.0 - web * 0.75, 0.0, 1.0), 3.0);
-  col += vec3(0.01, 0.09, 0.11) * web * ground.a * (1.0 - graze * 0.7);
+  for (int i = 0; i < ${ROADS.length}; i++) {
+    vec2 b = uRoad[i], q = wrapP(p - b * 0.5) + b * 0.5;
+    float len = length(b), t = clamp(dot(q, b) / (len * len), 0.0, 1.0), along = t * len;
+    float d = length(q - b * t);
+    float fade = smoothstep(6.0, 9.0, along) * smoothstep(len - 4.0, len - 8.0, along);
+    if (fade <= 0.0 || d > 4.0) continue;
+    float head = fract(along / 19.0 - uTime * 0.16 + float(i) * 0.2), pulse = pow(head, 9.0) * smoothstep(1.0, 0.985, head);
+    // a lamp let into the stones every three metres, left and right in turn
+    float side = (q.x * b.y - q.y * b.x) / len, n = floor(along / 3.0), a = (fract(along / 3.0) - 0.5) * 3.0, c2 = side - (mod(n, 2.0) < 0.5 ? 1.15 : -1.15);
+    float inlay = smoothstep(0.17 + px, 0.13, max(abs(a), abs(c2))), spill = exp(-(a * a + c2 * c2) * 1.7);
+    col += uRoadColor[i] * fade * (inlay * (0.9 + 1.9 * pulse) + spill * (0.13 + 0.4 * pulse) + exp(-d * d * 0.6) * 0.16 * pulse) * (1.0 - hot);
+  }
+  for (int i = 0; i < ${POOLS.length}; i++) {
+    vec2 d = wrapP(p - uPool[i]);
+    float l = length(d) / uPoolSize[i];
+    if (l < 2.6) col += uPoolColor[i] * exp(-l * l * 0.9) * (0.2 + 0.03 * sin(uTime * 0.8 + float(i) * 2.1)) * (1.0 - 0.7 * hot);
+  }
 
   vec2 sd = vWorld.xz - uSeal;
   float l2 = dot(sd, sd);
-  float near = 1.0 - smoothstep(26.0, 55.0, dist);
-  // each web is searched only where it shows; the pixel's own size stands in for fwidth, which a branch has no right to
-  float px = length(fwidth(p)) / P;
-  vec2 bend = vec2(noise(p, N88), noise(p + 31.0, N88)) - 0.5;
-  float where = ground.g, thin = (1.0 - where) * ground.b, line = 0.0;
-  if (where * near > 0.0) {
-    float deep = cracks(p + slope * 1.3 + bend * 1.4, 16.0, 0);
-    col += vec3(0.05, 0.16, 0.3) * (smoothstep((px * 16.0 + 0.004) * 1.6, 0.0, deep - 0.006) * 0.5 + exp(-deep * 14.0) * 0.12) * where * near;
-  }
-  if (thin * near > 0.0 || l2 < 200.0) {
-    float top = cracks(p + slope * 0.12 + bend * 0.9, 29.0, 16);
-    line = smoothstep(0.012, 0.0, top - 0.003);
-    col += vec3(0.16, 0.34, 0.5) * smoothstep((px * 29.0 + 0.003) * 1.3, 0.0, top - 0.003) * thin * 0.42 * near;
-  }
-  col += vec3(0.25, 0.55, 0.8) * bubbles(p + slope * 0.7, 150.0, 0.8) * 0.3 * near;
-  col += vec3(0.2, 0.4, 0.65) * bubbles(p + slope * 1.8, 90.0, 0.75) * 0.2 * near;
-  col = mix(col, vec3(0.09, 0.14, 0.27), ground.r * 0.4);
-
-  col *= 0.84;
-
-  for (int i = 0; i < ${PROGRAMMES.length}; i++) {
-    vec2 b = uVein[i];
-    vec2 q = wrapP(p - b * 0.5) + b * 0.5;
-    float len = length(b);
-    float t = clamp(dot(q, b) / (len * len), 0.0, 1.0);
-    float along = t * len;
-    float fade = smoothstep(5.0, 8.0, along) * smoothstep(len - 3.0, len - 7.0, along);
-    vec2 side = vec2(-b.y, b.x) / len;
-    float off = dot(q - b * t, side);
-    if (fade <= 0.0 || abs(off) > 5.0) continue;
-    float wob = sin(along * 0.45 + float(i) * 2.0) * 0.9 + sin(along * 1.27 + float(i)) * 0.3 + (noise(vec2(along * 3.0, float(i) * 17.0), N132) - 0.5) * 0.7;
-    float d = abs(off - wob * smoothstep(0.0, 0.15, t) * smoothstep(1.0, 0.85, t));
-    d = max(d, length(q - b * t) - abs(wob) - 0.5);
-    float head = fract(along / 17.0 - uTime * 0.16 + float(i) * 0.2);
-    float pulse = pow(head, 9.0) * smoothstep(1.0, 0.985, head);
-    col += uVeinColor[i] * fade * (exp(-d * d * 90.0) * (0.16 + 2.2 * pulse) + exp(-d * d * 1.6) * (0.012 + 0.2 * pulse));
-  }
-
-  float ripple = noise(vec2(p.x * 3.0, p.y * 14.0 + uTime * 3.0), N396);
-  for (int i = 0; i < ${POOLS.length}; i++) {
-    vec2 d = wrapP(p - uPool[i]);
-    float r = uPoolShape[i].x;
-    if (abs(d.x) > 3.0 * r || d.y < -3.0 * r || d.y > 9.0 * r) continue;
-    float l = length(d) / r;
-    col += uPoolColor[i] * exp(-l * l * 0.8) * (0.12 + 0.025 * sin(uTime * 0.8 + float(i) * 2.1)) * uPoolShape[i].y;
-    float mirror = exp(-d.x * d.x / (r * r * 0.22)) * smoothstep(0.0, r * 0.7, d.y) * exp(-d.y / (r * 1.7));
-    col += uPoolColor[i] * mirror * (0.04 + 0.2 * ripple * ripple) * uPoolShape[i].y;
-  }
-
-  col *= 1.0 - 0.25 * exp(-l2 / 2.2);
-  col += vec3(0.07, 0.2, 0.27) * exp(-l2 / 9.0) + vec3(0.2, 0.17, 0.13) * exp(-pow((sqrt(l2) - 1.35) * 1.3, 2.0)) * 0.35;
-  col += vec3(0.1, 0.22, 0.3) * exp(-l2 / 40.0) * line * near;
+  col *= 1.0 - (0.42 - 0.3 * hot) * exp(-l2 / 1.6);
+  col += col * vec3(1.1, 0.7, 0.55) * exp(-l2 / 30.0) * (1.0 - hot);
   for (int i = 0; i < ${RINGS}; i++) {
     float age = uTime - uRing[i].z;
     if (age < 0.0 || age > 2.4) continue;
     float d = length(wrapP(vWorld.xz - uRing[i].xy)) - 0.7 - age * 2.3;
-    float ring = exp(-d * d * 45.0) + 0.45 * exp(-pow((d + 0.55) * 7.0, 2.0));
-    col += vec3(0.18, 0.55, 0.62) * ring * exp(-age * 1.7) * uRing[i].w;
+    col += mix(vec3(0.5, 0.1, 0.02), vec3(1.0, 0.75, 0.3), hot) * (exp(-d * d * 45.0) + 0.45 * exp(-pow((d + 0.55) * 7.0, 2.0))) * exp(-age * 1.7) * uRing[i].w;
   }
 
-  float far = smoothstep(27.0, 60.0, dist);
-  if (far > 0.0) {
-    vec3 haze = mix(vec3(0.05, 0.03, 0.17), vec3(0.015, 0.13, 0.19), noise(vec2(vWorld.x + uTime * 1.5, uTime), N9));
-    haze += vec3(0.16, 0.05, 0.2) * pow(noise(vec2(vWorld.x * 2.0 - uTime, 5.0), N24), 2.0);
-    col = mix(col, haze, far * 0.85);
-  }
-
+  float far = smoothstep(26.0, 62.0, dist);
+  vec3 haze = mix(vec3(0.2, 0.018, 0.045), vec3(0.42, 0.075, 0.03), cloud(vec2(vWorld.x * 0.3 + uTime * 0.8, uTime * 0.2)).r);
+  col = mix(col, haze + col * 0.12, far * 0.82);
   gl_FragColor = vec4(col, 1.0);
   #include <fog_fragment>
 }`;
 
 export default function Floor() {
   const ref = useRef();
-  const gl = useThree((s) => s.gl);
   const geometry = useMemo(() => new PlaneGeometry(150, 110).rotateX(-Math.PI / 2), []);
-  const material = useMemo(() => new ShaderMaterial({
-    uniforms: {
-      ...UniformsUtils.clone(UniformsLib.fog),
-      ...paint(gl),
-      uTime: T,
-      uSeal: SEAL,
-      uOrigin: { value: new Vector2(ORIGIN.x, ORIGIN.z) },
-      uRing: { value: Array.from({ length: RINGS }, () => new Vector4(0, 0, -100, 0)) },
-      uPool: { value: POOLS.map(home) },
-      uPoolColor: { value: POOLS.map((id) => new Color(BELOW_BY_ID[id].color)) },
-      uPoolShape: { value: POOLS.map((id) => new Vector2(BELOW_BY_ID[id].radius + 1.6, POOL_POWER[id] ?? 1)) },
-      uVein: { value: PROGRAMMES.map(home) },
-      uVeinColor: { value: PROGRAMMES.map((id) => new Color(BELOW_BY_ID[id].color)) },
-    },
-    vertexShader, fragmentShader, fog: true, depthWrite: false,
-  }), [gl]);
+  const material = useMemo(() => {
+    const home = (id) => new Vector2(BELOW_BY_ID[id].home.x - ORIGIN.x, BELOW_BY_ID[id].home.z - ORIGIN.z);
+    const owner = ([x, z]) => new Color(Object.values(BELOW_BY_ID).find((p) => p.home.x - ORIGIN.x === x && p.home.z - ORIGIN.z === z)?.color ?? "#ffb14a");
+    return new ShaderMaterial({
+      uniforms: {
+        ...UniformsUtils.clone(UniformsLib.fog),
+        uTime: T,
+        uSeal: SEAL,
+        uMap: { value: cells() },
+        uClouds: { value: clouds() },
+        uRock: { value: ROCKS.map((c) => new Color(c)) },
+        uOrigin: { value: new Vector2(ORIGIN.x, ORIGIN.z) },
+        uRing: { value: Array.from({ length: RINGS }, () => new Vector4(0, 0, -100, 0)) },
+        uPool: { value: POOLS.map(home) },
+        uPoolColor: { value: POOLS.map((id) => new Color(BELOW_BY_ID[id].color)) },
+        uPoolSize: { value: POOLS.map((id) => BELOW_BY_ID[id].radius + 1.6) },
+        uRoad: { value: ROADS.map(([x, z]) => new Vector2(x, z)) },
+        uRoadColor: { value: ROADS.map(owner) },
+      },
+      vertexShader, fragmentShader, fog: true, depthWrite: false,
+    });
+  }, []);
   const step = useMemo(() => ({ x: null, z: null, next: 0 }), []);
 
   useFrame(() => {

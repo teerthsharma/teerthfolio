@@ -20,7 +20,7 @@ import { awakeFov, awakeMode, awakeView } from "../../lib/world/awakening";
 import { WATER_Y, heightAt } from "../../lib/world/terrain";
 import { MOTION } from "../../lib/world/motion";
 import { BELOW_PLACES, WAY_BACK, sameSide } from "../../lib/world/below";
-import { PLACES, PLACE_BY_ID } from "../../lib/world/places";
+import { PLACES, PLACE_BY_ID, dockPoint } from "../../lib/world/places";
 import { plinthLift } from "../../lib/world/plinth";
 import { getUi, live } from "../../lib/world/store";
 import { TINT } from "../../lib/world/litTint";
@@ -50,6 +50,8 @@ const SPEED_ZOOM_DAMP = 1.5;
 const USER_ZOOM_DAMP = 8;
 const OPEN_ZOOM = 0.62; // the building fills the free half beside the panel
 const NEAR_ZOOM = 0.93;
+const TALL_OPEN_ZOOM = 1.3; // a `whole` place over a bottom sheet: far enough back to clear it
+const TOP_BAR = 96; // px
 const NEAR_PULL = 0.1;
 const PANEL_RETRY_FRAMES = 30;
 const PANEL_LEFT_FRACTION = 0.4;
@@ -221,7 +223,8 @@ export default function CameraRig() {
     // ZOOM_IN / ZOOM_OUT: the push toward an opened building and the ease
     // back, each reaching 95% within its moment's duration.
     const nearSlow = ui.near && seal.speed < 2;
-    const modeZoomTarget = ui.open ? OPEN_ZOOM : nearSlow ? NEAR_ZOOM : seal.ride ? RIDE_ZOOM : 1;
+    const whole = PLACE_BY_ID[ui.open]?.look.whole ? PLACE_BY_ID[ui.open] : null; // its docked look stays on under the panel
+    const modeZoomTarget = whole ? (size.width < size.height ? TALL_OPEN_ZOOM : NEAR_ZOOM) : ui.open ? OPEN_ZOOM : nearSlow ? NEAR_ZOOM : seal.ride ? RIDE_ZOOM : 1;
     const modeRate = 3 / (modeZoomTarget < modeZoom.current ? ZOOM_IN.duration : ZOOM_OUT.duration);
     modeZoom.current += (modeZoomTarget - modeZoom.current) * damp(modeRate, dt);
 
@@ -238,7 +241,7 @@ export default function CameraRig() {
     const radZoom = reduced.current ? 1 : 1 - RAD_CREEP * creep + RAD_KICK * kick;
 
     // Docked: lean the view onto the landform (less than the arrival: the seal stays in shot).
-    const docked = ui.started && !ui.open && PLACE_BY_ID[ui.near] ? PLACE_BY_ID[ui.near] : null;
+    const docked = ui.started ? whole ?? (!ui.open && PLACE_BY_ID[ui.near]) : null;
     if (docked) lookRef.current = docked.look;
     // a dock left on the other side of the ice (crossing.js) is forgotten, or the view leans 4 km toward it
     if (lookRef.current && !sameSide(lookRef.current, seal)) { lookRef.current = null; lookK.current = 0; }
@@ -259,6 +262,7 @@ export default function CameraRig() {
     leadSmooth.current.lerp(lead.current, damp(LEAD_SMOOTH_DAMP, dt));
 
     // Where the view is heading, strongest mode first.
+    let panelRise = 0; // metres the view climbs to sit a `whole` place in the free part
     if (ui.open && PLACE_BY_ID[ui.open]) {
       const place = PLACE_BY_ID[ui.open];
       if (panel.current.id !== ui.open) panel.current = { id: ui.open, el: null, tries: 0, rect: null, full: null };
@@ -271,6 +275,8 @@ export default function CameraRig() {
       }
       const el = panel.current.el;
       let ground = null;
+      let fw = size.width;
+      let fh = size.height;
       if (el) {
         // On phones the sheet rests half-open via a CSS transform, so
         // offsetTop/offsetLeft (below) read where it would sit before that
@@ -289,8 +295,6 @@ export default function CameraRig() {
         const rect = panel.current.rect;
         const pl = rect ? rect.left : el.offsetLeft;
         const pt = rect ? rect.top : el.offsetTop;
-        let fw = w;
-        let fh = h;
         if (pl > PANEL_LEFT_FRACTION * w) fw = pl;
         else if (pt > PANEL_TOP_FRACTION * h) fh = pt;
         const px = fw / 2;
@@ -299,7 +303,13 @@ export default function CameraRig() {
         raycaster.current.setFromCamera(ndc.current, camera);
         ground = raycaster.current.ray.intersectPlane(groundPlane.current, groundHit.current);
       }
-      if (ground && ui.started) {
+      if (whole && ui.started) {
+        // no ground ray, this view is too level: the docked view slides into the free part, in metres at the landform
+        const mpp = (2 * FOLLOW_DISTANCE * dTarget * whole.look.zoom * Math.tan((camera.fov * Math.PI) / 360)) / size.height;
+        const z = whole.z + (dockPoint(whole).z - whole.z) * (1 - NEAR_PULL) * (1 - DOCK_LEAN);
+        wanted.current.set(whole.x + ((size.width - fw) / 2) * mpp, 0, z);
+        panelRise = ((TOP_BAR + fh - size.height) / 2) * mpp;
+      } else if (ground && ui.started) {
         const scale = dTarget / (dNow || 1e-6);
         wanted.current.set(
           place.x - (ground.x - focus.current.x) * scale,
@@ -317,13 +327,14 @@ export default function CameraRig() {
       wanted.current.set(seal.x + leadSmooth.current.x, 0, seal.z + leadSmooth.current.z);
     }
 
-    if (dock && lk > 0.001) {
+    if (dock && lk > 0.001 && !whole) {
       wanted.current.x += (dock.x - wanted.current.x) * (dock.lean ?? DOCK_LEAN) * lk;
       wanted.current.z += (dock.z - wanted.current.z) * (dock.lean ?? DOCK_LEAN) * lk;
     }
 
     wanted.current.z -= SPAWN_LEAN * spawnK.current;
     wanted.current.y = seal.ride && !reduced.current ? seal.rideY * RIDE_RISE : (seal.climb || 0); // the peak: the view climbs with the pup
+    wanted.current.y += panelRise;
 
     if (cut) focus.current.copy(wanted.current);
     else focus.current.lerp(wanted.current, damp(FOCUS_DAMP, dt));

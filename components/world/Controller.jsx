@@ -12,17 +12,20 @@ import { PHYSICS_COLLIDERS } from "../../lib/world/wild";
 import { arrivalHold, arrivalLength, beatAt, cutFor, cutsceneMode } from "../../lib/world/cutscene/timeline";
 import { BELOW_PLACES, BELOW_WORLD, follow as followBelow } from "../../lib/world/below";
 import { crossing, stepCrossing } from "../../lib/world/crossing";
-import { ISLAND_RADIUS, NORTH_RIM, PLACES, PLACE_BY_ID, SPAWN, SPAWN_PLAY, districtAt } from "../../lib/world/places";
+import { ISLAND_RADIUS, NORTH_RIM, PLACES, PLACE_BY_ID, SOLID_PLACES, SPAWN, SPAWN_PLAY, districtAt } from "../../lib/world/places";
 import { AWAKENING, mustFinish } from "../../lib/world/loop";
+import { engineActive } from "../../lib/anime/live";
 import { awakeBeat, awakeMode } from "../../lib/world/awakening";
 import { WHIRLPOOL } from "../../lib/world/river";
 import { getUi, live, setUi } from "../../lib/world/store";
 import { pathFollower } from "../../lib/world/path";
-import { cancelTravel, freshInput, gateApproach } from "../../lib/world/travel";
+import { besideEcho, cancelTravel, filmsHeld, freshInput, gateApproach } from "../../lib/world/travel";
+import { echoes, way } from "../../lib/world/echoes";
+import { story } from "../../lib/world/story";
 import { warmTick } from "./cutscene/prewarm";
 import { GROUP, arrivalClock, playsAs, replayArrival, saveSeen, seeAll } from "./replay";
 
-const COLLIDERS = [...PLACES.map(({ x, z, radius }) => ({ x, z, radius })), ...PHYSICS_COLLIDERS];
+const COLLIDERS = [...SOLID_PLACES.map(({ x, z, radius }) => ({ x, z, radius })), ...PHYSICS_COLLIDERS];
 // live.props is created once and never reassigned (store.js), so the world
 // object can be built once too instead of every frame.
 export const WORLD = { colliders: COLLIDERS, radius: ISLAND_RADIUS, northRim: NORTH_RIM, props: live.props, whirlpool: WHIRLPOOL, geyser: GEYSER, fountain: FOUNTAIN_TRAVEL, peak: PEAK_WORLD, hideout: HIDEOUT_WORLD, fountainSeen: false, places: PLACES, time: 0 };
@@ -45,6 +48,7 @@ function loopWinAllowed() {
 // (nearestPlace's dock reach is 3.2): the cutscene starts on the approach.
 const APPROACH_REACH = 7;
 let awayFromSpawn = false; // the seal has walked off the plinth (the statue play waits for its return)
+const bed = {}; // where the pup woke (travel.js filmsHeld)
 
 // The nearest place within APPROACH_REACH whose arrival has not played yet: a
 // seen neighbour must not mask the next one. No allocation (runs every frame).
@@ -124,6 +128,11 @@ export default function Controller() {
       const k = Math.exp(-5 * Math.min(delta, 0.1));
       live.seal.vx *= k;
       live.seal.vz *= k;
+      // under the film he is set on the spot its first and last pictures show
+      if (engineActive(AWAKENING.id, ui.engineFail)) {
+        const { x, z } = AWAKENING.at, a = live.engineCover ? 1 : 1 - k;
+        Object.assign(live.seal, { x: live.seal.x + (x - live.seal.x) * a, z: live.seal.z + (z - live.seal.z) * a, heading: Math.PI });
+      }
     }
 
     CONTROLS.input = input;
@@ -210,10 +219,14 @@ export default function Controller() {
     const near0 = gateApproach(live.travelTo, playsAs(nearestUnseen(seal, places)?.id ?? null), inReach, playsAs);
     const approach = near0 && cutsceneMode(near0) ? near0 : null;
     if (live.travelTo && inReach && !approach) live.travelTo = null; // no scene to play: the trip ends
+    // films also wait while the first echo says hello and while it leads the way home; the igloo's own two, until the first catch
+    const first = story.caught.length ? null : echoes[0], chasing = Boolean(echoes[0].phase) || way.run || besideEcho(seal, first);
+    const held = ui.started && !below && (filmsHeld(bed, seal, first) || chasing || Boolean(first && approach === "home"));
+    if (held) Object.assign(live.arrivalPos, { x: seal.x, z: seal.z });
     if (approach && ui.started && !live.seen.has(approach) && t <= 1.5) {
       seeAll(approach);
       saveSeen();
-    } else if (approach && ui.started && (live.travelTo || !live.seen.has(approach)) && !ui.open && !crossing() && !arrival.id && !mustFinish(seal) && t - live.lastArrivalEnd > 6 && Math.hypot(seal.x - live.arrivalPos.x, seal.z - live.arrivalPos.z) >= 12) {
+    } else if (approach && ui.started && (live.travelTo || (!held && !live.seen.has(approach))) && !ui.open && !crossing() && !arrival.id && !mustFinish(seal) && t - live.lastArrivalEnd > 6 && Math.hypot(seal.x - live.arrivalPos.x, seal.z - live.arrivalPos.z) >= 12) {
       if (live.travelTo) {
         for (const g of GROUP.get(approach) ?? [approach]) live.seen.delete(g);
         live.travelTo = null;
@@ -232,7 +245,7 @@ export default function Controller() {
     // The seal's own play (the Tensura card, on the SEAL SEAL statue): it fires once a session, when the seal comes home to the plinth after a walk.
     const homeGap = Math.hypot(seal.x - SPAWN.x, seal.z - SPAWN.z);
     if (homeGap > 16) awayFromSpawn = true;
-    if (awayFromSpawn && homeGap < 4 && cutsceneMode(SPAWN_PLAY) && ui.started && !live.travelTo && !live.seen.has(SPAWN_PLAY) && !ui.open && !crossing() && !arrival.id && !mustFinish(seal) && t - live.lastArrivalEnd > 4) {
+    if (awayFromSpawn && homeGap < 4 && !first && !chasing && cutsceneMode(SPAWN_PLAY) && ui.started && !live.travelTo && !live.seen.has(SPAWN_PLAY) && !ui.open && !crossing() && !arrival.id && !mustFinish(seal) && t - live.lastArrivalEnd > 4) {
       awayFromSpawn = false;
       seeAll(SPAWN_PLAY);
       saveSeen();

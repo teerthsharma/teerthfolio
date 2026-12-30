@@ -6,7 +6,7 @@ import { MOTION, createSeal, nearestPlace, stepSeal } from "../lib/world/motion.
 import { PLACES } from "../lib/world/places.js";
 import { FINALE, OPEN_AT, SEATS, complete, doorOpen, light, parse, stepFinale, story } from "../lib/world/story.js";
 
-assert.deepEqual(parse("{oops"), { caught: [], below: false, letter: false, finale: false });
+assert.deepEqual(parse("{oops"), { caught: [], below: false, up: false, letter: false, finale: false, hall: false });
 assert.deepEqual(parse('{"caught":[2,2,99,-1,"x",0],"below":1}').caught, [2, 0]);
 for (let i = 0; i < SEATS; i++) {
   assert.equal(doorOpen(), i >= OPEN_AT);
@@ -35,7 +35,7 @@ const { HIDEOUT } = await import("../lib/world/hideout.js");
 let clock = 0;
 const run = (s) => { for (let i = 0; i < s * 10; i++) stepCrossing((clock += 0.1), 0.1); };
 const sitOn = (at) => { Object.assign(live.seal, { x: at.x + 3, z: at.z, speed: 0 }); run(0.5); Object.assign(live.seal, { x: at.x, z: at.z }); run(4); };
-setUi({ started: true });
+setUi({ started: true, engineFail: { crossing: true, "crossing-up": true } }); // the films have their own block below
 live.belowReady = true;
 story.finale = false;
 sitOn(HIDEOUT.hall);
@@ -100,6 +100,20 @@ run(3);
 // the Underside ships with the world: a script that fails to arrive later cannot take the page down (Below.jsx)
 assert.match(readFileSync("components/world/Below.jsx", "utf8"), /^import Underside from "\.\/below\/Underside";$/m, "the Underside is a second download again");
 
+// the domain is as large as the island, its ground is one map, and lava never lies under a place, a causeway, the arrival or a prop
+{
+  const { ISLAND_RADIUS } = await import("../lib/world/places.js");
+  const { HOMES, ROADS, MAP, groundOf, inLava } = await import("../lib/world/hell.js");
+  assert.equal(PERIOD, 2 * ISLAND_RADIUS, "the domain is not as wide as the island");
+  assert.ok(!inLava(ORIGIN.x + ARRIVE.x, ORIGIN.z + ARRIVE.z), "the seal arrives in lava");
+  for (const [x, z, r] of HOMES) for (let a = 0; a < 6.3; a += 0.2) assert.ok(!groundOf(x + Math.cos(a) * (r + 2), z + Math.sin(a) * (r + 2)).lava, `lava at the foot of the place at ${x}, ${z}`);
+  for (const [x, z] of ROADS) for (let t = 0; t <= 1; t += 0.01) assert.ok(!groundOf(x * t, z * t).lava, `lava over the causeway to ${x}, ${z}`);
+  for (const [x, z] of [[3, -40], [-90, 77], [115, 115]]) assert.deepEqual(groundOf(x, z), groundOf(x + PERIOD, z - PERIOD), "the ground does not close");
+  let wet = 0;
+  for (let i = 0; i < MAP.length; i += 4) wet += MAP[i] ? 4 / MAP.length : 0;
+  assert.ok(wet > 0.2 && wet < 0.45, `${(wet * 100).toFixed(0)} % of the domain is lava`);
+}
+
 // no two places touch, on the torus rather than on the plane, and the seal comes up clear of them all
 for (const a of BELOW_PLACES) {
   for (const b of BELOW_PLACES) if (a !== b) assert.ok(Math.hypot(wrap(a.x - b.x), wrap(a.z - b.z)) > a.radius + b.radius + 6, `${a.id} and ${b.id} touch`);
@@ -111,7 +125,7 @@ for (const input of [{ x: 1, z: 0 }, { x: 0, z: -1 }, { x: 1, z: 0.6 }]) {
   const seal = createSeal(ORIGIN.x + 13, ORIGIN.z + 17);
   let went = 0;
   const met = new Set();
-  for (let i = 0; i < 120 * 60; i++) {
+  for (let i = 0; i < 120 * 80; i++) {
     follow(seal.x, seal.z);
     const [x, z] = [seal.x, seal.z];
     stepSeal(seal, { input, target: null, boost: false }, 1 / 120, BELOW_WORLD);
@@ -134,11 +148,216 @@ const pupUp = createSeal(44.5, 59.2), pupDown = createSeal(ORIGIN.x, ORIGIN.z + 
 for (const p of PLACES) assert.ok(sameSide(p.look, pupUp) && !sameSide(p.look, pupDown), `${p.id} is on the wrong side`);
 for (const p of BELOW_PLACES) assert.ok(sameSide(p.look, pupDown) && !sameSide(p.look, pupUp), `${p.id} is on the wrong side`);
 assert.match(readFileSync("components/world/CameraRig.jsx", "utf8"), /!sameSide\(lookRef\.current, seal\)\) \{ lookRef\.current = null; lookK\.current = 0;/);
+// THE CROSSING FILMS, with the player stood in for: whatever happens to the film, the pup crosses once, under cover, and ends where ui.below says
+{
+  const { FILMS } = await import("../lib/film/films.js");
+  const { arrivalLength } = await import("../lib/world/cutscene/timeline.js");
+  const { arrivalClock } = await import("../components/world/replay.js");
+  const { isBelow } = await import("../lib/world/below.js");
+  for (const id of ["crossing", "crossing-up"]) assert.ok(FILMS[id].world > 0.25 && FILMS[id].world < FILMS[id].home, `${id} names no second at which it covers both worlds`);
+  const cross = (name, down, { skipAt, failAt, readyAt = 0, hiddenAt, still, stall } = {}) => {
+    const id = down ? "crossing" : "crossing-up", { home, dur } = FILMS[id], from = down ? HIDEOUT.hall : WAY_BACK, a = live.arrival;
+    Object.assign(story, { below: !down, up: false });
+    setUi({ below: !down, crossing: null, cutscene: null, engineFail: {} });
+    Object.assign(live, { film: null, engineCover: false, belowReady: false });
+    Object.assign(live.seal, { x: from.x, z: from.z, speed: 0 });
+    Object.assign(a, { id: null, len: null });
+    arrivalClock.t = clock;
+    crossTo(down, null, clock);
+    assert.ok(a.id === id && !getUi().crossing, `${name}: the first crossing is not the film`);
+    let ft = -1, flips = 0, was = !down, crossedAt = 99;
+    for (let s = 0; s < 40 && (crossing() || a.id); s += 0.1) {
+      arrivalClock.t = (clock += 0.1);
+      if (hiddenAt !== undefined && s >= hiddenAt && s < hiddenAt + 20) continue; // a hidden tab draws no frame
+      live.belowReady = s >= readyAt;
+      if (a.id && clock - a.start >= (a.len ?? arrivalLength(a.id))) { a.id = null; a.len = null; }
+      const gone = failAt !== undefined && s >= failAt;
+      if (gone && !getUi().engineFail[id]) { setUi({ engineFail: { [id]: true } }); if (a.id === id) Object.assign(a, { len: null, start: clock }); }
+      if (a.id === id && !gone) {
+        a.len = Infinity;
+        ft = ft < 0 || stall ? Math.max(0, ft) : skipAt !== undefined && s >= skipAt && ft < home ? home : ft + 0.1;
+        live.engineCover = ft >= 0.25 && ft <= home;
+        live.film = still ? null : { id, t: ft };
+        if (ft >= dur - 0.02) Object.assign(a, { len: 0 }), Object.assign(live, { film: null, engineCover: false });
+      } else Object.assign(live, { film: null, engineCover: false });
+      stepCrossing(clock, 0.1);
+      const below = getUi().below;
+      assert.equal(isBelow(live.seal.x), below, `${name}: the pup is left between the worlds`);
+      if (below !== was) { flips++; crossedAt = s; assert.ok(live.engineCover || getUi().crossing, `${name}: the world changes in plain sight`); }
+      if (below && down && !live.belowReady && s < 11) assert.ok(live.engineCover || getUi().crossing, `${name}: the Underside shows before it is built`);
+      was = below;
+    }
+    assert.ok(crossedAt < 30, `${name}: not across within 30 s`);
+    assert.deepEqual([flips, getUi().below, crossing(), getUi().crossing, a.id], [1, down, false, null, null], `${name}: not across once and done`);
+  };
+  for (const down of [true, false]) {
+    const way = down ? "down" : "up";
+    cross(`${way}, the whole film`, down);
+    cross(`${way}, skipped at 0.3 s`, down, { skipAt: 0.3 });
+    cross(`${way}, a film that fails`, down, { failAt: 0.5 });
+    cross(`${way}, the tab hidden 20 s`, down, { hiddenAt: 1 });
+    cross(`${way}, reduced motion's still`, down, { still: true });
+    cross(`${way}, a picture that stalls`, down, { stall: true });
+  }
+  cross("down, skipped before the Underside is built", true, { skipAt: 0.3, readyAt: 4 });
+  // the second time each way is the iris
+  Object.assign(story, { below: true, up: true });
+  setUi({ below: false, engineFail: {}, crossing: null });
+  crossTo(true, null, clock);
+  assert.ok(getUi().crossing === "down" && !live.arrival.id, "a later way down plays the film again");
+  run(3);
+  crossTo(false, null, clock);
+  assert.equal(getUi().crossing, "up", "a later way up plays the film again");
+  run(3);
+}
 console.log("story check: ok");
+
+// the island talks (lib/world/banter.js): who is heard, when, for how long, and where the bubble may stand
+{
+  const { EARSHOT, GAP, PUP_LINES, WAIT, createBanter, drop, gossipAt, hushed, layBubble, spotsFor, stepBanter, upFor, voiceOf } = await import("../lib/world/banter.js");
+  assert.deepEqual([WAIT, GAP, EARSHOT], [3, 25, 14]);
+  assert.equal(upFor("Hi."), 1.4);
+  assert.equal(upFor("x".repeat(50)), 3);
+  const spot = { id: "here", at: { x: 0, z: 0 }, reach: 10, lines: [["one", "two", "three"], ["four"]] };
+  const pup = { x: 3, z: 0 }, away = { x: 40, z: 0 };
+  let b = createBanter(), t = 0;
+  const step = (busy = false, where = pup, laid = true, ready = true, at = spot) => stepBanter(b, (t += 0.1), where, [at], busy, laid, () => ready);
+  const listen = (seconds, busy, where, laid, ready, at) => {
+    const said = [];
+    for (let i = 0; i < seconds * 10; i++) {
+      const k = step(busy, where, laid, ready, at), text = k?.lines[k.i];
+      if (text && said.at(-1)?.text !== text) said.push({ text, from: t, to: t, who: voiceOf(k) });
+      else if (text) said.at(-1).to = t;
+    }
+    return said;
+  };
+  const words = (...a) => listen(...a).map((l) => l.text);
+  assert.deepEqual(listen(WAIT - 0.2), [], "a place talks before the pup has been near it for 3 s");
+  assert.deepEqual(listen(5, true), [], "a place talks during a film, a panel, a crossing or a chase");
+  assert.deepEqual(listen(WAIT - 0.2), [], "the wait does not start again after a film");
+  const first = listen(8);
+  assert.deepEqual(first.map((l) => [l.text, l.who]), [["one", "a"], ["two", "b"], ["three", "a"]], "three lines are A, B, A");
+  for (const l of first) assert.ok(Math.abs(l.to - l.from - 1.4) < 0.25, `"${l.text}" was up ${(l.to - l.from).toFixed(1)} s`);
+  const again = listen(GAP + 3);
+  assert.deepEqual(again.map((l) => l.text), ["four"], "a place with something unsaid does not say it after the gap");
+  assert.ok(again[0].from - first.at(-1).to >= GAP - 0.2, "the next exchange comes before 25 s");
+  assert.deepEqual(words(GAP * 3), [], "a place that has said everything goes on to a pup that never left");
+  listen(1, false, away);
+  assert.equal(words(WAIT + 2)[0], "one", "the exchanges do not come round again to a pup that went and came back");
+
+  const once = { id: "once", at: { x: 0, z: 0 }, reach: 10, lines: [["five"]] };
+  [b, t] = [createBanter(), 0];
+  assert.deepEqual(words(GAP * 3, false, pup, true, true, once), ["five"], "a single exchange loops beside a pup that sits");
+  [b, t] = [createBanter(), 0];
+  listen(WAIT + 2, false, pup, true, true, once);
+  listen(1, false, away, true, true, once);
+  assert.deepEqual(words(GAP - 5, false, pup, true, true, once), [], "leaving and coming back beats the 25 s gap");
+  assert.deepEqual(words(8, false, pup, true, true, once), ["five"], "a place is silent for good");
+
+  // the clock of a line starts when its bubble is on screen
+  [b, t] = [createBanter(), 0];
+  listen(WAIT + 0.1, false, pup, false);
+  listen(0.6, false, pup, false);
+  const laid = t;
+  while (step()?.i === 0) assert.ok(t - laid < 3, "a line laid late never ends");
+  assert.ok(t - laid >= 1.4, `a line laid 0.6 s late is up only ${(t - laid).toFixed(1)} s`);
+  // no room for 2 s: dropped, and not counted as said
+  [b, t] = [createBanter(), 0];
+  listen(WAIT + 1, false, pup, false);
+  assert.ok(b.talk && !b.talk.heard);
+  assert.equal(listen(1.5, false, pup, false).at(-1)?.text, "one");
+  assert.equal(b.talk, null, "a line with no room is waited on for ever");
+  assert.equal(words(WAIT + 2)[0], "one", "a line nobody saw counts as said");
+  drop(b, t);
+  assert.equal(b.talk, null);
+  assert.deepEqual(words(GAP - 1), [], "a dropped exchange that was seen comes straight back");
+  assert.equal(words(5)[0], "one", "a dropped exchange counts as said");
+  // a place whose speakers are out of the picture waits for them
+  [b, t] = [createBanter(), 0];
+  assert.deepEqual(words(WAIT + 5, false, pup, true, false), [], "a speaker out of the picture talks");
+  assert.equal(words(0.5)[0], "one", "a place that waited for its speakers starts its wait again");
+
+  [b, t] = [createBanter(), 0];
+  listen(WAIT + 0.5);
+  assert.equal(step(true), null, "a film does not shut a bubble");
+  [b, t] = [createBanter(), 0];
+  listen(WAIT + 0.5);
+  assert.ok(b.talk && step(false, { x: 60, z: 0 }) === null, "a bubble follows a pup that has gone");
+  assert.deepEqual(listen(9, false, away), [], "a far place talks");
+
+  const calm = { started: true, ready: true, cutscene: null, beat: null, open: null, list: false, settings: false, crossing: false };
+  const still = { film: null, arrival: { id: null }, travelTo: null, pendingOpen: null, finale: null };
+  assert.equal(hushed(calm, still, false), false, "the island is hushed with nothing going on");
+  const HUSH = {
+    film: [{}, { film: {} }], cutscene: [{ cutscene: "x" }], "open panel": [{ open: "home" }], list: [{ list: true }], settings: [{ settings: true }],
+    crossing: [{ crossing: true }], beat: [{ beat: "x" }], "a place about to open": [{}, { pendingOpen: "x" }], arrival: [{}, { arrival: { id: "x" } }], travel: [{}, { travelTo: "x" }], finale: [{}, { finale: 0 }],
+  };
+  for (const [name, [ui, now]] of Object.entries(HUSH)) assert.equal(hushed({ ...calm, ...ui }, { ...still, ...now }, false), true, `the island talks over: ${name}`);
+  assert.equal(hushed(calm, still, true), true, "the island talks over: a chase");
+
+  assert.equal(voiceOf({ lines: ["Oh? You're approaching me?", "I can't get the fish without coming closer."], i: 1 }), "pup");
+  assert.equal(voiceOf({ lines: ["a", "b", PUP_LINES[0]], i: 2 }), "pup", "the pup's word is said by a bystander");
+  const written = JSON.parse(readFileSync("data/banter.json", "utf8"));
+  for (const line of PUP_LINES) assert.ok(Object.values(written.lines).flat().some((x) => x.at(-1) === line), `"${line}" ends no exchange`);
+
+  const island = spotsFor({ below: false, caught: [], speed: 0 }), under = spotsFor({ below: true, caught: [], speed: 0 });
+  assert.ok(island.some((s) => s.id === "home") && island.some((s) => s.id === "spawn-seal") && !island.some((s) => s.id.startsWith("u-")));
+  assert.ok(under.length === 8 && under.every((s) => s.id.startsWith("u-")), "a place of the domain is missing, or an island place is listed below");
+
+  // every island pair stands on dry, clear ground outside its place, off the road, the signposts and the loose things
+  const { walkable } = await import("../lib/world/echoes.js");
+  const { waterGap } = await import("../lib/world/river.js");
+  const { SIGNPOSTS, onHighway } = await import("../lib/world/land.js");
+  const { buildGroups } = await import("../components/world/life/props-seed.js");
+  const { buildToys, solidProps } = await import("../components/world/life/toys-seed.js");
+  const things = [...SIGNPOSTS.map((p) => ({ ...p, radius: 0.4 })), ...Object.values(buildGroups()).flat(), ...solidProps(buildToys())];
+  for (const s of island) {
+    const pair = [0, 1].map((side) => gossipAt(s.at, side));
+    assert.ok(Math.hypot(pair[0].x - pair[1].x, pair[0].z - pair[1].z) > 0.9, `${s.id}: its two stand in each other`);
+    for (const { x, z } of pair) {
+      const where = `${s.id} (${x.toFixed(1)}, ${z.toFixed(1)})`, off = Math.hypot(x - s.at.x, z - s.at.z);
+      assert.ok(off > s.at.radius && off <= EARSHOT, `${where}: inside its place, or out of its earshot`);
+      assert.ok(waterGap(x, z) > 0.6 && !onHighway(x, z), `${where}: in the water or on the road`);
+      assert.ok(walkable(x, z, 0.4), `${where}: inside a wall`);
+      for (const p of things) assert.ok(Math.hypot(x - p.x, z - p.z) > p.radius + 0.4, `${where}: in a ${p.kind ?? "post"} at (${p.x.toFixed(1)}, ${p.z.toFixed(1)})`);
+    }
+  }
+  const statues = (caught, speed) => spotsFor({ below: false, caught, speed }).filter((s) => s.statue !== undefined);
+  assert.equal(statues([0, 1], 0).length, 0, "a statue mutters before the third catch");
+  assert.equal(statues([0, 1, 2], 4).length, 0, "a statue mutters to a pup running past");
+  assert.deepEqual(statues([0, 4, 7], 0).map((s) => s.statue), [0, 4, 7]);
+  assert.equal(statues([0, 4, 7], 0)[1].lines[0].length, 1, "a statue says more than one line");
+  [b, t] = [createBanter(), 0];
+  const mutter = statues([0, 4, 7], 0)[0], beside = { x: mutter.at.x + 1, z: mutter.at.z };
+  assert.deepEqual(words(WAIT - 0.2, false, beside, true, true, mutter), [], "a statue talks sooner than the rest");
+  assert.deepEqual(words(4, false, beside, true, true, mutter), mutter.lines[0], "a statue does not say its line");
+  // two places in reach: the nearer one's pair is out of the picture, so the farther one talks
+  [b, t] = [createBanter(), 0];
+  const farther = { ...spot, id: "farther", at: { x: 9, z: 0 }, lines: [["there"]] };
+  let heardAt = null;
+  while (t < WAIT + 5 && !heardAt) if (stepBanter(b, (t += 0.1), pup, [spot, farther], false, true, (s) => s === farther)) heardAt = t;
+  assert.ok(heardAt && heardAt < WAIT + 0.3, "a place that cannot be heard silences the next one");
+
+  const over = (a, r) => a.left < r.right && a.left + 200 > r.left && a.top < r.bottom && a.top + 40 > r.top;
+  const free = layBubble(640, 360, 200, 40, 1280, 720, []);
+  assert.ok(free.left === 540 && free.top + 40 < 360 && free.tail === 100);
+  const pupBox = { left: 600, right: 680, top: 300, bottom: 420 };
+  const aside = layBubble(640, 360, 200, 40, 1280, 720, [pupBox]);
+  assert.ok(aside && !over(aside, pupBox), "a bubble lies on the pup");
+  assert.deepEqual(layBubble(640, 360, 200, 40, 1280, 720, [], aside.n).left, aside.left, "a bubble jumps between places while its line is up");
+  const bar = { left: 0, right: 1280, top: 0, bottom: 80 };
+  assert.equal(layBubble(640, 100, 200, 40, 1280, 720, [bar]), null, "a bubble stands under the top bar");
+  assert.ok(layBubble(5, 360, 200, 40, 390, 844, []).left >= 8, "a bubble leaves a phone's screen");
+
+  const film = (await import("../lib/film/p-aether-lang.js")).default.bubbles;
+  assert.deepEqual(film.slice(0, 2).map((x) => x.text), written.lines["p-aether-lang"][0], "the film does not ask who is the strongest");
+  film.forEach((x, i) => assert.ok(x.t[1] - x.t[0] >= 0.049 * x.text.length && x.t[0] >= (film[i - 1]?.t[1] ?? 0.25), `"${x.text}" is hurried, or over the line before it`));
+  console.log("banter: ok");
+}
 
 // every echo stands on open ground, gets away from a pup that only runs at it slowly, and is caught by the one that has understood it
 {
-  const { crossPath, echoes, footsteps, openAt, stepEchoes } = await import("../lib/world/echoes.js");
+  const { echoes, footsteps, greet, openAt, stepEchoes } = await import("../lib/world/echoes.js");
   const { PROWL, ev, resetEvents, rewinding, start, stepEvents } = await import("../lib/world/events.js");
   const { ISLAND_RADIUS, LETTER, NORTH_RIM, SPAWN, dockPoint } = await import("../lib/world/places.js");
   const world = { colliders: [], radius: ISLAND_RADIUS, northRim: NORTH_RIM, props: [], places: null, time: 0 };
@@ -242,7 +461,7 @@ console.log("story check: ok");
     const got = new Set(), kinds = new Set(), bored = new Set();
     const r = { echo: Infinity, event: Infinity, first: Infinity, third: Infinity, gap: 0, kinds: 0 };
     let goal = null, target = null, trip = 0, rest = null, chase = null, letter = false, reading = 0;
-    let played = 0, hello = false, dry = 0, last = null;
+    let played = 0, moved = null, hello = false, dry = 0, last = null;
     const travel = (u) => {
       const others = PLACES.filter((p) => p !== goal);
       goal = others[Math.floor(rand() * others.length)];
@@ -288,11 +507,9 @@ console.log("story check: ok");
       if (!rewinding(t)) footsteps(t, s.x, s.z);
       if (!busy) {
         played += dt;
-        if (!hello && played > 9) {
-          hello = true;
-          if (!got.size && !s.ride && !s.water) crossPath(s);
-        }
-        const seat = stepEchoes(t, dt, s, (n) => got.has(n));
+        if (moved === null && s.speed > 0.5) moved = played;
+        if (!hello && !got.size && moved !== null && played - moved >= 3 && !s.ride && !s.water) hello = greet(t, s);
+        const seat = stepEchoes(t, dt, s, (n) => got.has(n), !got.size && (!hello || Boolean(echoes[0].phase)));
         if (seat >= 0) {
           got.add(seat);
           if (got.size === 1) r.first = u;
@@ -381,4 +598,126 @@ console.log("story check: ok");
     for (const b of table) assert.ok(b.pass >= b.need, `${b.name}: only ${(b.pass * 100).toFixed(0)}% of ${seeds} visitors, the bar is ${b.need * 100}%`);
     console.log(`pacing: ok (${seeds} visitors)`);
   }
+}
+
+// THE FIRST MINUTE: the first echo comes to the visitor, the way home is lit, and no film starts beside the bed
+if ((await import("node:worker_threads")).isMainThread) {
+  const { echoes, greet, layWay, openAt, seen, stepEchoes, stepWay, walkable, way } = await import("../lib/world/echoes.js");
+  const { HIDEOUT, STATUES } = await import("../lib/world/hideout.js");
+  const { ISLAND_RADIUS, NORTH_RIM, PLACES, SPAWN } = await import("../lib/world/places.js");
+  const { PHYSICS_COLLIDERS } = await import("../lib/world/wild.js");
+  const { besideEcho, filmsHeld } = await import("../lib/world/travel.js");
+  const world = { colliders: [...PLACES, ...PHYSICS_COLLIDERS], radius: ISLAND_RADIUS, northRim: NORTH_RIM, props: [], places: null, time: 0 };
+  const e = echoes[0], fresh = { ...e };
+  let n = 11;
+  const rand = () => ((n = (n * 16807) % 2147483647) / 2147483647);
+  let walks = 0;
+  while (walks < 200) {
+    const x = (rand() - 0.5) * 120, z = (rand() - 0.5) * 120;
+    if (!openAt(x, z, 2)) continue;
+    const seed = ++walks, s = createSeal(x, z);
+    Object.assign(e, fresh);
+    let input = null, met = false, t = 0, last = null, since = 0, from = null;
+    const log = [];
+    for (let i = 0; i < 60 * 60 && !(met && !e.phase); i++) {
+      t += 1 / 60;
+      if (i % 90 === 0) { const a = rand() * Math.PI * 2; input = rand() < 0.2 ? null : { x: Math.cos(a), z: Math.sin(a) }; }
+      for (let k = 0; k < 2; k++) stepSeal(s, { input, target: null, boost: false }, 1 / 120, world);
+      if (!met && t >= 3) met = greet(t, s);
+      if (!met) continue;
+      const got = stepEchoes(t, 1 / 60, s, () => false, true);
+      assert.equal(got, -1, `walk ${seed}: caught while it is still saying hello`);
+      assert.ok(Number.isFinite(e.x + e.z) && echoes.slice(1).every((o) => !o.on), `walk ${seed}: not alone, or nowhere`);
+      if (e.phase === last) continue;
+      const d = Math.hypot(e.x - s.x, e.z - s.z), was = t - since;
+      if (last === "run") {
+        assert.ok(was > 0.7 && was < 1.3, `walk ${seed}: the run across takes ${was.toFixed(1)} s`);
+        assert.ok(Math.hypot(e.x - e.tx, e.z - e.tz) < 0.5 && openAt(e.x, e.z, 0.8), `walk ${seed}: it stops on no ground`);
+      }
+      if (last === "look") {
+        assert.ok(Math.abs(was - 1.2) < 0.05 && e.calls === fresh.calls + 1 && e.hopAt > 0, `walk ${seed}: looked ${was.toFixed(2)} s, ${e.calls} calls`);
+        assert.ok(d < 3 || s.speed > 11 || ((s.x - e.x) * Math.sin(e.heading) + (s.z - e.z) * Math.cos(e.heading)) / (d || 1) > 0.9, `walk ${seed}: it looks away`);
+      }
+      if (last === "wait") { assert.ok((d <= 7.3 && was > 0.4 && was <= 6.1) || (was >= 5.98 && was <= 6.1), `walk ${seed}: bolted after ${was.toFixed(1)} s at ${d.toFixed(1)} m`); from = [e.x, e.z]; }
+      if (last === "bolt") {
+        const run = Math.hypot(e.x - from[0], e.z - from[1]);
+        assert.ok(run > 11 && run < 13 && openAt(e.x, e.z, 0.8), `walk ${seed}: a bolt of ${run.toFixed(1)} m`);
+      }
+      log.push(e.phase);
+      [last, since] = [e.phase, t];
+    }
+    assert.deepEqual(log, ["run", "look", "wait", "bolt", "wait", "bolt", null], `walk ${seed}: ${log.join(" ")}`);
+    assert.ok(e.hx === e.x && e.hz === e.z, `walk ${seed}: its own way does not take over where it stands`);
+  }
+  // beside the pup that just held W it is 10 to 14 m ahead, on screen and not behind the igloo
+  Object.assign(e, fresh);
+  const w = createSeal(SPAWN.x, SPAWN.z, SPAWN.heading);
+  for (let i = 0; i < 360; i++) stepSeal(w, { input: { x: 0, z: -1 }, target: null, boost: false }, 1 / 120, world);
+  assert.ok(greet(3, w), "nobody comes to the pup at the igloo");
+  for (let i = 1; i <= 70; i++) stepEchoes(3 + i / 60, 1 / 60, w, () => false, true);
+  const ahead = Math.hypot(e.x - w.x, e.z - w.z);
+  assert.ok(ahead >= 10 && ahead <= 14 && e.z < w.z - 4 && seen(e.x, e.z, w), `it stands ${ahead.toFixed(1)} m off at (${e.x.toFixed(1)}, ${e.z.toFixed(1)})`);
+  Object.assign(e, fresh);
+
+  // a phone is narrow and the igloo fills it: the echo takes the open snow on the camera's side, and runs where it shows
+  const inView = () => [1, 0.75, 0.5, 0.25].filter((k) => openAt(e.tx + e.from * k, e.tz) && seen(e.tx + e.from * k, e.tz, w)).length;
+  greet(3, w);
+  assert.ok(inView() >= 3, `the run across shows at ${inView()} of 4 points`);
+  Object.assign(e, fresh);
+  assert.ok(greet(3, w, 4.6), "nobody comes to a phone at the igloo's door");
+  const off = Math.hypot(e.tx - w.x, e.tz - w.z);
+  assert.ok(Math.abs(e.tx - w.x) <= 2.6 && seen(e.tx, e.tz, w) && off >= 4 && off <= 6.5, `it stops ${off.toFixed(1)} m off at (${e.tx.toFixed(1)}, ${e.tz.toFixed(1)})`);
+  assert.ok(inView() >= 3, `on a phone the run across shows at ${inView()} of 4 points`);
+  Object.assign(e, fresh);
+  const open = createSeal(-20, 30);
+  assert.ok(greet(3, open, 4.6) && Math.abs(e.tx - open.x) <= 4.6 && seen(e.tx, e.tz, open), "no echo on a phone's open snow");
+  Object.assign(e, fresh);
+
+  // out of the world until it says hello: a pup that goes straight to its home first finds nothing to catch
+  const early = createSeal(SPAWN.x, SPAWN.z, SPAWN.heading);
+  for (let i = 1; i <= 180; i++) {
+    const dx = e.hx - early.x, dz = e.hz - early.z, far = Math.hypot(dx, dz);
+    for (let k = 0; k < 2; k++) stepSeal(early, { input: far > 0.5 ? { x: dx / far, z: dz / far } : null, target: null, boost: true }, 1 / 120, world);
+    assert.equal(stepEchoes(i / 60, 1 / 60, early, () => false, true), -1, "caught before it has said hello");
+    assert.ok(!e.on && !e.phase, "it is out before its hello");
+  }
+  assert.ok(Math.hypot(early.x - e.hx, early.z - e.hz) < 3, "the pup never got there");
+  assert.ok(greet(3, early), "no hello at its own home");
+  stepEchoes(3.02, 1 / 60, early, () => false, true);
+  assert.ok(e.on && e.phase === "run", `the first it is ever seen doing is ${e.phase}`);
+  Object.assign(e, fresh);
+
+  // the lit way: from the catch to its own seat, lanterns lighting one after another behind it, out once the pup is in the hall
+  layWay(3, { x: 8, z: -30 });
+  assert.ok(way.on && way.run && way.lamps.length > 8 && way.lamps.every((l) => l.lit === null && walkable(l.x, l.z, 0.2)), `${way.lamps.length} lanterns`);
+  const pup = { x: 8, z: -28 };
+  let clock = 0, order = 0;
+  while (way.run) {
+    assert.ok(!stepWay((clock += 0.1), 0.1, pup) && clock < 60, "the runner never gets home");
+    const up = way.lamps.filter((l) => l.lit !== null).length;
+    assert.ok(up >= order && way.lamps.slice(0, up).every((l) => l.lit !== null), "the lanterns light out of order");
+    order = up;
+  }
+  assert.equal(order, way.lamps.length);
+  assert.ok(Math.hypot(way.x - STATUES[3][0], way.z - STATUES[3][1]) < 0.1 && way.on, "the runner is not in its seat, or the lanterns went out");
+  assert.ok(stepWay(clock, 0.1, { x: HIDEOUT.hall.x, z: HIDEOUT.hall.z + 2 }) && !way.on, "the lanterns do not go out when the pup reaches the hall");
+
+  // no film until the pup has once been 20 m from where it woke
+  const bed = {};
+  assert.ok(filmsHeld(bed, { x: 0, z: 9 }) && filmsHeld(bed, { x: 0, z: -10 }), "a film starts beside the bed");
+  assert.ok(!filmsHeld(bed, { x: 0, z: -11.5 }) && !filmsHeld(bed, { x: 0, z: 9 }), "the hold comes back");
+  const near = { on: true, x: 8, z: -20 };
+  assert.ok(filmsHeld(bed, { x: 0, z: -18 }, near), "a film cuts into the first chase");
+  assert.ok(!filmsHeld(bed, { x: 0, z: 20 }, near) && !filmsHeld(bed, { x: 0, z: -18 }, { ...near, on: false }) && !filmsHeld(bed, { x: 0, z: -18 }, null), "films stay held far from it, or once it is home");
+  const controller = readFileSync("components/world/Controller.jsx", "utf8");
+  assert.match(controller, /filmsHeld\(/, "the controller does not hold the films");
+  // nor does the statue's own play cut into the chase (it asks nothing of the 20 m rule)
+  assert.ok(besideEcho({ x: 0, z: -18 }, near) && !besideEcho({ x: 0, z: 20 }, near) && !besideEcho({ x: 0, z: -18 }, null), "beside the echo");
+  assert.match(controller, /awayFromSpawn && homeGap < 4 && !first && !chasing/, "the statue's play starts before the first catch, or in the middle of the chase");
+  assert.match(controller, /first && approach === "home"/, "the igloo's own film starts before the first catch");
+  // no place title across the hello or the lit way, and none over the igloo before the hello
+  const hud = readFileSync("components/world/Hud.jsx", "utf8");
+  assert.match(hud, /\(echoes\[0\]\.phase \|\| way\.on\) && nextId !== LOW/, "a title covers the hello or the lit way");
+  assert.match(hud, /nextId === "home" && !getUi\(\)\.met && !story\.caught\.length/, "the igloo's title opens before the hello");
+  console.log("first minute: ok");
 }

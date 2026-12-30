@@ -19,7 +19,8 @@ import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js
 import { LAND_COLLIDERS, PATHS, SIGNPOSTS } from "../../../lib/world/land";
 import { dockPoint, ISLAND_RADIUS, PLACE_BY_ID, PLACES, SPAWN } from "../../../lib/world/places";
 import { RIVER, riverAt, waterGap } from "../../../lib/world/river";
-import { groundAt, heightAt, SEA_Y } from "../../../lib/world/terrain";
+import { sandAt } from "../../../lib/world/coast";
+import { beachAt, groundAt, heightAt, SEA_Y } from "../../../lib/world/terrain";
 import { mulberry32 } from "../life/spawn";
 import { C } from "../palette";
 
@@ -129,11 +130,11 @@ function buildRockBatch() {
   const icebergs = [
     buildIceberg(-134, 32, 5, 7),
     buildIceberg(110, 84, 7, 10),
-    buildIceberg(-100, 100, 6, 8),
+    buildIceberg(-128, 76, 6, 8), // out past the palm beach
   ];
 
   const rand = mulberry32(SEED + 3);
-  const rockPts = annulusPoints(8, SEED + 3, R - 14, R - 5, 6, [], 1.6);
+  const rockPts = annulusPoints(8, SEED + 3, R - 14, R - 5, 6, [], 1.6).filter(({ x, z }) => sandAt(x, z) < 0.1);
   const rocks = rockPts.map(({ x, z }) => {
     const radius = 0.8 + rand() * 0.8;
     const geo = new IcosahedronGeometry(radius, 0).toNonIndexed();
@@ -166,7 +167,7 @@ function buildFloeTemplate() {
 
 function buildFloes() {
   const rand = mulberry32(SEED + 4);
-  const points = annulusPoints(14, SEED + 4, R + 10, R + 32, 3).filter(({ x, z }) => heightAt(x, z) < SEA_Y - 1.5);
+  const points = annulusPoints(14, SEED + 4, R + 10, R + 32, 3).filter(({ x, z }) => heightAt(x, z) < SEA_Y - 1.5 && beachAt(x, z) < 0.5); // no floes off the palm beach
   return points.map(({ x, z }) => ({
     x,
     z,
@@ -210,7 +211,9 @@ function coastBand(from, to, y, colorAt, skipRiver) {
   for (let i = 0; i < SEA_SEGS; i++) {
     const w0 = line[i];
     const w1 = line[i + 1];
-    if (!w0 || !w1 || (skipRiver && (w0.river || w1.river))) continue;
+    const a = (i / SEA_SEGS) * Math.PI * 2;
+    // skipRiver is the foam's: no foam on the river's mouth, nor under the palm beach's own surf
+    if (!w0 || !w1 || (skipRiver && (w0.river || w1.river || beachAt(Math.cos(a) * w0.r, Math.sin(a) * w0.r) > 0.5))) continue;
     const quad = [[at(i, from), 0], [at(i + 1, from), 0], [at(i, to), 1], [at(i + 1, to), 0 + 1], [at(i, to), 1], [at(i + 1, from), 0]];
     for (const [p, t] of quad) {
       positions.push(...p);
@@ -239,7 +242,7 @@ function buildFoam() {
 
 function buildBoulders() {
   const rand = mulberry32(SEED + 5);
-  const points = annulusPoints(24, SEED + 5, 10, R - 6, 5, [], 1.4);
+  const points = annulusPoints(24, SEED + 5, 10, R - 6, 5, [], 1.4).filter(({ x, z }) => sandAt(x, z) < 0.1);
   const ice = [];
   const deepIce = [];
   points.forEach(({ x, z }, i) => {
