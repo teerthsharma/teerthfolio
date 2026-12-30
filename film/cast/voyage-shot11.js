@@ -28,6 +28,10 @@ function near(P, t) {
   }
 }
 
+// the hat always hid the flat top of his hair: a round cap with three tufts, its lower edge lost in the bust's own black
+const CROWN = [[505, 190, 1], [514, 130], [548, 90], [584, 74], [592, 46, 1], [618, 66], [648, 36, 1], [666, 65], [704, 58, 1], [712, 82], [748, 106], [770, 144], [775, 190, 1]];
+const cap = (P) => { P.fill([...CROWN, [752, 166], [640, 162], [528, 166]], { col: "#1c1a26", col2: "#05040a", grad: [590, 80, 650, 160], hard: 0.6 }); P.line(CROWN, CROWN.map((_, i) => (i % 12 ? 6 : 0)), H.INK); };
+
 const TURN = 0.35, POP = TURN + 4 / 24 - 0.02;
 function cyan(P) {
   const tone = (c) => c && rgb(c).map((v, i) => v * [0.72, 1.08, 1.18][i] + [0, 0.13, 0.2][i]), D = Object.create(P);
@@ -60,7 +64,7 @@ export function shot11(F, t) {
   // his whole drawing, squeezed for two frames before the column takes him; a layer each, since every cut costs points
   const k = 0.46, sx = n === 0 ? 0.8 : n === 1 ? 0.55 : 1, sy = n === 0 ? 1.06 : n === 1 ? 1.12 : 1, me = { t: d, lid: 0.5, shade: 0.55, sure: 0.9, wear: n < 0, rim: "#7ff4ff" };
   const him = (draw) => F.cels((P) => P.with((x, y) => [PUP[0] + (x - 640) * k * sx, PUP[1] + 46 + (118 + (y - 700) * k) * sy, k], () => draw(P)), cam);
-  if (n === 0 || n === 1) him((P) => { P.with((x, y) => [x + 3, y + 15], () => H.bust(flat(P, [0.25, 1.35, 1.6]), me)); H.bust(cyan(P), me); });
+  if (n === 0 || n === 1) him((P) => { P.with((x, y) => [x + 3, y + 15], () => { const g = flat(P, [0.25, 1.35, 1.6]); H.bust(g, me); cap(g); }); const c = cyan(P); H.bust(c, me); cap(c); });
   if (n < 0) {
     him((P) => { P.with((x, y) => [x + 3, y + 15], () => H.bust(flat(P, [0.25, 1.35, 1.6]), me)); H.bust(P, me); });
     const level = mix(820, 500, smooth(0.02, TURN, t));

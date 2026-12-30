@@ -19,22 +19,20 @@ function underside(P, t) {
   P.line(lip, [3, 6, 8, 9, 8, 6, 3], [0.85, 1.25, 1.6], { z: 30, a1: 0.9 });
   for (const [i, x] of [356, 414, 532, 748, 866, 924].entries()) { const y = flap(x, 214 - 196 * Math.max(0, 1 - ((x - 640) / 320) ** 2)); P.line([[x, y + 4], [x + (x - 640) * 0.06, y - 30 - 14 * Math.sin(t * 40 + i * 2)]], [6, 0], "#eeb548", { z: 30, ink: STRAW.ink }); }
 }
-// a mane from each temple, up along the inside of the brim and out past its edge: one outline, so no line crosses a root
-const LOCKS = [[10, 100], [28, 160], [44, 176], [58, 152], [70, 94]]; // degrees from upright, reach past the hair
-function locks(P, t) {
-  for (const m of [-1, 1]) {
-    const at2 = (deg, r, v = 0, c) => { const g = (deg * Math.PI) / 180; return [640 + m * (108 + r * Math.sin(g) - v * Math.cos(g)), 232 - r * Math.cos(g) - v * Math.sin(g), ...(c ? [1] : [])]; };
-    const locks_ = LOCKS.map(([deg, len], i) => {
-      const w = Math.sin(t * (29 + 7 * i) + i * 2.3 + m), next = i < 4 ? (deg + LOCKS[i + 1][0]) / 2 : 82;
-      return { deg, len, w, next, tip: at2(deg, 66 + len, 15 * w, true) };
-    });
-    const q = [at2(0, 56, 0, true)];
-    for (const { deg, len, w, next, tip } of locks_) q.push(at2(deg - 6, 66 + len * 0.5, -9 - 5 * w), tip, at2(deg + 5, 66 + len * 0.46, -14 - 5 * w), at2(next, 62, 0, true));
-    q.push([640 + m * 152, 282, 1], [640 + m * 128, 254], [640 + m * 112, 196]);
-    P.fill(q, { z: 24, col: "#3f4466", col2: "#171522", grad: [...at2(45, 190), ...at2(45, 40)], hard: 0.55, ink: H.INK, inkW: 5 });
-    for (const { deg, len, w, next } of locks_) {
-      P.line([at2(deg, 58, 0), at2(deg - 1, 66 + len * 0.34, -5 - 3 * w), at2(deg, 66 + len * 0.66, 3 * w)], [0, 6, 0], "#93a4e4", { z: 24 });
-      P.line([at2(next, 60), at2(next - 6, 38), at2(next - 16, 20)], [5, 3, 0], H.INK, { z: 24 });
+// five thin locks a side, each rooted on the hair's edge, streaming up inside the brim; in water the tips go into bubbles
+const LENS = [136, 98, 140, 82, 106];
+export function locks(P, t, k = 1, wet = true) {
+  for (const m of [-1, 1]) for (let i = 0; i < 5; i++) {
+    const u = i / 4, g = ((3 + 22 * u) * Math.PI) / 180, dx = m * Math.sin(g), dy = -Math.cos(g), L = LENS[i] * k * (m < 0 ? 1 : 0.9 + 0.2 * (i % 2));
+    const at2 = (r, v, c) => [640 + m * (88 + 56 * u) + dx * r - dy * m * v, 172 + 52 * u + dy * r + dx * m * v, ...(c ? [1] : [])];
+    const sway = 6 * Math.sin(t * (21 + 3 * i) + i * 2.3 + m), tip = at2(L, sway - 3, true), a = at2(0, -14, true), b = at2(0, 14, true), p = at2(L * 0.5, 1), q = at2(L * 0.46, 17 + sway * 0.4);
+    P.fill([a, p, tip, q, b], { col: "#3f4466", col2: "#171522", grad: [...at2(L * 0.8, 0), ...at2(0, 0)], hard: 0.55 });
+    // inked along the two sides only, so that no line crosses a root
+    P.line([a, p, tip], [0, 4.5, 3], H.INK); P.line([tip, q, b], [3, 4.5, 0], H.INK);
+    if (i === 2) P.line([at2(10, 4), at2(L * 0.45, 9), at2(L * 0.74, 5 + sway * 0.6)], [0, 8, 0], "#aebdf4");
+    if (wet) for (let j = 0; j < 3; j++) {
+      const v = (t * 2.4 + hash(i * 5 + j + m)) % 1, x = tip[0] + 16 * (hash(i + j * 7) - 0.5), y = tip[1] + 8 - 46 * v, r = (3 + 4 * hash(i * 3 + j)) * (1 - 0.5 * v);
+      P.fill(oval(x, y, r, r, 10), { col: "#e8f8ff", col2: "#3f9ae8", grad: [x, y - r, x, y + r], ink: "#0a2a70", inkW: 2, a1: 0.9, wob: 0 });
     }
   }
 }

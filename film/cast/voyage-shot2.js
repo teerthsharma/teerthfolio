@@ -153,18 +153,20 @@ function breach(P, t) {
 
 export function shot2(F, t) {
   const up = outBack(ramp(0.04, 0.46, t)), push = smooth(0.3, 0.92, t), d = twos(t);
+  // the hold's one event, at 1.95 s: the figurehead's lids drop and the lens goes in
+  const lid = 0.55 * ramp(0.55, 0.675, t), dive = 1 + 0.06 * smooth(0.55, 0.9, t);
   const dy = -8.5 * (1 - up) - 0.15 * Math.sin(Math.max(0, t - 0.46) * 9), roll = -0.16 * (1 - outCubic(ramp(0.05, 0.62, t))) + 0.035 * Math.sin(t * 5);
   const pr = view({ eye: [-4.2 + 1.2 * push, 0.3, -9.6 + 0.8 * push], to: [-0.5, 4.9, 2], f: 990, roll, dy });
-  const cam = { x: 640, y: 360, zoom: 1.02 + 0.07 * push };
-  vortex(F, t, { y: 640, flat: 2.6, cam: { zoom: 1 + 0.05 * push } });
+  const cam = { x: 640, y: 360, zoom: (1.02 + 0.07 * push) * dive };
+  vortex(F, t, { y: 640, flat: 2.6, cam: { zoom: (1 + 0.05 * push) * dive } });
   F.cels((P) => {
-    vessel(P, pr, { t: d, wet: smooth(0.14, 0.3, t), pup: () => { const a = pr([-3.5, deckY(2.6) + 2.0, 2.6]); at(P, { x: a[0], y: a[1], s: (a[2] * 0.9) / 230, ang: -0.1 }, () => H.pupFace(P, { t: d, halo: false, open: 1, wow: t < 0.5 ? 0.8 : 0 }), 640, 330); } });
+    vessel(P, pr, { t: d, lid, wet: smooth(0.14, 0.3, t), pup: () => { const a = pr([-3.5, deckY(2.6) + 2.0, 2.6]); at(P, { x: a[0], y: a[1], s: (a[2] * 0.9) / 230, ang: -0.1 }, () => H.pupFace(P, { t: d, halo: false, open: 1, wow: t < 0.5 ? 0.8 : 0 }), 640, 330); } });
   }, cam);
   F.cels((P) => {
     breach(P, t);
     const surge = 1 + 0.8 * Math.sin(Math.PI * ramp(0.06, 0.5, t));
     for (const [x, y, w, h, s] of [[90, 726, 210, 100, 1], [1180, 716, 240, 126, 8], [350, 770, 180, 74, 3], [920, 772, 200, 82, 5], [640, 790, 230, 60, 11]]) wave(P, x, y + 9 * Math.sin(t * 6 + s), w, h * surge, t, s);
     if (t > 0.1) { S.spray(P, t - 0.1, { x: 280, y: 720, n: 24, k: 1.2, seed: 3 }); S.spray(P, t + 0.2, { x: 1010, y: 720, n: 24, k: 1.2, seed: 19 }); }
-  });
+  }, { x: 640, y: 360, zoom: dive });
   return { ...LOOK, bloom: 0.4, zoomBlur: 0.1 * Math.exp(-t * 8) + 0.05 * Math.exp(-Math.abs(t - 0.2) * 12), flash: 0.75 * (1 - smooth(0, 0.14, t)), flashC: [0.7, 0.92, 1] };
 }

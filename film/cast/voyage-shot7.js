@@ -7,6 +7,7 @@ import { oval } from "./hero-kit.js";
 import * as H from "./straw-seal.js";
 import * as S from "./straw-seal-set.js";
 import { figurehead } from "./voyage.js";
+import { locks } from "./voyage-shot8.js";
 import { at, falls, LOOK, soap, updraft } from "./voyage-kit.js";
 
 export const TIP = 0.85;
@@ -213,11 +214,6 @@ function aboard(F, t) {
   return { ...LOOK, bars: 0.085 + 0.04 * breath, vig: 0.24 + 0.22 * breath, bloom: 0.42, zoomBlur: 0.035 * (1 - smooth(0.2, 0.5, t)) + 0.02 * coil, zoomAt: [0.62, 0.45], sat: 1.08 + 0.08 * breath };
 }
 
-// a lock of black hair blown straight up: root (x, y), length, lean, half width
-function lock(P, x, y, L, lean, w) {
-  P.fill([[x - w, y + 14], [x - w * 0.62 + lean * 0.3, y - L * 0.45], [x + lean, y - L, 1], [x + w * 0.45 + lean * 0.5, y - L * 0.42], [x + w, y + 14]], { col: "#3f4466", col2: "#14121e", grad: [x - w, y, x + w, y - L * 0.6], hard: 0.6, ink: INK, inkW: 6 });
-  P.line([[x - w * 0.3, y], [x - w * 0.2 + lean * 0.4, y - L * 0.55]], [0, 7, 0], "#8d9ac8");
-}
 // the hull from under, the ship falling: keel out of the lower left, stern far and narrow up to the right. origin: the figurehead
 function keelUp(P) {
   const hull = [[-210, 30, 1], [0, -30], [220, -130], [430, -270], [600, -420, 1], [668, -386, 1], [610, -290], [450, -120], [280, 70], [90, 260], [-220, 500], [-960, 900, 1], [-960, 330, 1], [-520, 90], [-330, 10]];
@@ -254,7 +250,7 @@ function riding(P, t) {
     for (const [x, y] of [[196, 424], [252, 386]]) P.fill(oval(X(x), y + up, 13, 13, 12), { col: "#ffdd5c", ink: INK, inkW: 4 });
   }
   H.bust(P, { t, lid: 0.36, shade: 0.55, sure: 1, wear: false, rim: "#a8f0ff" });
-  for (const m of [-1, 1]) for (const [x, y, L, lean, wd] of [[132, 196, 112, 46, 26], [150, 252, 84, 62, 22], [118, 150, 88, 18, 24]]) lock(P, 640 + m * x, y, L + w(x), m * lean, wd);
+  locks(P, t, 0.6, false);
   at(P, { x: 646, y: 118, s: 1.04, ang: -0.07 }, () => H.hat(P, { t, rim: "#a8f0ff" }), 640, 150);
 }
 

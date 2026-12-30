@@ -49,7 +49,7 @@ export function shot3(F, t) {
       }
     } else {
       const up = outBack(ramp(0.56, 0.74, t));
-      at(P, { x: 640, y: 344 + 34 * (1 - up), s: 1.15 }, () => H.bust(P, { t: d, lid: mix(0.06, 0.6, outBack(ramp(0.64, 0.82, t))), shade: mix(1, 0.88, up), glow: smooth(0.66, 0.8, t), sure: mix(0.2, 0.9, up), pitch: mix(0.34, -0.04, up), rim: warm > 0.5 ? "#ffd67a" : "#8fd4ff" }), 640, 255);
+      at(P, { x: 640, y: 344 + 34 * (1 - up), s: 1.15 }, () => H.bust(P, { t: d, lid: mix(0.06, 0.6, outBack(ramp(0.64, 0.82, t))), shade: mix(1, 0.88, up), glow: smooth(0.66, 0.8, t), sure: mix(0.2, 0.9, up), pitch: -0.04, rim: warm > 0.5 ? "#ffd67a" : "#8fd4ff" }), 640, 255);
     }
   }), cam);
   if (on) F.cels((P) => {

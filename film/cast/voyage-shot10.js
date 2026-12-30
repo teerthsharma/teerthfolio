@@ -121,13 +121,13 @@ function aboard(P, t, back) {
       return;
     }
     H.bust(P, me);
-    // the paw alone: the flipper's first fill is its straight arm, and raised() draws a jointed one instead
-    const D = Object.create(P); let n = 0; D.fill = (q, f) => { if (n++) P.fill(q, f); };
+    // the paw alone: no straight arm (the flipper's first fill) and no soft wrist patch; raised() draws a jointed arm
+    const D = Object.create(P); let n = 0; D.fill = (q, f) => { if (n++ && !f.soft) P.fill(q, f); };
     at(D, { x: 864, y: 140, s: 0.62, ang: -0.62 }, () => H.flipper(D, { rim: "#7ff4ff" }), 640, 430);
   }, 640, 250);
 }
 function raised(P) {
-  const q = [[1208, 192, 1], [1194, 266], [1194, 356], [1174, 412], [1122, 428], [1068, 402], [1026, 352], [1022, 296], [1058, 270], [1090, 296], [1112, 326, 1], [1128, 282], [1142, 250, 1]];
+  const q = [[1208, 172, 1], [1194, 266], [1194, 356], [1174, 412], [1122, 428], [1068, 402], [1026, 352], [1022, 296], [1058, 270], [1090, 296], [1112, 326, 1], [1128, 262], [1142, 230, 1]];
   P.fill(q, { col: "#c6c7d0", col2: "#666a7c", grad: [1120, 250, 1190, 420], hard: 0.6, ink: H.INK, inkW: 8, tex: 0.25, rim: "#7ff4ff", rimW: 14, rimDir: [0.8, 0.6] });
   P.line([[1112, 326], [1134, 356], [1140, 386]], [8, 6, 0], H.INK, { clip: q });
   for (const [x, y, r] of [[1164, 276, 9], [1090, 362, 7], [1170, 340, 5]]) P.fill(oval(x, y, r, r * 0.8, 10), { col: "#434a68", a1: 0.7, clip: q });
@@ -171,11 +171,11 @@ function breaking(F, t) {
     for (let i = front ? 0 : 1; i < 26; i += 2) {
       const g = -3.14159 * hash(i + 11) + (front ? 0.5 * (hash(i) - 0.5) : 0), v = 0.45 + hash(i + 23), out = 170 + 640 * v * outCubic(ramp(0, 0.45, a));
       const x = BREACH[0] + Math.cos(g) * out * (front ? 1.15 : 0.95), sy = BREACH[1] + Math.sin(g) * out * 0.62 + (front ? 60 : 0) + 420 * a * a;
-      if (front && Math.abs(x - 930) < 220 && sy < 480) continue;
+      if (front && ((Math.abs(x - 930) < 220 && sy < 480) || Math.hypot(x - 136, sy - 214 - rise - climb) < 150)) continue;
       shard(P, x, sy, (front ? 26 + 40 * hash(i + 4) ** 2 : 18 + 30 * hash(i + 4)) * (0.7 + up * 0.5), g + a * 9 * (hash(i) - 0.5), i);
     }
   };
-  const ringAt = [932, 270], lip = BREACH[1] + 34, climb = -50 * smooth(0.16, 0.36, a);
+  const ringAt = [932, 270], lip = BREACH[1] + 34, climb = -25 * smooth(0.16, 0.36, a);
   // the hole's near rim: the same nine points bound the dark, cut what rises out of it, and are drawn as its lit edge
   const near = Array.from({ length: 9 }, (_, i) => { const g = (i / 8) * Math.PI, k = (i % 2 ? 0.92 : 1.06) + 0.1 * hash(i + 71); return [620 + Math.cos(g) * 640 * k, lip + Math.sin(g) * 140 * k, i % 8 ? 0 : 1]; });
   const under = [...near, [-400, lip, 1], [-400, 2000, 1], [1700, 2000, 1], [1700, lip, 1]];
@@ -200,8 +200,8 @@ function breaking(F, t) {
     D.fill = (q, f) => { P.fill(q, f); keep(); }; D.line = (q, w, c, f) => { P.line(q, w, c, f); keep(); };
     D.with((x, yy) => [x, yy + dy, 1], () => draw(D));
   }, cam);
-  layer(rise * 0.6 + climb, (D) => { D.fill(oval(940, 380, 300, 250, 30), { col: [0.1, 0.55, 0.9], add: 1, soft: 150, a1: 0.6, wob: 0 }); aboard(D, d, true); });
-  layer(rise * 0.6 + climb, (D) => { raised(D); aboard(D, d, false); });
+  layer(rise * 0.6 + climb + 55, (D) => { D.fill(oval(940, 380, 300, 250, 30), { col: [0.1, 0.55, 0.9], add: 1, soft: 150, a1: 0.6, wob: 0 }); aboard(D, d, true); });
+  layer(rise * 0.6 + climb + 55, (D) => { raised(D); aboard(D, d, false); });
   layer(rise + climb, (D) => { standing(D); runoff(D, t); at(D, { x: 136, y: 214, s: 0.7, ang: -0.42 }, () => figurehead(D, { t: d, lid: 0.55, rim: "#9fecff" }), 640, 360); });
   F.cels((P) => {
     P.line(near, near.map(() => 26), "#0a2c48", { wob: 0 }); P.line(near, near.map(() => 13), "#5cd8f4", { wob: 0 }); P.line(near.map(([x, y]) => [x, y - 4]), near.map(() => 4), "#f0feff", { wob: 0 });
