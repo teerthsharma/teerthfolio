@@ -12,7 +12,7 @@ import { strike } from "../strike.js";
 
 export const dur = 18.75;
 export const fps = 24;
-const HOME = 17.95, PUP = [653, 548];
+const HOME = 17.95, PUP = [645, 580];
 const LOOK = { bloom: 0.45, knee: 0.95, vig: 0.3, grain: 0.022, fringe: 0.002, bars: 0.085, sat: 1.06 };
 // every colour laid over the dock's own plate, for the day the ground under the pup changes: its shadow, the dark round it on the way in
 // and on the way out, the light he turns into, its glow and its sparks
