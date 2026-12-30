@@ -122,7 +122,7 @@ const { meshes, floats, lights } = await page.evaluate((STRIDE) => {
         const vc = m.vertexColors && col ? [0, 1, 2].map((q) => (col.getComponent(i, q) + col.getComponent(j, q) + col.getComponent(l, q)) / 3) : [1, 1, 1];
         const base = (m.color ? [m.color.r, m.color.g, m.color.b] : [0.2, 0.2, 0.2]).map((v, q) => v * vc[q] * tint[q]); // a written shader states no colour
         out.set(base, at + 9);
-        const glow = m.emissive ? [m.emissive.r, m.emissive.g, m.emissive.b].map((v) => v * m.emissiveIntensity) : [0, 0, 0];
+        const glow = m.emissive ? [m.emissive.r, m.emissive.g, m.emissive.b].map((v) => v * m.emissiveIntensity) : m.userData.lamp ?? [0, 0, 0];
         out.set(glow, at + 12);
         out[at + 15] = terrain ? 1 : 0;
         out[at + 16] = meshes.length - 1;

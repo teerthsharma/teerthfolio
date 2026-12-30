@@ -17,19 +17,21 @@ import { COLONY } from "./life/seals-seed";
 cull.hold = () => live.stageOn || getUi().cutscene != null;
 
 const RUN = [14 / 26, -12 / 26]; // ground metres per metre of height, away from Island.jsx's sun
-// shade(): what taking the sun away multiplies sunlit snow by (linear), and nothing where the bake already has it shaded. The
+// shade(): what taking the sun away multiplies sunlit ground by (linear; SNOW unless uTint says), and nothing where the bake already has it shaded. The
 // test is the one for standing things in lib/world/shading.js, so a plinth or a road is not taken for the dark ground under it.
+const SNOW = [0.39, 0.53, 1.0];
 const SHADE = /* glsl */ `
   uniform sampler2D tSun;
   uniform vec4 uRect;
   uniform float uBake, uStrength;
+  uniform vec3 uTint;
   varying vec3 vW;
   vec4 shade(float amount) {
     float y = max(vW.y + 0.15, 0.0);
     float top = texture2D(tSun, (vW.xz + vec2(${RUN}) * y - uRect.xy) * uRect.zw).g;
     top *= top * 90.0; // the height of the first thing the sun ray meets on its way up
     float sun = mix(1.0, smoothstep(top * 0.98 - 0.45, top * 0.99 - 0.15, y), uBake);
-    return vec4(mix(vec3(1.0), vec3(0.39, 0.53, 1.0), amount * uStrength * sun), 1.0);
+    return vec4(mix(vec3(1.0), uTint, amount * uStrength * sun), 1.0);
   }`;
 
 const multiply = ({ uniforms, ...rest }) => new ShaderMaterial({
@@ -37,7 +39,7 @@ const multiply = ({ uniforms, ...rest }) => new ShaderMaterial({
   blending: CustomBlending,
   blendSrc: ZeroFactor,
   blendDst: SrcColorFactor,
-  uniforms: { tSun: TINT.tSun, uRect: TINT.uRect, uBake: TINT.uBake, ...uniforms },
+  uniforms: { tSun: TINT.tSun, uRect: TINT.uRect, uBake: TINT.uBake, uTint: { value: new Vector3(...SNOW) }, ...uniforms },
   ...rest,
 });
 
@@ -63,11 +65,12 @@ export function groundUnderFlyer(out, x, y, z) {
 }
 
 // begin: GLSL that makes `transformed` out of `position` (the gulls flap there). userData.lay is the mesh's onBeforeRender.
-export function flatShadow({ begin = "vec3 transformed = position;", head = "", uniforms, lift = 0.04, strength = 0.9 } = {}) {
+export function flatShadow({ begin = "vec3 transformed = position;", head = "", uniforms, lift = 0.04, strength = 0.9, tint = SNOW } = {}) {
   const m = multiply({
     depthFunc: LessDepth,
     uniforms: {
       ...uniforms,
+      uTint: { value: new Vector3(...tint) },
       uStrength: { value: strength }, uOn: { value: 1 }, uLift: { value: lift },
       uGround: { value: new Vector3(0, 0, 0.02) }, uToClip: { value: new Matrix4() }, uPort: { value: new Vector4() },
     },
