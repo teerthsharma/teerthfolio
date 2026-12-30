@@ -35,7 +35,7 @@ const dummy = new Object3D();
 export default function LabDecor({ place, radius }) {
   const R = radius;
   const h = hash(place.id);
-  const side = place.id === "p-tangle" ? -1 : h & 1 ? 1 : -1; // tangle's annex stands west: its cap sat between the lens and the pup
+  const side = { "p-tangle": -1, "p-sigmoid": 1 }[place.id] ?? (h & 1 ? 1 : -1); // these two stood between the lens and the pup
   const tall = 6.5 + (h % 4); // tower height 6.5-9.5 m
   const A = place.color;
   const body = `#${new Color("#f4ead8").lerp(new Color(A), 0.35).getHexString()}`; // a tinted tower, not a cream clone

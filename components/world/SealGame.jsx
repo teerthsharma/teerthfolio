@@ -7,6 +7,7 @@ import dynamic from "next/dynamic";
 import { useEffect, useRef } from "react";
 import { preload } from "react-dom";
 import { getUi, live, setUi, useUi } from "../../lib/world/store";
+import { ARRIVE, ORIGIN } from "../../lib/world/below";
 import { PLACE_BY_ID, dockPoint } from "../../lib/world/places";
 import Hud from "./Hud";
 import "./land/ground-start";
@@ -202,9 +203,12 @@ export default function SealGame({ spawn }) {
       const dock = dockPoint(place);
       Object.assign(live.seal, { x: dock.x, z: dock.z, vx: 0, vz: 0, heading: Math.PI });
     }
+    const below = params.has("below") || place?.section === "below";
+    if (below) setUi({ below: true });
+    if (below && !place) Object.assign(live.seal, { x: ORIGIN.x + ARRIVE.x, z: ORIGIN.z + ARRIVE.z });
     const at = params.get("at")?.split(",").map(Number);
-    if (at?.length === 2 && at.every(Number.isFinite)) Object.assign(live.seal, { x: at[0], z: at[1], vx: 0, vz: 0, heading: Math.PI });
-    if (params.has("play") || place || at) setUi({ started: true, direct: true });
+    if (at?.length === 2 && at.every(Number.isFinite)) Object.assign(live.seal, { x: at[0] + (below ? ORIGIN.x : 0), z: at[1], vx: 0, vz: 0, heading: Math.PI });
+    if (params.has("play") || place || at || below) setUi({ started: true, direct: true });
     if (spawn && place && !params.has("spawn")) setUi({ open: place.id });
   }, [spawn]);
 

@@ -14,7 +14,9 @@ import { HIGHWAY } from "../../../lib/world/land";
 import { DISTRICTS, ISLAND_RADIUS, PLACES, PLACE_BY_ID, ZONE_BY_ID } from "../../../lib/world/places";
 import { WATERS } from "../../../lib/world/river";
 import { AIR, ELLIPSES } from "../../../lib/world/regions";
+import { nearestEcho } from "../../../lib/world/echoes";
 import { live } from "../../../lib/world/store";
+import { story } from "../../../lib/world/story";
 import { IconMap } from "./icons";
 
 // The design size; CSS scales the rendered box up above 720px (the viewBox
@@ -43,19 +45,29 @@ function meant(e) {
 const nameOf = (place) => (place.section === "upstream" ? `${place.repo.split("/").pop()} #${place.pr}` : place.name);
 const waterPoints = (points) => points.map(([x, z]) => project(x, z).join(",")).join(" ");
 
-export default function Minimap({ onSelect }) {
+// Both worlds' maps fold the same way: phones start collapsed so the map doesn't sit on top of the near-prompt;
+// desktop keeps it open (and CSS forces it open above 720px regardless).
+export function useFold() {
   const [open, setOpen] = useState(true);
-  const [hover, setHover] = useState(null);
-  const sealRef = useRef(null);
-  const svgRef = useRef(null);
-  const marked = useRef(null);
-  const last = useRef({ x: Infinity, z: Infinity }); // forces the first tick to draw
-
-  // Phones start collapsed so the map doesn't sit on top of the near-prompt;
-  // desktop keeps it open (and CSS forces it open above 720px regardless).
   useEffect(() => {
     if (window.matchMedia?.("(max-width: 720px)").matches) setOpen(false);
   }, []);
+  const toggle = (
+    <button type="button" className="minimap-toggle" aria-expanded={open} aria-label={open ? "Hide map" : "Show map"} onClick={() => setOpen((o) => !o)}>
+      <IconMap />
+    </button>
+  );
+  return [open, toggle];
+}
+
+export default function Minimap({ onSelect }) {
+  const [open, toggle] = useFold();
+  const [hover, setHover] = useState(null);
+  const sealRef = useRef(null);
+  const svgRef = useRef(null);
+  const echoRef = useRef(null);
+  const marked = useRef(null);
+  const last = useRef({ x: Infinity, z: Infinity }); // forces the first tick to draw
 
   useEffect(() => {
     if (!open) return;
@@ -77,6 +89,10 @@ export default function Minimap({ onSelect }) {
         svgRef.current?.querySelector("[data-target]")?.removeAttribute("data-target");
         if (target) svgRef.current?.querySelector(`[data-id="${target}"]`)?.setAttribute("data-target", "");
       }
+      // once one is home, the nearest still loose pulses on the map
+      const echo = story.caught.length ? nearestEcho(live.seal) : null;
+      const spot = echo ? project(echo.x, echo.z) : [-99, -99];
+      echoRef.current?.setAttribute("transform", `translate(${spot[0]} ${spot[1]})`);
       raf = requestAnimationFrame(tick);
     };
     raf = requestAnimationFrame(tick);
@@ -85,15 +101,7 @@ export default function Minimap({ onSelect }) {
 
   return (
     <div className="minimap" data-open={open}>
-      <button
-        type="button"
-        className="minimap-toggle"
-        aria-expanded={open}
-        aria-label={open ? "Hide map" : "Show map"}
-        onClick={() => setOpen((o) => !o)}
-      >
-        <IconMap />
-      </button>
+      {toggle}
       <div className="minimap-panel">
         <svg
           ref={svgRef}
@@ -164,6 +172,7 @@ export default function Minimap({ onSelect }) {
             const [x, y] = project(home.x, home.z);
             return <circle data-id={home.id} cx={x} cy={y} r={6} tabIndex={-1} className="minimap-home" />;
           })()}
+          <g ref={echoRef} className="minimap-echo"><circle r={3} /><circle r={3} /></g>
           <g ref={sealRef} className="minimap-seal">
             <circle r={5} className="minimap-seal-ring" />
             <path d="M0 9L-3 3L3 3Z" className="minimap-seal-heading" />

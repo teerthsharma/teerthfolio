@@ -39,7 +39,7 @@ function setColor(geometry, rgb) {
   return geometry;
 }
 
-function buildBody() {
+export function buildBody() {
   const profile = [
     [0, 0], [0.3, 0.08], [0.36, 0.3], [0.33, 0.55], [0.24, 0.78], [0.12, 0.9], [0, 0.93],
   ].map(([r, y]) => new Vector2(r, y));
@@ -91,14 +91,14 @@ function buildBody() {
 
 // Sphere squashed flat, one end at the pivot (the shoulder), so rotating the
 // mesh swings the flipper like an arm.
-function buildFlipper() {
+export function buildFlipper() {
   const g = new SphereGeometry(1, 12, 8);
   g.scale(0.07, 0.26, 0.12); // 0.14 m across: 0.05 read as a thread at 35 m
   g.translate(0, -0.26, 0); // pivot (top end) sits at the local origin
   return setColor(g, new Color(C.charcoal));
 }
 
-function buildFoot() {
+export function buildFoot() {
   const g = new SphereGeometry(1, 10, 6);
   g.scale(0.09, 0.04, 0.13);
   return setColor(g, new Color("#ffb23e"));

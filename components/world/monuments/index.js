@@ -3,6 +3,7 @@
 // its own without touching this registry.
 import Aether from "./Aether";
 import Arena from "./Arena";
+import Asmodeus from "./Asmodeus";
 import Caustic from "./Caustic";
 import Certify from "./Certify";
 import Chain from "./Chain";
@@ -19,6 +20,7 @@ import Prune from "./Prune";
 import Refuse from "./Refuse";
 import Schedule from "./Schedule";
 import Settle from "./Settle";
+import Sigmoid from "./Sigmoid";
 import Smatrix from "./Smatrix";
 import Transport from "./Transport";
 import Units from "./Units";
@@ -47,4 +49,6 @@ export const SCULPTURES = {
   certify: Certify, // separatrix
   refuse: Refuse, // planimeter
   link: Link, // tangle
+  asmodeus: Asmodeus, // Asmodeus
+  sigmoid: Sigmoid, // sigmoid
 };

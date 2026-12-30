@@ -15,10 +15,10 @@
 import { Canvas, useFrame, useStore, useThree } from "@react-three/fiber";
 import { WebGLRenderer } from "three";
 import { Component, Suspense, useEffect, useRef, useState } from "react";
-import { PLACES, dockPoint } from "../../lib/world/places";
+import { PLACES } from "../../lib/world/places";
 import { buildOccluders } from "../../lib/world/occluders";
 import { lightReady } from "../../lib/world/shading";
-import { getUi, live, setUi } from "../../lib/world/store";
+import { getUi, live, setUi, useUi } from "../../lib/world/store";
 import { BUILDINGS } from "./buildings";
 import { groundPending } from "./land/ground";
 import Atmosphere from "./Atmosphere";
@@ -26,8 +26,10 @@ import { openBoot } from "./boot";
 import CameraRig from "./CameraRig";
 import Districts from "./Districts";
 import Controller from "./Controller";
+import Below from "./Below";
 import Blast from "./Blast";
 import Effects from "./Effects";
+import { goTo } from "./goto";
 import Harbour from "./Harbour";
 import Island from "./Island";
 import LabDecor from "./LabDecor";
@@ -45,6 +47,9 @@ import LoopCounter from "./LoopCounter";
 import Cutscene from "./cutscene/Cutscene";
 import EngineCut from "../anime/EngineCut";
 import FilmCut from "../film/FilmCut";
+import Echoes from "./life/Echoes";
+import Events from "./life/Events";
+import Hunt from "./Hunt";
 import Seal from "./Seal";
 import Sound from "./Sound";
 import StaticMerge from "./StaticMerge";
@@ -62,17 +67,6 @@ class Contain extends Component {
   render() {
     return this.state.failed ? null : this.props.children;
   }
-}
-
-function goTo(place) {
-  return (event) => {
-    if (event.delta > 8) return; // that was a drag, not a click
-    event.stopPropagation();
-    const dock = dockPoint(place);
-    live.target = { x: dock.x, z: dock.z };
-    live.pendingOpen = place.id;
-    live.travelTo = null;
-  };
 }
 
 const LAB_SCALE = 1.7; // lab sculptures read as landmarks: scale and collider (places.js LAB_RADIUS) grow together
@@ -101,6 +95,12 @@ function Buildings() {
       </group>
     );
   });
+}
+
+// everything that is only on the island: still ticking, never drawn, while the seal is in the Underside
+function Above({ children }) {
+  const below = useUi((s) => s.below);
+  return <group visible={!below}>{children}</group>;
 }
 
 // BOOT. A draw with an unlinked program blocks the main thread on that one link (7.7 s in a row on an RTX 4060), so nothing is drawn
@@ -248,28 +248,34 @@ export default function Scene() {
       }}
     >
       <Suspense fallback={null}>
-        <Atmosphere />
         <Island />
-        <Sea />
-        <Harbour />
-        <Districts />
-        <Buildings />
-        <SpawnStatue />
-        <Props />
-        <Toys />
+        <Above>
+          <Atmosphere />
+          <Sea />
+          <Harbour />
+          <Districts />
+          <Buildings />
+          <SpawnStatue />
+          <Props />
+          <Toys />
+          <LoopAwakening />
+          <LoopBanner />
+          <LoopCounter />
+          <Blast />
+          <Penguins />
+          <Echoes />
+          <Events />
+        </Above>
+        <Below />
         <Seal />
-        <LoopAwakening />
-        <LoopBanner />
-        <LoopCounter />
         <Cutscene />
         <Trail />
         <Effects />
-        <Blast />
-        <Penguins />
         <FirstFrame />
       </Suspense>
       <CameraRig />
       <Controller />
+      <Hunt />
       <StaticMerge />
       <Sound />
       {!lost && <Look shade={shade} />}

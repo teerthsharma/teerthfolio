@@ -17,18 +17,23 @@
 import { useEffect, useRef, useState } from "react";
 import { usePathname } from "next/navigation";
 import showcase from "../../data/showcase.json" with { type: "json" };
-import { PLACE_BY_ID, PLACES, PROFILE, UPSTREAM_LEAD, districtAt, dockPoint } from "../../lib/world/places";
+import { BELOW_PLACES } from "../../lib/world/below";
+import { crossTo } from "../../lib/world/crossing";
+import { doorOpen, story } from "../../lib/world/story";
+import { LETTER, PLACE_BY_ID, PLACES, PROFILE, UPSTREAM_LEAD, districtAt, dockPoint } from "../../lib/world/places";
 import { getUi, live, setUi, useUi } from "../../lib/world/store";
-import { replayArrival } from "./replay";
+import { arrivalClock, replayArrival } from "./replay";
 import { cutsceneMode } from "../../lib/world/cutscene/timeline";
 import { cardFor } from "../../lib/world/cutscene/cards";
 import { engineActive } from "../../lib/anime/live.js";
 import Guide, { useTrip } from "./ui/Guide";
+import BelowMap from "./ui/BelowMap";
 import Minimap from "./ui/Minimap";
 import MoveCoach from "./ui/MoveCoach";
 import AwakeningLayer from "./ui/AwakeningLayer";
 import Bubbles from "./ui/Bubbles";
 import DisplayPicker from "./ui/DisplayPicker";
+import Seats from "./ui/Seats";
 import Sheet from "./ui/Sheet";
 import { IconArrow, IconCheck, IconChevron, IconSoundOff, IconSoundOn, IconTrefoil } from "./ui/icons";
 
@@ -41,6 +46,7 @@ const UPSTREAM_LOGOS = [...new Set(UPSTREAM.map((p) => p.logo))].filter(Boolean)
 // so the no-WebGL fallback (no seal to send anywhere) only needs one guard.
 function sendTo(place) {
   if (getUi().failed) return setUi({ open: place.id, list: true });
+  if ((place.section === "below") !== getUi().below) return crossTo(!getUi().below, place, arrivalClock.t); // on the other side of the ice
   const dock = dockPoint(place);
   live.target = { x: dock.x, z: dock.z };
   live.pendingOpen = place.id;
@@ -144,7 +150,7 @@ function DistrictBanner({ district: current, open, list }) {
   // with the plate instead of vanishing and leaving a blank smear.
   const [district, setDistrict] = useState(current);
   if (current && current !== district) setDistrict(current);
-  const labPlace = district && PLACE_BY_ID[district.id]?.section === "lab" ? PLACE_BY_ID[district.id] : null;
+  const labPlace = district && ["lab", "below"].includes(PLACE_BY_ID[district.id]?.section) ? PLACE_BY_ID[district.id] : null;
   // Rows come from the district, not from `show`, so the words stay on screen
   // while the banner fades out together with its plate.
   const rows =
@@ -172,7 +178,7 @@ function DistrictBanner({ district: current, open, list }) {
           <h2 className="hud-banner-name">{district.name}</h2>
           {labPlace ? (
             <p className="hud-banner-lab">
-              <IconTrefoil className="hud-banner-trefoil" />
+              {labPlace.radiation && <IconTrefoil className="hud-banner-trefoil" />}
               {labPlace.tagline}
             </p>
           ) : (
@@ -416,6 +422,7 @@ function UpstreamPanel({ place, titleRef }) {
 
 // Lab: the name, tagline, claim, specs (numeric ones as stats, text ones as
 // badges), tags and links.
+const PAPER = "u-collapse"; // Caustic's paper: its second cutscene plays there, in the Underside
 function LabPanel({ place, titleRef }) {
   return (
     <>
@@ -440,6 +447,11 @@ function LabPanel({ place, titleRef }) {
       <p className="panel-body">{place.body}</p>
       <Tags items={place.tags} />
       <Links items={place.links} />
+      {place.id === "p-caustic" && (
+        <button type="button" className="btn btn-ghost" onClick={() => sendTo(PLACE_BY_ID[doorOpen() ? PAPER : "p-epsilon-hollow"])}>
+          {PLACE_BY_ID[PAPER].name}, under the ice
+        </button>
+      )}
     </>
   );
 }
@@ -469,7 +481,7 @@ function Panel({ open, titleRef }) {
   const [shownId, setShownId] = useState(open);
   if (open && open !== shownId) setShownId(open);
   const place = PLACE_BY_ID[shownId];
-  const Variant = place?.section === "upstream" ? UpstreamPanel : place?.section === "lab" ? LabPanel : HomePanel;
+  const Variant = place?.section === "upstream" ? UpstreamPanel : ["lab", "below", "letter"].includes(place?.section) ? LabPanel : HomePanel;
   return (
     <Sheet
       on={Boolean(open)}
@@ -530,6 +542,37 @@ function FallbackCard({ place }) {
   );
 }
 
+// The Underside is not listed until its door has opened: until then one row leads to the hideout.
+function UnderTheIce() {
+  const found = useUi((s) => s.ready && s.caught >= 0 && doorOpen());
+  const letter = useUi((s) => s.list && story.letter);
+  return (
+    <>
+      {letter && (
+        <button type="button" className="list-home-link" onClick={() => setUi({ list: false, open: LETTER.id })}>
+          <span className="list-dot" style={{ "--accent": LETTER.color }} aria-hidden="true" />
+          {LETTER.name} — {LETTER.tagline}
+        </button>
+      )}
+      <h3 className="list-group-head">
+        Under the ice <span className="list-group-count">{found ? BELOW_PLACES.length : "?"}</span>
+      </h3>
+      {found ? (
+        <ul className="list-rows">
+          {BELOW_PLACES.map((place) => (
+            <ListRow key={place.id} place={place} />
+          ))}
+        </ul>
+      ) : (
+        <button type="button" className="list-home-link" onClick={() => sendTo(PLACE_BY_ID["p-epsilon-hollow"])}>
+          <span className="list-dot" style={{ "--accent": "#b3122a" }} aria-hidden="true" />
+          Eleven seats are taken. Whose is the twelfth?
+        </button>
+      )}
+    </>
+  );
+}
+
 function List({ list, failed, titleRef }) {
   return (
     <Sheet
@@ -569,6 +612,14 @@ function List({ list, failed, titleRef }) {
               <FallbackCard key={place.id} place={place} />
             ))}
           </div>
+          <h3 className="list-group-head">
+            Under the ice <span className="list-group-count">{BELOW_PLACES.length}</span>
+          </h3>
+          <div className="fallback-grid">
+            {BELOW_PLACES.map((place) => (
+              <FallbackCard key={place.id} place={place} />
+            ))}
+          </div>
         </>
       ) : (
         <>
@@ -597,6 +648,7 @@ function List({ list, failed, titleRef }) {
               <ListRow key={place.id} place={place} />
             ))}
           </ul>
+          <UnderTheIce />
         </>
       )}
     </Sheet>
@@ -612,6 +664,8 @@ export default function Hud() {
   const sound = useUi((s) => s.sound);
   const failed = useUi((s) => s.failed);
   const cutscene = useUi((s) => s.cutscene);
+  const below = useUi((s) => s.below);
+  const crossing = useUi((s) => s.crossing);
   const trip = useTrip();
   const at = trip && near !== trip ? null : near; // on a trip only the destination prompts
   const engine = useUi((s) => engineActive(s.cutscene, s.engineFail));
@@ -644,7 +698,7 @@ export default function Hud() {
   }
 
   return (
-    <div className="hud" data-cutscene={cutscene ? "on" : undefined} onKeyDown={onHudKeyDown}>
+    <div className="hud" data-cutscene={cutscene ? "on" : undefined} data-below={below || undefined} onKeyDown={onHudKeyDown}>
       <Curtain ready={ready} started={started} />
       <div className="hud-letterbox" data-on={!!cutscene && !engine} aria-hidden="true" />
       {engine ? null : <Bubbles />}
@@ -661,8 +715,9 @@ export default function Hud() {
       <Intro started={started} ready={ready} failed={failed} />
       {!failed && <MoveCoach />}
       <NearPrompt near={at} open={open} list={list} failed={failed} />
-      <Guide on={started && ready && !at && !open && !list && !cutscene && !failed} trip={trip} onGo={sendTo} />
-      {started && !failed && <Minimap onSelect={sendTo} />}
+      <Guide on={started && ready && !at && !open && !list && !cutscene && !crossing && !failed} below={below} trip={trip} onGo={sendTo} />
+      {started && !failed && (below ? <BelowMap onSelect={sendTo} /> : <Minimap onSelect={sendTo} />)}
+      <Seats />
       <List list={list} failed={failed} titleRef={listTitleRef} />
       <Panel open={open} titleRef={panelTitleRef} />
     </div>

@@ -55,8 +55,10 @@ Two rules shape everything you see:
 | The XLA Geyser | [openxla/xla #46539](https://github.com/openxla/xla/pull/46539) | 5 lines, deterministic | orbit |
 | Pyrefly Floes | [facebook/pyrefly #4180](https://github.com/facebook/pyrefly/pull/4180) | 208 SCCs pinned | orbit |
 | The Fountain of Immortality | [open2c/polychrom #79](https://github.com/open2c/polychrom/pull/79) | 11/11 pairs agree | Gate of Babylon |
-| The Covenant of Community | [boykopovar/AnyPS5 #12609](https://github.com/boykopovar/AnyPS5/pull/12609) | 0 diffs in 60,000 | no scene yet |
-| The TensorFlow Rig | [tensorflow/tensorflow #128930](https://github.com/tensorflow/tensorflow/pull/128930) | 0 of 35,000 off | no scene yet |
+| The Covenant of Community | [boykopovar/AnyPS5 #12609](https://github.com/boykopovar/AnyPS5/pull/12609) | 0 diffs in 60,000 | Ragnarök |
+| The TensorFlow Rig | [tensorflow/tensorflow #128930](https://github.com/tensorflow/tensorflow/pull/128930) | 0 of 35,000 off | atomic breath |
+| The Zstandard Press | [meta/zstd #4724](https://github.com/meta/zstd/pull/4724) | 51 → 0 wrong deletions | |
+| The Warp Flats | [NVIDIA/warp #2421](https://github.com/NVIDIA/warp/pull/2421) | 179× faster colouring | |
 
 The geology is one story: Triton's glacier feeds **the river**, which runs south
 between Mount MujoRush (three seal faces carved like Rushmore, a PR number on
@@ -67,7 +69,9 @@ pyrefly's 208 floes hang over the outflow as a funnel above a whirlpool. A real
 four-lane **highway** runs from town to MujoRush's car park, cars in lockstep
 lanes. On the east shore the snow gives way to a meadow holding one bronze fish
 on a granite wave; off the north-east coast an oil rig stands in the sea on four
-legs, its flare burning at the end of the boom.
+legs, its flare burning at the end of the boom. Out west two walls of blue ice
+press a stack of snow and throw out the one bad slab, and beside them a salt flat
+colours its own hexagons, no two neighbours alike.
 
 **Anomalies you can touch:** ride the river for fast travel; swim into the
 pyrefly whirlpool and it spins you round and throws you onto the bank; stand at
@@ -89,8 +93,31 @@ faster.
 | separatrix | Decided by the data, not by rounding. | orbit |
 | planimeter | Exact, or refused. | beam |
 | tangle | It refuses rather than guesses. | orbit |
+| Asmodeus | When an old pattern returns, it remembers instead of relearning. | |
+| sigmoid | Predicting a neural network's next activations from their shape. | |
 
-## 4. The seal
+## 4. The twelfth seat
+
+Epsilon-Hollow is a time loop: the seal comes back every time, stronger. In its
+hideout eleven stone seals in black cloaks sit round a red cloud, and there is
+room for one more.
+
+Each statue is an earlier return of the pup, and each left an echo running loose
+on the island. Every echo gets away in its own way: one tires, one is always on
+the far side of the igloo, one only comes to a seal that sits still, one walks in
+your own footsteps. Catch one and its seat lights. Light three and the cloud opens.
+
+Under it is **the Underside**: black glass, stars below your flippers, whales made
+of light. It is a flat torus, so whichever way you slide you come home. Sealvin Labs
+stands at its centre, with the papers and the lab's work around it: SameWorld,
+W-JEPA, Weddell, Baikal, Leopard Guard, *π₀ Does Not Lie* and *Topology Is All You
+Need in Latent Spaces*.
+
+And the island no longer waits for you. Stars fall, fish run, penguins stampede, a
+gull brings a letter, time stutters, and now and then something with a very tall fin
+starts to circle.
+
+## 5. The seal
 
 - **Lazy on land, fast in water:** 10 m/s slide, 15 m/s dash, a 2.9 m glide
   after you let go; 15 m/s swimming so it can beat the current to a bank.
@@ -107,7 +134,7 @@ faster.
   more) hidden across the island, at least 12 m apart. They turn to look at you
   and bow.
 
-## 5. Controls
+## 6. Controls
 
 The on-screen coach shows whichever input you are using and switches live:
 
@@ -120,7 +147,7 @@ The on-screen coach shows whichever input you are using and switches live:
 A square minimap sits bottom-right (tap a place to go there); **Projects**
 lists everything without playing.
 
-## 6. Layout
+## 7. Layout
 
 ```
 app/                     Next.js App Router entry, global CSS, OG image
@@ -131,16 +158,18 @@ components/world/        the scene
   monuments/             the lab buildings, one file per project
   seal/                  the pup (variants/D), its outfits and costumes
   life/                  radiation motes, anomalies, penguins, the Easter-egg pups
+  below/                 the Underside: the lab and the papers
   look/                  post-processing: the radiation effect on the view
   sea/ sky/ island/      water, snowfall and gulls, the ground
   ui/                    minimap, sheets, the move coach
 lib/world/               pure data and physics, no React: places, river, land,
                          motion, terrain, moments (the shared clocks), hero moves
 data/showcase.json       every word and number, from the landing site
+data/underside.json      the same for the lab and the papers
 scripts/                 the world check, capture and probe tools
 ```
 
-## 7. Run and check
+## 8. Run and check
 
 ```bash
 npm install

@@ -1,6 +1,6 @@
 "use client";
 
-// THE LAB AREAS' ANOMALIES: every one of the eleven radioactive lab areas
+// THE LAB AREAS' ANOMALIES: every one of the radioactive lab areas
 // gets one thing from ordinary life, visibly wrong in a charming way,
 // echoing its project's own tagline/claim (data/showcase.json). No two use
 // the same trick. Each sits at its area's hot spot, clear of the building
@@ -32,6 +32,8 @@ import { live } from "../../../../lib/world/store";
 import { mulberry32 } from "../spawn";
 import { damp, easeOutBack, smoothstep } from "../util";
 import { C, glow, lamp, mat } from "../../palette";
+import FootAhead from "./FootAhead";
+import RepeatSnow from "./RepeatSnow";
 
 // Livelier when the seal stands in this area; settles toward stillness the
 // deeper it meditates there (live.seal.calm, 0..1). Never fully freezes.
@@ -538,6 +540,8 @@ const LAB_TRICKS = {
   "p-separatrix": CubeSnowball,
   "p-planimeter": RefusingFish,
   "p-tangle": SelfTyingRope,
+  "p-asmodeus": RepeatSnow,
+  "p-sigmoid": FootAhead,
 };
 
 const LAB_PLACES = PLACES.filter((p) => p.section === "lab");

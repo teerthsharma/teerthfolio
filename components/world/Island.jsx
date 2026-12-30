@@ -10,6 +10,7 @@ import { Center, Text3D, useFont } from "@react-three/drei";
 import { useThree } from "@react-three/fiber";
 import { useLayoutEffect, useMemo } from "react";
 import { CustomToneMapping } from "three";
+import { useUi } from "../../lib/world/store";
 import Instances from "./Instances";
 import { buildIsland } from "./island/build";
 import { C, LIGHT, mat } from "./palette";
@@ -19,6 +20,8 @@ import { C, LIGHT, mat } from "./palette";
 // seal (up the screen is -z), so the pup's edge reads against its own shade.
 const SUN = [-14, 26, 12];
 const RIM = [14, 10, -8];
+// The Underside (lib/world/below.js) is lit by the same three lights, turned down and cold.
+const NIGHT = { sky: "#0a0f33", fog: [34, 120], hemiSky: "#6f8cff", hemiGround: "#3b2a86", hemi: 0.75, sun: "#c3d4ff", sunK: 0.5, rim: "#7ffcff", rimK: 1.1 };
 // C.sky as the frame's tone curve shows it: the clear colour and the fog are not toned.
 const SKY = "#94c8ea";
 const NAME_FONT = "/fonts/helvetiker_bold.typeface.json";
@@ -51,6 +54,7 @@ function NameInSnow() {
 
 export default function Island() {
   const kit = useMemo(buildIsland, []);
+  const below = useUi((s) => s.below);
   const gl = useThree((s) => s.gl);
   useLayoutEffect(() => {
     gl.toneMapping = CustomToneMapping; // shading.js: the grade and the Neutral curve
@@ -59,13 +63,14 @@ export default function Island() {
 
   return (
     <>
-      <color attach="background" args={[SKY]} />
-      <fog attach="fog" args={[SKY, 64, 195]} />
-      <hemisphereLight args={[LIGHT.hemiSky, LIGHT.hemiGround, LIGHT.hemiIntensity]} />
+      <color attach="background" args={[below ? NIGHT.sky : SKY]} />
+      <fog attach="fog" args={below ? [NIGHT.sky, ...NIGHT.fog] : [SKY, 64, 195]} />
+      <hemisphereLight color={below ? NIGHT.hemiSky : LIGHT.hemiSky} groundColor={below ? NIGHT.hemiGround : LIGHT.hemiGround} intensity={LIGHT.hemiIntensity * (below ? NIGHT.hemi : 1)} />
       {/* shading.js reads them in this order */}
-      <directionalLight color={LIGHT.sun} intensity={LIGHT.sunIntensity} position={SUN} />
-      <directionalLight color={LIGHT.rim} intensity={LIGHT.rimIntensity} position={RIM} />
+      <directionalLight color={below ? NIGHT.sun : LIGHT.sun} intensity={LIGHT.sunIntensity * (below ? NIGHT.sunK : 1)} position={SUN} />
+      <directionalLight color={below ? NIGHT.rim : LIGHT.rim} intensity={LIGHT.rimIntensity * (below ? NIGHT.rimK : 1)} position={RIM} />
 
+      <group visible={!below}>
       <mesh geometry={kit.rockBatchGeo} material={mat("#ffffff", { vertexColors: true, roughness: 0.6 })} castShadow receiveShadow />
       <mesh geometry={kit.woodBatchGeo} material={mat(C.wood)} castShadow receiveShadow />
       <mesh geometry={kit.accentBatchGeo} material={mat("#ffffff", { vertexColors: true })} castShadow />
@@ -74,6 +79,7 @@ export default function Island() {
       <Instances geometry={kit.boulderTemplateGeo} items={kit.boulders.deepIce} material={mat(C.deepIce, { roughness: 0.5 })} />
 
       <NameInSnow />
+      </group>
     </>
   );
 }

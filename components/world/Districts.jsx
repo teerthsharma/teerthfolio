@@ -27,6 +27,7 @@ import Moat from "./land/Moat";
 import MujoRush from "./land/MujoRush";
 import Nunatak from "./land/Nunatak";
 import OilRig from "./land/OilRig";
+import Press from "./land/Press";
 import RegionAir from "./land/Regions";
 import Rookery from "./land/Rookery";
 import SaltFlat from "./land/SaltFlat";
@@ -53,6 +54,7 @@ export default function Districts() {
       <Suspense fallback={null}><MujoRush /></Suspense>
       <Covenant />
       <OilRig />
+      <Press />
       <Shelf />
       <Crevasse />
       <BlueIce />

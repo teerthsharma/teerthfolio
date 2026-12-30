@@ -1,0 +1,69 @@
+{
+  "source": "https://sealvinlabs.com, https://arxiv.org",
+  "places": [
+    {
+      "id": "u-lab", "at": [0, 0], "radius": 7, "color": "#7fe7ff",
+      "name": "Sealvin Labs", "tagline": "An independent AI research lab.",
+      "claim": "JEPAs that predict shape, and evaluations that certify or refuse. Proved in Lean 4. Evaluated against pre-registered bars. Certified, or refused.",
+      "specs": [{ "value": "5", "label": "programmes. Mathematics first." }, { "text": "Proved in Lean 4" }, { "text": "Certified, or refused" }],
+      "tags": [],
+      "links": [{ "label": "sealvinlabs.com", "url": "https://sealvinlabs.com/" }, { "label": "Products", "url": "https://sealvinlabs.com/products/" }, { "label": "Research", "url": "https://sealvinlabs.com/research/" }]
+    },
+    {
+      "id": "u-sameworld", "at": [-27, -30], "radius": 5, "color": "#ffb86b",
+      "name": "SameWorld", "tagline": "World model evaluation benchmark",
+      "claim": "It flags objects that vanish, merge or split and answers CERTIFIED, VIOLATION or REFUSED.",
+      "specs": [{ "value": "5,134", "label": "real frames certified, 0 wrong" }, { "value": "1.000", "label": "AUROC on planted failures, 11 of 11 synthetic cells" }, { "text": "CERTIFIED, VIOLATION or REFUSED" }],
+      "tags": [],
+      "links": [{ "label": "See SameWorld", "url": "https://sealvinlabs.com/products/sameworld/" }]
+    },
+    {
+      "id": "u-alcyone", "at": [27, -30], "radius": 6, "color": "#5c8dff",
+      "name": "W-JEPA", "tagline": "Predict the watershed.",
+      "claim": "Hide a window of a landscape and it predicts the shape of what it cannot see: how many basins the window holds, how long each survives as the water rises, and how much each one holds.",
+      "specs": [{ "value": "0.945", "label": "accuracy counting basins in the hidden window" }, { "value": "0.572", "label": "the majority class" }, { "value": "5.9M", "label": "trained parameters" }, { "value": "1,818", "label": "Lean 4 declarations behind the flood, zero sorry" }],
+      "tags": [],
+      "links": [{ "label": "Read how it works", "url": "https://sealvinlabs.com/jepa/" }, { "label": "View on GitHub", "url": "https://github.com/teerthsharma/Alcyone-W" }, { "label": "Hugging Face", "url": "https://huggingface.co/teerthsharma/Alcyone-W" }]
+    },
+    {
+      "id": "u-weddell", "at": [0, 36], "radius": 3.4, "color": "#c9f4ff",
+      "name": "Weddell", "tagline": "finds the way back.",
+      "claim": "Underwater navigation AI and Rust-native embedding models, trained from scratch in Rust. One suggests one of 21 steering moves for an AUV or ROV, with a human in control.",
+      "specs": [{ "value": "3,157,077", "label": "parameters" }, { "value": "21", "label": "steering moves" }, { "value": "32", "label": "steps of history" }, { "text": "36 experts · 6×6 torus" }],
+      "tags": ["Rust"],
+      "links": [{ "label": "Read how it works", "url": "https://sealvinlabs.com/research/weddell/" }, { "label": "View on GitHub", "url": "https://github.com/teerthsharma/weddell" }]
+    },
+    {
+      "id": "u-baikal", "at": [0, -62], "radius": 6, "color": "#3ddfc0",
+      "name": "Baikal", "tagline": "Curvature that adds up.",
+      "claim": "Give Baikal two depth surveys of the same patch of seabed. It reports the shape of the surface and the change between them, in numbers that must pass a topological check before anything is written.",
+      "specs": [{ "value": "22", "label": "theorems checked in Lean 4" }, { "value": "67", "label": "Rust tests passing in release mode" }, { "value": "2π·χ", "label": "the identity every complex is checked against" }],
+      "tags": ["Rust", "Lean 4"],
+      "links": [{ "label": "Read how it works", "url": "https://sealvinlabs.com/research/baikal/" }, { "label": "View on GitHub", "url": "https://github.com/teerthsharma/baikal" }]
+    },
+    {
+      "id": "u-leopard", "at": [-30, 40], "radius": 5, "color": "#ff6f91",
+      "name": "Leopard Guard", "tagline": "a gate for MoE training stability.",
+      "claim": "Leopard checks every proposed change to an MoE router and keeps it only if it helps more prompts than it hurts. A bad update never reaches the weights.",
+      "specs": [{ "value": "2.8 ms", "label": "to gate 65,536 updates" }, { "value": "14×", "label": "faster than eager PyTorch" }, { "value": "0.016 ms", "label": "for a single decision" }],
+      "tags": [],
+      "links": [{ "label": "Read how it works", "url": "https://sealvinlabs.com/research/leopard/" }, { "label": "View on GitHub", "url": "https://github.com/teerthsharma/leopard-guard" }]
+    },
+    {
+      "id": "u-collapse", "at": [-40, 4], "radius": 5, "color": "#ff4d5e",
+      "name": "π₀ Does Not Lie", "tagline": "Caustic and Kernel-Checked Hallucination Certificates from the Topology of Answer Collapse",
+      "claim": "Ask a model about n entities whose answers must all differ. If it gives only m distinct answers, at least n − m of them are wrong, and no answer key was needed.",
+      "specs": [{ "value": "n − m", "label": "at least this many are wrong" }, { "value": "51", "label": "trusted Lean statements" }, { "value": "16", "label": "certificates on real models" }, { "text": "arXiv:2612.32432" }],
+      "tags": [],
+      "links": [{ "label": "Read the paper", "url": "https://arxiv.org/abs/2612.32432" }, { "label": "Caustic on GitHub", "url": "https://github.com/teerthsharma/caustic" }]
+    },
+    {
+      "id": "u-latent", "at": [40, 4], "radius": 5, "color": "#b58cff",
+      "name": "Topology Is All You Need in Latent Spaces", "tagline": "Exact Predictive Shape from Hamiltonian Rollouts to Zeta Arithmetic",
+      "claim": "The results concern exact task sufficiency, not the performance of a trained model.",
+      "specs": [{ "text": "with Aman Bhardwaj" }, { "text": "arXiv:2612.32411" }],
+      "tags": [],
+      "links": [{ "label": "Read the paper", "url": "https://arxiv.org/abs/2612.32411" }]
+    }
+  ]
+}

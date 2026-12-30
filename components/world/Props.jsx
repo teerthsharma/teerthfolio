@@ -70,7 +70,7 @@ function paintRing(geometry) {
 }
 
 // A fish lying on its side: dorsal/belly body, tail, eye. Scale 1 = spec size.
-function buildFish(scale = 1) {
+export function buildFish(scale = 1) {
   const dorsal = new Color("#3d6f8f");
   const belly = new Color("#d3e4ee");
   const charcoal = new Color(C.charcoal);

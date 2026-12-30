@@ -19,6 +19,7 @@ import { grammarFor, shot } from "../../lib/world/cutscene/camera";
 import { awakeFov, awakeMode, awakeView } from "../../lib/world/awakening";
 import { WATER_Y, heightAt } from "../../lib/world/terrain";
 import { MOTION } from "../../lib/world/motion";
+import { BELOW_PLACES, WAY_BACK } from "../../lib/world/below";
 import { PLACES, PLACE_BY_ID } from "../../lib/world/places";
 import { plinthLift } from "../../lib/world/plinth";
 import { getUi, live } from "../../lib/world/store";
@@ -89,6 +90,7 @@ const G_FOLLOW = { eye: [0, 0, 0], look: [0, 0, 0] };
 const G_VIEW = { eye: [0, 0, 0], look: [0, 0, 0] };
 const G_SEAL = [0, 0, 0];
 const BLOCKERS = PLACES.filter((p) => p.section === "lab" || p.section === "home");
+const BLOCKERS_BELOW = BELOW_PLACES.filter((p) => p !== WAY_BACK);
 
 // The overview before Start: high over the island centre, swaying slowly.
 const OVERVIEW_CENTRE = new Vector3(0, 0, -10);
@@ -120,6 +122,7 @@ export default function CameraRig() {
   const swoop = useRef({ t0: -1, landed: true, from: new Vector3(), fromLook: new Vector3(), ctrl: new Vector3() });
   const started = useRef(null); // ui.started last frame; null before the first frame
   const firstFrame = useRef(null);
+  const moved = useRef({ x: live.moved.x, z: live.moved.z });
   const swayFrom = useRef(null); // clock when the picture was ready
   const fog = useRef({ fog: null, near: 0, far: 0 });
 
@@ -180,6 +183,11 @@ export default function CameraRig() {
     const seal = live.seal;
     const ui = getUi();
     const t = state.clock.elapsedTime;
+    const blockers = ui.below ? BLOCKERS_BELOW : BLOCKERS;
+    // the seal was set down elsewhere (crossing.js): the view goes with it
+    focus.current.x += live.moved.x - moved.current.x;
+    focus.current.z += live.moved.z - moved.current.z;
+    Object.assign(moved.current, live.moved);
     if (firstFrame.current === null) firstFrame.current = t;
     const aspect = size.width / size.height;
     // Portrait screens see a sliver of the island at the desktop distance, so
@@ -356,7 +364,7 @@ export default function CameraRig() {
     // line clears its roof, up to LIFT_MAX; the cutaway (litTint.js) dissolves what is left.
     let liftTo = ELEVATION;
     if (ui.started && !held) {
-      for (const p of BLOCKERS) {
+      for (const p of blockers) {
         const ox = focus.current.x - p.x;
         const oz = focus.current.z - p.z;
         const c = ox * ox + oz * oz - p.radius * p.radius;
@@ -463,7 +471,7 @@ export default function CameraRig() {
       const dx = camera.position.x - fx;
       const dz = camera.position.z - fz;
       let s_ = 1;
-      for (const p of BLOCKERS) {
+      for (const p of blockers) {
         const R = p.radius + BLOCK_MARGIN;
         const ox = fx - p.x;
         const oz = fz - p.z;
@@ -489,7 +497,8 @@ export default function CameraRig() {
     // The cutaway (litTint.js) follows the pup in the chase only.
     TINT.uPup.value.set(seal.x, Math.max(heightAt(seal.x, seal.z), WATER_Y) + (seal.climb || 0) + plinthLift(seal.x, seal.z), seal.z);
     TINT.uCut.value = !held && ui.started && !ui.open && since >= JUMP_IN.duration ? 1 : 0;
-    TINT.uBake.value = live.inStage && !live.awake.on ? 0 : 1; // the awakening plays on the island itself
+    TINT.uNight.value = ui.below ? 1 : 0;
+    TINT.uBake.value = ui.below || (live.inStage && !live.awake.on) ? 0 : 1; // the awakening plays on the island itself
     // the grade's dial (shading.js): full in a cutscene, soft on the island. A film dissolves into the island its last shot was painted from
     const dial = state.gl.toneMappingExposure + (live.inStage || live.stageOn || live.film ? 3 : -1.5) * dt;
     state.gl.toneMappingExposure = TINT.uBake.value ? Math.min(1, Math.max(0, dial)) : 1;

@@ -4,6 +4,7 @@
 // names the destination instead, and stops the trip. It sits where the "Open" prompt does and gives way to it.
 
 import { useEffect, useState } from "react";
+import { BELOW_PLACES } from "../../../lib/world/below";
 import { PLACES, PLACE_BY_ID } from "../../../lib/world/places";
 import { live } from "../../../lib/world/store";
 import { cancelTravel } from "../../../lib/world/travel";
@@ -12,9 +13,9 @@ const POLL_MS = 200;
 const PROJECTS = PLACES.filter((p) => p.id !== "home");
 const gap = (p) => Math.max(0, Math.hypot(p.x - live.seal.x, p.z - live.seal.z) - p.radius);
 
-function nearestProject() {
+function nearestProject(below) {
   let best = null;
-  for (const p of PROJECTS) {
+  for (const p of below ? BELOW_PLACES : PROJECTS) {
     const key = gap(p) + (live.seen.has(p.id) ? 1e4 : 0); // a seen one only when nothing else is left
     if (!best || key < best.key) best = { p, key };
   }
@@ -31,12 +32,12 @@ export function useTrip() {
   return trip;
 }
 
-export default function Guide({ on, trip, onGo }) {
+export default function Guide({ on, below, trip, onGo }) {
   const [way, setWay] = useState(null);
   useEffect(() => {
     if (!on) return undefined;
     const look = () => {
-      const place = PLACE_BY_ID[trip] ?? nearestProject();
+      const place = PLACE_BY_ID[trip] ?? nearestProject(below);
       // the camera never turns: up the screen is always -z
       const turn = Math.round((Math.atan2(place.x - live.seal.x, live.seal.z - place.z) * 180) / Math.PI);
       const m = Math.round(gap(place));
@@ -45,7 +46,7 @@ export default function Guide({ on, trip, onGo }) {
     look();
     const id = setInterval(look, POLL_MS);
     return () => clearInterval(id);
-  }, [on, trip]);
+  }, [on, below, trip]);
   const place = way?.place;
   return (
     <button

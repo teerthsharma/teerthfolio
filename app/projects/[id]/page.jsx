@@ -2,9 +2,11 @@ import { notFound } from "next/navigation";
 import SealGame from "../../../components/world/SealGame";
 import { SITE_URL } from "../../../lib/site";
 import { PERSON, jsonLd } from "../../../lib/jsonld";
+import { BELOW_PLACES } from "../../../lib/world/below";
 import { PLACES, PROFILE } from "../../../lib/world/places";
 
-const PROJECTS = PLACES.filter((p) => p.id !== "home");
+const PROJECTS = [...PLACES, ...BELOW_PLACES].filter((p) => p.id !== "home");
+const paper = (place) => /arxiv\.org/.test(place.links[0]?.url);
 
 // Upstream titles are the data title plus the brand. These five would pass 60 characters, so they use shorter forms.
 const SHORT_TITLE = {
@@ -84,12 +86,11 @@ export default async function ProjectPage({ params }) {
   if (!place) notFound();
   const data = {
     "@context": "https://schema.org",
-    "@type": "SoftwareSourceCode",
+    "@type": paper(place) ? "ScholarlyArticle" : place.section === "below" ? "CreativeWork" : "SoftwareSourceCode",
     name: placeTitle(place),
     description: place.hook,
     url: `${SITE_URL}/projects/${place.id}`,
-    codeRepository: place.links[0]?.url,
-    programmingLanguage: place.language,
+    ...(place.section === "below" ? { sameAs: place.links[0].url } : { codeRepository: place.links[0]?.url, programmingLanguage: place.language }),
     author: PERSON,
   };
   return (

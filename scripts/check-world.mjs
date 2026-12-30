@@ -503,8 +503,11 @@ assert.ok(Math.hypot(ball.vx, ball.vz) < 0.05, "the snowball never stops");
   {
     const pts = samplePoints(80, 77, { gap: 2 });
     let hopped = 0;
+    let tried = 0;
     pts.forEach(({ x, z }, i) => {
+      if (z < 0 && Math.hypot(x, z) > NORTH_RIM) return; // past the north rim no seal stands: the rim would carry it, not the blast
       if (groundAt(x, z).mount > 0.02) return; // ponytail: a start on a mountain flank is thrown into a collider (latent, seen once the river sample set moved); not the plateau's concern
+      tried++;
       const a = i * 2.399;
       const seal = createSeal(x, z);
       const w = { ...world, props: [] };
@@ -514,7 +517,7 @@ assert.ok(Math.hypot(ball.vx, ball.vz) < 0.05, "the snowball never stops");
       assert.ok(landable(seal.x, seal.z) && seal.flight === 0, `a blast left the seal off the land at (${seal.x.toFixed(1)}, ${seal.z.toFixed(1)}), started (${x.toFixed(1)}, ${z.toFixed(1)})`);
       if (Math.hypot(seal.x - x, seal.z - z) > 1) hopped++;
     });
-    assert.ok(hopped > pts.length * 0.8, `only ${hopped}/${pts.length} blasts moved the seal`);
+    assert.ok(tried > 40 && hopped > tried * 0.8, `only ${hopped}/${tried} blasts moved the seal`);
   }
 
   // The stack topples when a base cube is hit, then resets once the seal is away.
@@ -1424,7 +1427,7 @@ if (process.env.LOOP_TABLE) console.log("loop humans (win = 3 clean in a row wit
 {
   const json = readFileSync(new URL("../data/showcase.json", import.meta.url), "utf8");
   const ids = PLACES.map((p) => p.id).sort();
-  assert.deepEqual(CARDS.map((c) => c.id).filter((id) => id !== "spawn-seal").sort(), ids, "a card for exactly the places (spawn-seal is the statue play)");
+  assert.deepEqual(CARDS.map((c) => c.id).filter((id) => !["spawn-seal", "u-collapse", "ef-letter"].includes(id)).sort(), ids, "a card for exactly the places (the statue's play, the letter and the Underside's film stand outside the island)");
   const moves = readFileSync(new URL("../components/world/cutscene/moves/index.js", import.meta.url), "utf8");
   for (const id of ids) {
     assert.ok(existsSync(new URL(`../lib/world/cutscene/cards/${id}.js`, import.meta.url)), `${id} has no card file`);
@@ -1512,7 +1515,7 @@ if (process.env.LOOP_TABLE) console.log("loop humans (win = 3 clean in a row wit
   assert.deepEqual(CARDS.filter((c) => c.plays === "pr-mujoco-3396").map((c) => c.id).sort(), [...mount].sort(), "the mountain's group is its three docks");
   const ctl = readFileSync(new URL("../components/world/Controller.jsx", import.meta.url), "utf8");
   assert.ok(/WORLD\.places = live\.travelTo \? null : PLACES/.test(ctl) && /pathFollower\(WORLD\)/.test(ctl) && /!CONTROLS\.target\) cancelTravel\(live\)/.test(ctl), "Controller.jsx routes click-to-move and drops the slowdown on a list trip");
-  assert.ok(/playsAs\(nearestUnseen\(seal\)/.test(ctl) && (ctl.match(/seeAll\(approach\)/g) ?? []).length === 2, "Controller.jsx arrives as the group's scene and marks the group seen");
+  assert.ok(/playsAs\(nearestUnseen\(seal, places\)/.test(ctl) && (ctl.match(/seeAll\(approach\)/g) ?? []).length === 2, "Controller.jsx arrives as the group's scene and marks the group seen");
   const koan = cardFor("p-aether-lang");
   assert.ok(koan.a.text.includes("Gojeal Satarou") && koan.b.text.includes("Gojeal Fishtarou"), "the Gojeal koan keeps its spellings");
   const T = timelineFor(koan);

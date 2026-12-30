@@ -5,7 +5,7 @@ import { useEffect, useRef, useState } from "react";
 import { Overlay } from "../../lib/anime/cutscenes/framework/overlay.js";
 import { engineOwns } from "../../lib/anime/live.js";
 import { CREDIT_STYLE, FILMS } from "../../lib/film/films.js";
-import { PLACES, PLACE_BY_ID, SPAWN_PLAY } from "../../lib/world/places.js";
+import { LETTER, PLACES, PLACE_BY_ID, SPAWN_PLAY } from "../../lib/world/places.js";
 import { getUi, live, setUi, useUi } from "../../lib/world/store";
 import { registerEngineProvider } from "../world/cutscene/prewarm.js";
 import { arrivalClock } from "../world/replay.js";
@@ -34,7 +34,7 @@ function homeward() {
 registerEngineProvider({
   jobs() {
     const back = homeward();
-    return [...PLACES, PLACE_BY_ID[SPAWN_PLAY]].filter((p) => FILMS[p.id] && (p.id !== SPAWN_PLAY || back));
+    return [...PLACES, PLACE_BY_ID["u-collapse"], LETTER, PLACE_BY_ID[SPAWN_PLAY]].filter((p) => FILMS[p.id] && (p.id !== SPAWN_PLAY || back));
   },
   step(place) {
     if (!navigator.connection?.saveData) prefetch(place);

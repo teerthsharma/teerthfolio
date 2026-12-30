@@ -10,7 +10,9 @@ import { HIDEOUT_WORLD } from "../../lib/world/hideout";
 import { FOUNTAIN_TRAVEL, GEYSER } from "../../lib/world/land";
 import { PHYSICS_COLLIDERS } from "../../lib/world/wild";
 import { arrivalHold, arrivalLength, beatAt, cutFor, cutsceneMode } from "../../lib/world/cutscene/timeline";
-import { ISLAND_RADIUS, NORTH_RIM, PLACES, SPAWN, SPAWN_PLAY, districtAt } from "../../lib/world/places";
+import { BELOW_PLACES, BELOW_WORLD, follow as followBelow } from "../../lib/world/below";
+import { crossing, stepCrossing } from "../../lib/world/crossing";
+import { ISLAND_RADIUS, NORTH_RIM, PLACES, PLACE_BY_ID, SPAWN, SPAWN_PLAY, districtAt } from "../../lib/world/places";
 import { AWAKENING, mustFinish } from "../../lib/world/loop";
 import { awakeBeat, awakeMode } from "../../lib/world/awakening";
 import { WHIRLPOOL } from "../../lib/world/river";
@@ -46,10 +48,10 @@ let awayFromSpawn = false; // the seal has walked off the plinth (the statue pla
 
 // The nearest place within APPROACH_REACH whose arrival has not played yet: a
 // seen neighbour must not mask the next one. No allocation (runs every frame).
-function nearestUnseen(seal) {
+function nearestUnseen(seal, places) {
   let best = null;
   let bestGap = APPROACH_REACH;
-  for (const place of PLACES) {
+  for (const place of places) {
     if (live.seen.has(place.id)) continue;
     const gap = Math.hypot(seal.x - place.x, seal.z - place.z) - place.radius - MOTION.sealRadius;
     if (gap < bestGap) {
@@ -109,7 +111,11 @@ export default function Controller() {
       if (beat !== ui.beat) setUi({ beat });
     }
     const holding = arrival.id && t - arrival.start < (arrival.len ? arrival.len - 0.4 : arrivalHold(arrival.id));
-    const input = ui.open || ui.list || holding ? null : keyInput(live.keys) || live.stick;
+    stepCrossing(t, Math.min(delta, 0.1));
+    const { below } = getUi();
+    const places = below ? BELOW_PLACES : PLACES;
+    if (below) followBelow(live.seal.x, live.seal.z);
+    const input = ui.open || ui.list || holding || crossing() ? null : keyInput(live.keys) || live.stick;
     if (input) cancelTravel(live);
 
     // THE AWAKENING: the pup coasts to a stop at the loop's exit and stays
@@ -121,8 +127,8 @@ export default function Controller() {
     }
 
     CONTROLS.input = input;
-    CONTROLS.target = holding ? null : follow(live.seal, live.target, t);
-    if (live.target && !holding && !CONTROLS.target) cancelTravel(live); // the route was given up
+    CONTROLS.target = holding ? null : below ? live.target : follow(live.seal, live.target, t);
+    if (!below && live.target && !holding && !CONTROLS.target) cancelTravel(live); // the route was given up
     CONTROLS.boost = live.boost;
 
     WORLD.time = t;
@@ -143,7 +149,7 @@ export default function Controller() {
     let remaining = holding || !ui.linked ? 0 : Math.min(delta, 0.1);
     while (remaining > 0) {
       const dt = Math.min(remaining, 1 / 120);
-      stepSeal(live.seal, CONTROLS, dt, WORLD);
+      stepSeal(live.seal, CONTROLS, dt, below ? BELOW_WORLD : WORLD);
       remaining -= dt;
     }
 
@@ -187,7 +193,7 @@ export default function Controller() {
       }
     }
 
-    const near = nearestPlace(seal, PLACES)?.id ?? null;
+    const near = nearestPlace(seal, places)?.id ?? null;
     if (near !== ui.near) setUi({ near });
     // The arrival is a proximity event: it fires as the seal comes within
     // APPROACH_REACH of a place, before the dock and before a tapped
@@ -198,10 +204,10 @@ export default function Controller() {
     // (?hud=off, for captures) nothing fires and nothing is burnt.
     // On a list trip (live.travelTo) only the chosen place's scene may fire,
     // seen or not; every other approach is skipped and left unseen.
-    const tp = live.travelTo ? PLACES.find((p) => p.id === live.travelTo) : null;
+    const tp = live.travelTo ? PLACE_BY_ID[live.travelTo] : null;
     if (live.travelTo && !tp) live.travelTo = null;
     const inReach = tp ? Math.hypot(seal.x - tp.x, seal.z - tp.z) - tp.radius - MOTION.sealRadius < APPROACH_REACH : false;
-    const near0 = gateApproach(live.travelTo, playsAs(nearestUnseen(seal)?.id ?? null), inReach, playsAs);
+    const near0 = gateApproach(live.travelTo, playsAs(nearestUnseen(seal, places)?.id ?? null), inReach, playsAs);
     const approach = near0 && cutsceneMode(near0) ? near0 : null;
     if (live.travelTo && inReach && !approach) live.travelTo = null; // no scene to play: the trip ends
     if (approach && ui.started && !live.seen.has(approach) && t <= 1.5) {

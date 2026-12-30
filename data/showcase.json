@@ -4,7 +4,7 @@
     "heading": "Hi, I'm Teerth.",
     "lead": "A twenty year old tech lover who likes turning maths and ideas into solid code. Some of those ideas now live inside the codebases of companies like these.",
     "upstreamHeading": "What I fixed, and where.",
-    "upstreamLead": "Fourteen landed contributions. Every number below was measured on a named machine against a control, and every one of them sits in a merged diff or on the default branch it targets."
+    "upstreamLead": "Sixteen landed contributions. Every number below was measured on a named machine against a control, and every one of them sits in a merged diff or on the default branch it targets."
   },
   "upstream": [
     {
@@ -521,6 +521,97 @@
       "figure": null,
       "headline": "0 of 35,000 off",
       "rank": 13
+    },
+    {
+      "id": "pr-zstd-4724",
+      "section": "upstream",
+      "verb": "merged into",
+      "org": "meta",
+      "repo": "meta/zstd",
+      "pr": 4724,
+      "logo": "facebook.png",
+      "title": "zstd: the trainer deleted the wrong data",
+      "body": "zstd's dictionary trainer deleted the wrong piece of data. Now it deletes the right one.",
+      "result": "51 wrong deletions → 0.",
+      "tags": [
+        "C",
+        "dictionary trainer"
+      ],
+      "checks": [
+        "51 wrongful deletions → 0 over lib/ at 48, 96, 192 KB",
+        "49/49 round-trips byte-identical · fuzzer 3000/3000"
+      ],
+      "url": "https://github.com/meta/zstd/pull/4724",
+      "figure": {
+        "name": "fixpoint",
+        "viewBox": "470 540",
+        "title": "The merge fixpoint run two ways: the held slot goes stale, then the held slot is re-read",
+        "desc": "An illustration of the change using the pull request's own reproduction, not a benchmark. Along the top, the sample buffer is a ribbon with the 700 bytes between position 360 and position 1000 folded away. Three segments sit on it, (300, 20), (340, 20) and (1000, 10), and below are two glass tables of three shelves, the segment table ranked by savings: (1000, 10, 200) in slot 1, (340, 20, 100) in slot 2, (300, 20, 90) in slot 3. A fourth segment, (320, 30), bridges the two near ones. It merges into slot 2, and a turning ring marks that slot as the one the caller holds. The grown segment now reaches (300, 20) in slot 3, which absorbs it, swells and climbs to slot 1, pushing slots 1 and 2 back one. On the left, before the change, the ring stays on slot 2, which now holds the isolated segment at 1000; it turns coral and that segment, which took part in no merge, shatters. On the right, after the change, the ring follows the absorbed entry to slot 3 and that entry is removed, so (300, 60) and (1000, 10) both survive. Over zstd's own lib directory at 48, 96 and 192 kilobytes the trainer made 6, 15 and 30 wrongful deletions, 51 in all, and makes none with the change. The change is 56 lines added and 17 removed across 2 files.",
+        "labels": [
+          "ZDICT_insertDictItem, the merge fixpoint",
+          "four inserts, table ranked by savings",
+          "300",
+          "340",
+          "360",
+          "700 bytes",
+          "1000",
+          "slot 1",
+          "slot 2",
+          "slot 3",
+          "before: caller keeps slot 2",
+          "after: slot re-read",
+          "deleted (1000, 10, 200), which joined no merge",
+          "51 wrongful deletions → 0 over lib/ at 48, 96, 192 KB",
+          "49/49 round-trips byte-identical · fuzzer 3000/3000",
+          "+56/-17 across 2 files"
+        ],
+        "caption": null
+      },
+      "headline": "51 → 0 wrong deletions",
+      "rank": 14
+    },
+    {
+      "id": "pr-warp-2421",
+      "section": "upstream",
+      "verb": "merged into",
+      "org": "NVIDIA",
+      "repo": "NVIDIA/warp",
+      "pr": 2421,
+      "logo": "NVIDIA.png",
+      "title": "NVIDIA Warp: graph colouring, 179× faster",
+      "body": "Colouring a simulation's graph took seconds. Now it takes milliseconds.",
+      "result": "2.36 s → 13.2 ms.",
+      "tags": [
+        "C++",
+        "graph colouring"
+      ],
+      "checks": [
+        "Newton, 96,848 particles: 2.36 s → 13.2 ms",
+        "113 probes where 27 do",
+        "colour groups hash-identical"
+      ],
+      "url": "https://github.com/NVIDIA/warp/pull/2421",
+      "figure": {
+        "name": "mcs",
+        "viewBox": "470 540",
+        "title": "The restart scan run two ways: from node 0 every time, then from the last hit",
+        "desc": "An illustration of the change on a 16-node toy graph, not a benchmark. On a plane at the top, a ring on nodes 4, 5 and 6, a path on 10, 11 and 12, and ten isolated nodes: 12 connected components, drawn in their final colours, which are the same either way. Below, the nodes in index order on two glass rails, run at the same probe rate. Each time the search finishes a component it scans for the next unvisited node, and each probe lifts a glass column on the node it tested. On the coral rail, before the change, every restart scans from node 0, so the first columns grow tallest, node 0 probed twelve times, and the scan takes 113 probes. On the blue rail, after the change, the scan resumes at its last hit, no column grows past two probes, and it finishes in 27, within the bound of N plus C, 28. In Newton's coupled VBD-MPM example with 96,848 particles, colouring fell from 2.36 seconds to 13.2 milliseconds with the colour groups hash-identical. The change is 35 lines added and 2 removed across 3 files.",
+        "labels": [
+          "graph_coloring_mcs_vector, the restart scan",
+          "16 nodes, 12 components, same probe rate",
+          "before: every restart scans from node 0",
+          "after: resume at the last hit",
+          "0",
+          "15",
+          "113 probes where 27 do",
+          "Newton, 96,848 particles: 2.36 s → 13.2 ms",
+          "colour groups hash-identical",
+          "+35/-2 across 3 files"
+        ],
+        "caption": null
+      },
+      "headline": "179× faster colouring",
+      "rank": 15
     }
   ],
   "lab": [
@@ -954,6 +1045,95 @@
           "0 wrong certificates in 2,000 diagrams and 80 scenes"
         ],
         "caption": "Two crossings, one linking number, and a certificate I can hand you."
+      }
+    },
+    {
+      "id": "p-asmodeus",
+      "section": "lab",
+      "name": "Asmodeus",
+      "tagline": "When an old pattern returns, it remembers instead of relearning.",
+      "language": "Python",
+      "url": "https://teerth.blog/asmodeus",
+      "more": "https://blog.teerth.dev/asmodeus/",
+      "claim": "A bank of small models, one per stretch of time. It answers from one while the pattern holds, and switches back to an earlier one when that pattern returns. Named after Laplace's demon.",
+      "specs": [
+        {
+          "value": "11×",
+          "label": "lower regret than the best baseline"
+        },
+        {
+          "value": "10/10",
+          "label": "fresh seeds"
+        },
+        {
+          "value": "45.8%",
+          "label": "of steps answered by one era"
+        },
+        {
+          "text": "Lean 4, zero sorry"
+        }
+      ],
+      "tags": [
+        "Python"
+      ],
+      "figure": {
+        "name": "asmodeus",
+        "viewBox": "470 540",
+        "title": "A softmax weight moves between eras as a stream changes law, and goes back to an era when its law returns",
+        "desc": "An illustration of the mechanism with the weight computed live. Along the top runs a stream, made up for the picture: eight stretches of it, each following one of four laws, drawn in four colours, and three of the laws come back. Under it, one row for each era, the small model that holds one law, in the colour of that law. A bead walks along the stream, and in each row it stands at the share of the weight that era holds. That weight is not drawn from a formula: every token is run through the project's momentum decider. The weight is moved a little, multiplied by each era's likelihood of the token that arrived, and normalised, with alpha set to 0.003, the value the project's tournament picked. A law the bank has not met gets a new era, drawn as a ring where it appears. When a law returns, the weight lands on the era that already holds it, and an arc is drawn from the present back to the earlier stretch of that law: the traveller goes back to the era instead of relearning it. At the foot, a small matrix shows the kernel that carries the weight from one era to another, built from the era switches seen so far, so the order in which the laws have come back shapes where the weight goes next. The stream, the tables behind each law and the moment a new era is born are illustrative: each table is given rather than learned, and a new era appears a fixed number of tokens into a new law in place of the project's change detector. The project's measured result is on the synthetic beds of its research folder, where re-entering a law it has already seen costs 0.084 nats per token over an oracle that knows the true law, against 0.693 for the best online learner it was compared with. It is phase 1: the reference is Python, the proofs are in Lean 4, and the GPU engine and a real-text pilot are not built yet.",
+        "labels": [
+          "the stream changes law, and laws come back",
+          "one softmax weight over a bank of eras",
+          "stream",
+          "era 1",
+          "era 2",
+          "era 3",
+          "era 4",
+          "learned kernel Q",
+          "row from, column to",
+          "it returns to the era, it does not relearn",
+          "re-entry costs 0.084 nats; BOCPD pays 0.693",
+          "Python reference, Lean 4 proofs with zero sorry"
+        ],
+        "caption": "When a pattern returns, the weight jumps back to the model that already learned it."
+      }
+    },
+    {
+      "id": "p-sigmoid",
+      "section": "lab",
+      "name": "sigmoid",
+      "tagline": "Predicting a neural network's next activations from their shape",
+      "language": "Python",
+      "url": "https://github.com/teerthsharma/sigmoid",
+      "more": "https://teerth.blog/sigmoid",
+      "claim": "Measuring the shape of a trained model's activations as a state, and rolling that state forward with one ridge solve instead of a second network.",
+      "specs": [
+        {
+          "value": "0.855",
+          "label": "island partition read from ψ, probe accuracy"
+        },
+        {
+          "value": "0.469",
+          "label": "PCA channel, the control"
+        },
+        {
+          "text": "one ridge solve"
+        }
+      ],
+      "tags": [
+        "Python"
+      ],
+      "figure": {
+        "name": "sigmoid",
+        "viewBox": "470 540",
+        "title": "H0 barcode beside its minimum spanning tree",
+        "desc": "Fourteen points in two loose clusters, shaded by cluster, joined by their minimum spanning tree; the H0 barcode beside it has thirteen finite bars with exactly the lengths of the tree edges, and the fourteenth bar never dies. The dashed edge is the bridge between the two clusters and is the longest finite bar.",
+        "labels": [
+          "ε",
+          "sigmoid · H₀ barcode = MST edges",
+          "β₀ 14 → 1"
+        ],
+        "caption": null
       }
     }
   ]

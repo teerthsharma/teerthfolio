@@ -17,7 +17,8 @@ import { FILMS } from "../../lib/film/films.js";
 import { sceneT } from "../../lib/world/cutscene/clock";
 import { createVillains } from "../../lib/world/cutscene/cues";
 import { JUMP_IN, SKIP_WINDOW, ZOOM_IN, ZOOM_OUT } from "../../lib/world/moments";
-import { districtAt, PLACES } from "../../lib/world/places";
+import { districtAt, LETTER, PLACES } from "../../lib/world/places";
+import { BELOW_PLACES } from "../../lib/world/below";
 import { getUi, live, useUi } from "../../lib/world/store";
 import { engineActive } from "../../lib/anime/live.js";
 
@@ -29,7 +30,7 @@ const smoothstep = (a, b, x) => {
 
 // Major pentatonic, one note per building, in PLACES order.
 const NOTES = [392.0, 440.0, 523.25, 587.33, 659.26, 783.99, 880.0, 1046.5];
-const NOTE = Object.fromEntries(PLACES.map((p, i) => [p.id, NOTES[i % NOTES.length]]));
+const NOTE = Object.fromEntries([...PLACES, ...BELOW_PLACES, LETTER].map((p, i) => [p.id, NOTES[i % NOTES.length]]));
 const C6 = 1046.5;
 
 const MAX_ONE_SHOTS = 10;
@@ -681,7 +682,7 @@ function createEngine() {
 
   // A crisp tick for HUD buttons, fired from a capture-phase click listener
   // in the component below (Sound.jsx owns no HUD markup to hang this off).
-  function playTick(t0 = ctx.currentTime) {
+  function playTick(t0 = ctx?.currentTime) {
     if (!ctx || ctx.state !== "running") return;
     if (!beginVoice(0.06)) return;
     counts.tick++;
@@ -751,7 +752,7 @@ function createEngine() {
       swishGain.gain.setTargetAtTime((0.14 * smoothstep(0.4, 9, seal.speed) + 0.12 * skid) * duck * hush, now, 0.06);
       windGain.gain.setTargetAtTime(0.035 * hush, now, 0.06);
 
-      const dist = Math.hypot(seal.x, seal.z);
+      const dist = ui.below ? 0 : Math.hypot(seal.x, seal.z);
       seaBaseGain.gain.setTargetAtTime((0.02 + 0.06 * smoothstep(26, 38, dist)) * hush, now, 0.06);
 
       padGain.gain.setTargetAtTime(0.07 * smoothstep(0.3, 1, calm), now, 0.8);
