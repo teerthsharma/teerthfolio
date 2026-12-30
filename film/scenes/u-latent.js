@@ -16,7 +16,7 @@ export const dur = 18.4;
 export const fps = 24;
 const SHOTS = [[0, shot1], [2.0, shot2], [4.8, shot3], [7.4, shot4], [9.2, shot5], [11.8, shot6], [14.4, shot7], [16.2, shot8]];
 const HITS = [[5.78, 14], [7.4, 12], [12.2, 46, 0.22], [12.82, 18]];
-const STRIKES = [{ t: 12.2, x: 560, y: 400, k: 1.5, col: "#ffd98a", ink: "#0c0818", flat: 2, cut: 0.5 }];
+const STRIKES = [{ t: 12.175, x: 560, y: 400, k: 1.5, col: "#ffd98a", ink: "#0c0818", flat: 2, cut: 0.5 }];
 
 export const load = async (F) => { K.load(F); await F.loadPlates("u-latent"); };
 export function draw(F, t) {

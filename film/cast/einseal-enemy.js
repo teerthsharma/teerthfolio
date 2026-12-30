@@ -54,7 +54,7 @@ function bands(P, t, [ex, ey]) {
     const q = Array.from({ length: 30 }, (_, k) => { const u = k / 29, r = r0 * Math.pow(110 / r0, u), an = a0 + u * turns * 6.283 - t * 0.9; return [ex + r * Math.cos(an) + 11 * (hash(j * 31 + k) - 0.5), ey + r * 0.76 * Math.sin(an) + 11 * (hash(j * 37 + k) - 0.5)]; });
     const w = 26 + 40 * h(4);
     P.line(q, [0, w * 0.6, w, w * 0.5, 0], j % 3 === 0 ? "#08060f" : "#c9c2e6", { a1: j % 3 === 0 ? 0.7 : 0.26 + 0.2 * h(5), wob: 6, tex: 1.2, step: 8 });
-    P.line(q.map(([x, y], k) => [x + 6, y + w * 0.34]), [0, w * 0.12, w * 0.16, 0], "#f2f0fa", { a1: 0.5, wob: 4, tex: 1.3, step: 8 });
+    P.line(q.map(([x, y]) => [x + 6, y + w * 0.34]), [0, w * 0.12, w * 0.16, 0], "#f2f0fa", { a1: 0.5, wob: 4, tex: 1.3, step: 8 });
   }
 }
 function pour(P, t, [ex, ey]) {
