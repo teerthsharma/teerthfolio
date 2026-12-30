@@ -383,7 +383,7 @@ export default function SealD({ pose, near, drive, headRef }) {
     shared.pray = P.pray;
     digits.current.visible = sign > 0.3;
     digits.current.scale.setScalar(smooth(0.3, 1, sign));
-    outfit.current.visible = !cut && arrival.id !== AWAKE.id; // a scene keeps the round head clean: no hat, no ear-like diamonds
+    outfit.current.visible = !cut && !awakeMode(arrival.id); // a scene keeps the round head clean: no hat, no ear-like diamonds
     poseFlipper(flipL.current, 1, d, shared);
     poseFlipper(flipR.current, -1, d, shared);
     flipR.current.scale.setScalar(1 - 0.22 * sign); // a smaller hand, held at the chin below the eye

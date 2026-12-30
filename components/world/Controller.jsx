@@ -14,6 +14,7 @@ import { BELOW_PLACES, BELOW_WORLD, follow as followBelow } from "../../lib/worl
 import { crossing, stepCrossing } from "../../lib/world/crossing";
 import { ISLAND_RADIUS, NORTH_RIM, PLACES, PLACE_BY_ID, SOLID_PLACES, SPAWN, SPAWN_PLAY, districtAt } from "../../lib/world/places";
 import { AWAKENING, mustFinish } from "../../lib/world/loop";
+import { engineActive } from "../../lib/anime/live";
 import { awakeBeat, awakeMode } from "../../lib/world/awakening";
 import { WHIRLPOOL } from "../../lib/world/river";
 import { getUi, live, setUi } from "../../lib/world/store";
@@ -124,6 +125,11 @@ export default function Controller() {
       const k = Math.exp(-5 * Math.min(delta, 0.1));
       live.seal.vx *= k;
       live.seal.vz *= k;
+      // under the film he is set on the spot its first and last pictures show
+      if (engineActive(AWAKENING.id, ui.engineFail)) {
+        const { x, z } = AWAKENING.at, a = live.engineCover ? 1 : 1 - k;
+        Object.assign(live.seal, { x: live.seal.x + (x - live.seal.x) * a, z: live.seal.z + (z - live.seal.z) * a, heading: Math.PI });
+      }
     }
 
     CONTROLS.input = input;

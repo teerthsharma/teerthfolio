@@ -19,7 +19,7 @@ import { LOOK_BY_ID } from "../lib/world/looks.js";
 import { CUE_NAMES } from "../lib/world/cutscene/cues.js";
 import { CARDS, cardFor } from "../lib/world/cutscene/cards/index.js";
 import { HOLD, PACE, exitAt, realAt, realLength, sceneT } from "../lib/world/cutscene/clock.js";
-import { APPROVED, BUILDS, MIN_BEAT, MIN_BUBBLE, MIN_CREDIT, BREATH, POSES, READ, arrivalLength, beatAt, cutsceneMode, radiusAt, signAt, timelineFor } from "../lib/world/cutscene/timeline.js";
+import { APPROVED, BUILDS, MIN_BEAT, MIN_BUBBLE, MIN_CREDIT, BREATH, POSES, READ, arrivalHold, arrivalLength, beatAt, cutsceneMode, radiusAt, signAt, timelineFor } from "../lib/world/cutscene/timeline.js";
 import { DISPLAY, TIERS, classify, dprFor, displayTier, gpuName } from "../lib/world/quality.js";
 import { AWAKENING, CLEAN, ENTRY, LOOP, RIDE_LENGTH, mustFinish } from "../lib/world/loop.js";
 import { AWAKE, LINE, auraAt, awakeBeat, awakeCredit, liftAt, skyAt } from "../lib/world/awakening.js";
@@ -1833,6 +1833,20 @@ for (const [k, g] of Object.entries(buildConcreteWall())) assert.ok(g, `dam-wall
     for (const [i, [at]] of f.cues.entries()) assert.ok(i === 0 || at >= f.cues[i - 1][0], `${id} film cue ${i} at ${at} is out of order: the player would fire it late`);
     for (const [i, { t, text }] of f.bubbles.entries()) assert.ok((i === 0 || t[0] >= f.bubbles[i - 1].t[1]) && t[1] - t[0] >= 0.027 * text.length, `${id} film line ${i} overlaps the last one or is too short to read`);
   }
+}
+
+// The loop's film owns the awakening: its poses stand down and its clock is the film's, until the film fails.
+{
+  const { FILMS } = await import("../lib/film/films.js");
+  const { awakeMode } = await import("../lib/world/awakening.js");
+  const { setUi } = await import("../lib/world/store.js");
+  const id = AWAKENING.id;
+  assert.equal(awakeMode(id), null, "the live awakening plays under its film");
+  assert.ok(arrivalLength(id) === FILMS[id].dur && arrivalHold(id) < arrivalLength(id), "the awakening's clock is not the film's");
+  setUi({ engineFail: { [id]: true } });
+  assert.equal(awakeMode(id), "full", "a film that fails leaves no awakening");
+  setUi({ engineFail: {} });
+  assert.ok(waterGap(AWAKENING.at.x, AWAKENING.at.z) < 0, "the win's picture is not taken on the river");
 }
 
 // Every film manifest plays: listed in lib/film/films.js, and its dock can fire it (a card and the approval).

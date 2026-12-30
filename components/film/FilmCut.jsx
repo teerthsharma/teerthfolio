@@ -7,7 +7,7 @@ import { engineOwns } from "../../lib/anime/live.js";
 import { CREDIT_STYLE, FILMS } from "../../lib/film/films.js";
 import { BELOW_PLACES, WAY_BACK, sameSide } from "../../lib/world/below.js";
 import { HIDEOUT } from "../../lib/world/hideout.js";
-import { CLEAN } from "../../lib/world/loop.js";
+import { AWAKENING, CLEAN } from "../../lib/world/loop.js";
 import { LETTER, PLACES, PLACE_BY_ID, SPAWN_PLAY } from "../../lib/world/places.js";
 import { getUi, live, setUi, useUi } from "../../lib/world/store";
 import { doorOpen, story } from "../../lib/world/story.js";
@@ -75,7 +75,8 @@ function Run({ dock, done }) {
       console.error(`[film ${dock}]`, e);
       release();
       dead = true; // the cleanup must not end the arrival: the live move plays it, from its start
-      if (mine()) Object.assign(live.arrival, { len: null, start: arrivalClock.t });
+      // the awakening's live scene keeps its own length
+      if (mine()) Object.assign(live.arrival, { len: dock === AWAKENING.id ? AWAKENING.duration : null, start: arrivalClock.t });
       setUi({ engineFail: { ...getUi().engineFail, [dock]: true } });
       done();
     };
