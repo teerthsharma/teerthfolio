@@ -1,7 +1,7 @@
 // The twelfth seat's rules (lib/world/story.js) and the Underside's torus (lib/world/below.js).
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { ARRIVE, BELOW_PLACES, BELOW_WORLD, HOLD, ORIGIN, PERIOD, follow, sameSide, setBack, wrap } from "../lib/world/below.js";
+import { ARRIVE, BELOW_PLACES, BELOW_WORLD, HOLD, ORIGIN, PERIOD, WAY_BACK, follow, sameSide, setBack, wrap } from "../lib/world/below.js";
 import { MOTION, createSeal, nearestPlace, stepSeal } from "../lib/world/motion.js";
 import { PLACES } from "../lib/world/places.js";
 import { FINALE, OPEN_AT, SEATS, complete, doorOpen, light, parse, stepFinale, story } from "../lib/world/story.js";
@@ -27,6 +27,33 @@ assert.equal(stepFinale(null, 0.1, true), null, "the finale plays twice");
 assert.equal(parse(JSON.stringify(story)).finale, true, "a reload forgets the finale was played");
 story.finale = false; // reduced motion goes straight to what stays
 assert.ok(stepFinale(null, 0.1, true, true) === null && story.finale);
+
+// the red cloud takes no pup down off the island while the ring's finale is due or playing; the way up always works
+const { crossing, stepCrossing } = await import("../lib/world/crossing.js");
+const { getUi, live, setUi } = await import("../lib/world/store.js");
+const { HIDEOUT } = await import("../lib/world/hideout.js");
+let clock = 0;
+const run = (s) => { for (let i = 0; i < s * 10; i++) stepCrossing((clock += 0.1), 0.1); };
+const sitOn = (at) => { Object.assign(live.seal, { x: at.x + 3, z: at.z, speed: 0 }); run(0.5); Object.assign(live.seal, { x: at.x, z: at.z }); run(4); };
+setUi({ started: true });
+live.belowReady = true;
+story.finale = false;
+sitOn(HIDEOUT.hall);
+assert.ok(!crossing() && !getUi().below, "the cloud takes the pup down while the finale is due");
+Object.assign(live, { finale: 2 });
+story.finale = true;
+sitOn(HIDEOUT.hall);
+assert.ok(!crossing() && !getUi().below, "the cloud takes the pup down while the finale plays");
+live.finale = null;
+sitOn(HIDEOUT.hall);
+assert.ok(getUi().below, "the cloud no longer works after the finale");
+run(2);
+story.finale = false; // due, and the pup below: the finale cannot play there, so the way up must work
+follow(ORIGIN.x, ORIGIN.z);
+sitOn(WAY_BACK);
+assert.ok(!getUi().below, "a due finale holds the pup below");
+run(2);
+story.finale = true;
 
 // no two places touch, on the torus rather than on the plane, and the seal comes up clear of them all
 for (const a of BELOW_PLACES) {
