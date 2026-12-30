@@ -23,7 +23,7 @@ Anything that remembers a world position from one frame to the next compares it 
 
 ## 3. Crossing
 
-`lib/world/crossing.js` runs inside the controller. A seal that sits still for 1.1 s on the open cloud in the hideout, or on Weddell's breathing hole, crosses: `ui.crossing` shuts the iris (CSS, `.crossing`), the seal is carried, and the iris opens when `live.belowReady` says every material below has compiled, or after 12 s.
+`lib/world/crossing.js` runs inside the controller. A seal that sits still for 1.1 s on the open cloud in the hideout, or on Weddell's breathing hole, crosses: `ui.crossing` shuts the iris (CSS, `.crossing`), the seal is carried, and the iris opens when `live.belowReady` says every material below has compiled, or after 12 s. On the island the cloud waits while the finale is due or playing.
 
 The cloud opens at three echoes (`OPEN_AT` in `lib/world/story.js`). The story is kept in `localStorage` under `seal:story` and nowhere else.
 
@@ -33,7 +33,7 @@ The cloud opens at three echoes (`OPEN_AT` in `lib/world/story.js`). The story i
 
 The eleventh catch plays the finale once (`stepFinale` in `lib/world/story.js`, drawn by `components/world/life/Finale.jsx`): it waits for a free pup, holds through a panel, film or crossing, and leaves a trail of the eleven colours behind the pup. A reload shows the trail only.
 
-`lib/world/events.js` is the director: one event at a time, never in a scene, a panel, a ride, the water or a crossing, and never the same one twice running. Both files are pure; `components/world/Hunt.jsx` applies what they return to the live seal, and `components/world/life/` draws them.
+`lib/world/events.js` is the director: one event at a time, never in a scene, a panel, a ride, the water or a crossing, and never the same one twice running. One already running holds its phase under a panel, a film or a crossing. The gull drops its letter only where the pup can swim straight to it. Both files are pure; `components/world/Hunt.jsx` applies what they return to the live seal, and `components/world/life/` draws them.
 
 `scripts/check-story.mjs` also walks a seeded visitor who only wanders (from the spawn, place to place, chasing an echo for up to 12 s when one is ahead within 14 m) and holds the pacing to bars: an echo within 14 m by 25 s in 90% of visits, an event by 60 s in 95%, a first catch by 3 min and a third by 10 min in 60%, no 2 minutes of walking with neither in 90%, five of the six events in 15 min in 80%. `npm run check` runs 32 visits and `PACE_SEEDS=200` prints the medians. At 200 visits (node 25, on `3786e33` plus this check) the first event came by 60 s in 87.5% with 34 s of walking before it, and 97.5% with 30 s (median 50 s to 44 s).
 
