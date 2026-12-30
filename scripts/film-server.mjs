@@ -43,7 +43,7 @@ function workspace({ dock, files }) {
   }
   return dir;
 }
-const bake = (dir, dock, args) => slot(() => run("node", ["scripts/film-bake.mjs", dock, "--gpu", "cpu", ...args], dir), args[0] === "--frames" ? late : waiting);
+const bake = (dir, dock, args, ms) => slot(() => run("node", ["scripts/film-bake.mjs", dock, "--gpu", "cpu", ...args], dir, ms), args[0] === "--frames" ? late : waiting);
 const text = (rs) => [...new Set(rs.flatMap((r) => r.log.split("\n")))].filter((l) => l && !l.includes("404")).join("\n");
 const b64 = (f) => readFileSync(f).toString("base64");
 
@@ -60,7 +60,12 @@ async function stills(q, dir) {
 
 async function film(q, dir) {
   const src = q.files[`film/scenes/${q.dock}.js`], n = Math.round(+/export const dur\s*=\s*([\d.]+)/.exec(src)[1] * 24), step = 12;
-  const rs = await Promise.all(Array.from({ length: Math.ceil(n / step) }, (_, i) => bake(dir, q.dock, ["--frames", `in/${q.dock}`, "--from", String(i * step), "--to", String(Math.min(n, (i + 1) * step))])));
+  // a painter that dies or runs out of time costs its own frames, not the film: they are painted again, twice at most
+  const chunk = async (from, tries = 3) => {
+    const to = Math.min(n, from + step), r = await bake(dir, q.dock, ["--frames", `in/${q.dock}`, "--from", String(from), "--to", String(to)], 40 * 60e3);
+    return r.code === 0 || tries === 1 ? r : chunk(from, tries - 1);
+  };
+  const rs = await Promise.all(Array.from({ length: Math.ceil(n / step) }, (_, i) => chunk(i * step)));
   const got = readdirSync(join(dir, "in", q.dock)).length;
   if (got !== n) return { log: `${text(rs)}\n${got} of ${n} frames`, failed: true };
   mkdirSync(join(dir, "out"));
