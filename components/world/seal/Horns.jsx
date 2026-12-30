@@ -48,7 +48,7 @@ export default function Horns() {
     const p = spring.current, to = getUi().below ? 1 : 0;
     for (let i = 0; i < 4; i++) { const h = Math.min(dt, 0.1) / 4; p.v += ((to - p.s) * 120 - p.v * 10) * h; p.s = Math.max(0, p.s + p.v * h); }
     ref.current.visible = p.s > 0.01;
-    hide.emissiveIntensity = 0.16 + 1.5 * (live.seal.surf || 0);
+    hide.emissiveIntensity = 0.16 + 0.5 * (live.seal.surf || 0); // past about 0.9 the red washes out to pink
     ref.current.scale.setScalar(p.s);
   });
   return (

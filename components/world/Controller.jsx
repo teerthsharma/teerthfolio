@@ -173,7 +173,7 @@ export default function Controller() {
     const seal = live.seal;
     if (seal.bursts !== seenBursts) {
       seenBursts = seal.bursts;
-      live.geyser.burstAt = t; // the geyser erupts as it throws the seal
+      if (!below) live.geyser.burstAt = t; // the geyser erupts as it throws the seal; a vent is not the geyser
     }
     if (live.target && Math.hypot(live.target.x - seal.x, live.target.z - seal.z) < 0.3 && seal.speed < 0.3) {
       live.target = null;
