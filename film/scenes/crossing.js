@@ -23,7 +23,6 @@ const HITS = [[1.82, 10], [2.7, 24, 0.2], [4.91, 8], [5.47, 14], [6.85, 46, 0.16
 const STRIKES = [
   { t: 2.7, x: 640, y: 210, k: 0.8, col: "#ffe9a0", ink: "#10143a", flat: 1, cut: 0.5 },
   { t: 6.85, x: 660, y: 320, k: 1.5, col: "#f4fbff", ink: "#0c1450", flat: 2, cut: 0.5 },
-  { t: 9.36, x: 640, y: 300, k: 1, col: "#c8fff0", ink: "#0a1030", flat: 0 },
 ];
 
 export async function load(F) {
@@ -37,5 +36,7 @@ export function draw(F, t) {
   if (t >= HOME) { F.plates = F.below; F.jolt = [0, 0]; F.sky("PLATE", { t, tex: F.plate(t), aa: 0 }); F.end({ t, ...CLEAN }); return; }
   const [from, shot] = SHOTS.findLast(([s]) => t >= s - 1e-6);
   F.jolt = t >= 9.65 ? [0, 0] : shake(t, HITS);
-  F.end({ t, ...shot(F, Math.max(0, t - from)), ...strike(F, t, STRIKES) });
+  // a strike's flat drawings only: its shock bent the figurehead into a swirl and laid arcs and chips over his face
+  const flat = STRIKES.some((h) => t >= h.t - 1e-6 && t < h.t + h.flat / 24 - 1e-6);
+  F.end({ t, ...shot(F, Math.max(0, t - from)), ...(flat ? strike(F, t, STRIKES) : {}) });
 }

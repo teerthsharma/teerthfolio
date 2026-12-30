@@ -1,35 +1,161 @@
-// 10: light ahead. Roots of green and violet and stars below, the ship falling to them; then (0.36) up through the second world's black glass.
-import { burst, inCubic, outCubic, ramp, smooth, twos } from "../fx.js";
+// 10: light ahead. The ship falls into a throat of green and violet roots and stars; then (0.34) it breaks up through the second
+// world's black glass, bow first, straight at us, and the soap skin goes in one ring.
+import { burst, hash, inCubic, outCubic, ramp, smooth, twos } from "../fx.js";
 import { mix } from "../painter.js";
+import { glsl } from "../gl.js";
 import { oval } from "./hero-kit.js";
-import { ship } from "./voyage.js";
-import { LOOK, roots, soap, star, updraft } from "./voyage-kit.js";
+import { bowOn, fromAbove, wings } from "./voyage-shot7.js";
+import { at, LOOK, star, updraft } from "./voyage-kit.js";
 
 export const CUT = 0.34;
-export function shot10(F, t) {
-  const d = twos(t);
-  if (t < CUT) {
-    const k = inCubic(ramp(0, CUT, t)), x = mix(470, 640, k), y = mix(150, 330, k), s = mix(0.46, 0.14, k);
-    roots(F, t, -500, mix(0.8, 1.7, k), { zoom: 1 + 0.25 * k });
-    F.cels((P) => ship(P, { x, y, s, ang: 0.95, t: d }));
-    soap(F, t, x + 70 * s, y - 60 * s, 470 * s, 380 * s);
-    F.cels((P) => updraft(P, t * 1.5, { n: 26, k: 0.7, seed: 51, drop: false, col: "#b8ffe0" }));
-    return { ...LOOK, bloom: 0.6, zoomBlur: 0.05 + 0.1 * k };
+// uB: where the roots meet. uK: how fast we go into them
+const THROAT = glsl`
+void main() {
+  vec2 p = sheet(), d = p - uB.xy; float r = length(d) + 1., a = atan(d.y, d.x), l = log(r);
+  vec3 c = mix(vec3(.02, .05, .14), vec3(.008, .006, .05), smoothstep(60., 700., r));
+  for (int L = 0; L < 2; L++) {
+    vec2 g = vec2(a * (19. + 12. * float(L)), l * 7. - uK * (3. + 2. * float(L))), i = floor(g), h = hash2(i + float(L) * 31.);
+    float e = length((fract(g) - .5 - (h - .5) * .6) * vec2(r / (19. + 12. * float(L)), r / 7.));
+    c += vec3(1.2, 1.35, 1.7) * smoothstep(2.8, .6, e) * step(.72, h.x) * smoothstep(20., 120., r) * (.6 + .4 * sin(uT * 11. + h.y * 30.));
   }
-  const a = t - CUT, up = outCubic(ramp(0, 0.34, a)), y = mix(690, 366, up), S = 470;
-  const cam = { x: 640, y: 372 - 14 * up, zoom: 1.02 + 0.06 * up, roll: -0.04 };
-  roots(F, t, S, 1.2, cam);
+  c += vec3(.3, 1., .95) * exp(-r / 120.) * 1.1 + vec3(.35, .12, .8) * exp(-r / 320.) * .55;
+  for (int i = 0; i < 17; i++) {
+    float f = float(i), base = f * 6.2832 / 11. + .9 * hash(vec2(f, 3.)) + (i > 10 ? .3 : 0.);
+    float w = base + .34 * sin(l * 2.3 + f * 2.1) + .5 * (noise(vec2(l * 2.6 - uK * .6, f * 7.)) - .5);
+    float da = abs(mod(a - w + 3.14159, 6.2832) - 3.14159) * r;
+    float from = i > 10 ? smoothstep(150. + 30. * f, 420. + 30. * f, r) : 1.;
+    float wide = (3. + r * (i > 10 ? .022 : .06) * (.5 + hash(vec2(f, 8.)))) * from * (.82 + .4 * noise(vec2(l * 9. - uK, f * 5.)));
+    if (wide < .5) continue;
+    vec3 col = hash(vec2(f, 5.)) > .5 ? vec3(.06, .9, .55) : vec3(.62, .16, 1.);
+    float body = smoothstep(wide + 1.5, wide - 1.5, da);
+    vec3 bark = mix(col * .2, col * .85, smoothstep(wide * .35, wide * .85, da));
+    bark = mix(bark, col + vec3(.75), smoothstep(.62, .66, noise(vec2(l * 9. - uK * 3., f * 3.))) * smoothstep(wide * .4, wide * .1, da));
+    bark = mix(bark, col * .12, smoothstep(.09, .03, abs(noise(vec2(da / wide * 2.2 + f, l * 3. - uK * .7)) - .5)) * step(.25, da / wide));
+    bark *= .45 + .55 * smoothstep(900., 260., r);
+    c = mix(c, bark, body);
+    c += col * exp(-max(0., da - wide) / (6. + wide * .5)) * .22 * (1. - body) * from;
+  }
+  o = vec4(c, 1);
+}`;
+const HORIZON = 262, BREACH = [640, 520];
+// the second world seen from just over its glass. uB.x: age of the breach
+const GLASS = glsl`
+vec2 cell(vec2 g) { vec2 i = floor(g), f = fract(g); float a = 9., b = 9.; for (int u = -1; u <= 1; u++) for (int v = -1; v <= 1; v++) { vec2 n = vec2(u, v); float e = length(n + hash2(i + n) - f); if (e < a) { b = a; a = e; } else b = min(b, e); } return vec2(a, b - a); }
+float lights(vec2 p, float s, float t) { vec2 g = p / s, i = floor(g), h = hash2(i); return smoothstep(2.6, .5, length((fract(g) - .5 - (h - .5) * .7) * s)) * step(.68, h.x) * (.6 + .4 * sin(t * 9. + h.y * 30.)); }
+void main() {
+  vec2 p = sheet(); float y = p.y - uB.y, age = uB.x; vec3 c;
+  if (y < 0.) {
+    c = mix(vec3(.04, .2, .3), vec3(.012, .014, .08), smoothstep(0., -200., y));
+    float x = p.x * .011 + .7 * fbm(vec2(p.x * .008, p.y * .01 - uT));
+    float tree = 1. - abs(noise(vec2(x, p.y * .006)) - .5) * 2.;
+    vec3 col = mix(vec3(.08, 1., .62), vec3(.7, .2, 1.2), smoothstep(.4, .6, noise(vec2(p.x * .004, 5.))));
+    c += col * (pow(tree, 16.) * .9 + pow(tree, 3.) * .08) * smoothstep(-230., -10., y);
+    c += vec3(1.2, 1.35, 1.7) * lights(p, 38., uT) + vec3(.5, 1., 1.3) * exp(y / 16.) * .8;
+  } else {
+    float z = 260. / (y + 12.); vec2 w = vec2((p.x - 640.) * z * .02, z);
+    c = mix(vec3(.03, .12, .2), vec3(.004, .006, .028), smoothstep(0., 190., y));
+    float r1 = 1. - abs(noise(w * vec2(.55, .38) + 2. * fbm(w * .2)) - .5) * 2.;
+    c += mix(vec3(.04, .7, .5), vec3(.5, .12, .95), smoothstep(.35, .65, noise(w * .16 + 9.))) * (pow(r1, 9.) * 1.15 + pow(r1, 3.) * .13) * smoothstep(8., 60., y);
+    c += vec3(1.1, 1.2, 1.5) * lights(vec2(p.x, p.y * 2.6 - uT * 40.), 46., uT) * .7;
+    c += vec3(.1, .5, .65) * smoothstep(.6, .68, noise(vec2(w.x * .5, w.y * 2.6))) * .35 * smoothstep(20., 160., y);
+    vec2 q = w - vec2(0, 260. / (${BREACH[1] - HORIZON}. + 12.)); q.y *= 3.4;
+    float r = length(q), a = atan(q.y, q.x), reach = 17. * (1. - exp(-age * 16.));
+    float ray = abs(fract(a * 2.1 + .22 * noise(vec2(r * 1.3, a * 3.))) - .5);
+    c += vec3(.55, 1.2, 1.35) * smoothstep(.06 / (r * .22 + .4), .008 / (r * .22 + .4), ray) * smoothstep(reach, reach * .5, r) * step(.5, r);
+    c += vec3(.35, .9, 1.) * smoothstep(.09, .02, cell(q * .55)[1]) * smoothstep(reach * .55, reach * .2, r);
+    c += vec3(.8, 1.3, 1.4) * exp(-abs(r - reach * .8) * 2.6) * exp(-age * 7.);
+    c = mix(c, vec3(.3, .9, .9), exp(-y / 7.) * .6);
+  }
+  o = vec4(c, 1);
+}`;
+
+function shard(P, x, y, r, turn, i) {
+  const q = [0, 1, 2, 3].map((j) => { const g = turn + j * 1.5708 + 0.9 * (hash(i * 5 + j) - 0.5), k = r * (j % 2 ? 0.34 + 0.3 * hash(i + j) : 0.8 + 0.6 * hash(i + j)); return [x + Math.cos(g) * k, y + Math.sin(g) * k * 0.8, 1]; });
+  P.fill(q.map(([a, b]) => [a + r * 0.09, b + r * 0.12, 1]), { col: "#2f9ab8", ink: "#02040e", inkW: 5, wob: 0 });
+  P.fill(q, { col: "#0a1230", col2: "#1c4670", grad: [x - r, y - r, x + r, y + r], hard: 0.85, ink: "#9ff4ff", inkW: Math.max(2.5, r * 0.07), wob: 0 });
+  P.line([q[0], [x, y], q[2]], [0, r * 0.07, 0], "#d8fcff", { a1: 0.7, wob: 0 });
+}
+function crown(P, a, from, to, cols) {
+  const n = 9, R = 230 + 240 * outCubic(ramp(0, 0.34, a)), lift = 250 * Math.sin(Math.PI * Math.min(1, 0.22 + a * 1.9));
+  const ring = (g, k = 1) => [BREACH[0] + Math.cos(g) * R * k, BREACH[1] + 30 + Math.sin(g) * R * 0.24 * k];
+  const q = [[...ring(from, 0.84), 1]];
+  for (let i = 0; i < n; i++) {
+    const g = mix(from, to, (i + 0.5) / n), h = 0.35 + 0.65 * hash(i * 7 + (from > 0 ? 3 : 0)), [bx, by] = ring(g), lean = Math.cos(g) * 130;
+    const lo = ring(mix(from, to, i / n), 0.94), hi = ring(mix(from, to, (i + 1) / n), 0.94);
+    q.push([...lo, 1], [mix(lo[0], bx, 0.6) + lean * h * 0.25, by - lift * h * 0.42], [bx + lean * h, by - lift * h, 1], [mix(hi[0], bx, 0.5) + lean * h * 0.3, by - lift * h * 0.34], [...hi, 1]);
+  }
+  q.push([...ring(to, 0.84), 1]);
+  for (let i = 4; i >= 0; i--) { const [x, y] = ring(mix(from, to, i / 4), 0.8); q.push([x, y + 26]); }
+  P.fill(q, { col: cols[0], col2: cols[1], grad: [640, BREACH[1] - lift, 640, BREACH[1] + 60], hard: 0.5, ink: "#08283e", inkW: 6, wob: 0 });
+  for (let i = 0; i < n; i++) {
+    const g = mix(from, to, (i + 0.5) / n), h = 0.35 + 0.65 * hash(i * 7 + (from > 0 ? 3 : 0)), [bx, by] = ring(g), lean = Math.cos(g) * 130;
+    P.line([[bx - 6, by - 4], [bx + lean * h * 0.3, by - lift * h * 0.5], [bx + lean * h, by - lift * h]], [9, 5, 0], "#ffffff", { wob: 0 });
+    star(P, bx + lean * h * 1.3, by - lift * h * 1.3 - 16, (10 + 14 * hash(i + 2)) * (1 - a * 1.6), [1.4, 1.8, 1.9]);
+  }
+}
+const crescents = (P, x, y, r, w) => { const arc = (a0, a1, k, ww, col) => P.line(Array.from({ length: 14 }, (_, i) => { const g = mix(a0, a1, i / 13); return [x + Math.cos(g) * r * k, y + Math.sin(g) * r * k * 0.9]; }), [0, ww, 0], col, { wob: 0 }); arc(2.6, 5, 1, w, "#e4fcff"); arc(2.9, 4.4, 0.95, w * 0.45, "#ff9ae0"); arc(-0.6, 1.5, 1, w * 0.7, "#9fffd0"); arc(-0.2, 1.1, 0.95, w * 0.4, "#c0a8ff"); };
+
+function falling(F, t) {
+  const k = ramp(0, CUT, t), vp = [690, 420], d = twos(t);
+  const cam = { x: 640, y: 360, zoom: 1 + 0.16 * k * k, roll: 0.08 + 0.3 * k };
+  F.sky("V10_THROAT", { t, k: t * 3 + 5 * t * t, b: [vp[0], vp[1], 0, 0], ...cam });
+  const x = mix(530, vp[0] - 20, outCubic(k)), y = mix(300, vp[1] - 16, outCubic(k)), s = 0.74 * (0.18 / 0.74) ** (k ** 1.2), ang = 2.0 + 0.45 * k;
   F.cels((P) => {
-    ship(P, { x: 620, y, s: 0.62, ang: -0.34 + 0.3 * up, t: d });
-    for (let i = 0; i < 9; i++) {
-      const u = (i - 4) / 4, h = (1 - 0.7 * u * u) * 120 * Math.sin(Math.PI * ramp(0, 0.36, a)) * (0.6 + 0.4 * ((i * 0.618) % 1)) + 20, x = 620 + u * 300, tx = 620 + u * 420;
-      P.fill([[x - 56, S + 10], [(x + tx) / 2 - 24, S - h * 0.45], [tx - 24, S - h * 0.9], [tx, S - h], [tx + 22, S - h * 0.86], [(x + tx) / 2 + 20, S - h * 0.3], [x + 56, S + 10]], { col: "#dffcff", col2: "#2f9ab8", grad: [0, S - h, 0, S], ink: "#0c3050", inkW: 5 });
-      P.fill(oval(tx + u * 34, S - h - 30 - 20 * ((i * 0.382) % 1), 13, 16, 14), { col: "#f4ffff", ink: "#0c3050", inkW: 4 });
-    }
-    P.fill(oval(620, S + 8, 360 * up + 60, 24), { col: [0.5, 1.2, 1.4], add: 1, soft: 22, wob: 0 });
+    for (let i = 0; i < 34; i++) { const g = i * 2.4, u = (i * 0.382 + t * (3 + 2 * ((i * 0.618) % 1))) % 1, r0 = 130 + 760 * u * u, r1 = r0 + 40 + 220 * u; P.line([[vp[0] + Math.cos(g) * r0, vp[1] + Math.sin(g) * r0], [vp[0] + Math.cos(g) * r1, vp[1] + Math.sin(g) * r1]], [0, 2 + 7 * u], i % 3 ? "#baffe4" : "#e0c4ff", { a1: 0.7, wob: 0 }); }
+    P.fill(oval(x, y, 420 * s, 420 * s), { col: "#02030c", a1: 0.4, soft: 130 * s, wob: 0 });
+    at(P, { x, y, s, ang }, () => fromAbove(P, { t: d }), 640, 320);
+    crescents(P, x, y, 480 * s, 22 * s);
   }, cam);
-  if (a < 0.07) soap(F, t, 640, y - 100, 320, 250, { cam });
-  else soap(F, t, 640, 280, 330, 258, { close: 0, ring: a - 0.07, cam });
-  if (a >= 0.07) F.cels((P) => { burst(P, a - 0.07, 640, 280, 22, 1000, "#bff6ff", 8); for (let i = 0; i < 14; i++) { const u = (i / 14) * 6.2832; star(P, 640 + Math.cos(u) * (320 + 420 * a), 280 + Math.sin(u) * (240 + 300 * a), 16 * (1 - a * 2)); } }, cam);
-  return { ...LOOK, bloom: 0.6, zoomBlur: 0.1 * Math.exp(-a * 12), flash: 0.4 * (1 - smooth(CUT, CUT + 0.1, t)), flashC: [0.8, 1, 0.95] };
+  return { ...LOOK, bloom: 0.6, vig: 0.4, zoomBlur: 0.02 + 0.12 * inCubic(k), zoomAt: [vp[0] / 1280, 1 - vp[1] / 720], sat: 1.1 };
+}
+
+function breaking(F, t) {
+  const a = t - CUT, d = twos(t), up = outCubic(ramp(0, 0.3, a)), s = mix(0.46, 0.68, up), y = mix(620, 352, up), ang = -0.1 + 0.07 * up;
+  const cam = { x: 640, y: 372 - 12 * up, zoom: 1.0 + 0.07 * up, roll: -0.05 + 0.02 * up };
+  F.sky("V10_GLASS", { t, b: [a, HORIZON, 0, 0], ...cam });
+  F.cels((P) => {
+    for (let i = 0; i < 18; i++) {
+      const m = i % 2 ? 1 : -1, x = 640 + m * (330 + 400 * hash(i + 3)), h = 36 + 150 * hash(i + 9) ** 2, b = HORIZON + 4 + h * 0.16, col = i % 3 ? "#1fd8a0" : "#a648ff";
+      P.fill(oval(x, b - h * 0.6, h * 0.5, h * 0.8), { col: i % 3 ? [0.04, 0.3, 0.22] : [0.2, 0.06, 0.36], add: 1, soft: h * 0.4, wob: 0 });
+      for (const [dx, k] of [[0, 1], [-0.24, 0.6], [0.22, 0.72]]) { const q = [[x + dx * h * 0.3, b], [x + dx * h + 5 * Math.sin(t * 3 + i), b - h * k * 0.6], [x + dx * h * 1.5, b - h * k]]; P.line(q, [h * 0.11, h * 0.06, 0], "#050b1c"); P.line(q.map(([a, c]) => [a - 2, c]), [h * 0.03, h * 0.022, 0], col); P.fill(oval(x + dx * h * 1.5, b - h * k, 2.5 + h * 0.022), { col: [1.3, 1.6, 1.6], wob: 0 }); }
+      P.line([[x, b + 3], [x, b + 3 + h * 0.55]], [h * 0.1, 0], col, { a1: 0.3, wob: 0 });
+    }
+  }, cam);
+  const flying = (P, front) => {
+    for (let i = front ? 0 : 1; i < 26; i += 2) {
+      const g = -3.14159 * hash(i + 11) + (front ? 0.5 * (hash(i) - 0.5) : 0), v = 0.45 + hash(i + 23), out = 170 + 640 * v * outCubic(ramp(0, 0.45, a));
+      const x = BREACH[0] + Math.cos(g) * out * (front ? 1.15 : 0.95), sy = BREACH[1] + Math.sin(g) * out * 0.62 + (front ? 60 : 0) + 420 * a * a;
+      shard(P, x, sy, (front ? 34 + 56 * hash(i + 4) ** 2 : 18 + 30 * hash(i + 4)) * (0.7 + up * 0.5), g + a * 9 * (hash(i) - 0.5), i);
+    }
+  };
+  F.cels((P) => {
+    const hole = Array.from({ length: 34 }, (_, i) => { const g = (i / 34) * 6.2832, k = (i % 2 ? 0.8 : 1) + 0.3 * hash(i + 71); return [BREACH[0] + Math.cos(g) * 300 * k, BREACH[1] + 34 + Math.sin(g) * 66 * k, 1]; });
+    P.fill(oval(BREACH[0], BREACH[1] + 34, 400, 110, 30), { col: [0.2, 0.85, 1.0], add: 1, soft: 90, a1: 0.6, wob: 0 });
+    P.fill(hole, { col: "#01030c", col2: "#0a2c48", grad: [640, BREACH[1], 640, BREACH[1] + 90], hard: 0.3, ink: "#9ff4ff", inkW: 6, wob: 0 });
+    flying(P, false);
+    crown(P, a, -3.14, 0, ["#bff8ff", "#1c6a92"]);
+    // the hull is still coming out: what is under the hole's lip is not drawn
+    const lip = 360 + (BREACH[1] + 34 - y) / s, under = [[-400, lip, 1], [500, lip + 26], [640, lip + 40], [780, lip + 26], [1700, lip, 1], [1700, 2000, 1], [-400, 2000, 1]];
+    const D = Object.create(P);
+    D.fill = (q, f = {}) => P.fill(q, { cut: under, ...f }); D.line = (q, w, c, f = {}) => P.line(q, w, c, { cut: under, ...f });
+    at(D, { x: 640, y, s, ang }, () => { if (a < 0.22) wings(D, t, { y: 500, k: 0.45 }); bowOn(D, { t: d }); });
+  }, cam);
+  F.cels((P) => {
+    crown(P, a, 3.14, 0, ["#f4ffff", "#2f9ab8"]);
+    flying(P, true);
+    if (a < 0.07) crescents(P, 640, y - 30, 540 * s, 26);
+    else {
+      const u = a - 0.07, R = 330 + 1900 * outCubic(ramp(0, 0.45, u)), w = 34 * Math.exp(-u * 7);
+      for (const [dr, col, k] of [[14, "#ff9ae0", 0.5], [0, "#ffffff", 1], [-15, "#8ff8ff", 0.6], [-28, "#b8a0ff", 0.35]]) P.line(Array.from({ length: 41 }, (_, i) => { const g = (i / 40) * 6.2832; return [640 + Math.cos(g) * (R + dr), 300 + Math.sin(g) * (R + dr) * 0.74]; }), [w * k, w * k], col, { wob: 0 });
+      burst(P, u, 640, 300, 30, 1000, "#dffcff", 8);
+      for (let i = 0; i < 16; i++) { const g = (i / 16) * 6.2832; star(P, 640 + Math.cos(g) * (R + 40), 300 + Math.sin(g) * (R + 40) * 0.74, 20 * Math.max(0, 1 - u * 3.4)); }
+    }
+  }, cam);
+  F.cels((P) => updraft(P, t * 1.4, { n: 10, k: 1.2, seed: 33, drop: false, col: "#b8ffe0" }));
+  return { ...LOOK, bloom: 0.55, vig: 0.3, zoomBlur: 0.09 * Math.exp(-a * 14), zoomAt: [0.5, 0.3], flash: 0.16 * (1 - smooth(CUT, CUT + 0.1, t)), flashC: [0.8, 1, 0.95], sat: 1.1 };
+}
+
+export function shot10(F, t) {
+  if (!F.air.V10_THROAT) { F.shader("V10_THROAT", THROAT); F.shader("V10_GLASS", GLASS); }
+  return t < CUT ? falling(F, t) : breaking(F, t);
 }
