@@ -100,6 +100,20 @@ run(3);
 // the Underside ships with the world: a script that fails to arrive later cannot take the page down (Below.jsx)
 assert.match(readFileSync("components/world/Below.jsx", "utf8"), /^import Underside from "\.\/below\/Underside";$/m, "the Underside is a second download again");
 
+// the domain is as large as the island, its ground is one map, and lava never lies under a place, a causeway, the arrival or a prop
+{
+  const { ISLAND_RADIUS } = await import("../lib/world/places.js");
+  const { HOMES, ROADS, MAP, groundOf, inLava } = await import("../lib/world/hell.js");
+  assert.equal(PERIOD, 2 * ISLAND_RADIUS, "the domain is not as wide as the island");
+  assert.ok(!inLava(ORIGIN.x + ARRIVE.x, ORIGIN.z + ARRIVE.z), "the seal arrives in lava");
+  for (const [x, z, r] of HOMES) for (let a = 0; a < 6.3; a += 0.2) assert.ok(!groundOf(x + Math.cos(a) * (r + 2), z + Math.sin(a) * (r + 2)).lava, `lava at the foot of the place at ${x}, ${z}`);
+  for (const [x, z] of ROADS) for (let t = 0; t <= 1; t += 0.01) assert.ok(!groundOf(x * t, z * t).lava, `lava over the causeway to ${x}, ${z}`);
+  for (const [x, z] of [[3, -40], [-90, 77], [115, 115]]) assert.deepEqual(groundOf(x, z), groundOf(x + PERIOD, z - PERIOD), "the ground does not close");
+  let wet = 0;
+  for (let i = 0; i < MAP.length; i += 4) wet += MAP[i] ? 4 / MAP.length : 0;
+  assert.ok(wet > 0.2 && wet < 0.45, `${(wet * 100).toFixed(0)} % of the domain is lava`);
+}
+
 // no two places touch, on the torus rather than on the plane, and the seal comes up clear of them all
 for (const a of BELOW_PLACES) {
   for (const b of BELOW_PLACES) if (a !== b) assert.ok(Math.hypot(wrap(a.x - b.x), wrap(a.z - b.z)) > a.radius + b.radius + 6, `${a.id} and ${b.id} touch`);
@@ -111,7 +125,7 @@ for (const input of [{ x: 1, z: 0 }, { x: 0, z: -1 }, { x: 1, z: 0.6 }]) {
   const seal = createSeal(ORIGIN.x + 13, ORIGIN.z + 17);
   let went = 0;
   const met = new Set();
-  for (let i = 0; i < 120 * 60; i++) {
+  for (let i = 0; i < 120 * 80; i++) {
     follow(seal.x, seal.z);
     const [x, z] = [seal.x, seal.z];
     stepSeal(seal, { input, target: null, boost: false }, 1 / 120, BELOW_WORLD);

@@ -1,15 +1,26 @@
 "use client";
 
-// The map of the Underside (lib/world/below.js): the seal stays in the middle and the world slides past it, because the world is a
+// The map of the domain (lib/world/below.js): the seal stays in the middle and the world slides past it, because the world is a
 // torus and has no middle of its own. What leaves by one edge comes in by the other. A pointer convenience, like the island's map.
 
 import { useEffect, useRef } from "react";
-import { BELOW_PLACES, PERIOD, wrap } from "../../../lib/world/below";
+import { BELOW_PLACES, ORIGIN, PERIOD, wrap } from "../../../lib/world/below";
+import { MAP } from "../../../lib/world/hell";
 import { live } from "../../../lib/world/store";
 import { useFold } from "./Minimap";
 
 const SIZE = 168;
 const K = SIZE / PERIOD;
+// the lava as rows of runs, one path
+const SEAS = Array.from({ length: PERIOD }, (_, j) => {
+  let d = "", from = -1;
+  for (let i = 0; i <= PERIOD; i++) {
+    const wet = i < PERIOD && MAP[(j * PERIOD + i) * 4] > 0;
+    if (wet && from < 0) from = i;
+    if (!wet && from >= 0) { d += `M${from} ${j}h${i - from}v1.05h${from - i}z`; from = -1; }
+  }
+  return d;
+}).join("");
 
 export default function BelowMap({ onSelect }) {
   const svg = useRef(null);
@@ -20,7 +31,7 @@ export default function BelowMap({ onSelect }) {
     const tick = () => {
       const { x, z, heading } = live.seal;
       for (const p of BELOW_PLACES) svg.current.querySelector(`[data-id="${p.id}"]`).setAttribute("transform", `translate(${SIZE / 2 + wrap(p.home.x - x) * K} ${SIZE / 2 + wrap(p.home.z - z) * K})`);
-      svg.current.querySelector("[data-grid]").setAttribute("transform", `translate(${(-x * K) % (SIZE / 6)} ${(-z * K) % (SIZE / 6)})`);
+      svg.current.querySelector("[data-grid]").setAttribute("transform", `translate(${SIZE / 2 + ((ORIGIN.x - x) * K) % SIZE} ${SIZE / 2 + ((ORIGIN.z - z) * K) % SIZE})`);
       svg.current.querySelector(".minimap-seal").setAttribute("transform", `translate(${SIZE / 2} ${SIZE / 2}) rotate(${(-heading * 180) / Math.PI})`);
       raf = requestAnimationFrame(tick);
     };
@@ -32,9 +43,9 @@ export default function BelowMap({ onSelect }) {
       {toggle}
       <div className="minimap-panel">
         <svg ref={svg} viewBox={`0 0 ${SIZE} ${SIZE}`} width={SIZE} height={SIZE} aria-hidden="true">
-          <rect width={SIZE} height={SIZE} fill="#0a0f33" />
-          <g data-grid="" stroke="#3b4aa8" strokeOpacity="0.5" strokeWidth="0.6">
-            {Array.from({ length: 9 }, (_, i) => (i - 1) * (SIZE / 6)).map((a) => <path key={a} d={`M${a} ${-SIZE}V${2 * SIZE}M${-SIZE} ${a}H${2 * SIZE}`} />)}
+          <rect width={SIZE} height={SIZE} fill="#4a1426" />
+          <g data-grid="">
+            {[-1, 0, 1].flatMap((i) => [-1, 0, 1].map((j) => <path key={`${i} ${j}`} d={SEAS} transform={`translate(${i * SIZE} ${j * SIZE}) scale(${K})`} fill="#ff7a2a" />))}
           </g>
           {BELOW_PLACES.map((p) => (
             <g key={p.id} data-id={p.id} style={{ cursor: "pointer" }} onClick={() => onSelect(p)}>

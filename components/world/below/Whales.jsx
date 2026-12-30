@@ -13,9 +13,9 @@ import { SEAL, T } from "./kit";
 
 // length m, depth m, speed m/s, heading, where it is when the clock starts (metres from the torus centre, as seen through the glass)
 const WHALES = [
-  { len: 25, depth: 7.5, speed: 2.3, heading: -0.5, at: [-13, 12], color: "#43c9ff" },
-  { len: 17, depth: 5.5, speed: 3.1, heading: 2.75, at: [30, -16], color: "#9a7bff" },
-  { len: 31, depth: 12, speed: 1.8, heading: -2.35, at: [34, 44], color: "#2ee6b8" },
+  { len: 25, depth: 7.5, speed: 2.3, heading: -0.5, at: [-13, 12], color: "#ff9a3a" },
+  { len: 17, depth: 5.5, speed: 3.1, heading: 2.75, at: [30, -16], color: "#ff4a6a" },
+  { len: 31, depth: 12, speed: 1.8, heading: -2.35, at: [34, 44], color: "#ffc24d" },
 ];
 const SHOAL = { depth: 4, speed: 3.6, heading: 0.25, at: [-30, 2] };
 const PARALLAX = 2.3; // m north on screen per metre of depth, at the follow camera's pitch
@@ -121,7 +121,7 @@ function build() {
       quad(b[0], b[1], 0.012, gold, 1, who, 1.6, 0.3);
     }
   });
-  const silver = new Color("#8fe9ff"), rose = new Color("#ffa6d8");
+  const silver = new Color("#ffcf7a"), rose = new Color("#ff6a4a");
   for (let i = 0; i < FISH; i++) {
     const s = rand();
     const spread = Math.sin(Math.PI * Math.min(1, s * 1.1 + 0.05)) * 2.6;

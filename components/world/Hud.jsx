@@ -449,7 +449,7 @@ function LabPanel({ place, titleRef }) {
       <Links items={place.links} />
       {place.id === "p-caustic" && (
         <button type="button" className="btn btn-ghost" onClick={() => sendTo(PLACE_BY_ID[doorOpen() ? PAPER : "p-epsilon-hollow"])}>
-          {PLACE_BY_ID[PAPER].name}, under the ice
+          {PLACE_BY_ID[PAPER].name}, in the domain
         </button>
       )}
     </>
@@ -559,7 +559,7 @@ function UnderTheIce() {
         </button>
       )}
       <h3 className="list-group-head">
-        Under the ice <span className="list-group-count">{found ? BELOW_PLACES.length : "?"}</span>
+        The domain <span className="list-group-count">{found ? BELOW_PLACES.length : "?"}</span>
       </h3>
       {found ? (
         <ul className="list-rows">
@@ -617,7 +617,7 @@ function List({ list, failed, titleRef }) {
             ))}
           </div>
           <h3 className="list-group-head">
-            Under the ice <span className="list-group-count">{BELOW_PLACES.length}</span>
+            The domain <span className="list-group-count">{BELOW_PLACES.length}</span>
           </h3>
           <div className="fallback-grid">
             {BELOW_PLACES.map((place) => (

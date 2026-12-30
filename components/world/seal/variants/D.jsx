@@ -43,6 +43,7 @@ import { getUi, live, useUi } from "../../../../lib/world/store";
 import { engineActive } from "../../../../lib/anime/live.js";
 import { glow } from "../../palette";
 import Outfit, { HEAD_RADIUS } from "../Outfit";
+import Horns from "../Horns";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { buildSealD, FLIPPER_REST, MOUTH, PIVOT, SKULL } from "./D-parts";
 import { CutLook, CutNails } from "./CutLook";
@@ -500,7 +501,7 @@ export default function SealD({ pose, near, drive, headRef }) {
     }
     const g = halo.current;
     const soft = haloSoft.current;
-    g.visible = Math.max(sit, haloFlash) > 0.01;
+    g.visible = Math.max(sit, haloFlash) > 0.01 && !getUi().below; // horns there, no halo
     soft.visible = g.visible;
     if (g.visible) {
       g.rotation.z += dt * (0.6 + 3 * haloFlash);
@@ -551,6 +552,7 @@ export default function SealD({ pose, near, drive, headRef }) {
               <mesh ref={(o) => { mouth.current = o; if (o) lockMaterial(o, mats.mouth); }} geometry={parts.mouth} material={mats.mouth} position={MOUTH} visible={false} />
               <object3D ref={nose} position={[0, -0.06, 0.6]} />
               <CutLook />
+              <Horns />
               <group ref={outfit} scale={OUTFIT_SCALE}>
                 <Outfit placeId={near} />
               </group>

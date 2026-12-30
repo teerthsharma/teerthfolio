@@ -1,12 +1,13 @@
 "use client";
 
-// What grows out of the glass, upside down: ice pillars, crystal clusters, kelp of light, lone lanterns, snow drifts and
-// half-sunk islands whose pines stand on their tips. Each has a home on the torus and is drawn at its image nearest the pup.
+// What grows and burns in the domain: fungus trees, braziers, basalt columns, amber clusters, fire, rubble, old ribs, and lava
+// falling out of the dark. Each has a home on the torus and is drawn at its image nearest the pup.
 
 import { useFrame } from "@react-three/fiber";
 import { useLayoutEffect, useMemo, useRef } from "react";
-import { AdditiveBlending, BufferGeometry, Color, ConeGeometry, CylinderGeometry, DoubleSide, DynamicDrawUsage, Float32BufferAttribute, IcosahedronGeometry, MeshBasicMaterial, Object3D, PlaneGeometry, SphereGeometry, TorusGeometry } from "three";
+import { AdditiveBlending, BoxGeometry, Color, DoubleSide, DynamicDrawUsage, IcosahedronGeometry, MeshBasicMaterial, Object3D, PlaneGeometry, TorusGeometry } from "three";
 import { ARRIVE, BELOW_PLACES, ORIGIN, PERIOD, WAY_BACK, wrap } from "../../../lib/world/below";
+import { REACH, ROCK, groundOf, off } from "../../../lib/world/hell";
 import { live } from "../../../lib/world/store";
 import { mulberry32 } from "../life/spawn";
 import { GEM, GLOW, LIT, SOLID, T, merge, part, quads } from "./kit";
@@ -14,185 +15,151 @@ import { GEM, GLOW, LIT, SOLID, T, merge, part, quads } from "./kit";
 let rand;
 const HOMES = BELOW_PLACES.map((p) => [p.home.x - ORIGIN.x, p.home.z - ORIGIN.z, p === WAY_BACK ? p.radius + 4 : p.radius + 3]);
 
-function laneGap(x, z) {
-  let best = Infinity;
-  for (const [px, pz] of HOMES) {
-    const bx = wrap(px - ARRIVE.x), bz = wrap(pz - ARRIVE.z);
-    const qx = wrap(x - ARRIVE.x - bx / 2) + bx / 2, qz = wrap(z - ARRIVE.z - bz / 2) + bz / 2;
-    const t = Math.min(1, Math.max(0, (qx * bx + qz * bz) / (bx * bx + bz * bz)));
-    best = Math.min(best, Math.hypot(qx - bx * t, qz - bz * t));
-  }
-  return best;
-}
+// the way from where the pup comes up to every place stays open
+const laneGap = (x, z) => Math.min(...HOMES.map(([px, pz]) => off(x - ARRIVE.x, z - ARRIVE.z, [wrap(px - ARRIVE.x), wrap(pz - ARRIVE.z)])));
 
 let taken;
-function sow(n, lane, space) {
+// `on`: what the ground must be there
+function sow(n, lane, space, on = (g) => !g.lava && g.shore > 0.5) {
   const out = [];
-  for (let tries = 0; out.length < n && tries < n * 60; tries++) {
+  for (let tries = 0; out.length < n && tries < n * 90; tries++) {
     const x = (rand() - 0.5) * PERIOD, z = (rand() - 0.5) * PERIOD;
+    if (!on(groundOf(x, z))) continue;
     if (HOMES.some(([px, pz, r]) => Math.hypot(wrap(x - px), wrap(z - pz)) < r)) continue;
     if (HOMES.some(([px, pz, r]) => Math.hypot(wrap(x - px), wrap(z - pz - r)) < 3.5)) continue;
     if (Math.hypot(wrap(x - ARRIVE.x), wrap(z - ARRIVE.z)) < 4.5) continue;
     if (laneGap(x, z) < lane) continue;
     if (taken.some(([ax, az, s]) => Math.hypot(wrap(x - ax), wrap(z - az)) < Math.max(s, space))) continue;
     if (space) taken.push([x, z, space]);
-    out.push({ x, z, turn: rand() * Math.PI * 2, s: 0.7 + rand() * 0.65 });
+    out.push({ x, z, turn: rand() * Math.PI * 2, s: 0.75 + rand() * 0.6 });
   }
   return out;
 }
 
-const hex = (r0, r1, h) => new CylinderGeometry(r0, r1, h, 6).translate(0, h / 2, 0);
-const tip = (r, h) => new ConeGeometry(r, h, 6).translate(0, h / 2, 0);
+const cube = new BoxGeometry(1, 1, 1);
+// a block w x h x d standing on y
+const block = (color, w, h, d, x, y, z, k = 1) => part(cube, color, { p: [x, y + h / 2, z], s: [w, h, d], k });
 
-function pillar() {
+function fungus([stem, cap, lip, lamp]) {
   const parts = [];
-  const spike = (x, z, r, h, lean) => {
-    parts.push(part(hex(r * 0.55, r, h * 0.62), "#2d4a9e", { p: [x, 0, z], r: [0, 0, lean] }));
-    parts.push(part(tip(r * 0.55, h * 0.38), "#7fdcff", { p: [x - Math.sin(lean) * h * 0.62, Math.cos(lean) * h * 0.62, z], r: [0, 0, lean], k: 1.4 }));
-    parts.push(part(new CylinderGeometry(r * 0.57, r * 0.57, 0.09, 6), "#d8f6ff", { p: [x - Math.sin(lean) * h * 0.62, Math.cos(lean) * h * 0.62, z], r: [0, 0, lean], k: 1.6 }));
+  const tree = (x, z, h, r) => {
+    parts.push(block(stem, 0.5, h, 0.5, x, 0, z), block(stem, 0.8, 0.3, 0.8, x, 0, z));
+    parts.push(block(lip, r * 2, 0.45, r * 2, x, h - 0.75, z), block(cap, r * 2 + 0.3, 0.55, r * 2 + 0.3, x, h - 0.3, z), block(cap, r * 1.5, 0.5, r * 1.5, x, h + 0.25, z), block(lip, r * 0.8, 0.35, r * 0.8, x, h + 0.75, z));
+    [[-1, -0.55], [0.6, -1], [1, 0.35], [-0.3, 1]].forEach(([u, v], i) => parts.push(block(lamp, 0.4, 0.4, 0.4, x + u * r, h - 1.05 - (i % 2) * 0.3, z + v * r, 1.7)));
   };
-  spike(0, 0, 0.55, 3.4, 0);
-  spike(0.62, 0.15, 0.34, 1.9, -0.28);
-  spike(-0.55, 0.3, 0.3, 1.4, 0.34);
-  spike(0.1, -0.55, 0.26, 2.2, 0.1);
-  parts.push(part(new IcosahedronGeometry(1, 0), "#b9cdf5", { s: [1.15, 0.22, 1] }));
+  tree(0, 0, 3.0, 1.25);
+  tree(1.75, 0.85, 1.9, 0.75);
+  parts.push(block(cap, 0.55, 0.3, 0.55, -1.25, 0.4, 0.9), block(stem, 0.2, 0.4, 0.2, -1.25, 0, 0.9));
   return merge(parts);
 }
 
-function crystals() {
+function brazier(fire, heart) {
+  return merge([
+    block("#2b2236", 0.9, 0.25, 0.9, 0, 0, 0), block("#3d3150", 0.45, 1.15, 0.45, 0, 0.25, 0), block("#52446a", 0.95, 0.3, 0.95, 0, 1.4, 0),
+    ...[[-0.4, -0.4], [0.4, -0.4], [-0.4, 0.4], [0.4, 0.4]].map(([x, z]) => block("#2b2236", 0.16, 0.42, 0.16, x, 1.6, z)),
+    block(fire, 0.5, 0.42, 0.5, 0, 1.68, 0, 1.3), block(heart, 0.3, 0.34, 0.3, 0.02, 2.05, 0, 1.5), block(heart, 0.14, 0.24, 0.14, -0.06, 2.4, 0.04, 1.6),
+  ]);
+}
+
+function columns() {
   const parts = [];
-  for (let i = 0; i < 6; i++) {
-    const a = i * 2.4, r = i ? 0.3 + (i % 3) * 0.12 : 0, h = i ? 0.4 + (i % 4) * 0.16 : 1.1, lean = i ? 0.35 + (i % 3) * 0.15 : 0.05;
-    const gem = merge([part(hex(0.13, 0.1, h), "#8a8a8a"), part(tip(0.13, 0.28), "#ffffff", { p: [0, h, 0], k: 1.25 })]);
-    gem.rotateX(Math.cos(a) * lean).rotateZ(Math.sin(a) * lean).translate(-Math.sin(a) * r, 0, Math.cos(a) * r);
-    parts.push(gem);
-  }
+  [[0, 0, 3.1], [0.85, 0.1, 2.1], [-0.8, 0.25, 2.4], [0.15, -0.85, 2.7], [0.05, 0.85, 1.7], [-0.9, -0.65, 2.0], [0.95, -0.75, 1.3], [0.9, 0.95, 0.8], [-0.75, 1.1, 1.0]].forEach(([x, z, h], i) => {
+    parts.push(block(["#2c2338", "#382c47", "#443658"][i % 3], 0.82, h, 0.82, x, 0, z), block("#66547c", 0.86, 0.12, 0.86, x, h, z));
+    if (i % 3 === 0) parts.push(block("#ff7a2a", 0.4, 0.05, 0.4, x, h + 0.12, z, 1.5));
+  });
   return merge(parts);
 }
 
-function kelp() {
+const amber = () => merge([[0, 0, 0.95, 0.8], [0.6, 0.2, 0.55, 0.45], [-0.5, 0.3, 0.6, 0.55], [0.1, -0.5, 0.5, 0.95], [-0.15, 0.7, 0.35, 0.3]].flatMap(([x, z, w, h], i) => [
+  block(i % 2 ? "#ffffff" : "#c9c9c9", w, h, w, x, 0, z), block("#ffffff", w * 0.5, 0.08, w * 0.5, x, h, z, 1.5)]));
+
+function flames() {
   const blades = [];
-  for (let i = 0; i < 5; i++) {
-    const h = 0.9 + ((i * 0.37) % 1) * 1.1;
-    const g = new PlaneGeometry(0.16, h, 1, 8).translate(0, h / 2, 0).toNonIndexed();
-    const p = g.attributes.position;
-    for (let v = 0; v < p.count; v++) p.setX(v, p.getX(v) * (1 - 0.85 * (p.getY(v) / h)) + Math.sin(p.getY(v) * 3 + i) * 0.07);
-    const blade = part(g, "#ffffff", { p: [Math.cos(i * 2.4) * 0.3, 0, Math.sin(i * 2.4) * 0.3], r: [0, (i - 2) * 0.35, (i - 2) * 0.12] });
+  for (let i = 0; i < 6; i++) {
+    const h = 0.8 + ((i * 0.37) % 1) * 1.2;
+    const g = new PlaneGeometry(0.5, h, 1, 7).translate(0, h / 2, 0).toNonIndexed(), p = g.attributes.position;
+    for (let v = 0; v < p.count; v++) p.setX(v, p.getX(v) * Math.sin(Math.PI * Math.min(1, 0.22 + 0.78 * (p.getY(v) / h))) + Math.sin(p.getY(v) * 3 + i) * 0.06);
+    const blade = part(g, "#ffffff", { p: [Math.cos(i * 2.4) * 0.35, 0, Math.sin(i * 2.4) * 0.35], r: [0, (i - 2.5) * 0.4, (i - 2.5) * 0.09] });
     const c = blade.attributes.color, q = blade.attributes.position;
-    for (let v = 0; v < c.count; v++) {
-      const k = 0.08 + 0.75 * Math.min(1, q.getY(v) / 2) ** 1.4;
-      c.setXYZ(v, k, k, k);
-    }
-    blades.push(blade, part(new IcosahedronGeometry(0.055, 0), "#ffffff", { p: [q.getX(q.count - 1), q.getY(q.count - 1), q.getZ(q.count - 1)], k: 1.5 }));
+    for (let v = 0; v < c.count; v++) { const k = 0.95 * (1 - Math.min(1, q.getY(v) / 2.1)) ** 1.3; c.setXYZ(v, k, k, k); }
+    blades.push(blade);
   }
   return merge(blades);
 }
 
-function lantern() {
-  const ring = new TorusGeometry(0.34, 0.05, 5, 6).rotateX(Math.PI / 2);
-  return merge([
-    part(hex(0.26, 0.42, 0.22), "#39406e"),
-    part(hex(0.07, 0.1, 1.15), "#4b5388", { p: [0, 0.2, 0] }),
-    part(ring, "#6d76b8", { p: [0, 1.35, 0] }),
-    part(hex(0.27, 0.2, 0.46), "#ffc56b", { p: [0, 1.37, 0], k: 1.5 }),
-    part(tip(0.42, 0.34), "#39406e", { p: [0, 1.83, 0] }),
-    part(new IcosahedronGeometry(0.08, 0), "#ffe2a8", { p: [0, 2.22, 0], k: 1.6 }),
-    part(ring, "#6d76b8", { p: [0, 1.83, 0] }),
-  ]);
-}
+const rubble = () => merge([[0, 0, 1.5, 0.7], [1.0, 0.45, 0.9, 0.42], [-0.95, 0.3, 1.0, 0.55], [0.2, -0.3, 0.8, 1.2], [-0.3, 0.95, 0.6, 0.3]].flatMap(([x, z, w, h], i) => [
+  block(["#7a1c2f", "#94283a", "#64152a"][i % 3], w, h, w, x, 0, z), block("#c04a48", w * 0.92, 0.07, w * 0.92, x, h, z)]));
 
-function island() {
-  const mound = () => new SphereGeometry(1, 11, 5, 0, Math.PI * 2, 0, Math.PI / 2);
-  const parts = [
-    part(mound(), "#7f95dd", { s: [2.1, 0.5, 1.7] }),
-    part(mound(), "#c4d4ff", { p: [-0.2, 0.08, -0.1], s: [1.55, 0.55, 1.2] }),
-  ];
-  const pine = (x, z, k, lean) => {
-    const bits = [];
-    [[0.15, 0.5, 0.85], [0.75, 0.72, 0.9], [1.4, 0.95, 0.95]].forEach(([y, r, h], i) => {
-      bits.push(part(new ConeGeometry(r, h, 7), ["#2fb39a", "#1f8f8c", "#176c7e"][i], { p: [0, y + h / 2, 0], r: [Math.PI, i * 0.45, 0] }));
-      bits.push(part(new TorusGeometry(r * 0.95, 0.045, 4, 7), "#e6f2ff", { p: [0, y + h, 0], r: [Math.PI / 2, 0, -i * 0.45] }));
-    });
-    bits.push(part(hex(0.2, 0.15, 0.55), "#9a5f7c", { p: [0, 2.3, 0] }));
-    for (let i = 0; i < 6; i++) {
-      const a = i * 1.047, lean2 = 0.7 + (i % 2) * 0.4, len = 0.75 + (i % 3) * 0.2;
-      bits.push(part(tip(0.09, len), "#c27f99", { p: [0, 2.75, 0], r: [Math.sin(a) * lean2, 0, Math.cos(a) * lean2] }));
-      bits.push(part(new IcosahedronGeometry(0.05, 0), "#ffc4e0", { p: [-Math.sin(Math.cos(a) * lean2) * len, 2.75 + Math.cos(lean2) * len, Math.sin(Math.sin(a) * lean2) * len], k: 1.9 }));
+// the ribs of something far larger than a seal
+function ribs() {
+  const parts = [], bone = "#ffe6c2", shade = "#e8b98c";
+  for (let i = 0; i < 5; i++) {
+    const r = [1.7, 2.3, 2.5, 2.2, 1.6][i], z = (i - 2) * 1.5;
+    for (const side of [-1, 1]) for (let k = 0; k < 6; k++) {
+      const a = 0.12 + k * 0.29, u = side * Math.cos(a) * r, y = Math.sin(a) * r * 1.35 - 0.2;
+      parts.push(part(cube, k % 2 ? bone : shade, { p: [u, y, z], r: [0, 0, side * (a + 0.12)], s: [0.34 - k * 0.012, r * 0.42, 0.36] }));
     }
-    const tree = merge(bits);
-    tree.scale(k, k, k).rotateZ(lean).translate(x, 0.15, z);
-    return tree;
-  };
-  parts.push(pine(-0.55, 0, 1, 0.1), pine(0.95, 0.45, 0.68, -0.2), pine(0.5, -0.8, 0.52, -0.06));
+    parts.push(block(i % 2 ? bone : shade, 0.62, 0.55, 1.2, 0, r * 1.35 - 0.35, z), block(bone, 0.24, 0.42, 0.34, 0, r * 1.35 + 0.15, z));
+  }
   return merge(parts);
 }
 
-function drift() {
-  const W = 14, D = 7, pos = [], col = [];
-  const c = new Color(), low = new Color("#1d3a86"), lit = new Color("#d6ecff"), lee = new Color("#3f68b8");
-  const at = (i, j) => {
-    const u = (i / W) * 2 - 1, v = (j / D) * 2 - 1;
-    const half = Math.sqrt(Math.max(0, 1 - u * u)), crest = -0.4 + 0.3 * u * u;
-    const z = v * half * (1.05 + 0.18 * Math.sin(u * 7)) + 0.45 * u * u;
-    const t = v < crest ? (v + 1) / (crest + 1) : (1 - v) / (1 - crest);
-    const h = 0.17 * half * Math.max(0, v < crest ? t ** 0.7 : t ** 1.3);
-    return [u * 1.7, h, z * 0.7, v < crest, h / 0.17];
-  };
-  const tri = (a, b, d) => {
-    for (const q of [a, b, d]) {
-      c.copy(low).lerp(q[3] ? lee : lit, Math.min(1, q[4] * 1.1));
-      pos.push(q[0], q[1] + 0.015, q[2]);
-      col.push(c.r, c.g, c.b);
-    }
-  };
-  for (let i = 0; i < W; i++) {
-    for (let j = 0; j < D; j++) {
-      tri(at(i, j), at(i, j + 1), at(i + 1, j));
-      tri(at(i + 1, j), at(i, j + 1), at(i + 1, j + 1));
-    }
-  }
-  const g = new BufferGeometry();
-  g.setAttribute("position", new Float32BufferAttribute(pos, 3));
-  g.setAttribute("color", new Float32BufferAttribute(col, 3));
-  g.computeVertexNormals();
-  // three wedges run together, so no drift reads as a smooth oval
-  return merge([[0, 0, 1, 1], [1.5, 0.5, 0.62, 0.8], [-1.3, -0.35, 0.5, 1.2]].map(([x, z, k, h]) => g.clone().scale(k, h * k, k).translate(x, 0, z)));
-}
-
-const TINTS = ["#46e6ff", "#a67bff", "#4dffc0", "#ff7fd0"];
-const KELP = ["#5ff4ff", "#8fffd8", "#b7a0ff"];
+const AMBER = ["#ffc25a", "#ff9a3d", "#ffd98a"];
+const FIRE = ["#ff8a2a", "#ffb347", "#ff5a2a", "#48e6ff"];
 
 function swaying() {
   const m = new MeshBasicMaterial({ vertexColors: true, transparent: true, blending: AdditiveBlending, depthWrite: false, side: DoubleSide });
   m.onBeforeCompile = (shader) => {
     shader.uniforms.uTime = T;
     shader.vertexShader = `uniform float uTime;\n${shader.vertexShader.replace("#include <begin_vertex>", `#include <begin_vertex>
-  float ph = uTime * 1.1 + instanceMatrix[3].x * 0.7 + instanceMatrix[3].z * 0.5;
-  transformed.x += (sin(ph + position.y * 1.8) * 0.16 + sin(ph * 2.3 + position.y * 4.0) * 0.03) * position.y;
-  transformed.z += cos(ph * 0.8 + position.y * 1.5) * 0.09 * position.y;`)}`;
+  float ph = uTime * 5.5 + instanceMatrix[3].x * 0.7 + instanceMatrix[3].z * 0.5;
+  transformed.x += (sin(ph - position.y * 4.0) * 0.09 + sin(ph * 2.3 - position.y * 7.0) * 0.04) * position.y;
+  transformed.y *= 0.88 + 0.12 * sin(ph * 1.7 + position.x * 5.0);`)}`;
   };
-  m.customProgramCacheKey = () => "below-kelp";
+  m.customProgramCacheKey = () => "below-flame";
   return m;
 }
+
+// a curtain of lava out of the dark overhead: bright ropes running down, gone before the top edge
+const FALL = 13;
+function falling() {
+  const m = new MeshBasicMaterial({ transparent: true, side: DoubleSide });
+  m.onBeforeCompile = (shader) => {
+    shader.uniforms.uTime = T;
+    shader.vertexShader = `varying vec3 vAt;\n${shader.vertexShader.replace("#include <begin_vertex>", "#include <begin_vertex>\n  vAt = vec3(position.x + position.z, position.y, instanceMatrix[3].x);")}`;
+    shader.fragmentShader = `uniform float uTime;\nvarying vec3 vAt;\n${shader.fragmentShader.replace("#include <color_fragment>", `#include <color_fragment>
+  float run = vAt.y * 0.55 + uTime * 1.5;
+  float rope = sin(vAt.x * 5.0 + sin(run) * 0.7) * 0.5 + sin(vAt.x * 11.0 - run * 1.3 + sin(run * 2.1)) * 0.3 + sin(run * 2.7 + vAt.x * 2.0) * 0.35;
+  vec3 c = mix(vec3(0.75, 0.07, 0.01), vec3(1.15, 0.3, 0.025), smoothstep(-0.35, -0.25, rope));
+  c = mix(c, vec3(1.5, 0.85, 0.2), smoothstep(0.42, 0.52, rope));
+  diffuseColor = vec4(c, smoothstep(${FALL.toFixed(1)}, 5.0, vAt.y));`)}`;
+  };
+  m.customProgramCacheKey = () => "below-fall";
+  return m;
+}
+const fall = () => merge([[0, 0, 2.4, 0.7], [1.45, 0.25, 0.7, 0.5], [-1.5, 0.15, 0.6, 0.45]].map(([x, z, w, d]) => part(new BoxGeometry(w, FALL, d, 1, 8, 1), "#ffffff", { p: [x, FALL / 2 - 0.6, z] })));
 
 const spot = new Object3D();
 const tint = new Color();
 
-// the same garden on every visit, and the one u-collapse's film was shot in
+// the same garden on every visit, and the one the films were shot in
 function plant() {
   rand = mulberry32(1116977593);
   taken = [];
-  const make = (geo, material, items, colors, halo) => ({ geo, material, items, colors, halo });
-  const islands = sow(17, 6, 7);
-  const lanterns = sow(30, 4.5, 4);
-  const pillars = sow(58, 5.5, 4);
+  const make = (geo, material, items, colors, halo, turn = 0.35) => ({ geo, material, items, colors, halo, turn });
+  const dry = (kinds) => (g) => !g.lava && g.shore > 0.8 && kinds.includes(g.kind);
+  const { crimson, basalt, fungus: floor, soul } = ROCK;
   return [
-    make(island(), SOLID, islands),
-    make(lantern(), LIT, lanterns, null, { y: 1.6, s: 1.5, c: "#ffae4d", a: 0.5 }),
-    make(pillar(), GEM, pillars, null, { y: 2.6, s: 1.1, c: "#4fb8ff", a: 0.22 }),
-    make(crystals(), GEM, sow(110, 3, 2), TINTS, { y: 0.45, s: 1.2, c: TINTS, a: 0.28 }),
-    make(kelp(), swaying(), sow(90, 2.2, 1.5), KELP),
-    make(drift(), LIT, sow(60, 1.2, 0)),
+    make(fall(), falling(), [{ x: -21, z: -7, turn: 0.4, s: 1 }, { x: 25, z: -14, turn: 5.6, s: 1.15 }, ...sow(16, 5, 12, (g) => g.lava && g.shore >= REACH - 0.1)], null, { y: 0.4, s: 4.2, c: "#ff7a22", a: 0.5 }, 0.12),
+    make(ribs(), GEM, sow(9, 6, 16, dry([soul, crimson])), null, null, 0.7),
+    make(fungus(["#5a2440", "#c21f34", "#7d1428", "#ffb84a"]), SOLID, sow(54, 4.5, 5, dry([crimson])), null, { y: 2.4, s: 2.2, c: "#ff8a3a", a: 0.28 }),
+    make(fungus(["#3a2a4a", "#17a39a", "#0d5f66", "#ffd07a"]), SOLID, sow(48, 4.5, 4.5, dry([floor])), null, { y: 2.4, s: 2.2, c: "#3fe0cf", a: 0.26 }),
+    make(columns(), SOLID, sow(70, 4.5, 4, dry([basalt, crimson, soul])), null, { y: 0.4, s: 1.6, c: "#ff6a2a", a: 0.2 }, 0.8),
+    make(brazier("#ff8a2a", "#ffe08a"), LIT, sow(46, 3.6, 5, dry([crimson, basalt])), null, { y: 2, s: 2, c: "#ff9a3d", a: 0.5 }),
+    make(brazier("#25c4e6", "#c4fbff"), LIT, sow(26, 3.6, 5, dry([soul, floor])), null, { y: 2, s: 2, c: "#39d5f0", a: 0.45 }),
+    make(amber(), GEM, sow(90, 3, 3), AMBER, { y: 0.5, s: 1.5, c: AMBER, a: 0.36 }, 3),
+    make(rubble(), SOLID, sow(150, 2.6, 2.2, dry([crimson])), null, null, 3),
+    make(flames(), swaying(), sow(120, 2.4, 1.6, (g) => !g.lava && g.shore < 2.5), FIRE, { y: 0.6, s: 1.3, c: FIRE, a: 0.3 }, 3),
   ];
 }
 
@@ -233,7 +200,7 @@ export default function Scatter() {
         const dx = wrap(ORIGIN.x + it.x - sx), dz = wrap(ORIGIN.z + it.z - sz + 12) - 12;
         if (Math.abs(dx) > 34 * wide || dz < -52 * wide || dz > 14 * wide) continue;
         spot.position.set(sx + dx, 0, sz + dz);
-        spot.rotation.y = n === 5 ? 0.3 * Math.sin(it.turn) : n < 2 ? 0.4 * Math.sin(it.turn) : it.turn;
+        spot.rotation.y = kind.turn > 1 ? Math.round(it.turn / (Math.PI / 2)) * (Math.PI / 2) + 0.2 * Math.sin(it.turn * 7) : kind.turn * Math.sin(it.turn);
         spot.scale.setScalar(it.s);
         spot.updateMatrix();
         mesh.setMatrixAt(count, spot.matrix);
