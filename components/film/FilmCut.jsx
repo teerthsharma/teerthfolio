@@ -80,16 +80,24 @@ function Run({ dock, done }) {
       done();
     };
     const guard = setTimeout(() => fail(new Error(`no picture after ${START_MS} ms`)), START_MS);
+    let held = false; // one frame at `home` in full, so that whoever waits on the film's clock sees it before the picture thins
     // a skip leaves the video's clock, so that a stalled picture cannot hold the visitor; before the first picture it ends the arrival
-    const jump = () => { if (!raf) { if (mine()) live.arrival.len = 0; return; } free = true; t = Math.max(t, film.home); if (!still) v.currentTime = t; };
+    const jump = () => {
+      if (!raf) { if (mine()) live.arrival.len = 0; return; }
+      free = held = true;
+      t = Math.max(t, film.home);
+      if (!still) v.currentTime = t;
+      if (live.film) live.film = { id: dock, t };
+    };
     const tick = (now) => {
       raf = requestAnimationFrame(tick);
       const dt = Math.min(0.1, (now - last) / 1000); last = now;
-      t = free || v.ended || over ? t + dt : Math.max(t, v.currentTime);
+      t = held ? t : free || v.ended || over ? t + dt : Math.max(t, v.currentTime);
+      held = false;
       if (!over && !mine()) { over = true; release(); v.pause(); t = Math.max(t, film.credit.t[0] + 0.3); } // the visitor walked on
       const a = over ? 0 : Math.min(1, t / IN_S, Math.max(0, (film.dur - t) / (film.dur - film.home)));
       v.style.opacity = a;
-      live.engineCover = a >= 1;
+      live.engineCover = a >= 1 && !(still && v.seeking); // a still covers once its own frame is up
       if (!over && !still) live.film = { id: dock, t }; // the still starts late: its cues would all fire at once
       overlay.update(still ? Math.max(t, film.credit.t[0]) : t);
       if (!over && t >= film.dur - 0.02) { over = true; release(); }

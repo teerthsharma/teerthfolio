@@ -2782,6 +2782,9 @@ html[data-cutscene="still"] .awake-card {
   visibility: visible;
   transition: --iris 0.7s cubic-bezier(0.6, 0, 0.8, 0.3), visibility 0s;
 }
+.crossing[data-way="shut"][data-on="true"] {
+  transition: none;
+}
 .crossing[data-way="up"] {
   background: radial-gradient(circle at 50% 56%, transparent calc(var(--iris) - 9%), #fff calc(var(--iris) - 5%), #dff4ff var(--iris));
 }
@@ -2876,6 +2879,9 @@ html[data-cutscene="still"] .awake-card {
   }
   .hud .crossing[data-on="true"] {
     opacity: 1;
+  }
+  .hud .crossing[data-way="shut"][data-on="true"] {
+    transition: none !important;
   }
 }
 html[data-hud="off"] .seats,

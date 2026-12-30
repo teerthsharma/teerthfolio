@@ -1,9 +1,9 @@
 // The seen-set and the replay of a place's arrival cutscene. Data and store
 // access only (no three, no r3f), so the HUD can import it without the scene chunk.
 
-import { CARDS, cardFor } from "../../lib/world/cutscene/cards";
-import { cutsceneMode } from "../../lib/world/cutscene/timeline";
-import { live, setUi } from "../../lib/world/store";
+import { CARDS, cardFor } from "../../lib/world/cutscene/cards/index.js";
+import { cutsceneMode } from "../../lib/world/cutscene/timeline.js";
+import { live, setUi } from "../../lib/world/store.js";
 
 // ONE SCENE FOR A GROUP (a card's `plays`): a dock whose card says
 // plays: "<id>" arrives as that place's cutscene, and the whole group (the

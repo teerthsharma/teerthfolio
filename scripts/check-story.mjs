@@ -6,7 +6,7 @@ import { MOTION, createSeal, nearestPlace, stepSeal } from "../lib/world/motion.
 import { PLACES } from "../lib/world/places.js";
 import { FINALE, OPEN_AT, SEATS, complete, doorOpen, light, parse, stepFinale, story } from "../lib/world/story.js";
 
-assert.deepEqual(parse("{oops"), { caught: [], below: false, letter: false, finale: false });
+assert.deepEqual(parse("{oops"), { caught: [], below: false, up: false, letter: false, finale: false });
 assert.deepEqual(parse('{"caught":[2,2,99,-1,"x",0],"below":1}').caught, [2, 0]);
 for (let i = 0; i < SEATS; i++) {
   assert.equal(doorOpen(), i >= OPEN_AT);
@@ -35,7 +35,7 @@ const { HIDEOUT } = await import("../lib/world/hideout.js");
 let clock = 0;
 const run = (s) => { for (let i = 0; i < s * 10; i++) stepCrossing((clock += 0.1), 0.1); };
 const sitOn = (at) => { Object.assign(live.seal, { x: at.x + 3, z: at.z, speed: 0 }); run(0.5); Object.assign(live.seal, { x: at.x, z: at.z }); run(4); };
-setUi({ started: true });
+setUi({ started: true, engineFail: { crossing: true, "crossing-up": true } }); // the films have their own block below
 live.belowReady = true;
 story.finale = false;
 sitOn(HIDEOUT.hall);
@@ -134,6 +134,68 @@ const pupUp = createSeal(44.5, 59.2), pupDown = createSeal(ORIGIN.x, ORIGIN.z + 
 for (const p of PLACES) assert.ok(sameSide(p.look, pupUp) && !sameSide(p.look, pupDown), `${p.id} is on the wrong side`);
 for (const p of BELOW_PLACES) assert.ok(sameSide(p.look, pupDown) && !sameSide(p.look, pupUp), `${p.id} is on the wrong side`);
 assert.match(readFileSync("components/world/CameraRig.jsx", "utf8"), /!sameSide\(lookRef\.current, seal\)\) \{ lookRef\.current = null; lookK\.current = 0;/);
+// THE CROSSING FILMS, with the player stood in for: whatever happens to the film, the pup crosses once, under cover, and ends where ui.below says
+{
+  const { FILMS } = await import("../lib/film/films.js");
+  const { arrivalLength } = await import("../lib/world/cutscene/timeline.js");
+  const { arrivalClock } = await import("../components/world/replay.js");
+  const { isBelow } = await import("../lib/world/below.js");
+  for (const id of ["crossing", "crossing-up"]) assert.ok(FILMS[id].world > 0.25 && FILMS[id].world < FILMS[id].home, `${id} names no second at which it covers both worlds`);
+  const cross = (name, down, { skipAt, failAt, readyAt = 0, hiddenAt, still, stall } = {}) => {
+    const id = down ? "crossing" : "crossing-up", { home, dur } = FILMS[id], from = down ? HIDEOUT.hall : WAY_BACK, a = live.arrival;
+    Object.assign(story, { below: !down, up: false });
+    setUi({ below: !down, crossing: null, cutscene: null, engineFail: {} });
+    Object.assign(live, { film: null, engineCover: false, belowReady: false });
+    Object.assign(live.seal, { x: from.x, z: from.z, speed: 0 });
+    Object.assign(a, { id: null, len: null });
+    arrivalClock.t = clock;
+    crossTo(down, null, clock);
+    assert.ok(a.id === id && !getUi().crossing, `${name}: the first crossing is not the film`);
+    let ft = -1, flips = 0, was = !down, crossedAt = 99;
+    for (let s = 0; s < 40 && (crossing() || a.id); s += 0.1) {
+      arrivalClock.t = (clock += 0.1);
+      if (hiddenAt !== undefined && s >= hiddenAt && s < hiddenAt + 20) continue; // a hidden tab draws no frame
+      live.belowReady = s >= readyAt;
+      if (a.id && clock - a.start >= (a.len ?? arrivalLength(a.id))) { a.id = null; a.len = null; }
+      const gone = failAt !== undefined && s >= failAt;
+      if (gone && !getUi().engineFail[id]) { setUi({ engineFail: { [id]: true } }); if (a.id === id) Object.assign(a, { len: null, start: clock }); }
+      if (a.id === id && !gone) {
+        a.len = Infinity;
+        ft = ft < 0 || stall ? Math.max(0, ft) : skipAt !== undefined && s >= skipAt && ft < home ? home : ft + 0.1;
+        live.engineCover = ft >= 0.25 && ft <= home;
+        live.film = still ? null : { id, t: ft };
+        if (ft >= dur - 0.02) Object.assign(a, { len: 0 }), Object.assign(live, { film: null, engineCover: false });
+      } else Object.assign(live, { film: null, engineCover: false });
+      stepCrossing(clock, 0.1);
+      const below = getUi().below;
+      assert.equal(isBelow(live.seal.x), below, `${name}: the pup is left between the worlds`);
+      if (below !== was) { flips++; crossedAt = s; assert.ok(live.engineCover || getUi().crossing, `${name}: the world changes in plain sight`); }
+      if (below && down && !live.belowReady && s < 11) assert.ok(live.engineCover || getUi().crossing, `${name}: the Underside shows before it is built`);
+      was = below;
+    }
+    assert.ok(crossedAt < 30, `${name}: not across within 30 s`);
+    assert.deepEqual([flips, getUi().below, crossing(), getUi().crossing, a.id], [1, down, false, null, null], `${name}: not across once and done`);
+  };
+  for (const down of [true, false]) {
+    const way = down ? "down" : "up";
+    cross(`${way}, the whole film`, down);
+    cross(`${way}, skipped at 0.3 s`, down, { skipAt: 0.3 });
+    cross(`${way}, a film that fails`, down, { failAt: 0.5 });
+    cross(`${way}, the tab hidden 20 s`, down, { hiddenAt: 1 });
+    cross(`${way}, reduced motion's still`, down, { still: true });
+    cross(`${way}, a picture that stalls`, down, { stall: true });
+  }
+  cross("down, skipped before the Underside is built", true, { skipAt: 0.3, readyAt: 4 });
+  // the second time each way is the iris
+  Object.assign(story, { below: true, up: true });
+  setUi({ below: false, engineFail: {}, crossing: null });
+  crossTo(true, null, clock);
+  assert.ok(getUi().crossing === "down" && !live.arrival.id, "a later way down plays the film again");
+  run(3);
+  crossTo(false, null, clock);
+  assert.equal(getUi().crossing, "up", "a later way up plays the film again");
+  run(3);
+}
 console.log("story check: ok");
 
 // every echo stands on open ground, gets away from a pup that only runs at it slowly, and is caught by the one that has understood it
