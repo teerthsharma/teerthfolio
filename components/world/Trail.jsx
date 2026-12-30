@@ -8,6 +8,7 @@
 import { useFrame } from "@react-three/fiber";
 import { useMemo } from "react";
 import { BufferAttribute, BufferGeometry, Color, DoubleSide, DynamicDrawUsage, Uint16BufferAttribute } from "three";
+import { sandAt } from "../../lib/world/coast";
 import { live } from "../../lib/world/store";
 import { smoothstep } from "./life/util";
 
@@ -18,6 +19,7 @@ const RIDGE_FADE_ROWS = 20; // slots nearest the write head, faded regardless of
 
 const WHITE = new Color("#ffffff");
 const GROOVE = new Color("#9aa6d6");
+const SAND_RIDGE = new Color("#fff0cc"), SAND_GROOVE = new Color("#b9854c");
 const STALE_AGE = 8.2; // s: once every row is older than this, skip the alpha rewrite + upload
 // Per lateral-offset vertex: base colour and base alpha (mirrored). Raised
 // from the original 0.45/0.3/0.22 — both the groove and the ridge were
@@ -83,10 +85,10 @@ function writeRow(bufs, slot, x, z, prevX, prevZ, heading, speed) {
     positions[vi * 3] = px;
     positions[vi * 3 + 1] = py;
     positions[vi * 3 + 2] = pz;
-    const c = BASE[j].color;
-    colors[vi * 4] = c.r;
-    colors[vi * 4 + 1] = c.g;
-    colors[vi * 4 + 2] = c.b;
+    const c = BASE[j].color, to = c === WHITE ? SAND_RIDGE : SAND_GROOVE, s = sandAt(px, pz);
+    colors[vi * 4] = c.r + (to.r - c.r) * s;
+    colors[vi * 4 + 1] = c.g + (to.g - c.g) * s;
+    colors[vi * 4 + 2] = c.b + (to.b - c.b) * s;
     // Mirror into the slot this row's quad will connect to next, so that
     // quad has zero width (not a stretch to wherever that slot's stale
     // position was, ROWS frames ago) until it is really written.

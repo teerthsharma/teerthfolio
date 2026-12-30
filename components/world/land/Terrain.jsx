@@ -39,6 +39,14 @@ function snowMaterial() {
         #include <opaque_fragment>`],
     ]);
     regionShade(shader);
+    shader.vertexShader = patch(shader.vertexShader, [
+      ["#include <common>", "#include <common>\nattribute float aSand;\nvarying float vSand;"],
+      ["#include <worldpos_vertex>", "#include <worldpos_vertex>\nvSand = aSand;"],
+    ]);
+    shader.fragmentShader = patch(shader.fragmentShader, [
+      ["#include <common>", "#include <common>\nvarying float vSand;"],
+      ["#include <color_fragment>", "#include <color_fragment>\ndiffuseColor.rgb *= 1.0 + 0.05 * vSand * sin(length(vWorld.xz) * 10.0 + 2.2 * sin(vWorld.x * 0.9 + vWorld.z * 0.4) + sin(vWorld.x * 2.3));"],
+    ]);
   };
   m.customProgramCacheKey = () => REGION_KEY;
   litTint(m, { cut: false }); // terrain keeps no cutaway: a hole in the ground shows the sea

@@ -24,6 +24,7 @@ import { groundPending } from "./land/ground";
 import Atmosphere from "./Atmosphere";
 import { openBoot } from "./boot";
 import CameraRig from "./CameraRig";
+import CoastProps from "./land/coast/Props";
 import Districts from "./Districts";
 import Controller from "./Controller";
 import Below from "./Below";
@@ -86,13 +87,13 @@ function Buildings() {
               <group scale={LAB_SCALE}>
                 <Building place={place} />
               </group>
-              <LabDecor place={place} radius={place.radius} />
+              {place.id !== "p-uriel" && <LabDecor place={place} radius={place.radius} />}
             </>
           ) : (
             Building && <Building place={place} />
           )}
         </Contain>
-        <PlaceLabel place={place} />
+        <PlaceLabel place={place} y={place.open ? 1 : undefined} />
       </group>
     );
   });
@@ -255,6 +256,7 @@ export default function Scene() {
           <Sea />
           <Harbour />
           <Districts />
+          <CoastProps />
           <Buildings />
           <SpawnStatue />
           <Props />

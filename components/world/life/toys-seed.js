@@ -4,14 +4,15 @@
 // whole footprint, and the existing props. Node-runnable, no React.
 
 import { HIGHWAY, onHighway } from "../../../lib/world/land.js";
-import { SPAWN } from "../../../lib/world/places.js";
+import { ISLAND_RADIUS, SPAWN } from "../../../lib/world/places.js";
+import { SITE as ROOKERY } from "../../../lib/world/rookery.js";
 import { makeBowling, makeCone, makeStack, makeTnt } from "../../../lib/world/toys.js";
 import { buildGroups } from "./props-seed.js";
 import { forbidden, mulberry32, samplePoints } from "./spawn.js";
 
 const SEED = 20261004;
 
-const open = (x, z, clearance = 0.5) => !forbidden(x, z, clearance) && !onHighway(x, z) && Math.hypot(x - SPAWN.x, z - SPAWN.z) >= 12;
+const open = (x, z, clearance = 0.5) => !forbidden(x, z, clearance) && !onHighway(x, z) && Math.hypot(x - SPAWN.x, z - SPAWN.z) >= 12 && Math.hypot(x - ROOKERY.x, z - ROOKERY.z) >= ROOKERY.radius + 3 && Math.hypot(x, z) < ISLAND_RADIUS - 3;
 
 export function buildToys() {
   const groups = buildGroups();

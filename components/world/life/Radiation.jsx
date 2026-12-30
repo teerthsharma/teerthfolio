@@ -25,6 +25,7 @@ import {
   Vector3,
 } from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
+import { sandAt } from "../../../lib/world/coast";
 import { packVisible } from "../../../lib/world/cull";
 import { DISTRICTS, districtAt } from "../../../lib/world/places";
 import { live } from "../../../lib/world/store";
@@ -32,8 +33,9 @@ import { forbidden, mulberry32 } from "./spawn";
 import { C } from "../palette";
 
 const MOTES_PER_DISTRICT = 8;
-const HOT_DISTRICTS = DISTRICTS.filter((d) => d.radiation); // the igloo is neutral
-const MOTE_COUNT = HOT_DISTRICTS.length * MOTES_PER_DISTRICT; // 19 * 8 = 152
+// the igloo is neutral, and on the palm coast's pale sand additive motes clip to white and read as snow
+const HOT_DISTRICTS = DISTRICTS.filter((d) => d.radiation && d.zone !== "palm-coast");
+const MOTE_COUNT = HOT_DISTRICTS.length * MOTES_PER_DISTRICT;
 // Every lab district plus the three set pieces the brief names.
 const SIGN_DISTRICT_IDS = [...DISTRICTS.filter((d) => d.id.startsWith("p-")).map((d) => d.id), "triton", "mujorush", "moat"];
 
@@ -162,7 +164,7 @@ function buildSigns() {
     const tiltAxisAngle = rand() * Math.PI * 2;
     const sink = 0.2 + rand() * 0.3;
     return { x: spot.x, z: spot.z, faceAngle: spot.angle + Math.PI, tiltDeg, tiltAxisAngle, sink };
-  });
+  }).filter((s) => sandAt(s.x, s.z) < 0.1); // no tilted warning signs on the beach
 }
 
 // ---- component --------------------------------------------------------------
