@@ -33,9 +33,7 @@ const apart = (F, draw, cam) => { F.g.clear(F.apart, [0, 0, 0, 0]); draw(F.P); F
 const placed = (x, y, s, ang = 0, px = 640, py = 360) => { const c = Math.cos(ang) * s, n = Math.sin(ang) * s; return (a, b) => [x + (a - px) * c - (b - py) * n, y + (a - px) * n + (b - py) * c, s]; };
 const feathers = (P, t, n, { stop = 0, seed = 0, k = 1 } = {}) => { for (let i = 0; i < n; i++) { const v = 0.35 + 0.6 * hash(i + seed + 2), u = (hash(i + seed) + (t - stop) * v) % 1, a = 6.2832 * hash(i + seed + 5), r = 90 + 900 * u * u, s = (0.25 + 1.1 * u) * k; A.feather(P, 660 + r * Math.cos(a), 250 + 0.72 * r * Math.sin(a), a + 0.7 * Math.sin((t - stop) * 5 + i) + 0.6, 150 * s, 36 * s, { inkW: 3 * s + 0.6 }); } };
 
-// the shape it throws: a neck and a round head
 const FORM = [[560, 640], [540, 470], [486, 400], [456, 290], [478, 180], [550, 108], [640, 90], [730, 108], [802, 180], [824, 290], [794, 400], [740, 470], [720, 640]];
-// ---- 0.00 the pup, and what stands in its shadow ------------------------------------------------------------------------------------------------------
 function dock(F, t) {
   const k = smooth(0.2, 1.25, t), cam = { x: mix(640, 720, k), y: mix(360, 556, k), zoom: mix(1, 1.9, k) }, grow = outBack(ramp(0.45, 0.85, t)), rise = smooth(0.9, 1.5, t), d = twos(t);
   hush(F, t, [PUP[0] + 30, PUP[1] + 30], HUSH_IN, 0.85 * smooth(0.7, 1.4, t), cam);
@@ -50,7 +48,6 @@ function dock(F, t) {
   if (t > 0.95) motes(F, t, [2.2, 0.3, 0.25], 26, cam);
   return t < 0.2 ? CLEAN : { bloom: 0.4 * k, knee: 0.95, vig: 0.35 * k, grain: 0.02 * k, fringe: 0.002 * k, sat: 1 + 0.04 * k, bars: 0.085 * smooth(0.7, 1.2, t), fade: smooth(1.42, 1.5, t) };
 }
-// ---- 1.50 the counter ------------------------------------------------------------------------------------------------------------------------------------
 function counter(F, t) {
   const d = twos(t), a = t - 1.5, red = smooth(2.72, 2.95, t), sq = Math.sin(Math.PI * ramp(1.85, 2.1, t)) - 0.5 * Math.sin(Math.PI * ramp(2.12, 2.3, t)), glance = smooth(2.86, 2.98, t);
   F.sky("CD_SHOP", { t, k: red, zoom: 1.06 + 0.015 * a, x: 640 + 8 * a });
@@ -68,7 +65,6 @@ function counter(F, t) {
   if (red) F.cels((P) => P.fill([[1400, -40], [820, 100], [700, 380], [820, 700], [1400, 800]], { col: [0.75, 0.05, 0.05], add: 1, soft: 170, a1: 0.5 * red, wob: 0 }));
   return { ...LOOK, fade: 1 - smooth(1.5, 1.6, t), tint: [1, mix(1, 0.86, red), mix(1, 0.9, red)] };
 }
-// ---- 3.50 the one who has come before ------------------------------------------------------------------------------------------------------------------------
 function enemy(F, t) {
   const d = twos(t), a = t - 3.5, open = 0.05 + 0.95 * outBack(ramp(3.6, 3.86, d)), k = outCubic(ramp(4.12, 4.36, t));
   city(F, t, { eye: [3.4 - 0.7 * a, 2.0, 15], to: [-0.6, 13.5, 44], fov: 56, roll: -0.07 }, { red: 0.4, drain: 0.25 });
@@ -78,7 +74,6 @@ function enemy(F, t) {
   F.cels((P) => { for (let i = 0; i < 5; i++) { const u = (hash(i + 3) + a * (0.7 + 0.4 * hash(i))) % 1; if (Math.abs(1400 - 1700 * u - 620) > 290) A.feather(P, 1400 - 1700 * u, (i % 2 ? 560 : 40) + 90 * hash(i + 8) + 40 * Math.sin(u * 7), 2.6 + 2 * u + i, 260 + 160 * hash(i), 74, { a1: 0.96, inkW: 4 }); } });
   return { ...LOOK, flash: 0.5 * (1 - smooth(3.5, 3.58, t)), flashC: [1, 0.2, 0.2], zoomBlur: 0.06 * Math.sin(Math.PI * ramp(4.12, 4.34, t)) + 0.08 * Math.exp(-Math.max(0, t - 3.78) * 10) * (t > 3.78 ? 1 : 0) };
 }
-// ---- 4.80 fear leaves the windows ------------------------------------------------------------------------------------------------------------------------------
 function fear(F, t) {
   const u = ramp(4.8, 5.7, t), d = twos(t), view = { eye: [0, 15 - 1.5 * u, -9 + 2.4 * u], to: [0, 11, 44], fov: 58, roll: 0.03 - 0.05 * u };
   city(F, t, view, { red: 0.45 + 0.2 * u, drain: 0.1 + 0.95 * u, lamps: 1 - 0.8 * u });
@@ -94,7 +89,6 @@ function fear(F, t) {
   F.cels((P) => D.crewBack(P, { t: d }), { x: 640, y: mix(150, 176, u), zoom: 0.78 + 0.06 * u });
   return { ...LOOK, bloom: 0.6, zoomBlur: 0.05 * smooth(5.4, 5.7, t), flash: 0.8 * smooth(5.62, 5.7, t), flashC: [0.9, 0.06, 0.08] };
 }
-// ---- 5.70 the visor's shadow ---------------------------------------------------------------------------------------------------------------------------------------
 function eyes(F, t) {
   const d = twos(t), fall = smooth(6.02, 6.2, t), up = t >= 6.62, o = up ? outBack(ramp(6.62, 6.78, t)) : 0, u = ramp(5.7, 7.3, t);
   city(F, t, { eye: [2, 1.6, 22], to: [-3, 9, 44], fov: 34 }, { red: 0.55 + 0.35 * fall, drain: 0.8, lamps: 0.5 * (1 - fall) });
@@ -108,7 +102,6 @@ function eyes(F, t) {
   F.cels((P) => { D.crewBody(P, { light: "demon" }); D.crewHead(P, { t: d, light: fall > 0.5 ? "demon" : "night", devil: up ? 1 : 0, lid: up ? 0.62 * o : 0.5 * (1 - 0.4 * fall), smile: 0.2 * (1 - fall), shade: mix(0.3, 0.86, fall), dim: up ? 0 : 0.96 * fall, glow: up ? 0.9 * o : 0, pitch: 0.1 * fall, wind: 1 + 2 * fall }); }, cam);
   return { ...LOOK, vig: 0.4 + 0.2 * fall, bars: mix(0.085, 0.14, fall), bloom: 0.6, flash: Math.max(0.8 * (1 - smooth(5.7, 5.78, t)), up ? 0.55 * Math.exp(-(t - 6.62) * 14) : 0), flashC: [0.95, 0.08, 0.1], zoomBlur: up ? 0.09 * Math.exp(-(t - 6.62) * 12) : 0 };
 }
-// ---- 7.30 three drawn steps: horns, hair, cloak ------------------------------------------------------------------------------------------------------------------------
 const RISEN = { to: [0, 44, 100], fov: 52 }, BIG = [0, 0.45, 0.95, 0.29];
 function risen(F, t, { red = 1, x = 0, push = 0 } = {}) { city(F, t, { ...RISEN, eye: [x, 32, 57 + push] }, { red, drain: 0.97, lamps: 0, moon: BIG }); F.sky("CD_AURA", { t, a: [1.5, 0.14, 0.13], k: 1, b: [640, 780, 1500, 330], blend: "over" }); }
 function returning(F, t) {
@@ -131,7 +124,6 @@ function returning(F, t) {
   F.cels((P) => { burst(P, t - t0, 640, [90, 260, 170][n], 18, 760, n === 2 ? "#ffb04a" : "#1a0a22", n * 9); });
   return { ...LOOK, bloom: 0.55, zoomBlur: 0.07 * Math.exp(-(t - t0 - 0.08) * 12) };
 }
-// ---- 8.38 the portrait, held -------------------------------------------------------------------------------------------------------------------------------------------
 function portrait(F, t) {
   const u = ramp(8.38, 9.9, t), d = twos(t), e = outCubic(u);
   risen(F, t, { x: 0.9 - 1.8 * u, push: 1.6 * u });
@@ -139,7 +131,6 @@ function portrait(F, t) {
   F.cels((P) => D.lord(P, { t: d, wind: 2, lid: mix(0.42, 0.62, smooth(8.75, 8.95, d)), pitch: mix(0.08, 0.0, smooth(8.7, 9.0, d)) }), { x: 640, y: mix(254, 222, e), zoom: mix(0.73, 0.9, e) });
   return { ...LOOK, bloom: 0.55, flash: 0.35 * (1 - smooth(8.38, 8.48, t)), flashC: [1, 0.3, 0.2] };
 }
-// ---- 9.90 the row of thrones behind him -------------------------------------------------------------------------------------------------------------------------------------
 const PACE = 7.4, hall = (F, t, view, i, on, o) => march(F, "CD_HALL", view, { t, a: [i, on, 0, 0], b: [PACE, 0, 0, 0], ...o });
 const seated = (F, view, i) => stand(F, view, [PACE * i, 2.0, 0.5], { ax: 640, foot: 800, px: 920, m: 4.7 });
 const glare = (P, k = 1) => { for (const m of D.sides) P.fill(m([[522, 234, 1], [566, 226], [606, 252, 1], [564, 256]]), { z: 60, col: [2.2 * k, 0.2 * k, 0.18 * k], wob: 0 }); };
@@ -179,7 +170,6 @@ function snap(F, t) {
   if (lit) motes(F, t, [2.6, 0.4, 0.3], 60);
   return { ...LOOK, bloom: 0.6, zoomBlur: lit ? 0.07 * Math.exp(-(t - 11.54) * 9) : 0, zoomAt: [0.5, 0.55] };
 }
-// ---- 12.10 one flipper -------------------------------------------------------------------------------------------------------------------------------------------------------
 function lift(F, t) {
   const d = twos(t), u = ramp(12.1, 12.74, t), up = outBack(ramp(12.3, 12.52, t)), fit = outCubic(ramp(12.1, 12.34, t));
   risen(F, t, { x: -2 + u, push: -1 });
@@ -190,7 +180,6 @@ function lift(F, t) {
   F.cels((P) => P.with(placed(960, mix(1160, 470, up), 1.12, 0.1, 640, 500), () => A.flipper(P, { t: d })));
   return { ...LOOK, bloom: 0.55, flash: 0.3 * (1 - smooth(12.1, 12.18, t)), flashC: [1, 0.3, 0.25] };
 }
-// 12.74: the air stands still, and he sees whom he has come back to
 function hush2(F, t) {
   const u = ramp(12.74, 13.3, t), d = 12.74;
   city(F, 12.74, { eye: [2.2, 2.0, 15.6], to: [-0.6, 13.5, 44], fov: 52, roll: -0.05 + 0.02 * u }, { red: 0.9, drain: 1, lamps: 0 });
@@ -199,7 +188,6 @@ function hush2(F, t) {
   F.cels((P) => { for (let i = 0; i < 11; i++) { const a = 0.4 + i * 0.571, r = 430 + 130 * hash(i + 3), s = 0.9 + 0.9 * hash(i + 5); const x = 640 + r * Math.cos(a), y = 330 + 0.62 * r * Math.sin(a); if (Math.hypot(x - 640, (y - 330) * 1.3) < 270) continue; A.feather(P, x, y, a * 2.3, 170 * s, 44 * s, { rim: "#ff5a5a", rimW: 6, inkW: 3.6 }); P.line(oval(x, y, 60 * s * (0.4 + 0.6 * u), 60 * s * (0.4 + 0.6 * u), 22).concat([[x + 60 * s * (0.4 + 0.6 * u), y]]), [2, 2], [1.7, 0.4, 0.36], { a1: 0.7 * (1 - u), wob: 0 }); } });
   return { ...LOOK, sat: 0.72, bloom: 0.35, vig: 0.5, bars: mix(0.085, 0.13, u) };
 }
-// ---- 13.30 the blow ----------------------------------------------------------------------------------------------------------------------------------------------------------------
 function blast(P, t, k, seed) {
   const n = nth(t, 13.3), shaft = (w0, w1, col, s) => { const L = [], R = []; for (let i = 0; i <= 9; i++) { const v = i / 9, x = mix(520, 760, v), y = mix(760, -120, v), w = mix(w0, w1, v ** 1.3) * k, j = 1 + 0.34 * (hash(i * 3 + n * 11 + s + seed) - 0.5) * (i ? 1 : 0); L.push([x - w * j, y, i % 2]); R.push([x + w * (2 - j), y, (i + 1) % 2]); } P.fill([...L, ...R.reverse()], { col, wob: 0 }); };
   shaft(150, 560, "#1a0412", 1); shaft(110, 430, BLOOD, 2); shaft(80, 300, "#ff7a5a", 3); shaft(52, 190, [2.6, 2.3, 2.1], 4);
@@ -225,7 +213,6 @@ function blow(F, t) {
     P.line(Array.from({ length: 12 }, (_, i) => { const q = -2.2 + 0.13 * i; return [620 + 520 * Math.cos(q), 700 + 520 * Math.sin(q)]; }), [0, 30 * (1 - u), 60 * (1 - u), 20 * (1 - u), 0], [2.4, 0.5, 0.4], { a1: 0.8 * (1 - u), wob: 0 }); });
   return { ...LOOK, bloom: 0.7, flash: 0.9 * Math.exp(-a * 20), flashC: [1, 0.9, 0.86] };
 }
-// 14.05: past the moon
 function moonward(F, t) {
   const u = ramp(14.05, 14.62, t), v = outCubic(u), k = 0.02 + 0.3 * outCubic(ramp(14.05, 14.6, t));
   F.sky("CD_MOON", { t, k, b: [720, 270, 196, 0], x: 640 + 10 * u, zoom: 1.03 });
@@ -237,7 +224,6 @@ function moonward(F, t) {
   });
   return { ...LOOK, flash: 0.6 * (1 - smooth(14.05, 14.12, t)), flashC: [1, 0.85, 0.8] };
 }
-// ---- 14.62 the city goes back the way it came apart, and so does he ----------------------------------------------------------------------------------------------------------------
 function mend(F, t) {
   const d = twos(t), whole = smooth(14.64, 15.25, t), warm = smooth(14.86, 15.3, t), u = ramp(14.62, 15.6, t), away = smooth(14.78, 15.1, t);
   city(F, t, { eye: [-3 - 1.5 * u, 3.2, 13 + 2 * u], to: [4.4, 9.6, 44], fov: 52 }, { red: 0.85 * (1 - warm), drain: 1 - warm, lamps: warm, broken: 1 - whole });

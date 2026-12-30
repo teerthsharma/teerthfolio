@@ -1,5 +1,4 @@
-// The city at night and its broken overpass, the hall of earlier thrones, the shop behind the counter, the moon, and the burning edge one form
-// is changed for the other with. Two of the places are real space (../space.js), so a camera can move through them.
+// The city at night and its broken overpass, the hall of earlier thrones, the shop behind the counter, the moon, and the burning edge between two forms.
 import { glsl } from "../gl.js";
 import { space } from "../space.js";
 
@@ -12,16 +11,13 @@ vec3 slabAt(float i, float k) { float d = clamp(k * 1.9 - .13 * i - .3 * hh(i, 2
 float road(vec3 p) {
   float d = 1e3; vec3 q = p - vec3(0, 11., ZB);
   float gone = step(abs(q.x + .5), 8.75);
-  // what still stands: deck, kerb walls, the piers
   float edge = abs(q.x + .5) - 8.75 - .9 * (hash(floor(q.yz * 1.3)) - .5);
   vec3 r = q; d = max(box(r, vec3(90., .55, 5.5), .05), -edge);
   d = min(d, max(box(vec3(r.x, r.y - 1.1, abs(r.z) - 5.2), vec3(90., .7, .22), .04), -edge));
   vec3 c = vec3(abs(p.x) - 14.5 - 24. * round((abs(p.x) - 14.5) / 24.), p.y, p.z - ZB); if (abs(p.x) < 14.5) c.x = abs(p.x) - 14.5;
   d = min(d, box(c - vec3(0, 5., 0), vec3(1.1, 5.4, 1.5), .2)); d = min(d, box(c - vec3(0, 9.7, 0), vec3(1.6, .8, 4.6), .2));
-  // the slabs that fell, each on its own way
   for (int i = 0; i < 7; i++) { float f = float(i), x = -8. + 2.5 * f; vec3 o = slabAt(f, uB.x), w = q - vec3(x, 0, 0) - o; float a = o.y * .1 * (hh(f, 3.) - .5) * 2.4; w.xy *= rot(a); w.yz *= rot(a * 1.3 + o.z * .05);
     d = min(d, box(w, vec3(1.24, .55, 5.4), .04)); d = min(d, box(vec3(w.x, w.y - 1.1, abs(w.z) - 5.2), vec3(1.24, .7, .22), .04)); }
-  // rubble that hangs or lies
   for (int i = 0; i < 9; i++) { float f = float(i) + 20.; vec3 o = slabAt(f - 20., uB.x); vec3 w = q - vec3(-9. + 18. * hh(f, 1.), o.y * (.6 + .5 * hh(f, 4.)), (hh(f, 7.) - .5) * 16. * uB.x); w.xy *= rot(f + o.y * .3); w.xz *= rot(f * 2.); d = min(d, box(w, vec3(.55 + .5 * hh(f, 9.), .4, .6) * smoothstep(.02, .3, uB.x), .05) + step(uB.x, .02) * 9.); }
   return d;
 }
@@ -92,13 +88,11 @@ vec4 air(vec3 rd, float t) {
   float f = 1. - exp(-max(t - 14., 0.) * .022); vec3 c = mix(vec3(.05, .03, .15), vec3(.5, .04, .08), beam); return vec4(c, max(f, beam * .34));
 }`;
 
-// what stands behind the counter: the warm shop at the left, the street through its glass at the right. uK: how red the street has gone
 const SHOP = glsl`
 void main() {
   vec2 p = sheet(); vec3 c = mix(vec3(.98, .7, .36), vec3(.78, .32, .16), smoothstep(80., 560., p.y)); float red = uK;
   c = mix(c, vec3(.62, .22, .14), step(.94, fract(p.x / 62.)) * .5); c = mix(c, vec3(.62, .22, .14), step(.94, fract(p.y / 62.)) * .5);
   c = mix(c, vec3(.86, .2, .14), step(abs(p.y - 330.), 24.)); c = mix(c, vec3(1., .9, .7), step(abs(p.y - 330.), 5.));
-  // the window
   float X = 690.; if (p.x > X) {
     vec2 q = p - vec2(980., 330.); vec3 s = mix(vec3(.05, .07, .28), vec3(.3, .22, .6), smoothstep(-330., 160., q.y)); s = mix(s, mix(vec3(.3, .01, .06), vec3(1.05, .2, .1), smoothstep(-330., 120., q.y)), red);
     for (int L = 0; L < 3; L++) { float f = float(L), w = 74. + 34. * f, x = p.x + 31. * f, i = floor(x / w), u = fract(x / w) * w, top = 330. - 210. * hash(vec2(i, f + 3.)) + 66. * f; if (p.y > top && p.y < 520.) { s = mix(mix(vec3(.13, .15, .46), vec3(.05, .06, .22), f / 2.), mix(vec3(.45, .05, .1), vec3(.12, .01, .06), f / 2.), red); vec2 e = fract(vec2(u, p.y - top) / vec2(17., 24.)), id = floor(vec2(u, p.y - top) / vec2(17., 24.)); float r = hash(id + vec2(i * 5., f)); if (e.x > .24 && e.x < .8 && e.y > .25 && e.y < .74 && r > .5) s = mix(r > .84 ? vec3(.6, .85, 1.2) : vec3(1.3, .84, .35), vec3(1.3, .2, .12), red * step(fract(r * 9.), red)); } }
@@ -111,7 +105,6 @@ void main() {
   float lampy = exp(-length((p - vec2(330., 40.)) / vec2(300., 170.))) * (1. - .5 * red); c += vec3(.5, .3, .1) * lampy; c = mix(c, c * vec3(.7, .22, .28) + vec3(.1, 0, 0), red * .55 * step(p.x, X));
   o = vec4(c, 1);
 }`;
-// uB: moon x, y, r; uK: how far the ring in the cloud has opened; uA: where the light of the blow comes from (unused rgb: tint)
 const MOON = glsl`
 void main() {
   vec2 p = sheet(), d = p - uB.xy; float r = length(d), a = atan(d.y, d.x), m = r / uB.z; vec3 c = mix(vec3(.02, .02, .16), vec3(.2, .16, .52), smoothstep(0., 760., p.y));

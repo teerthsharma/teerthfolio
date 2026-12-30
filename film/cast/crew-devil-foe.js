@@ -6,14 +6,12 @@ import { face, GOLD, INK, LIT, lock, RED, sides } from "./crew-devil.js";
 import { both, turn } from "./seal-head.js";
 
 const [id] = sides, C = LIT.foe;
-// one feather, quill at (x, y), pointing along a
 export function feather(P, x, y, a, L, w, o = {}) {
   const c = Math.cos(a), s = Math.sin(a), at = (u, v, k = 0) => [x + c * u * L - s * v * w, y + s * u * L + c * v * w, k];
   const q = [at(0, -0.12), at(0.2, -0.5), at(0.6, -0.56), at(0.9, -0.3), at(1, 0.05, 1), at(0.82, 0.3), at(0.7, 0.34, 1), at(0.66, 0.46), at(0.3, 0.5), at(0, 0.14)];
   P.fill(q, { col: "#2d2748", col2: "#0d0a1a", grad: [...at(0.5, -0.4).slice(0, 2), ...at(0.5, 0.4).slice(0, 2)], hard: 0.9, ink: INK, inkW: 3, rim: "#8fb0ff", rimW: 4, rimDir: [0, -1], ...o });
   P.line([at(0.02, 0), at(0.5, -0.04), at(0.95, 0.02)], [2.4, 1.8, 0], o.vein ?? "#5a5490");
 }
-// a wing out of the shoulder; open 0 folded .. 1 spread, flap in radians
 export function wing(P, m, { open = 1, t = 0, flap = 0 } = {}) {
   const f = (deg) => -Math.PI + (deg * Math.PI) / 180, sway = 0.03 * Math.sin(t * 5);
   const bone = [[520, 520], [mix(470, 372, open), mix(330, 190, open)], [mix(440, 120, open), mix(200, 70, open)]], P1 = bone[1], P2 = bone[2];
@@ -63,11 +61,9 @@ export function flipper(P, { curl = 0, rim = RED, t = 0 } = {}) {
   }
   P.fill([[504, 470], [540, 408], [640, 392], [736, 404], [780, 470], [764, 570], [700, 632], [580, 636], [516, 570]], { col: B.fur[0], col2: B.fur[1], grad: [600, 480, 730, 560], hard: 0.94, jag: 12, ink: INK, inkW: 7, rim, rimW: 18, rimDir: [-0.95, 0.1] });
   P.fill([[566, 500], [600, 470], [660, 464], [706, 490], [702, 552], [654, 588], [600, 578]], { col: B.pale[1], col2: "#4c3552", grad: [600, 490, 690, 560], hard: 0.94, ink: INK, inkW: 4 });
-  // the thumb
   P.fill([[520, 590], [452, 540], [408, 462], [420, 420], [458, 418], [506, 476], [566, 520]], { col: B.fur[0], col2: B.fur[1], grad: [450, 460, 540, 560], hard: 0.94, ink: INK, inkW: 7, rim, rimW: 14, rimDir: [-0.95, -0.1] });
   P.fill([[412, 430], [408, 372, 1], [450, 418]], { col: "#f4e6dc", col2: "#8a6478", grad: [412, 380, 440, 420], ink: INK, inkW: 5 });
 }
-// a grey flipper of the crew seal, squaring the tray's corner
 export function hand(P, m, x, y) {
   P.with((a, b) => { const [q] = m([[a, b]]); return [q[0] + (m === id ? x : -x), q[1] + y]; }, () => {
     P.fill([[250, 760], [300, 640], [372, 566], [432, 552, 1], [486, 640], [420, 760]], { col: "#473c54", col2: "#1f1829", grad: m === id ? [320, 600, 430, 700] : [430, 600, 330, 700], hard: 0.95, ink: INK, inkW: 4.4 });
@@ -80,13 +76,10 @@ export function tray(P, { t = 0 } = {}) {
   const j = (i) => 5 * Math.sin(t * 60 + i * 2);
   P.fill([[300, 596, 1], [980, 596, 1], [1060, 700, 1], [220, 700, 1]], { col: "#e8392e", col2: "#8f1626", grad: [640, 590, 640, 700], hard: 0.9, ink: INK, inkW: 5.5 });
   P.fill([[336, 606, 1], [944, 606, 1], [1004, 690, 1], [276, 690, 1]], { col: "#fff1d6", col2: "#dcbc98", grad: [500, 610, 900, 690], hard: 0.95, ink: INK, inkW: 3 });
-  // the cup
   P.fill([[756, 470, 1], [856, 470, 1], [842, 640, 1], [772, 640, 1]].map(([x, y, c]) => [x, y + j(1), c]), { col: "#f6f1ff", col2: "#a79cc4", grad: [780, 500, 846, 520], hard: 0.95, ink: INK, inkW: 4.4 }); P.fill([[760, 520, 1], [852, 520, 1], [846, 590, 1], [766, 590, 1]].map(([x, y, c]) => [x, y + j(1), c]), { col: "#ee4034", col2: "#a01a26", grad: [780, 520, 846, 540], hard: 0.95 });
   P.fill([[748, 456, 1], [864, 456, 1], [860, 480, 1], [752, 480, 1]].map(([x, y, c]) => [x, y + j(1), c]), { col: "#ffffff", col2: "#b9aed4", grad: [780, 460, 850, 478], hard: 0.95, ink: INK, inkW: 4 }); P.line([[812, 458 + j(1)], [824, 392 + j(1), 1], [858, 380 + j(1)]], [9, 9, 9], INK); P.line([[812, 458 + j(1)], [824, 392 + j(1), 1], [858, 380 + j(1)]], [5, 5, 5], "#ffc648");
-  // fries
   for (let i = 0; i < 9; i++) { const x = 430 + 13 * i, y = 500 + 26 * hash(i + 2) + j(2), a = (i - 4) * 5; P.fill([[x - 6 + a, y, 1], [x + 6 + a, y - 3, 1], [x + 7, 600, 1], [x - 7, 600, 1]], { col: "#ffd45a", col2: "#d98a1e", grad: [x - 5, y, x + 7, y], hard: 0.9, ink: INK, inkW: 3 }); }
   P.fill([[414, 548, 1], [480, 574], [552, 546, 1], [536, 652, 1], [432, 652, 1]].map(([x, y, c]) => [x, y + j(2), c]), { col: "#ee4034", col2: "#a01a26", grad: [440, 570, 540, 610], hard: 0.95, ink: INK, inkW: 4.4 });
-  // the burger
   const b = (q, o) => P.fill(q.map(([x, y, c]) => [x, y + j(3), c]), { ink: INK, inkW: 4, hard: 0.92, ...o });
   b([[566, 640], [572, 668], [650, 676], [726, 668], [732, 640]], { col: "#eaa04c", col2: "#a85e24", grad: [600, 640, 710, 674] });
   b([[560, 624], [650, 616], [738, 624], [736, 648], [650, 654], [562, 648]], { col: "#7a3c26", col2: "#3c1820", grad: [600, 620, 700, 652] });

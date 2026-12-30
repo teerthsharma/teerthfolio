@@ -35,7 +35,6 @@ export function lock(P, [r, e, w, bow = 0], { pal, z = 0, ink = 3.2, i = 0, t = 
 }
 const locks = (P, list, o) => list.forEach((l, i) => lock(P, l, { ...o, i: i + (o.seed ?? 0) }));
 
-// ---- the face -------------------------------------------------------------------------------------------------------------------------------------
 // lid 0 shut .. 1 wide; devil 0 a tired kind eye, 1 a red slit cut on the slant
 function eye(P, side, { lid = 0.6, devil = 0, look = [0, 0], glow = 0, dim = 0, iris, fear = 0 }) {
   const m = side ? flip : id, d = devil, cx = 562, cy = 234, z = 20;
@@ -60,15 +59,12 @@ function eye(P, side, { lid = 0.6, devil = 0, look = [0, 0], glow = 0, dim = 0, 
 export function face(P, o = {}) {
   const { light = "shop", devil = 0, smile = 1, shade = 0.3, sweat, t = 0 } = o, C = LIT[light], on = { clip: SK };
   P.fill(SK, { col: C.fur[0], col2: C.fur[1], grad: [610, 200, 760, 330], hard: 0.94, jag: 8, ink: INK, inkW: 4.4, rim: devil || light === "night" ? C.rim : undefined, rimW: 10, rimDir: [-0.9, 0.35] });
-  // the pale lower face and its shadow
   const pale = both([[640, 262], [600, 250], [556, 272], [514, 278], [490, 312], [510, 356], [556, 388], [640, 402]]);
   P.fill(pale, { ...on, z: 3, clipZ: 0, col: C.pale[0], col2: C.pale[1], grad: [600, 290, 740, 380], hard: 0.95, jag: 8, wob: 1.4 });
   P.fill([[500, 372], [560, 366], [640, 380], [720, 366], [790, 330], [800, 430], [480, 430]], { ...on, z: 3, clipZ: 0, col: C.pale[1], a1: 0.9 });
-  // the far side of the face
   P.fill([[716, 96], [742, 170], [736, 216], [764, 262], [752, 306], [764, 344], [730, 392], [840, 400], [840, 96]], { ...on, z: 3, clipZ: 0, col: C.dusk, a1: 0.42 });
   if (shade > 0.01) { const y = mix(150, 330, shade); P.fill([[440, 90], [840, 90], [840, y - 24], [772, y - 4], [716, y + 8], [664, y - 14], [640, y + 2], [616, y - 14], [560, y + 8], [508, y - 4], [440, y - 24]], { ...on, z: 5, clipZ: 0, col: C.dusk, a1: 0.8 }); }
   if (!devil && light === "shop") for (const m of sides) P.fill(oval(...m([[512, 296]])[0], 24, 11, 14), { ...on, z: 8, clipZ: 0, col: "#ff9a94", a1: 0.55, soft: 6 });
-  // the whisker pads, the nose, the mouth
   for (const m of sides) {
     P.fill(m([[640, 300], [622, 286], [592, 284], [568, 302], [566, 330], [590, 346], [620, 342], [640, 330, 1]]), { z: 26, col: C.pale[0], col2: C.pale[1], grad: m === id ? [600, 300, 610, 344] : [660, 300, 690, 342], hard: 0.95, jag: 5, ink: INK, inkW: 1.6, inkA: 0.45 });
     for (const [x, y] of [[588, 312], [604, 322], [584, 328]]) P.fill(oval(...m([[x, y]])[0], 2.4, 2.2, 6), { z: 28, col: INK, wob: 0 });
@@ -90,13 +86,11 @@ export function face(P, o = {}) {
   for (const m of sides) P.fill(m(o.fear ? [[512, 206, 1], [540, 176], [584, 166], [606, 172, 1], [580, 180], [546, 190]] : devil ? [[512, 196, 1], [548, 192], [596, 218], [618, 238, 1], [590, 224], [546, 204]] : [[516, 190], [548, 178], [586, 178], [604, 184, 1], [584, 187], [548, 188]]), { z: 22, col: C.hair[1], ink: INK, inkW: 3 });
 }
 
-// ---- first form ---------------------------------------------------------------------------------------------------------------------------------------
 const BACK = [
   [[540, 170], [400, 236], 92, -12], [[740, 170], [884, 230], 92, 12], [[530, 210], [410, 318], 88, -14], [[750, 210], [868, 322], 88, 14], [[528, 250], [446, 398], 80, -10], [[752, 250], [838, 396], 80, 10],
   [[580, 120], [430, 128], 88, -18], [[700, 120], [854, 120], 88, 18], [[590, 110], [494, 30], 88, -16], [[690, 110], [800, 22], 90, 16], [[620, 100], [578, -8], 92, -14], [[668, 100], [696, -22], 94, 16],
 ];
 const FRINGE = [[[520, 150], [476, 322], 58, 16], [[760, 150], [806, 318], 58, -16], [[556, 160], [530, 250], 52, 10], [[728, 160], [752, 252], 50, -10], [[592, 156], [570, 236], 56, 14], [[694, 156], [716, 232], 54, -12], [[668, 154], [674, 246], 58, -14], [[626, 154], [622, 256], 60, 14]];
-// the visor: a red band round the head and a dark brim, hair standing out of its open top. lift: how far it has left the head
 export function visor(P, { light = "shop", burn = 0, t = 0 } = {}) {
   const dark = light !== "shop", c = dark ? ["#a2203a", "#4c0e2c"] : ["#ee4034", "#a01a26"], b = dark ? ["#2c2444", "#120c20"] : ["#4a3f56", "#211a2c"];
   const band = [[486, 176, 1], [498, 116], [560, 84], [640, 76], [720, 84], [782, 116], [794, 176, 1], [720, 146], [640, 138], [560, 146]], z = 26;
@@ -119,7 +113,6 @@ export function crewBody(P, { light = "shop" } = {}) {
   P.fill([[548, 366], [732, 366], [742, 430], [640, 520], [538, 430]], { col: C.pale[1], col2: C.fur[1], grad: [640, 500, 640, 400], hard: 0.95, ink: INK, inkW: 4 });
   for (const m of sides) P.fill(m([[536, 382, 1], [516, 428], [560, 516, 1], [636, 500, 1], [582, 440]]), { col: k[0], col2: k[1], grad: m === id ? [530, 420, 600, 480] : [740, 420, 690, 480], hard: 0.95, ink: INK, inkW: 4.4 });
   P.line([[640, 504], [640, 800]], [4, 4], INK); for (const y of [548, 620]) P.fill(oval(652, y, 7, 7, 10), { col: "#fff0d0", ink: INK, inkW: 2.6 });
-  // the name tag, with a line where a name would be
   P.fill([[716, 556, 1], [826, 548, 1], [830, 598, 1], [720, 606, 1]], { col: "#fff6e0", col2: "#dcc4a4", grad: [730, 556, 820, 600], hard: 0.9, ink: INK, inkW: 3.6 }); P.line([[732, 580], [812, 573]], [6, 6], c[1]); P.line([[734, 592], [784, 588]], [3, 3], "#b9a694");
 }
 export function crewHead(P, o = {}) {
@@ -135,9 +128,7 @@ export function crewHead(P, o = {}) {
   });
 }
 
-// ---- the demon lord -------------------------------------------------------------------------------------------------------------------------------------
 const HORN = [[540, 138, 40], [486, 106, 42], [430, 66, 38], [394, 6, 31], [390, -48, 23], [416, -92, 13], [462, -122, 0]];
-// k: how much of it has grown; one of the two broke off long ago
 export function horns(P, { k = 1, rim = RED, z = -8 } = {}) {
   for (const [n, m] of [[0, id], [1, flip]]) {
     const full = n ? HORN.slice(0, 4).map(([x, y, w]) => [x, y, w * 1.04]) : HORN, N = full.length - 1, end = N * Math.min(1, k), c = [];
@@ -155,7 +146,6 @@ const MANE = [
 ];
 const TOP = [[[600, 104], [508, 38], 96, -20], [[684, 104], [782, 34], 96, 20], [[624, 100], [580, 8], 92, -16], [[664, 100], [708, 2], 96, 18]];
 const BANGS = [[[512, 140], [442, 430], 92, 34], [[768, 140], [842, 436], 92, -34], [[546, 108], [506, 300], 92, 24], [[734, 108], [776, 294], 88, -24], [[700, 88], [722, 226], 86, -24], [[590, 88], [566, 224], 86, 22], [[664, 80], [676, 246], 84, -22], [[628, 78], [622, 276], 82, 22]];
-// grow 0..1: the length of the hair
 export function lordHead(P, o = {}) {
   const { t = 0, wind = 1.6, grow = 1, horn = 1, blow = [0, 0], light = "demon", over } = o, pal = LIT[light].hair, w = { pal, t, wind, blow, rim: LIT[light].rim }, len = (l) => l.map(([r, e, W, b]) => [r, [mix(r[0], e[0], grow), mix(r[1], e[1], grow)], W, b * grow]);
   P.with(turn(o), () => {
@@ -170,7 +160,6 @@ export function lordHead(P, o = {}) {
   });
 }
 const wave = (t, x, k = 1) => k * 9 * Math.sin(t * 4 + x * 0.012);
-// the cloak: a standing collar lined in red, gold clasps, shoulders wider than the frame. open 0..1 as it falls into place
 export function cloakBack(P, { open = 1 } = {}) {
   const h = (y) => mix(560, y, open);
   P.fill(both([[640, h(300)], [470, h(300)], [330, h(190)], [196, h(84), 1], [180, h(260)], [250, 470], [430, 620], [640, 660]]), { z: 0, col: "#a5142a", col2: "#4d0820", grad: [420, h(200), 560, h(470)], hard: 0.8, jag: 20, ink: INK, inkW: 5.5 });
@@ -183,9 +172,7 @@ export function cloak(P, { t = 0, rim = RED } = {}) {
     const s = m === id ? 1 : -1, q = m([[470, 470, 1], [380, 486], [250, 520], [120, 590], [40, 700 + f(40)], [0, 860], [600, 860, 1], [584, 740], [548, 600], [516, 520]]);
     P.fill(q, { col: "#2b2038", col2: "#0f0916", grad: s > 0 ? [200, 560, 470, 720] : [1000, 520, 800, 600], hard: 0.92, jag: 26, ink: INK, inkW: 6, rim, rimW: 13, rimDir: [-0.75, -0.65] });
     for (const [x, y, a] of [[200, 590, 0], [300, 560, 1], [398, 540, 2], [480, 560, 3]]) P.line(m([[x + 30, y - 20], [x - 6 + f(x) * 0.6, y + 90], [x - 26 + f(x + 40), 860]]), [0, 16, 34], a % 2 ? "#0a0610" : "#3d2c4c", { clip: q });
-    // plates on the shoulder, edged in gold
     for (const [dx, dy, k] of [[-34, 44, 1], [0, 0, 0.94]]) { const g = m([[392, 500, 1], [300, 492], [196, 524], [120, 596], [104, 668, 1], [188, 640], [300, 626], [420, 640, 1]].map(([x, y, c]) => [392 + (x - 392) * k + dx, 500 + (y - 500) * k + dy, c])); P.fill(g, { z: 1, col: "#4a3a5c", col2: "#1a1024", grad: s > 0 ? [200, 520, 330, 640] : [1080, 520, 960, 600], hard: 0.93, jag: 12, ink: INK, inkW: 5, rim, rimW: 11, rimDir: [-0.6, -0.8] }); P.line(g.slice(4), [5, 9, 9, 5], INK, { z: 1 }); P.line(g.slice(4), [3, 5.6, 5.6, 3], GOLD[0], { z: 1 }); }
-    // the front of the collar, gold at its edge
     const col = m([[196, 84, 1], [236, 230], [330, 370], [452, 470], [560, 540, 1], [520, 620], [404, 590], [288, 508], [216, 390], [184, 236]]);
     P.fill(col, { z: 2, col: "#33253f", col2: "#120a1a", grad: s > 0 ? [290, 300, 430, 420] : [980, 260, 860, 420], hard: 0.92, jag: 14, ink: INK, inkW: 5.5, rim, rimW: 10, rimDir: [-0.9, -0.2] });
     P.line(m([[196, 88], [236, 230], [330, 370], [452, 470], [556, 538]]), [2, 8, 9, 9, 7], INK, { z: 2 }); P.line(m([[197, 92], [236, 230], [330, 370], [452, 470], [554, 536]]), [1, 4.6, 5.6, 5.6, 5], GOLD[0], { z: 2 });
@@ -196,7 +183,6 @@ export function cloak(P, { t = 0, rim = RED } = {}) {
 }
 export const lord = (P, o = {}) => { cloakBack(P, o); cloak(P, o); lordHead(P, o); };
 export const crew = (P, o = {}) => { crewBody(P, o); crewHead(P, o); };
-// from behind: the crew seal facing the street
 export function crewBack(P, { t = 0, rim = RED } = {}) {
   const pal = ["#2a2140", "#171025", "#0b0713", "#3f2f5c"];
   P.fill(both([[640, 380], [540, 392], [430, 450], [300, 520], [236, 640], [220, 900], [640, 900]]), { col: "#2a1c36", col2: "#120a1a", grad: [500, 440, 820, 640], hard: 0.93, jag: 12, ink: INK, inkW: 5, rim, rimW: 12, rimDir: [0, -1] });
@@ -206,7 +192,6 @@ export function crewBack(P, { t = 0, rim = RED } = {}) {
   for (const [i, l] of [[[540, 210], [500, 420], 90, 14], [[740, 210], [784, 416], 90, -14], [[600, 220], [572, 446], 96, 10], [[690, 220], [704, 440], 96, -10], [[640, 200], [640, 456], 100, 12]].entries()) lock(P, l, { pal, i: i + 20, t, leaf: 0.6, fade: 0.3 });
   P.fill([[480, 176, 1], [496, 118], [560, 86], [640, 78], [720, 86], [784, 118], [800, 176, 1], [724, 148], [640, 140], [556, 148]], { col: "#a81e38", col2: "#4c0c26", grad: [600, 90, 740, 160], hard: 0.93, ink: INK, inkW: 4.4, rim, rimW: 7, rimDir: [0, -1] });
 }
-// two of the shapes he had before: one armoured and straight-horned, one hooded under a crown
 export function earlier(P, n) {
   P.fill(both([[640, 360], [540, 384], [400, 420], [270, 470], [180, 560], [150, 800], [640, 800]]), { col: INK });
   if (n === 0) {
