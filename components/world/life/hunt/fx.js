@@ -71,7 +71,7 @@ export class Pool {
       this.emit(x + Math.cos(a) * spread, y, z + Math.sin(a) * spread, Math.cos(a) * v, up * (0.4 + Math.random() * 0.9), Math.sin(a) * v, size * (0.6 + Math.random() * 0.8), life * (0.7 + Math.random() * 0.6), g, hexes && hexes[i % hexes.length]);
     }
   }
-  step(dt, t) {
+  step(dt, t, keep) {
     const d = this.d, m = this.mesh;
     m.count = 0;
     for (let i = 0; i < this.max; i++) {
@@ -83,7 +83,7 @@ export class Pool {
       if (d[k + 1] < 0.03 && d[k + 9] > 0) { d[k + 1] = 0.03; d[k + 3] *= 0.8; d[k + 5] *= 0.8; d[k + 4] = 0; }
       const left = 1 - d[k + 8] / d[k + 7];
       if (left <= 0) continue;
-      const at = put(m, d[k], d[k + 1], d[k + 2], d[k + 6] * Math.min(1, left * 2.5), undefined, undefined, i + t * 3, i * 2 + t * 4);
+      const at = put(m, d[k], d[k + 1], d[k + 2], d[k + 6] * Math.min(1, left * 2.5) * (keep ? keep(d[k], d[k + 1], d[k + 2], d[k + 6]) : 1), undefined, undefined, i + t * 3, i * 2 + t * 4);
       if (this.hex[i]) dye(m, at, this.hex[i]);
     }
     flush(m);

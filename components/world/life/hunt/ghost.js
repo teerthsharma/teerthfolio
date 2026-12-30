@@ -1,5 +1,5 @@
 // The ghost pup: the player's own geometry merged into one, posed in the vertex shader, with one small accessory per seat
-// hidden on every other seat. Cold light inside a deep indigo outline, so it holds on white snow.
+// hidden on every other seat. The pup's own coat gone pale and see-through, a rim in the seat's colour to hold on white snow.
 
 import { BackSide, BufferAttribute, BoxGeometry, Color, ConeGeometry, CylinderGeometry, InstancedBufferAttribute, ShaderMaterial, SphereGeometry, TorusGeometry, UniformsLib, UniformsUtils } from "three";
 import { HEAD_RADIUS } from "../../seal/Outfit";
@@ -26,6 +26,8 @@ const WORN = () => [
   ["#46a758", [spike(0.11, 0.62, 0, 0.42, -0.1), spike(0.11, 0.55, 0.18, 0.4, -0.1, -0.6), spike(0.11, 0.55, -0.18, 0.4, -0.1, 0.6)]],
   ["#f5a300", [new CylinderGeometry(0.33, 0.3, 0.17, 12, 1, true).translate(0, 0.52, 0), ...[0, 1, 2, 3, 4].map((k) => spike(0.1, 0.27, Math.sin(k * 1.257) * 0.3, 0.57, Math.cos(k * 1.257) * 0.3))]],
 ];
+
+export const TINTS = WORN().map(([hex]) => hex);
 
 // every part in the body's frame, tagged: 0 body, 1 head, 2 and 3 flippers, 4 tail, 5 open eyes, 6 shut eyes, 7 worn
 export function ghostGeometry(share = 0.45, worn = true) {
@@ -70,10 +72,9 @@ const VERTEX = /* glsl */ `
   attribute vec4 aPose;
   attribute vec2 aMood;
   attribute vec3 color;
-  uniform float uTime; uniform float uOutline; uniform float uGhost;
-  varying vec3 vN; varying vec3 vV; varying vec3 vW; varying vec3 vC; varying float vPart; varying float vThere;
+  uniform float uTime; uniform float uOutline; uniform vec3 uTint[11];
+  varying vec3 vN; varying vec3 vV; varying vec3 vC; varying vec3 vTint; varying float vUp; varying float vPart; varying float vThere;
   #include <fog_pars_vertex>
-  float hash(float a) { return fract(sin(a * 91.7) * 43758.5453); }
   void main() {
     vec3 p = position + normal * uOutline;
     float sleep = aPose.y, move = aMood.x;
@@ -87,41 +88,36 @@ const VERTEX = /* glsl */ `
     p.x += sleep * p.z * p.z * 0.5;
     p.y *= 1.0 + sleep * sin(uTime * 1.7) * 0.06;
     vec4 w = modelMatrix * instanceMatrix * vec4(p, 1.0);
-    float h = hash(floor(w.y * 13.0) + floor(uTime * 6.0 + aPose.w) * 7.0);
-    w.x += step(0.9, h) * (h - 0.95) * 2.6;
-    w.xyz += uGhost * vec3(0.17 + sin(uTime * 2.3 + aPose.w) * 0.12, 0.05, -0.1);
     if (gone) w = modelMatrix * instanceMatrix * vec4(0.0, -3.0, 0.0, 1.0);
     vec4 mvPosition = viewMatrix * w;
     gl_Position = projectionMatrix * mvPosition;
     vN = normalize(mat3(viewMatrix) * mat3(modelMatrix) * mat3(instanceMatrix) * normal);
     vV = -mvPosition.xyz;
-    vW = vec3(w.y, normalize(mat3(instanceMatrix) * normal).y, 0.0);
+    vUp = normalize(mat3(instanceMatrix) * normal).y;
+    vTint = uTint[int(aPose.w + 0.5)];
     vC = color; vPart = aPart; vThere = aMood.y;
     #include <fog_vertex>
   }
 `;
 const FRAGMENT = /* glsl */ `
-  uniform float uTime; uniform float uOutline; uniform float uGhost;
-  uniform vec3 uDeep; uniform vec3 uCyan; uniform vec3 uViolet; uniform vec3 uLight; uniform vec3 uInk;
-  varying vec3 vN; varying vec3 vV; varying vec3 vW; varying vec3 vC; varying float vPart; varying float vThere;
+  uniform float uOutline; uniform vec3 uInk;
+  varying vec3 vN; varying vec3 vV; varying vec3 vC; varying vec3 vTint; varying float vUp; varying float vPart; varying float vThere;
   #include <fog_pars_fragment>
   void main() {
     float f = 1.0 - abs(dot(normalize(vN), normalize(vV)));
-    float scan = step(0.55, fract(vW.x * 9.0 - uTime * 1.6));
+    float dark = step(dot(vC, vec3(0.333)), 0.06);
     vec3 col; float a;
-    if (uOutline > 0.0) { col = uInk; a = 0.96; }
-    else if (uGhost > 0.0) { col = uViolet; a = 0.3 * (0.4 + f) * (0.6 + 0.4 * scan); }
+    if (uOutline > 0.0) { col = mix(vTint, uInk, 0.4); a = 0.95; }
     else {
-      col = mix(uDeep, uCyan, smoothstep(-0.55, 0.45, vW.y));
-      col = mix(col, uLight, smoothstep(0.55, 1.0, vW.y) * 0.8);
-      col = mix(col, uViolet, smoothstep(0.28, 0.62, f));
-      col = mix(col, uLight, smoothstep(0.74, 0.95, f) * 0.7);
-      if (dot(vC, vec3(0.333)) < 0.06 && vPart < 4.5) col = uInk;
-      if (vPart > 6.5) col = mix(vC, uViolet, smoothstep(0.55, 0.95, f));
-      if (vPart > 4.5 && vPart < 5.5) col = dot(vC, vec3(0.333)) > 0.5 ? uInk : uLight * 1.3;
-      if (vPart > 5.5 && vPart < 6.5) col = uInk;
-      col *= 1.0 - 0.13 * scan;
-      a = 0.86 + 0.14 * f;
+      col = mix(vec3(1.0), vTint, 0.38) * mix(vec3(1.0), vC, 0.35);
+      col *= mix(vec3(0.74, 0.76, 0.96), vec3(1.0), smoothstep(-0.5, 0.5, vUp));
+      col = mix(col, mix(vTint, vec3(1.0), 0.2), smoothstep(0.4, 0.95, f) * 0.7);
+      a = 0.7 + 0.25 * smoothstep(0.4, 0.95, f);
+      if (vC.r - vC.g > 0.25 && vPart < 4.5) { col = mix(col, vC, 0.7); a = 0.9; }
+      if (dark > 0.5 && vPart < 4.5) { col = uInk; a = 0.9; }
+      if (vPart > 6.5) { col = mix(vC, vec3(1.0), 0.12 + 0.3 * smoothstep(0.5, 0.95, f)); a = 0.92; }
+      if (vPart > 4.5 && vPart < 6.5) col = vPart < 5.5 && dot(vC, vec3(0.333)) > 0.5 ? vec3(1.0) : uInk;
+      if (vPart > 4.5 && vPart < 6.5) a = 1.0;
     }
     gl_FragColor = vec4(col, a * vThere);
     #include <tonemapping_fragment>
@@ -130,13 +126,11 @@ const FRAGMENT = /* glsl */ `
   }
 `;
 
-function ghostMaterial({ outline = 0, ghost = 0, time }) {
+function ghostMaterial({ outline = 0, time }) {
   const m = new ShaderMaterial({
-    fog: true, transparent: true, depthWrite: !ghost, ...(outline ? { side: BackSide } : null),
+    fog: true, transparent: true, ...(outline ? { side: BackSide } : null),
     uniforms: UniformsUtils.merge([UniformsLib.fog, {
-      uOutline: { value: outline }, uGhost: { value: ghost },
-      uDeep: { value: new Color("#1746b8") }, uCyan: { value: new Color("#2fc6ee") }, uViolet: { value: new Color("#7a35f0") },
-      uLight: { value: new Color("#e4fdff") }, uInk: { value: new Color("#1d0f66") },
+      uOutline: { value: outline }, uTint: { value: TINTS.map((hex) => new Color(hex)) }, uInk: { value: new Color("#232a5c") },
     }]),
     vertexShader: VERTEX, fragmentShader: FRAGMENT,
   });
@@ -144,14 +138,13 @@ function ghostMaterial({ outline = 0, ghost = 0, time }) {
   return m;
 }
 
-export function ghostFlock(max, { worn = true, double = 0, share = 0.45 } = {}) {
+export function ghostFlock(max, { worn = true, extra = 0, share = 0.45 } = {}) {
   const g = ghostGeometry(share, worn), time = { value: 0 };
-  const pose = new InstancedBufferAttribute(new Float32Array((max + double) * 4), 4);
-  const mood = new InstancedBufferAttribute(new Float32Array((max + double) * 2), 2);
+  const pose = new InstancedBufferAttribute(new Float32Array((max + extra) * 4), 4);
+  const mood = new InstancedBufferAttribute(new Float32Array((max + extra) * 2), 2);
   g.setAttribute("aPose", pose);
   g.setAttribute("aMood", mood);
-  const fill = inst(g, ghostMaterial({ time }), max, { order: 2 });
-  const line = inst(g, ghostMaterial({ outline: 0.045, time }), max, { order: 3 });
-  const echo = double ? inst(g, ghostMaterial({ ghost: 1, time }), max + double, { order: 4 }) : null;
-  return { g, time, pose, mood, fill, line, echo, meshes: [fill, line, echo].filter(Boolean) };
+  const fill = inst(g, ghostMaterial({ time }), max + extra, { order: 2 });
+  const line = inst(g, ghostMaterial({ outline: 0.052, time }), max, { order: 3 });
+  return { g, time, pose, mood, fill, line, meshes: [fill, line] };
 }
