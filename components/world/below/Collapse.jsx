@@ -9,22 +9,24 @@ import { AdditiveBlending, BatchedMesh, BufferAttribute, BufferGeometry, Color, 
 import { BELOW_BY_ID } from "../../../lib/world/below";
 import { GLOW, LIT, SOFT, SOLID, T, merge, part, quads, seat, tiny } from "./kit";
 
-const N = 26;
+const N = 20;
 const SEG = 8;
 const RING = 4.1;
 const LENS = [-0.35, 4.4, 0];
 const CYCLE = 15;
 const HOP = 2;
 const GOLD = new Color("#ffce3a");
-const LAMP = new Color("#ffdc96");
+const LAMP = new Color("#fff0cc").multiplyScalar(1.4);
 const DUSK = new Color("#c2cbf2");
+
+// each picture's height, set so none touches another on screen; the middle back ones float low, under the glass
+const TOP = [2.5, 1.2, 2.35, 1.05, 1.6, 2.25, 1.6, 2.1, 2.8, 2.55, 2.9, 1.05, 2.9, 2.05, 1.05, 1.05, 1.05, 1.55, 1.1, 2.9];
 
 const GHOSTS = Array.from({ length: N }, (_, i) => {
   const a = (i / N) * Math.PI * 2;
   const r = RING + (i % 2 ? 0.28 : -0.2);
   const z = Math.sin(a) * r;
-  // at the back the pictures float low, under the rim of the glass
-  return { x: Math.cos(a) * r, z, a, top: z < -1.6 ? 1.05 : i % 2 ? 2.25 : 1.6, hue: new Color().setHSL((i * 0.618) % 1, 0.9, 0.66), turn: -Math.cos(a) * 0.7 };
+  return { x: Math.cos(a) * r, z, a, size: Math.abs(Math.cos(a)) > 0.75 ? 0.19 : 0.23, top: TOP[i], hue: new Color().setHSL((i * 0.618) % 1, 0.9, 0.66), turn: -Math.cos(a) * 0.7 };
 });
 
 const around = (n, f) => Array.from({ length: n }, (_, i) => f((i / n) * Math.PI * 2, i));
@@ -50,7 +52,7 @@ function token(points) {
 
 function pictures() {
   const tokens = [STAR, ...PICTURES].map(token);
-  const mesh = new BatchedMesh(N, tokens.reduce((s, g) => s + g.attributes.position.count, 0), 0, new MeshBasicMaterial({ vertexColors: true }));
+  const mesh = new BatchedMesh(N, tokens.reduce((s, g) => s + g.attributes.position.count, 0), 0, new MeshBasicMaterial({ vertexColors: true, transparent: true }));
   const ids = tokens.map((g) => mesh.addGeometry(g));
   GHOSTS.forEach((ghost, i) => mesh.setColorAt(mesh.addInstance(ids[1 + (i % PICTURES.length)]), ghost.hue));
   mesh.frustumCulled = mesh.perObjectFrustumCulled = false;
@@ -74,7 +76,7 @@ function threads() {
 
 function glass() {
   const flat = (r, x) => [r * Math.cos(x), r * Math.sin(x), 0];
-  const grip = -Math.PI / 4, lie = [0, 0, grip - Math.PI / 2];
+  const grip = -Math.PI / 6, lie = [0, 0, grip - Math.PI / 2];
   const gilt = part(new TorusGeometry(1.45, 0.19, 10, 44), "#ffffff");
   const up = gilt.attributes.position, gold = gilt.attributes.color, high = new Color("#ffd873"), low = new Color("#c9822e"), tone = new Color();
   for (let i = 0; i < gold.count; i++) {
@@ -92,21 +94,20 @@ function glass() {
   ]);
   const pane = part(new RingGeometry(0.001, 1.32, 44, 6), "#ffffff");
   const at = pane.attributes.position, c = pane.attributes.color;
-  const core = new Color("#c99a48"), mid = new Color("#4a4260"), edge = new Color("#3e5d81"), mix = new Color();
+  const core = new Color("#ffd27a"), mid = new Color("#b8782e"), edge = new Color("#3e5d81"), mix = new Color();
   for (let i = 0; i < c.count; i++) {
     const d = Math.hypot(at.getX(i), at.getY(i)) / 1.32;
-    if (d < 0.6) mix.copy(core).lerp(mid, d / 0.6); else mix.copy(mid).lerp(edge, (d - 0.6) / 0.4);
+    if (d < 0.75) mix.copy(core).lerp(mid, d / 0.75); else mix.copy(mid).lerp(edge, (d - 0.75) / 0.25);
     c.setXYZ(i, mix.r, mix.g, mix.b);
   }
   const glint = (r, w, from, span) => part(new RingGeometry(r - w, r, 16, 1, from, span), "#d8ecff", { p: [0, 0, 0.03] });
   return { brass, lens: merge([pane, glint(1.12, 0.16, 1.75, 0.95), glint(1.05, 0.08, 5.2, 0.5)]) };
 }
 
-// the shaft from the lens (y = 1) down to the lit spot (y = 0)
 function shaft() {
   const g = part(new CylinderGeometry(1.15, 0.95, 1, 28, 4, true), "#ffffff", { p: [0, 0.5, 0] });
-  const at = g.attributes.position, c = g.attributes.color, warm = new Color("#ffd58a");
-  const up = [0.03, 0.053, 0.077, 0.1, 0]; // bottom to lens: nothing where it meets the glass
+  const at = g.attributes.position, c = g.attributes.color, warm = new Color("#ffab3d");
+  const up = [0.02, 0.035, 0.051, 0.067, 0]; // bottom to lens: nothing where it meets the glass
   for (let i = 0; i < c.count; i++) {
     // dark at its two flanks, so the shaft has no hard edge
     const k = up[Math.round(at.getY(i) * 4)] * (at.getZ(i) / Math.hypot(at.getX(i), at.getZ(i))) ** 2;
@@ -118,9 +119,9 @@ function shaft() {
 // the round light of the glass on the ring: even across three quarters, gone at the edge
 function disc() {
   const g = part(new RingGeometry(0.001, 1.4, 40, 4), "#ffffff", { r: [-Math.PI / 2, 0, 0] });
-  const at = g.attributes.position, c = g.attributes.color, warm = new Color("#ffd58a");
+  const at = g.attributes.position, c = g.attributes.color, warm = new Color("#ffab3d");
   for (let i = 0; i < c.count; i++) {
-    const k = 0.45 * clamp01((1 - Math.hypot(at.getX(i), at.getZ(i)) / 1.4) * 4);
+    const k = 0.6 * clamp01((1 - Math.hypot(at.getX(i), at.getZ(i)) / 1.4) * 4);
     c.setXYZ(i, warm.r * k, warm.g * k, warm.b * k);
   }
   return g;
@@ -137,7 +138,7 @@ function build() {
   ];
   const glows = [
     { p: [0, 0.23, 0], s: 2.7, c: "#ffc765", a: 0.35, mode: 1 },
-    { p: LENS, s: 2.9, c: "#ffc765", a: 0.15 },
+    { p: LENS, s: 2.9, c: "#ffc765", a: 0.3 },
     ...GHOSTS.map((g) => ({ p: [g.x, 0.5, g.z], s: 0.62, c: "#c9d2ff", a: 0.16 })),
   ];
   return { solid: merge(solid), lit: merge(lit), ghost: tiny("#dfe6ff", "#4a5290"), pictures: pictures(), threads: threads(), ...glass(), shaft: shaft(), disc: disc(), glows: quads(glows) };
@@ -154,7 +155,7 @@ export default function Collapse() {
   const g = useMemo(build, []);
   const silk = useMemo(() => new MeshBasicMaterial({ vertexColors: true, transparent: true, blending: AdditiveBlending, depthWrite: false, side: DoubleSide, forceSinglePass: true }), []);
   const ghostly = useMemo(() => new MeshBasicMaterial({ vertexColors: true, transparent: true, opacity: 0.96 }), []);
-  // drawn after the light, so the shaft never cuts a line across the brass
+  // drawn in order: the light, then the seals and their pictures, then the glass and its brass
   const brass = useMemo(() => Object.assign(SOFT.clone(), { transparent: true, emissiveIntensity: 0.36, onBeforeCompile: SOFT.onBeforeCompile, customProgramCacheKey: SOFT.customProgramCacheKey }), []);
   const place = BELOW_BY_ID["u-collapse"];
 
@@ -162,7 +163,6 @@ export default function Collapse() {
     if (!seat(ref.current, place)) return;
     const t = T.value;
     const c = t % CYCLE;
-    // the light rests on a seal, then crosses to the next
     const step = t / HOP;
     const a = ((Math.floor(step) + ease(clamp01((step % 1) * 2 - 1))) / N) * Math.PI * 2;
     spot.set(Math.cos(a) * RING, 0.2, Math.sin(a) * RING);
@@ -172,7 +172,7 @@ export default function Collapse() {
     for (let i = 0; i < N; i++) {
       const ghost = GHOSTS[i];
       const k = ease(clamp01((c - 3 - i * 0.16) / 0.9)) * (1 - ease(clamp01((c - 11.5 - i * 0.07) / 0.9)));
-      const under = ease(clamp01(1.6 - Math.hypot(ghost.x - spot.x, ghost.z - spot.z)));
+      const under = ease(clamp01(1.3 - Math.hypot(ghost.x - spot.x, ghost.z - spot.z)));
       const y = 0.2 + Math.sin(t * 1.4 + i * 1.3) * 0.08;
       const top = ghost.top + Math.sin(t * 1.1 + i * 2.1) * 0.1;
       for (let s = 0; s <= SEG; s++) {
@@ -187,7 +187,7 @@ export default function Collapse() {
         }
         v += 6;
       }
-      const size = 0.23 * (1 + 0.4 * under);
+      const size = ghost.size * (1 + 0.4 * under);
       dummy.position.set(ghost.x, top + 0.2, ghost.z);
       dummy.rotation.set(-0.5, Math.sin(t * 0.8 + i) * 0.35, 0);
       // the picture flips like a card: its own answer on one side, the gold star on the other
@@ -225,11 +225,11 @@ export default function Collapse() {
     <group ref={ref}>
       <mesh geometry={g.solid} material={SOLID} />
       <mesh geometry={g.lit} material={LIT} />
-      <instancedMesh ref={ghosts} args={[g.ghost, ghostly, N]} frustumCulled={false} />
-      <primitive object={g.pictures.mesh} />
+      <instancedMesh ref={ghosts} args={[g.ghost, ghostly, N]} frustumCulled={false} renderOrder={6} />
+      <primitive object={g.pictures.mesh} renderOrder={6} />
       <group ref={lens}>
         <mesh geometry={g.brass} material={brass} renderOrder={8} />
-        <mesh geometry={g.lens} material={silk} renderOrder={6} />
+        <mesh geometry={g.lens} material={silk} renderOrder={7} />
       </group>
       <mesh ref={pool} geometry={g.disc} material={silk} frustumCulled={false} renderOrder={2} />
       <mesh ref={beam} geometry={g.shaft} material={silk} frustumCulled={false} renderOrder={5} />
