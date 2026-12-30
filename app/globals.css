@@ -2837,7 +2837,7 @@ html[data-cutscene="still"] .awake-card {
   height: 7px;
   margin: -3.5px;
   border-radius: 50%;
-  background: #4b4358;
+  background: #8f86aa;
   transform: rotate(calc(180deg + var(--a, 0deg))) translateY(-23px);
   transition: background 0.5s, box-shadow 0.5s;
 }

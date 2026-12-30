@@ -34,7 +34,8 @@ function Built({ group }) {
     let on = true;
     const done = () => on && (live.belowReady = true);
     gl.compileAsync(group.current, camera, scene).then(done, done);
-    return () => { on = false; };
+    const late = setTimeout(done, 15000); // three's promise never settles when a material is disposed while it compiles
+    return () => { on = false; clearTimeout(late); };
   }, [gl, camera, scene, group]);
   return null;
 }

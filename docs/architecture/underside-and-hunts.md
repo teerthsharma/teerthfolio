@@ -1,15 +1,15 @@
-# The Underside and the hunts
+# The domain and the hunts
 
-The island has a second world under it and things loose on top of it. The story they tell is in [the design record](../design/2026-12-30-the-twelfth-seat-design.md); this page is how they are built.
+The island has a second world under it, the domain: a place of block rock and lava, as wide as the island, where the pup wears two red horns. In the code it is `below`, or the Underside. Things run loose on top of the island. The story they tell is in [the design record](../design/2026-12-30-the-twelfth-seat-design.md); this page is how they are built.
 
 ## 1. One seal, two worlds
 
 There is one seal, one camera, one physics step and one renderer. `ui.below` says which world they are in.
 
-| Concern | The island | The Underside |
+| Concern | The island | The domain |
 |---|---|---|
 | Physics (`stepSeal`) | `WORLD`: rim, river, road, loop, colliders | `BELOW_WORLD`: `flat: true`, colliders only |
-| Ground (`heightAt`) | terrain | flat glass |
+| Ground (`heightAt`) | terrain | flat rock; the lava lies a block lower and is only drawn so |
 | Places | `PLACES` | `BELOW_PLACES` (`data/underside.json`) |
 | Sky, fog, lights | `Island.jsx` | the `NIGHT` palette in the same file |
 | Map | `ui/Minimap.jsx` | `ui/BelowMap.jsx`, the seal always at its centre |
@@ -17,7 +17,7 @@ There is one seal, one camera, one physics step and one renderer. `ui.below` say
 
 ## 2. Why nobody finds an edge
 
-The Underside is a flat torus, 132 m round in both directions. The seal does not walk on the torus: it walks on the plane that covers it, and `follow()` in `lib/world/below.js` keeps every place at the copy nearest the seal. When the seal is a whole period out, `setBack` returns it by exactly that period and `live.moved` records the step, so the camera, which adds it, does not move.
+The domain is a flat torus, 232 m round in both directions: `PERIOD` in `lib/world/below.js` is twice `ISLAND_RADIUS`, and `scripts/check-story.mjs` fails if the two part. The seal does not walk on the torus: it walks on the plane that covers it, and `follow()` in `lib/world/below.js` keeps every place at the copy nearest the seal. When the seal is a whole period out, `setBack` returns it by exactly that period and `live.moved` records the step, so the camera, which adds it, does not move.
 
 Anything that remembers a world position from one frame to the next compares it modulo `PERIOD`.
 
@@ -41,9 +41,11 @@ The eleventh catch plays the finale once (`stepFinale` in `lib/world/story.js`, 
 
 `lib/world/banter.js` is the talk: bystanders say the lines of `data/banter.json` as the pup goes by, one bubble at a time, never during a film, a panel, a crossing, an event or a chase, and after three catches a lit statue mutters its echo's line to a sitting pup. `components/world/life/Banter.jsx` draws it over one of the two who stand at every place, penguins on the island and small seals in the Underside (`components/world/below/Gossips.jsx`), keeps the bubble off the pup and the HUD, and starts nothing until both are in the picture. A place that has said everything is silent until the pup has been out of its reach.
 
-## 5. The glass floor
+## 5. The ground
 
-The floor is one plane and one shader (`components/world/below/Floor.jsx`), and it fills the screen, so its cost is the Underside's cost. Everything in it repeats every `PERIOD`, which lets three textures stand in for arithmetic: an atlas of noise lattices (one texel a lattice point, blended by the sampler), a seed table for the two crack webs, and two 1024 x 1024 tiles, painted once a page, for what does not move (the galaxy, the frost, and where cracks and caustics show). A crack web is searched only where it shows.
+`lib/world/hell.js` is the map: one cell a square metre, 232 x 232, four bytes each (lava, kind of rock, tone, distance to the shore). The floor, the props, the map in the corner and the checks all read it, so they cannot disagree. No lava lies under a place, a causeway or the arrival, and 20 to 45 % of the domain is lava; both are checked.
+
+The floor is one plane and one shader (`components/world/below/Floor.jsx`), and it fills the screen, so its cost is the domain's cost. Over lava the view ray is walked down one block, to the wall or the surface it meets. `Scatter.jsx` stands the braziers, basalt, amber, fungus trees and lava falls, `Air.jsx` the embers, `components/world/seal/Horns.jsx` the horns.
 
 Measured in Chrome on Intel UHD Graphics at 1440 x 900, High quality pinned, mean of 4 s:
 
