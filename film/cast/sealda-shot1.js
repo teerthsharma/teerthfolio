@@ -7,7 +7,7 @@ import { flat } from "./hero-kit.js";
 import { head } from "./sealda.js";
 import { dust, LOOK, oval, PUP, place, pool } from "./sealda-kit.js";
 
-const HOT = [0.75, 2.2, 1.0], DARK = "#04100a", FACE = [648, 414], MID = [644, 314]; // FACE in the world, MID on the screen
+const HOT = [0.75, 2.2, 1.0], DARK = "#04100a", FACE = [626, 590], MID = [610, 456]; // FACE in the world, MID on the screen
 const SNAP = 37 / 24, TEAR = 40 / 24;
 
 // stars as points that draw out into lines about uB.xy. uA.r: how long (px), uA.g: how dark behind, uA.b: how bright
@@ -33,14 +33,14 @@ void main() {
 }`;
 // the plate's pup, part for part
 function pup(P) {
-  P.fill(oval(648, 413, 35, 33, 28), {});
-  for (const x of [628, 674]) P.fill(oval(x, 385, 9, 8, 12), {});
-  P.fill([[618, 425], [676, 418], [685, 448], [670, 466], [640, 462], [622, 445]], {});
-  P.fill([[640, 428], [610, 436], [587, 447], [592, 453], [620, 449], [646, 442]], {});
-  P.fill([[652, 444], [668, 444], [682, 464], [680, 474], [668, 470]], {});
+  P.fill(oval(626, 590, 54, 52, 28), {});
+  P.fill([[640, 542], [671, 546], [694, 550], [699, 578], [683, 612], [664, 628], [640, 620]], {});
+  P.fill([[660, 624], [683, 612], [708, 628], [727, 648], [725, 655], [700, 650], [676, 638]], {});
+  P.fill([[576, 580], [553, 587], [558, 596], [576, 603]], {});
+  P.fill([[692, 551], [706, 552], [715, 561], [708, 568], [696, 568]], {});
 }
 function eared(P, g, k) {
-  P.with(place(FACE[0], FACE[1], 0.262 * k, 640, 240), () => P.with((x, y) => { const d = x - 640, a = Math.abs(d); return [a < 92 ? x : 640 + Math.sign(d) * (92 + (a - 92) * (0.2 + 0.8 * g)), y, 1]; }, () => head(P, { t: 0, shut: true, noWhisk: true, droop: 20 * (1 - g) })));
+  P.with(place(FACE[0], FACE[1], 0.36 * k, 640, 240), () => P.with((x, y) => { const d = x - 640, a = Math.abs(d); return [a < 92 ? x : 640 + Math.sign(d) * (92 + (a - 92) * (0.2 + 0.8 * g)), y, 1]; }, () => head(P, { t: 0, shut: true, noWhisk: true, droop: 20 * (1 - g) })));
 }
 function ring(P, x, y, age, R, col) {
   if (age < 0 || age > 0.35) return;
@@ -54,7 +54,7 @@ const PLAIN = { bloom: 0, vig: 0, grain: 0, fringe: 0, sat: 1, knee: 1.05 };
 
 export function shot1(F, t) {
   if (!F.air.SD_JUMP) F.shader("SD_JUMP", JUMP);
-  const k = smooth(0.15, 1.9, t), cam = { x: mix(640, PUP[0], k), y: mix(360, PUP[1], k), zoom: 1 + 1.1 * k };
+  const k = smooth(0.15, 1.9, t), zoom = 1 + 1.1 * k, cam = { x: mix(640, PUP[0], k), y: Math.min(mix(360, PUP[1], k), 720 - 360 / zoom), zoom }; // never past the plate's foot
   F.sky("PLATE", { t, tex: F.plate(t), aa: 0, ...cam });
   if (t > 0.45) pool(F, t, PUP, mix(640, 92, smooth(0.45, 1.05, t)) * (1 - smooth(1.2, 1.45, t)), cam);
   // streaks: points at 1.0, 60 px by 1.3, the whole frame by 1.5, and on into the white
