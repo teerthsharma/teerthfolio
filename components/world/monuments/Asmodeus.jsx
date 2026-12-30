@@ -48,8 +48,8 @@ const ball = (r, x, y, z, hex, s = [1, 1, 1], detail = 1) => paint(new Icosahedr
 const smooth = (r, x, y, z, hex, s = [1, 1, 1]) => paint(new SphereGeometry(r, 14, 10).scale(...s).translate(x, y, z), hex);
 
 function horn(side, root, out, rise, z, r, hex, tip) {
-  return Array.from({ length: 9 }, (_, i) => {
-    const u = i / 8;
+  return Array.from({ length: 14 }, (_, i) => {
+    const u = i / 13;
     const x = side * (root[0] + out * Math.sin(u * 2.1));
     const y = root[1] + rise * (1 - Math.cos(u * 1.9)) * 0.75;
     return ball(r * (1 - u * 0.8), x, y, z, u > 0.7 ? tip : hex);
@@ -76,14 +76,14 @@ function topGeo(colour) {
       paint(new CircleGeometry(r * Math.tan(wedge / 2), 8, Math.PI, Math.PI).scale(1, 0.6, 1).rotateY(mid).translate(Math.sin(mid) * r, y - 0.08, z + Math.cos(mid) * r), hex),
     );
   }
-  // none at the sides, where the horns lie
+  // none at the sides, where the horns stand
   for (const [turn, hex] of [[-1 / 24, "#ffc43d"], [1 / 24, "#ff5a52"], [5 / 12, "#ff5a52"], [7 / 12, "#ffc43d"]])
     parts.push(...flag(Math.sin(turn * TAU) * r, y - 0.02, z + Math.cos(turn * TAU) * r, hex));
   parts.push(
     cyl(0.14, 0.2, 0.14, 0, y + h - 0.05, z, "#e8b650", 8),
     ...flag(0, y + h + 0.05, z, "#ff5a52", 0.16), // short, so the dock view keeps it in frame
-    ...horn(-1, [0.78, y + 0.12], 0.5, 0.26, z, 0.12, "#c8313f", "#ffd9a0"),
-    ...horn(1, [0.78, y + 0.12], 0.5, 0.26, z, 0.12, "#c8313f", "#ffd9a0"),
+    ...horn(-1, [0.8, y + 0.1], 0.42, 0.44, z, 0.16, "#c8313f", "#ffd9a0"),
+    ...horn(1, [0.8, y + 0.1], 0.42, 0.44, z, 0.16, "#c8313f", "#ffd9a0"),
   );
   return parts;
 }
@@ -95,7 +95,7 @@ function bulbAt(i, drop = 0) {
   const sag = Math.sin((Math.PI * (i % 4)) / 4);
   return [Math.sin(a) * (r + 0.05), y - 0.02 - sag * 0.05 - drop, z + Math.cos(a) * (r + 0.05)];
 }
-const bulbGeo = () => mergeGeometries(Array.from({ length: TOP.n * 4 }, (_, i) => paint(new IcosahedronGeometry(0.07, 0).translate(...bulbAt(i, 0.03)), C.lamp)));
+const bulbGeo = () => mergeGeometries(Array.from({ length: TOP.n * 4 }, (_, i) => paint(new IcosahedronGeometry(0.06, 1).translate(...bulbAt(i, 0.03)), C.lamp)));
 
 function pavilionGeo(colour) {
   const parts = [
@@ -182,7 +182,7 @@ export default function Asmodeus({ place }) {
   const geo = useMemo(() => ({ pavilion: pavilionGeo(place.color), bulbs: bulbGeo(), ...carouselGeo(), flake: new IcosahedronGeometry(1, 0), petal: new OctahedronGeometry(1, 0).scale(1, 0.32, 0.62) }), [place.color]);
   const flakeMat = useMemo(() => new MeshBasicMaterial(), []);
   const glowMat = useMemo(() => new MeshBasicMaterial({ vertexColors: true }), []);
-  const bulbMat = useMemo(() => new MeshBasicMaterial({ vertexColors: true, toneMapped: false }), []); // unlit, as the lamp posts
+  const bulbMat = useMemo(() => new MeshBasicMaterial({ vertexColors: true, toneMapped: false, color: new Color(1.5, 1.18, 1.1) }), []); // unlit, as the lamp posts
   const body = mat("#ffffff", { vertexColors: true, roughness: 0.55 });
   const glass = mat("#bfe6ff", { opacity: 0.2, roughness: 0.08, metalness: 0.05, side: DoubleSide, flat: false });
   const wheel = useRef(null);
@@ -210,6 +210,7 @@ export default function Asmodeus({ place }) {
     wheel.current.rotation.z = clunk * 0.012;
 
     const t = a.now;
+    bulbMat.color.setRGB(1.5, 1.18, 1.1).multiplyScalar(1 + 0.12 * Math.sin(t * Math.PI));
     for (let i = 0; i < 4 * FLAKES; i++) {
       const e = Math.floor(i / FLAKES);
       const w = WEATHER[e];

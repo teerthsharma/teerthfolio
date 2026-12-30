@@ -265,6 +265,16 @@ for (const a of DISTRICTS) {
   }
 }
 
+// the Zstandard Press's three colliders stand with its place, wherever places.js puts it
+{
+  const press = PLACE_BY_ID["pr-zstd-4724"], was = press.x;
+  press.x += 20;
+  const { LAND_COLLIDERS: moved } = await import("../lib/world/land.js?moved");
+  press.x = was;
+  const at = (list) => list.filter((c) => c.land === "zstd").map((c) => c.x);
+  assert.deepEqual(at(moved), at(LAND_COLLIDERS).map((x) => x + 20), "the press moved and its colliders did not");
+}
+
 // Terrain (lib/world/terrain.js): wherever the seal can walk (inside the
 // rim, outside every collider circle, outside the water) the ground is flat
 // within 0.3 m of y = 0; every place and dock stands at y = 0 within 5 cm;

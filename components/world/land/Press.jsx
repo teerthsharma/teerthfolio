@@ -18,7 +18,7 @@ const SITE = { x: DOCK.x, z: DOCK.z - 6 }; // the press stands behind its readin
 const STRATA = ["#f4605f", "#ff9a3d", "#ffd23f", null, "#3fcf94", "#35aef0", "#8a76f2", "#f573b8"];
 const BAD = 3;
 const BRASS = "#e2a63c";
-const COPING = "#fff0df";
+const COPING = "#ffe0a6";
 const SHELLS = ["#fffaf2", "#ffe2b8", "#ffdeda"];
 const SLAB = { w: 4.2, h: 0.43, d: 2.5 };
 const JAW_X = 4.6;
@@ -147,7 +147,7 @@ function standingGeo() {
     const x = -5 + i;
     const h = 2.3 + rand(i, 10) * 1.3;
     const z = -2.5 - rand(i, 11) * 0.6;
-    parts.push(paint(rough(new BoxGeometry(1.25, h, 1.3, 2, 3, 2).translate(x, h / 2 - 0.1, z).toNonIndexed(), 0.16), i % 2 ? "#d9808a" : "#e2918f"));
+    parts.push(paint(rough(new BoxGeometry(1.25, h, 1.3, 2, 3, 2).translate(x, h / 2 - 0.1, z).toNonIndexed(), 0.16), i % 2 ? "#ffa06c" : "#ffae78"));
     parts.push(lump(x, h - 0.05, -2.6, 0.75, 0.3, 0.8, COPING, i + 20));
   }
   for (const side of [-1, 1]) {
@@ -160,7 +160,7 @@ function standingGeo() {
       for (let k = 0; k < rows; k++) {
         const tall = h / rows;
         const block = on(new BoxGeometry(r * (1.62 + rand(seed + k, 2) * 0.16), tall - 0.08, r * (1.42 + rand(seed + k, 3) * 0.16), 3, 2, 3)).translate(0, (k + 0.5) * tall - 0.2, 0);
-        parts.push(paint(rough(block.toNonIndexed(), 0.13), ["#ee9482", "#f3a28e", "#f8b8a3", "#fdd2bd"][Math.min(3, Math.floor((k / rows) * 3) + (k % 2))]));
+        parts.push(paint(rough(block.toNonIndexed(), 0.13), ["#ee9482", "#f3a28e", "#f7ab90", "#fbb999"][Math.min(3, Math.floor((k / rows) * 3) + (k % 2))]));
         parts.push(on(pit((rand(seed + k, 4) - 0.5) * r * 1.2, (k + 0.3 + rand(seed + k, 5) * 0.4) * tall, r * 0.8, 0.06 + rand(seed + k, 9) * 0.07)));
       }
       parts.push(brass(on(new BoxGeometry(r * 1.92, 0.34, r * 1.72).translate(0, h * 0.66, 0))));
@@ -168,7 +168,7 @@ function standingGeo() {
       parts.push(brass(new CylinderGeometry(0.14, 0.3, 0.45, 8).translate(side * x, h + 0.26, z)));
       parts.push(rivet(side * x, h + 0.75, z, 0.34));
       for (let k = -1; k < 2; k++) parts.push(on(rivet(k * r * 0.55, h * 0.66, r * 0.88, 0.11)));
-      parts.push(on(shell(0.55 + rand(seed + 1, 6) * 0.2, SHELLS[(i + 1) % 3]).rotateZ((rand(seed + 1, 7) - 0.5) * 0.7).translate((rand(seed + 1, 8) - 0.5) * r * 0.7, h * 0.83, r * 0.8 + 0.08)));
+      parts.push(on(shell(0.55 + rand(seed + 1, 6) * 0.2, SHELLS[i === 1 ? 0 : (i + 1) % 3]).rotateZ((rand(seed + 1, 7) - 0.5) * 0.7).translate((rand(seed + 1, 8) - 0.5) * r * 0.7, h * 0.83, r * 0.8 + 0.08)));
     });
     for (let i = 0; i < 7; i++) {
       const x = side * (4.4 + rand(i, 13 + side) * 4);
