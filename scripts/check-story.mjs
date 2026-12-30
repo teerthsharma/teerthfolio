@@ -199,6 +199,14 @@ console.log("story check: ok");
   assert.ok(start("fin", 0, sat, seeded));
   for (let u = 0; ev.id; u += 1 / 30) thrown = stepEvents(u, 1 / 30, sat, { busy: false }, seeded).shove ?? thrown;
   assert.ok(thrown && Math.hypot(...thrown) > 10, "the orca lands on a still pup and does not throw it");
+  // under a panel, a film or a crossing a running event holds its phase: the pup is not thrown, and it resumes where it was
+  assert.ok(start("fin", 0, sat, seeded));
+  let at = 0;
+  const step30 = (seconds, paused) => { for (let i = 0; i < seconds * 30; i++) if (stepEvents((at += 1 / 30), 1 / 30, sat, { busy: paused, paused }, seeded).shove) return true; return false; };
+  step30(2, false);
+  assert.ok(!step30(20, true) && ev.id === "fin" && Math.abs(at - ev.at - 2) < 0.1, "an event runs on under a panel");
+  assert.ok(step30(10, false), "a held event never comes back");
+  while (ev.id) step30(1, false);
   console.log("echoes and events: ok");
 
   // THE WANDERER: when things happen to a visitor who only walks about. PACE_SEEDS=200 prints the whole report.
@@ -287,7 +295,7 @@ console.log("story check: ok");
       }
       const before = ev.id;
       const halted = busy || s.ride || s.flight > 0 || s.water > 0;
-      const did = stepEvents(t, dt, s, { busy: halted, letter: !letter && !LETTER.down, reduced: false }, luck);
+      const did = stepEvents(t, dt, s, { busy: halted, paused: u < reading, letter: !letter && !LETTER.down, reduced: false }, luck);
       if (before && ev.id) assert.equal(ev.id, before, `seed ${seed}: two events at once`);
       if (!before && ev.id) {
         assert.ok(!halted, `seed ${seed}: "${ev.id}" started while the visitor was busy`);
