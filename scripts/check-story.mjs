@@ -234,7 +234,7 @@ console.log("story check: ok");
   const words = (...a) => listen(...a).map((l) => l.text);
   assert.deepEqual(listen(WAIT - 0.2), [], "a place talks before the pup has been near it for 3 s");
   assert.deepEqual(listen(5, true), [], "a place talks during a film, a panel, a crossing or a chase");
-  assert.deepEqual(listen(WAIT - 0.2), [], "time spent busy counts as time near");
+  assert.deepEqual(listen(WAIT - 0.2), [], "the wait does not start again after a film");
   const first = listen(8);
   assert.deepEqual(first.map((l) => [l.text, l.who]), [["one", "a"], ["two", "b"], ["three", "a"]], "three lines are A, B, A");
   for (const l of first) assert.ok(Math.abs(l.to - l.from - 1.4) < 0.25, `"${l.text}" was up ${(l.to - l.from).toFixed(1)} s`);
@@ -296,12 +296,13 @@ console.log("story check: ok");
   assert.equal(hushed(calm, still, true), true, "the island talks over: a chase");
 
   assert.equal(voiceOf({ lines: ["Oh? You're approaching me?", "I can't get the fish without coming closer."], i: 1 }), "pup");
+  assert.equal(voiceOf({ lines: ["a", "b", PUP_LINES[0]], i: 2 }), "pup", "the pup's word is said by a bystander");
   const written = JSON.parse(readFileSync("data/banter.json", "utf8"));
   for (const line of PUP_LINES) assert.ok(Object.values(written.lines).flat().some((x) => x.at(-1) === line), `"${line}" ends no exchange`);
 
   const island = spotsFor({ below: false, caught: [], speed: 0 }), under = spotsFor({ below: true, caught: [], speed: 0 });
   assert.ok(island.some((s) => s.id === "home") && island.some((s) => s.id === "spawn-seal") && !island.some((s) => s.id.startsWith("u-")));
-  assert.ok(under.length === 8 && under.every((s) => s.id.startsWith("u-")), "the Underside's places are silent");
+  assert.ok(under.length === 8 && under.every((s) => s.id.startsWith("u-")), "a place of the domain is missing, or an island place is listed below");
 
   // every island pair stands on dry, clear ground outside its place, off the road, the signposts and the loose things
   const { walkable } = await import("../lib/world/echoes.js");
@@ -326,7 +327,16 @@ console.log("story check: ok");
   assert.equal(statues([0, 1, 2], 4).length, 0, "a statue mutters to a pup running past");
   assert.deepEqual(statues([0, 4, 7], 0).map((s) => s.statue), [0, 4, 7]);
   assert.equal(statues([0, 4, 7], 0)[1].lines[0].length, 1, "a statue says more than one line");
-  assert.ok(statues([0, 4, 7], 0).every((s) => s.wait === undefined), "a statue talks sooner than the rest");
+  [b, t] = [createBanter(), 0];
+  const mutter = statues([0, 4, 7], 0)[0], beside = { x: mutter.at.x + 1, z: mutter.at.z };
+  assert.deepEqual(words(WAIT - 0.2, false, beside, true, true, mutter), [], "a statue talks sooner than the rest");
+  assert.deepEqual(words(4, false, beside, true, true, mutter), mutter.lines[0], "a statue does not say its line");
+  // two places in reach: the nearer one's pair is out of the picture, so the farther one talks
+  [b, t] = [createBanter(), 0];
+  const farther = { ...spot, id: "farther", at: { x: 9, z: 0 }, lines: [["there"]] };
+  let heardAt = null;
+  while (t < WAIT + 5 && !heardAt) if (stepBanter(b, (t += 0.1), pup, [spot, farther], false, true, (s) => s === farther)) heardAt = t;
+  assert.ok(heardAt && heardAt < WAIT + 0.3, "a place that cannot be heard silences the next one");
 
   const over = (a, r) => a.left < r.right && a.left + 200 > r.left && a.top < r.bottom && a.top + 40 > r.top;
   const free = layBubble(640, 360, 200, 40, 1280, 720, []);
@@ -334,6 +344,7 @@ console.log("story check: ok");
   const pupBox = { left: 600, right: 680, top: 300, bottom: 420 };
   const aside = layBubble(640, 360, 200, 40, 1280, 720, [pupBox]);
   assert.ok(aside && !over(aside, pupBox), "a bubble lies on the pup");
+  assert.deepEqual(layBubble(640, 360, 200, 40, 1280, 720, [], aside.n).left, aside.left, "a bubble jumps between places while its line is up");
   const bar = { left: 0, right: 1280, top: 0, bottom: 80 };
   assert.equal(layBubble(640, 100, 200, 40, 1280, 720, [bar]), null, "a bubble stands under the top bar");
   assert.ok(layBubble(5, 360, 200, 40, 390, 844, []).left >= 8, "a bubble leaves a phone's screen");

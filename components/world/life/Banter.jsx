@@ -6,7 +6,7 @@
 import { useFrame, useThree } from "@react-three/fiber";
 import { useEffect, useRef } from "react";
 import { Vector3 } from "three";
-import { createBanter, drop, gossipAt, hushed, layBubble, spotsFor, stepBanter, voiceOf } from "../../../lib/world/banter";
+import { createBanter, drop, gossipAt, hushed, layBubble, spotsFor, stepBanter, upFor, voiceOf } from "../../../lib/world/banter";
 import { echoes } from "../../../lib/world/echoes";
 import { ev } from "../../../lib/world/events";
 import { plinthLift } from "../../../lib/world/plinth";
@@ -61,10 +61,16 @@ export default function Banter() {
       v.set(x, y, z).project(camera);
       return [(v.x * 0.5 + 0.5) * size.width, (0.5 - v.y * 0.5) * size.height];
     };
-    // nothing starts until both its bystanders are in the picture, clear of the bars
-    const ready = (spot) => ["a", "b"].every((who) => {
+    // where a head shows: a speaker south of the picture, or behind the bottom bars, talks from off the panel, up from its lower edge
+    const mouth = (who, spot) => {
       const [x, y] = screen(...head(who, spot, ui.below));
-      return seen(x, y, size, 20) && !b.chrome.some((r) => x > r.left && x < r.right && y > r.top && y < r.bottom);
+      const floor = Math.min(size.height, ...b.chrome.filter((r) => r.bottom > size.height * 0.75 && x > r.left - 90 && x < r.right + 90).map((r) => r.top));
+      return y > floor - 4 ? [Math.max(24, Math.min(size.width - 24, x)), floor + 6, x > 4 && x < size.width - 4] : [x, y, seen(x, y, size, 4)];
+    };
+    // nothing starts until both its bystanders can be heard, clear of the bars
+    const ready = (spot) => ["a", "b"].every((who) => {
+      const [x, y, heard] = mouth(who, spot);
+      return heard && !b.chrome.some((r) => x > r.left && x < r.right && y > r.top && y < r.top + 0.7 * (r.bottom - r.top) && r.bottom < size.height * 0.75);
     });
     const talk = stepBanter(b.state, t, s, spotsFor({ below: ui.below, caught: story.caught, speed: s.speed }), hushed(ui, live, chased(s)), b.shown, ready);
     const hush = () => {
@@ -80,17 +86,22 @@ export default function Banter() {
       b.box.textContent = text;
       b.box.dataset.on = "false";
     }
-    const [x, y] = screen(...head(who, talk.spot, ui.below));
-    if (who !== "pup" && !seen(x, y, size, 0)) {
+    const [x, y, heard] = mouth(who, talk.spot);
+    if (who !== "pup" && !heard) {
       drop(b.state, t); // nobody is heard from outside the picture
       return hush();
     }
     const g = stand(s.x, s.z, ui.below), [left] = screen(s.x - 0.85, g + 0.6, s.z), [right] = screen(s.x + 0.85, g + 0.6, s.z);
     const pup = { left, right, top: screen(s.x, g + 1.65, s.z)[1], bottom: screen(s.x, g, s.z)[1] };
     const w = b.box.offsetWidth, h = b.box.offsetHeight;
-    const at = w ? layBubble(x, y, w, h, size.width, size.height, [...b.chrome, pup]) : null;
+    let at = w ? layBubble(x, y, w, h, size.width, size.height, [...b.chrome, pup], b.shown ? b.at.n : 0) : null;
+    if (!at && b.shown) { // a line once shown stays up: where it was, lifted off the pup
+      at = { ...b.at, left: Math.max(8, Math.min(size.width - w - 8, b.at.left)) };
+      if (at.left < pup.right && at.left + w > pup.left && at.top < pup.bottom && at.top + h > pup.top) at.top = Math.max(8, pup.top - h - 6);
+    }
     b.box.dataset.on = String(Boolean(at));
     if (!at) return;
+    b.at = at;
     b.box.style.left = `${at.left}px`;
     b.box.style.top = `${at.top}px`;
     b.box.style.setProperty("--tail", `${at.tail}px`);
@@ -99,7 +110,7 @@ export default function Banter() {
     if (!b.still) b.box.animate([{ scale: 0.4 }, { scale: 1.08, offset: 0.7 }, { scale: 1 }], 220);
     if (!b.heard.has(text)) b.read.textContent = text;
     b.heard.add(text);
-    Object.assign(live.banter, { n: live.banter.n + 1, voice: who, spot: talk.spot.id, side: who === "b" ? 1 : 0, at: t });
+    Object.assign(live.banter, { n: live.banter.n + 1, voice: who, spot: talk.spot.id, side: who === "b" ? 1 : 0, at: t, up: upFor(text) });
   }, 0.95); // after FrameGuard (0.9) has swung the island's camera, before Look draws it (1)
   return null;
 }
