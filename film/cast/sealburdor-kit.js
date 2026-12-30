@@ -4,7 +4,6 @@ import { below, gleam, oval, sealburdor, spark, star, TIP } from "./sealburdor.j
 import { loadSerpent, lurk } from "./sealburdor-enemy.js";
 import { loadKit, motes } from "./hero-kit.js";
 import { INK } from "./instinct-seal.js";
-import { hash } from "./seal-head.js";
 import { glsl } from "../gl.js";
 import { camera } from "../film.js";
 import { mix } from "../painter.js";

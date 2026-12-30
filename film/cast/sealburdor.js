@@ -2,7 +2,7 @@
 // his cheek. sealburdor(P, o) is the whole bust, gleam() what is painted again after the light; o.wear grows the costume on the plain seal.
 import { blade, INK } from "./instinct-seal.js";
 import { cloth, face, sides } from "./parody-heads.js";
-import { flip, hash, turn } from "./seal-head.js";
+import { hash, turn } from "./seal-head.js";
 import { mix } from "../painter.js";
 
 const SILVER = ["#f6f4fc", "#c6cbe4", "#7d85b2", "#474e7e", "#ffffff"], SILVER2 = ["#d9dbee", "#a3aacd", "#646c9b", "#3a406c", "#eef0ff"];
@@ -35,7 +35,7 @@ export function hairBack(P, o = {}) {
 }
 // ---- the plum robe ---------------------------------------------------------------------------------------------------------------------
 const ROBE = [[640, 420], [548, 392], [470, 430], [368, 470], [268, 530], [214, 640], [180, 900], [1100, 900], [1066, 640], [1012, 530], [912, 470], [810, 430], [732, 392]];
-export function robe(P, o = {}) {
+export function robe(P) {
   P.fill([[548, 340], [732, 340], [756, 470], [640, 560], [524, 470]], { col: "#77717c", col2: "#38323f", grad: [640, 500, 640, 380], ink: INK, inkW: 4 });
   cloth(P, ROBE, PLUM[0], PLUM[1], { hard: 0.7, tex: 0.25 });
   for (const m of sides) {
@@ -119,7 +119,7 @@ function eye(P, o) {
   }
 }
 // ---- brows: long, silver, their tails drooping past the face ---------------------------------------------------------------------------
-function brows(P, o) {
+function brows(P) {
   for (const m of sides) {
     P.fill(m([[632, 188, 1], [612, 162], [582, 148], [544, 147], [506, 160], [452, 232, 1], [488, 206], [494, 232, 1], [516, 188], [544, 174], [554, 188, 1], [574, 171], [606, 180]]), { z: 22, col: SILVER[0], col2: SILVER[2], grad: [560, 156, 570, 186], hard: 0.6, jag: 10, ink: INK, inkW: 3 });
     for (let i = 0; i < 6; i++) P.line(m([[610 - 18 * i, 174 - 4 * Math.min(i, 3)], [593 - 20 * i, 164 - (i < 3 ? 2 * i : -3 * (i - 3))], [574 - 20 * i, 165 + 5 * i]]), [0, 2, 0], SILVER[3], { z: 22 });
@@ -213,7 +213,7 @@ export function gleam(P, o = {}) {
 }
 // ---- the flipper and the thin knotted wand ----------------------------------------------------------------------------------------------
 const along = (u) => [mix(424, TIP[0], u), mix(566, TIP[1], u)];
-export function wand(P, o = {}) {
+export function wand(P) {
   cloth(P, [[180, 900], [196, 700], [268, 560], [346, 500], [446, 496], [452, 548], [404, 640], [430, 900]], PLUM[0], PLUM[1], { hard: 0.7 });
   for (const q of [[[260, 620], [330, 590], [404, 620]], [[226, 700], [306, 664], [388, 690]], [[300, 560], [356, 546], [430, 566]]]) P.line(q, [0, 9, 0], PLUMD[1]);
   P.line([[342, 502], [392, 488], [450, 500]], [18, 22, 18], GILT[1]); P.line([[342, 500], [392, 486], [450, 498]], [7, 9, 7], GILT[0]);

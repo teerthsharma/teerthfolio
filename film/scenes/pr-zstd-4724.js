@@ -1,5 +1,5 @@
 // zstd #4724, the dictionary trainer's wrong deletions: the pup becomes Sealbus Sealburdor, and a serpent of black smoke is shut in a marble.
-// Over the plates: water #0e6f92 #3fd0c8 #1d8fae #63e0d4, foam #ffffff #c8fff4, wet sand #b8915f, night #0c1244, gold [0.8, 0.55, 0.1].
+// Over the plates: water #0e6f92 #3fd0c8 #1d8fae #63e0d4, foam #ffffff #c8fff4, wet sand #b8915f, starfish shadow #5a3f28, dusk violet, night #0c1244, candle orange, moon white, gold [0.8, 0.55, 0.1].
 import * as K from "../cast/sealburdor-kit.js";
 import { shot1 } from "../cast/sealburdor-shot1.js";
 import { shot2 } from "../cast/sealburdor-shot2.js";
