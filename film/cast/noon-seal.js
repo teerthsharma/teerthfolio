@@ -244,7 +244,6 @@ export function night(P, o = {}) {
   P.fill(ring(642, 500, 14, 16), { col: "#4a2250", ink: INK, inkW: 4 });
   P.fill([[596, 344], [612, 420], [650, 458], [712, 438], [718, 344]], { col: "#8a8090", col2: "#332a4c", grad: [700, 360, 640, 450], hard: 0.6, ink: INK, inkW: 5 });
   P.with((x, y) => [642 + (x - 640) * 0.9 + 16, y + 74, 1], () => P.with(turn({ yaw: o.yaw ?? 0.24, pitch: o.pitch ?? 0.2, roll: o.roll ?? 0.13 }), () => {
-    const w = { t, wind: 0.3 };
     P.with((x, y) => sober(...muzzle(x, y)), () => sealHead(P, { t, grin: 0, open: 0, low: 0, four: false, pal: COAT }));
     P.fill([[600, 70], [560, 180], [590, 260], [560, 330], [600, 400], [470, 400], [470, 70]], { clip: SKULL, z: 3, clipZ: 0, col: "#160c3c", a1: 0.55 });
     P.line([[766, 176], [776, 250], [764, 322], [722, 370]], [0, 10, 10, 0], rim, { z: 4, clip: SKULL });

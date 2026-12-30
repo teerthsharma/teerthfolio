@@ -33,5 +33,6 @@ export function draw(F, t) {
   F.begin();
   F.P.light = [-0.5, -0.86];
   F.jolt = t >= 17 ? [0, 0] : shake(t, HITS);
-  F.end({ t, ...shot(F, t - start), ...strike(F, t, STRIKES) });
+  // only the two flat drawings: the shock that follows bends the fist into an eye
+  F.end({ t, ...shot(F, t - start), ...(t < STRIKES[0].t + 2 / 24 && strike(F, t, STRIKES)) });
 }

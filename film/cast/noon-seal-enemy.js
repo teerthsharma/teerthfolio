@@ -55,7 +55,7 @@ export function heap(P, t = 0) {
   P.fill([[280, 210], [380, 150], [620, 170], [760, 260], [720, 330], [520, 300], [380, 320], [300, 350], [250, 290]], { col: INK, a1: 0.55, soft: 44, wob: 0 });
   curl(P, t);
   for (let i = 0; i < 1300; i++) {
-    const u = (i % 650) / 650 + hash(i) * 0.0015, v = hash(i + 41) - 0.5, [x, y, ang, th] = on(u, v);
+    const u = (i % 650) / 650 + hash(i) * 0.0015, v = hash(i + 41) - 0.5, [x, y, ang] = on(u, v);
     if (x > 1300 || y > 780 || y < -40) continue;
     const w = mix(92, 20, u ** 0.6) * (0.3 + 1.5 * hash(i + 7) ** 2.4);
     sheet(P, x, y, w, w * 0.7, ang + (hash(i + 3) - 0.5) * 1.3 + 0.05 * Math.sin(t * 3 + i), 0.5, { lines: 3, pal: tone(x, y, v, hash(i + 5)), ink: 1.4 + w * 0.012 });
