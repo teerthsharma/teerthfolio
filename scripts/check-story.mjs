@@ -72,6 +72,16 @@ assert.deepEqual([live.target, live.travelTo, live.pendingOpen], [{ x: 3, z: 4 }
 for (const file of ["components/world/Below.jsx", "components/world/land/Terrain.jsx"]) assert.match(readFileSync(file, "utf8"), /walkTo\(live, /, `${file} walks without ending the trip`);
 live.target = null;
 
+// a capture's shortcut (?echoes=n) is never written over the visitor's own progress
+const kept = Object.getOwnPropertyDescriptor(globalThis, "localStorage"), stored = [];
+Object.defineProperty(globalThis, "localStorage", { configurable: true, value: { getItem: () => '{"caught":[1]}', setItem: (k, v) => stored.push(v) } });
+globalThis.window = { location: { search: "?echoes=11" } };
+const quick = await import("../lib/world/story.js?shortcut");
+quick.mark({ below: true });
+assert.deepEqual([quick.story.caught.length, quick.story.below, stored.length], [11, true, 0], "the ?echoes shortcut is saved over real progress");
+delete globalThis.window;
+Object.defineProperty(globalThis, "localStorage", kept);
+
 // the Underside ships with the world: a script that fails to arrive later cannot take the page down (Below.jsx)
 assert.match(readFileSync("components/world/Below.jsx", "utf8"), /^import Underside from "\.\/below\/Underside";$/m, "the Underside is a second download again");
 
