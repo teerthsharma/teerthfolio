@@ -65,7 +65,7 @@ const WIDE = [[532, 191, 1], [546, 181], [570, 179], [595, 186], [616, 202, 1]];
 const LID = [[532, 191, 1], [546, 190], [570, 191], [595, 194], [616, 203, 1]];
 const BOT = [[606, 217], [584, 225], [560, 223], [543, 211]];
 // open: 1 rest, 0 shut. wide: 1 lifts the lid right off the iris. burn 0..1: highlights out, iris flat, pupil a slit, fire
-export function eyes(P, { open = 1, wide = 0, burn = 0.5, look = [0, 0], t = 0 } = {}) {
+export function eyes(P, { open = 1, wide = 0, burn = 0.5, look = [0, 0] } = {}) {
   for (const side of sides) {
     const m = (p) => side(p.map(([x, y, ...r]) => [575 + (x - 575) * 1.1, 202 + (y - 202) * 1.14, ...r]));
     if (open < 0.1) {

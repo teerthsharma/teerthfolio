@@ -24,6 +24,8 @@ const STRIKES = [
   { t: START[1] + DROP, x: 640, y: 360, k: 0.6, col: "#9fd8ff", flat: 0, chips: 0, lines: 0 },
   { t: START[2], x: 640, y: 300, k: 0.7, col: "#cfe8ff", flat: 0, chips: 0 },
   { t: KICK, x: 856, y: 476, k: 1.6, col: "#bfe8ff", ink: "#040a24", flat: 2, cut: 0.44, chips: 26 },
+  // after the two flats the shock is kept small, so the squashed ball reads in the silence
+  { t: KICK + 2 / 24, x: 856, y: 476, k: 0.2, col: "#bfe8ff", ink: "#040a24", flat: 0, chips: 26, lines: 0 },
   { t: START[6], x: 640, y: 320, k: 1.0, col: "#e8f8ff", flat: 0 },
 ];
 
