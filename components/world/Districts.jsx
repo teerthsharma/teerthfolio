@@ -24,13 +24,13 @@ import IceDam from "./land/IceDam";
 import LabAnomalies from "./life/anomalies/LabAnomalies";
 import MeltLake from "./land/MeltLake";
 import Moat from "./land/Moat";
+import MoatFloes from "./land/MoatFloes";
 import MujoRush from "./land/MujoRush";
 import Nunatak from "./land/Nunatak";
 import OilRig from "./land/OilRig";
 import Press from "./land/Press";
 import RegionAir from "./land/Regions";
 import Rookery from "./land/Rookery";
-import SaltFlat from "./land/SaltFlat";
 import Sastrugi from "./land/Sastrugi";
 import SealColony from "./life/SealColony";
 import SeaStacks from "./land/SeaStacks";
@@ -44,6 +44,7 @@ export default function Districts() {
       <Suspense fallback={null}><Terrain /></Suspense>
       <RegionAir />
       <Moat />
+      <MoatFloes />
       <Floes />
       <Fountain />
       <FountainRise />
@@ -68,7 +69,6 @@ export default function Districts() {
       <Dunes />
       <Hoodoos />
       <Cenotes />
-      <SaltFlat />
       <Basalt />
       <SeaStacks />
       <Atoll />

@@ -58,20 +58,20 @@ Two rules shape everything you see:
 | The Covenant of Community | [boykopovar/AnyPS5 #12609](https://github.com/boykopovar/AnyPS5/pull/12609) | 0 diffs in 60,000 | Ragnarök |
 | The TensorFlow Rig | [tensorflow/tensorflow #128930](https://github.com/tensorflow/tensorflow/pull/128930) | 0 of 35,000 off | atomic breath |
 | The Zstandard Press | [meta/zstd #4724](https://github.com/meta/zstd/pull/4724) | 51 → 0 wrong deletions | |
-| The Warp Flats | [NVIDIA/warp #2421](https://github.com/NVIDIA/warp/pull/2421) | 179× faster colouring | |
+| The NVIDIA Moat | [NVIDIA/warp #2421](https://github.com/NVIDIA/warp/pull/2421) | 179× faster colouring | |
 
 The geology is one story: Triton's glacier feeds **the river**, which runs south
 between Mount MujoRush (three seal faces carved like Rushmore, a PR number on
 each neck) and the Google range, fills the lake behind the **TensorFlow Dam**
 (brushed metal, gates on an 8 s rhythm), and the water the dam turns aside forms
-**the NVIDIA Moat** round a rock keep. The XLA geyser erupts every 50 s exactly;
+**the NVIDIA Moat** round a rock keep, where hexagonal ice floes colour
+themselves, no two neighbours alike. The XLA geyser erupts every 50 s exactly;
 pyrefly's 208 floes hang over the outflow as a funnel above a whirlpool. A real
 four-lane **highway** runs from town to MujoRush's car park, cars in lockstep
 lanes. On the east shore the snow gives way to a meadow holding one bronze fish
 on a granite wave; off the north-east coast an oil rig stands in the sea on four
 legs, its flare burning at the end of the boom. Out west two walls of blue ice
-press a stack of snow and throw out the one bad slab, and beside them a salt flat
-colours its own hexagons, no two neighbours alike.
+press a stack of snow and throw out the one bad slab.
 
 **Anomalies you can touch:** ride the river for fast travel; swim into the
 pyrefly whirlpool and it spins you round and throws you onto the bank; stand at

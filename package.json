@@ -8,7 +8,7 @@
     "build": "next build",
     "start": "next start",
     "lint": "eslint components/world lib/world app",
-    "check": "node scripts/check-world.mjs && node scripts/check-story.mjs",
+    "check": "node scripts/check-world.mjs && node scripts/check-story.mjs && node lib/world/moat-floes.check.mjs",
     "check:docs": "node scripts/check-docs.mjs",
     "shot": "node scripts/shot.mjs",
     "frame-audit": "node scripts/frame-audit.mjs",
