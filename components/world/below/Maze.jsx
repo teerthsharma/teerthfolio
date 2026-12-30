@@ -20,7 +20,8 @@ const SEEN = HALF + 32;
 const TORCHES = [[2, HIGH], [4, 3.25], [5, 3.95], [6, 3.95], [7, 3.95], [8, 3.25], [10, HIGH], [12, HIGH]].map(([j, y]) => [at(0), at(j), y]);
 const HEART = [".##.##.", "#######", "#######", ".#####.", "..###..", "...#..."].flatMap((row, j) => [...row].flatMap((c, i) => (c === "#" ? [[(i - 3) * 0.32, (2.5 - j) * 0.32]] : [])));
 const SMOKE = 14, MOTES = 70, BEAMS = 3;
-const TIER = [6, 9, 13, 16];
+const TIER = [4.5, 9, 13, 16];
+const WIDE = [4.8, 3.3, 1.9]; // the fire's three skins. The screen ends about 6 m up: the first fire stops short of it, the next does not
 
 const TOP = new Color(), SIDE = new Color(), FOOT = new Color(), C = new Color();
 function block(w, h, d, x, y, z, top, side, foot) {
@@ -144,7 +145,7 @@ function halos() {
   for (const [u, v, y] of TORCHES) list.push({ p: [u, y + 0.65, v], s: 1.3, c: "#ff8a2a", a: 0 });
   list.push({ p: [0, 2.7, 0], s: 2.6, c: "#ff2f6a", a: 0.42 }, { p: [0, 0.05, 0], s: 4.2, c: "#ff2f6a", a: 0.34, mode: 1 });
   for (let i = 0; i < 3; i++) list.push({ p: [0, 0.06, 0], s: 1.7, c: "#ff2a2a", a: 0.5, mode: 1 });
-  for (const [w, c, a] of [[3.4, "#ff3a14", 0.85], [1.9, "#ff9a1e", 0.95], [0.8, "#fff0a0", 1]]) list.push({ p: [0, 0, 0], s: [w, TIER[0]], c, a, mode: 4 });
+  for (const [k, c] of ["#ff3a14", "#ff9a1e", "#fff0a0"].entries()) list.push({ p: [0, 0, 0], s: [WIDE[k], TIER[0]], c, a: 0, mode: 4 });
   for (let i = 0; i < MOTES; i++) list.push({ p: [(rand() - 0.5) * 2, 0.2, (rand() - 0.5) * 1.6], s: 0.12 + rand() * 0.22, c: ["#ffd23a", "#ff7a1a", "#ff3a2a"][i % 3], a: 0.95, speed: 2 + rand() * 4, span: TIER[0], phase: rand() });
   const g = quads(list, 40);
   for (const k of ["aAt", "aSize", "aColor", "aMove"]) g.attributes[k].setUsage(DynamicDrawUsage);
@@ -227,6 +228,7 @@ function draw(fx, t) {
   const tier = TIER[Math.max(0, Math.min(TIER.length, story.maze) - 1)], rise = m.won ? (calm ? 1 : Math.min(1, m.wonFor / 0.7)) : 0;
   const { aSize, aMove } = glows.attributes;
   [0.85, 0.95, 1].forEach((a, k) => {
+    aSize.array[(G_BEAM + k) * 2] = WIDE[k] * Math.sqrt(tier / TIER[0]);
     aSize.array[(G_BEAM + k) * 2 + 1] = tier * rise * (calm ? 1 : 1 + 0.06 * Math.sin(t * 13 + k * 2));
     alpha(glows, G_BEAM + k, rise ? a : 0);
   });

@@ -247,6 +247,7 @@ assert.match(readFileSync("components/world/CameraRig.jsx", "utf8"), /!sameSide\
     const s = createSeal(world(at(i) + 0.3, at(j) - 0.2).x, world(at(i) + 0.3, at(j) - 0.2).z);
     collide(s, MOTION.sealRadius);
     assert.ok(gap(uOf(s.x), vOf(s.z)) > MOTION.sealRadius - 0.06, `a pup set down at tile ${i}, ${j} stays in the wall`);
+    assert.ok(!isWall(i, j) || Math.max(Math.abs(uOf(s.x)), Math.abs(vOf(s.z))) < HALF, `a pup set down in the wall at tile ${i}, ${j} is put outside the maze`);
   }
   // no imp enters a wall in 60 s, chasing or blue (the pup is held in the air, out of their reach)
   {
