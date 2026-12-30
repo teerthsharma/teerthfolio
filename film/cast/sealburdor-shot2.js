@@ -75,20 +75,20 @@ export function tower(P, t, { lit = 1 } = {}) {
   for (let i = 1; i < 5; i++) { const [x, y] = stair[i]; P.fill(oval(x, y - 12, 16), { col: [0.6, 0.34, 0.08], add: 1, soft: 15, wob: 0 }); P.fill(oval(x, y - 12, 2.4, 4), { col: [3, 2.2, 0.9], wob: 0 }); }
 }
 // the same tower from the waterline at its foot. v 0 the rock, 1 the eaves; a -1.57 its left edge, 1.57 its right
-const foot = (v) => 650 - 556 * v, L = (v) => mix(214, 690, v), R = (v) => mix(1012, 912, v), half = (v) => (R(v) - L(v)) / 2;
+const foot = (v) => 650 - 556 * v, L = (v) => mix(300, 590, v), R = (v) => mix(915, 950, v), half = (v) => (R(v) - L(v)) / 2;
 const at = (v, a, out = 1) => [L(v) + half(v) * (1 + out * Math.sin(a)), foot(v) - half(v) * (0.1 + 0.24 * v) * Math.cos(a)];
 const band = (v, a0 = -1.5708, a1 = 1.5708, out = 1, n = 17) => Array.from({ length: n }, (_, i) => at(v, mix(a0, a1, i / (n - 1)), out));
 const FLOORS = [0.03, 0.26, 0.46, 0.63, 0.77, 0.89, 1];
 // one coil of black smoke round the middle: its front half, climbing to the right, both ends turning in behind the wall
 const coilPts = (t, v, rise) => Array.from({ length: 21 }, (_, i) => { const a = mix(-1.66, 1.66, i / 20), [x, y] = at(v + rise * (i / 20 - 0.5), a, 1.1); return [x, y + 5 * Math.sin(t * 7 + i * 0.6)]; });
-function ringSnake(P, t, v, rise, w) {
+function ringSnake(P, t, v, rise, w, root = false) {
   const q = coilPts(t, v, rise);
-  const wd = q.map((_, i) => w * (0.62 + 0.38 * Math.sin((Math.PI * (i + 1.5)) / 23)));
+  const wd = q.map((_, i) => w * (0.62 + 0.38 * Math.sin((Math.PI * (i + 1.5)) / 23)) * (root ? Math.min(1, i / 8) : 1));
   P.line(q.map(([x, y]) => [x + 2, y + w * 0.16]), wd.map((k) => k * 1.04), "#01020a", { a1: 0.9, soft: 14, wob: 0 });
   P.line(q.map(([x, y]) => [x + 3, y - 6]), wd, [0.34, 0.52, 1.35], { wob: 0.6 });
   P.line(q, wd.map((k) => k * 0.97), "#07040e", { wob: 0.6 });
   P.line(q.map(([x, y]) => [x, y + w * 0.2]), wd.map((k) => k * 0.42), "#150c2e", { wob: 0.6 });
-  for (let i = 1; i < 20; i++) { const [x, y] = q[i], r = wd[i] * 0.34; P.line([[x - 9, y - r], [x + 9, y], [x - 9, y + r]], [0, 3.6, 0], "#43347c", { wob: 0 }); }
+  for (let i = root ? 6 : 1; i < 20; i++) { const [x, y] = q[i], r = wd[i] * 0.34; P.line([[x - 9, y - r], [x + 9, y], [x - 9, y + r]], [0, 3.6, 0], "#43347c", { wob: 0 }); }
 }
 function window_(P, v, dv, a, da, gold) {
   const q = [[...at(v, a - da), 1], [...at(v + dv * 0.72, a - da), 0], at(v + dv, a), [...at(v + dv * 0.72, a + da), 0], [...at(v, a + da), 1]];
@@ -101,7 +101,7 @@ function window_(P, v, dv, a, da, gold) {
 }
 function lowTower(P) {
   const eave = band(1, -1.5708, 1.5708, 1.16);
-  P.fill([...band(1), [...at(0, 1.5708), 1], [1012, 780, 1], [214, 780, 1]], { col: "#070b24", col2: "#02030c", grad: [860, 200, 420, 420], hard: 0.35, tex: 0.35, ink: "#01020a", inkW: 6 });
+  P.fill([...band(1), [...at(0, 1.5708), 1], [R(0), 780, 1], [L(0), 780, 1]], { col: "#070b24", col2: "#02030c", grad: [860, 200, 420, 420], hard: 0.35, tex: 0.35, ink: "#01020a", inkW: 6 });
   const lit = (a) => [...band(0, a, a, 1, 2).slice(0, 1), ...Array.from({ length: 7 }, (_, i) => at(i / 6, a)), ...Array.from({ length: 7 }, (_, i) => at(1 - i / 6, 1.5708)), at(0, 1.5708)];
   P.fill(lit(0.98).slice(1), { col: "#1a2760", a1: 0.85 });
   P.fill(lit(1.3).slice(1), { col: "#4a68c0", col2: "#2a3c84", grad: [900, 90, 1000, 640] });
@@ -128,7 +128,7 @@ function crag(P) {
 // one wave bursts on the rock: a single ragged fan thrown up and left by the wind, white at its torn edge
 function breaker(P, a) {
   if (a < 0) return;
-  const up = outCubic(ramp(0, 0.18, a)), down = inCubic(ramp(0.22, 0.66, a));
+  const up = outCubic(ramp(0, 0.18, a)), down = inCubic(ramp(0.3, 0.86, a));
   if (down >= 1) return;
   const h = 440 * up * (1 - 0.5 * down), drop = 330 * down, lean = 150 + 230 * a;
   // height over the rock, u from left to right across the wide foot: a heavy mass, its crest thrown left
@@ -138,10 +138,10 @@ function breaker(P, a) {
   const foot = (k) => [[960 + 250 * k, 800, 1], [960 - 250 * k, 800, 1]];
   P.fill([...foot(1).slice(1), ...rim, foot(1)[0]], { col: "#e8f7ff", col2: "#7fb6e8", grad: [960 - lean, 730 - h, 990, 740], hard: 0.3, ink: "#0b2458", inkW: 4, jag: 17, wob: 2 });
   const body = rim.map(([x, y, c]) => [970 + (x - 970) * 0.88, 760 + drop + (y - 760 - drop) * 0.83, c]);
-  P.fill([foot(0.82)[1], ...body, foot(0.82)[0]], { col: "#1f55a0", col2: "#06143a", grad: [960 - lean * 0.6, 730 - h * 0.8, 1040, 700], hard: 0.25, jag: 14, tex: 0.5 });
+  P.fill([foot(0.82)[1], ...body, foot(0.82)[0]], { col: "#123a7a", col2: "#030b26", grad: [960 - lean * 0.6, 730 - h * 0.8, 1040, 700], hard: 0.25, jag: 14, tex: 0.5 });
   for (let i = 0; i < 11; i++) {
     const u = -0.66 + 0.13 * i, k = 0.3 + 0.38 * hash(i + 21);
-    P.line([put(u * 0.8, 0.02), put(u * 0.85, k * 0.6), put(u - 0.1, k)], [0, 6 + 8 * hash(i + 22), 0], i % 3 ? "#3a7cc4" : "#a8d6fa", { wob: 2 });
+    P.line([put(u * 0.8, 0.02), put(u * 0.85, k * 0.6), put(u - 0.1, k)], [0, 6 + 8 * hash(i + 22), 0], i % 3 ? "#245a9e" : "#7fb4e8", { wob: 2 });
   }
   // fine spray torn off the top, carried left
   for (let i = 0; i < 220; i++) {
@@ -155,7 +155,7 @@ function spray(P, a) {
   if (k < 0 || k > 0.62) return;
   for (let i = 0; i < 90; i++) {
     const g = -3.3 + 3.2 * hash(i + 31), v = 300 + 1500 * hash(i + 17) ** 2, d = v * outCubic(ramp(0, 0.6, k - 0.09 * hash(i + 2))), grow = 1 + 5 * k * hash(i + 8) ** 3;
-    if (d < 1) continue;
+    if (d < 260) continue; // nothing bunched at the foot: only drops already flung wide
     const x = 920 + Math.cos(g) * d * 1.1, y = 590 + Math.sin(g) * d * 0.7 + 420 * k * k, r = (3 + 9 * hash(i + 5)) * grow, soft = r > 22 ? r * 0.35 : 0;
     P.line([[x, y], [x - Math.cos(g) * r * 3.4, y - Math.sin(g) * r * 2.6]], [r * 1.5, 0], "#a8d8fa", { a1: 0.8 * (1 - ramp(0.4, 0.62, k)), soft, wob: 0 });
     P.fill(oval(x, y, r * 0.8, r), { col: "#f2fbff", a1: (soft ? 0.72 : 1) * (1 - ramp(0.42, 0.62, k)), soft, wob: 0 });
@@ -192,12 +192,12 @@ function outside(F, t) {
   const k = outCubic(ramp(0, 0.6, t)), hit = t < 0.3 ? 0 : Math.exp(-(t - 0.3) * 10);
   const cam = { x: mix(628, 644, k), y: mix(416, 362, k) + 6 * hit * Math.sin(t * 90), zoom: mix(1.13, 1.0, k) + 0.035 * ramp(0.4, 0.95, t), roll: mix(-0.025, 0.006, k) };
   const far = { x: 640, y: 360 + (cam.y - 360) * 0.3, zoom: 0.98 + 0.05 * cam.zoom, roll: cam.roll };
-  K.sea(F, t, { h: 640, moon: [1164, 176], ...far });
+  K.sea(F, t, { h: 640, moon: [1184, 176], ...far });
   F.cels((P) => {
-    P.fill(oval(1164, 176, 190), { col: [0.06, 0.11, 0.3], add: 1, soft: 170, wob: 0 });
+    P.fill(oval(1184, 176, 190), { col: [0.06, 0.11, 0.3], add: 1, soft: 170, wob: 0 });
     cloud(P, 230 + 90 * t, 250, 300, 0.85, "#141d4a"); cloud(P, 1100 + 60 * t, 300, 230, 0.8, "#10183e"); cloud(P, 190 + 130 * t, 470, 300, 0.75, "#0c1434");
   }, far);
-  F.cels((P) => { P.with(lean, () => { lowTower(P); ringSnake(P, t, 0.36, 0.18, 82); neckRim(P, t); ringSnake(P, t, 0.57, 0.15, 68); watcher(P, t, outBack(ramp(0.6, 0.72, t))); }); crag(P); }, cam);
+  F.cels((P) => { P.with(lean, () => { lowTower(P); ringSnake(P, t, 0.36, 0.18, 82); neckRim(P, t); ringSnake(P, t, 0.57, 0.15, 68, true); watcher(P, t, outBack(ramp(0.6, 0.72, t))); }); crag(P); }, cam);
   F.cels((P) => breaker(P, t - 0.3), cam);
   motes(F, t, K.COLD, 30, cam);
   F.cels((P) => [[-1, 694, 0], [1, 716, 2.4]].forEach(([d, base, o], j) => {
@@ -236,6 +236,6 @@ function inside(F, t) {
     K.shelf(P, gy, -90, 300); K.jar(P, 128, gy, 3.1, 1, t, { i: 21 });
     taper(P, 1178, 640 + s * 0.5 - 330 * a, 3.0, -0.2, t, { soft: 8 });
   });
-  return { ...K.LOOK, flash: 0.22 * (1 - smooth(0, 0.1, a)), zoomBlur: 0.06 * Math.exp(-a * 8) };
+  return { ...K.LOOK, zoomBlur: 0.06 * Math.exp(-a * 8) };
 }
 export const shot2 = (F, t) => (t < 0.95 ? outside(F, t) : inside(F, t));

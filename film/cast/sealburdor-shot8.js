@@ -63,7 +63,7 @@ function farewell(F, t) {
   F.cels((P) => { for (let i = 0; i < 16; i++) { const x = 1280 * hash(i + 3) - 90 * t, y = 90 + 420 * hash(i + 8), r = 4 + 9 * hash(i + 1); P.fill(oval(x, y, r * 4), { col: [0.34, 0.17, 0.04], add: 1, soft: r * 4, wob: 0 }); P.fill(oval(x, y, r * 0.5, r), { col: [2.2, 1.4, 0.45], soft: r * 0.6, wob: 0 }); } });
   const D = (P) => (gold > 0 ? gilt(P, 0, gold) : P), wind = blown(t);
   const stream = (P) => [[[800, 196], [478, 150], 40, 26], [[812, 262], [392, 250], 58, 30], [[806, 312], [350, 372], 76, -34], [[770, 350], [384, 436], 66, -26], [[690, 356], [396, 400], 54, -30]].forEach(([a, [x, y], w, bend], i) => lock(P, [a, [x + 0.4 * swing(t), y + swing(t)], w, bend], { t, i: i + 70, wind: 2.4, z: 0 }));
-  lit(F, (P) => { if (gold < 1) stream({ fill: (q, f) => D(P).fill(q, f), line: (q, w, c, f) => D(P).line(q, w, c, f) }); else stream(D(P)); P.with(wind, () => sealburdor(D(P), o)); P.with(turn(o), () => glasses(D(P))); }, cam, { key: [180, 160], edge: 790, gold, far: [2.3, 1.3, 0.3], k: 1.35 });
+  lit(F, (P) => { if (gold < 1) stream({ fill: (q, f) => D(P).fill(q, f), line: (q, w, c, f) => D(P).line(q, w, c, f) }); else stream(D(P)); P.with(wind, () => sealburdor(D(P), o)); P.with(turn(o), () => glasses(D(P))); }, cam, { key: [180, 160], edge: 790, deep: 1 - gold, gold, far: [2.3, 1.3, 0.3], k: 1.35 });
   F.cels((P) => {
     P.with(wind, () => gleam(gold > 0.5 ? gilt(P, 0, gold) : P, o));
     P.with(turn(o), () => { for (const x of [576, 704]) P.fill([[x - 30, 250, 1], [x - 15, 249, 1], [x - 29, 270, 1], [x - 35, 265, 1]], { z: 44, col: gold > 0.5 ? [2.4, 1.9, 0.9] : [2.2, 2.3, 2.4], wob: 0 }); });

@@ -113,19 +113,20 @@ function serpentRound(F, t, x, y, cam) {
 const stand = (P, o) => { hairBack(P, o); robe(P); head(P, o); };
 function rise(F, t) {
   const up = outCubic(ramp(0, 0.2, t)), close = inCubic(ramp(SHUT - 0.14, SHUT, t)), d = twos(t);
-  const build = smooth(0.2, SHUT - 0.1, t), creep = 60 * build; // the held picture keeps gathering
+  const build = smooth(0.2, SHUT - 0.1, t), creep = 76 * build; // the held picture keeps gathering
   const cam = { x: 640, y: mix(318, 352, up), zoom: mix(1.14, 1.01, up) + 0.09 * ramp(0.2, SHUT, t), roll: -0.02 * up };
   K.sea(F, t, { h: 540, moon: [640, 92], up: 0, cam });
   F.cels((P) => { for (const side of [0, 1]) wave(P, t * 0.8 + 3, mix(120, 400, up) + 60 * close, mix(900, 480, up), 0.5, side, 0.55); }, cam);
-  serpentRound(F, t, 668, 262 - 40 * up + 60 * close, cam);
+  serpentRound(F, t, 668, 262 - 40 * up + 60 * close - 34 * build, cam); // the head climbs clear of the closing foam
   F.cels((P) => { for (const side of [0, 1]) wave(P, t, mix(-60, 214, up) + creep + 130 * close, mix(1100, 380, up), mix(0.82, 1.04, up), side); }, cam);
   const lift = outBack(ramp(0.04, 0.26, t)), o = { t: d, open: 0.62, look: [-7, -4], yaw: -0.3, pitch: -0.05, roll: 0.05 };
   const to = (x, y) => [1112 + (x - 640) * 0.47, 500 + (y - 235) * 0.47 + 22 * (1 - lift), 0.47], low = below(0.16);
-  const rot = 0.34 * (1 - lift) - 0.2 * close, c = Math.cos(rot), n = Math.sin(rot), arm = (x, y) => [424 + (x - 424) * c - (y - 560) * n - 40, 560 + (x - 424) * n + (y - 560) * c - 90 * lift - 80 * build];
+  const rot = 0.34 * (1 - lift) - 0.2 * close, c = Math.cos(rot), n = Math.sin(rot), arm = (x, y) => [424 + (x - 424) * c - (y - 560) * n - 40, 560 + (x - 424) * n + (y - 560) * c - 90 * lift - 170 * build];
   const tip = to(...low(...arm(...TIP)));
   K.light(F, (P) => P.with(to, () => P.with(low, () => { stand(P, o); P.with(arm, () => wand(P)); })), {}, { key: tip, edge: 1125, rim: 1.4 });
   F.cels((P) => {
-    P.with(to, () => P.with(low, () => { gleam(P, o); P.with(arm, () => spark(P, { t, glow: 0.8 + 0.9 * build + 0.8 * close })); }));
+    P.with(to, () => P.with(low, () => { gleam(P, o); P.with(arm, () => spark(P, { t, glow: 0.8 + 2 * build + 0.8 * close })); }));
+    glint(P, tip, 70 * build, [3, 2.4, 1.2]);
     const slack = 1 - smooth(SHUT - 0.12, SHUT, t);
     silk(P, [tip, [tip[0] - 140, tip[1] - 170], [720, 130], [520, 70], [320, 40]], 3.6 * slack, outCubic(ramp(0.08, 0.36, t)), t, true);
     silk(P, [tip, [tip[0] + 6, tip[1] - 190], [1020, 130], [990, 50]], 3.6 * slack, outCubic(ramp(0.14, 0.4, t)), t + 2, true);
@@ -215,12 +216,12 @@ function hand(P, x, y, lift, front) {
   for (const [u, v, g] of [[-77, -6, 1.75], [-26, -40, 2.0], [34, -56, 2.2]]) P.fill([at(u - 9, v - 8), [...at(u + 13 * Math.cos(g), v + 13 * Math.sin(g)), 1], at(u + 9, v - 8)], { col: "#2b2634", ink: INK, inkW: 2.4 });
 }
 function setDown(F, t) {
-  const q = t - DOWN, a = q < 0.35 ? q : 0.35 + (q - 0.35) * 1.25, land = inCubic(ramp(0, 0.35, a)), lift = smooth(0.46, 0.8, a), x = 640, y = mix(215, SHELF - R, land) - (a < 0.35 ? 0 : 9 * Math.abs(Math.sin((a - 0.35) * 22)) * Math.exp(-(a - 0.35) * 14));
+  const q = t - DOWN, a = q < 0.35 ? q : 0.35 + (q - 0.35) * 1.25, land = inCubic(ramp(0, 0.35, a)), lift = smooth(0.46, 0.8, a), x = 640, y = mix(318, SHELF - R, land) - (a < 0.35 ? 0 : 9 * Math.abs(Math.sin((a - 0.35) * 22)) * Math.exp(-(a - 0.35) * 14));
   const cam = { x: 640, y: mix(350, 368, smooth(0.1, 0.5, a)), zoom: 1.02 + 0.09 * smooth(0, 1, a), roll: -0.018 };
   const goes = (i) => smooth(0.35 + GLASS[i][2], 0.41 + GLASS[i][2], a), out = smooth(0.42, 0.7, a), d = twos(t);
   K.library(F, t, { x: 760, y: 360, zoom: 1.9, pool: [640, 560], warm: 0.5 * (1 - out), dead: 0.75 + 0.25 * out, dim: 0.42 - 0.2 * out });
   const o = { t: d, open: 0.42, look: [0, 7], pitch: -0.03, roll: 0.02 };
-  soft(F, (P) => { stand(P, o); gleam(P, o); }, { x: 652, y: 306, zoom: 1.6 }, 7, 0.62 - 0.22 * out);
+  soft(F, (P) => { stand(P, o); gleam(P, o); }, { x: 770, y: 318, zoom: 1.6 }, 3, 0.66 - 0.22 * out);
   F.cels((P) => {
     K.shelf(P, SHELF, -90, 1370);
     GLASS.forEach(([jx, s], i) => {
