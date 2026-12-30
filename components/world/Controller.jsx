@@ -213,7 +213,7 @@ export default function Controller() {
     if (approach && ui.started && !live.seen.has(approach) && t <= 1.5) {
       seeAll(approach);
       saveSeen();
-    } else if (approach && ui.started && (live.travelTo || !live.seen.has(approach)) && !ui.open && !arrival.id && !mustFinish(seal) && t - live.lastArrivalEnd > 6 && Math.hypot(seal.x - live.arrivalPos.x, seal.z - live.arrivalPos.z) >= 12) {
+    } else if (approach && ui.started && (live.travelTo || !live.seen.has(approach)) && !ui.open && !crossing() && !arrival.id && !mustFinish(seal) && t - live.lastArrivalEnd > 6 && Math.hypot(seal.x - live.arrivalPos.x, seal.z - live.arrivalPos.z) >= 12) {
       if (live.travelTo) {
         for (const g of GROUP.get(approach) ?? [approach]) live.seen.delete(g);
         live.travelTo = null;
@@ -232,7 +232,7 @@ export default function Controller() {
     // The seal's own play (the Tensura card, on the SEAL SEAL statue): it fires once a session, when the seal comes home to the plinth after a walk.
     const homeGap = Math.hypot(seal.x - SPAWN.x, seal.z - SPAWN.z);
     if (homeGap > 16) awayFromSpawn = true;
-    if (awayFromSpawn && homeGap < 4 && cutsceneMode(SPAWN_PLAY) && ui.started && !live.travelTo && !live.seen.has(SPAWN_PLAY) && !ui.open && !arrival.id && !mustFinish(seal) && t - live.lastArrivalEnd > 4) {
+    if (awayFromSpawn && homeGap < 4 && cutsceneMode(SPAWN_PLAY) && ui.started && !live.travelTo && !live.seen.has(SPAWN_PLAY) && !ui.open && !crossing() && !arrival.id && !mustFinish(seal) && t - live.lastArrivalEnd > 4) {
       awayFromSpawn = false;
       seeAll(SPAWN_PLAY);
       saveSeen();
@@ -247,7 +247,7 @@ export default function Controller() {
 
     // A building that was clicked opens itself once the seal has arrived,
     // after its arrival has played.
-    if (live.pendingOpen && !arrival.id && near === live.pendingOpen && seal.speed < 1.2) {
+    if (live.pendingOpen && !crossing() && !arrival.id && near === live.pendingOpen && seal.speed < 1.2) {
       setUi({ open: near });
       live.pendingOpen = null;
       live.travelTo = null;
