@@ -1,5 +1,5 @@
 // SameWorld: the enforcer seal judges a false world. Shots are cast/enforcer-seal-shot<N>.js; the biggest hit is shot 7 at 12.2 s.
-// Colours laid over the plates (shots 1, 10): neon teal, blue and amber in the glass; teal light and tint at the change back.
+// Over the plates (1, 10): teal, blue, amber in the glass; black-glass teal at the change; teal tint and green film frames back.
 import { shot1, HITS as H1 } from "../cast/enforcer-seal-shot1.js";
 import { shot2 } from "../cast/enforcer-seal-shot2.js";
 import { shot3, HITS as H3 } from "../cast/enforcer-seal-shot3.js";

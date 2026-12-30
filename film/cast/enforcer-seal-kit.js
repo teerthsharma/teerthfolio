@@ -1,10 +1,9 @@
-// What u-sameworld's shots share: palette, the wet night city, rain, the street under a hung screen, the seal from behind.
+// What u-sameworld's shots share: palette, the wet night city, rain, the seal from behind.
 import { LOOK as HERO } from "./hero-kit.js";
 import { INK } from "./instinct-seal.js";
 import { hash } from "./seal-head.js";
 import { oval, TEAL, WARM } from "./enforcer-seal.js";
 import { glsl } from "../gl.js";
-import { mixc } from "../painter.js";
 
 export const PUP = [645, 525]; // the pup's middle in the plates
 export const GREEN = "#63ffb0", PALE = "#e8f0f2", RED = [1.5, 0.12, 0.16];
@@ -75,15 +74,6 @@ export function rain(P, t, n, a, { hold, seed = 0 } = {}) {
   }
 }
 
-// the wet street under a hung screen, its spill going from teal to red
-export function street(P, t, red = 0) {
-  P.fill([[-80, 600, 1], [1360, 580, 1], [1360, 800, 1], [-80, 800, 1]], { col: mixc("#06181e", "#14060c", red), col2: "#020307", grad: [640, 590, 640, 720], hard: 0.2 });
-  for (let i = 0; i < 70; i++) {
-    const y = 606 + 130 * hash(i + 2), x = 100 + 1000 * hash(i + 5) + 6 * Math.sin(t * 5 + i), w = 20 + 130 * hash(i + 7) * (1 - (y - 606) / 200);
-    P.line([[x - w, y], [x + w, y - 1]], [0, 2 + 5 * hash(i), 0], i % 6 ? mixc([0.08, 0.6, 0.62], RED, red) : [0.9, 0.55, 0.2], { a1: 0.5, add: 0.6, wob: 0 });
-  }
-}
-
 // him from behind, head on (640, 300), coat running off the sheet. rim: the light of the frames on him
 export function back(P, { t = 0, rim = TEAL } = {}) {
   const coat = [[640, 392], [552, 396], [470, 432], [340, 474], [262, 560], [226, 800], [1054, 800], [1018, 560], [940, 474], [810, 432], [728, 396]];
@@ -94,9 +84,11 @@ export function back(P, { t = 0, rim = TEAL } = {}) {
   for (const q of [[[470, 520], [500, 640], [486, 760]], [[810, 520], [776, 640], [796, 760]]]) P.line(q, [0, 9, 0], "#03050a", { a1: 0.8 });
   const head = [[640, 150], [560, 164], [508, 228], [504, 318], [546, 388], [640, 410], [734, 388], [776, 318], [772, 228], [720, 164]];
   P.fill(head, { col: "#5b6070", col2: "#23252f", grad: [560, 250, 720, 380], hard: 0.55, ink: INK, inkW: 5 });
-  const hairT = [[506, 350, 1], [478, 280], [430, 290, 1], [482, 228], [440, 190, 1], [510, 170], [496, 108, 1], [564, 130], [590, 66, 1], [640, 118], [706, 68, 1], [718, 136], [800, 112, 1], [774, 182], [846, 208, 1], [792, 242], [838, 312, 1], [782, 300], [790, 370, 1], [730, 338], [706, 396, 1], [670, 340], [632, 404, 1], [604, 342], [560, 392, 1], [556, 326]];
+  // the same untidy hair as from the front: long pointed locks that hang, three tufts that will not lie down
+  const hairT = [[640, 76], [672, 82], [736, 52, 1], [734, 98], [780, 130], [802, 186], [810, 244], [848, 322, 1], [800, 296], [810, 362, 1], [768, 320], [768, 388, 1], [730, 322], [704, 404, 1], [678, 326], [642, 420, 1], [614, 330], [580, 400, 1], [558, 322], [520, 388, 1], [510, 318], [470, 356, 1], [480, 292], [438, 324, 1], [476, 232], [488, 170], [524, 116], [568, 90], [552, 48, 1], [610, 80]];
   P.fill(hairT, { col: "#27344a", col2: "#080a12", grad: [590, 130, 690, 330], hard: 0.55, tex: 0.2, ink: INK, inkW: 5 });
-  for (const q of [[[560, 160], [608, 118], [640, 130]], [[688, 126], [740, 168], [770, 236]], [[520, 214], [500, 260], [504, 300]], [[640, 190], [628, 270], [634, 360]]]) P.line(q, [0, 7, 0], "#9df0e2", { a1: 0.85 });
+  for (const q of [[[636, 92], [566, 150], [522, 242], [472, 326]], [[640, 92], [598, 190], [576, 292], [580, 376]], [[646, 92], [652, 200], [646, 320], [642, 398]], [[650, 92], [704, 190], [722, 290], [706, 382]], [[658, 92], [738, 156], [776, 246], [810, 332]]]) P.line(q, [0, 11, 8, 0], INK, { a1: 0.9 });
+  for (const q of [[[560, 118], [610, 94], [650, 100]], [[532, 150], [500, 220], [492, 284]], [[706, 112], [752, 160], [776, 232]], [[612, 160], [596, 252], [598, 318]]]) P.line(q, [0, 7, 0], "#9df0e2", { a1: 0.85 });
   P.fill([[548, 388], [640, 410], [732, 388], [738, 428], [640, 452], [542, 428]], { col: "#e8f2f4", col2: "#61728a", grad: [560, 400, 720, 440], hard: 0.6, ink: INK, inkW: 4 });
   P.fill([[520, 420], [640, 446], [760, 420], [748, 462], [640, 488], [532, 462]], { col: "#151c2c", col2: "#06080f", grad: [540, 430, 720, 480], hard: 0.6, ink: INK, inkW: 4 });
   for (let i = 0; i < 40; i++) { const x = 300 + 680 * hash(i + 4), y = 480 + 240 * hash(i + 19) + 8 * ((t * 2 + hash(i)) % 1), r = 2 + 2.6 * hash(i + 2); P.fill([[x, y - r * 2.4, 1], [x + r, y], [x, y + r], [x - r, y]], { col: "#dcfffa", a1: 0.8, wob: 0 }); }

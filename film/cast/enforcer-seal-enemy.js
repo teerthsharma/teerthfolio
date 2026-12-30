@@ -1,6 +1,6 @@
 // The enemy of u-sameworld: the false world. A screen hung in the street plays a toy penguin going behind a pillar; two come out.
 import { INK } from "./instinct-seal.js";
-import { mix, mixc } from "../painter.js";
+import { mixc } from "../painter.js";
 import { hash } from "./seal-head.js";
 import { oval } from "./enforcer-seal.js";
 import { RED } from "./enforcer-seal-kit.js";
@@ -57,20 +57,4 @@ export function screen(P, t, { toys = [], red = 0, split = 0, tear = 0 } = {}) {
   for (let i = 0; i < 9 * tear; i++) { const y = 70 + 540 * hash(i + 20 + Math.floor(t * 12)), h = 3 + 9 * hash(i + 31); P.fill([[180, y, 1], [1120, y - 6, 1], [1120, y - 6 + h, 1], [180, y + h, 1]], { ...c, col: i % 3 ? [0.5, 0.02, 0.05] : [0.1, 0.55, 0.55], add: 1, a1: 0.45, wob: 0 }); }
   for (let y = 46; y < 650; y += 9) P.line([[170, y], [1130, y - 18]], [2, 2], "#02060a", { ...c, a1: 0.22, wob: 0 });
   P.line([...SCREEN, SCREEN[0]], [7, 7, 7, 7, 7], glow, { wob: 0 });
-}
-
-// the seal, close and dark in the corner, watching: muzzle to the screen, black hair, a loose collar. red: the rim it catches
-export function watcher(P, t, red = 0) {
-  const rim = mixc(COLD, [1.3, 0.22, 0.2], red), tipCol = mixc("#c8fff6", "#ffb8b0", red);
-  P.fill([[1010, 760], [1056, 650], [1130, 606], [1250, 590], [1360, 620], [1360, 760]], { col: "#0b0d16", col2: "#020308", grad: [1080, 620, 1240, 730], hard: 0.4, ink: INK, inkW: 5 });
-  const head = [[1092, 620], [1050, 596], [1000, 590], [972, 566], [968, 540], [990, 522], [1030, 514], [1052, 480], [1066, 450, 1], [1030, 452, 1], [1086, 408], [1058, 380, 1], [1128, 388], [1130, 342, 1], [1178, 380], [1222, 344, 1], [1230, 394], [1294, 388, 1], [1272, 436], [1330, 476, 1], [1272, 490], [1300, 566, 1], [1246, 540], [1240, 616, 1], [1204, 612], [1150, 640]];
-  P.fill(head, { col: "#10111c", col2: "#030409", grad: [1040, 480, 1240, 600], hard: 0.4, ink: INK, inkW: 5 });
-  P.line([[1092, 618], [1050, 596], [1000, 590], [972, 566], [968, 540], [990, 522], [1030, 514], [1052, 480], [1066, 450]], [0, 6, 7, 8, 8, 7, 6, 5, 0], rim, { wob: 0 });
-  for (const q of [[[1032, 452], [1084, 410], [1128, 390]], [[1062, 382], [1126, 390], [1132, 346]], [[1180, 382], [1220, 348]], [[1232, 396], [1290, 390]]]) P.line(q, [0, 5, 0], rim, { wob: 0 });
-  P.line([[1046, 534], [1058, 524], [1072, 526]], [0, 5, 0], rim);
-  P.fill(oval(976, 541, 13, 11), { col: "#05060a", ink: INK, inkW: 3 });
-  for (let i = 0; i < 4; i++) { const tip = [884 + 16 * i, 540 + 30 * i + 2 * Math.sin(t * 3 + i)]; P.line([[1016, 552 + 8 * i], [958, 546 + 16 * i], tip], [2.8, 2, 0.6], tipCol, { a1: 0.9 }); P.fill(oval(mix(958, tip[0], 0.6), mix(546 + 16 * i, tip[1], 0.6) + 6, 3.4, 4.6, 8), { col: tipCol, wob: 0 }); }
-  P.line([[1012, 756], [1058, 652], [1132, 608], [1248, 592]], [0, 7, 7, 4], rim, { wob: 0 });
-  P.fill([[1098, 622], [1150, 646], [1128, 668, 1]], { col: "#d8f0f0", col2: "#3a5a68", grad: [1100, 620, 1150, 660], hard: 0.5, ink: INK, inkW: 3 });
-  P.fill([[1138, 650], [1166, 654], [1156, 670], [1166, 760], [1122, 760], [1140, 668]], { col: "#12303a", col2: "#040c10", grad: [1140, 650, 1150, 720], hard: 0.5, ink: INK, inkW: 3 });
 }
