@@ -4,10 +4,10 @@ import { storm } from "./einseal-enemy.js";
 import { back, tinted } from "./einseal-shot4.js";
 import * as K from "./einseal-kit.js";
 import { burst, clamp, hash, inCubic, outBack, outCubic, ramp, smooth, twos } from "../fx.js";
-import { mix } from "../painter.js";
+import { curve, mix } from "../painter.js";
 
 export const HIT = 0.4;
-const C = [640, 318], R = 158, CLOSED = 1.02, GULP = 1.05, SHUT = 0.89, E = [C[0] + 2, C[1] + 4], AXIS = -0.5;
+const C = [640, 318], R = 158, CLOSED = 1.02, GULP = 1.05, SHUT = 0.89, E = [C[0] + 2, C[1] + 4], AXIS = -0.5, RING = [760, 376], RR = 164;
 const FULL = [[-200, -200, 1], [1480, -200, 1], [1480, 920, 1], [-200, 920, 1]];
 // one spiral stroke: a wide curve in from the lower left, meeting the circle along its tangent at the foot, then once round
 const LEAD = Array.from({ length: 28 }, (_, i) => { const u = i / 28, v = 1 - u, P = [[40, 640], [250, 770], [440, C[1] + R], [C[0], C[1] + R]]; return [0, 1].map((k) => v * v * v * P[0][k] + 3 * v * v * u * P[1][k] + 3 * v * u * u * P[2][k] + u * u * u * P[3][k]); });
@@ -34,8 +34,9 @@ function wind(F, t) {
   const { coil, go, x: sx, y: sy, turn } = swing(t), c1 = Math.min(1, coil), tremble = c1 * (1 - go) * 5 * Math.sin(t * 160), x = sx + tremble, y = sy - tremble * 0.6;
   const cam = { x: mix(640, 606, c1) + 90 * go, y: 360 - 24 * go, zoom: mix(1.04, 1.2, c1) + 0.08 * go, roll: mix(-0.01, 0.09, c1) - 0.17 * go };
   storm(F, t + 3, { cam: { x: 770, y: 300, zoom: 1.2 + 0.08 * c1 }, planets: false });
+  const night = 1 - smooth(0.02, 0.3, t); // opens with the storm dark and the chalk tip the one bright thing
   F.cels((P) => {
-    P.fill(FULL, { col: "#07040f", a1: 0.55 * c1, wob: 0 });
+    P.fill(FULL, { col: "#07040f", a1: Math.max(0.55 * c1, 0.93 * night), wob: 0 });
     for (let i = 0; i < 54; i++) { const h = (k) => hash(i * 7 + k + 30), u = (h(1) + t * (1.6 + h(2))) % 1, a = h(3) * 6.2832, r = 560 * (1 - u * u) + 30, L = 20 + 130 * u * u; P.line([[x + (r + L) * Math.cos(a), y + (r + L) * Math.sin(a)], [x + r * Math.cos(a), y + r * Math.sin(a)]], [0, 1.5 + 5 * h(4), 0], i % 3 ? "#ffdf9a" : "#ffffff", { a1: c1 * (1 - go) * u, wob: 0.5 }); }
     for (let k = 0; k < 2; k++) { const u = (t * 4.2 + k * 0.5) % 1, r = 330 * (1 - u) + 50; P.line(K.oval(x, y, r, r, 48).concat([[x + r, y]]), [8 * u, 8 * u], "#ffd27a", { a1: u * c1 * (1 - go), wob: 2 }); }
     for (let i = 0; i < 12; i++) { const a = (i / 12) * 6.2832 + t * 0.7, L = (240 + 320 * hash(i)) * c1; P.line([[x, y], [x + L * Math.cos(a), y + L * Math.sin(a)]], [10 + 16 * hash(i + 4), 0], [1.5, 1.05, 0.45], { add: 1, soft: 9, a1: 0.34 * c1 * (1 - go), wob: 0 }); }
@@ -50,12 +51,13 @@ function wind(F, t) {
       for (let k = -3; k <= 3; k++) P.line(fan(k * 44 * w, k * 30 * w), [0, 2 + Math.abs(k), 7 - Math.abs(k)], "#ffffff", { a1: 0.85 * w, wob: 1 });
       for (let g = 3; g >= 1; g--) { const s = swing(t - g * 0.014); paw(tinted(P, "#fff0c0", 0.75), s.x, s.y, 2.15, 0, s.turn); }
     }
-    paw(P, x, y, 2.15, twos(t), turn, 1 + 0.3 * go);
-    glowAt(P, x, y, 30 + 46 * c1, [1.8, 1.4, 0.6], c1);
-    for (let i = 0; i < 4; i++) { const a = i * 1.5708 + 0.5 + t * 2, L = 170 * c1 * (1 + 0.25 * Math.sin(t * 70)); P.line([[x - L * Math.cos(a), y - L * Math.sin(a)], [x, y], [x + L * Math.cos(a), y + L * Math.sin(a)]], [0, 9 * c1, 0], "#fff6dc", { add: 0.8, a1: 1 - go, wob: 0 }); }
+    paw(night > 0 ? tinted(P, "#07040f", 0.75 * night) : P, x, y, 2.15, twos(t), turn, 1 + 0.3 * go);
+    glowAt(P, x, y, 30 + 46 * c1, [1.8, 1.4, 0.6], Math.max(c1, night));
+    if (night > 0) P.fill(K.oval(x, y, 12), { col: [2.2, 2, 1.5], soft: 6, a1: night, wob: 0 });
+    for (let i = 0; i < 4; i++) { const a = i * 1.5708 + 0.5 + t * 2, L = 170 * Math.max(c1, 0.6 * night) * (1 + 0.25 * Math.sin(t * 70)); P.line([[x - L * Math.cos(a), y - L * Math.sin(a)], [x, y], [x + L * Math.cos(a), y + L * Math.sin(a)]], [0, 9 * Math.max(c1, night), 0], "#fff6dc", { add: 0.8, a1: 1 - go, wob: 0 }); }
   }, cam);
   F.cels((P) => K.dust(P, t * 3, { n: 60, big: 9, seed: 33, speed: -3 }));
-  return { ...K.LOOK, vig: 0.72, bloom: 0.55, knee: 0.92, flash: 0.3 * (1 - smooth(0, 0.1, t)), zoomBlur: 0.09 * go, zoomAt: [x / 1280, 1 - y / 720] };
+  return { ...K.LOOK, vig: 0.72, bloom: 0.55, knee: 0.92, zoomBlur: 0.09 * go, zoomAt: [x / 1280, 1 - y / 720] };
 }
 // the half of a shape on one side of the line through E, then slid away from it
 const half = (q, side, gap) => {
@@ -136,32 +138,45 @@ function cut(F, t) {
   }, cam);
   return { ...K.LOOK, bloom: mix(0.6, 0.22, black), knee: 0.9, fringe: 0.006 * Math.exp(-a * 5) + 0.002, zoomBlur: 0.05 * Math.exp(-a * 12) };
 }
-// the storm keeps out of the lower right, where line 3 sits
-const clear = (pts, w) => pts.map(([x, y], j) => { const f = (j / (pts.length - 1)) * (w.length - 1), i = Math.min(w.length - 2, Math.floor(f)); return mix(w[i], w[i + 1], f - i) * (1 - smooth(560, 690, x) * smooth(390, 470, y)); });
-function caught(P, a, t, c, r) {
+// the storm keeps out of the lower right (line 3) and from behind his profile, where only gold and black are left
+const clear = (pts, w) => pts.map(([x, y], j) => { const f = (j / (pts.length - 1)) * (w.length - 1), i = Math.min(w.length - 2, Math.floor(f)); return mix(w[i], w[i + 1], f - i) * (1 - smooth(560, 690, x) * smooth(390, 470, y)) * (1 - (1 - smooth(580, 630, x)) * smooth(240, 290, y)); });
+// the beaten eye's way in: down the right of the hole, back up over its top edge, into the black
+const WAY = curve([[1030, 30], [940, 150], [945, 285], [900, 372], [838, 340], [830, 240], [772, 162], [704, 138], [656, 172], [642, 248]], false, 8);
+const way = (v) => { const f = clamp(v) * (WAY.length - 1), i = Math.min(WAY.length - 2, Math.floor(f)); return [0, 1].map((k) => mix(WAY[i][k], WAY[i + 1][k], f - i)); };
+function caught(P, a, t) {
   const u = ramp(0.08, GULP, a);
   if (u >= 1) return;
-  const at = (v) => { const th = -0.75 + 5.4 * v ** 1.6, d = mix(470, r * 0.55, v ** 1.7); return [c[0] + d * Math.cos(th) * 1.12, c[1] + d * Math.sin(th) * (Math.sin(th) > 0 ? 0.55 : 0.74)]; };
-  const tail = (w, off, col, o) => { const q = Array.from({ length: 24 }, (_, i) => { const v = Math.max(0, u - 0.42 * (1 - i / 23)), [x, y] = at(v), j = off * (1 - i / 23); return [x + j * Math.cos(i * 0.9 + off), y + j * Math.sin(i * 1.3 + off)]; }); P.line(q, clear(q, [0, w * 0.5, w]), col, { wob: 5, tex: 1, ...o }); };
-  const size = mix(1.15, 0.22, u ** 1.4);
-  tail(120 * size, 0, "#08050f", {}); tail(70 * size, 50 * size, "#8a6ce8", { a1: 0.85 }); tail(12 * size, 80 * size, "#efeaff", {}); tail(8 * size, -90 * size, "#cfc6ee", {}); tail(30 * size, -34 * size, "#08050f", {});
-  const [x, y] = at(u), [px, py] = at(Math.max(0, u - 0.03)), th = Math.atan2(y - py, x - px), long = size * (1 + 1.3 * u * u), cs = Math.cos(th), sn = Math.sin(th);
-  P.with((qx, qy) => { const X = (qx - 0) * long, Y = qy * size * (1 - 0.35 * u); return [x + cs * X - sn * Y, y + sn * X + cs * Y, size]; }, () => {
-    for (let i = 0; i < 18; i++) { const b = (i / 18) * 6.2832, k = 1 + 0.4 * hash(i + Math.floor(t * 12)); P.line([[96 * Math.cos(b), 56 * Math.sin(b)], [134 * k * Math.cos(b - 0.25), 88 * k * Math.sin(b - 0.25)], [150 * k * Math.cos(b - 0.55), 96 * k * Math.sin(b - 0.55)]], [14, 8, 0], i % 3 ? "#08050f" : "#e9e4ff", { wob: 3 }); }
-    P.fill(K.oval(0, 0, 112, 68, 30), { col: "#06030e", wob: 6 });
-    const slit = [[-98, 8, 1], [-42, -30], [30, -34], [102, -10, 1], [40, 30], [-36, 34]];
-    P.fill(slit, { col: [0.45, 0.16, 1.3], add: 1, soft: 40, a1: 0.9 });
-    P.fill(slit, { col: [1.45, 1.3, 1.7], col2: "#8a4ce8", grad: [0, 26, 0, -28], hard: 0.4, tex: 0.7, wob: 4 });
-    P.fill(K.oval(12, -2, 24, 30), { col: "#2a1260", clip: slit });
-    P.fill(K.oval(14, -2, 9, 18), { col: "#06030e", clip: slit });
+  const at = (v) => way(clamp(v) ** 1.3), size = mix(0.78, 0.26, u ** 1.3), long = 1 + 1.8 * u ** 3, thin = 1 - 0.72 * u ** 2;
+  const tail = (w, off, col, o) => { const q = Array.from({ length: 30 }, (_, i) => { const v = Math.max(0, u - 0.5 * (1 - i / 29)), [x, y] = at(v), j = off * Math.sin((3.14 * i) / 29); return [x + j * Math.cos(i * 0.9 + off), y + j * Math.sin(i * 1.3 + off)]; }); P.line(q, [0, w * 0.5, w], col, { wob: 4, tex: 1, ...o }); };
+  tail(30 * size, 0, "#08050f", {}); tail(17 * size, 26 * size, "#8a6ce8", {}); tail(6 * size, -30 * size, "#efeaff", {});
+  const [x, y] = at(u), [px, py] = at(u - 0.03), th = u < 0.03 ? 2.2 : Math.atan2(y - py, x - px), cs = Math.cos(th), sn = Math.sin(th), ca = Math.cos(AXIS), sa = Math.sin(AXIS), gap = 41;
+  P.with((qx, qy) => { const X = ((qx - E[0]) * ca + (qy - E[1]) * sa) * size * long, Y = ((qy - E[1]) * ca - (qx - E[0]) * sa) * size * thin; return [x + cs * X - sn * Y, y + sn * X + cs * Y, size]; }, () => {
+    for (const side of [-1, 1]) {
+      lashes(P, "#e9e4ff", gap, side);
+      P.fill(half(K.oval(E[0], E[1], 128, 66, 36), side, gap), { col: "#06030e", wob: 3 });
+      const slit = half(almond(), side, gap);
+      P.fill(slit, { col: [0.45, 0.16, 1.3], add: 1, soft: 30, a1: 0.8 });
+      P.fill(slit, { col: [1.45, 1.3, 1.7], col2: "#8a4ce8", grad: [E[0], E[1] + 36, E[0], E[1] - 40], hard: 0.4, tex: 0.7, wob: 2 });
+      P.fill(half(K.oval(E[0], E[1], 36, 42, 28), side, gap), { col: "#2a1260", wob: 2 });
+      P.fill(half(K.oval(E[0], E[1], 14, 30, 20), side, gap), { col: "#06030e", wob: 1 });
+      const n = [-sa * side, ca * side], m = (i, v) => [E[0] + ca * i + n[0] * (v + gap), E[1] + sa * i + n[1] * (v + gap)];
+      P.line([-116, -84, -52, -24, 6, 34, 66, 92, 118].map((i, k) => m(i, k % 2 ? 11 : -1)), [0, 6, 7, 8, 8, 7, 7, 6, 0], "#f6f2ff", { wob: 0.4 });
+      for (const q of [[[2, 2], [-9, 14], [4, 22], [-6, 40]], [[-4, 4], [-22, 12], [-26, 26]], [[6, 3], [18, 17], [13, 24], [30, 34]]]) P.line(q.map(([i, v]) => m(i, v)), q.map((_, i) => 6 * (1 - i / q.length)), "#ffffff", { wob: 0.6 });
+    }
+    for (let i = 0; i < 7; i++) {
+      const d = -100 + 34 * i + 14 * Math.sin(t * 9 + i), v = gap * 0.7 * (hash(i + 31) - 0.5), r = 9 + 12 * hash(i + 33), sp = t * 7 * (hash(i + 35) - 0.5) + i;
+      const c = [E[0] + ca * d - sa * v, E[1] + sa * d + ca * v];
+      P.fill([0, 2.3, 4.1].map((q, j) => [c[0] + r * (j ? 0.6 : 1.4) * Math.cos(sp + q), c[1] + r * (j ? 0.6 : 1.4) * Math.sin(sp + q), 1]), { col: i % 3 ? "#9a6cf0" : "#f6f2ff", ink: "#0b0814", inkW: 2.4, wob: 0 });
+    }
   });
 }
 function hole(F, t) {
-  const a = t - CLOSED, end = smooth(1.17, 1.54, a), gulp = a - GULP, pinch = Math.exp(-(((gulp + 0.01) / 0.07) ** 2)), swell = gulp > 0 ? Math.exp(-(((gulp - 0.14) / 0.07) ** 2)) : 0;
-  const c = [mix(C[0], 636, end), mix(C[1], 396, end)], punch = gulp > 0 ? Math.exp(-gulp * 8) : 0;
+  // one change of one thing: after the gulp the light tightens into one gold line, which thickens into the ring as it tips flat
+  const a = t - CLOSED, tight = smooth(1.09, 1.22, a), form = smooth(1.21, 1.47, a), end = smooth(1.09, 1.45, a), gulp = a - GULP, pinch = Math.exp(-(((gulp + 0.01) / 0.07) ** 2)), swell = gulp > 0 ? Math.exp(-(((gulp - 0.14) / 0.07) ** 2)) : 0;
+  const c = [mix(C[0], RING[0], end), mix(C[1], RING[1], end)], punch = gulp > 0 ? Math.exp(-gulp * 8) : 0;
   const cam = { x: 640, y: mix(330, 366, smooth(0, 1.4, a)), zoom: mix(mix(1.2, 0.98, outCubic(a / 0.9)), 1.14, inCubic(ramp(0.55, GULP, a))) * (1 - smooth(GULP, 1.3, a)) + smooth(GULP, 1.3, a) * 1 + 0.07 * punch, roll: mix(0.06, -0.14, smooth(0, GULP, a)) * (1 - smooth(GULP, 1.5, a)) };
-  const r = R * (0.9 + 0.1 * outBack(ramp(0, 0.28, a))) * (1 + 0.12 * smooth(0.6, 1, a) - 0.24 * pinch + 0.2 * swell) * (1 - smooth(0.1, 0.8, end));
-  K.hole(F, t, cam, end > 0.75 ? -5000 : c[0], c[1], Math.max(1, r), 1 - smooth(0.5, 1.05, a));
+  const r = R * (0.9 + 0.1 * outBack(ramp(0, 0.28, a))) * (1 + 0.12 * smooth(0.6, 1, a) - 0.24 * pinch + 0.2 * swell);
+  K.hole(F, t, cam, c[0], c[1], Math.max(1, mix(r, 1, form)), 1 - smooth(0.5, 1.05, a), tight);
   F.cels((P) => {
     for (let i = 0; i < 9; i++) {
       const h = (k) => hash(i * 19 + k + 7), u = ramp(0.03 * i, 0.72 + 0.048 * i, a);
@@ -174,19 +189,24 @@ function hole(F, t) {
       lay(arm(0.04, w * 0.36), [0, w * 0.14, w * 0.2, 0], "#f6f3ff");
       lay(arm(-0.05, -w * 0.42), [0, w * 0.1, w * 0.12, 0], "#08050f");
     }
-    caught(P, a, t, c, r);
+    caught(P, a, t);
     burst(P, a, c[0], c[1], 26, 1200, [1.8, 1.4, 0.6], 29);
     if (gulp > 0) {
       for (const [lag, col, w] of [[0, [1.9, 1.45, 0.6], 40], [0.07, "#b69cff", 24], [0.14, "#fff6dc", 10]]) { const e = ramp(lag, lag + 0.42, gulp); if (e > 0 && e < 1) { const rr = r + 900 * outCubic(e); const ringAt = K.oval(c[0], c[1], rr, rr * 0.72, 80).concat([[c[0] + rr, c[1]]]); P.line(ringAt, [w * (1 - e), w * (1 - e)], col, { add: 0.8, soft: w * (1 - e) * 0.8 + 1, a1: 0.75, wob: 8 }); P.line(ringAt, [3 * (1 - e), 3 * (1 - e)], "#fff8e4", { a1: 1 - e, wob: 3 }); } }
       for (let i = 0; i < 40; i++) { const th = hash(i + 5) * 6.2832, d = 140 + 800 * outCubic(gulp * 1.8) * (0.4 + hash(i + 6)), L = 90 * (1 - ramp(0, 0.45, gulp)); P.line([[c[0] + d * Math.cos(th), c[1] + d * 0.8 * Math.sin(th)], [c[0] + (d + L) * Math.cos(th), c[1] + (d + L) * 0.8 * Math.sin(th)]], [0, 4, 0], i % 3 ? "#ffd58a" : "#ffffff", { a1: 1 - ramp(0.1, 0.5, gulp), wob: 0 }); }
     }
-    if (end > 0) {
-      glowAt(P, c[0], c[1], 280, [0.55, 0.34, 0.1], 0.5 * end);
-      K.band(P, K.loop3(c[0], c[1], mix(70, 186, outBack(end)), mix(1.5, 1.22, end), 0.1 + 0.16 * Math.sin(t * 1.1) * (1 - end), -0.1 * end), 34 * mix(0.5, 1, end), { a1: end });
+    if (tight > 0) {
+      glowAt(P, c[0], c[1], 280, [0.55, 0.34, 0.1], 0.5 * tight);
+      const q = K.loop3(c[0], c[1], mix(r * (1.24 - 0.22 * tight), RR, form), 1.22 * form, 0, -0.1 * form), line = q.map(([x, y]) => [x, y]);
+      P.fill(line.slice(0, -1), { col: "#000000", col2: "#1c0e38", grad: [c[0], c[1], c[0], c[1] + 90], a1: 1, wob: 0 });
+      if (form > 0) K.band(P, q, mix(9, 34, form));
+      const hot = 1 - smooth(0, 0.6, form), wd = mix(r * 0.3, 10, tight);
+      if (hot > 0) { P.line(line, [wd * 2.4, wd * 2.4], "#ffb23a", { add: 0.85, soft: wd * 1.6, a1: 0.6 * hot, wob: 0 }); P.line(line, [wd, wd], "#ffcf72", { a1: hot, soft: wd * 0.6 * (1 - tight), wob: 0 }); P.line(line, [wd * 0.45, wd * 0.45], "#fff6dc", { a1: hot * tight, wob: 0 }); }
     }
   }, cam);
   const lift = 30 * (1 - outCubic(ramp(0, 0.5, a)));
-  F.cels((P) => P.with((x, y) => [262 + (x - 640) * 0.825, 402 + lift + (y - 230) * 0.825, 0.825], () => back(tinted(P, "#08050f", 0.66, "#ffc45a"), { t: twos(t), blow: [mix(60, 18, end) + 40 * punch + 7 * Math.sin(twos(t) * 15), mix(-30, -8, end)], gold: true })));
+  F.cels((P) => P.with((x, y) => [262 + (x - 640) * 0.825, 402 + lift + (y - 230) * 0.825, 0.825], () => back(tinted(P, "#08050f", 0.66, "#ffc45a"), { t: twos(t), blow: [mix(60, 18, end) + 40 * punch + 7 * Math.sin(twos(t) * 15), mix(-30, -8, end)], gold: true, pale: tinted(P, "#08050f", 0.4, "#ffc45a") })));
+  if (form > 0) F.cels((P) => { for (const [x, y, rx, ry, k] of [[450, 446, 40, 40, 0.28], [424, 342, 46, 26, 0.3]]) P.fill(K.oval(x, y + lift, rx, ry), { col: [1.0, 0.66, 0.22], add: 1, soft: ry, a1: k * form, wob: 0 }); });
   F.cels((P) => K.dust(P, t, { n: 70, big: 6, seed: 71, speed: 0.6 }));
   return { ...K.LOOK, bloom: 0.65 - 0.1 * end, knee: 0.86, vig: 0.54, fringe: 0.004 + 0.008 * punch, zoomBlur: 0.015 * Math.exp(-a * 7), zoomAt: [c[0] / 1280, 1 - c[1] / 720] };
 }

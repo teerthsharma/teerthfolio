@@ -1,6 +1,6 @@
 // Shot 1: the pup on black glass, a chalk circle draws round it, its light stands up to the collar, and his hair opens black inside it; two eyes.
 import { flat, hush, oval } from "./hero-kit.js";
-import { head } from "./einseal.js";
+import { body, collar, head } from "./einseal.js";
 import { turn } from "./seal-head.js";
 import * as K from "./einseal-kit.js";
 import { hash, inCubic, outBack, outCubic, ramp, smooth, twos } from "../fx.js";
@@ -9,7 +9,8 @@ import { mix, mixc } from "../painter.js";
 export const star = (P, x, y, r, a1 = 1, col = [1.7, 1.45, 1.0]) => P.fill([[x - r * 2.6, y, 1], [x - r * 0.42, y - r * 0.42], [x, y - r * 2.6, 1], [x + r * 0.42, y - r * 0.42], [x + r * 2.6, y, 1], [x + r * 0.42, y + r * 0.42], [x, y + r * 2.6, 1], [x - r * 0.42, y + r * 0.42]], { col, a1, wob: 0, add: 0.7 });
 
 const [PX, PY] = K.PUP, CY = PY + 20, RX = 134, RY = 48;
-export const BASE = PY - 4, SIZE = 0.43, BUST = { x: PX, y: BASE - 80, zoom: 2.9 };
+// his head sits LIFT above the collar line, so that the roll and the slope of the shoulders show against the light
+export const BASE = PY - 4, SIZE = 0.4, LIFT = 28, BUST = { x: PX, y: BASE - 90, zoom: 2.9 };
 const at = (a, k = 1, dy = 0) => [PX + 2 + RX * k * Math.cos(a), CY + dy + RY * k * Math.sin(a)];
 const ring = (k, a0) => Array.from({ length: 73 }, (_, i) => at(a0 + (i / 72) * 6.2832, k));
 
@@ -49,24 +50,44 @@ export function pillar(P, rise, wide) {
   P.fill(q(172 * wide), { col: "#ffd575", col2: "#c9822c", grad: [PX, PY - 30, PX, PY - 230], hard: 0.1, soft: 16, a1: Math.min(1, rise * 1.5), wob: 0 });
   for (let i = 0; i < 13; i++) { const x = PX + (i - 6) * 26 * wide + 5 * Math.sin(i * 7); P.line([[x, CY - 10], [x + (x - PX) * 0.12, mix(CY, top, 0.55 + 0.45 * hash(i + 8))]], [5 + 7 * hash(i), 0], "#fff0c0", { add: 0.6, soft: 6, a1: 0.35 * rise, wob: 0 }); }
 }
-// him inside the light: nothing but the shape of the hair and head, black, one thin gold rim
+// him inside the light: nothing but the shape of him, hair, shoulders and rolled collar, black, one thin gold rim
 export function silhouette(F, o, y, k, cam) {
   // a whole head fills a layer, so each copy is its own
-  const place = (dx, dy, col) => F.cels((P) => P.with((qx, qy) => [PX + dx + (qx - 640) * k, y + dy + (qy - 400) * k, k], () => head(flat(P, col), o)), cam);
-  for (const [dx, dy] of [[1.6, 0], [-1.6, 0], [0, -1.6]]) place(dx, dy, "#fff3c4");
-  place(0, 0, "#0c0816");
+  const place = (dx, dy, col, draw) => F.cels((P) => P.with((qx, qy) => [PX + dx + (qx - 640) * k, y - LIFT + dy + (qy - 400) * k, k], () => draw(flat(P, col))), cam);
+  const him = (P) => { body(P); head(P, o); };
+  for (const [dx, dy] of [[1.6, 0], [-1.6, 0], [0, -1.6]]) place(dx, dy, "#fff3c4", him);
+  place(0, 0, "#0c0816", him);
+  place(0, -1.3, "#c99a4c", collar);
+  place(0, 0, "#0c0816", collar);
 }
-export function eyes(P, o, y, k, open) {
-  if (open <= 0.02) return;
-  P.with((qx, qy) => [PX + (qx - 640) * k, y + (qy - 400) * k, k], () => P.with(turn({ ...o, yaw: 0 }), () => {
-    for (const s of [-1, 1]) {
-      const x = 640 + s * 56, q = [[x - 31, 213, 1], [x - 16, 210 - 17 * open], [x + 6, 210 - 19 * open], [x + 31, 209, 1], [x + 12, 210 + 12 * open], [x - 12, 210 + 13 * open]];
-      P.fill(oval(x, 210, 52, 30), { col: [0.75, 0.5, 0.2], add: 1, soft: 24, a1: 0.55 * open, wob: 0 });
-      P.fill(q, { col: "#f6ead2", col2: "#b39a86", grad: [x, 204, x, 224], hard: 0.4, wob: 0.2 });
-      P.fill(oval(x - s * 2, 210, 14, 15), { clip: q, col: "#2a130f", col2: "#8a4a26", grad: [x, 204, x, 224], hard: 0.35 });
-      P.fill(oval(x - s * 2, 209, 6.5, 7.5), { clip: q, col: "#080304" });
-      P.fill(oval(x - 7, 205, 4.6, 4.4), { clip: q, col: [1.7, 1.65, 1.5], wob: 0 });
-      P.line([[x - 34, 209 - 5 * open], [x - 12, 207 - 16 * open], [x + 10, 207 - 17 * open], [x + 34, 206 - 3 * open]], [1.5, 7, 7, 1.5], "#0c0816", { wob: 0.3 });
+export function light(P, a1, s = 0) {
+  P.fill([[PX - 125, BASE + 2], [PX - 60, BASE - 10], [PX, BASE - 12], [PX + 60, BASE - 10], [PX + 125, BASE + 2], [PX + 134, CY + 4], [PX, CY + 40], [PX - 134, CY + 4]].map(([x, v]) => [PX + (x - PX) * (1 - 0.75 * s), CY + (v - CY) * (1 - 0.6 * s)]), { col: "#fff0c2", col2: "#ffc963", grad: [PX, BASE - 4, PX, CY + 36], hard: 0.2, soft: 9, a1, wob: 0 });
+}
+function catching(P, a) {
+  if (a <= 0) return;
+  const gold = (q, w, k = 1) => P.line(q, w, "#ffcb66", { a1: 0.46 * a * k, wob: 0.6 });
+  for (const s of [0, 1]) {
+    const m = (q, dy = 0) => q.map(([x, y]) => [s ? 1280 - x : x, y + dy]);
+    gold(m([[520, 195], [545, 187], [562, 184], [578, 183], [598, 185], [612, 188], [626, 193]], s ? -6 : 0), [0, 5, 4, 0, 4.6, 5, 0], 1.2);
+    gold(m([[640, 266], [664, 258], [694, 262], [712, 273], [728, 284], [748, 305], [766, 330]]), [0, 6.4, 6, 0, 6.4, 5.4, 0], 1.25);
+    for (let i = 0; i < 3; i++) gold(m([[724 - 9 * i, 258 + i * 10], [770 + 6 * i, 242 + i * 19], [816 + 4 * i, 256 + i * 28], [840 - 4 * i, 286 + i * 34]]), [2.6, 2.8, 0, 2.2, 0]);
+  }
+  gold([[450, 420], [490, 474], [540, 502], [600, 516], [668, 520], [730, 508], [790, 476], [830, 430]], [0, 5, 4, 0, 5, 4, 0, 4, 0], 0.9);
+}
+export function eyes(P, o, y, k, open, lines = 0) {
+  P.with((qx, qy) => [PX + (qx - 640) * k, y - LIFT + (qy - 400) * k, k], () => P.with(turn({ ...o, yaw: 0 }), () => {
+    catching(P, lines);
+    if (open > 0.02) for (const s of [-1, 1]) {
+      // the portrait's eyes: a flat lid over the top of the iris, no white above it, one fold below
+      const x = 640 + s * 56, lid = mix(219, 209, open), q = [[x - 31, lid + 3, 1], [x - 14, lid], [x + 12, lid], [x + 31, lid + 2, 1], [x + 14, 221], [x - 12, 222.5]];
+      P.fill(oval(x, 214, 50, 24), { col: [0.75, 0.5, 0.2], add: 1, soft: 22, a1: 0.45 * open, wob: 0 });
+      P.fill(q, { col: "#d9c8ac", col2: "#8d7668", grad: [x, lid, x, 222], hard: 0.4, wob: 0.2 });
+      P.fill(oval(x - s * 2, 210, 14.5, 14), { clip: q, col: "#2a130f", col2: "#8a4a26", grad: [x, 209, x, 224], hard: 0.35 });
+      P.fill(oval(x - s * 2, 211, 7, 8), { clip: q, col: "#080304" });
+      P.fill(oval(x - 7, lid + 4, 3.8, 3.4), { clip: q, col: [1.7, 1.65, 1.5], wob: 0 });
+      P.line([[x - 35, lid + 3], [x - 14, lid - 1], [x + 12, lid - 1], [x + 35, lid + 2]], [1.5, 8, 8, 1.5], "#0c0816", { wob: 0.3 });
+      P.line([[x - 33, lid - 6], [x - 10, lid - 9], [x + 14, lid - 9], [x + 32, lid - 5]], [0, 2.4, 2.4, 0], "#ffcb66", { a1: 0.3 * open, wob: 0.3 });
+      P.line([[x - 24, 228], [x - 6, 233], [x + 12, 233], [x + 28, 226]], [0, 3.4, 3, 0], "#c99a5c", { a1: 0.6 * open, wob: 0.3 });
     }
   }));
 }
@@ -82,23 +103,20 @@ export function shot1(F, t) {
     column(P, t, col, false);
     pillar(P, outCubic(ramp(0.9, 1.3, t)), mix(0.35, 1, smooth(1.0, 1.5, t)));
     if (glow > 0) P.fill(oval(PX, PY - 6, 40 + 30 * glow), { col: [0.95, 0.68, 0.3], add: 1, soft: 36, a1: 0.7 * glow * (1 - up), wob: 0 });
-  }, cam);
-  const y = BASE + 40 * (1 - outCubic(up)), k = SIZE * outBack(up);
-  if (up > 0) silhouette(F, o, y, k, cam);
-  F.cels((P) => {
-    if (up > 0) eyes(P, o, y, k, open);
-    // everything below the collar is light
     if (col > 0) {
-      P.fill([[PX - 125, BASE + 2], [PX - 60, BASE - 10], [PX, BASE - 12], [PX + 60, BASE - 10], [PX + 125, BASE + 2], [PX + 134, CY + 4], [PX, CY + 40], [PX - 134, CY + 4]], { col: "#fff0c2", col2: "#ffc963", grad: [PX, BASE - 4, PX, CY + 36], hard: 0.2, soft: 9, a1: col, wob: 0 });
+      light(P, col);
       P.fill(oval(PX, BASE + 6, 170, 26, 36), { col: [0.8, 0.55, 0.2], add: 1, soft: 24, a1: 0.7 * col, wob: 0 });
     }
   }, cam);
+  const y = BASE + 40 * (1 - outCubic(up)), k = SIZE * outBack(up);
+  if (up > 0) silhouette(F, o, y, k, cam);
+  if (up > 0) F.cels((P) => eyes(P, o, y, k, open, smooth(1.45, 1.6, t)), cam);
   F.cels((P) => {
     const g = t - 1.68;
     if (g >= 0 && g < 0.3) {
       const k = 1 - g / 0.3;
-      for (const s of [-1, 1]) star(P, PX + s * 24, BASE - 82, 3.4 * k, k, [2.4, 2.1, 1.5]);
-      P.line(oval(PX, BASE - 80, 40 + 500 * g, 40 + 500 * g, 48), 6 * k, "#ffe3a8", { add: 0.9, a1: 0.5 * k, soft: 4, wob: 0 });
+      for (const s of [-1, 1]) star(P, PX + s * 22, BASE - 102, 3 * k, k, [2.4, 2.1, 1.5]);
+      P.line(oval(PX, BASE - 100, 40 + 500 * g, 40 + 500 * g, 48), 6 * k, "#ffe3a8", { add: 0.9, a1: 0.5 * k, soft: 4, wob: 0 });
     }
   }, cam);
   F.cels((P) => K.dust(P, t, { n: 170, big: 18, k: smooth(0.04, 0.6, t), speed: 3.6, avoid: [640, 370, 250] }));

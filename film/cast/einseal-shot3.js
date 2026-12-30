@@ -58,6 +58,7 @@ void main() {
   board += vec3(.09) * exp(-pow((length((x - vec2(-440., -190.)) * vec2(1., 2.3)) - 120.) / 11., 2.)) * smoothstep(.4, .7, fbm(x * .025 + 7.));
   board *= (2.0 - 1.45 * smoothstep(60., 1000., length(p - vec2(330., 130.)))) * (.88 + .26 * fbm(x * vec2(.5, .45)));
   board += vec3(.5, .5, .62) * step(.985, hash(floor(x * .7))) * fbm(x * .02) * .45;
+  board *= .22 + .78 * smoothstep(.05, .5, uT); // opens on near-black slate
   vec3 deep = vec3(.022, .014, .056) + space(reflect(rd, nor)) * .35 + vec3(.14, .07, .40) * pow(1. - nor.y, .7);
   vec3 surf = mix(board, deep, m);
   // the eclipse he stood in front of still lights the slate from the upper left, violet answers from below
@@ -70,7 +71,8 @@ void main() {
   vec2 w = fwidth(g) + 1e-5, a = abs(fract(g + .5) - .5) / w;
   vec2 ln = (1. - smoothstep(.45, 1.55, a)) * (1. - smoothstep(.16, .40, w));
   float line = max(ln.x, ln.y), chalk = .5 + .75 * noise(x * .33);
-  float far = length(x - vec2(-410., 110.)), shown = smoothstep(uB.x, uB.x - 40., far), front = exp(-pow((far - uB.x + 30.) / 34., 2.)) * step(uB.x, 1700.);
+  vec2 from = x - vec2(-425., 78.); // the chalk's first touch: the lines through it run out ahead of the rest
+  float far = length(from) * (.35 + .65 * smoothstep(0., 240., min(abs(from.x), abs(from.y)))), shown = smoothstep(uB.x, uB.x - 40., far), front = exp(-pow((far - uB.x + 30.) / 34., 2.)) * step(uB.x, 1700.);
   vec3 lc = mix(mix(vec3(.74, .72, .84), vec3(.58, .53, .86), m), vec3(1.15, .80, .30), clamp(lit * 1.8, 0., 1.));
   surf = mix(surf, lc, clamp(line * chalk * shown * (.72 + .2 * m), 0., 1.));
   surf += vec3(.85, .80, 1.) * front * (line * 1.3 + .05);
@@ -118,10 +120,10 @@ function lens(t) {
 
 const STROKE = curve([[215, 262], [300, 168], [405, 176], [452, 290], [532, 412], [672, 430], [800, 372], [846, 262], [792, 178], [686, 186], [640, 262], [640, 340]], false, 6);
 const along = (u) => { const f = u * (STROKE.length - 1), i = Math.min(STROKE.length - 2, Math.floor(f)), v = f - i; return [mix(STROKE[i][0], STROKE[i + 1][0], v), mix(STROKE[i][1], STROKE[i + 1][1], v)]; };
-const drawn = (t) => smooth(0.1, 0.74, t);
-const KEYS = [[0, 130, 330, 1.5, -0.5], [0.1, 215, 262, 1.42, -0.62], [0.74, 640, 340, 1.42, -0.62], [0.9, 815, 170, 2.15, -1.05], [TAP, 640, 340, 1.3, -0.4], [1.12, 646, 348, 1.36, -0.45], [1.24, 690, 318, 1.5, -0.62], [1.62, 1470, 800, 2.5, -1.25]];
+const drawn = (t) => smooth(0, 0.74, t);
+const KEYS = [[0, 215, 262, 1.42, -0.62], [0.74, 640, 340, 1.42, -0.62], [0.9, 815, 170, 2.15, -1.05], [TAP, 640, 340, 1.3, -0.4], [1.12, 646, 348, 1.36, -0.45], [1.24, 690, 318, 1.5, -0.62], [1.62, 1470, 800, 2.5, -1.25]];
 function hand(t) {
-  if (t > 0.1 && t < 0.74) { const [x, y] = along(drawn(t)); return [x, y, 1.42 + 0.06 * Math.sin(t * 9), -0.62 + 0.14 * Math.sin((x - 215) / 130)]; }
+  if (t < 0.74) { const [x, y] = along(drawn(t)); return [x, y, 1.42 + 0.06 * Math.sin(t * 9), -0.62 + 0.14 * Math.sin((x - 215) / 130)]; }
   const i = Math.max(0, KEYS.findLastIndex(([s]) => t >= s)), a = KEYS[i], b = KEYS[Math.min(KEYS.length - 1, i + 1)];
   const v = b === a ? 0 : (t - a[0]) / (b[0] - a[0]), u = a[0] === 0.9 || a[0] === 1.24 ? inCubic(v) : v * v * (3 - 2 * v);
   return a.slice(1).map((q, j) => mix(q, b[j + 1], u));
@@ -155,12 +157,12 @@ export function shot3(F, t) {
   const c = lens(t), gold = smooth(1.72, 2.08, t), up = smooth(1.18, 1.75, t), born = outBack(ramp(TAP + 0.02, 1.42, t));
   const punch = t < TAP ? 1 + 0.05 * smooth(0.78, 0.96, t) : 1 + 0.09 * Math.exp(-(t - TAP) * 7);
   const cam = { x: 640, y: 360, zoom: punch };
-  F.sky("EK_SHEET", { t, a: [c.el, c.az, c.D], aa: c.A, b: [t < 0.14 ? 0 : 1800 * outCubic(ramp(0.14, 0.9, t)), gold, c.u, up], k: smooth(2.22, 2.6, t), ...cam });
+  F.sky("EK_SHEET", { t, a: [c.el, c.az, c.D], aa: c.A, b: [1700 * outCubic(ramp(0, 0.4, t)), gold, c.u, up], k: smooth(2.22, 2.6, t), ...cam });
 
   F.cels((P) => {
     // the stroke is chalk on the sheet: it rides it down and winds itself up into the sun
     const wind = smooth(TAP + 0.04, 1.46, t), fade = 1 - smooth(1.34, 1.5, t);
-    if (fade > 0 && t > 0.1) {
+    if (fade > 0 && t > 0.02) {
       const pts = K.upto(STROKE, drawn(t)).map(([x, y]) => {
         const X0 = x - 640, Z0 = 340 - y, r0 = Math.hypot(X0, Z0), a = Math.atan2(Z0, X0) + 6 * wind * wind * (1 - Math.min(0.8, r0 / 600)), r = r0 * (1 - wind ** 1.6), X = r * Math.cos(a), Z = r * Math.sin(a);
         return c.at(X, c.h(X, Z), Z);
@@ -173,12 +175,24 @@ export function shot3(F, t) {
       }
     }
     if (t < TAP) for (let i = 0; i < 90; i++) {
-      const from = 0.1 + 0.64 * (i / 90), age = t - from;
+      const from = 0.74 * (i / 90), age = t - from;
       if (age < 0 || age > 0.55) continue;
       const [x, y] = along(drawn(from)), a = 6.2832 * hash(i + 11), v = 30 + 170 * hash(i + 12);
       P.fill(K.oval(x + Math.cos(a) * v * age, y + Math.sin(a) * v * age * 0.7 + 420 * age * age, 1.2 + 4 * hash(i + 13) ** 3, undefined, 7), { col: "#efeaff", a1: 0.9 * (1 - age / 0.55), wob: 0 });
     }
   }, cam);
+
+  if (t < TAP) F.cels((P) => {
+    const k = smooth(0, 0.25, t) * (1 - smooth(0.8, TAP, t));
+    for (const [y, w, a1] of [[60, 70, 0.2], [250, 36, 0.14], [430, 90, 0.11]]) P.fill([[-60, y, 1], [1180, y + 330, 1], [1180, y + 330 + w * 2.4, 1], [-60, y + w, 1]], { col: [0.75, 0.48, 0.14], add: 1, soft: 30, a1: a1 * k, wob: 0 });
+    for (let i = 0; i < 170; i++) {
+      const born = 0.05 + 0.55 * hash(i + 61), age = t - born;
+      if (age < 0) continue;
+      const x = 1280 * hash(i + 62) ** 1.4, y = 340 - 64 * (Math.floor(11 * hash(i + 63)) - 5) + 130 * age * age + 30 * age, r = (1 + 3.4 * hash(i + 64) ** 3) * (1 - 0.4 * age);
+      P.fill(K.oval(x, y, r, r, 6), { col: [1.5, 1.1, 0.45], a1: k * (1 - 0.65 * (x / 1280)), wob: 0 });
+      if (i % 3 === 0) P.line([[x, y - 8 - 40 * age], [x, y]], [0, r], "#ffd58a", { a1: 0.6 * k * (1 - x / 1280), wob: 0 });
+    }
+  });
 
   if (c.u > 0) F.cels((P) => {
     const sy = -c.A + 76 + 82 * smooth(1.3, 2.0, t), [sx, sY, k, sz] = c.at(0, sy, 0), bodies = [{ z: sz, draw: () => sun(P, sx, sY, 52 * born * k, twos(t), Math.min(1, born)) }];
@@ -203,7 +217,7 @@ export function shot3(F, t) {
     const h = hand(t), to = rig(h), lift = t < TAP ? 16 + 90 * smooth(0.74, 0.9, t) * (1 - smooth(0.92, TAP, t)) : 16 + 300 * smooth(1.04, 1.5, t);
     P.with((x, y) => { const [a, b] = to(x, y); return [a + lift * 1.1, b + lift * 1.3]; }, () => P.fill(SHADOW, { col: "#03020a", a1: 0.5 * (1 - smooth(1.02, 1.3, t)), soft: 10 + lift * 0.3, wob: 0 }));
     const [px, py] = h;
-    if (t > 0.1 && t < 0.74) {
+    if (t < 0.74) {
       P.fill(K.oval(px, py, 46), { col: [1.1, 1.05, 1.25], add: 1, soft: 44, a1: 0.8, wob: 0 });
       for (let i = 0; i < 9; i++) { const a = hash(i + Math.floor(t * 24) * 13) * 6.2832, l = 18 + 46 * hash(i + 5 + Math.floor(t * 24)); P.line([[px, py], [px + l * Math.cos(a), py + l * Math.sin(a)]], [4, 0], "#fffaf0", { wob: 0 }); }
     }
@@ -213,6 +227,12 @@ export function shot3(F, t) {
       if (Math.hypot(g[0] - px, g[1] - py) > 55) P.with(rig(g), () => P.fill(SHADOW, { col: "#d9d3f4", a1, soft: 14, tex: 1.2 }));
     }
     P.with(to, () => flipper(P, { t: twos(t), stroke: 0 }));
+    const spark = 1 - smooth(0.12, 0.45, t);
+    if (spark > 0) {
+      P.fill(K.oval(px, py, 70), { col: [1.5, 1.05, 0.4], add: 1, soft: 66, a1: 0.8 * spark, wob: 0 });
+      P.fill(K.oval(px, py, 11), { col: [2.2, 2, 1.5], soft: 5, a1: spark, wob: 0 });
+      for (const [dx, dy] of [[1, 0], [0, 1], [0.6, 0.6], [0.6, -0.6]]) P.line([[px - dx * 120 * spark, py - dy * 120 * spark], [px, py], [px + dx * 120 * spark, py + dy * 120 * spark]], [0, 7 * spark, 0], "#fff2cc", { add: 0.7, wob: 0 });
+    }
   }, cam);
 
   if (c.u > 0 && c.u < 0.9) F.cels((P) => {
@@ -239,6 +259,6 @@ export function shot3(F, t) {
   return {
     ...K.LOOK, bloom: hitting ? 0 : 0.36, knee: 0.93, neg: hitting ? 1 : 0, vig: 0.5, fringe: 0.002 + 0.012 * Math.exp(-Math.abs(t - TAP) * 14),
     zoomBlur: t >= TAP ? 0.11 * Math.exp(-(t - TAP) * 10) : 0.03 * smooth(0.9, 0.97, t), zoomAt: [0.5, 0.53],
-    flash: Math.max(0.5 * (1 - smooth(0, 0.14, t)), t >= TAP + 0.04 ? 0.22 * Math.exp(-(t - TAP - 0.04) * 20) : 0), flashC: t < TAP ? [0.72, 0.62, 1] : [1, 0.93, 0.76],
+    flash: t >= TAP + 0.04 ? 0.22 * Math.exp(-(t - TAP - 0.04) * 20) : 0, flashC: [1, 0.93, 0.76],
   };
 }

@@ -2,11 +2,11 @@
 import { hush, oval } from "./hero-kit.js";
 import { pose } from "./einseal.js";
 import * as K from "./einseal-kit.js";
-import { BASE, BUST, SIZE, eyes, pillar, silhouette, star } from "./einseal-shot1.js";
+import { BASE, BUST, LIFT, SIZE, eyes, light, pillar, silhouette, star } from "./einseal-shot1.js";
 import { hash, inCubic, outCubic, ramp, smooth, twos } from "../fx.js";
 import { mix } from "../painter.js";
 
-const T0 = 0.6, TOP = 0.08, END = 0.5; // where he leaves the slate; when the hair starts and ends breaking
+const T0 = 0.6, TOP = 0.22, END = 0.52; // where he leaves the slate; when the hair starts and ends breaking: eyes, then gold, then hair
 const [PX, PY] = K.PUP;
 
 function fall(P, t, k) {
@@ -37,17 +37,17 @@ export function shot8(F, t) {
     P.fill(oval(PX, PY + 26, 140 * (1 - 0.4 * s), 46 * (1 - 0.4 * s), 36), { col: [0.55, 0.36, 0.1], add: 1, soft: 24, a1: 0.55, wob: 0 });
     for (const [r, w] of [[1, 3.6], [1.2, 1.6]]) K.chalk(P, Array.from({ length: 49 }, (_, i) => { const g = (i / 48) * 6.2832 + a * 5 * (2 - r * 2); return [PX + 140 * r * (1 - 0.55 * s) * Math.cos(g), PY + 26 + 46 * r * (1 - 0.55 * s) * Math.sin(g)]; }), w, { u: 1 - 0.3 * s, col: "#ffe2a0", taper: false });
     pillar(P, 1 - s, 1 - 0.8 * s);
+    light(P, 1 - smooth(0.5, 0.6, a), s);
   }, cam);
   const grow = mix(1.06, 0.62, ramp(TOP, END, a)), k = SIZE * (1 - 0.9 * s), y = mix(BASE, PY + 24, s), o = { t: twos(t), yaw: 0, roll: -0.045, grow, shut: true };
   if (a < END) silhouette(F, o, y, k, cam);
   if (pop < 0) F.cels((P) => {
-    eyes(P, o, y, k, 1 - smooth(0.04, 0.18, a));
-    P.fill([[PX - 125, BASE + 2], [PX - 60, BASE - 10], [PX, BASE - 12], [PX + 60, BASE - 10], [PX + 125, BASE + 2], [PX + 134, PY + 24], [PX, PY + 60], [PX - 134, PY + 24]].map(([x, v, c]) => [PX + (x - PX) * (1 - 0.75 * s), PY + 20 + (v - PY - 20) * (1 - 0.6 * s), c]), { col: "#fff0c2", col2: "#ffc963", grad: [PX, BASE - 4, PX, PY + 56], hard: 0.2, soft: 9, a1: 1 - smooth(0.5, 0.6, a), wob: 0 });
+    eyes(P, o, y, k, 1 - smooth(0.02, 0.13, a), 1 - smooth(0.13, 0.23, a));
     // each star breaks off where the hair has just drawn back to: the far tips first
     for (let i = 0; i < 90; i++) {
       const th = -2.3 + 4.6 * hash(i + 90), reach = 0.3 + 0.76 * hash(i + 91), born = mix(TOP, END, (1.06 - reach) / 0.96), age = a - born;
       if (age < 0) continue;
-      const x0 = PX + 150 * reach * Math.sin(th), y0 = BASE - 72 - 100 * reach * Math.cos(th), go = outCubic(age / 0.3), fall = inCubic(ramp(0.08, 0.6 - born, age));
+      const x0 = PX + 140 * reach * Math.sin(th), y0 = BASE - 67 - LIFT - 93 * reach * Math.cos(th), go = outCubic(age / 0.3), fall = inCubic(ramp(0.08, 0.6 - born, age));
       const x = mix(x0 + 46 * go * Math.sin(th), PX + 60 * (hash(i + 92) - 0.5), fall), v = mix(y0 - 40 * go * Math.cos(th), PY + 30, fall);
       star(P, x, v, (1.1 + 2.6 * hash(i + 93) ** 2) * (1 - 0.3 * fall), smooth(0, 0.03, age), i % 3 ? [1.7, 1.45, 1.0] : [1.5, 1.5, 1.7]);
       if (age < 0.12) P.line([[x0, y0], [x, v]], [0, 1.6, 0], "#fff3c4", { add: 0.7, a1: 1 - age / 0.12, wob: 0 });

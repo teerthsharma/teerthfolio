@@ -44,22 +44,26 @@ void main() {
   float r = length(d), a = atan(d.y, d.x), R = max(uB.z, 1.);
   vec2 q = uB.xy + d * (1. - 1.25 * R * R / max(r * r, R * R * .5));
   vec3 c = vec3(.012, .010, .026) + vec3(.09, .045, .22) * smoothstep(.4, .85, fbm9(q * .004 + 3. + fbm(q * .008)));
-  vec2 g = floor(q * .22); c += vec3(.9, .9, 1.) * step(.962, hash(g)) * smoothstep(1.5, .3, length(q * .22 - g - .5) * 2.6);
+  vec2 g = floor(q * .037), at = fract(q * .037) - .15 - .7 * vec2(hash(g + 3.), hash(g + 5.));
+  float one = hash(g + 11.), sr = .6 + 2. * one * one * one;
+  c += mix(vec3(.9, .9, 1.), vec3(1.25, .95, .6), step(.86, hash(g + 7.))) * step(.66, hash(g)) * smoothstep(sr, sr * .35, length(at) / .037) * (.15 + .85 * hash(g + 9.));
   float spin = a + 2.4 * log(r / R + .2) - uT * 2.6;
   float streak = fbm(vec2(cos(spin), sin(spin)) * 5. + r * .02) * fbm(vec2(cos(spin), sin(spin)) * 16. + r * .05);
   float side = .65 + .55 * cos(a - 2.75);
   float ring = exp(-pow((r - R * 1.09) / (R * .035 + 2.), 2.)) * 1.7 + exp(-pow((r - R * 1.3) / (R * .22), 2.)) * (.35 + 2.2 * streak);
-  c += vec3(1., .68, .25) * ring * side + vec3(1., .93, .74) * exp(-pow((r - R * 1.075) / (R * .022 + 1.2), 2.)) * side;
+  float lit = 1. - uK; // 0 once its light has been drawn into the gold line
+  c += lit * (vec3(1., .68, .25) * ring * side + vec3(1., .93, .74) * exp(-pow((r - R * 1.075) / (R * .022 + 1.2), 2.)) * side);
   vec2 e = vec2(d.x / 2.5, d.y * 2.9);
   float band = exp(-pow((length(e) - R * .9) / (R * .2), 2.));
   float front = band * smoothstep(-R * .02, R * .1, d.y), back = band * (1. - smoothstep(-R * .02, R * .1, d.y)) * smoothstep(R * 1.05, R * 1.4, r);
   float hot = .35 + 2.6 * fbm(vec2(length(e) * .06, atan(e.y, e.x) * 5. - uT * 5.));
-  c += vec3(1., .62, .2) * back * hot * .6;
-  c = mix(c, vec3(0.), smoothstep(R * 1.02, R * .98, r));
-  c += vec3(1., .74, .34) * front * hot * .8;
+  c += vec3(1., .62, .2) * back * hot * .6 * lit;
+  c = mix(c, vec3(0.), lit * smoothstep(R * 1.02, R * .98, r));
+  c += vec3(1., .74, .34) * front * hot * .8 * lit;
   float turn = a + 3.4 * log(max(r, 1.) / R) - uT * 3.;
   float k = atan(sin(turn), cos(turn)), far = R * (1.2 + 9. * uB.w);
   float thread = exp(-pow(k * r / (9. + r * .085), 2.)) * smoothstep(R, R * 1.35, r) * smoothstep(far, far * .6, r);
+  thread *= 1. - (1. - smoothstep(580., 630., p.x)) * smoothstep(240., 290., p.y);
   float grain = .45 + .9 * noise(p * .42) + .5 * fbm(vec2(r * .05 - uT * 6., k * 6.));
   c = mix(c, mix(vec3(1., .82, .5), vec3(.80, .76, 1.), smoothstep(R * 1.4, R * 3., r)), clamp(thread * grain * step(.001, uB.w), 0., 1.));
   o = vec4(c, 1);
@@ -68,7 +72,7 @@ void main() {
 export function load(F) { loadKit(F); STORM.load(F); F.shader("EK_SLATE", SLATE); F.shader("EK_HOLE", HOLE); }
 // ring: [x, y, radius, strength] of the eclipse behind a head, disc how black its middle is, stars 0 (board) to 1 (space)
 export const slate = (F, t, cam, { ring = [640, 222, 332, 0], disc = 1, stars = 0.25 } = {}) => F.sky("EK_SLATE", { t, b: ring, k: disc, aa: stars, ...cam });
-export const hole = (F, t, cam, x, y, R, thread = 1) => F.sky("EK_HOLE", { t, b: [x, y, R, thread], ...cam });
+export const hole = (F, t, cam, x, y, R, thread = 1, off = 0) => F.sky("EK_HOLE", { t, b: [x, y, R, thread], k: off, ...cam });
 
 export const oval = (x, y, rx, ry = rx, n = 20) => Array.from({ length: n }, (_, i) => [x + rx * Math.cos((i / n) * 6.2832), y + ry * Math.sin((i / n) * 6.2832)]);
 export function upto(pts, u) {
@@ -112,12 +116,13 @@ export function loop3(cx, cy, R, tilt, yaw, roll = 0, n = 72) {
 }
 export function band(P, pts, w, { a1 = 1 } = {}) {
   const N = pts.length - 1, at = (i) => pts[((i % N) + N) % N], first = pts.reduce((m, p, i) => (p[2] > pts[m][2] ? i : m), 0) - (N >> 2);
-  const half = (a) => Array.from({ length: (N >> 1) + 3 }, (_, i) => { const [x, y, k] = at(a + i - 1); return [x, y, k]; });
-  const draw = (q, k, col, o = {}) => P.line(q.map(([x, y]) => [x, y]), q.map((p) => w * k * p[2] ** 2), col, { a1, wob: 0.6, ...o });
+  // the near half runs `E` points past each join over the far one, tapering to nothing, so no round cap shows
+  const E = N >> 3, half = (a, e) => Array.from({ length: (N >> 1) + 1 + 2 * e }, (_, i) => at(a + i - e));
+  const draw = (q, k, col, e = 0, o = {}) => P.line(q.map(([x, y]) => [x, y]), q.map((p, i) => w * k * p[2] ** 2 * (e ? Math.min(1, i / e, (q.length - 1 - i) / e) : 1)), col, { a1, wob: 0.6, ...o });
   P.line(pts.map(([x, y]) => [x, y]), [w * 2.8, w * 2.8], "#ffb23a", { add: 0.85, soft: w * 2, a1: 0.35 * a1 });
-  const far = half(first + (N >> 1)), near = half(first);
+  const far = half(first + (N >> 1), 1), near = half(first, E);
   draw(pts, 1.34, "#171026");
-  draw(far, 1, "#b07c3c", { tex: 0.5 });
-  draw(near, 1, "#ffd27a", { tex: 0.5 });
-  P.line(near.slice(3, -3).map(([x, y]) => [x - w * 0.12, y - w * 0.22]), [0, w * 0.26, w * 0.3, w * 0.26, 0], "#fff8e4", { a1, wob: 0.6 });
+  draw(far, 1, "#b07c3c", 0, { tex: 0.5 });
+  draw(near, 1, "#ffd27a", E, { tex: 0.5 });
+  P.line(near.slice(E + 2, -E - 2).map(([x, y]) => [x - w * 0.12, y - w * 0.22]), [0, w * 0.26, w * 0.3, w * 0.26, 0], "#fff8e4", { a1, wob: 0.6 });
 }
