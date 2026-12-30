@@ -35,13 +35,21 @@ const CAP = [[506, 192], [508, 118], [552, 74], [640, 54], [728, 74], [772, 118]
 const NAPE = [[502, 150], [640, 76], [778, 150], [798, 232], [790, 290, 1], [760, 244], [744, 286, 1], [724, 210], [556, 210], [536, 292, 1], [520, 248], [488, 296, 1], [482, 226]];
 
 // ---- eyes and the film's sigil ----------------------------------------------------------------------------------------------------
-// the film's sigil: four seal flukes, stems meeting at the pupil, one arm each way; 1 is the arm's length, TILT catches it turning
-const ARM = [[0.18, 0.17], [0.36, 0.135], [0.54, 0.13], [0.68, 0.22], [0.8, 0.36], [1.0, 0.45, 1], [0.93, 0.25], [0.86, 0.09], [0.75, 0, 1]];
-const ONE = [...ARM.map(([u, v, c]) => [u, -v, c]), ...ARM.slice(0, -1).reverse()];
-const CROSS = [0, 1, 2, 3].flatMap((k) => ONE.map(([u, v, c]) => [[u, -v, -u, v][k], [v, u, -v, -u][k], c]));
-export const TILT = 0.21;
-export const cross = (x, y, r, spin = 0) => CROSS.map(([u, v, c]) => [x + r * (u * Math.cos(TILT + spin) - v * Math.sin(TILT + spin)), y + r * (u * Math.sin(TILT + spin) + v * Math.cos(TILT + spin)), ...(c ? [c] : [])]);
-export const figure = (P, x, y, r, spin, col, o = {}) => P.fill(cross(x, y, r, spin), { col, wob: 0, step: 2, ...o });
+// ---- the sign: (along, across) of one fin, tip at 1; each curls as it goes out, so it swims and is never a cross
+const HALF = [[0.17, 0.05], [0.36, 0.03], [0.55, 0.034], [0.66, 0.085], [0.77, 0.19], [0.9, 0.25], [1.04, 0.27, 1], [0.95, 0.15], [0.87, 0.065], [0.84, 0, 1]];
+const FIN = [...HALF.map(([u, v, c]) => [u, -v, c]), ...HALF.slice(0, -1).reverse()];
+export function sign(P, x, y, r, spin, { disc = true, fat = 1, glow = 1, star = 1, ...o } = {}) {
+  const at = (a0) => (u, v, c) => { const a = a0 + 0.5 * (u - 0.55), cs = Math.cos(a), sn = Math.sin(a); return [x + r * (u * cs - v * sn), y + r * (u * sn + v * cs), ...(c ? [c] : [])]; };
+  const q = { wob: 0, step: 2, ...o };
+  if (disc) P.fill(Array.from({ length: 24 }, (_, i) => [x + 1.16 * r * Math.cos(i * 0.2618), y + 1.16 * r * Math.sin(i * 0.2618)]), { ...q, col: "#1d0645" });
+  for (let k = 0; k < 6; k++) {
+    const p = at(spin + k * 1.0472 - 1.5708), fin = FIN.map(([u, v, c]) => p(u, v * fat, c));
+    P.fill(fin, { ...q, col: [0.5 * glow, 0.16, 1.25 * glow], col2: [1.3 * glow, 0.66 * glow, 2.2 * glow], grad: [...p(0.2, 0), ...p(1, 0)], hard: 0.35, ink: "#0d0126", inkW: r * 0.028 });
+    P.line([p(0.2, 0), p(0.5, 0), p(0.8, 0.02), p(0.98, 0.2 * fat)], [0, r * 0.022, r * 0.016, 0], [1.9 * glow, 1.35 * glow, 2.9 * glow], q);
+  }
+  P.fill(Array.from({ length: 12 }, (_, i) => { const a = spin - 1.0472 + i * 0.5236, k = (i % 2 ? 0.075 : 0.235) * star; return [x + r * k * Math.cos(a), y + r * k * Math.sin(a), 1]; }), { ...q, col: [2.7 * glow, 2.3 * glow, 3.2 * glow] });
+  P.fill(Array.from({ length: 16 }, (_, i) => [x + 0.26 * r * star * Math.cos(i * 0.3927), y + 0.26 * r * star * Math.sin(i * 0.3927)]), { ...q, col: [0.6, 0.25, 1.2], add: 1, soft: r * 0.14 * star });
+}
 const LID = [[504, 195, 1], [536, 197], [570, 200], [602, 204], [630, 210, 1]];
 const LOW = [[630, 210], [614, 236], [592, 251], [566, 255], [536, 245], [516, 221], [504, 195, 1]];
 export function eye(P, side, o) {
@@ -49,7 +57,7 @@ export function eye(P, side, o) {
   P.with((x, y) => [c + (x - c) * 1.11, 216 + (y - 216) * 1.11, 1.11], () => orb(P, side, o));
 }
 function orb(P, side, o) {
-  const { shut = false, glow = 1, t = 0, look = [0, 0], open = 1, spin = 0.04 * Math.sin((o.t ?? 0) * 2), detail = false } = o, m = side ? flip : id;
+  const { shut = false, glow = 1, look = [0, 0], open = 1, spin = 0.04 * Math.sin((o.t ?? 0) * 2), detail = false } = o, m = side ? flip : id;
   const fine = { wob: 0, step: 1 };
   P.fill(m([[500, 178, 1], [548, 174], [598, 184], [628, 205, 1], [608, 232], [588, 250], [544, 248], [510, 224]]), { z: 13, col: "#2a2038", a1: 0.6, soft: 6 });
   const top = LID.map(([x, y, c], i) => [x, i && i < 4 ? mix(y + 34, y, open) : y, c]);
@@ -69,7 +77,8 @@ function orb(P, side, o) {
     const a = i * 0.0419 + 0.02 * hash(i), r0 = 16 + 7 * hash(i + 4), r1 = 25 + 6 * hash(i + 8);
     P.line([[e[0] + r0 * Math.cos(a), e[1] + r0 * Math.sin(a)], [e[0] + r1 * Math.cos(a + 0.03), e[1] + r1 * Math.sin(a + 0.03)]], [0, 0.5, 0], i % 3 ? [0.3, 0.02, 0.8] : [2.4, 1.8, 3.2], { ...cl, a1: 0.65 });
   }
-  figure(P, e[0], e[1], 0.85 * R / 1.1, spin, "#06000c", cl);
+  P.fill(ring(e[0], e[1], 21, 21, 40), { ...cl, col: "#14022e", soft: 6 });
+  sign(P, e[0], e[1], 27, spin, { ...cl, disc: false, fat: 1.45 });
   P.fill(m([[496, 180], [640, 180], [640, 210], [602, top[3][1] + 5], [570, top[2][1] + 5], [536, top[1][1] + 5], [496, 199]]), { ...cl, col: "#2a0860", a1: 0.4, soft: 3 });
   P.fill([[e[0] - 18, e[1] - 13, 1], [e[0] - 14, e[1] - 19, 1], [e[0] - 10, e[1] - 13, 1], [e[0] - 14, e[1] - 9, 1]], { ...cl, col: [2.8, 2.6, 3.2] });
   P.fill(m([...top, [620, 194], [594, 184], [560, 181], [528, 183], [508, 188]]), { z: 15, col: "#726a86", col2: "#4b4361", grad: [560, 182, 566, 200], hard: 0.4, ...fine });
@@ -94,10 +103,10 @@ export function flame(P, side, t, k) {
 }
 
 // ---- head ---------------------------------------------------------------------------------------------------------------------------
-const smirk = (x, y) => { const [a, b] = sober(...muzzle(x, y)), d = a - 640; return [a, b - 8 * smooth(20, 70, -d) * smooth(262, 282, b) - 45 * smooth(12, 84, d) * (1 - smooth(100, 140, d)) * smooth(250, 280, b) * (1 - smooth(310, 345, b))]; };
+const smirk = (k = 1) => (x, y) => { const [a, b] = sober(...muzzle(x, y)), d = a - 640; return [a, b - 8 * smooth(20, 70, -d) * smooth(262, 282, b) - 45 * k * smooth(12, 84, d) * (1 - smooth(100, 140, d)) * smooth(250, 280, b) * (1 - smooth(310, 345, b))]; };
 const jaw = (x, y) => [640 + (x - 640) * (1 - 0.18 * smooth(280, 385, y)), y - 10 * smooth(310, 392, y)];
 const calm = (P) => { const D = Object.create(P); D.line = (q, w, c, f = {}) => { if (!(f.z >= 14 && f.z <= 18 && q.every((p) => p[1] >= 150 && p[1] <= 216)) && !(f.a1 === 0.65 && q.every((p) => p[1] >= 300))) P.line(q, w, c, f); }; return D; };
-const face = (P, o) => P.with(smirk, () => sealHead(calm(P), { t: o.t, grin: 0, four: false, open: 0, low: 0, pal: { fur: "#a39dae", dark: "#645c76", light: "#d0cad4", pale: "#e2dcdc", nose: "#2b2734", ink: INK } }));
+const face = (P, o) => P.with(smirk(o.smile), () => sealHead(calm(P), { t: o.t, grin: 0, four: false, open: 0, low: 0, pal: { fur: "#a39dae", dark: "#645c76", light: "#d0cad4", pale: "#e2dcdc", nose: "#2b2734", ink: INK } }));
 
 export function head(P, o = {}) {
   P.with(turn(o), () => {
@@ -115,7 +124,7 @@ export function head(P, o = {}) {
     BANGS.forEach((b, i) => lock(flat(P, "#2a1d40", { clip: FACE, a1: 0.5 }), [[b[0][0] + 8, b[0][1] + 18], [b[1][0] + 8, b[1][1] + 14], b[2], b[3]], i, o, 8));
     for (const m of sides) P.fill(m([[506, 162, 1], [550, 161], [594, 170], [632, 186, 1], [590, 181], [546, 173]]), { z: 17, col: INK, wob: 0.3 });
     for (const s of [0, 1]) eye(P, s, o);
-    P.with(jaw, () => P.with(smirk, () => P.line([[696, 294], [715, 283], [724, 268]], [3, 4.6, 0], INK, { z: 31, wob: 0.2 })));
+    P.with(jaw, () => P.with(smirk(o.smile), () => P.line([[696, 294], [715, 283], [724, 268]], [3, 4.6, 0], INK, { z: 31, wob: 0.2 })));
     for (const m of sides) for (let i = 0; i < 4; i++) {
       const w = 2 * Math.sin((o.t ?? 0) * 3 + i), q = m([[580 - 5 * i, 262 + 9 * i], [524 - 3 * i, 260 + 17 * i + w], [486 + 5 * i, 290 + 25 * i + 2 * w], [472 + 14 * i, 326 + 30 * i + 2 * w]]);
       P.line(q, [4.6, 3.4, 2, 0], INK, { z: 36, a1: 0.8 }); P.line(q, [2.6, 1.8, 1, 0], m === id ? "#c3bbdc" : "#8f7fc0", { z: 36 });
@@ -188,7 +197,7 @@ export function collar(P) {
   for (const q of [[[532, 492], [576, 516], [614, 526], [640, 528], [666, 526], [704, 516], [748, 492]], [[532, 492], [578, 530], [640, 550], [702, 530], [748, 492]]]) { P.line(q, [9, 9], INK, { z: 43 }); P.line(q, [4.6, 4.6], "#f4c454", { z: 43 }); }
   for (const m of sides) P.fill(ring(...m([[532, 492]])[0], 14), { z: 44, ...GOLD, grad: [522, 482, 542, 502], ink: INK, inkW: 3.5 });
   P.fill(ring(640, 531, 22, 22, 28), { z: 44, ...GOLD, grad: [628, 515, 654, 549], ink: INK, inkW: 4 });
-  figure(P, 640, 531, 18, 0, "#22084a", { z: 45 });
+  sign(P, 640, 531, 20, 0, { z: 45, fat: 1.45 });
 }
 export function bust(P, o = {}) {
   P.with((x, y) => [640 + (x - 640) * (1 + 0.00035 * (y - 300)), y], () => {
@@ -214,16 +223,3 @@ export const loadPlace = (F) => E.load(F);
 export const place = (F, t, cam, circles = 0.3) => E.walls(F, t, { gap: 540, circles }, cam);
 export const LOOK = { bloom: 0.75, knee: 0.9, vig: 0.5, grain: 0.028, fringe: 0.0035, bars: 0.085 };
 
-export function behind(P, t, x = 640, y = 252, k = 1) {
-  const q = cross(x, y, 350 * k, 0.03 * Math.sin(t * 1.3));
-  P.fill(q, { col: [0.42, 0.07, 1.0], a1: 0.92, wob: 0, step: 3 });
-  P.line([...q, q[0]], [13, 13], [0.3, 0.08, 0.8], { add: 1, soft: 10, wob: 0, a1: 0.7, step: 3 });
-  P.line([...q, q[0]], [4, 4], [0.85, 0.46, 1.5], { add: 1, wob: 0, a1: 0.9, step: 3 });
-}
-export function portrait(F, t, o = {}, cam = { x: 640, y: 268, zoom: 1.03 }) {
-  place(F, t, { x: mix(640, cam.x, 0.3), y: mix(360, cam.y, 0.3), zoom: 1 });
-  F.cels((P) => behind(P, t), { x: mix(640, cam.x, 0.3), y: mix(360, cam.y, 0.3), zoom: 1 });
-  F.cels((P) => flakes(P, t));
-  F.cels((P) => bust(P, { t, roll: -0.055, pitch: -0.07, yaw: -0.1, ...o }), cam);
-  F.cels((P) => flakes(P, t, true));
-}
