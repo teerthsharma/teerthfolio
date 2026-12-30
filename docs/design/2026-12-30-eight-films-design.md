@@ -21,7 +21,7 @@ The new places get their scenes. With the letter (`ef-letter`) that makes fourte
 ## Global constraints
 
 1. **Opens and closes on the playable pup.** The first second is the plate of its own place (`F.loadPlates("<dock>")`), pushing in on the pup. The last shot is the pup again, whole and upright, dissolving into the live picture with `homeward` (`film/cast/hero-kit.js`). The change into the hero and the change back both happen on screen.
-2. **A recognisable seal parody at first sight.** A grey seal with a cream belly wearing the character: hair, eyes, clothes, the one prop. A stranger who knows the show names the hero from one still. A design of one's own fails.
+2. **A seal parody, understood at first sight.** The site's own grey seal with a cream belly dresses up as the character: a handful of broad cues in hair, eyes, clothes and the one prop, each in this site's own drawing. A stranger who knows the show gets the joke from one still. Poses, places and story are the film's own; no frame, emblem, music or dialogue of the show is copied. A hero without the cues fails.
 3. **Aura over cheer.** The hero is still, lidded and sure of itself; it is the strongest one there. The enemy is its victim, never the owner of the power.
 4. **Close-ups.** Faces, eyes, flippers, the prop, one huge place. The seal is large in frame. A lit full body in a wide shot reads as a doll; a silhouette does not.
 5. **Anime language.** Anticipation, smear, impact frames, held poses, cut on action. One hit of the film is the biggest and the rest build to it. Something changes on screen at least every 1.5 s.
