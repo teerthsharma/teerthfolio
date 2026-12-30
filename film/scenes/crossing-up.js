@@ -14,8 +14,8 @@ import { shot7 } from "../cast/demon-king-seal-shot7.js";
 export const dur = 10.8;
 export const fps = 24;
 export const load = (F) => loadKit(F);
-const SHOTS = [[0, shot1], [1.6, shot2], [3.0, shot3], [4.5, shot4], [5.6, shot5], [8.2, shot6], [9.3, shot7]];
-const HITS = [[0.42, 9], [0.72, 12], [1.02, 16], [5.12, 8], [5.24, 11], [5.34, 16], [5.46, 34, 0.14], [6.02, 8], [7.0, 46, 0.24], [8.38, 8], [8.88, 10]];
+const SHOTS = [[0, shot1], [1.6, shot2], [3.0, shot3], [4.5, shot4], [5.25, shot5], [8.2, shot6], [9.3, shot7]];
+const HITS = [[0.42, 9], [0.72, 12], [1.02, 16], [4.6, 11], [4.74, 14], [4.88, 18], [5.08, 34, 0.14], [6.07, 9], [7.0, 46, 0.24], [8.38, 8], [8.88, 10]];
 const STRIKES = [{ t: 7.0, x: 640, y: 310, k: 1.5, col: "#f3e8ff", ink: "#12052c", flat: 2, cut: 0.45 }];
 
 export function draw(F, t) {

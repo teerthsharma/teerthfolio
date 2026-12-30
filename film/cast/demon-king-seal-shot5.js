@@ -11,8 +11,9 @@ import * as K from "./demon-king-seal-kit.js";
 import { GAP, wayOut } from "./demon-king-seal-shot4.js";
 
 export const DUR = 2.6;
-export const PLACE = 0.75, HIT = 1.4; // seconds into the shot
-const VP = [640, 318], EYES = [[568, 200], [690, 192]];
+export const PLACE = 1.1, HIT = 1.4; // the face half; the hit, counted on the walls' own clock, which starts at PLACE - 0.75
+const LATE = PLACE - 0.75;
+const VP = [640, 318], EYES = [[568, 213], [690, 206]];
 
 // the walls as a tiling of broken pieces over the picture. uB: x, y of the look, how far the cracks have run, how far the pieces have parted
 const SHATTER = glsl`
@@ -56,9 +57,6 @@ void main() {
   vec3 fire = (vec3(3., 2.1, 1.7) * exp(-ew / 2.2) + vec3(1.1, .18, .34) * exp(-ew / 5.) + vec3(.2, .03, .34) * exp(-ew / 16.)) * flick * live * smoothstep(.02, .3, part);
   c += fire;
   c += (vec3(1.3, .85, 2.5) * lit * (e < w ? young : 1.) * mix(1., .1, smoothstep(.1, .5, part)) + vec3(.7, .35, 1.8) * rays * young) * on;
-  // sparks lifting off the edges into the openings
-  vec2 sq = vec2(p.x + 14. * sin(p.y * .03 + uT * 4.), p.y + uT * 120.) / 9.; float spark = step(.93, hash(floor(sq))) * smoothstep(.38, .12, length(fract(sq) - .5));
-  c += vec3(3., 1.5, .9) * spark * gap * on * part * exp(-(w - e) / 18.);
   c += vec3(2.2, 1.9, 3.) * exp(-r * r / 3000.) * young * on;
   o = vec4(c, 1);
 }`;
@@ -74,11 +72,11 @@ function glint(P, [x, y], age) {
   for (const [dx, dy, w] of [[len, -len * 0.55, 7], [len * 0.3, len * 0.8, 4]]) P.line([[x - dx, y - dy], [x, y], [x + dx, y + dy]], [0, 1 + w * k, 0], [2.6, 2.3, 3.2], { add: 1, soft: 1.5, a1: 0.3 + 0.7 * k, wob: 0 });
 }
 function face(F, t) {
-  const up = smooth(0.1, 0.5, t), k = smooth(0, PLACE, t), seen = smooth(0.28, 0.42, t), age = t - 0.42;
+  const up = smooth(0.45, 0.85, t), k = smooth(0, PLACE, t), seen = smooth(0.74, 0.86, t), age = t - 0.82;
   E.walls(F, 5.6 + t, { vp: [640, 330], shut: 1, gap: GAP + 300, circles: 0.09 + 0.12 * seen });
-  const tilt = smooth(0.16, 0.38, t), cam = { x: mix(664, 640, tilt), y: mix(362, mix(276, 256, up), tilt), zoom: mix(3.05, mix(2.3, 2.65, k), tilt) + 0.07 * Math.exp(-Math.max(0, age) * 10) * ramp(0, 0.04, age), roll: -0.03 }; // the mouth stays above the spoken line
+  const tilt = smooth(0.52, 0.76, t), cam = { x: mix(664, 640, tilt), y: mix(362, mix(276, 256, up), tilt), zoom: mix(3.05, mix(2.3, 2.65, k), tilt) + 0.07 * Math.exp(-Math.max(0, age) * 10) * ramp(0, 0.04, age), roll: -0.03 }; // the mouth stays above the spoken line
   F.cels((P) => H.flakes(P, 5.6 + t * 2), { x: 640, y: 360, zoom: 1.2 });
-  F.cels((P) => H.bust(P, { t: twos(t), smile: 0.05 + 1.05 * outBack(ramp(0.06, 0.22, t)), lift: 0.1 + 0.45 * outBack(ramp(0.4, 0.75, t)), pitch: mix(0.14, -0.1, up), roll: -0.02, yaw: 0, open: t < 0.3 ? mix(0.75, 0.4, ramp(0.12, 0.28, t)) : mix(0.4, 1, outBack(ramp(0.3, 0.45, t))), glow: 0.55 + 1.05 * seen }), cam);
+  F.cels((P) => H.bust(P, { t: twos(t), smile: 0.05 + 1.05 * outBack(ramp(0.14, 0.36, t)), lift: 0.1 + 0.45 * outBack(ramp(0.8, 1.08, t)), pitch: mix(0.14, -0.1, up), roll: -0.02, yaw: 0, open: t < 0.79 ? mix(0.95, 0.5, ramp(0.6, 0.74, t)) : 1, wide: outBack(ramp(0.79, 0.88, t)), glow: 0.55 + 1.05 * seen }), cam);
   // before the eyes open he is nearly in the dark; then they are the lamp
   F.cels((P) => {
     if (seen < 1) P.fill([[0, 0, 1], [1280, 0, 1], [1280, 720, 1], [0, 720, 1]], { col: "#04010c", a1: 0.36 * (1 - seen), wob: 0 });
@@ -116,30 +114,29 @@ function watcher(P, t, lit, red) {
     L([[640, 450], [634, 564], [644, 720]], [3, 9, 5], [0.3, 0.14, 0.75], { z: 41 });
   });
 }
-// burning pieces of the walls coming on past him
+// burning pieces of the walls coming on past him: solid black, one edge alight; drawn behind him, so none crosses his head or tail
 function pieces(P, a) {
   for (let i = 0; i < 18; i++) {
     const an = 6.2832 * hash(i + 41), u = a * (0.9 + hash(i + 42)) - 0.25 * hash(i + 43);
     if (u <= 0) continue;
-    const d = 90 + 620 * u ** 1.5, x = 640 + Math.cos(an) * d * 1.25, y = 318 + Math.sin(an) * d * 0.75 + 140 * u * u, s = 5 + u * u * (30 + 70 * hash(i + 44)), th = an + u * 5 * (hash(i + 45) - 0.5);
+    const d = 240 + 560 * u ** 1.5, x = 640 + Math.cos(an) * d * 1.25, y = 318 + Math.sin(an) * d * 0.75 + 140 * u * u, s = 14 + u * u * (30 + 70 * hash(i + 44)), th = an + u * 5 * (hash(i + 45) - 0.5);
     const q = [[0, 1.5], [1.3, 0.55], [2.5, 0.9], [3.6, 0.5], [4.9, 1]].map(([b, r]) => [x + s * r * Math.cos(th + b), y + s * r * Math.sin(th + b), 1]);
-    P.fill(q, { col: "#070312", col2: "#23104c", grad: [x - s, y - s, x + s, y + s], hard: 0.6, wob: 0 });
-    P.line([q[3], q[4], q[0], q[1]], [0, s * 0.22, s * 0.18, 0], [2.8, 1.1, 0.9], { add: 0.4, wob: 3 });
-    P.line([q[4], q[0]], [0, s * 0.07, 0], [3, 2.6, 2.6], { wob: 2 });
-    for (let j = 0; j < 5; j++) { const v = hash(i * 9 + j), ex = x - Math.cos(an) * s * (1 + 2 * v) + 16 * Math.sin(j * 2.2 + u * 9), ey = y - Math.sin(an) * s * v - 60 * v * u; P.fill(oval(ex, ey, 2 + 3 * (1 - v), 3 + 4 * (1 - v), 6), { col: [3, 1.3 + v, 0.8 + 2 * v], wob: 0 }); }
+    P.fill(q, { col: "#040109", wob: 0 });
+    P.line([q[3], q[4], q[0]], [0, 3 + s * 0.2, 0], [2.9, 1.2, 1.1], { wob: 2 });
   }
 }
 function walls(F, t) {
-  const still = Math.min(t, 1.25), z = 1 + 0.07 * smooth(PLACE, 1.25, still) + 0.035 * outCubic(ramp(HIT, HIT + 0.15, t)) + 0.05 * inCubic(ramp(HIT, DUR, t));
-  const cam = { x: 640, y: 360, zoom: z }, open = smooth(PLACE, 1.2, still);
+  const still = Math.min(t, 1.25), z = 1 + 0.07 * smooth(0.75, 1.25, still) + 0.035 * outCubic(ramp(HIT, HIT + 0.15, t)) + 0.05 * inCubic(ramp(HIT, DUR, t));
+  const cam = { x: 640, y: 360, zoom: z }, open = smooth(0.75, 1.2, still);
   E.walls(F, 6 + still, { vp: VP, shut: 1, gap: GAP, circles: 0.09 + 0.4 * open }, cam);
   F.cels((P) => {
     wayOut(P, VP, 0.35, 1);
     [[560, 0.78], [420, 0.87], [305, 0.96], [215, 1.05], [140, 1.14]].forEach(([r, t0], i) => K.circle(P, VP[0], VP[1], r, (i % 2 ? -1 : 1) * still * 0.4, ramp(t0, t0 + 0.14, t)));
   }, cam);
   if (t >= HIT) shatter(F, t, VP[0], VP[1] - 8, 0.25 + 0.95 * ramp(HIT, HIT + 0.22, t), smooth(HIT + 0.3, DUR + 0.08, t));
+  if (t > HIT + 0.3) F.cels((P) => pieces(P, t - HIT - 0.3));
   F.cels((P) => watcher(P, t, smooth(HIT, HIT + 0.08, t), smooth(HIT + 0.55, DUR - 0.1, t)), cam);
-  if (t > HIT + 0.3) F.cels((P) => { pieces(P, t - HIT - 0.3); H.flakes(P, 2 + (t - HIT) * 9, true); });
+  if (t > HIT + 0.3) F.cels((P) => H.flakes(P, 2 + (t - HIT) * 9, true));
   return { ...K.LOOK, bloom: t >= HIT ? 0.45 : 0.75, knee: t >= HIT ? 1.15 : 0.9, vig: 0.4 };
 }
-export const shot5 = (F, t) => (t < PLACE ? face(F, t) : walls(F, t));
+export const shot5 = (F, t) => (t < PLACE ? face(F, t) : walls(F, t - LATE));

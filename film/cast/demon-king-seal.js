@@ -50,17 +50,17 @@ export function sign(P, x, y, r, spin, { disc = true, fat = 1, glow = 1, star = 
   P.fill(Array.from({ length: 12 }, (_, i) => { const a = spin - 1.0472 + i * 0.5236, k = (i % 2 ? 0.075 : 0.235) * star; return [x + r * k * Math.cos(a), y + r * k * Math.sin(a), 1]; }), { ...q, col: [2.7 * glow, 2.3 * glow, 3.2 * glow] });
   P.fill(Array.from({ length: 16 }, (_, i) => [x + 0.26 * r * star * Math.cos(i * 0.3927), y + 0.26 * r * star * Math.sin(i * 0.3927)]), { ...q, col: [0.6, 0.25, 1.2], add: 1, soft: r * 0.14 * star });
 }
-const LID = [[504, 195, 1], [536, 197], [570, 200], [602, 204], [630, 210, 1]];
-const LOW = [[630, 210], [614, 236], [592, 251], [566, 255], [536, 245], [516, 221], [504, 195, 1]];
+const LID = [[502, 209, 1], [534, 214], [570, 217], [596, 218], [610, 219, 1]];
+const LOW = [[610, 219], [601, 238], [587, 250], [566, 255], [540, 249], [518, 232], [502, 209, 1]];
 export function eye(P, side, o) {
   const c = side ? 694 : 586;
   P.with((x, y) => [c + (x - c) * 1.11, 216 + (y - 216) * 1.11, 1.11], () => orb(P, side, o));
 }
 function orb(P, side, o) {
-  const { shut = false, glow = 1, look = [0, 0], open = 1, spin = 0.04 * Math.sin((o.t ?? 0) * 2), detail = false } = o, m = side ? flip : id;
+  const { shut = false, glow = 1, look = [0, 0], open = 1, wide = 0, spin = 0.04 * Math.sin((o.t ?? 0) * 2), detail = false } = o, m = side ? flip : id;
   const fine = { wob: 0, step: 1 };
-  P.fill(m([[500, 178, 1], [548, 174], [598, 184], [628, 205, 1], [608, 232], [588, 250], [544, 248], [510, 224]]), { z: 13, col: "#2a2038", a1: 0.6, soft: 6 });
-  const top = LID.map(([x, y, c], i) => [x, i && i < 4 ? mix(y + 34, y, open) : y, c]);
+  P.fill(m([[500, 178, 1], [548, 174], [598, 184], [622, 205, 1], [596, 214], [550, 212], [508, 204]]), { z: 13, col: "#2a2038", a1: 0.45, soft: 6 });
+  const top = LID.map(([x, y, c], i) => [x, i && i < 4 ? mix(y + 34, y, open) - 21 * wide : y - 6 * wide, c]);
   if (shut) {
     P.fill(m([...LID, ...LOW.slice(1, -1)]), { z: 14, col: "#8b8496", col2: "#453d55", grad: [570, 250, 570, 196], hard: 0.6, ink: INK, inkW: 2, ...fine });
     P.line(m([[504, 203], [534, 224], [570, 233], [604, 229], [630, 212]]), [3, 10, 11, 9, 3], INK, { z: 15, ...fine });
@@ -69,9 +69,9 @@ function orb(P, side, o) {
   }
   const shape = m([...top, ...LOW.slice(1, -1)]), c = m([[571, 228]])[0], e = [c[0] + look[0], c[1] + look[1]], R = 31;
   P.fill(ring(e[0], e[1], 56, 36), { z: 14, col: [0.2 * glow, 0.03 * glow, 0.55 * glow], add: 1, soft: 18, wob: 0, cut: shape });
-  P.fill(shape, { z: 14, col: "#7a68a8", col2: "#e4dcff", grad: [c[0], 204, c[0], 234], hard: 0.35, ink: INK, inkW: 3, ...fine });
+  P.fill(shape, { z: 14, col: "#7a68a8", col2: "#e4dcff", grad: [c[0], 214, c[0], 244], hard: 0.35, ...fine });
   const cl = { z: 14, clip: shape, ...fine };
-  P.fill(ring(e[0], e[1], R, R, 48), { ...cl, col: [0.34 * glow, 0.01, 0.95 * glow], ink: "#1c0440", inkW: 4 });
+  P.fill(ring(e[0], e[1], R, R, 48), { ...cl, col: [0.34 * glow, 0.01, 0.95 * glow], ink: "#1c0440", inkW: 1.2 });
   for (const [k, col, soft] of [[26, [0.68, 0.09, 1.65], 5], [21, [1.2, 0.5, 2.3], 6], [15, [1.9, 1.5, 2.8], 7]]) P.fill(ring(e[0], e[1], k, k, 48), { ...cl, col: col.map((v) => v * glow), soft });
   if (detail) for (let i = 0; i < 150; i++) {
     const a = i * 0.0419 + 0.02 * hash(i), r0 = 16 + 7 * hash(i + 4), r1 = 25 + 6 * hash(i + 8);
@@ -80,14 +80,14 @@ function orb(P, side, o) {
   P.fill(ring(e[0], e[1], 21, 21, 40), { ...cl, col: "#14022e", soft: 6 });
   sign(P, e[0], e[1], 27, spin, { ...cl, disc: false, fat: 1.45 });
   P.fill(m([[496, 180], [640, 180], [640, 210], [602, top[3][1] + 5], [570, top[2][1] + 5], [536, top[1][1] + 5], [496, 199]]), { ...cl, col: "#2a0860", a1: 0.4, soft: 3 });
-  P.fill([[e[0] - 18, e[1] - 13, 1], [e[0] - 14, e[1] - 19, 1], [e[0] - 10, e[1] - 13, 1], [e[0] - 14, e[1] - 9, 1]], { ...cl, col: [2.8, 2.6, 3.2] });
-  P.fill(m([...top, [620, 194], [594, 184], [560, 181], [528, 183], [508, 188]]), { z: 15, col: "#726a86", col2: "#4b4361", grad: [560, 182, 566, 200], hard: 0.4, ...fine });
+  P.fill([[e[0] - 18, e[1] - 5, 1], [e[0] - 14, e[1] - 11, 1], [e[0] - 10, e[1] - 5, 1], [e[0] - 14, e[1] - 1, 1]], { ...cl, col: [2.8, 2.6, 3.2] });
+  P.fill(m([...top, [614, 200], [594, 184], [560, 181], [528, 183], [506, 192]]), { z: 15, col: "#726a86", col2: "#4b4361", grad: [560, 188, 566, 214], hard: 0.4, ...fine });
   P.line(m([[510, 187], [534, 182], [566, 181], [598, 186], [622, 198]]), [0, 2.2, 2.6, 2, 0], INK, { z: 15, a1: 0.85, ...fine });
   P.line(m(top), [4, 10, 11, 10, 4], INK, { z: 15, ...fine });
-  P.line(m([[506, 196], [494, 191], [486, 184]]), [7, 3.4, 0], INK, { z: 15, ...fine });
-  P.line(m([[524, 234], [544, 250], [570, 256], [596, 251], [616, 234]]), [0, 2.8, 3, 2.4, 0], INK, { z: 15, ...fine });
+  P.line(m([[506, 209], [494, 205], [486, 197]]), [7, 3.4, 0], INK, { z: 15, ...fine });
+  P.line(m([[524, 238], [544, 250], [566, 255], [588, 250], [600, 239]]), [0, 1.4, 1.6, 1.2, 0], "#3a2c56", { z: 15, ...fine });
   // the burn spills up over the heavy lid
-  P.fill(ring(...m([[574, 193]])[0], 46, 13), { z: 16, col: [0.17 * glow, 0.04 * glow, 0.4 * glow], add: 1, soft: 15, wob: 0 });
+  P.fill(ring(...m([[566, 212]])[0], 46, 13), { z: 16, col: [0.17 * glow, 0.04 * glow, 0.4 * glow], add: 1, soft: 15, wob: 0 });
 }
 // white-cored violet fire rooted at the outer eye corner, swept up and back
 export function flame(P, side, t, k) {
@@ -105,7 +105,7 @@ export function flame(P, side, t, k) {
 // ---- head ---------------------------------------------------------------------------------------------------------------------------
 const smirk = (k = 1) => (x, y) => { const [a, b] = sober(...muzzle(x, y)), d = a - 640; return [a, b - 8 * smooth(20, 70, -d) * smooth(262, 282, b) - 45 * k * smooth(12, 84, d) * (1 - smooth(100, 140, d)) * smooth(250, 280, b) * (1 - smooth(310, 345, b))]; };
 const jaw = (x, y) => [640 + (x - 640) * (1 - 0.18 * smooth(280, 385, y)), y - 10 * smooth(310, 392, y)];
-const calm = (P) => { const D = Object.create(P); D.line = (q, w, c, f = {}) => { if (!(f.z >= 14 && f.z <= 18 && q.every((p) => p[1] >= 150 && p[1] <= 216)) && !(f.a1 === 0.65 && q.every((p) => p[1] >= 300))) P.line(q, w, c, f); }; return D; };
+const calm = (P) => { const D = Object.create(P); D.line = (q, w, c, f = {}) => { if (!(f.z >= 10 && f.z <= 18 && q.every((p) => p[1] >= 150 && p[1] <= 250)) && !(f.a1 === 0.65 && q.every((p) => p[1] >= 300))) P.line(q, w, c, f); }; return D; };
 const face = (P, o) => P.with(smirk(o.smile), () => sealHead(calm(P), { t: o.t, grin: 0, four: false, open: 0, low: 0, pal: { fur: "#a39dae", dark: "#645c76", light: "#d0cad4", pale: "#e2dcdc", nose: "#2b2734", ink: INK } }));
 
 export function head(P, o = {}) {
@@ -114,8 +114,8 @@ export function head(P, o = {}) {
     P.with(jaw, () => face(P, o));
     const c = { z: 6, clip: FACE, wob: 0 };
     // one hard shadow edge down the right side, one fold under the chin
-    P.fill([[692, 90], [672, 168], [678, 214], [668, 232, 1], [702, 262], [718, 292], [700, 334], [668, 372], [648, 404], [800, 404], [800, 90]], { ...c, col: "#1d1234", a1: 0.7 });
-    P.fill([[586, 322], [640, 318], [694, 324], [684, 356], [640, 376], [596, 356]], { ...c, z: 20, col: "#cbc5d2", col2: "#877f98", grad: [640, 340, 690, 368], hard: 0.9, soft: 0.8 });
+    P.fill([[692, 90], [672, 168], [678, 214], [668, 232, 1], [702, 262], [718, 292], [736, 300], [800, 300], [800, 90]], { ...c, col: "#1d1234", a1: 0.7 });
+    P.with(jaw, () => P.with(smirk(o.smile), () => chin(P)));
     P.line([[580, 350], [608, 372], [642, 379], [678, 368], [702, 344]], [0, 3.6, 4.4, 3.6, 0], INK, { z: 21, a1: 0.8 });
     P.fill([[506, 240], [532, 232], [552, 250], [538, 270], [522, 306], [510, 300]], { ...c, col: "#cfc6e6", a1: 0.6, soft: 2 });
     P.fill([[578, 256], [596, 244], [616, 240], [604, 254], [590, 270], [580, 282]], { ...c, z: 26, col: "#e6ded8", a1: 0.4, soft: 3 });
@@ -139,6 +139,15 @@ export function head(P, o = {}) {
     P.fill(ring(640, 224, 17, 32), { z: 24, col: [0.14, 0.035, 0.34], add: 1, soft: 14, wob: 0 });
     if (!o.shut) for (const s of [0, 1]) flame(P, s, o.t ?? 0, (o.glow ?? 1) * (s ? 0.85 : 1));
   });
+}
+
+// one grey under the lip line, a band of bounced light on the rim and one shadow round the jaw, so only the muzzle reads light
+function chin(P) {
+  const q = [[564, 283, 1], [585, 296], [612, 297.5], [640, 290.5, 1], [668, 297.5], [695, 296], [716, 283, 1], [768, 284], [770, 322], [724, 374], [640, 394], [596, 374], [564, 344], [554, 306]];
+  const c = { z: 22, clip: q, wob: 0 };
+  P.fill(q, { z: 22, col: "#8d879d", wob: 0 });
+  P.fill([[566, 334], [600, 358], [642, 370], [684, 356], [716, 330], [712, 420], [570, 420]], { ...c, col: "#9d98ac", soft: 7 });
+  P.fill([[714, 282], [712, 316], [694, 344], [664, 364], [630, 374], [598, 380], [640, 420], [800, 420], [800, 270]], { ...c, col: "#625a7a", soft: 1.5 });
 }
 
 // ---- body: the black coat with its high collar, white and gold edging, and the cape that moves by itself ------------------------------
@@ -168,7 +177,7 @@ export function cape(P, o = {}) {
 }
 export const body = (P, o = {}) => torso(P, o);
 function torso(P) {
-  P.fill([[548, 344], [640, 384], [732, 344], [756, 430], [748, 500], [640, 548], [532, 500], [524, 430]], { col: "#b8b2c4", col2: "#4a4064", grad: [650, 400, 690, 420], hard: 0.95, jag: 8, tex: 0.3 });
+  P.fill([[548, 344], [640, 384], [732, 344], [756, 430], [748, 500], [640, 548], [532, 500], [524, 430]], { col: "#7b738e", col2: "#453c5e", grad: [600, 400, 740, 520], hard: 0, tex: 0.3 });
   const HULL = [[640, 450], [574, 428], [520, 388], [440, 416], [330, 452], [248, 506], [214, 610], [196, 840], [1084, 840], [1066, 610], [1032, 506], [950, 452], [840, 416], [760, 388], [706, 428]];
   coat(P, HULL);
   for (const [s, m] of sides.entries()) {
@@ -181,7 +190,7 @@ function torso(P) {
   P.fill([[622, 430], [658, 430], [692, 560], [700, 840], [580, 840], [588, 560]], { col: "#e2d6c4", col2: "#9c8ba0", grad: [620, 520, 690, 580], hard: 0.45, tex: 0.3, ink: INK, inkW: 3 });
 }
 // the back of the stand-up collar, behind the head
-function collarBack(P) {
+export function collarBack(P) {
   P.fill([[420, 250, 1], [500, 292], [640, 306], [780, 292], [860, 250, 1], [844, 350], [800, 436], [640, 480], [480, 436], [436, 350]], { col: "#2a1650", col2: "#0b0618", grad: [500, 300, 600, 440], hard: 0.4, ink: INK, inkW: 4.5 });
 }
 // its front, over the jaw: two blades up to the cheeks, open down the chest
