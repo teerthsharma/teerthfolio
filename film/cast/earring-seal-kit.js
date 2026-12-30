@@ -89,10 +89,10 @@ export function ground(P, y, { col = "#7d9cc8", col2 = "#1d2c54" } = {}) {
 }
 
 // the blade's path as a woodblock print: thick black contour, four flat bands, foam claws. Only u in from..to is drawn
-export function ribbon(P, pts, width, t, { pal = WATER, claw = 1, seed = 0, side = 1, from = 0, to = 1, ink = 1 } = {}) {
+export function ribbon(P, pts, width, t, { pal = WATER, claw = 1, seed = 0, side = 1, from = 0, to = 1, ink = 1, blunt = 0 } = {}) {
   if (to - from < 0.02) return;
   const c = curve(pts, false, 6), n = c.length, lo = Math.round(from * (n - 1)), hi = Math.round(to * (n - 1));
-  const at = (i, k) => { const a = c[Math.max(0, i - 1)], b = c[Math.min(n - 1, i + 1)], l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, u = i / (n - 1), w = side * width * Math.sin(Math.PI * (0.03 + 0.94 * u)) ** 0.8 * (1 + 0.1 * Math.sin(u * 17 - t * 6 + seed)); return [c[i][0] - ((b[1] - a[1]) / l) * w * k, c[i][1] + ((b[0] - a[0]) / l) * w * k]; };
+  const at = (i, k) => { const a = c[Math.max(0, i - 1)], b = c[Math.min(n - 1, i + 1)], l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, u = i / (n - 1), w = side * width * mix(Math.sin(Math.PI * (0.03 + 0.94 * u)) ** 0.8, 1, u > 0.5 ? blunt : 0) * (1 + 0.1 * Math.sin(u * 17 - t * 6 + seed)); return [c[i][0] - ((b[1] - a[1]) / l) * w * k, c[i][1] + ((b[0] - a[0]) / l) * w * k]; };
   const ids = []; for (let i = lo; i < hi; i += 3) ids.push(i); ids.push(hi);
   if (ids.length < 3) return;
   const band = (k0, k1) => [...ids.map((i) => at(i, k0(i / n))), ...ids.map((i) => at(i, k1(i / n))).reverse()];
@@ -145,21 +145,58 @@ export function tinted(P, col, k) {
   D.line = (q, w, c, f = {}) => P.line(q, w, f.add ? c : m(c), f);
   return D;
 }
-// the dragon the stroke ends in: its head at (x, y), looking along ang, printed like the water, black contour round flat fire
-export function dragon(P, x, y, ang, s, t) {
-  const c = Math.cos(ang), n = Math.sin(ang), m = c < 0 ? -1 : 1;
-  P.with((px, py) => { const u = px * s, v = py * s * m; return [x + u * c - v * n, y + u * n + v * c, s]; }, () => {
-    const ink = { ink: FIRE.edge, inkW: 8 };
-    for (const [i, q] of [[0, [[-20, -60], [-120, -120], [-250, -96, 1], [-140, -78], [-60, -20]]], [1, [[-40, 40], [-150, 96], [-280, 70, 1], [-150, 56], [-50, 0]]], [2, [[-60, -40], [-190, -44], [-300, 4, 1], [-160, -4], [-60, 16]]]]) P.fill(q.map(([a, b, k]) => [a, b + 8 * Math.sin(t * 9 + i + a * 0.02), k ?? 0]), { ...ink, col: i === 1 ? FIRE.body : FIRE.mid, col2: FIRE.light, grad: [-40, 0, -260, 0], hard: 0.4 });
-    for (const q of [[[10, -66], [-60, -138], [-168, -168, 1], [-104, -128], [-50, -56]], [[-40, -108], [-44, -160], [-4, -198, 1], [-20, -146], [-4, -112]]]) P.fill(q, { ...ink, col: "#fff0c8", col2: "#c88430", grad: [0, -70, -120, -180], hard: 0.4 });
-    P.fill([[-40, -54], [40, -86], [116, -74], [182, -46], [216, -54], [226, -22], [196, 0], [120, 8], [40, 14], [-20, 46]], { ...ink, col: FIRE.mid, col2: FIRE.body, grad: [60, -80, 80, 20], hard: 0.6, rim: FIRE.light, rimW: 14, rimDir: [0, -1] });
-    P.fill([[-20, 30], [50, 34], [110, 62], [176, 92], [196, 120, 1], [130, 120], [52, 100], [-10, 74]], { ...ink, col: FIRE.body, col2: "#6a0c08", grad: [60, 30, 100, 120], hard: 0.5 });
-    P.fill([[20, 14], [120, 8], [196, 0], [120, 40], [110, 62], [50, 34]], { col: "#2a0204" });
-    for (const [a, b, h] of [[60, 12, 26], [96, 10, 20], [132, 8, 34], [170, 4, 22], [70, 42, -24], [112, 64, -30], [150, 80, -22]]) P.fill([[a - 12, b, 1], [a + 12, b, 1], [a + 4, b + h, 1]], { col: "#fff6d8", ink: FIRE.edge, inkW: 3 });
-    P.fill([[52, -52, 1], [92, -66], [128, -50, 1], [94, -34]], { col: [2.4, 1.9, 0.5], ink: FIRE.edge, inkW: 6 });
-    P.line([[96, -60], [92, -40]], [3, 9, 3], FIRE.edge);
-    P.line([[36, -72], [82, -86], [138, -62]], [0, 16, 0], FIRE.edge);
-    P.fill(oval(210, -40, 9, 7, 8), { col: FIRE.edge });
-    for (const d of [-1, 1]) { const q = [[200, -18 + 16 * d], [250, -40 + 70 * d], [200 - 40, -30 + 150 * d + 14 * Math.sin(t * 8 + d)], [80, -30 + 170 * d]]; P.line(q, [12, 9, 6, 0], FIRE.edge); P.line(q, [6, 4, 2.6, 0], FIRE.foam); }
+// the dragon the stroke ends in: its neck joins at (x, y), its long snout looks along ang; jaw is how far it gapes (radians)
+const along = (x, y, ang, s) => { const c = Math.cos(ang), n = Math.sin(ang), m = c < 0 ? -1 : 1; return (px, py) => { const u = px * s, v = py * s * m; return [x + u * c - v * n, y + u * n + v * c, s]; }; };
+export const SNOUT = 325; // neck to nose tip, at s = 1
+// eight thin tongues of flame in the body's own bands where a beast would have ears; drawn behind the hero with the neck
+export function mane(P, x, y, ang, s, t) {
+  P.with(along(x, y, ang, s), () => {
+    [[36, -86, -0.62, 190], [6, -84, -0.4, 230], [-28, -68, -0.24, 215], [-46, -38, -0.1, 240], [-48, -2, 0.04, 200], [-40, 32, 0.18, 180], [-22, 62, 0.34, 150], [8, 76, 0.54, 120]].forEach(([rx, ry, a, len], i) => {
+      const c = -Math.cos(a), n = Math.sin(a), at = (u, v, k) => { const w = v + 16 * Math.sin(u * 4.6 - t * 11 + i * 1.9) * u; return [rx + c * u * len - n * w, ry + n * u * len + c * w, k]; };
+      const tongue = (k, l) => [at(-0.06, -22 * k), at(0.3 * l, -20 * k), at(0.66 * l, -9 * k), at(l, 5 * k, 1), at(0.62 * l, 11 * k), at(0.28 * l, 22 * k), at(-0.06, 22 * k)];
+      P.fill(tongue(1, 1), { col: i % 2 ? FIRE.mid : FIRE.body, col2: FIRE.mid, grad: [...at(0, 0).slice(0, 2), ...at(1, 0).slice(0, 2)], hard: 0.5, ink: FIRE.edge, inkW: 7 });
+      P.fill(tongue(0.52, 0.78), { col: FIRE.light, col2: FIRE.foam, grad: [...at(0, 0).slice(0, 2), ...at(0.8, 0).slice(0, 2)], hard: 0.6 });
+    });
+  });
+}
+export function dragon(P, x, y, ang, s, t, jaw = 0.34) {
+  P.with(along(x, y, ang, s), () => {
+    const ink = { ink: FIRE.edge, inkW: 8 }, ivory = { col: "#fff6d8", ink: FIRE.edge, inkW: 3 };
+    const horn = (q, w) => { P.line(q, w.map((v) => v + 8), FIRE.edge); P.line(q, w, "#fff0c8"); P.line(q.map(([a, b]) => [a, b + 5]), w.map((v) => v * 0.34), "#c88430"); };
+    horn([[26, -74], [-50, -124], [-150, -134], [-268, -96]], [30, 22, 12, 0]);
+    horn([[78, -84], [10, -156], [-92, -186], [-224, -176]], [34, 24, 13, 0]);
+    // the lower jaw, hung on a hinge at (46, 24)
+    const cj = Math.cos(jaw), sj = Math.sin(jaw), J = (u, v, k) => [46 + (u - 46) * cj - (v - 24) * sj, 24 + (u - 46) * sj + (v - 24) * cj, k];
+    if (jaw > 0.02) {
+      P.fill([[40, 14], [160, 6], [300, -2], J(296, 24), J(170, 28), J(40, 30)], { col: "#2a0204", col2: "#7c0c12", grad: [50, 20, 250, 60], hard: 0.4 });
+      P.fill([J(52, 34), J(120, 12), J(200, 16), J(252, 2), J(232, 26), J(130, 34)], { col: "#e8481c", col2: "#8c1008", grad: [...J(60, 30).slice(0, 2), ...J(240, 10).slice(0, 2)], hard: 0.4, ink: FIRE.edge, inkW: 3 });
+    }
+    const lower = [J(-40, 34), J(46, 26), J(160, 24), J(262, 18), J(298, 22), J(292, 44), J(232, 60), J(140, 70), J(50, 90), J(-46, 84), J(-92, 92, 1), J(-48, 58)];
+    P.fill(lower, { ...ink, col: FIRE.mid, col2: FIRE.body, grad: [...J(60, 30).slice(0, 2), ...J(60, 90).slice(0, 2)], hard: 0.55 });
+    P.line([J(-50, 58), J(40, 56), J(140, 46), J(250, 34)], [30, 26, 17, 0], FIRE.light, { clip: lower });
+    P.line([J(-46, 76), J(60, 76), J(170, 60)], [0, 9, 0], FIRE.foam, { clip: lower });
+    for (const [u, h] of [[88, 18], [126, 22], [166, 18], [208, 24], [262, 44]]) P.fill([J(u - 11, 28, 1), J(u + 11, 28, 1), J(u + 5, 28 - h, 1)], ivory);
+    // the skull and the long ridged snout
+    const skull = [[-44, -82], [16, -88], [62, -104], [108, -96], [134, -68], [166, -66, 1], [178, -54], [204, -58, 1], [216, -46], [240, -48, 1], [256, -46], [268, -68], [296, -72], [318, -52], [325, -22], [312, 2], [300, 10, 1], [220, 8], [120, 16], [50, 26], [4, 56], [-46, 70], [-20, 44], [-84, 40, 1], [-34, 12], [-100, -10, 1], [-42, -26], [-92, -62, 1]];
+    P.fill(skull, { ...ink, col: FIRE.mid, col2: FIRE.body, grad: [120, -90, 140, 24], hard: 0.6, rim: FIRE.light, rimW: 12, rimDir: [0, -1] });
+    // the body's stripes running on out of the neck into the jaw
+    P.line([[-60, -66], [10, -72], [64, -86], [124, -66]], [24, 20, 13, 0], FIRE.foam, { clip: skull });
+    P.line([[-60, -26], [30, -24], [110, -30], [200, -34], [268, -42]], [40, 34, 22, 14, 0], FIRE.light, { clip: skull });
+    P.line([[-60, 22], [30, 4], [120, -2], [230, -10], [300, -12]], [26, 22, 14, 8, 0], FIRE.body, { clip: skull });
+    P.line([[-60, 48], [0, 36], [60, 16]], [20, 15, 0], FIRE.light, { clip: skull });
+    for (const [a, b] of [[146, -52], [184, -44], [222, -36]]) P.line([[a - 14, b - 12], [a + 2, b], [a - 2, b + 16]], [0, 6, 0], FIRE.edge, { clip: skull });
+    // the flared nostril
+    P.fill([[258, -46], [274, -72], [302, -68], [312, -46], [294, -32], [272, -36]], { col: FIRE.foam, col2: FIRE.light, grad: [284, -72, 284, -32], hard: 0.5, ink: FIRE.edge, inkW: 8 });
+    P.fill([[276, -47], [290, -61], [303, -50], [290, -41]], { col: "#1c0306" });
+    P.line([[262, -30], [284, -22], [312, -34]], [0, 7, 0], FIRE.edge);
+    // the lip, the upper teeth, the fangs at the front
+    P.line([[30, 30], [60, 20], [160, 10], [262, 6], [308, 6]], [0, 9, 8, 8, 4], FIRE.edge);
+    for (const [u, h, k] of [[92, 20, 13], [130, 24, 13], [170, 22, 13], [210, 28, 13], [248, 24, 12], [286, 50, 16]]) P.fill([[u - k, 12 - u * 0.02, 1], [u + k, 11 - u * 0.02, 1], [u - 3, 11 + h, 1]], ivory);
+    // the eye under its heavy brow
+    P.fill([[70, -56, 1], [104, -74], [146, -52, 1], [110, -40]], { col: [2.4, 1.9, 0.5], ink: FIRE.edge, inkW: 7 });
+    P.line([[111, -66], [108, -46]], [3, 10, 3], FIRE.edge);
+    P.line([[46, -80], [96, -90], [158, -56]], [0, 20, 0], FIRE.edge);
+    // two whiskers streaming back off the nose
+    for (const d of [-1, 1]) { const q = [[258, -22 + 8 * d], [292, -6 + 82 * d], [210, -16 + 122 * d + 16 * Math.sin(t * 8 + d)], [70, -10 + 146 * d + 22 * Math.sin(t * 7 + d * 2)]]; P.line(q, [13, 10, 7, 0], FIRE.edge); P.line(q, [6.5, 4.6, 3, 0], FIRE.foam); }
   });
 }

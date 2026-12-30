@@ -53,13 +53,14 @@ void main() {
     float vor = (d2 - d1) / (2. * max(1., distance(s1, s2))) + wob, cut = off + wob * .5;
     float crack = smoothstep(-.12, .02, t - B[i].z), hot = smoothstep(.04, .14, t) * (1. - .5 * smoothstep(.35, .6, a));
     vec3 col = pix.rgb * (1. - .2 * smoothstep(.05, .2, t));
-    col += pix.a * vec3(.95, .34, .05) * exp(-cut / 60.) * hot * .8;
+    col += pix.a * vec3(.95, .34, .05) * exp(-cut / 60.) * hot * .8 * (1. - smoothstep(.1, .2, t));
     col = mix(col, vec3(.09, .015, .01) * pix.a, .8 * smoothstep(.08, .42, a));
     float e = min(t > .1 ? cut : 1e3, crack > 0. ? vor / max(crack, .05) : 1e3);
     float w = 3. + 7. * smoothstep(0., .12, a);
     vec3 fire = mix(vec3(2.6, 2.2, 1.2), vec3(1.7, .5, .03), smoothstep(.2 * w, .9 * w, e));
     fire = mix(fire, vec3(.7, .05, .02), smoothstep(w, 1.9 * w, e));
     col = mix(col, fire * pix.a, (1. - smoothstep(1.6 * w, 2.3 * w, e)));
+    col = mix(col, mix(vec3(2.5, 2.2, 1.3), vec3(1.9, 1.15, .2), smoothstep(3., 12., cut)) * pix.a, (1. - smoothstep(10., 15., cut)) * step(.1, t));
     acc = vec4(col, pix.a) + acc * (1. - pix.a);
   }
   o = acc;
@@ -85,6 +86,17 @@ function sparks(P, t) {
   });
 }
 
+// thick sparks pouring down out of the cut, across the teeth
+function pour(P, t) {
+  for (let i = 0; i < 150; i++) {
+    const a = t - 0.13 - 0.42 * hash(i + 401); if (a < 0 || a > 0.5) continue;
+    const u = 900 * (hash(i + 402) - 0.5), side = hash(i + 403) < 0.5 ? -1 : 1, vx = 130 * (hash(i + 404) - 0.5), vy = 230 + 260 * hash(i + 405), k = (4 + 8 * hash(i + 406) ** 2) * (1 - a / 0.55);
+    const at = (b) => [C[0] + T[0] * u + N[0] * side * 34 + vx * b, C[1] + T[1] * u + N[1] * side * 34 + vy * b + 900 * b * b];
+    P.line([at(Math.max(0, a - 0.07)), at(Math.max(0, a - 0.035)), at(a)], [0, k * 0.7, k], i % 3 ? [2.3, 1.3, 0.25] : [2.6, 2.3, 1.3], { wob: 0 });
+    P.fill(oval(...at(a), k * 0.7, k * 0.7, 8), { col: [2.6, 2.3, 1.3], wob: 0 });
+  }
+}
+
 export function shot9(F, t) {
   const u = smooth(0, 0.9, t), cam = { x: 640, y: 262, zoom: 1.5 };
   // it is frozen where it was cut: paint it alone, keep it, and break the picture of it
@@ -92,15 +104,18 @@ export function shot9(F, t) {
   F.cels((P) => body(P, 1.4), cam);
   const demon = keep(F);
   night(F, t, [250, 150, 170]);
-  const open = smooth(0.08, 0.2, t) * (1 - 0.75 * smooth(0.35, 0.9, t));
+  const open = smooth(0.0, 0.06, t) * (1 - smooth(0.1, 0.2, t)), dark = smooth(0.1, 0.2, t) * (1 - smooth(0.45, 0.8, t));
   F.cels((P) => {
     const along = (k) => [C[0] + T[0] * k, C[1] + T[1] * k];
     P.line([along(-800), along(0), along(800)], [20, 70, 20], [0.45, 0.12, 0.01], { add: 1, soft: 60, a1: open, wob: 0 });
     P.fill(oval(C[0], C[1], 520, 380), { col: [0.5, 0.14, 0.01], add: 1, soft: 300, a1: open, wob: 0 });
+    // what shows through the wound: cold dark night, and the snow falling in it
+    P.line([along(-800), along(0), along(800)], [130, 150, 130], "#030818", { a1: 0.9 * dark, soft: 36, wob: 0 });
+    for (let i = 0; i < 70; i++) { const [x, y] = along(1300 * (hash(i + 301) - 0.5)), r = 2 + 4 * hash(i + 303) ** 2; P.fill(oval(x + 90 * (hash(i + 302) - 0.5), y + 90 * (hash(i + 304) - 0.5) + ((t * (60 + 80 * hash(i))) % 40), r, r, 8), { col: "#dcecff", a1: dark, wob: 0 }); }
   });
   F.sky("ES_APART", { t, tex: demon, blend: "over" });
   F.cels((P) => {
-    const cut = 1 - outCubic(ramp(0.07, 0.3, t)), grow = outCubic(ramp(0, 0.06, t)), along = (k, v = 0) => [C[0] + T[0] * k + N[0] * v, C[1] + T[1] * k + N[1] * v];
+    const cut = 1 - outCubic(ramp(0.06, 0.2, t)), grow = outCubic(ramp(0, 0.06, t)), along = (k, v = 0) => [C[0] + T[0] * k + N[0] * v, C[1] + T[1] * k + N[1] * v];
     if (cut > 0) {
       const q = [along(-780), along(0), along(-780 + 1560 * grow)];
       q[1] = along(-780 + 780 * grow);
@@ -108,6 +123,7 @@ export function shot9(F, t) {
       P.line(q, [0, 22 * cut, 0], [2.6, 2.3, 1.6], { wob: 0 });
     }
     sparks(P, t);
+    pour(P, t);
   });
   snow(F, t, { n: 120, near: 10, seed: 23 });
   return { ...POST, bloom: 0.72, vig: 0.5, flash: 0.22 * Math.max(0, 1 - t * 9), flashC: [1, 0.86, 0.6], zoomBlur: 0.035 * Math.max(0, 1 - Math.abs(t - 0.14) * 9) + 0.012 * u };

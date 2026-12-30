@@ -4,9 +4,10 @@ import { burst, hash, outBack, outCubic, ramp, smooth } from "../fx.js";
 import { mix } from "../painter.js";
 import { oval } from "./hero-kit.js";
 import { bust, head, held } from "./earring-seal.js";
-import { dragon, FIRE, night, POST, ribbon, snow, tinted, WATER } from "./earring-seal-kit.js";
+import { dragon, FIRE, mane as ears, night, POST, ribbon, SNOUT, snow, tinted, WATER } from "./earring-seal-kit.js";
 
 export const HIT = 0.35;
+const SNAP = 0.9, NECK = { x: 388, y: 262, ang: 2.8 };
 const ALL = [[-90, -90], [1370, -90], [1370, 810], [-90, 810]];
 
 const stand = ({ x, y, s, ang = 0, squash = 0 }) => (px, py) => {
@@ -16,7 +17,7 @@ const stand = ({ x, y, s, ang = 0, squash = 0 }) => (px, py) => {
 function him(P, t, st, { fire = 0, open = 0.5, pitch = 0, hilt, swing = 0, glint = 0.7 }) {
   P.with(st, () => {
     const N = fire ? tinted(P, "#ff6a18", 0.14 * fire) : tinted(P, "#0a1440", 0.14);
-    bust(N, {}); head(N, { t, open, yaw: 0.14, pitch, wind: 1.7, swing, rim: fire ? "#ffb648" : undefined });
+    bust(N, {}); head(fire ? P : N, { t, open, yaw: 0.14, pitch, wind: 1.7, swing, rim: fire ? "#ffb648" : undefined, fire: !!fire });
     held(N, { hilt, glint });
   });
 }
@@ -78,35 +79,56 @@ function lick(P, x, y, dir, t, seed) {
   }
 }
 
+function snap(P, age, x, y) {
+  if (age < 0 || age > 0.5) return;
+  const fade = 1 - smooth(0.2, 0.5, age);
+  for (let i = 0; i < 70; i++) {
+    const g = -0.75 + 1.7 * hash(i + 61), r = 30 + (500 + 1900 * hash(i + 62)) * outCubic(age / 0.45), l = (50 + 190 * hash(i + 63)) * (1 - age), w = 4 + 11 * hash(i + 64) ** 2, c = Math.cos(g), n = Math.sin(g), drop = 260 * age * age;
+    P.line([[x + c * Math.max(0, r - l), y + n * Math.max(0, r - l) + drop], [x + c * r, y + n * r + drop]], [0, w * fade], i % 3 ? [2.3, 1.2, 0.25] : [2.6, 2.3, 1.4], { wob: 0 });
+    if (i % 9 === 0) P.fill(oval(x + c * r * 1.1, y + n * r * 1.1 + drop, 14 + 26 * hash(i + 65)), { col: [2.2, 1.3, 0.4], soft: 18, a1: 0.7 * fade, wob: 0 });
+  }
+}
+
 export function shot8(F, t) {
   const a = t - HIT;
   if (a < -1e-4) return coil(F, t);
-  const round = outCubic(ramp(0.03, 0.52, a)), pull = outBack(ramp(0, 0.46, a)), roar = smooth(0.86, 1.02, a), beat = Math.max(0, 1 - Math.abs(a - 0.94) * 9);
-  const from = 3.02 - 0.12 * a, sweep = -5.7 * round, dawn = smooth(-0.03, 0.1, a);
+  const round = outCubic(ramp(0.03, 0.52, a)), pull = outBack(ramp(0, 0.46, a)), beat = Math.max(0, 1 - Math.abs(a - SNAP - 0.03) * 9);
+  const from = 3.02 - 0.12 * a, sweep = -4.8 * round, dawn = smooth(-0.03, 0.1, a);
   night(F, t, [640, 330, 300]);
   F.cels((P) => { P.fill(ALL, { col: "#1c0307", a1: 0.9 - 0.2 * dawn, wob: 0 }); P.fill(oval(640, 340, 660, 420), { col: [0.82 + 0.2 * beat, 0.23, 0.02], add: 1, soft: 320, a1: dawn, wob: 0 }); });
   F.sky("SPEED", { t, a: "#ffb040", aa: 0.7 * dawn * (1 - 0.55 * smooth(0.2, 0.8, a) + 0.5 * beat), b: [640, 350, 0.55, 0], blend: "over" });
-  const cam = { x: 640, y: 360, zoom: mix(1.28, 1.0, pull) + 0.03 * smooth(0.5, 1.55, a) + 0.025 * roar };
+  const cam = { x: 640, y: 360, zoom: mix(1.28, 1.0, pull) + 0.03 * smooth(0.5, 1.55, a) + 0.025 * smooth(SNAP - 0.04, SNAP + 0.1, a) };
   const pts = ring(from, Math.min(-0.4, sweep));
   const settle = Math.exp(-a * 7) * Math.cos(a * 17), breathe = Math.sin(a * 4.2);
   const lunge = Math.exp(-Math.max(0, a - 0.07) * 11);
   const st = stand({ x: 668 - 40 * settle + 250 * lunge, y: 446 + 4 * breathe + 30 * settle + 90 * lunge, s: 0.92, ang: -0.055 - 0.17 * settle, squash: 0.07 * settle });
+  // the dragon's neck: from where the ring is, swinging down to the head's place at the upper left
+  const [ex, ey] = pts[pts.length - 1], [qx, qy] = pts[pts.length - 3], home = smooth(0.2, 0.55, a), grow = smooth(0.3, 0.55, round);
+  const hang = Math.atan2(ey - qy, ex - qx), ang = hang + (NECK.ang - hang) * home + 0.05 * Math.sin(t * 5) - 0.1 * beat;
+  const size = grow * (0.96 + 0.05 * smooth(0.4, 1.55, a) + 0.07 * beat);
+  const hy = mix(ey, NECK.y + 9 * Math.cos(t * 3.6), home) + 14 * beat;
+  const hx = Math.max(mix(ex, NECK.x + 12 * Math.sin(t * 3), home), cam.x + (84 - 640) / cam.zoom - SNOUT * size * Math.cos(ang)); // the nose stays in frame
+  const open = a < SNAP ? 0.34 + 0.04 * Math.sin(t * 9) + 0.28 * smooth(0.55, 0.86, a) : 0.66 * (1 - ramp(SNAP, SNAP + 0.035, a));
   F.cels((P) => {
     if (a < 0.08) { P.fill(oval(900, 500, 360, 360), { col: "#ffc468", soft: 60, wob: 0 }); for (let i = 0; i < 22; i++) { const g = (i + hash(i)) * 0.2856, w = 0.05 + 0.05 * hash(i + 4), r = 520 + 500 * hash(i + 9); P.fill([[900 + 200 * Math.cos(g - w * 2), 500 + 200 * Math.sin(g - w * 2), 1], [900 + r * Math.cos(g), 500 + r * Math.sin(g), 1], [900 + 200 * Math.cos(g + w * 2), 500 + 200 * Math.sin(g + w * 2), 1]], { col: "#ffc468", wob: 0 }); } }
-    if (round > 0.05) { mane(P, from, sweep, t); ribbon(P, pts, 92, t * 1.5, { pal: FIRE, claw: 1.5, side: -1 }); }
-    him(P, t, st, { fire: 1, open: mix(0.66, 0.34, smooth(0.5, 0.85, a)) + 0.3 * beat, pitch: -0.05 + 0.08 * smooth(0.5, 0.85, a), swing: 0.16 * Math.sin(t * 7) + 0.4 * settle, glint: ramp(0.35, 1.3, a) * 0.9, hilt: { x: mix(540, 556, ramp(0, 0.1, a)), y: mix(520, 612, ramp(0, 0.14, a)), ang: mix(-1.62, 0.94, outBack(ramp(0, 0.2, a))) } });
+    if (round > 0.05) {
+      mane(P, from, sweep, t);
+      const neck = grow > 0 ? [[mix(ex, hx + 62, 0.5), mix(ey, hy - 82, 0.5)], [hx, hy]] : [];
+      ribbon(P, [...pts, ...neck], 92, t * 1.5, { pal: FIRE, claw: 1.5, side: -1, blunt: grow });
+      if (grow > 0) { P.fill(oval(hx - 40, hy, 250), { col: [0.3, 0.1, 0.01], add: 1, soft: 180, wob: 0 }); ears(P, hx, hy, ang, size, t); }
+    }
+    him(P, t, st, { fire: 1, open: mix(0.66, 0.52, smooth(0.5, 0.85, a)) + 0.3 * beat, pitch: -0.05 + 0.08 * smooth(0.5, 0.85, a), swing: 0.16 * Math.sin(t * 7) + 0.4 * settle, glint: ramp(0.35, 1.3, a) * 0.9, hilt: { x: mix(540, 556, ramp(0, 0.1, a)), y: mix(520, 612, ramp(0, 0.14, a)), ang: mix(-1.62, 0.94, outBack(ramp(0, 0.2, a))) } });
     crescent(P, a);
     burst(P, a - 0.02, 640, 330, 46, 950, FIRE.foam, 12);
   }, cam);
+  const nose = [hx + SNOUT * 0.82 * size * Math.cos(ang), hy + SNOUT * 0.82 * size * Math.sin(ang)];
   F.cels((P) => {
-    if (round < 0.3) return;
-    const [hx, hy] = pts[pts.length - 1], [qx, qy] = pts[pts.length - 3], ang = Math.atan2(hy - qy, hx - qx), grow = 1.04 + 0.14 * smooth(0.4, 1.55, a) + 0.16 * roar;
-    const home = smooth(0.25, 0.6, a), x = hx + 14 * Math.sin(t * 3) + 150 * home - 20 * roar, y = hy + 10 * Math.cos(t * 3.6) + 92 * home + 8 * roar;
-    P.fill(oval(x, y, 300), { col: [0.4, 0.14, 0.01], add: 1, soft: 200, wob: 0 });
-    dragon(P, x, y, ang + 0.1 * Math.sin(t * 5), grow * smooth(0.3, 0.55, round), t);
-    burst(P, a - 0.94, x + 190 * grow * Math.cos(ang), y + 190 * grow * Math.sin(ang), 34, 700, FIRE.light, 41);
+    if (grow <= 0) return;
+    dragon(P, hx, hy, ang, size, t, open);
+    burst(P, a - SNAP, nose[0], nose[1], 34, 700, FIRE.light, 41);
   }, cam);
   F.cels((P) => { const rise = 150 * (1 - smooth(0.1, 0.5, a)); lick(P, -30, 700 + rise, 1, t, 3); lick(P, 1310, 700 + rise, -1, t, 17); });
   F.sky("EMBERS", { t, a: "#ff8a24", k: smooth(0, 0.3, a), blend: "add" });
+  F.cels((P) => snap(P, a - SNAP, ...nose), cam);
   return { ...POST, bloom: 0.62, knee: 0.96, vig: 0.42, sat: 1.12, flash: 0.5 * Math.max(0, 1 - a * 7) + 0.16 * beat, flashC: [1, 0.9, 0.66], zoomBlur: 0.12 * Math.exp(-a * 12) + 0.05 * beat, zoomAt: [0.5, 0.5] };
 }

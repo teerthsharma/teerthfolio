@@ -9,14 +9,15 @@ import { curl, grow } from "./earring-seal-shot1.js";
 
 export const CURL = [[282, 40], [160, 170], [176, 360], [330, 476], [620, 455], [884, 420], [1044, 332], [1120, 200], [1080, 84], [958, 58], [890, 132], [918, 226], [1000, 236]];
 const under = (x, y) => [640 + (x - 640) * (1 + 0.00042 * (y - 240)), y];
-const MOUTH = [690, 334], TRAIL = [MOUTH, [736, 372], [770, 416], [832, 442], [906, 434], [966, 448]];
+const MOUTH = [682, 305], TRAIL = [MOUTH, [726, 326], [768, 384], [830, 440], [906, 434], [966, 448]];
 
 // his breath as the woodblock prints draw a cloud: flat puffs inside one ink line, sinking past the card and curling off
 function breath(P, t) {
   const g = outCubic(ramp(0.12, 0.95, t)) * 0.92 + 0.08 * ramp(0.95, 1.5, t);
   if (t < 0.12) return;
   const at = (u) => { const k = Math.min(TRAIL.length - 1.001, u * (TRAIL.length - 1)), i = Math.floor(k), f = k - i; return [mix(TRAIL[i][0], TRAIL[i + 1][0], f), mix(TRAIL[i][1], TRAIL[i + 1][1], f) + 5 * Math.sin(u * 11 - t * 6) * u]; };
-  for (const [d, a, w] of [[0, 0, 9], [12, 0.06, 5], [-11, 0.1, 4]]) P.line([0, 0.25, 0.5, 0.75, 1].map((m) => { const [x, y] = at(mix(a, Math.min(g, 0.58), m)); return [x, y + d * m]; }), [0, w * 0.55, w, w * 0.5, 0], "#eef7ff", { a1: 0.92, wob: 1.4 });
+  // narrow and soft off the corner of the mouth, widening into the printed cloud
+  for (let i = 0; i < 16; i++) { const m = i / 15, u = mix(0.012, Math.min(g, 0.55), m), [x, y] = at(u), r = 2.2 + 15 * m ** 1.3; P.fill(oval(x, y + 3 * m * Math.sin(i * 2.1 - t * 8), r, r * 0.66, 12), { col: "#e6f1ff", a1: 0.5 + 0.3 * m, soft: 1.5 + r * 0.45, wob: 0 }); }
   if (g < 0.4) return;
   const puffs = Array.from({ length: 11 }, (_, i) => { const u = mix(0.4, g, i / 10), [x, y] = at(u); return [x + 9 * (hash(i + 2) - 0.5), y + 8 * (hash(i + 3) - 0.5) - 8 * (i % 2), (7 + 19 * Math.sin(Math.PI * (0.06 + 0.8 * (i / 10))) * (0.6 + 0.8 * hash(i + 4))) * smooth(0.4, 0.75, g) * (1 + 0.05 * Math.sin(t * 7 + i))]; });
   for (const [x, y, r] of puffs) P.fill(oval(x, y, r + 3, r * 0.76 + 3, 16), { col: "#1b2c5e", a1: 0.92, wob: 1.6 });

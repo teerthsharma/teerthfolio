@@ -1,5 +1,6 @@
 // Tanjiro worn by the seal: swept burgundy hair, the flame mark, the sun-card earrings, the checked haori and the black blade.
 // One drawing on seal-head.js's sheet: head(P, o) turns, bust(P, o) wears the haori, held(P, o) is the pose with the blade raised.
+import { smooth } from "../fx.js";
 import { mix } from "../painter.js";
 import { oval } from "./hero-kit.js";
 import { blade, muzzle, sober } from "./instinct-seal.js";
@@ -23,8 +24,10 @@ function fur(P, t) {
 
 function eye(P, m, { open, side, t }) {
   const q = (pts) => m(pts), cx = 576, cy = 206;
-  const low = [[610, 209], [601, 218], [584, 222], [564, 221], [551, 214], [545, 204]];
-  const top = [[545, 204, 1], [551, 189], [573, 182], [597, 189], [610, 209, 1]].map(([x, y, c], i) => (i % 4 ? [x, mix(y + 38, y, open), c] : [x, y, c]));
+  // h: half shut. One heavy, nearly straight lid at L, thickest at the outer corner, a third of the iris under it
+  const h = 1 - smooth(0.5, 0.62, open), L = 218 - 20 * Math.max(open, 0.42), sag = [-2.5, -3, -2.5, -0.5, 2];
+  const low = [[610, 209], [601, 218], [584, 222], [564, 221], [551, 214], [545, 204]].map(([x, y]) => [x, mix(y, Math.max(y, L + 2), h)]);
+  const top = [[545, 204, 1], [551, 189], [573, 182], [597, 189], [610, 209, 1]].map(([x, y, c], i) => [x, mix(i % 4 ? mix(y + 38, y, open) : y, L + sag[i], h), c]);
   if (open < 0.1) {
     P.line(q([[612, 208], [592, 219], [568, 223], [546, 219], [533, 212]]), [1.5, 7, 10, 8, 2], INK, { z: 15, wob: 0.2 });
     P.line(q([[602, 198], [574, 204], [546, 197]]), [0, 2.6, 0], INK, { z: 15, a1: 0.7 });
@@ -32,25 +35,26 @@ function eye(P, m, { open, side, t }) {
   }
   const shape = q([...top, ...low.slice(1, -1)]), on = { z: 14, clip: shape, wob: 0 }, c = q([[cx + 2, cy]])[0], mir = side ? -1 : 1;
   P.fill(shape, { z: 14, col: "#fbf2ee", col2: "#9d8fae", grad: [c[0], cy + 4, c[0], cy - 20], hard: 0.55, wob: 0.2 });
-  const e = [c[0], cy + 2];
+  const e = [c[0], mix(cy + 2, L + 4, h)];
   P.fill(oval(e[0], e[1], 20, 22), { ...on, col: "#a4303c", col2: "#1c0208", grad: [e[0], e[1] + 17, e[0], e[1] - 9], hard: 0.3, ink: "#1a0208", inkW: 5.4, inkV: 0.1 });
   P.fill(oval(e[0], e[1], 11.5, 12.5), { ...on, col: "#5e0a14", a1: 0.85 });
   P.fill(oval(e[0], e[1] - 1, 5.6, 7), { ...on, col: "#0e0104" });
   P.fill([[e[0] - 15, e[1] + 10], [e[0], e[1] + 20], [e[0] + 15, e[1] + 10], [e[0], e[1] + 15]], { ...on, col: [1.15, 0.36, 0.28], soft: 3 });
-  P.fill(oval(e[0] + 7 * mir + (side ? 4 : 2), e[1] - 7, 5.6, 5), { ...on, col: [1.8, 1.75, 1.7] });
-  P.fill(oval(e[0] - 8, e[1] + 9, 2.4, 2.2), { ...on, col: [1.5, 1.3, 1.2] });
+  P.fill(oval(e[0] + 7 * mir + (side ? 4 : 2), mix(e[1] - 7, L + 4.6, h), mix(5.6, 4.6, h), mix(5, 3.8, h)), { ...on, col: [1.8, 1.75, 1.7] });
+  P.fill(oval(e[0] - 8, e[1] + 9, 2.4, 2.2), { ...on, col: [1.5, 1.3, 1.2], a1: 1 - h });
   P.fill([...q([[530, 150], [620, 150]]), ...q(top.slice(1, -1).map(([x, y]) => [x, y + 10])).reverse()], { ...on, col: "#20061c", a1: 0.5 });
   P.fill(oval(e[0], e[1], 42, 26), { z: 14, col: [0.14, 0.015, 0.008], add: 1, soft: 22, wob: 0, a1: 0.8 + 0.2 * Math.sin(t * 6) });
-  P.line(q(top.map(([x, y]) => [x, y])), [1.6, 5.6, 6.6, 5.6, 1.8], INK, { z: 15, wob: 0.2 });
+  const heavy = [[540.5, L - 0.5], [552, L - 3.4], [575, L - 3], [597, L - 1], [611, L + 2.5]];
+  P.line(q(top.map(([x, y], i) => [mix(x, heavy[i][0], h), mix(y, heavy[i][1], h)])), [1.6, 5.6, 6.6, 5.6, 1.8].map((v, i) => mix(v, [7, 11.5, 9, 5.5, 1.6][i], h)), INK, { z: 15, wob: 0.2 });
   P.line(q([[546, 221], [564, 227], [588, 228], [602, 222]]), [0, 3, 2.6, 0], INK, { z: 15, a1: 0.8 });
 }
 
 const brows = (P) => { for (const m of sides) P.fill(m([[524, 180, 1], [544, 165], [574, 162], [600, 167], [620, 178, 1], [614, 187, 1], [592, 178], [568, 174], [544, 178]]), { z: 17, col: "#571426", col2: "#24050f", grad: [570, 164, 576, 188], hard: 0.7, ink: INK, inkW: 3 }); };
 
-function snout(P, t) {
+function snout(P, t, fire) {
   for (const [i, m] of sides.entries()) {
     const pad = m([[640, 268], [624, 252], [600, 246], [574, 256], [561, 278], [568, 299], [592, 312], [620, 310], [640, 295, 1]]);
-    P.fill(pad, { z: 27, col: i ? "#fdf1e2" : "#8087a8", col2: i ? "#c3b4be" : "#40476a", grad: [600 + 80 * i, 258, 610 + 60 * i, 312], hard: 0.55, jag: 8, tex: 0.3, ink: INK, inkW: 3 });
+    P.fill(pad, { z: 27, col: fire ? (i ? "#fff2da" : "#f2d6c0") : i ? "#fdf1e2" : "#8087a8", col2: fire ? (i ? "#e6bc98" : "#c4948a") : i ? "#c3b4be" : "#40476a", grad: [600 + 80 * i, 258, 610 + 60 * i, 312], hard: 0.55, jag: 8, tex: 0.3, ink: INK, inkW: 3 });
     for (const [x, y] of [[580, 272], [592, 270], [604, 274], [576, 284], [589, 283], [602, 287], [584, 295], [597, 297]]) P.fill(oval(...m([[x, y]])[0], 2.3, 2, 8), { z: 28, col: "#2c2238", wob: 0 });
   }
   const nose = [[640, 236], [624, 237], [613, 244], [614, 254], [626, 263], [640, 272], [654, 263], [666, 254], [667, 244], [656, 237]];
@@ -62,7 +66,7 @@ function snout(P, t) {
   for (const s of [-1, 1]) for (let i = 0; i < 4; i++) {
     const wv = 2 * Math.sin(t * 3 + i), up = (9 - 2 * i) * beat(t), x = 640 + s * (58 - 5 * i + 4 * (i % 2)), y = 272 + i * 8;
     const q = [[x, y], [640 + s * (108 + 4 * i), y - 4 + 7 * i + wv - up * 0.5], [640 + s * (142 - 2 * i), y + 14 + 14 * i + wv * 2 - up * 1.3], [640 + s * (158 - 8 * i), y + 40 + 17 * i + wv * 2 - up * 2]];
-    P.line(q, [4.2, 2.8, 1.8, 0], INK, { z: 36, a1: 0.9 }); P.line(q, [2, 1.4, 0.9, 0], s > 0 ? "#ffffff" : "#b9c4f0", { z: 36 });
+    P.line(q, [4.2, 2.8, 1.8, 0], INK, { z: 36, a1: 0.9 }); P.line(q, [2, 1.4, 0.9, 0], s > 0 ? "#ffffff" : fire ? "#fff2d8" : "#b9c4f0", { z: 36 });
   }
 }
 
@@ -82,12 +86,13 @@ export function mark(P, k = 1, t = 0, glow = 0) {
 // swept up off the brow and back to the right, long points streaming off the back of the head
 const BACK = [[[546, 244], [496, 346], 44, 12], [[540, 196], [478, 292], 62, 16], [[600, 92], [790, -12], 118, -30], [[680, 92], [916, 26], 128, -42], [[724, 118], [994, 92], 130, -42], [[742, 152], [1002, 188], 118, -34], [[752, 190], [964, 274], 100, -28], [[752, 226], [900, 344], 76, -18], [[742, 252], [826, 388], 50, -10]];
 const FRONT = [[[546, 162], [640, 30], 66, -24], [[574, 96], [770, -4], 92, -30], [[628, 50], [862, 18], 84, -26], [[700, 46], [926, 70], 80, -30], [[742, 80], [932, 148], 70, -26], [[760, 126], [900, 234], 54, -18]];
+const TAPER = [0, 4, 5]; // the locks whose roots show on the brow: they start in a point, not a stump
 const SIDE = [[[532, 140], [496, 262], 40, 16], [[766, 150], [808, 262], 34, -14]];
 const CAP = [[505, 204, 1], [500, 130], [534, 72], [600, 34], [696, 28], [774, 56], [806, 122], [800, 196, 1], [774, 204, 1], [764, 140, 1], [748, 84], [722, 54], [682, 44], [644, 54], [612, 74, 1], [600, 98], [574, 108, 1], [562, 130], [540, 146, 1], [520, 176]];
 const BAND = [[544, 84, 1], [576, 52], [588, 64, 1], [624, 26], [632, 42, 1], [678, 16], [682, 32, 1], [734, 18], [730, 36, 1], [786, 38], [772, 50, 1], [818, 76, 1], [764, 58], [724, 46, 1], [680, 38], [640, 46, 1], [604, 60], [578, 82]];
 const FORE = [[538, 164], [546, 116], [578, 82], [622, 58], [682, 46], [732, 62], [758, 102], [770, 164], [704, 180], [640, 172], [576, 180]];
 const OVER = [...FORE.slice(0, 8), [775, 250], [768, 322], [720, 372], [640, 392], [560, 372], [512, 322], [505, 250], [515, 196]];
-const locks = (P, list, o, z, ink = 3.6, rim) => list.forEach((b, i) => blade(P, b, { ...o, z, i: i + z, pal: HAIR, ink, rim, wind: o.wind ?? 0.6 }));
+const locks = (P, list, o, z, ink = 3.6, rim) => list.forEach((b, i) => blade(P, b, { ...o, z, i: i + z, pal: HAIR, ink, rim, wind: o.wind ?? 0.6, leaf: list === FRONT && TAPER.includes(i) }));
 
 export function earring(P, x, y, ang, { dim = 0, z = 0, k = 0.84 } = {}) {
   const c = Math.cos(ang) * k, s = Math.sin(ang) * k, at = (u, v, kk = 1) => [x + u * c - v * s, y + u * s + v * c, kk];
@@ -104,7 +109,7 @@ export function earring(P, x, y, ang, { dim = 0, z = 0, k = 0.84 } = {}) {
 }
 
 export function head(P, o = {}) {
-  const { t = 0, open = 0.62, burn = 1, swing = 0, key = 1 } = o, w = { t, wind: o.wind };
+  const { t = 0, open = 0.62, burn = 1, swing = 0, key = 1, fire = false } = o, w = { t, wind: o.wind };
   P.with(turn(o), () => {
     P.fill(MASS, { z: -26, col: HAIR[1], col2: HAIR[2], grad: [760, 60, 500, 220], hard: 0.4, jag: 16, tex: 0.22, ink: INK, inkW: 3.4, rim: o.rim ?? "#7fa8f0", rimW: 7 });
     locks(P, BACK, w, -24, 3.6, o.rim ?? "#7fa8f0");
@@ -112,14 +117,20 @@ export function head(P, o = {}) {
     P.fill(FORE, { z: 1, col: FUR.fur, col2: FUR.light, grad: [610, 100, 750, 90], hard: 0.3, tex: 0.3, soft: 3 });
     for (let i = 0; i < 26; i++) { const x = 612 + 130 * ((i * 0.618) % 1), y = 70 + 78 * ((i * 0.381) % 1); P.line([[x, y], [x + 7, y - 6]], [1.4, 0], FUR.dark, { z: 1, a1: 0.7 }); }
     // one hard light: the moon stands behind on the right, the near side of the face is night
-    P.fill([[596, 60], [622, 130], [612, 170], [634, 200], [622, 236], [650, 264], [640, 296], [664, 317], [712, 316], [744, 306], [704, 338], [650, 358], [624, 420], [440, 420], [440, 60]], { z: 2, clip: OVER, col: "#090d26", a1: 0.82 * key, wob: 0 });
-    P.fill([[540, 90], [528, 180], [540, 240], [522, 300], [550, 396], [460, 400], [460, 90]], { z: 2, clip: SKULL, col: "#080520", a1: 0.7 * key, soft: 3 });
-    P.fill(flip([[540, 190], [506, 210], [500, 330], [552, 372], [600, 394], [560, 340], [530, 300], [528, 240]]), { z: 4, clip: SKULL, col: "#cfe6ff", a1: 0.62 * key, soft: 1.5 });
-    P.line(flip([[566, 114], [538, 140], [520, 176], [510, 212], [506, 270], [514, 324], [558, 370], [620, 390]]), [0, 8, 12, 12, 11, 9, 6, 0], MOON, { z: 0, clip: SKULL });
-    P.line([[566, 114], [534, 146], [518, 182], [506, 250], [514, 322], [552, 366]], [0, 3, 4, 4, 3, 0], "#5f8fe0", { z: 0, clip: SKULL });
-    P.line([[522, 326], [562, 368], [640, 388], [718, 368], [758, 326]], [0, 14, 20, 14, 0], "#6f93d8", { z: 4, clip: SKULL, soft: 8, a1: 0.75 * key });
-    P.fill([[534, 330], [590, 314], [640, 322], [690, 314], [748, 330], [722, 372], [640, 394], [556, 372]], { z: 5, clip: SKULL, col: "#7d86ac", col2: "#565e86", grad: [700, 330, 600, 390], hard: 0.3, a1: 0.55 * key, soft: 7 });
-    snout(P, t);
+    P.fill([[596, 60], [622, 130], [612, 170], [634, 200], [622, 236], [650, 264], [640, 296], [664, 317], [712, 316], [744, 306], [704, 338], [650, 358], [624, 420], [440, 420], [440, 60]], { z: 2, clip: OVER, col: fire ? "#2c0828" : "#090d26", a1: 0.82 * key, wob: 0 });
+    P.fill([[540, 90], [528, 180], [540, 240], [522, 300], [550, 396], [460, 400], [460, 90]], { z: 2, clip: SKULL, col: fire ? "#26041f" : "#080520", a1: 0.7 * key, soft: 3 });
+    if (fire) {
+      const edge = [[566, 114], [538, 140], [520, 176], [510, 212], [506, 270], [514, 324], [546, 360], [604, 391], [656, 392]];
+      P.line(edge, [0, 12, 19, 21, 21, 20, 17, 12, 0], "#ff9a1c", { z: 4, clip: SKULL });
+      P.line(edge, [0, 5, 8, 9, 9, 8, 7, 4, 0], "#ffe28a", { z: 4, clip: SKULL });
+    } else {
+      P.fill(flip([[540, 190], [506, 210], [500, 330], [552, 372], [600, 394], [560, 340], [530, 300], [528, 240]]), { z: 4, clip: SKULL, col: "#cfe6ff", a1: 0.62 * key, soft: 1.5 });
+      P.line(flip([[566, 114], [538, 140], [520, 176], [510, 212], [506, 270], [514, 324], [558, 370], [620, 390]]), [0, 8, 12, 12, 11, 9, 6, 0], MOON, { z: 0, clip: SKULL });
+      P.line([[566, 114], [534, 146], [518, 182], [506, 250], [514, 322], [552, 366]], [0, 3, 4, 4, 3, 0], "#5f8fe0", { z: 0, clip: SKULL });
+      P.line([[522, 326], [562, 368], [640, 388], [718, 368], [758, 326]], [0, 14, 20, 14, 0], "#6f93d8", { z: 4, clip: SKULL, soft: 8, a1: 0.75 * key });
+      P.fill([[534, 330], [590, 314], [640, 322], [690, 314], [748, 330], [722, 372], [640, 394], [556, 372]], { z: 5, clip: SKULL, col: "#7d86ac", col2: "#565e86", grad: [700, 330, 600, 390], hard: 0.3, a1: 0.55 * key, soft: 7 });
+    }
+    snout(P, t, fire);
     for (const m of sides) { const ex = m([[576, 206]])[0][0]; P.with((x, y) => [ex + (x - ex) * 1.14, 206 + (y - 206) * 1.14, 1.14], () => eye(P, m, { open, side: m === flip ? 1 : 0, t })); }
     brows(P);
     P.fill(CAP, { z: 12, col: HAIR[1], col2: HAIR[0], grad: [600, 150, 720, 50], hard: 0.45, jag: 14, tex: 0.24, ink: INK, inkW: 3 });
