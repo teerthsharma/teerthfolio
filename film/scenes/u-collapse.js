@@ -25,5 +25,7 @@ export function draw(F, t) {
   const [t0, shot] = SHOTS.findLast(([s]) => t >= s - 1e-6);
   F.begin();
   F.jolt = t < 1.6 || t > 16.2 ? [0, 0] : shake(t, HITS);
-  F.end({ t, ...shot(F, t - t0), ...strike(F, t, STRIKES) });
+  // only the two flat drawings of the blow: its shock front would draw white arcs across his face
+  const look = shot(F, t - t0);
+  F.end({ t, ...look, ...(t < STRIKES[0].t + 2 / fps ? strike(F, t, STRIKES) : {}) });
 }

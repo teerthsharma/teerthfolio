@@ -126,7 +126,7 @@ function face(P, o) {
 }
 
 const blazer = (P, q, o = {}) => P.fill(q, { col: "#213276", col2: "#090d28", grad: [430, 700, 700, 420], hard: 0.55, jag: 6, tex: 0.14, ink: INK, inkW: 5, ...o });
-function body(P, t) {
+function body(P) {
   const hull = both([[640, 384], [560, 392], [486, 428], [412, 478], [362, 562], [336, 668], [346, 764], [414, 822], [530, 842], [640, 846]]);
   blazer(P, hull, { z: -20 });
   P.fill([[694, 380], [960, 380], [960, 840], [660, 840], [712, 620], [670, 470]], { z: -20, clip: hull, col: NIGHT, a1: 0.5, wob: 0 });
@@ -184,7 +184,7 @@ export function bowtie(P, o = {}) {
   const { t = 0, yaw = 0, pitch = 0.08, roll = 0, open = 0.7, flash = [1, 1], slide = 0, pose = "adjust" } = o;
   const T = turn({ yaw, pitch, roll });
   P.with(below, () => {
-    P.with((x, y) => [640 + (x - 640) * 0.68, 398 + (y - 398) * 0.85], () => body(P, t));
+    P.with((x, y) => [640 + (x - 640) * 0.68, 398 + (y - 398) * 0.85], () => body(P));
     P.with((x, y) => [640 + (x - 640) * 1.1 + 40 * Math.sin(yaw), y], () => bow(P, t));
     P.with(T, () => { hairBack(P); face(P, { open }); hairFront(P, t); brows(P); glasses(P, { flash, slide }); whiskers(P, t); });
     if (pose === "adjust") flipper(P, { slide });
