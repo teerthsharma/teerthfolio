@@ -19,7 +19,7 @@ import { grammarFor, shot } from "../../lib/world/cutscene/camera";
 import { awakeFov, awakeMode, awakeView } from "../../lib/world/awakening";
 import { WATER_Y, heightAt } from "../../lib/world/terrain";
 import { MOTION } from "../../lib/world/motion";
-import { BELOW_PLACES, WAY_BACK } from "../../lib/world/below";
+import { BELOW_PLACES, WAY_BACK, sameSide } from "../../lib/world/below";
 import { PLACES, PLACE_BY_ID } from "../../lib/world/places";
 import { plinthLift } from "../../lib/world/plinth";
 import { getUi, live } from "../../lib/world/store";
@@ -240,6 +240,8 @@ export default function CameraRig() {
     // Docked: lean the view onto the landform (less than the arrival: the seal stays in shot).
     const docked = ui.started && !ui.open && PLACE_BY_ID[ui.near] ? PLACE_BY_ID[ui.near] : null;
     if (docked) lookRef.current = docked.look;
+    // a dock left on the other side of the ice (crossing.js) is forgotten, or the view leans 4 km toward it
+    if (lookRef.current && !sameSide(lookRef.current, seal)) { lookRef.current = null; lookK.current = 0; }
     lookK.current += ((docked ? 1 : 0) - lookK.current) * damp(LOOK_DAMP, dt);
     const dock = lookRef.current;
     const lk = reduced.current ? 0 : lookK.current;

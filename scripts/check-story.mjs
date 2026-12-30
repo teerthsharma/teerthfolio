@@ -1,7 +1,9 @@
 // The twelfth seat's rules (lib/world/story.js) and the Underside's torus (lib/world/below.js).
 import assert from "node:assert/strict";
-import { ARRIVE, BELOW_PLACES, BELOW_WORLD, HOLD, ORIGIN, PERIOD, follow, setBack, wrap } from "../lib/world/below.js";
+import { readFileSync } from "node:fs";
+import { ARRIVE, BELOW_PLACES, BELOW_WORLD, HOLD, ORIGIN, PERIOD, follow, sameSide, setBack, wrap } from "../lib/world/below.js";
 import { MOTION, createSeal, nearestPlace, stepSeal } from "../lib/world/motion.js";
+import { PLACES } from "../lib/world/places.js";
 import { OPEN_AT, SEATS, complete, doorOpen, light, parse, story } from "../lib/world/story.js";
 
 assert.deepEqual(parse("{oops"), { caught: [], below: false, letter: false });
@@ -40,13 +42,19 @@ for (const input of [{ x: 1, z: 0 }, { x: 0, z: -1 }, { x: 1, z: 0.6 }]) {
 assert.equal(setBack(HOLD - 1), 0);
 for (const d of [HOLD + 5, -HOLD - 70]) assert.ok(Math.abs(setBack(d) % PERIOD) < 1e-9 && Math.abs(d + setBack(d)) <= PERIOD / 2);
 follow(ORIGIN.x, ORIGIN.z);
+
+// the camera keeps no dock from the other side of the ice: an island dock is forgotten below, the breathing hole's up above
+const pupUp = createSeal(44.5, 59.2), pupDown = createSeal(ORIGIN.x, ORIGIN.z + 17);
+for (const p of PLACES) assert.ok(sameSide(p.look, pupUp) && !sameSide(p.look, pupDown), `${p.id} is on the wrong side`);
+for (const p of BELOW_PLACES) assert.ok(sameSide(p.look, pupDown) && !sameSide(p.look, pupUp), `${p.id} is on the wrong side`);
+assert.match(readFileSync("components/world/CameraRig.jsx", "utf8"), /!sameSide\(lookRef\.current, seal\)\) \{ lookRef\.current = null; lookK\.current = 0;/);
 console.log("story check: ok");
 
 // every echo stands on open ground, gets away from a pup that only runs at it slowly, and is caught by the one that has understood it
 {
   const { crossPath, echoes, footsteps, openAt, stepEchoes } = await import("../lib/world/echoes.js");
   const { ev, resetEvents, rewinding, start, stepEvents } = await import("../lib/world/events.js");
-  const { ISLAND_RADIUS, LETTER, NORTH_RIM, PLACES, SPAWN, dockPoint } = await import("../lib/world/places.js");
+  const { ISLAND_RADIUS, LETTER, NORTH_RIM, SPAWN, dockPoint } = await import("../lib/world/places.js");
   const world = { colliders: [], radius: ISLAND_RADIUS, northRim: NORTH_RIM, props: [], places: null, time: 0 };
   const go = (s, e) => ({ x: (e.x - s.x) / Math.hypot(e.x - s.x, e.z - s.z), z: (e.z - s.z) / Math.hypot(e.x - s.x, e.z - s.z) });
   const PLAN = {
