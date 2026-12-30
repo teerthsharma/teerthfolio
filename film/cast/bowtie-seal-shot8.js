@@ -1,6 +1,6 @@
 // Shot 8, the line, a bust, then the pup. Six false stars go out one by one behind the three witnesses who told the truth, who stand near
 // and lit; his glasses clear; he turns to lamp light that shrinks back into the pup, and the glasses go up where they came from.
-import { burst, hash, outBack, outCubic, ramp, smooth, twos } from "../fx.js";
+import { burst, hash, outCubic, ramp, smooth, twos } from "../fx.js";
 import { glsl } from "../gl.js";
 import { mix } from "../painter.js";
 import { CLEAN, homeward, oval } from "./hero-kit.js";
@@ -11,19 +11,20 @@ import { gallery, witness } from "./bowtie-seal-shot2.js";
 import { figure, portrait, star } from "./bowtie-seal-shot3.js";
 
 const HOME = 1.6, CLEANED = 2.85;
-const NEAR = [268, 640, 1012], FAR = [152, 405, 525, 755, 878, 1128], FLOOR = 566;
+// the three truthful: foot and size of each, the sailor in the middle nearest
+const NEAR = [330, 640, 950], FOOT = [500, 548, 500], SIZE = [0.94, 1.18, 0.94], FAR = [152, 405, 525, 755, 878, 1128];
 
-// three lamps from above: uA the three feet, uB.x the floor, uK how far up
+// three lamps from above: uA the three feet, uB their floors, uK how far up
 const SHAFTS = glsl`
 void main() {
   vec2 p = sheet(); vec3 c = vec3(0);
   for (int i = 0; i < 3; i++) {
-    float x = i == 0 ? uA.x : i == 1 ? uA.y : uA.z, u = (p.y + 90.) / (uB.x + 90.), w = mix(30., 158., clamp(u, 0., 1.)), v = p.x - x - float(i - 1) * 90. * (1. - u);
+    float x = i == 0 ? uA.x : i == 1 ? uA.y : uA.z, f = i == 0 ? uB.x : i == 1 ? uB.y : uB.z, u = (p.y + 90.) / (f + 90.), w = mix(30., 158., clamp(u, 0., 1.)), v = p.x - x - float(i - 1) * 90. * (1. - u);
     float cone = smoothstep(w, w * .7, abs(v)) * smoothstep(1.03, .97, u);
     float air = .24 + .24 * fbm(vec2(v * .025, p.y * .006 - uT * .6)) + .34 * pow(noise(vec2(v / w * 5. + float(i) * 9., uT)), 3.);
     c += vec3(1., .8, .45) * exp(-pow((abs(v) - w * .84) / 3., 2.)) * .12 * smoothstep(1., .4, u);
-    float e = length((p - vec2(x, uB.x - 6.)) * vec2(1., 4.2));
-    c += vec3(1., .62, .2) * cone * air + vec3(1., .58, .18) * smoothstep(176., 120., e) * .42 + vec3(1., .75, .4) * exp(-pow((e - 162.) / 7., 2.)) * .25;
+    float e = length((p - vec2(x, f - 6.)) * vec2(1., 4.2));
+    c += vec3(1., .62, .2) * cone * air + vec3(1., .58, .18) * smoothstep(176., 120., e) * .21 + vec3(1., .75, .4) * exp(-pow((e - 162.) / 7., 2.)) * .12;
     vec2 g = floor((p + vec2(0, uT * 22.)) / 17.), h = hash2(g);
     if (h.x < .12) c += vec3(1.2, .85, .4) * cone * smoothstep(2.6, .6, length(p + vec2(0, uT * 22.) - (g + .2 + .6 * hash2(g + 5.)) * 17.)) * (.5 + .5 * sin(uT * 9. + h.y * 40.));
   }
@@ -41,11 +42,11 @@ function line(F, t) {
   const push = outCubic(ramp(0, 1.05, t)), cam = { x: 640, y: 366 - 6 * push, zoom: 1.0 + 0.075 * push }, lit = smooth(0.1, 0.8, t);
   gallery(F, t, { cam: [0, 3, -6 + 0.5 * push], ang: 0, horizon: 118 });
   F.cels((P) => flood(P, "#05031a", 0.18 + 0.34 * lit), cam);
-  F.sky("BOW_SHAFTS", { t, a: NEAR, b: [FLOOR, 0, 0, 0], k: 0.5 + 0.5 * smooth(0.15, 0.85, t) + 0.25 * Math.exp(-Math.abs(t - 0.82) * 11), blend: "add", ...cam });
+  F.sky("BOW_SHAFTS", { t, a: NEAR, b: [...FOOT, 0], k: 0.5 + 0.5 * smooth(0.15, 0.85, t) + 0.25 * Math.exp(-Math.abs(t - 0.82) * 11), blend: "add", ...cam });
   const no = ROW.filter((s) => !truthful(s)), yes = ROW.filter(truthful);
   F.cels((P) => {
     no.forEach((s, n) => {
-      const x = FAR[n], y = 316 + 6 * (n % 2), gone = 0.13 + 0.11 * n, age = t - gone, by = y - 180, out = age >= 0;
+      const x = FAR[n], y = 300 + 6 * (n % 2), gone = 0.13 + 0.11 * n, age = t - gone, by = y - 180, out = age >= 0;
       glow(P, x, y - 6, 74, 16, [0.3, 0.36, 0.8], 0.4);
       sat(P, x, y, 0.53, s, t, { mood: s.i === 4 ? "sleep" : out ? (age < 0.12 ? "shock" : "shut") : "calm", key: out ? "#4a5698" : "#9fb0ff" });
       if (out) shade(P, x, y, 0.53);
@@ -58,17 +59,22 @@ function line(F, t) {
     });
   }, cam);
   F.cels((P) => {
-    yes.forEach((s, i) => {
-      const x = NEAR[i], hop = Math.sin(Math.PI * ramp(0.78 + 0.05 * i, 1.0 + 0.05 * i, t)), sq = 1 + 0.07 * hop, up = 14 * hop;
-      const by = FLOOR - 356 - up - (s.i === 5 ? 14 : 0), pulse = ramp(0.78 + 0.05 * i, 1.04 + 0.05 * i, t);
-      P.with((a, b) => [x + (a - x) * (2 - sq), FLOOR + (b - FLOOR) * sq], () => sat(P, x, FLOOR - up, 1.06, s, t, { mood: t > 0.78 ? "glad" : "calm", key: "#ffbe6a", fine: true }));
-      glow(P, x, by, 120, 100, [1.0, 0.62, 0.15], 0.25 + 0.3 * smooth(0.6, 0.85, t));
-      if (pulse > 0 && pulse < 1) for (let k = 0; k < 12; k++) { const g = (k / 12) * 6.2832 + i, a = 78 + 56 * outCubic(pulse), b = a + 34 * (1 - pulse); P.line([[x + a * Math.cos(g), by + a * Math.sin(g)], [x + b * Math.cos(g), by + b * Math.sin(g)]], [0, 7 * (1 - pulse), 0], [1.9, 1.45, 0.55], { wob: 0 }); }
-      bubble(P, x, by, 60 * (1 + 0.13 * Math.sin(Math.PI * ramp(0.76 + 0.05 * i, 0.96 + 0.05 * i, t))), s.say, { tail: [0.05, 1.4] });
+    // the two behind first, then the sailor a step in front of them; each turned a little to him, lit from above
+    [0, 2, 1].forEach((i) => {
+      const s = yes[i], x = NEAR[i], foot = FOOT[i], k = SIZE[i], turn = 1 - i, hop = Math.sin(Math.PI * ramp(0.78 + 0.05 * i, 1.0 + 0.05 * i, t)), sq = 1 + 0.07 * hop, up = 14 * hop;
+      const by = foot - 318 * k - up - (s.i === 5 ? 16 : 0), pulse = ramp(0.78 + 0.05 * i, 1.04 + 0.05 * i, t);
+      P.with((a, b) => [x + (a - x) * (2 - sq), foot + (b - foot) * sq], () => sat(P, x, foot - up, k, s, t, { mood: t > 0.78 ? "glad" : "calm", key: "#ffe2a8", dir: [0, -1], look: 0.55 * turn, fine: true }));
+      // its lower body falls into shadow, under the card
+      P.fill(oval(x, foot + 4, 140 * k, 62 * k), { col: "#090626", a1: 0.8, soft: 32, wob: 0 });
+      glow(P, x, by, 120 * k, 100 * k, [1.0, 0.62, 0.15], 0.25 + 0.3 * smooth(0.6, 0.85, t));
+      if (pulse > 0 && pulse < 1) for (let n = 0; n < 12; n++) { const g = (n / 12) * 6.2832 + i, a = 70 + 56 * outCubic(pulse), b = a + 34 * (1 - pulse); P.line([[x + a * Math.cos(g), by + a * Math.sin(g)], [x + b * Math.cos(g), by + b * Math.sin(g)]], [0, 7 * (1 - pulse), 0], [1.9, 1.45, 0.55], { wob: 0 }); }
+      bubble(P, x, by, (i === 1 ? 60 : 52) * (1 + 0.13 * Math.sin(Math.PI * ramp(0.76 + 0.05 * i, 0.96 + 0.05 * i, t))), s.say, { tail: [0.05, 1.4] });
     });
   }, cam);
-  F.cels(drapes);
   dust(F, t);
+  // under the line the floor is plain dark blue: no discs, sparks or dust there
+  F.cels((P) => P.fill([[-60, 560, 1], [1340, 560, 1], [1340, 780, 1], [-60, 780, 1]], { col: "#0b0930", soft: 34, wob: 0 }), cam);
+  F.cels(drapes);
 }
 
 // the change back, drawn over homeward's flat shape: a line of light runs down him and leaves a shape that keeps his face
@@ -98,10 +104,11 @@ export function shot8(F, t) {
         P.line([[x + 26 * Math.cos(g - 0.4) * (1 - v), y + 20 * Math.sin(g - 0.4) * (1 - v)], [x, y]], [0, 5 * v], [1.9, 1.4, 0.55], { wob: 0 });
       }
       if (pop < 0) return;
-      const u = ramp(0, 0.5, pop), f = 1 - ramp(0.32, 0.5, pop), x = PUP[0] + 10 * Math.sin(u * 5), y = PUP[1] - 36 - 130 * outCubic(u);
-      if (f > 0) { glow(P, x, y, 70, 44, [1.0, 0.7, 0.25], 0.5 * f); spectacles(P, x, y, -0.25 * u, { s: mix(0.5, 1, outBack(ramp(0, 0.16, pop))), turnK: Math.cos(u * 9.42), a1: f }); }
+      // off its eyes and clear of its head in 0.12 s, facing us; they flash once at the top and are the star
+      const x = PUP[0] - 4, y = PUP[1] - 38 - 100 * outCubic(ramp(0, 0.12, pop)) - 80 * outCubic(ramp(0.08, 0.34, pop)), f = 1 - ramp(0.37, 0.43, pop);
+      if (f > 0) { if (pop > 0.1) glow(P, x, y, 70, 40, [1.0, 0.7, 0.25], 0.5 * f); spectacles(P, x, y, -0.07 * ramp(0, 0.34, pop), { s: 0.8, turnK: 0.8 + 0.2 * Math.cos(pop * 26), white: pop >= 0.3, a1: f }); }
       const g = Math.sin(Math.PI * ramp(0.34, 0.56, pop));
-      if (g > 0) star(P, PUP[0], PUP[1] - 166, 46 * g);
+      if (g > 0) star(P, x, y, 52 * g);
     }, cam); },
   });
   // the kit's second flash would veil the change back itself

@@ -9,9 +9,9 @@ import { gallery, witness } from "./bowtie-seal-shot2.js";
 
 const BLACK = "#020106";
 // the culprit with the middle of its head at (x, y); mirror turns its beak to the right
-function lurker(P, x, y, s, { t, face = 1, mirror = false, ang = 0, sx = 1 }) {
+function lurker(P, x, y, s, { t, face = 1, mirror = false, ang = 0, sx = 1, gold = 0, wide = 0, lift = 0 }) {
   const m = mirror ? -1 : 1, c = Math.cos(ang), n = Math.sin(ang);
-  P.with((px, py) => { const dx = (px - 794) * s * m * sx, dy = (py - 230) * s; return [x + dx * c - dy * n, y + dx * n + dy * c, s]; }, () => culprit(P, { t, lean: -2.5, face }));
+  P.with((px, py) => { const dx = (px - 794) * s * m * sx, dy = (py - 230) * s; return [x + dx * c - dy * n, y + dx * n + dy * c, s]; }, () => culprit(P, { t, lean: -2.5, face, gold, wide, lift }));
 }
 const shape = (P, q) => P.fill(q, { col: BLACK, wob: 0.6 });
 const spark = (P, x, y, r, col = [2.2, 1.7, 0.5]) => P.fill([[x, y - r * 1.6, 1], [x + r * 0.22, y - r * 0.22], [x + r, y, 1], [x + r * 0.22, y + r * 0.22], [x, y + r * 1.6, 1], [x - r * 0.22, y + r * 0.22], [x - r, y, 1], [x - r * 0.22, y - r * 0.22]], { col, wob: 0 });
@@ -105,10 +105,10 @@ function line(F, t, u) {
   dust(F, t, 0);
 }
 
-// ---- the greatest frame: nine of them, seven threads into one star, and it behind ------------------------------------------------------------------
-const SEAT = [[146, 444], [258, 501], [380, 531], [508, 545], [640, 548], [772, 545], [900, 531], [1022, 501], [1134, 444]];
+// ---- the greatest frame: nine of them, six threads into one star, and it behind ---------------------------------------------------------------------
+const SEAT = [[146, 482], [258, 539], [380, 569], [508, 583], [640, 586], [772, 583], [900, 569], [1022, 539], [1134, 482]];
 function all(F, t, u) {
-  const d = twos(u, 24), rise = outBack(ramp(0.02, 0.34, u)), sy = 304, push = smooth(0.25, 1.1, u);
+  const d = twos(u, 24), rise = outBack(ramp(0.02, 0.34, u)), sy = 350, push = smooth(0.25, 1.1, u);
   const cam = { x: 640, y: mix(360, 352, push), zoom: mix(1.0, 1.04, push) }, beat = 1 + 0.035 * Math.sin(u * 15);
   const slam = mix(2.7, 1, outCubic(ramp(0, 0.13, u))) + 0.12 * Math.sin(Math.PI * ramp(0.13, 0.3, u));
   gallery(F, t, { cam: [0.2, 1.2, 1.5], ang: 0, horizon: 420 });
@@ -120,16 +120,17 @@ function all(F, t, u) {
     glow(P, 640, sy, 520, 400, [1.0, 0.55, 0.04], 0.7 * ramp(0.05, 0.3, u));
   }, cam);
   F.cels((P) => {
-    const y = 142 + 120 * (1 - rise), open = 0.55 + 0.45 * rise;
+    const y = 100 + 120 * (1 - rise), open = 0.55 + 0.45 * rise;
     for (const m of [-1, 1]) {
       const X = (v) => 640 + m * v * open;
       shape(P, [[X(120), y + 100], [X(300), y + 66], [X(470), y - 20], [X(600), y - 70, 1], [X(548), y + 16], [X(648), y + 42, 1], [X(552), y + 82], [X(628), y + 150, 1], [X(486), y + 148], [X(520), y + 236, 1], [X(360), y + 214], [X(170), y + 260]]);
     }
-    lurker(P, 640, y, 1.04, { t: d });
+    // the threads' pulse lights its teeth from below, and once the grin widens
+    lurker(P, 640, y, 1.04, { t: d, lift: 36, gold: ramp(0.4, 0.5, u) * (0.75 + 0.25 * Math.sin(u * 15)), wide: outBack(ramp(0.63, 0.75, u)) });
   }, cam);
   F.cels((P) => {
     ROW.forEach((s, i) => {
-      if (s.say !== "star") return;
+      if (truthful(s)) return;
       const [x, y] = SEAT[i], k = outCubic(ramp(0.08 + 0.012 * i, 0.3 + 0.012 * i, u)), x0 = x, y0 = y - 180, mx = mix(x0, 640, 0.3), my = Math.min(y0, sy) - 118;
       const at = (v) => [(1 - v) ** 2 * x0 + 2 * v * (1 - v) * mx + v * v * 640, (1 - v) ** 2 * y0 + 2 * v * (1 - v) * my + v * v * sy];
       if (k <= 0) return;
@@ -140,23 +141,23 @@ function all(F, t, u) {
       spark(P, ...at((u * 1.9 + i * 0.13) % 1), 11 * k);
     });
     place(P, 640, sy, slam * beat, () => {
-      pic(P, "star", 0, 0, 128);
-      P.line([[-62, -12], [-34, -30], [-14, -76]], [0, 13, 0], [1.8, 1.6, 0.9]);
+      pic(P, "star", 0, 0, 102);
+      P.line([[-48, -9], [-27, -23], [-11, -59]], [0, 10, 0], [1.8, 1.6, 0.9]);
     }, 0.05 * Math.sin(u * 4));
-    spark(P, 712, sy - 74, 34 * Math.max(0, Math.sin(u * 7)) * slam, [2.6, 2.4, 1.8]);
+    spark(P, 694, sy - 56, 28 * Math.max(0, Math.sin(u * 7)) * slam, [2.6, 2.4, 1.8]);
     burst(P, u - 0.08, 640, sy, 34, 660, [2.0, 1.4, 0.3], 41);
   }, cam);
   F.cels((P) => {
     // the three who told the truth sit in front
     [...ROW].sort((a, b) => truthful(a) - truthful(b)).forEach((s) => {
-      const i = s.i, own = truthful(s) && s.pic !== "star", [x, y] = SEAT[i], hop = Math.sin(Math.PI * ramp(0.02 + 0.015 * i, 0.22 + 0.015 * i, u));
+      const i = s.i, own = truthful(s), [x, y] = SEAT[i], hop = Math.sin(Math.PI * ramp(0.02 + 0.015 * i, 0.22 + 0.015 * i, u));
       if (own) glow(P, x, y - 100, 90, 130, [0.1, 0.7, 1.0], 0.55);
       place(P, x, y - 26 * hop, 0.78, () => witness(P, {
-        i, t: d, card: s.pic, mood: truthful(s) ? "calm" : "daze", say: truthful(s) ? 0 : 0.6, look: own ? 0 : (640 - x) / 700, lookY: own ? 0 : -0.6,
+        i, t: d, card: s.pic, mood: own ? "calm" : "daze", say: own ? 0 : 0.6, look: own ? 0 : (640 - x) / 700, lookY: own ? 0 : -0.6,
         key: own ? "#8fe8ff" : "#ffc22e", dir: own ? [-0.6, -0.7] : [x < 640 ? 0.8 : -0.8, -0.6],
       }), own ? 0 : ((640 - x) / 640) * 0.09);
     });
-    ROW.forEach((s, i) => { if (truthful(s) && s.pic !== "star") bubble(P, SEAT[i][0], SEAT[i][1] - 254, 42, s.say, { k: ramp(0.3, 0.42, u), tail: [0.2, 1.4] }); });
+    ROW.forEach((s, i) => { if (truthful(s)) bubble(P, SEAT[i][0], SEAT[i][1] - 254, 42, s.say, { k: ramp(0.3, 0.42, u), tail: [0.2, 1.4] }); });
   }, cam);
   F.cels(drapes);
   dust(F, t, 0);

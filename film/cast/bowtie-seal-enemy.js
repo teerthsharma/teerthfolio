@@ -1,22 +1,47 @@
 // The culprit: a penguin's outline in flat black, two white eyes and a white grin, whispering into a little seal's ear.
-// culprit(P, { t, lean, face }): face 0 puts out the eyes and the grin.
+// culprit(P, { t, lean, face, stand, gold, wide, lift }): face 0 puts out eyes and grin; stand is the upright whole body, its feet at y 864.
 import { ring } from "./bowtie-seal.js";
 
 const INK = "#0b0616", BLACK = "#020106", WHITE = [1.12, 1.14, 1.2];
 
-export function culprit(P, { t = 0, lean = 0, face = 1 } = {}) {
-  const a = 0.25 + 0.015 * Math.sin(t * 1.8) + 0.1 * lean, c = Math.cos(a), k = Math.sin(a), m = (x, y) => [814 + (x - 750) * c + (y - 840) * k, 840 - (x - 750) * k + (y - 840) * c];
-  const flat = (q) => P.fill(q, { col: BLACK, wob: 0.5 });
-  P.with(m, () => {
-    // the far flipper, a long point, raised so the belly swells clear under it
-    flat([[860, 380], [990, 392], [1112, 462], [1222, 604, 1], [1108, 548], [996, 498], [900, 476]]);
-    // round head, a short sharp beak with a notch up to the brow, a pinch of neck, a round belly
-    flat([[714, 98], [808, 108], [874, 172], [898, 256], [880, 340], [856, 390], [928, 440], [1030, 538], [1088, 660], [1070, 784], [1000, 866], [470, 864], [410, 772], [396, 662], [436, 546], [516, 458], [590, 414], [566, 356], [556, 316, 1], [468, 262, 1], [566, 236, 1], [544, 196], [568, 144], [630, 106]]);
+// turned by a about (cx, cy), then moved
+const spin = (a, cx, cy, dx, dy) => { const c = Math.cos(a), k = Math.sin(a); return (x, y) => [cx + (x - cx) * c + (y - cy) * k + dx, cy - (x - cx) * k + (y - cy) * c + dy]; };
+const HEAD_TOP = [[714, 98], [808, 108], [874, 172], [898, 256], [880, 340], [856, 390]];
+const BEAK = [[590, 414], [566, 356], [556, 316, 1], [468, 262, 1], [566, 236, 1], [544, 196], [568, 144], [630, 106]];
+// upright: narrow shoulders, widest low down, a flipper hanging on each side, two webbed feet, a tail
+const STAND = [
+  [[850, 170], [878, 262], [896, 370], [926, 480], [952, 600], [962, 720], [940, 806], [890, 842, 1], [580, 842, 1], [530, 806], [508, 720], [518, 600], [548, 480], [578, 370], [598, 260], [640, 200]],
+  [[868, 292], [950, 384], [1018, 494], [1058, 604], [1108, 668, 1], [1032, 660], [992, 584], [940, 484], [884, 420]],
+  [[602, 292], [520, 384], [452, 494], [412, 604], [362, 668, 1], [438, 660], [478, 584], [530, 484], [586, 420]],
+  [[928, 776], [1052, 830, 1], [920, 842]],
+  [[598, 836], [714, 836], [732, 872, 1], [700, 860], [680, 878, 1], [660, 862], [636, 878, 1], [620, 860], [590, 872, 1]],
+  [[764, 836], [880, 836], [888, 872, 1], [858, 860], [842, 878, 1], [818, 862], [798, 878, 1], [778, 860], [746, 872, 1]],
+];
+
+export function culprit(P, { t = 0, lean = 0, face = 1, stand = false, gold = 0, wide = 0, lift = 0 } = {}) {
+  const sway = 0.015 * Math.sin(t * 1.8) + 0.1 * lean, flat = (q) => P.fill(q, { col: BLACK, wob: 0.5 });
+  const features = () => {
     if (face < 0.5) return;
     for (const q of [[[608, 204, 1], [660, 212], [712, 248, 1], [662, 254], [624, 236]], [[750, 248, 1], [800, 212], [858, 204, 1], [838, 236], [800, 254]]]) P.fill(q, { col: WHITE, wob: 0.3 });
     const grin = [[568, 304, 1], [638, 336], [722, 346], [806, 330], [878, 280, 1], [854, 356], [796, 406], [718, 424], [644, 402], [596, 358]];
-    P.fill(grin, { col: WHITE, wob: 0.3 });
-    for (let i = 0; i < 5; i++) { const x = 622 + 50 * i; P.line([[x, 300], [x + 12 * (i - 2), 440]], [5, 5], BLACK, { clip: grin }); }
+    P.with((x, y) => [722 + (x - 722) * (1 + 0.14 * wide), 400 + (y - 400) * (1 + 0.14 * wide) - lift], () => {
+      P.fill(grin, { col: WHITE.map((v, i) => v + ([1.5, 0.82, 0.02][i] - v) * gold), col2: WHITE, grad: [722, 424, 722, 318], wob: 0.3 });
+      for (let i = 0; i < 5; i++) { const x = 622 + 50 * i; P.line([[x, 300], [x + 12 * (i - 2), 440]], [5, 5], BLACK, { clip: grin }); }
+    });
+  };
+  if (stand) {
+    P.with(spin(sway, 735, 864, 0, 0), () => {
+      STAND.forEach(flat);
+      P.with(spin(0.22, 735, 390, 0, -190), () => { flat([...HEAD_TOP, [730, 462], ...BEAK]); features(); });
+    });
+    return;
+  }
+  P.with(spin(0.25 + sway, 750, 840, 64, 0), () => {
+    // the far flipper, a long point, raised so the belly swells clear under it
+    flat([[860, 380], [990, 392], [1112, 462], [1222, 604, 1], [1108, 548], [996, 498], [900, 476]]);
+    // round head, a short sharp beak with a notch up to the brow, a pinch of neck, a round belly
+    flat([...HEAD_TOP, [928, 440], [1030, 538], [1088, 660], [1070, 784], [1000, 866], [470, 864], [410, 772], [396, 662], [436, 546], [516, 458], ...BEAK]);
+    features();
   });
 }
 

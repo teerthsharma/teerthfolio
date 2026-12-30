@@ -2,7 +2,7 @@
 import { clamp, outBack, twos } from "../fx.js";
 import { glsl } from "../gl.js";
 import { LOOK, oval, SHEET } from "./hero-kit.js";
-import { bowtie } from "./bowtie-seal.js";
+import { bowtie, lensAt, onHead } from "./bowtie-seal.js";
 
 export const INK = "#0d0818", WARM = "#ffbe6a", COOL = "#8fcaff", NIGHT = "#0b0724";
 export const STAR = "#ffc22e", PAPER = "#f6efe0";
@@ -146,15 +146,32 @@ export function suspect(P, o = {}) {
   for (const m of [-1, 1]) P.fill([[m * 84, -96], [m * 58, -90], [m * 40, -74], [m * 40, -58], [m * 58, -56], [m * 86, -52]], { col: base, col2: lit, grad: [m * 40, -60, m * 84, -90], hard: 0.6, ink: INK, inkW: 5 });
 }
 
+// what is lit on the dark figure: his red bow tie, a few hairs, and his own thick square glasses. In the figure's own px
+export function dressed(P, { lit = 0, inside } = {}) {
+  for (const m of [-1, 1]) { P.fill([[m * 14 - 30, 158], [m * 120 - 30, 124, 1], [m * 134 - 30, 170], [m * 120 - 30, 216, 1], [m * 14 - 30, 184]], { col: "#5c0618", col2: "#2a0210", grad: [0, 140, 0, 200], hard: 0.6, ink: "#d8182e", inkW: 3 }); P.line([[m * 26 - 30, 168], [m * 94 - 30, 150]], [5, 0], "#d8182e"); }
+  P.fill(oval(-30, 171, 24, 22, 12), { col: "#7a0a20", ink: "#ff5a48", inkW: 3 });
+  for (const l of [[[-20, -150], [-90, -130], [-150, -64]], [[0, -146], [-30, -112], [-62, -84]], [[30, -148], [80, -120], [122, -62]], [[34, -140], [20, -100], [30, -70]]]) P.line(l, [0, 5, 0], "#4a3a6a");
+  P.line([[40, -134], [-30, -190], [-106, -200]], [0, 7, 0], "#ffb45a", { a1: 0.8 });
+  const at = onHead(-0.5), Y = 236, bent = (q) => q.map(([x, y]) => at(x, y));
+  [556, 724].forEach((cx, k) => {
+    const q = bent(lensAt(cx, Y));
+    P.fill(q, { col: "#2c4590", col2: "#14204c", grad: [...at(cx, Y - 40), ...at(cx, Y + 40)], wob: 0 });
+    inside?.(k, q, at(cx, Y));
+    if (lit > 0) P.fill(q, { col: [1.2, 1.25, 1.4], a1: lit, wob: 0 });
+    P.line([...q, q[0], q[1]], [14, 14], "#07030f", { wob: 0 });
+    // the lamp on the outer edge of the left of the rim, and a glint over its upper corner
+    P.line(bent(lensAt(cx, Y, 84, 66)).slice(12, 30), [0, 4, 4, 4, 0], "#ffb45a", { wob: 0 });
+    P.line(bent([[cx - 56, Y + 4], [cx - 44, Y - 36], [cx - 8, Y - 46]]), [0, 9, 0], [1.3, 1.45, 1.7], { clip: q });
+  });
+  P.line(bent([[630, Y - 14], [640, Y - 22], [650, Y - 14]]), [11, 11, 11], "#07030f");
+  P.line(bent([[630, Y - 20], [640, Y - 28], [650, Y - 20]]), [0, 4, 0], "#ffb45a");
+}
+
 // the dark back of the detective's head, a warm rim on it: the foreground of a wide shot
-export function silhouette(P, x, y, s, t, rim = WARM) {
+export function silhouette(P, x, y, s, t, rim = WARM, lit = 0) {
   const one = (col) => { const D = Object.create(P); D.fill = (q, f = {}) => { if (!f.add) P.fill(q, { z: f.z, clip: f.clip, col, ink: col, inkW: f.inkW, wob: f.wob }); }; D.line = (q, w, c, f = {}) => P.line(q, w, col, { z: f.z, clip: f.clip }); return D; };
   for (const [dx, dy, col] of [[-7, -5, rim], [0, 0, "#07041a"]]) place(P, x + dx, y + dy, s, () => P.with((px, py) => [px - 640, py - 240], () => bowtie(one(col), { t, pose: "rest", flash: [0, 0], yaw: -0.5 })));
-  // the lamp caught on his rims
-  place(P, x, y, s, () => {
-    for (const cx of [-118, 30]) { const q = oval(cx, -2, 62, 50, 24); P.line([...q, q[0], q[1]], [4, 4], rim, { a1: 0.75 }); P.line(q.slice(11, 19), [0, 9, 0], "#ffffff", { a1: 0.9 }); }
-    P.line([[-56, -12], [-44, -20], [-32, -12]], [4, 4, 4], rim, { a1: 0.75 });
-  });
+  place(P, x, y, s, () => dressed(P, { lit }));
 }
 
 // the detective at portrait size before the middle window, the lamp at his side

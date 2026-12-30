@@ -4,7 +4,7 @@ import { burst, outBack, ramp, smooth, twos } from "../fx.js";
 import { glsl } from "../gl.js";
 import { mix } from "../painter.js";
 import { bowtie } from "./bowtie-seal.js";
-import { drapes, dust, FILM, flood, glow, lamp, lightning, PAPER, pic, place, ROW } from "./bowtie-seal-kit.js";
+import { drapes, dressed, dust, FILM, flood, glow, lamp, lightning, PAPER, pic, place, ROW } from "./bowtie-seal-kit.js";
 import { oval } from "./hero-kit.js";
 
 // uA: camera x, height, z, the carpet's angle. uB: horizon, lightning, focal length. A pup stands 1 high; the window wall is 4.6 behind the line.
@@ -192,20 +192,10 @@ function sleuth(P, x, y, s, t, { bolt, seen, white }) {
   bust(bolt > 0.3 ? "#d8ecff" : "#ffb45a", -8, -6);
   bust("#08041c", 0, 0);
   place(P, x, y, s, () => {
-    for (const m of [-1, 1]) { P.fill([[m * 14 - 30, 158], [m * 120 - 30, 124, 1], [m * 134 - 30, 170], [m * 120 - 30, 216, 1], [m * 14 - 30, 184]], { col: "#5c0618", col2: "#2a0210", grad: [0, 140, 0, 200], hard: 0.6, ink: "#d8182e", inkW: 3 }); P.line([[m * 26 - 30, 168], [m * 94 - 30, 150]], [5, 0], "#d8182e"); }
-    P.fill(oval(-30, 171, 24, 22, 12), { col: "#7a0a20", ink: "#ff5a48", inkW: 3 });
-    for (const l of [[[-20, -150], [-90, -130], [-150, -64]], [[0, -146], [-30, -112], [-62, -84]], [[30, -148], [80, -120], [122, -62]], [[34, -140], [20, -100], [30, -70]]]) P.line(l, [0, 5, 0], "#4a3a6a");
-    P.line([[40, -134], [-30, -190], [-106, -200]], [0, 7, 0], "#ffb45a", { a1: 0.8 });
-    [-118, 30].forEach((cx, k) => {
-      const q = oval(cx, -2, 62, 50, 24);
-      P.fill(q, { col: "#17285e", a1: 0.85, wob: 0 });
-      for (let i = 0; i < seen; i++) if (i % 2 === k) { const n = i >> 1, X = cx - 40 + n * 20, Y = 22 - 30 * Math.sin((n + 0.5) * 0.62); P.fill([[X - 8, Y - 10, 1], [X + 8, Y - 10, 1], [X + 8, Y + 10, 1], [X - 8, Y + 10, 1]], { col: "#fff0cc", clip: q, wob: 0 }); P.fill(oval(X, Y, 4.5, 4.5, 8), { col: GLINT[i], clip: q, wob: 0 }); }
-      if (white > 0) P.fill(q, { col: [1.25, 1.3, 1.45], a1: white, wob: 0 });
-      P.line([...q, q[0], q[1]], [8, 8], "#ffb45a");
-      P.line(q.slice(11, 19), [0, 9, 0], "#ffffff", { a1: 0.95 });
-      P.line([[cx - 40, 14], [cx - 26, -24], [cx + 4, -36]], [0, 7, 0], "#bfe4ff", { clip: q, a1: 0.8 });
-    });
-    P.line([[-56, -12], [-44, -20], [-32, -12]], [6, 6, 6], "#ffb45a");
+    // the cards as his lenses see them, one after another
+    dressed(P, { lit: white, inside: (k, q, [cx, cy]) => {
+      for (let i = k; i < seen; i += 2) { const n = i >> 1, X = cx - 40 + n * 20, Y = cy + 24 - 30 * Math.sin((n + 0.5) * 0.62); P.fill([[X - 8, Y - 10, 1], [X + 8, Y - 10, 1], [X + 8, Y + 10, 1], [X - 8, Y + 10, 1]], { col: "#fff0cc", clip: q, wob: 0 }); P.fill(oval(X, Y, 4.5, 4.5, 8), { col: GLINT[i], clip: q, wob: 0 }); }
+    } });
     if (white > 0) { const X = 88, Y = -44, g = 60 * white; P.fill([[X, Y - g * 1.4, 1], [X + 6, Y - 6], [X + g * 1.4, Y, 1], [X + 6, Y + 6], [X, Y + g * 1.4, 1], [X - 6, Y + 6], [X - g * 1.4, Y, 1], [X - 6, Y - 6]], { col: [2.4, 2.5, 2.8], wob: 0 }); }
   });
 }

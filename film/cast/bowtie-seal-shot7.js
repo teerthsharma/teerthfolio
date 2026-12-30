@@ -1,7 +1,8 @@
 // Shot 7: the great doors slam on the black figure, the flipper is thrown at the lens, and the lamp comes round on him.
 // Nobody is in it: the eyes and grin go out and the black falls, empty, like a coat.
 import { burst, hash, inCubic, outBack, outCubic, ramp, smooth, twos } from "../fx.js";
-import { mix } from "../painter.js";
+import { glsl } from "../gl.js";
+import { mix, rgb } from "../painter.js";
 import { bowtie } from "./bowtie-seal.js";
 import { culprit } from "./bowtie-seal-enemy.js";
 import { flat, oval, SHEET } from "./hero-kit.js";
@@ -40,7 +41,7 @@ function doors(F, t) {
   F.cels((P) => {
     glow(P, 640, 380, 330, 330, [1.0, 0.62, 0.2], 0.6);
     P.fill(oval(640, 632, 190, 22), { col: "#05020f", a1: 0.6, soft: 12, wob: 0 });
-    P.with((x, y) => [640 + (x - 750) * 0.52, 634 - (864 - y) * 0.52], () => culprit(P, { t, lean: -0.25 }));
+    P.with((x, y) => [640 + (x - 750) * 0.55, 634 - (864 - y) * 0.55], () => culprit(P, { t, stand: true }));
   });
   F.cels((P) => {
     for (const m of [-1, 1]) leaf(P, m, gap, t);
@@ -95,6 +96,8 @@ function accuse(F, t, u) {
   hall(F, t, { bolt, win: [150, 640, 1130], lamp: [160, 300, 1], cam: { x: 640, y: 340, zoom: 1.3 } });
   F.cels((P) => flood(P, "#050318", 0.3));
   F.sky("SPEED", { t, a: "#ffe8b0", aa: 0.85, b: [1050, 250, 0.4, 0], blend: "over" });
+  // no speed line round his head while the blow lands
+  if (u < 0.1) F.cels((P) => P.fill(oval(FACE[0], FACE[1], FACE[2], FACE[3], 40), { col: "#0b0a2c", soft: 24, wob: 0 }));
   const go = outCubic(ramp(0, 0.55, u)) * 0.85 + 0.25 * u, fly = [["star", 640, 210, -440, -60, 1.5, -0.5], ["moon", 960, 140, 200, -20, 1.15, 0.7], ["fish", 260, 520, -300, -40, 1.6, 0.3]];
   F.cels((P) => {
     for (const [kind, x, y, dx, dy, s, a] of fly) card(P, kind, x + dx * go, y + dy * go, s, a + 2.2 * go * Math.sign(dx), 1.2 + 5 * go);
@@ -102,13 +105,17 @@ function accuse(F, t, u) {
     glow(P, 420, 250, 320, 260, [0.2, 0.26, 0.6], 0.8);
   });
   const hero = { x: 860 - 20 * drift, y: 300, zoom: 0.92 + 0.06 * drift };
+  // then the glint slides off the left lens, over to the right one, as the flipper comes nearer
+  const slide = smooth(0.3, 0.6, u), near = smooth(0.3, 0.65, u), dim = 0.3 * Math.sin(Math.PI * ramp(0.27, 0.64, u));
   F.cels((P) => {
-    bowtie(P, { t, open: 0.62, roll: -0.09, flash: [1, 1], pose: "rest" });
-    const g = outBack(ramp(0.12, 0.24, u)) * (1 - 0.55 * smooth(0.3, 0.7, u));
-    if (g > 0) { glint(P, 508, 204, 96 * g); glint(P, 772, 196, 62 * g); }
+    bowtie(P, { t, open: 0.62, roll: -0.09, flash: [1 - dim, 1 - dim], pose: "rest" });
+    const g = outBack(ramp(0.12, 0.24, u)), other = g * (1 - ramp(0.27, 0.33, u));
+    if (other > 0) glint(P, 772, 196, 62 * other);
+    if (slide > 0 && slide < 1) { const x = mix(508, 772, slide); P.line([[x - 34, 296], [x + 6, 232], [x + 38, 180]], [0, 26, 0], [2.0, 2.1, 2.4], { z: 57, wob: 0 }); }
+    if (g > 0) glint(P, mix(508, 772, slide), 204 - 8 * slide, 96 * g * (1 - 0.3 * slide));
   }, hero);
   F.cels((P) => {
-    const x = mix(660, 850, k), y = mix(500, 430, k), s = mix(0.4, 1.3, k) + 0.1 * drift;
+    const x = mix(660, 850, k), y = mix(500, 430, k), s = (mix(0.4, 1.3, k) + 0.1 * drift) * (1 + 0.08 * near);
     if (u < 0.13) for (const [back, a1] of [[0.3, 0.22], [0.16, 0.4]]) point(flat(P, "#fff0c8", { a1 }), x - 190 * back, y + 70 * back, s * (1 - back * 0.6));
     point(P, x, y, s);
     const g = Math.max(0, 1 - Math.abs(u - 0.2) * 7);
@@ -118,14 +125,17 @@ function accuse(F, t, u) {
   return { ...FILM, bloom: 0.5, fringe: 0.003 + 0.008 * Math.max(0, 1 - u * 4) };
 }
 
-const FLOOR = 640, AT = 640;
+const FLOOR = 640, AT = 640, TALL = 0.58;
+const stood = (x, y) => [AT + (x - 750) * TALL, FLOOR - (864 - y) * TALL];
 // what is left on the floor, its middle at (0, 0): a flat black coat, the folds told only by the lamp on their edges
-function heap(P, t, k) {
+function heap(P, t, k, shut) {
   const BLACK = "#020106", flatly = (q) => P.fill(q, { col: BLACK, wob: 0.5 });
   const rim = (q, w, col = "#ffb35c") => P.line(q, [0, w * 1.35, w, 0], col, { wob: 0.3 });
   // k: it lands still half full and the air goes out of it
   const b = 1 + 0.95 * k;
-  P.with((x, y) => [AT + x * (1 - 0.24 * k), FLOOR + y * (y < 0 ? b : 1)], () => {
+  // shut: the collar loses what held it open and settles onto the cloth
+  const sag = (x, y) => [x, y < -60 ? y + shut * (-60 - y) * 0.5 * Math.max(0, 1 - ((x - 12) / 170) ** 2) : y];
+  P.with((x, y) => [AT + x * (1 - 0.24 * k), FLOOR + y * (y < 0 ? b : 1)], () => P.with(sag, () => {
     P.fill(oval(30, 4, 350, 24), { col: "#2a0c04", a1: 0.55, soft: 16, wob: 0 });
     flatly([[-236, -4, 1], [-196, -40], [-150, -50], [-104, -86], [-30, -104], [44, -100], [110, -74], [178, -62], [236, -24], [268, 2, 1], [206, -2], [156, 14, 1], [90, -2], [20, 16, 1], [-56, 0], [-132, 14, 1], [-182, -2]]);
     flatly([[-108, -76], [-206, -62], [-300, -40], [-376, -22, 1], [-368, 8, 1], [-290, -2], [-196, -16], [-120, -24]]);
@@ -134,8 +144,8 @@ function heap(P, t, k) {
     flatly([[-92, -92], [-132, -112], [-184, -96], [-214, -62], [-268, -40, 1], [-214, -34], [-168, -26], [-112, -40], [-76, -64]]);
     const sway = 3 * Math.sin(t * 9) * k;
     flatly([[-66, -90], [-96 + sway, -154, 1], [-30, -126], [10, -118], [52, -128], [112 + sway, -160, 1], [92, -92], [20, -74]]);
-    P.fill(oval(12, -106, 56, 17, 22), { col: "#2c1250", col2: "#0c0418", grad: [12, -124, 12, -92], hard: 0.4, ink: "#c9822e", inkW: 3.4 });
-    P.fill(oval(14, -102, 36, 9, 18), { col: "#000000", wob: 0 });
+    P.fill(oval(12, -108, 70 - 10 * shut, 25 - 12 * shut, 26), { col: "#4a2480", col2: "#1a0830", grad: [12, -134, 12, -88], hard: 0.4, ink: "#ffb35c", inkW: 4.5 });
+    P.fill(oval(12, -106, 55, 17 * (1 - 0.93 * shut), 22), { col: "#000000", wob: 0 });
     P.line([[14, -86], [34, -52], [26, -16], [40, 10]], [3.5, 3.5, 3, 0], "#5a2c86");
     for (const [x, y] of [[40, -64], [46, -40], [42, -16]]) P.fill(oval(x, y, 7, 5, 10), { col: "#3a1a60", ink: "#c9822e", inkW: 2 });
     rim([[-92, -84], [-42, -101], [-6, -88]], 5);
@@ -151,32 +161,35 @@ function heap(P, t, k) {
     rim([[-362, 7], [-290, -1], [-214, -13]], 3.5, "#c9702a");
     rim([[360, 18], [296, 10], [238, -15]], 3.5, "#c9702a");
     for (const q of [[[-150, -36], [-104, -54], [-66, -40]], [[-70, -66], [-52, -34], [-84, -4]], [[84, -54], [120, -34], [178, -30]], [[92, -10], [126, -22], [160, -8]], [[-282, -22], [-230, -38], [-186, -34]], [[220, -48], [262, -26], [300, -16]]]) rim(q, 6, "#6a36a4");
-  });
+  }));
 }
 
 function emptied(F, t, u) {
-  const full = smooth(0.03, 0.09, u), out = smooth(0.3, 0.37, u), rise = Math.sin(Math.PI * ramp(0.42, 0.56, u)), fall = inCubic(ramp(0.52, 0.9, u)), down = u >= 0.9;
-  const settle = down ? Math.exp(-(u - 0.9) * 11) * Math.cos((u - 0.9) * 26) : 0;
-  const push = smooth(0.5, 1.25, u), cam = { x: 640, y: mix(360, 494, push), zoom: mix(1, 1.6, push) + 0.03 * smooth(0, 0.4, u) };
+  const full = smooth(0.03, 0.09, u), out = smooth(0.2, 0.24, u), rise = Math.sin(Math.PI * ramp(0.28, 0.4, u)), fall = inCubic(ramp(0.36, 0.68, u)), down = u >= 0.68;
+  const settle = down ? Math.exp(-(u - 0.68) * 11) * Math.cos((u - 0.68) * 26) : 0;
+  // the camera comes down with the coat, then goes on in to its open collar
+  const push = smooth(0.32, 0.68, u), close = ramp(0.68, 1.4, u) ** 0.8, cam = { x: 640 + 12 * push, y: mix(360, 490, push) + 20 * close, zoom: 1 + 0.35 * push + 0.4 * close };
   hall(F, t, { win: [110, 640, 1170], lamp: [AT, 330, 0.25 + 0.85 * full], cam: { x: 640, y: mix(350, 420, push), zoom: 1.2 * (1 + (cam.zoom - 1) * 0.6) } });
   const aim = mix(1.25, -0.12, outBack(ramp(0, 0.09, u))), L = [128, 232], mouth = [L[0] + 74 * Math.cos(aim), L[1] + 74 * Math.sin(aim)];
   const sag = (x, y) => {
     const h = FLOOR - y, high = Math.min(1, h / 460);
     return [x + (x - AT) * (0.5 * fall - 0.1 * rise) - 120 * fall * high * high + 40 * fall * Math.sin(h * 0.024), FLOOR - h * (1 + 0.09 * rise - 0.76 * fall) + 26 * fall * Math.sin(x * 0.03) * Math.min(1, h / 200)];
   };
-  const body = (P, face) => P.with(sag, () => P.with((x, y) => [AT + (x - 750) * 0.68, FLOOR - (864 - y) * 0.68], () => culprit(P, { t, lean: -0.25, face })));
+  const body = (P, face) => P.with(sag, () => P.with(stood, () => culprit(P, { t, face, stand: true })));
   F.cels((P) => {
     flood(P, "#08041c", 0.55 * (1 - full));
     P.fill([[mouth[0] - 6, mouth[1] - 40], [AT + 250, 90], [AT + 450, FLOOR], [AT, FLOOR + 44], [AT - 330, FLOOR], [mouth[0] - 10, mouth[1] + 34]], { col: [1.0, 0.66, 0.26], add: 1, soft: 30, a1: 0.26 * full, wob: 0 });
     glow(P, AT + 40, 330, 440, 390, [1.0, 0.62, 0.22], 0.75 * full);
     glow(P, AT, FLOOR, 540, 92, [1.0, 0.62, 0.22], 0.75 * full);
-    if (full > 0 && !down) P.with((x, y) => [AT + 235 + (x - AT) * 1.2, FLOOR - (FLOOR - y) * 1.17], () => P.with(sag, () => P.with((x, y) => [AT + (x - 750) * 0.68, FLOOR - (864 - y) * 0.68], () => culprit(flat(P, "#2a0c10", { a1: 0.6 * full * (1 - fall), soft: 2 }), { t, lean: -0.25, face: 0 }))));
+    if (full > 0 && !down) P.with((x, y) => [AT + 235 + (x - AT) * 1.2, FLOOR - (FLOOR - y) * 1.17], () => P.with(sag, () => P.with(stood, () => culprit(flat(P, "#2a0c10", { a1: 0.6 * full * (1 - fall), soft: 2 }), { t, face: 0, stand: true }))));
     P.fill(oval(AT + 30 * fall, FLOOR + 4, 280 + 110 * fall, 26), { col: "#05020f", a1: 0.5, soft: 14, wob: 0 });
   }, cam);
   F.cels((P) => {
     if (!down) {
       // they narrow once, open, then shut for good: each white shape is pressed flat about its own middle
-      const lit = (1 - out) * (u > 0.22 && u < 0.27 ? 0.25 : 1), eyes = [], D = Object.create(P);
+      const lit = (1 - out) * (u >= 0.16 && u < 0.2 ? 0.25 : 1), eyes = [], D = Object.create(P);
+      // bound to P: a line drawn through D would count its points apart and the next shape would overwrite them
+      D.line = P.line.bind(P);
       D.fill = (q, f = {}) => {
         if (!(Array.isArray(f.col) && f.col[0] > 1)) return P.fill(q, f);
         const x = q.reduce((v, p) => v + p[0], 0) / q.length, y = q.reduce((v, p) => v + p[1], 0) / q.length;
@@ -184,19 +197,19 @@ function emptied(F, t, u) {
         P.fill(q.map(([a, b, c]) => [a, y + (b - y) * lit, c]), f);
       };
       body(D, lit > 0.05 ? 1 : 0);
-      if (u >= 0.37 && u < 0.6) {
+      if (u >= 0.24 && u < 0.47) {
         // where each one was, a spark that dies (the points are asked of an unseen drawing of the face)
         body(Object.assign(Object.create(P), { fill: (q, f = {}) => { if (Array.isArray(f.col) && f.col[0] > 1) { const w = P.bend(q, 0); eyes.push([w.reduce((v, p) => v + p[0], 0) / w.length, w.reduce((v, p) => v + p[1], 0) / w.length]); } }, line: () => {} }), 1);
-        for (const [x, y] of eyes) burst(P, u - 0.37, x, y, 7, 150, [1.5, 1.55, 1.8], x);
+        for (const [x, y] of eyes) burst(P, u - 0.24, x, y, 7, 150, [1.5, 1.55, 1.8], x);
       }
-    } else heap(P, t, settle);
-    for (const [late, side] of [[0, 1], [0.09, -1]]) {
-      const a = u - 0.98 - late;
+    } else heap(P, t, settle, smooth(0.93, 1.08, u));
+    for (const [late, side] of [[0, 1], [0.09, -1], [0.27, 1]]) {
+      const a = u - 0.76 - late;
       if (a <= 0 || a > 0.36) continue;
       const lift = 420 * a, x = AT + 12 + side * 8, y = FLOOR - 112, pts = Array.from({ length: 9 }, (_, i) => { const v = i / 8; return [x + side * (4 + 46 * v * (0.3 + a * 2)) * Math.sin(v * 6.5 - a * 16), y - lift * v - 120 * a]; });
-      P.line(pts, [0, 17, 22, 12, 0], "#160924", { soft: 6, a1: 0.6 * (1 - ramp(0.08, 0.36, a)) });
+      P.line(pts, [0, 17, 22, 12, 0], "#160924", { soft: 6, a1: (late > 0.2 ? 0.9 : 0.6) * (1 - ramp(late > 0.2 ? 0.2 : 0.08, 0.38, a)) });
     }
-    const hit = u - 0.9;
+    const hit = u - 0.68;
     if (hit > 0) for (let i = 0; i < 16; i++) { const s = i % 2 ? 1 : -1, d = 190 + 280 * hash(i + 4) * outCubic(hit / 0.3); puff(P, AT + s * d, FLOOR + 18 - 40 * hash(i + 8) * outCubic(hit / 0.2), 20 + 36 * hash(i + 2) + 70 * hit, 0.6 * (1 - ramp(0.04, 0.36, hit)), "#ffd9a0"); }
     burst(P, hit, AT, FLOOR - 20, 22, 460, "#ffd9a0", 23);
     // the breath of air it gives up, over the frame where the shape becomes cloth
@@ -215,16 +228,35 @@ function emptied(F, t, u) {
     P.fill(oval(0, 0, 22, 58, 24).map(([x, y]) => at(60 + x, y)), { col: [mix(0.3, 2.8, full), mix(0.18, 2.1, full), mix(0.1, 1.1, full)], ink: "#c08a2c", inkW: 9 });
     P.fill(oval(L[0], L[1] + 4, 11, 11, 12), { col: "#ffd76a", col2: "#8a5316", grad: [L[0] - 6, L[1] - 4, L[0] + 8, L[1] + 12], ink: INK, inkW: 4 });
     glow(P, mouth[0] + 4, mouth[1], 140, 140, [1.5, 0.95, 0.35], 0.7 * full);
-    silhouette(P, 1196, 556, 0.72, t, "#ffb35c");
-  }, { x: 640 + 30 * push, y: 360 + 6 * push, zoom: 1 + 0.08 * push });
+    // his lenses take the light as its face goes out; then the camera goes in past him
+    silhouette(P, 1075 + 460 * smooth(0.5, 0.72, u), 440, 0.9, t, "#ffb35c", u < 0.2 ? 0 : u < 0.2 + 3 / 24 ? 1 : 0.5);
+  }, { x: 640 + 30 * push, y: 360 + 6 * push, zoom: 1 + 0.08 * push + 0.18 * close });
   F.cels(drapes);
   dust(F, t);
   return { ...FILM, vig: 0.5, flash: 0.5 * Math.max(0, 1 - Math.abs(u - 0.06) * 14), flashC: [1, 0.9, 0.7], zoomBlur: 0.05 * Math.max(0, 1 - Math.abs(u - 0.07) * 10) };
 }
 
+// the flat drawings of the blow have dark and light wedges running in: inside an oval round his head, the drawing without them
+const FACE = [440, 320, 250, 225];
+const CLEAR = glsl`
+uniform sampler2D uTex; uniform vec3 uInk; uniform float uCut;
+float luma(vec2 u) { return dot(clamp(texture(uTex, u).rgb, 0., 1.), vec3(.3, .59, .11)); }
+void main() {
+  vec2 p = vec2(vUv.x, 1. - vUv.y) * vec2(1280, 720), px = vec2(1.6 / 1280., 1.6 / 720.);
+  if (length((p - uB.xy) / uB.zw) > 1.) discard;
+  float l = (luma(vUv) * 2. + luma(vUv + px) + luma(vUv - px) + luma(vUv + px * vec2(1, -1)) + luma(vUv + px * vec2(-1, 1))) / 6.;
+  o = vec4(l > uCut ? uA.rgb : uInk, 1);
+}`;
+// called by the scene right after strike(), which keeps the untouched painting in F.struck; k: which flat drawing
+export function clearFace(F, k, { col, ink, cut }) {
+  if (!F.air.BOW_CLEAR) F.shader("BOW_CLEAR", CLEAR);
+  const c = rgb(col);
+  F.g.draw(F.air.BOW_CLEAR, F.paint, { uTex: F.struck, uA: [...(k ? c : c.map((v) => mix(1, v, 0.12))), 1], uB: FACE, uInk: rgb(ink), uCut: cut });
+}
+
 export function shot7(F, t) {
   const d = twos(t);
   if (t < 0.35 - 1e-6) return doors(F, t);
-  if (t < 1.1) return accuse(F, t, t - 0.35);
-  return emptied(F, d, t - 1.1);
+  if (t < 1.0 - 1e-6) return accuse(F, t, t - 0.35);
+  return emptied(F, d, t - 1.0);
 }

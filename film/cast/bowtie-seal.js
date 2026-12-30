@@ -73,7 +73,7 @@ function snout(P) {
 }
 const whiskers = (P, t) => { for (const [i, m] of sides.entries()) for (let k = 0; k < 3; k++) { const y = 312 + 12 * k, w = 4 * Math.sin(t * 2.6 + k + i * 2); P.line(m([[590 - 5 * k, y], [524, y - 8 + 9 * k], [462 - 8 * k, y + 4 + 20 * k + w], [440 - 4 * k, y + 30 + 26 * k + w]]), [3.6, 3, 1.8, 0], i ? "#c4d2ff" : "#fff0d4", { z: 52 }); } };
 
-const lensAt = (cx, cy) => Array.from({ length: 40 }, (_, i) => { const a = (i / 40) * 6.2832, c = Math.cos(a), s = Math.sin(a), q = (v) => Math.sign(v) * Math.abs(v) ** 0.72; return [cx + 77 * q(c), cy + 59 * q(s)]; });
+export const lensAt = (cx, cy, rx = 77, ry = 59) => Array.from({ length: 40 }, (_, i) => { const a = (i / 40) * 6.2832, c = Math.cos(a), s = Math.sin(a), q = (v) => Math.sign(v) * Math.abs(v) ** 0.72; return [cx + rx * q(c), cy + ry * q(s)]; });
 function glasses(P, { flash, slide }) {
   const y = 232 + 20 * slide;
   for (const [i, x] of [556, 724].entries()) {
@@ -180,6 +180,8 @@ function flipper(P, { slide }) {
 }
 
 const below = (x, y) => [640 + (x - 640) * (1 + (y - 250) * 0.0005), y];
+// where a point of the portrait's glasses lands on a head turned by yaw, measured from the sheet's (640, 240)
+export const onHead = (yaw) => { const T = turn({ yaw, pitch: 0.08 }); return (x, y) => { const [a, b] = below(...T(x, y, 50)); return [a - 640, b - 240]; }; };
 export function bowtie(P, o = {}) {
   const { t = 0, yaw = 0, pitch = 0.08, roll = 0, open = 0.7, flash = [1, 1], slide = 0, pose = "adjust" } = o;
   const T = turn({ yaw, pitch, roll });
