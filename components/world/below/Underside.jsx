@@ -10,6 +10,7 @@ import Baikal from "./Baikal";
 import Collapse from "./Collapse";
 import Floor from "./Floor";
 import Gossips from "./Gossips";
+import Hell from "./Hell";
 import Lab from "./Lab";
 import Latent from "./Latent";
 import Leopard from "./Leopard";
@@ -38,6 +39,7 @@ export default function Underside() {
       <Collapse />
       <Latent />
       <Gossips />
+      <Hell />
       <Air />
     </group>
   );

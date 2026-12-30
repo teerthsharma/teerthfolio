@@ -61,7 +61,7 @@ function createEngine() {
   const bornAt = performance.now(); // for the JUMP_IN skip check below
 
   // graph nodes that later voices or the per-frame update need to reach
-  let master, sparkleIn, swishFilter, swishGain, seaBaseGain, windGain, geigerGain, padGain;
+  let master, sparkleIn, swishFilter, swishGain, seaBaseGain, windGain, geigerGain, padGain, rumbleGain;
   let nextClickAt = 0; // Geiger: next Poisson-timed click, in ctx time
   let calmArmed = true; // meditation chime: re-arms once calm drops below 0.3
   let nextCalmStrikeAt = 0; // meditation chime: next 7s strike while calm stays high
@@ -257,6 +257,15 @@ function createEngine() {
     seaLfo.connect(seaLfoGain);
     seaLfoGain.connect(seaSwell.gain);
     seaLfo.start();
+
+    // hell's rumble: up before a vent or an event goes off (live.rumble, below/Hell.jsx)
+    const rumbleSrc = noiseSrc(0.25);
+    const rumbleFilter = biquad("lowpass", 110);
+    rumbleGain = ctx.createGain();
+    rumbleGain.gain.value = 0;
+    rumbleSrc.connect(rumbleFilter);
+    rumbleFilter.connect(rumbleGain);
+    rumbleGain.connect(master);
 
     // Geiger crackle: every place is radioactive, so this is always running
     // at a faint floor rate; frame() spikes its rate and fires the clicks.
@@ -763,6 +772,7 @@ function createEngine() {
       swishFilter.frequency.setTargetAtTime((500 + 90 * seal.speed + 900 * skid) * glide, now, 0.06);
       swishGain.gain.setTargetAtTime((0.14 * smoothstep(0.4, 9, seal.speed) + 0.12 * skid) * duck * hush, now, 0.06);
       windGain.gain.setTargetAtTime(0.035 * hush, now, 0.06);
+      rumbleGain.gain.setTargetAtTime(0.9 * (live.rumble || 0) * hush, now, 0.12);
 
       const dist = ui.below ? 0 : Math.hypot(seal.x, seal.z);
       seaBaseGain.gain.setTargetAtTime((0.02 + 0.06 * smoothstep(26, 38, dist)) * hush, now, 0.06);

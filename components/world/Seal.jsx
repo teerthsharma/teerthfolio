@@ -85,17 +85,17 @@ export default function Seal() {
     // (lib/world/loop.js): rideY is the origin's height, ridePitch rolls the
     // body round the loop, inverted over the top.
     const floor = (s.climb || 0) + (live.inStage ? 0 : plinthLift(s.x, s.z));
-    root.current.position.set(s.x, s.ride ? s.rideY : floor + (s.air || 0) * (s.airHeight || 3.2), s.z);
+    root.current.position.set(s.x, s.ride ? s.rideY : floor + (s.lift || 0) + (s.air || 0) * (s.airHeight || 3.2), s.z); // lift: lava, vents (hell-events.js)
     // the flattened shadow lies on whatever is under the pup: the water while it swims
     const under = pupShadow.uniforms.uGround.value;
     if (s.water > 0) under.set(0, 0, WATER_Y + 0.02);
     else groundPlane(under, s.x, s.z, Math.max(floor, heightAt(s.x, s.z)) + 0.02);
-    pupShadow.uniforms.uOn.value = s.ride || !groundShown(state.scene) ? 0 : 1;
+    pupShadow.uniforms.uOn.value = s.ride || s.surf > 0.2 || !groundShown(state.scene) ? 0 : 1;
     root.current.rotation.order = "YXZ";
     root.current.rotation.x = s.ride ? -s.ridePitch : 0;
     root.current.rotation.y = s.heading + drive.bodyYaw;
     // cutscene moves roll and scale the pup; clear it every frame so none can leave it on its side
-    root.current.rotation.z = 0;
+    root.current.rotation.z = s.wag || 0;
     root.current.scale.setScalar(1);
     if (shadowRef.current) shadowRef.current.visible = !s.ride;
     // THE CUTSCENE (lib/world/cutscene/): the pup turns three-quarters to the

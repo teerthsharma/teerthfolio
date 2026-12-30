@@ -80,7 +80,8 @@ export class Pool {
       d[k + 8] += dt;
       d[k + 4] -= d[k + 9] * dt;
       d[k] += d[k + 3] * dt; d[k + 1] += d[k + 4] * dt; d[k + 2] += d[k + 5] * dt;
-      if (d[k + 1] < 0.03 && d[k + 9] > 0) { d[k + 1] = 0.03; d[k + 3] *= 0.8; d[k + 5] *= 0.8; d[k + 4] = 0; }
+      const floor = this.floor ?? 0.03;
+      if (d[k + 1] < floor && d[k + 9] > 0) { d[k + 1] = floor; d[k + 3] *= 0.8; d[k + 5] *= 0.8; d[k + 4] = 0; }
       const left = 1 - d[k + 8] / d[k + 7];
       if (left <= 0) continue;
       const at = put(m, d[k], d[k + 1], d[k + 2], d[k + 6] * Math.min(1, left * 2.5) * (keep ? keep(d[k], d[k + 1], d[k + 2], d[k + 6]) : 1), undefined, undefined, i + t * 3, i * 2 + t * 4);

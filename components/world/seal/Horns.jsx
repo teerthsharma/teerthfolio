@@ -7,7 +7,7 @@ import { useFrame } from "@react-three/fiber";
 import { useMemo, useRef } from "react";
 import { BackSide, BufferAttribute, BufferGeometry, CatmullRomCurve3, Color, MeshBasicMaterial, Vector3 } from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
-import { getUi } from "../../../lib/world/store";
+import { getUi, live } from "../../../lib/world/store";
 import { SOFT } from "../below/kit";
 
 const RINGS = 14, SIDES = 12;
@@ -42,15 +42,18 @@ export default function Horns() {
   const ref = useRef();
   const [red, ink, line] = useMemo(() => [pair(0), pair(0.02), new MeshBasicMaterial({ color: "#2c0610", side: BackSide })], []);
   const spring = useRef({ s: 0, v: 0 });
+  // their own material: they burn brighter as the pup surfs
+  const hide = useMemo(() => Object.assign(SOFT.clone(), { onBeforeCompile: SOFT.onBeforeCompile, customProgramCacheKey: SOFT.customProgramCacheKey }), []);
   useFrame((_, dt) => {
     const p = spring.current, to = getUi().below ? 1 : 0;
     for (let i = 0; i < 4; i++) { const h = Math.min(dt, 0.1) / 4; p.v += ((to - p.s) * 120 - p.v * 10) * h; p.s = Math.max(0, p.s + p.v * h); }
     ref.current.visible = p.s > 0.01;
+    hide.emissiveIntensity = 0.16 + 1.5 * (live.seal.surf || 0);
     ref.current.scale.setScalar(p.s);
   });
   return (
     <group ref={ref} visible={false}>
-      <mesh geometry={red} material={SOFT} />
+      <mesh geometry={red} material={hide} />
       <mesh geometry={ink} material={line} />
     </group>
   );

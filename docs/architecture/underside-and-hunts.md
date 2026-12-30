@@ -62,11 +62,17 @@ The lighthouse is seen whole, from far back: 405 draw calls against about 160 el
 
 `Scatter.jsx` plants the same garden on every visit. `u-collapse`'s film was shot in it, so a new seed needs new plates.
 
-## 6. Addresses for a capture
+## 6. What the domain does
+
+Lava is the pup's: `seal.surf` (0 on rock, 1 out on the lava, `lavaAt` in `lib/world/hell.js`, smoothed in `stepSeal`) raises its top speed by 40 %, lengthens its glide and drives the rest: it sits a block low, its horns burn, it throws two sheets of spray and a wake that cools to black, and it leaps out at the shore (`stepRide`).
+
+Five vents (`lib/world/vents.js`) are found by code on dry rock at the edge of lava lakes, outside the maze's square. They go off every 9 s, out of step, and throw a pup that is on one to a dry, clear spot by the next vent or a place, through `world.geyser`, which takes a list. `lib/world/hell-events.js` is a second director with the rules of `events.js`: a soul comet, a stampede of imps with a ball of magma, and a claw of basalt. The first comes after about 20 s of walking. `components/world/below/Hell.jsx` draws all of it in four instanced meshes. `scripts/check-story.mjs` plays the surf, every throw and the three events.
+
+## 7. Addresses for a capture
 
 | Address | What it does |
 |---|---|
 | `?play&below` | starts in the Underside; `&at=x,z` counts from its centre |
 | `?play&echoes=n` | the first `n` seats are lit, for this page only |
 | `?spawn=u-lab` | starts at a place, in whichever world it stands |
-| `?play&debug` | adds `window.__event("fin")`: `star`, `shoal`, `fin`, `stampede`, `stutter` or `gull` |
+| `?play&debug` | adds `window.__event("fin")`: `star`, `shoal`, `fin`, `stampede`, `stutter` or `gull`; below, `comet`, `imps` or `claw` |

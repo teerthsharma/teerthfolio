@@ -148,7 +148,7 @@ export default function Controller() {
     if (!below && live.target && !holding && !CONTROLS.target) cancelTravel(live); // the route was given up
     CONTROLS.boost = live.boost;
 
-    WORLD.time = t;
+    WORLD.time = BELOW_WORLD.time = t; // the domain's vents keep the same clock
     WORLD.places = live.travelTo ? null : PLACES; // a list trip does not slow past other docks
     WORLD.fountainSeen = live.seen.has(FOUNTAIN_TRAVEL.seenId); // the fountain's fast travel is armed once its arrival has played
     WORLD.hold = Boolean(holding); // an arrival hold: penguin bumps and bites wait (snack.js)
