@@ -1,6 +1,7 @@
 // What the noon seal's shots share: the library with no top, the dusk and the lighthouse, loose pages, the one right page.
 import { hash } from "../fx.js";
 import { glsl } from "../gl.js";
+import { finger } from "./hero-kit.js";
 import { INK, ring } from "./noon-seal.js";
 
 export const PUP = [652, 540]; // where the pup sits in the plates
@@ -104,15 +105,25 @@ export function thread(P, q, k = 1, w = 1) {
   P.line(pts, [4.5 * w, 5 * w], [2.2, 1.5, 0.45]);
 }
 
+// the noon flipper shut: wrist from the lower right, five digits of different length folded over one another, light through the gaps
+const DIGITS = [[-138, -150], [-80, -196], [-18, -214], [46, -188], [104, -136]];
 export function fist(P, x, y, s, a1 = 1) {
   P.with((u, v) => [x + u * s, y + v * s, s], () => {
-    const o = { col: "#8a808e", col2: "#241a38", grad: [-60, -110, 70, 130], hard: 0.6, ink: INK, inkW: 9, rim: "#ffd468", rimW: 18, rimDir: [0, -1], a1 };
-    P.fill([[-92, 300, 1], [-100, 120], [-168, 40], [-164, -50], [0, -70], [164, -50], [168, 40], [100, 120], [92, 300, 1]], o);
-    for (const u of [-108, 0, 108]) {
-      P.fill(ring(u, -40 - (u ? 0 : 18), 62, 80, 14), o);
-      P.fill([[u - 16, 30, 1], [u + 16, 30, 1], [u, 68, 1]], { col: "#241c34", ink: INK, inkW: 4, a1 });
+    const o = { col: "#aa9fac", col2: "#2c2042", grad: [-150, -130, 110, 170], hard: 0.6, jag: 12, tex: 0.32, ink: INK, inkW: 8, rim: "#ffcf58", rimW: 18, rimDir: [-0.2, -1], a1 };
+    P.fill([[10, -150], [130, -60], [260, 80], [700, 420, 1], [420, 640, 1], [120, 280], [-60, 180], [-120, 40], [-90, -90]], o);
+    for (const [i, [v, u]] of [...DIGITS.entries()].reverse()) {
+      const q = [[90, v + 34], [u * 0.5, v - 6], [u + 6, v + 10], [u + 4, v + 52], [u + 62, v + 62]];
+      finger(P, q, [30, 40, 40, 31, 18], { col: "#b4aab6", col2: "#34264a", grad: [u, v - 40, u + 90, v + 80], inkW: 7, tex: 0.3, rim: "#ffd468", rimW: 15, rimDir: [-0.3, -1], a1 });
+      P.fill([[u + 62, v + 48, 1], [u + 100, v + 66, 1], [u + 62, v + 76, 1]], { col: "#2a1e38", ink: INK, inkW: 4, a1 });
+      if (i) {
+        const gy = v - 6, gap = [[u * 0.35, gy + 8], [u - 30, gy - 2 + (i - 2.5) * 8], [u - 190, gy + (i - 2.5) * 52]];
+        P.line(gap, [0, 30, 0], [0.7, 0.5, 0.18], { add: 1, soft: 14, a1 });
+        P.line(gap, [0, 9, 0], [2.6, 2.3, 1.5], { a1 });
+      }
     }
-    P.fill([[-176, 30], [-100, 52], [30, 66], [70, 92], [30, 122], [-90, 118], [-166, 92]], o);
+    P.fill(ring(10, 24, 80, 120), { col: "#4a1426", a1: 0.42 * a1, soft: 44, wob: 0 });
+    P.line([[120, -70], [250, 60], [520, 270]], [0, 16, 0], "#ffd468", { a1 });
+    for (const [u, v, r] of [[150, 110, 18], [220, 150, 10], [120, 180, 8]]) P.fill(ring(u, v, r * 1.35, r, 12), { col: "#362844", a1: 0.66 * a1, soft: 1.5 });
   });
 }
 

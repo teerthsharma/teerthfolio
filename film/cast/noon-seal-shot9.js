@@ -6,7 +6,7 @@ import { glsl } from "../gl.js";
 import { mix } from "../painter.js";
 import { fillAll, leaf, lib, LOOK } from "./noon-seal-kit.js";
 import { axe, INK, ring, sun } from "./noon-seal.js";
-import { backlit, embers, eyeAt, flipper, giant, heat, sunfire } from "./noon-seal-shot8.js";
+import { backlit, cup, embers, eyeAt, flipper, giant, heat, sunfire } from "./noon-seal-shot8.js";
 
 // one aisle with no top, running to the horizon uB.x; uB.y how far down it the light has run
 const HALL = glsl`
@@ -91,23 +91,26 @@ function hallShot(F, t) {
   ready(F);
   const u = t - 0.56, grow = outBack(ramp(0, 0.3, u)), run = 1 + 26 * inCubic(ramp(0.02, 0.36, u)), push = smooth(0, 0.46, u);
   const cam = { x: 640, y: mix(372, 356, push), zoom: mix(1.1, 1.02, outCubic(ramp(0, 0.2, u))) + 0.045 * push };
-  const C = [650, mix(330, 236, grow)], R = mix(46, 258, grow);
+  // from a spark over the palm to wider than his head and shoulders, its lower edge just above the digits
+  const R = mix(12, 216, grow), C = [380, 286 - R];
   F.sky("NS_HALL", { t, b: [HZ, run, 0, 0.3 + 0.7 * grow], ...cam });
   sunfire(F, t, C[0], C[1], R, cam);
   heat(F, t, C[0], C[1], grow, cam);
   F.cels((P) => {
-    graph(P, t, [640, HZ - 130], ([x, y]) => ramp(Math.hypot(x - C[0], y - C[1]) - 60, Math.hypot(x - C[0], y - C[1]) + 60, 900 * ramp(0.04, 0.3, u)), { size: 0.55, clear: ([x, y]) => Math.hypot(x - C[0], y - C[1]) < R * 1.12 || (y > 380 && x > 330 && x < 1000) });
+    graph(P, t, [640, HZ - 130], ([x, y]) => ramp(Math.hypot(x - C[0], y - C[1]) - 60, Math.hypot(x - C[0], y - C[1]) + 60, 900 * ramp(0.04, 0.3, u)), { size: 0.55, clear: ([x, y]) => Math.hypot(x - C[0], y - C[1]) < R * 1.12 || (y > 380 && x > 250 && x < 1150) });
     for (let i = 0; i < 26; i++) { const a = (i / 26) * 6.2832 + t * 0.35, w = 0.012 + 0.018 * hash(i + 3); P.fill([[C[0] + R * Math.cos(a), C[1] + R * Math.sin(a), 1], [C[0] + 1500 * Math.cos(a - w), C[1] + 1500 * Math.sin(a - w), 1], [C[0] + 1500 * Math.cos(a + w), C[1] + 1500 * Math.sin(a + w), 1]], { col: [0.3, 0.19, 0.05], add: 1, a1: grow * (0.4 + 0.6 * hash(i)), soft: 7, wob: 0 }); }
   }, cam);
-  const K = 0.6, stand = (x, y) => [620 + (x - 640) * K, 752 + (y - 800) * K, K];
+  const K = 0.6, stand = (x, y) => [790 + (x - 640) * K, 752 + (y - 800) * K, K];
   F.cels((P) => {
     // his shadow runs down the floor at us
-    P.fill([[430, 700], [760, 700], [1010, 830, 1], [190, 830, 1]], { col: "#14041a", a1: 0.62, soft: 16 });
-    const ARM = [[236, 700], [164, 560], [176, 438], [262, 376, 1], [322, 420, 1], [286, 476], [296, 566], [410, 622], [420, 720]];
-    for (const [dx, dy] of [[-6, -4], [6, -4]]) P.fill(ARM.map(([x, y, c]) => [x + dx, y + dy, c]), { col: "#ffb22e", wob: 0 });
-    P.fill(ARM, { col: "#3a1c3a", col2: "#160818", grad: [320, 420, 190, 600], ink: INK, inkW: 4 });
-    for (const [dx, dy] of [[-4, -6], [4, -6]]) flipper(flat(P, "#ffb22e", { a1: 1 }), 292 + dx, 398 + dy, 0.74, { mirror: -1, lit: 1 });
-    flipper(backlit(P, [0.34, 0.2, 0.3]), 292, 398, 0.74, { mirror: -1, lit: 1 });
+    P.fill([[610, 700], [950, 700], [1180, 830, 1], [380, 830, 1]], { col: "#14041a", a1: 0.62, soft: 16 });
+    // shoulder to wrist left of the outline of his head, then the palm turned up, digits spread
+    const ARM = [[640, 760], [430, 640], [384, 520], [404, 392], [500, 372], [530, 480], [610, 560], [800, 640], [800, 800]];
+    for (const [dx, dy] of [[-7, -5], [7, -5], [0, -9]]) { const gold = flat(P, "#ffc23c", { a1: 1 }); gold.fill(ARM.map(([x, y]) => [x + dx, y + dy])); cup(gold, 372 + dx, 362 + dy, 1, {}); }
+    const dark = { col: "#5a2c4a", col2: "#1a0a1a", grad: [330, 320, 470, 640], hard: 0.6, ink: INK, inkW: 6, rim: "#ffd468", rimW: 12, rimDir: [0, -1] };
+    P.fill(ARM, dark);
+    cup(P, 372, 362, 1, { o: { ...dark, grad: [-40, -40, 100, 280] } });
+    P.fill(ring(372, 362, 110, 24), { col: [0.9, 0.55, 0.12], add: 1, soft: 22, a1: grow, wob: 0 });
   }, cam);
   for (const [dx, dy] of [[-10, -2], [10, -2], [0, -11]]) F.cels((P) => {
     const rim = flat(P, "#ffb22e", { a1: 1, wob: 0 }); rim.line = () => {};
@@ -122,8 +125,8 @@ function hallShot(F, t) {
         P.fill(ring(ex, ey, 56, 30), { col: [0.5, 0.28, 0.03], add: 1, soft: 28, wob: 0 });
       }
     });
-    P.with((x, y) => [850 + (x - 1085) * 0.5, 566 + (y - 420) * 0.5, 0.5], () => { axe(flat(P, "#1c0a20", { a1: 1 }), { t }); P.line([[962, 380], [1112, 236], [1122, 308], [1072, 346]], [0, 14, 10, 0], "#ffc860"); P.fill(ring(1085, 420, 66), { col: [2.4, 1.7, 0.6], wob: 0 }); });
-    for (const [x, y] of [[850, 566]]) glint(P, x, y, 90 + 20 * Math.sin(t * 20));
+    P.with((x, y) => [1020 + (x - 1085) * 0.5, 566 + (y - 420) * 0.5, 0.5], () => { axe(flat(P, "#1c0a20", { a1: 1 }), { t }); P.line([[962, 380], [1112, 236], [1122, 308], [1072, 346]], [0, 14, 10, 0], "#ffc860"); P.fill(ring(1085, 420, 66), { col: [2.4, 1.7, 0.6], wob: 0 }); });
+    glint(P, 1020, 566, 90 + 20 * Math.sin(t * 20));
     embers(P, t + 0.5, 70, 9);
   }, cam);
   F.cels((P) => embers(P, t * 2, 8, 612), { zoom: 2.3 });

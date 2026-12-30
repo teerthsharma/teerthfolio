@@ -1,9 +1,11 @@
 // Shot 10, the palm shuts: one white breath (one huge place). Light: the burst, then dawn-pale shelves. Moving: the heap blown away.
 import { hash, inCubic, outBack, outCubic, ramp, smooth } from "../fx.js";
+import { flat } from "./hero-kit.js";
 import { mix } from "../painter.js";
 import { glsl } from "../gl.js";
 import { fist, leaf, lib, motes, rightPage } from "./noon-seal-kit.js";
 import { INK, ring } from "./noon-seal.js";
+import { cup } from "./noon-seal-shot8.js";
 
 const C = [640, 345], Q = 0.66;
 const polar = (r, a) => [C[0] + r * Math.cos(a), C[1] + r * Q * Math.sin(a)];
@@ -98,15 +100,30 @@ export function shot10(F, t) {
     breath(P, t, R);
     heapOff(P, t, R, true);
   }, cam);
-  if (t < 0.29) F.cels((P) => {
-    const slam = outBack(ramp(0, 0.1, t)), drop = inCubic(ramp(0.13, 0.28, t)), y = C[1] + 760 * drop, lit = 1 - ramp(0.11, 0.19, t);
+  // it lands, holds four frames past the two flat drawings, then drops
+  if (t < 0.4) F.cels((P) => {
+    const slam = outBack(ramp(0, 0.08, t)), drop = inCubic(ramp(0.25, 0.4, t)), y = C[1] + 900 * drop, lit = 1 - ramp(0.24, 0.32, t);
     P.fill(ring(640, y - 40, 190), { col: [0.9, 0.68, 0.24], add: 1, soft: 120, a1: lit, wob: 0 });
     for (let i = 0; i < 13; i++) { const a = i * 0.483 + 0.2, L = (340 + 420 * hash(i + 60)) * (0.4 + 0.6 * slam), w = 0.03 + 0.05 * hash(i + 61); P.fill([[640, y - 40, 1], [640 + L * Math.cos(a - w), y - 40 + L * Math.sin(a - w), 1], [640 + L * Math.cos(a + w), y - 40 + L * Math.sin(a + w), 1]], { col: [1.6, 1.4, 0.8], a1: 0.9 * lit, wob: 0 }); }
-    fist(P, 640, y, mix(1.75, 1.15, slam));
+    P.light = [0.1, -0.99];
+    fist(P, 630, y, mix(2.2, 1.5, slam));
   }, cam);
+  // his open palm comes up at the lower edge
+  const up = outCubic(ramp(0.36, 0.5, t));
+  if (up > 0) F.cels((P) => {
+    P.light = [0.1, -0.99];
+    const y = 640 + 280 * (1 - up), arm = [[140, -6], [60, 46], [150, 150], [330, 290], [480, 210], [300, 60]];
+    P.fill(ring(620, y, 300, 130), { col: "#22081c", a1: 0.6, soft: 60, wob: 0 });
+    const gold = flat(P, "#ffc23c", { a1: 1, wob: 0 }); gold.line = () => {};
+    for (const [dx, dy] of [[-7, -5], [7, -5], [0, -9]]) cup(gold, 620 + dx, y + dy, 1.2, { arm });
+    cup(P, 620, y, 1.2, { arm, o: { col: "#c4bac6", col2: "#3a2a50", hard: 0.6, jag: 10, tex: 0.3, ink: INK, inkW: 7, rim: "#ffcf58", rimW: 16, rimDir: [0, -1] } });
+    P.fill(ring(620, y - 6, 140, 34), { col: [0.6, 0.38, 0.1], add: 1, soft: 30, wob: 0 });
+  });
   F.cels((P) => {
-    const u = smooth(0.34, 0.86, t), s = 1.42 * outBack(ramp(0.3, 0.6, t)), x = 640 + 90 * (1 - u) * Math.sin(t * 8), y = mix(170, 334, outCubic(ramp(0.3, 0.95, t)));
-    const ang = 0.42 * (1 - u) * Math.cos(t * 9), flip = mix(0.25, 1, outBack(ramp(0.32, 0.72, t))), burn = smooth(0.66, 1.12, t);
+    const u = ramp(0.5, 0.98, t), v = outCubic(u), s = t < 0.5 ? 0 : mix(0.4, 1.42, outBack(u));
+    // it leaves the palm, which is placed on screen, not in the world
+    const x = mix(cam.x - 60 / cam.zoom, 640, v) + 60 * (1 - u) * Math.sin(u * 9), y = mix(cam.y + 250 / cam.zoom, 334, v);
+    const ang = 0.34 * (1 - u) * Math.cos(t * 9), flip = mix(0.3, 1, outBack(ramp(0.5, 0.8, t))), burn = smooth(0.6, 1.0, t);
     if (s > 0) {
       P.fill(ring(x, y, 150 * s, 170 * s), { col: [0.3, 0.24, 0.1], add: 1, soft: 110, a1: calm, wob: 0 });
       P.with((a, b) => [x + (a - x) * flip, b, 1], () => rightPage(P, x, y, s, ang, burn, t));

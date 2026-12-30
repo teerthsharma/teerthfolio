@@ -44,7 +44,7 @@ function bricks(P, a1) {
 function within(P, wx, wy, t, dim) {
   const hw = H * 0.015, hh = H * 0.029, arch = [[wx - hw, wy + hh, 1], [wx - hw, wy - hh * 0.3], [wx, wy - hh], [wx + hw, wy - hh * 0.3], [wx + hw, wy + hh, 1]], o = { clip: arch, wob: 0 };
   const at = (u, v) => [wx + u * hw, wy + v * hh];
-  P.fill([[wx - 200, wy - 150, 1], [wx + 200, wy - 150, 1], [wx + 200, wy + 150, 1], [wx - 200, wy + 150, 1]], { col: "#3a1244", a1: 0.62 * dim, cut: arch, wob: 0 });
+  P.fill([[wx - 1400, wy - 900, 1], [wx + 1400, wy - 900, 1], [wx + 1400, wy + 900, 1], [wx - 1400, wy + 900, 1]], { col: "#3a1244", a1: 0.62 * dim, cut: arch, wob: 0 });
   P.line([...arch, arch[0]], [hw * 0.9, hw * 0.9], [0.45, 0.22, 0.05], { add: 1, soft: hw * 0.45, a1: dim, wob: 0 });
   P.fill(arch, { col: [1.25, 0.66, 0.22], col2: [0.14, 0.04, 0.13], grad: [...at(0.25, 0.2), ...at(-0.9, -0.9)], wob: 0 });
   for (let r = 0; r < 4; r++) {

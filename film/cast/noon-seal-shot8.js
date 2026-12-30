@@ -1,6 +1,6 @@
 // Shot 8, the proud one at noon, seen from below; also the pieces shots 6 and 9 share: the giant, the burning sun, heat, the flipper.
 // He stands eyes shut while every sheet turns to gold ash before it touches him; one floats whole into his flipper, then he looks down.
-import { flat, keep } from "./hero-kit.js";
+import { finger, flat, keep } from "./hero-kit.js";
 import { outBack, outCubic, ramp, smooth, twos, hash } from "../fx.js";
 import { glsl } from "../gl.js";
 import { mix, rgb } from "../painter.js";
@@ -57,23 +57,17 @@ const wide = (x, y) => [640 + (x - 640) * 1.1, 470 + (y - 470) * 1.06, 1.06];
 const HS = 0.9, hat = (x, y) => [626 + (x - 626) * HS, 462 + (y - 462) * HS - 12, HS];
 const headRig = (o) => { const T = turn(o); return (x, y, z) => { const [a, b] = T(x, y, z ?? 0); return [626 + (a - 640) * 1.13, 460 + (b - 392) * 1.13, 1.13]; }; };
 
-const NECK = [[488, 286], [468, 354], [426, 408], [322, 448, 1], [448, 462], [530, 434], [640, 446], [750, 434], [836, 462], [960, 448, 1], [852, 406], [806, 352], [782, 286]];
+const NECK = [[492, 286], [472, 352], [432, 398], [364, 430], [262, 446], [190, 458], [320, 462], [456, 452], [540, 436], [640, 448], [740, 436], [824, 452], [960, 462], [1092, 458], [1018, 446], [916, 430], [848, 396], [808, 350], [786, 286]];
 function neck(P) {
-  P.fill(NECK, { col: "#b9b0b4", col2: "#5a4864", grad: [520, 320, 760, 460], hard: 0.6, jag: 14, tex: 0.3, ink: INK, inkW: 6.5, rim: "#ffc050", rimW: 15, rimDir: [-1, -0.2] });
-  P.fill([[540, 340], [640, 360], [740, 340], [778, 450], [640, 470], [500, 450]], { clip: NECK, col: "#5a2030", a1: 0.62, soft: 22, wob: 0 });
+  P.fill(NECK, { col: "#b5adb0", col2: "#6c6272", grad: [106, 368, 996, 722], hard: 0.6, soft: 10, jag: 14, tex: 0.3 });
+  P.fill([[540, 340], [640, 360], [740, 340], [760, 440], [640, 468], [520, 440]], { clip: NECK, col: "#5a2030", a1: 0.62, soft: 22, wob: 0 });
   for (const s of [-1, 1]) {
-    const at = (u, v, c) => [640 + s * u, v, ...(c ? [c] : [])];
-    P.line([at(158, 318), at(150, 376), at(96, 440)], [0, 7, 0], INK, { a1: 0.75 });
-    P.line([at(176, 326), at(206, 392), at(276, 428)], [0, 9, 0], "#ffdc8a", { clip: NECK });
-    for (let i = 0; i < 9; i++) { const u = 110 + 130 * hash(i + 40), v = 352 + 76 * hash(i + 50); P.line([at(u, v), at(u + 6, v + 14)], [2.6, 0], i % 2 ? "#7a6478" : "#f6e4d2", { clip: NECK, a1: 0.7 }); }
-  }
-}
-function sickles(P, t) {
-  for (const s of [1, -1]) {
-    const at = (x, y, c) => [640 + s * (x - 640), y + 1.6 * Math.sin(t * 4), ...(c ? [c] : [])];
-    const q = [at(788, 262), at(822, 238), at(842, 196), at(838, 152), at(814, 112, 1), at(868, 140), at(888, 190), at(876, 240), at(840, 274), at(800, 290)];
-    P.fill(q, { col: "#ffa820", col2: "#a84806", grad: [...at(830, 180), ...at(880, 250)].filter((v) => v !== undefined), hard: 0.7, ink: INK, inkW: 5 });
-    P.line([at(800, 270), at(844, 236), at(864, 190), at(852, 150), at(820, 116)], [0, 9, 10, 6, 0], "#ffdc80", { clip: q });
+    const at = (u, v) => [640 + s * u, v];
+    P.line([at(148, 286), at(168, 352), at(208, 398), at(276, 430), at(376, 446)], [6, 7, 6, 4, 0], INK);
+    P.line([at(166, 356), at(214, 404), at(296, 436)], [0, 9, 0], s < 0 ? "#fff0c4" : "#ffdc8a");
+    P.line([at(150, 318), at(138, 380), at(88, 438)], [0, 7, 0], INK, { a1: 0.6 });
+    P.line([at(236, 432), at(196, 456), at(150, 486)], [0, 6, 0], INK, { a1: 0.5 });
+    for (let i = 0; i < 9; i++) { const u = 110 + 130 * hash(i + 40), v = 364 + 74 * hash(i + 50); P.line([at(u, v), at(u + 6, v + 14)], [2.6, 0], i % 2 ? "#7a6478" : "#f6e4d2", { clip: NECK, a1: 0.7 }); }
   }
 }
 function smirk(P) {
@@ -111,7 +105,7 @@ export function giant(P, o = {}) {
     P.with(hat, () => {
       head(P, { ...H, t });
       P.with(headRig(H), () => {
-        smirk(P); sickles(P, t);
+        smirk(P);
         if (!o.shut) for (const x of [576, 704]) {
           P.fill(ring(x, 205, 46, 26), { col: [0.42, 0.24, 0.03], add: 1, soft: 24, wob: 0 });
           const g = o.glint ?? 0;
@@ -131,7 +125,7 @@ export function arm(P) {
 }
 
 // a fore flipper held palm up, wrist at (x, y): a broad webbed paddle out to the left, a nail on each of five digits
-const NAILS = [[-296, -150], [-388, -118], [-428, -52], [-414, 20], [-352, 72]];
+const NAILS = [[-296, -158], [-398, -128], [-446, -52], [-434, 24], [-358, 80]];
 export function flipper(P, x, y, s, { shut = 0, mirror = 1, lit = 1 } = {}) {
   P.with((u, v) => [x + mirror * u * s, y + v * s, s], () => {
     const bend = (u, v) => { const a = shut * 1.45 * smooth(-120, -420, u), c = Math.cos(a), sn = Math.sin(a), du = u + 110, dv = v + 20; return [-110 + du * c - dv * sn, -20 + du * sn + dv * c]; };
@@ -144,12 +138,26 @@ export function flipper(P, x, y, s, { shut = 0, mirror = 1, lit = 1 } = {}) {
       const root = [u * 0.45, v * 0.45 + 4];
       P.line([root, [u * 0.74, v * 0.74 + 2], [u + 22, v + 12]].map(c), [0, 10, 3], INK, { clip: q, a1: 0.7 });
       const l = Math.hypot(u + 110, v + 20), dx = (u + 110) / l, dy = (v + 20) / l, at = (r, w) => [u + dx * r - dy * w, v + dy * r + dx * w];
-      P.fill([[...at(-12, -13), 1], at(16, -8), [...at(40, 6), 1], at(12, 9), [...at(-12, 13), 1]].map(c), { col: "#4a3a5c", col2: "#140c20", grad: [...at(0, -12), ...at(8, 14)], ink: INK, inkW: 4 });
+      P.fill([[...at(-30, -14), 1], at(-4, -9), [...at(20, 6), 1], at(-6, 10), [...at(-30, 14), 1]].map(c), { col: "#4a3a5c", col2: "#140c20", grad: [...at(-18, -12), ...at(-10, 14)], ink: INK, inkW: 4 });
     }
     for (const [u, v, r] of [[40, 60, 22], [110, 122, 14], [150, 74, 9], [-70, 86, 11], [230, 200, 18], [280, 168, 8], [-190, 70, 8], [-150, -60, 13], [-96, 20, 7]]) P.fill(ring(...bend(u, v), r * 1.35, r, 12), { clip: q, col: "#362844", a1: 0.66, soft: 1.5 });
     for (let i = 0; i < 70; i++) { const u = -370 + 700 * hash(i + 61), v = -110 + 220 * hash(i + 62) + Math.max(0, u) * 0.6; P.line([[u, v], [u + 17, v + 8]].map(c), [3, 0], i % 3 ? "#54425e" : "#eadbe0", { clip: q, a1: 0.65 }); }
   });
 }
+
+// an open palm seen a little from below, centred on (x, y): five digits spread, the arm (local points) leaving to side
+const PAD = [[-150, -28], [-72, -44], [48, -36], [134, -14], [152, 28], [98, 56], [8, 58], [-94, 34]];
+const DIG = [[[-92, 14], [-164, -4], [-222, -40]], [[-72, 0], [-126, -50], [-150, -100]], [[-22, -2], [-44, -50], [-50, -110]], [[48, 8], [68, -46], [80, -106]], [[98, 24], [168, 2], [204, -60]]];
+export function cup(P, x, y, s, { side = 1, arm, o = {} }) {
+  P.with((u, v) => [x + side * u * s, y + v * s, s], () => {
+    if (arm) P.fill(arm, o);
+    for (const q of DIG) finger(P, q, [34, 25, 15], o);
+    P.fill(PAD, o);
+    for (const [, a, b] of DIG) { const l = Math.hypot(b[0] - a[0], b[1] - a[1]), dx = (b[0] - a[0]) / l, dy = (b[1] - a[1]) / l, at = (r, w) => [b[0] + dx * r - dy * w, b[1] + dy * r + dx * w, 1]; P.fill([at(2, -11), at(34, 0), at(2, 11)], { col: "#170a18", ink: INK, inkW: 4 }); }
+  });
+}
+// the near edge of the palm, drawn over whatever stands in it
+export const lip = (P, x, y, s, side, o) => P.with((u, v) => [x + side * u * s, y + v * s, s], () => P.fill([[-150, -28], [-60, -2], [50, 4], [152, 28], [98, 56], [8, 58], [-94, 34]], o));
 
 // sheets thrown at him, burning to gold ash on an unseen skin round him
 function storm(P, t) {
@@ -185,7 +193,9 @@ function storm(P, t) {
 }
 
 const bez = (a, b, c, d, u) => [0, 1].map((i) => (1 - u) ** 3 * a[i] + 3 * u * (1 - u) ** 2 * b[i] + 3 * u * u * (1 - u) * c[i] + u ** 3 * d[i]);
-const PALM = [204, 592];
+const PALM = [262, 596];
+const LIT = { col: "#c4bac6", col2: "#3a2a50", hard: 0.6, jag: 10, tex: 0.3, ink: INK, inkW: 7, rim: "#ffcf58", rimW: 16, rimDir: [0, -1] };
+const WRIST = [[140, -6], [60, 46], [150, 150], [330, 290], [480, 210], [300, 60]];
 
 export function shot8(F, t) {
   const push = smooth(0, 2.2, t), cam = { x: 640, y: mix(352, 332, push), zoom: mix(1.0, 1.07, push) + 0.07 * (1 - outCubic(ramp(0, 0.3, t))) };
@@ -203,21 +213,22 @@ export function shot8(F, t) {
   const fly = smooth(0.1, 1.3, t), catchit = t - 1.3, dip = catchit > 0 ? 16 * Math.exp(-catchit * 7) * Math.sin(catchit * 24) : 0;
   F.cels((P) => storm(P, t), cam);
   F.cels((P) => {
-    for (const [col, d] of [[INK, 13], ["#ffc23c", 6]]) {
-      const back = flat(P, col, { a1: 1, wob: 0 }); back.line = () => {};
-      for (const [dx, dy] of [[0, -d], [d, -d / 2], [-d, -d / 2]]) flipper(back, PALM[0] + dx, PALM[1] + dip + dy, 0.9, { mirror: -1 });
-    }
-    flipper(P, PALM[0], PALM[1] + dip, 0.9, { shut: 0.24, mirror: -1, lit: 0.6 + 0.4 * ramp(1.3, 1.5, t) });
+    P.fill(ring(PALM[0], PALM[1] - 20, 330, 190), { col: "#22081c", a1: 0.78, soft: 70, wob: 0 });
+    const gold = flat(P, "#ffc23c", { a1: 1, wob: 0 }); gold.line = () => {};
+    for (const [dx, dy] of [[-7, -5], [7, -5], [0, -9]]) cup(gold, PALM[0] + dx, PALM[1] + dip + dy, 1.1, { side: -1, arm: WRIST });
+    cup(P, PALM[0], PALM[1] + dip, 1.1, { side: -1, arm: WRIST, o: LIT });
+    P.fill(ring(PALM[0], PALM[1] + dip - 4, 120, 30), { col: [0.6, 0.36, 0.08], add: 1, soft: 30, a1: 0.5 + 0.5 * ramp(1.3, 1.5, t), wob: 0 });
   }, cam);
   F.cels((P) => {
-    const [x, y] = bez([-90, 120], [430, -40], [10, 320], [PALM[0] + 134, PALM[1] - 150], fly), sway = (1 - fly) * Math.sin(t * 7);
+    const [x, y] = bez([-90, 120], [430, -40], [10, 320], [PALM[0], PALM[1] - 74], fly), sway = (1 - fly) * Math.sin(t * 7);
     const burn = outCubic(ramp(1.5, 1.72, t));
     if (burn > 0) {
       P.line([LAMP, [640, 610], [x + 62, y + 2]], [30 * burn, 40, 46 * burn], [0.3, 0.19, 0.03], { add: 1, soft: 24 });
       thread(P, [[x + 62, y - 8], [600, 650], LAMP], burn, 0.8);
     }
     P.fill(ring(x, y + dip, 130), { col: [0.55, 0.36, 0.08], add: 1, soft: 90, a1: 0.45 + 0.55 * burn, wob: 0 });
-    rightPage(P, x + 30 * sway, y + dip, 0.86 + 0.06 * outBack(ramp(1.5, 1.7, t)), -0.1 + 0.5 * sway, burn, t);
+    rightPage(P, x + 30 * sway, y + dip, 0.86 - 0.18 * fly + 0.05 * outBack(ramp(1.5, 1.7, t)), -0.1 + 0.5 * sway, burn, t);
+    if (fly > 0.98) lip(P, PALM[0], PALM[1] + dip, 1.1, -1, LIT);
     embers(P, t, 70);
   }, cam);
   F.cels((P) => embers(P, t * 1.8, 9, 400), { zoom: 2.2 });
