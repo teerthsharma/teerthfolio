@@ -38,7 +38,7 @@ void main() {
     c = mix(c, bark, body);
     c += col * exp(-max(0., da - wide) / (6. + wide * .5)) * .22 * (1. - body) * from;
   }
-  o = vec4(c, 1);
+  o = vec4(c.bgr * vec3(1.1, .55, .4), 1); // drawn cold, turned to the domain's lava, crimson and embers
 }`;
 const HORIZON = 322, BREACH = [520, 446];
 // the second world seen from just over its glass. uB.x: age of the breach
@@ -69,7 +69,7 @@ void main() {
     c += vec3(.8, 1.3, 1.4) * exp(-abs(r - reach * .8) * 2.6) * exp(-age * 7.);
     c = mix(c, vec3(.3, .9, .9), exp(-y / 7.) * .6);
   }
-  o = vec4(c, 1);
+  o = vec4(c.bgr * vec3(1.1, .55, .4), 1); // drawn cold, turned to the domain's lava, crimson and embers
 }`;
 
 function shard(P, x, y, r, turn, i) {
