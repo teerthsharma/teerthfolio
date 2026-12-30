@@ -2903,6 +2903,42 @@ html[data-cutscene="still"] .awake-card {
   opacity: 1;
   translate: -50% 0;
 }
+/* what the bystanders say (components/world/life/Banter.jsx): a small cream comic bubble, inked, its tail on the speaker */
+.banter {
+  position: fixed;
+  z-index: 19;
+  width: max-content;
+  max-width: min(15em, 66vw);
+  margin: 0;
+  padding: 7px 13px 8px;
+  border: 2.5px solid #17141f;
+  border-radius: 18px;
+  background: #fffdf4;
+  color: #17141f;
+  font: 700 15px/1.25 var(--font-comic), var(--font);
+  text-align: center;
+  box-shadow: 3px 4px 0 rgba(23, 20, 31, 0.3);
+  visibility: hidden;
+  pointer-events: none;
+}
+.banter::after {
+  content: "";
+  position: absolute;
+  left: calc(var(--tail, 50%) - 8px);
+  bottom: -7.5px;
+  width: 11px;
+  height: 11px;
+  border: solid #17141f;
+  border-width: 0 2.5px 2.5px 0;
+  background: #fffdf4;
+  transform: rotate(45deg);
+}
+.banter[data-on="true"] {
+  visibility: visible;
+}
+html[data-hud="off"] .banter {
+  display: none;
+}
 .game:has(.hud[data-below="true"]) + .privacy-link {
   color: #c9d4ff !important;
   background: rgba(10, 12, 40, 0.82);

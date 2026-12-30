@@ -22,6 +22,8 @@ import { getUi, live, setUi, useUi } from "../../lib/world/store";
 import { BUILDINGS } from "./buildings";
 import { groundPending } from "./land/ground";
 import Atmosphere from "./Atmosphere";
+import Banter from "./life/Banter";
+import { IslandGossips } from "./below/Gossips";
 import { openBoot } from "./boot";
 import CameraRig from "./CameraRig";
 import CoastProps from "./land/coast/Props";
@@ -267,6 +269,7 @@ export default function Scene() {
           <LoopCounter />
           <Blast />
           <Penguins />
+          <IslandGossips />
           <Echoes />
           <Events />
           <Finale />
@@ -281,6 +284,7 @@ export default function Scene() {
       <CameraRig />
       <Controller />
       <Hunt />
+      <Banter />
       <StaticMerge />
       <Sound />
       {!lost && <Look shade={shade} />}
