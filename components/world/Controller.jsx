@@ -18,7 +18,7 @@ import { awakeBeat, awakeMode } from "../../lib/world/awakening";
 import { WHIRLPOOL } from "../../lib/world/river";
 import { getUi, live, setUi } from "../../lib/world/store";
 import { pathFollower } from "../../lib/world/path";
-import { cancelTravel, filmsHeld, freshInput, gateApproach } from "../../lib/world/travel";
+import { besideEcho, cancelTravel, filmsHeld, freshInput, gateApproach } from "../../lib/world/travel";
 import { echoes, way } from "../../lib/world/echoes";
 import { story } from "../../lib/world/story";
 import { warmTick } from "./cutscene/prewarm";
@@ -213,8 +213,9 @@ export default function Controller() {
     const near0 = gateApproach(live.travelTo, playsAs(nearestUnseen(seal, places)?.id ?? null), inReach, playsAs);
     const approach = near0 && cutsceneMode(near0) ? near0 : null;
     if (live.travelTo && inReach && !approach) live.travelTo = null; // no scene to play: the trip ends
-    // films also wait while the first echo says hello and while it leads the way home
-    const held = ui.started && !below && (filmsHeld(bed, seal, story.caught.length ? null : echoes[0]) || Boolean(echoes[0].phase) || way.run);
+    // films also wait while the first echo says hello and while it leads the way home; the igloo's own two, until the first catch
+    const first = story.caught.length ? null : echoes[0], chasing = Boolean(echoes[0].phase) || way.run || besideEcho(seal, first);
+    const held = ui.started && !below && (filmsHeld(bed, seal, first) || chasing || Boolean(first && approach === "home"));
     if (held) Object.assign(live.arrivalPos, { x: seal.x, z: seal.z });
     if (approach && ui.started && !live.seen.has(approach) && t <= 1.5) {
       seeAll(approach);
@@ -238,7 +239,7 @@ export default function Controller() {
     // The seal's own play (the Tensura card, on the SEAL SEAL statue): it fires once a session, when the seal comes home to the plinth after a walk.
     const homeGap = Math.hypot(seal.x - SPAWN.x, seal.z - SPAWN.z);
     if (homeGap > 16) awayFromSpawn = true;
-    if (awayFromSpawn && homeGap < 4 && cutsceneMode(SPAWN_PLAY) && ui.started && !live.travelTo && !live.seen.has(SPAWN_PLAY) && !ui.open && !crossing() && !arrival.id && !mustFinish(seal) && t - live.lastArrivalEnd > 4) {
+    if (awayFromSpawn && homeGap < 4 && !first && !chasing && cutsceneMode(SPAWN_PLAY) && ui.started && !live.travelTo && !live.seen.has(SPAWN_PLAY) && !ui.open && !crossing() && !arrival.id && !mustFinish(seal) && t - live.lastArrivalEnd > 4) {
       awayFromSpawn = false;
       seeAll(SPAWN_PLAY);
       saveSeen();

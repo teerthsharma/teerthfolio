@@ -19,6 +19,7 @@ import { usePathname } from "next/navigation";
 import showcase from "../../data/showcase.json" with { type: "json" };
 import { BELOW_PLACES } from "../../lib/world/below";
 import { crossTo } from "../../lib/world/crossing";
+import { echoes, way } from "../../lib/world/echoes";
 import { doorOpen, story } from "../../lib/world/story";
 import { LETTER, PLACE_BY_ID, PLACES, PROFILE, UPSTREAM_LEAD, districtAt, dockPoint } from "../../lib/world/places";
 import { getUi, live, setUi, useUi } from "../../lib/world/store";
@@ -80,6 +81,11 @@ function useDistrictBanner(active) {
       const seal = live.seal;
       const d = districtAt(seal.x, seal.z);
       const nextId = d?.id ?? null;
+      // the hello and the lit way hold every title but the hideout's, and the igloo's waits for the hello; each comes later
+      if (((echoes[0].phase || way.on) && nextId !== LOW) || (nextId === "home" && !getUi().met && !story.caught.length)) {
+        setDistrict(null);
+        return;
+      }
       if (nextId !== pendingId.current) {
         pendingId.current = nextId;
         return; // wait for the next poll to confirm

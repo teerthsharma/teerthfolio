@@ -5,12 +5,13 @@
 
 import { useFrame } from "@react-three/fiber";
 import { useMemo } from "react";
-import { BoxGeometry, BufferAttribute, CircleGeometry, Color, CylinderGeometry, Group, MeshBasicMaterial, OctahedronGeometry, PlaneGeometry, ShaderMaterial, SphereGeometry, UniformsLib, UniformsUtils, Vector3 } from "three";
+import { BoxGeometry, BufferAttribute, CircleGeometry, Color, CylinderGeometry, Group, MeshBasicMaterial, OctahedronGeometry, PlaneGeometry, ShaderMaterial, UniformsLib, UniformsUtils, Vector3 } from "three";
 import { echoes, way } from "../../../lib/world/echoes";
 import { HIDEOUT } from "../../../lib/world/hideout";
 import { live } from "../../../lib/world/store";
 import { story } from "../../../lib/world/story";
 import { heightAt } from "../../../lib/world/terrain";
+import { paper } from "../buildings/hideout/room";
 import { Pool, Ribbon, dye, flush, inst, merge, paint, put } from "./hunt/fx";
 import { TINTS, ghostFlock } from "./hunt/ghost";
 
@@ -96,22 +97,28 @@ function zed() {
   ]);
 }
 
-// a paper lantern on its post, and the pool of its light on the snow: each in one draw, in the seat's colour
-function lantern() {
+// a paper lantern on its post, warm at the heart and its seat's colour at top and bottom; and the soft pool of its light
+const WARM = new Color("#fff1c9");
+function lantern(tint) {
   return merge([
     paint(new CylinderGeometry(0.05, 0.08, 0.7, 6).translate(0, 0.35, 0), "#2a2036"),
-    paint(new SphereGeometry(0.27, 10, 8).scale(1, 1.15, 1).translate(0, 0.98, 0), (x, y, z, nx, ny, nz, c) => c.setScalar(0.85 + 0.35 * Math.max(0, -Math.abs(y - 0.98) * 3 + 0.7))),
+    paint(paper().translate(0, 0.98, 0), (x, y, z, nx, ny, nz, c) => c.copy(tint).lerp(WARM, 0.6 * Math.max(0, 1 - ((y - 0.98) / 0.3) ** 2))),
     paint(new CylinderGeometry(0.12, 0.16, 0.09, 8).translate(0, 1.32, 0), "#2a2036"),
     paint(new CylinderGeometry(0.14, 0.1, 0.08, 8).translate(0, 0.66, 0), "#2a2036"),
   ]);
 }
-const LAMPS = 48, TAIL = 14, SEEN = 70;
+function pool() {
+  const g = new CircleGeometry(1, 20).rotateX(-Math.PI / 2); // the first vertex is the centre
+  g.setAttribute("color", new BufferAttribute(Float32Array.from({ length: g.attributes.position.count * 4 }, (_, i) => (i % 4 < 3 || i < 4 ? 1 : 0)), 4));
+  return g;
+}
+const LAMPS = 48, TAIL = 14, LONG = 6, SEEN = 70;
 const reduced = typeof window !== "undefined" && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
 function build() {
   const flock = ghostFlock(N, { extra: AFTER });
-  const lamps = inst(lantern(), new MeshBasicMaterial({ vertexColors: true, toneMapped: false }), LAMPS, { colors: true });
-  const pools = inst(new CircleGeometry(1, 20).rotateX(-Math.PI / 2), new MeshBasicMaterial({ transparent: true, opacity: 0.3, depthWrite: false, toneMapped: false }), LAMPS, { colors: true, order: 1 });
+  const lamps = inst(lantern(tints[0]), new MeshBasicMaterial({ vertexColors: true, toneMapped: false }), LAMPS);
+  const pools = inst(pool(), new MeshBasicMaterial({ vertexColors: true, transparent: true, opacity: 0.45, depthWrite: false, toneMapped: false }), LAMPS, { colors: true, order: 1 });
   const aura = inst(auraGeometry(), auraMaterial(flock.time), N, { colors: true, order: 1 });
   const zs = inst(zed(), new MeshBasicMaterial({ color: "#7f8fd8" }), N * 3);
   const ribbon = new Ribbon(N + 3, COMET); // one an echo, two of the comet, the first one's light on the snow
@@ -120,8 +127,8 @@ function build() {
   group.add(...flock.meshes, aura, zs, ribbon.mesh, sparks.mesh, lamps, pools);
   return {
     group, flock, aura, zs, ribbon, sparks, lamps, pools,
-    home: { run: false, gait: 0 },
-    seats: echoes.map(() => ({ gait: 0, x: 0, z: 0, seen: false, trail: new Float32Array(TRAIL * 2), next: 0, blink: 0, slip: 0, sleep: 0 })),
+    home: { run: false, gait: 0, seat: 0 },
+    seats: echoes.map(() => ({ glow: 0, gait: 0, x: 0, z: 0, seen: false, trail: new Float32Array(TRAIL * 2), next: 0, blink: 0, slip: 0, sleep: 0 })),
     after: Array.from({ length: AFTER }, () => ({ at: -9, x: 0, z: 0, heading: 0, seat: 0 })),
     nextAfter: 0,
     comet: { n: live.echo.n, at: -9, a: 0, seat: 0, x: 0, z: 0, fx: 0, fz: 0, left: false },
@@ -194,13 +201,6 @@ export default function Echoes() {
       const flick = e.tired ? 0.8 + 0.2 * Math.sin(t * 4) : 1;
       const i = flock.fill.count;
       const q = ghostAt(fx, i, e.x, h + hop + 0.02, e.z, e.heading, s.gait, move, sleep, e.tired ? 1 : 0, e.seat, flick, pitch, SIZE, first);
-      // its tail of light, lying on the snow behind it
-      if (first && !reduced) for (let k = 0; k < TAIL; k++) {
-        const age = k / (TAIL - 1), back = 0.5 + age * 4.6, wag = Math.sin(age * 5 - t * 7) * 0.35 * age;
-        const fx_ = Math.sin(e.heading), fz_ = Math.cos(e.heading);
-        const x = e.x - fx_ * back + fz_ * wag, z = e.z - fz_ * back - fx_ * wag;
-        ribbon.set(N + 2, k, x, heightAt(x, z) + 0.09, z, fx_, 0, fz_, 2.1 * (1 - age * 0.8), tmp.copy(tints[0]).lerp(white, 0.3 * (1 - age)), 1 - age * age, null);
-      }
       const squash = 1 + Math.sin(s.gait * 2) * 0.07 * move + (e.tired ? Math.sin(t * 9) * 0.04 : 0);
       for (const m of flock.meshes) put(m, q.x, q.y, q.z, SIZE, SIZE * squash, SIZE, e.heading, pitch, sleep * 0.22);
       const beacon = (e.asleep ? 0.75 : 1) * Math.min(clear(e.x, h + 2.2, e.z, 1), clear(e.x, h + 4, e.z, 1)); // gone rather than across the pup
@@ -214,6 +214,16 @@ export default function Echoes() {
         s.next = t + EVERY;
         s.trail.copyWithin(2, 0, (TRAIL - 1) * 2);
         s.trail.set([e.x, e.z], 0);
+      }
+      // its tail of light lies where it has run, and is gone half a second after it stands still
+      s.glow = e.speed > 1 ? 1 : Math.max(0, s.glow - 2 * dt);
+      if (first && !reduced) for (let k = 0, run = 0, px = e.x, pz = e.z; k < TAIL; k++) {
+        const x = k ? s.trail[k * 2] : e.x, z = k ? s.trail[k * 2 + 1] : e.z;
+        run += Math.hypot(x - px, z - pz);
+        const left = k < TAIL - 1 ? Math.max(0, 1 - (run / LONG) ** 2) * s.glow : 0;
+        ribbon.set(N + 2, k, x, heightAt(x, z) + 0.09, z, px - s.trail[k * 2 + 2], 0, pz - s.trail[k * 2 + 3], left && 2.1 * (1 - 0.8 * Math.min(1, run / LONG)), tmp.copy(tints[0]).lerp(white, 0.3 * left), left, null);
+        px = x;
+        pz = z;
       }
       let lx = e.x, lz = e.z;
       for (let k = 0; k < TRAIL; k++) {
@@ -231,6 +241,10 @@ export default function Echoes() {
     const home = fx.home;
     if (way.on) {
       const tint = tints[way.seat];
+      if (home.seat !== way.seat) { // one way is lit at a time, so its lanterns are painted once
+        fx.lamps.geometry.dispose();
+        fx.lamps.geometry = lantern(tints[(home.seat = way.seat)]);
+      }
       if (way.run) {
         home.gait += dt * (5 + way.speed * 0.75);
         const i = flock.fill.count, y = heightAt(way.x, way.z) + Math.abs(Math.sin(home.gait)) * 0.3;
@@ -243,8 +257,8 @@ export default function Echoes() {
         const k = Math.max(0, Math.min(1, (t - l.lit) / 0.5)), pop = reduced ? 1 : 1 + 2.7 * (k - 1) ** 3 + 1.7 * (k - 1) ** 2;
         const y = heightAt(l.x, l.z), sway = 1 + Math.sin(t * 3 + l.q) * 0.05;
         const size = pop * clear(l.x, y + 1, l.z, 0.6);
-        fx.lamps.setColorAt(put(fx.lamps, l.x, y, l.z, size, size * sway, size), tmp.copy(tint).lerp(white, 0.12));
-        fx.pools.setColorAt(put(fx.pools, l.x, y + 0.05, l.z, 1.15 * pop * sway, 1, 1.15 * pop * sway), tint);
+        put(fx.lamps, l.x, y, l.z, size, size * sway, size);
+        fx.pools.setColorAt(put(fx.pools, l.x, y + 0.09, l.z, 1.6 * pop * sway, 1, 1.6 * pop * sway), tint);
       }
     }
     home.run = way.run;

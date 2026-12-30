@@ -2,7 +2,7 @@
 // behind the head of the ring the twelfth seat. All in hall-local metres; the south side stays open for the camera.
 
 import {
-  BufferAttribute, BufferGeometry, CatmullRomCurve3, CircleGeometry, Color, ConeGeometry, CylinderGeometry, IcosahedronGeometry,
+  BoxGeometry, BufferAttribute, BufferGeometry, CatmullRomCurve3, CircleGeometry, Color, ConeGeometry, CylinderGeometry, IcosahedronGeometry,
   LatheGeometry, Matrix4, PlaneGeometry, RingGeometry, SphereGeometry, TorusGeometry, TubeGeometry, Vector2, Vector3,
 } from "three";
 import { PIVOT } from "../../seal/variants/D-parts";
@@ -123,20 +123,49 @@ function lanterns() {
   return out;
 }
 
-export const SHRINE = { y: 2.72, z: -5.05 };
+export const SHRINE = { y: 3.42, z: -5.05 };
+
+// a point of the cushion from a unit box: a square pillow, thin at its seams, corners pulled out, dented where a seal would sit
+function pillow(u, v, w) {
+  const puff = 0.25 + 0.75 * Math.sqrt((1 - u ** 4) * (1 - w ** 4)), dent = 1 - 0.65 * Math.exp(-3.5 * (u * u + w * w));
+  return [u * 0.88 * (1 - 0.13 * (1 - w * w)), v * puff * (v > 0 ? 0.32 * dent : 0.15), w * 0.68 * (1 - 0.15 * (1 - u * u))];
+}
+function cushion(y, z) {
+  const g = new BoxGeometry(2, 2, 2, 10, 1, 10), p = g.attributes.position;
+  for (let i = 0; i < p.count; i++) p.setXYZ(i, ...pillow(p.getX(i), p.getY(i), p.getZ(i)));
+  g.computeVertexNormals();
+  const deep = new Color("#5c0a18"), top = new Color("#d92f3d");
+  const seam = [];
+  for (let k = 0; k < 32; k++) {
+    const a = ((k % 8) / 8) * 2 - 1;
+    seam.push(new Vector3(...pillow(...[[a, 0, -1], [1, 0, a], [-a, 0, 1], [-1, 0, -a]][k >> 3])));
+  }
+  const gold = { gloss: 1 };
+  const out = [
+    part(g, (px, py, pz, was, c) => c.copy(deep).lerp(top, smooth(0.15, 0.75, Math.hypot(px / 0.88, pz / 0.68))), { glow: 0.12 }),
+    part(new TubeGeometry(new CatmullRomCurve3(seam, true), 64, 0.036, 5, true), "#f0b63e", gold),
+    part(new SphereGeometry(0.11, 10, 6).scale(1, 0.6, 1).translate(...pillow(0, 1, 0)), "#ffc64a", gold), // the button that holds the dent
+  ];
+  for (const s of [1, -1]) {
+    for (const t of [1, -1]) {
+      out.push(part(new SphereGeometry(0.1, 8, 6).translate(s * 0.88, 0, t * 0.68), "#f0b63e", gold), part(new ConeGeometry(0.14, 0.36, 8).translate(s * 0.91, -0.23, t * 0.68), "#ffc64a", gold));
+    }
+  }
+  // tipped toward the lens, which would otherwise see it edge on
+  return move(out, new Matrix4().makeRotationX(0.5).setPosition(0, y, z));
+}
 
 function shrine(D) {
   const { y, z } = SHRINE;
   const out = [
     part(new CircleGeometry(1.08, 32).translate(0, y + 0.72, z - 0.22), "#120d22"),
     part(new TorusGeometry(1.14, 0.15, 6, 34).translate(0, y + 0.72, z - 0.15), "#8d6c7e"),
-    part(new CylinderGeometry(1.14, 0.9, 0.2, 18).translate(0, y - 0.18, z), "#8d6c7e"),
-    part(new ConeGeometry(0.8, 0.6, 9).rotateX(Math.PI).translate(0, y - 0.58, z - 0.1), "#5b4464"),
-    part(new SphereGeometry(1, 18, 10).scale(0.82, 0.26, 0.62).translate(0, y + 0.03, z + 0.12), "#c22a34", { glow: 0.34 }),
-    part(new TorusGeometry(0.72, 0.025, 5, 30).rotateX(Math.PI / 2).scale(1, 1, 0.77).translate(0, y + 0.03, z + 0.12), "#f0b63e", { gloss: 1 }),
-    part(new TorusGeometry(0.9, 0.034, 4, 36).translate(0, y + 0.72, z - 0.12), "#ffc64a", { glow: 1.05 }),
+    part(new CylinderGeometry(0.95, 0.72, 0.26, 18).translate(0, y - 0.28, z), "#b08fa0"),
+    part(new TorusGeometry(0.95, 0.04, 5, 36).rotateX(Math.PI / 2).translate(0, y - 0.15, z), "#f0b63e", { gloss: 1 }),
+    part(new ConeGeometry(0.66, 0.6, 9).rotateX(Math.PI).translate(0, y - 0.71, z - 0.1), "#5b4464"),
+    ...cushion(y + 0.04, z + 0.12),
+    part(new TorusGeometry(0.9, 0.034, 4, 36).translate(0, y + 0.72, z - 0.12), "#ffc64a", { glow: 0.25 }),
   ];
-  for (const s of [1, -1]) out.push(part(new ConeGeometry(0.07, 0.26, 6).translate(s * 0.72, y - 0.14, z + 0.42), "#f0b63e", { gloss: 1 }));
 
   // the twelfth: the pup itself, gold, its protector unscratched
   const o = { seat: 11, kind: KIND.twelfth, pivot: [0, y + 0.2, z + 0.15] };
@@ -215,7 +244,7 @@ export function motes() {
     const [x, z] = polar(hash(k + 40) * 6.283, Math.sqrt(hash(k + 41)));
     add([x * 1.2, 0.05, z * 0.9], 4, 0, hash(k + 42), 0.05 + hash(k + 43) * 0.08, k % 3 ? night : pink);
   }
-  add([0, SHRINE.y + 0.12, SHRINE.z + 0.5], 5, 11, 0, 2.6, new Color("#ff9a48"));
+  add([0, SHRINE.y + 0.3, SHRINE.z + 0.4], 5, 11, 0, 1.15, new Color("#ff9a48"));
   const flake = new Color("#ffe4ee");
   for (let k = 0; k < 25; k++) {
     const [x, z] = polar(hash(k + 70) * 6.283, 1.6 + hash(k + 71) * 2.2);

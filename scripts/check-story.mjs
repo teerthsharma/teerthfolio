@@ -387,7 +387,7 @@ if ((await import("node:worker_threads")).isMainThread) {
   const { HIDEOUT, STATUES } = await import("../lib/world/hideout.js");
   const { ISLAND_RADIUS, NORTH_RIM, PLACES, SPAWN } = await import("../lib/world/places.js");
   const { PHYSICS_COLLIDERS } = await import("../lib/world/wild.js");
-  const { filmsHeld } = await import("../lib/world/travel.js");
+  const { besideEcho, filmsHeld } = await import("../lib/world/travel.js");
   const world = { colliders: [...PLACES, ...PHYSICS_COLLIDERS], radius: ISLAND_RADIUS, northRim: NORTH_RIM, props: [], places: null, time: 0 };
   const e = echoes[0], fresh = { ...e };
   let n = 11;
@@ -419,7 +419,7 @@ if ((await import("node:worker_threads")).isMainThread) {
         assert.ok(Math.abs(was - 1.2) < 0.05 && e.calls === fresh.calls + 1 && e.hopAt > 0, `walk ${seed}: looked ${was.toFixed(2)} s, ${e.calls} calls`);
         assert.ok(d < 3 || s.speed > 11 || ((s.x - e.x) * Math.sin(e.heading) + (s.z - e.z) * Math.cos(e.heading)) / (d || 1) > 0.9, `walk ${seed}: it looks away`);
       }
-      if (last === "wait") { assert.ok((d <= 7.3 && was > 0.4) || was >= 5.98, `walk ${seed}: bolted after ${was.toFixed(1)} s at ${d.toFixed(1)} m`); from = [e.x, e.z]; }
+      if (last === "wait") { assert.ok((d <= 7.3 && was > 0.4 && was <= 6.1) || (was >= 5.98 && was <= 6.1), `walk ${seed}: bolted after ${was.toFixed(1)} s at ${d.toFixed(1)} m`); from = [e.x, e.z]; }
       if (last === "bolt") {
         const run = Math.hypot(e.x - from[0], e.z - from[1]);
         assert.ok(run > 11 && run < 13 && openAt(e.x, e.z, 0.8), `walk ${seed}: a bolt of ${run.toFixed(1)} m`);
@@ -440,10 +440,32 @@ if ((await import("node:worker_threads")).isMainThread) {
   assert.ok(ahead >= 10 && ahead <= 14 && e.z < w.z - 4 && seen(e.x, e.z, w), `it stands ${ahead.toFixed(1)} m off at (${e.x.toFixed(1)}, ${e.z.toFixed(1)})`);
   Object.assign(e, fresh);
 
-  // a phone is narrow: with the igloo filling its view ahead, the echo waits for open snow rather than call from off screen
-  assert.ok(!greet(3, w, 4.6), "a phone is called to from off its screen");
+  // a phone is narrow and the igloo fills it: the echo takes the open snow on the camera's side, and runs where it shows
+  const inView = () => [1, 0.75, 0.5, 0.25].filter((k) => openAt(e.tx + e.from * k, e.tz) && seen(e.tx + e.from * k, e.tz, w)).length;
+  greet(3, w);
+  assert.ok(inView() >= 3, `the run across shows at ${inView()} of 4 points`);
+  Object.assign(e, fresh);
+  assert.ok(greet(3, w, 4.6), "nobody comes to a phone at the igloo's door");
+  const off = Math.hypot(e.tx - w.x, e.tz - w.z);
+  assert.ok(Math.abs(e.tx - w.x) <= 2.6 && seen(e.tx, e.tz, w) && off >= 4 && off <= 6.5, `it stops ${off.toFixed(1)} m off at (${e.tx.toFixed(1)}, ${e.tz.toFixed(1)})`);
+  assert.ok(inView() >= 3, `on a phone the run across shows at ${inView()} of 4 points`);
+  Object.assign(e, fresh);
   const open = createSeal(-20, 30);
   assert.ok(greet(3, open, 4.6) && Math.abs(e.tx - open.x) <= 4.6 && seen(e.tx, e.tz, open), "no echo on a phone's open snow");
+  Object.assign(e, fresh);
+
+  // out of the world until it says hello: a pup that goes straight to its home first finds nothing to catch
+  const early = createSeal(SPAWN.x, SPAWN.z, SPAWN.heading);
+  for (let i = 1; i <= 180; i++) {
+    const dx = e.hx - early.x, dz = e.hz - early.z, far = Math.hypot(dx, dz);
+    for (let k = 0; k < 2; k++) stepSeal(early, { input: far > 0.5 ? { x: dx / far, z: dz / far } : null, target: null, boost: true }, 1 / 120, world);
+    assert.equal(stepEchoes(i / 60, 1 / 60, early, () => false, true), -1, "caught before it has said hello");
+    assert.ok(!e.on && !e.phase, "it is out before its hello");
+  }
+  assert.ok(Math.hypot(early.x - e.hx, early.z - e.hz) < 3, "the pup never got there");
+  assert.ok(greet(3, early), "no hello at its own home");
+  stepEchoes(3.02, 1 / 60, early, () => false, true);
+  assert.ok(e.on && e.phase === "run", `the first it is ever seen doing is ${e.phase}`);
   Object.assign(e, fresh);
 
   // the lit way: from the catch to its own seat, lanterns lighting one after another behind it, out once the pup is in the hall
@@ -459,7 +481,7 @@ if ((await import("node:worker_threads")).isMainThread) {
   }
   assert.equal(order, way.lamps.length);
   assert.ok(Math.hypot(way.x - STATUES[3][0], way.z - STATUES[3][1]) < 0.1 && way.on, "the runner is not in its seat, or the lanterns went out");
-  assert.ok(stepWay(clock, 0.1, { x: HIDEOUT.hall.x, z: HIDEOUT.hall.z + 2 }) && !way.on, "the lanterns stay after the pup has been there");
+  assert.ok(stepWay(clock, 0.1, { x: HIDEOUT.hall.x, z: HIDEOUT.hall.z + 2 }) && !way.on, "the lanterns do not go out when the pup reaches the hall");
 
   // no film until the pup has once been 20 m from where it woke
   const bed = {};
@@ -468,6 +490,15 @@ if ((await import("node:worker_threads")).isMainThread) {
   const near = { on: true, x: 8, z: -20 };
   assert.ok(filmsHeld(bed, { x: 0, z: -18 }, near), "a film cuts into the first chase");
   assert.ok(!filmsHeld(bed, { x: 0, z: 20 }, near) && !filmsHeld(bed, { x: 0, z: -18 }, { ...near, on: false }) && !filmsHeld(bed, { x: 0, z: -18 }, null), "films stay held far from it, or once it is home");
-  assert.match(readFileSync("components/world/Controller.jsx", "utf8"), /filmsHeld\(/, "the controller does not hold the films");
+  const controller = readFileSync("components/world/Controller.jsx", "utf8");
+  assert.match(controller, /filmsHeld\(/, "the controller does not hold the films");
+  // nor does the statue's own play cut into the chase (it asks nothing of the 20 m rule)
+  assert.ok(besideEcho({ x: 0, z: -18 }, near) && !besideEcho({ x: 0, z: 20 }, near) && !besideEcho({ x: 0, z: -18 }, null), "beside the echo");
+  assert.match(controller, /awayFromSpawn && homeGap < 4 && !first && !chasing/, "the statue's play starts before the first catch, or in the middle of the chase");
+  assert.match(controller, /first && approach === "home"/, "the igloo's own film starts before the first catch");
+  // no place title across the hello or the lit way, and none over the igloo before the hello
+  const hud = readFileSync("components/world/Hud.jsx", "utf8");
+  assert.match(hud, /\(echoes\[0\]\.phase \|\| way\.on\) && nextId !== LOW/, "a title covers the hello or the lit way");
+  assert.match(hud, /nextId === "home" && !getUi\(\)\.met && !story\.caught\.length/, "the igloo's title opens before the hello");
   console.log("first minute: ok");
 }

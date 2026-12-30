@@ -76,7 +76,7 @@ const VERTEX = /* glsl */ `
   varying vec3 vN; varying vec3 vV; varying vec3 vC; varying vec3 vTint; varying float vUp; varying float vPart; varying float vThere; varying float vBright;
   #include <fog_pars_vertex>
   void main() {
-    vec3 p = position + normal * uOutline * (1.0 + 1.5 * aMood.z);
+    vec3 p = position + normal * uOutline * (1.0 + 0.6 * aMood.z);
     vBright = aMood.z;
     float sleep = aPose.y, move = aMood.x;
     bool gone = (aPart > 6.5 && abs(aSeat - aPose.w) > 0.5) || (aPart > 4.5 && aPart < 5.5 && sleep > 0.5) || (aPart > 5.5 && aPart < 6.5 && sleep < 0.5);
@@ -120,7 +120,7 @@ const FRAGMENT = /* glsl */ `
       if (vPart > 4.5 && vPart < 6.5) col = vPart < 5.5 && dot(vC, vec3(0.333)) > 0.5 ? vec3(1.0) : uInk;
       if (vPart > 4.5 && vPart < 6.5) a = 1.0;
     }
-    col = mix(col, vTint * 1.2 + 0.08, vBright * smoothstep(0.35, 0.8, f) * step(vPart, 4.5));
+    col = mix(col, vTint * 1.2 + 0.08, vBright * smoothstep(0.55, 0.9, f) * step(vPart, 4.5));
     gl_FragColor = vec4(col, a * vThere);
     #include <tonemapping_fragment>
     #include <colorspace_fragment>
