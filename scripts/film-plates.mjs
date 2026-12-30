@@ -21,7 +21,8 @@ await page.addStyleTag({ content: ".privacy-link{display:none}" });
 await page.waitForTimeout(3000);
 rmSync(out, { recursive: true, force: true });
 mkdirSync(out, { recursive: true });
-await page.clock.pauseAt(await page.evaluate(() => Date.now()) + 500);
+await page.evaluate(() => window.__world.live.keys.add("plate")); // a held key that steers nothing: the pup stays awake
+await page.clock.pauseAt(await page.evaluate(() => Date.now()) + 3000);
 for (let i = 0; i < +opt("rest", 5) * 8; i++) await page.clock.runFor(125); // the follow camera comes to rest
 for (let i = 0; i < n; i++) {
   await page.clock.runFor(125);
