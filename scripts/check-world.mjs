@@ -1839,7 +1839,7 @@ for (const [k, g] of Object.entries(buildConcreteWall())) assert.ok(g, `dam-wall
 // the water, no crown between the camera and a dock, and inside their budget of draws and triangles.
 {
   const { SITES, PROMENADE, VILLAS, lagoonAt, sandAt } = await import("../lib/world/coast.js");
-  const { BOAT, CABANAS, CHAIR, COAST_COLLIDERS, CROWN_HIDES, DOCKS, HEDGES, PALMS, SITE_R, FLAMINGO, UMBRELLAS, blinds, toLine } = await import("../lib/world/coast-props.js");
+  const { BOAT, CABANAS, CHAIR, COAST_COLLIDERS, CROWN_HIDES, DOCKS, HEDGES, LOUNGERS, PALMS, SITE_R, FLAMINGO, TOWEL, UMBRELLAS, blinds, toLine } = await import("../lib/world/coast-props.js");
   const { coastBudget } = await import("../components/world/land/coast/props-geo.js");
   const mine = LAND_COLLIDERS.filter((c) => c.land === "coast");
   assert.ok(mine.length === COAST_COLLIDERS.length && VILLAS.every(([x, z]) => mine.some((c) => c.x === x && c.z === z)), "the coast's villas, palms and parasols are not solid");
@@ -1868,6 +1868,8 @@ for (const [k, g] of Object.entries(buildConcreteWall())) assert.ok(g, `dam-wall
     assert.ok(z < az + ((bz - az) * (x - ax)) / (bx - ax) || toLine(PROMENADE.line, x, z) >= 8, `the shade at ${x}, ${z} is ${toLine(PROMENADE.line, x, z).toFixed(1)} m off the walk on the camera's side: it dissolves beside the pup`);
   }
   for (const [x, z] of CABANAS) assert.ok(!blinds(x, z, -1, 7, 5), `the cabana at ${x}, ${z} stands beside or just south of a dock: the cutaway hollows it`);
+  for (const [x, z] of [...LOUNGERS, ...UMBRELLAS, TOWEL]) assert.ok(PALMS.every(([px, pz]) => Math.hypot(x - px, z - pz) >= 1.5), `a palm grows through the furniture at ${x}, ${z}`);
+  for (const [x, z] of CABANAS) assert.ok(Math.abs(x - FLAMINGO[0]) > 3 || z < FLAMINGO[1] || z > FLAMINGO[1] + 12, `the cabana at ${x}, ${z} stands in front of the flamingo`);
   assert.equal(HEDGES.length, 2 * VILLAS.length, "the hedges are not two clipped runs in front of each villa");
   for (const [x, z, size, yaw] of PALMS) {
     const at = `the palm at ${x.toFixed(1)}, ${z.toFixed(1)}`;
