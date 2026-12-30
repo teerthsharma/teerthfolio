@@ -1,6 +1,6 @@
 // The palm coast's shapes, all vertex-coloured: one mesh of everything that stands still, one of the lit windows,
 // and the few pieces that are instanced or move. Plain three, so scripts/check-world.mjs can count the triangles.
-import { BoxGeometry, BufferGeometry, CatmullRomCurve3, Color, ConeGeometry, CylinderGeometry, Float32BufferAttribute, IcosahedronGeometry, OctahedronGeometry, Shape, ShapeGeometry, TorusGeometry, TubeGeometry, Vector3 } from "three";
+import { BoxGeometry, BufferGeometry, CatmullRomCurve3, Color, ConeGeometry, CylinderGeometry, Float32BufferAttribute, IcosahedronGeometry, OctahedronGeometry, Shape, ShapeGeometry, SphereGeometry, TorusGeometry, TubeGeometry, Vector3 } from "three";
 import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeometry.js";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { PIER, VILLAS } from "../../../../lib/world/coast.js";
@@ -165,14 +165,14 @@ function chair() {
 }
 
 function beachBall() {
-  const g = painted(new IcosahedronGeometry(0.45, 2), WHITE);
+  const g = painted(new SphereGeometry(0.45, 12, 8), WHITE); // two columns of faces a panel, so the stripes run straight
   const p = g.attributes.position, col = g.attributes.color, hues = [TINT[0], WHITE, TINT[2], WHITE, "#3b9dff", WHITE].map((h) => new Color(h));
   for (let t = 0; t < p.count; t += 3) {
     const a = Math.atan2(p.getZ(t) + p.getZ(t + 1) + p.getZ(t + 2), p.getX(t) + p.getX(t + 1) + p.getX(t + 2));
     const c = hues[Math.floor(((a + Math.PI) / (2 * Math.PI)) * 6) % 6];
     for (let k = 0; k < 3; k++) col.setXYZ(t + k, c.r, c.g, c.b);
   }
-  return g.translate(0, 0.45, 0);
+  return g.rotateX(0.4).translate(0, 0.45, 0); // a pole, where the stripes meet, faces the camera
 }
 
 function pier() {
@@ -283,8 +283,8 @@ export function flamingo() {
     painted(new TorusGeometry(0.66, 0.27, 6, 14).rotateX(Math.PI / 2).translate(0, 0.14, 0), pink, "#ffb1c8"),
     painted(new TubeGeometry(neck, 10, 0.13, 6), pink),
     painted(new IcosahedronGeometry(0.23, 1).translate(0, 1.5, 0.86), pink),
-    painted(new ConeGeometry(0.11, 0.26, 6).rotateX(1.95).translate(0, 1.45, 1.12), WHITE),
-    painted(new ConeGeometry(0.06, 0.18, 6).rotateX(2.5).translate(0, 1.34, 1.23), DARK),
+    painted(new CylinderGeometry(0.07, 0.12, 0.26, 6).rotateX(1.95).translate(0, 1.45, 1.12), "#ffd9a0"),
+    painted(new ConeGeometry(0.075, 0.18, 6).rotateX(2.5).translate(0, 1.34, 1.26), DARK),
     painted(new ConeGeometry(0.24, 0.55, 5).rotateX(-1).translate(0, 0.4, -0.82), deep),
   ];
   for (const s of [-1, 1]) {

@@ -93,7 +93,8 @@ function Buildings() {
             Building && <Building place={place} />
           )}
         </Contain>
-        <PlaceLabel place={place} y={place.open ? 1 : undefined} />
+        {/* Uriel's name rests on its roof: any lower it hides the lit window */}
+        <PlaceLabel place={place} y={place.open ? 1 : place.id === "p-uriel" ? 14 : undefined} />
       </group>
     );
   });

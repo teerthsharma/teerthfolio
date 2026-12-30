@@ -17,7 +17,7 @@ function tiles() {
   const p = [], c = [];
   const tri = (colour, ...pts) => { for (const q of pts) { p.push(...q); c.push(colour.r, colour.g, colour.b); } };
   const curve = new CatmullRomCurve3(PROMENADE.line.map(([x, z]) => new Vector3(x, 0, z)));
-  const rows = Math.round(curve.getLength() / 0.9), LANES = 4, lane = PROMENADE.width / LANES;
+  const rows = Math.round(curve.getLength() / 0.45), LANES = 8, lane = PROMENADE.width / LANES;
   const at = (u, o) => {
     const q = curve.getPointAt(u), t = curve.getTangentAt(u);
     const x = q.x + t.z * o, z = q.z - t.x * o;
@@ -25,7 +25,7 @@ function tiles() {
   };
   for (let i = 0; i < rows; i++)
     for (let j = 0; j < LANES; j++) {
-      const u0 = (i + 0.04) / rows, u1 = (i + 0.96) / rows, o0 = -PROMENADE.width / 2 + j * lane + 0.03, o1 = o0 + lane - 0.06;
+      const u0 = (i + 0.08) / rows, u1 = (i + 0.92) / rows, o0 = -PROMENADE.width / 2 + j * lane + 0.03, o1 = o0 + lane - 0.06;
       const colour = (i + j) % 2 ? CORAL : CREAM;
       tri(colour, at(u0, o0), at(u1, o0), at(u0, o1));
       tri(colour, at(u0, o1), at(u1, o0), at(u1, o1));
@@ -36,14 +36,21 @@ function tiles() {
       tri(KERB, at(u0, o0), at(u1, o0), at(u0, o1));
       tri(KERB, at(u0, o1), at(u1, o0), at(u1, o1));
     }
-  for (const [u, sign] of [[0, -1], [1, 1]]) { // and round a half-disc apron at each end
+  for (const [u, sign] of [[0, -1], [1, 1]]) { // and a half-disc at each end: a coral centre in two rings of wedges
     const q = curve.getPointAt(u), t = curve.getTangentAt(u), heading = Math.atan2(-t.z * sign, t.x * sign);
     const rim = (k, r) => {
       const a = heading + (k / 14 - 0.5) * Math.PI, x = q.x + r * Math.cos(a), z = q.z - r * Math.sin(a);
       return [x, heightAt(x, z) + 0.035, z];
     };
     for (let k = 0; k < 14; k++) {
-      tri(CREAM, rim(k, 0), rim(k, HALF), rim(k + 1, HALF));
+      tri(CORAL, rim(k, 0), rim(k, HALF / 3 - 0.03), rim(k + 1, HALF / 3 - 0.03));
+      for (const ring of [1, 2]) {
+        const r0 = (ring * HALF) / 3 + 0.03, r1 = ((ring + 1) * HALF) / 3 - 0.03;
+        const g0 = (0.03 * 14) / (Math.PI * r0), g1 = (0.03 * 14) / (Math.PI * r1); // the joint, in segments
+        const colour = (k + ring) % 2 ? CORAL : CREAM;
+        tri(colour, rim(k + g0, r0), rim(k + g1, r1), rim(k + 1 - g1, r1));
+        tri(colour, rim(k + g0, r0), rim(k + 1 - g1, r1), rim(k + 1 - g0, r0));
+      }
       tri(KERB, rim(k, HALF), rim(k, HALF + KERB_WIDE), rim(k + 1, HALF + KERB_WIDE));
       tri(KERB, rim(k, HALF), rim(k + 1, HALF + KERB_WIDE), rim(k + 1, HALF));
     }
@@ -85,14 +92,11 @@ function tiles() {
   const off = (x, z) => fordAt(x, z) < 0.5 && Math.min(...along.map((q) => Math.hypot(q.x - x, q.z - z))) > HALF + KERB_WIDE + 0.35;
   for (const { from, bends = [], to, gap = 0.4 } of SPURS) {
     const line = [from, ...bends, to];
-    let next = gap, n = 0;
-    for (let i = 1; i < line.length; i++) {
-      const [px, pz] = line[i - 1], [qx, qz] = line[i], run = Math.hypot(qx - px, qz - pz);
-      for (; next < run; next += 1.05) {
-        const x = px + ((qx - px) * next) / run, z = pz + ((qz - pz) * next) / run;
-        if (off(x, z)) flag(x, z, n++ % 2 ? KERB : CORAL);
-      }
-      next -= run;
+    const path = new CatmullRomCurve3(line.map(([x, z]) => new Vector3(x, 0, z))), length = path.getLength();
+    for (let s = gap, n = 0; s < length; s += 1.4) {
+      const q = path.getPointAt(s / length), t = path.getTangentAt(s / length), side = n % 2 ? 0.12 : -0.12; // laid by hand: left, right
+      const x = q.x + t.z * side, z = q.z - t.x * side;
+      if (off(x, z)) flag(x, z, n++ % 2 ? KERB : CORAL);
     }
   }
   const g = new BufferGeometry().setAttribute("position", new Float32BufferAttribute(p, 3)).setAttribute("color", new Float32BufferAttribute(c, 3));

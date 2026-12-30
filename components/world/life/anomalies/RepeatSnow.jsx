@@ -1,32 +1,43 @@
 "use client";
 
-// ASMODEUS'S ANOMALY: snow round the pavilion that falls, stops dead in the air, and falls again exactly the same way.
+// ASMODEUS'S ANOMALY: blossom petals round the pavilion that fall, stops dead in the air, and falls again exactly the same way.
 
 import { useFrame } from "@react-three/fiber";
 import { useMemo, useRef } from "react";
-import { BoxGeometry, Object3D } from "three";
-import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
+import { Color, Float32BufferAttribute, Object3D, SphereGeometry } from "three";
 import { live } from "../../../../lib/world/store";
 import { mat } from "../../palette";
 import { mulberry32 } from "../spawn";
 import { smoothstep } from "../util";
 
-const N = 56;
+const N = 28;
+const DOCK = 1.25; // rad either side of south left empty, so nothing falls between the lens and the docked pup
 const FALL = 1.7;
 const STILL = 1.1;
 const dummy = new Object3D();
 
-const flake = () => mergeGeometries([0, 1, 2].map((i) => new BoxGeometry(2, 0.3, 0.14).rotateZ((i * Math.PI) / 3))).rotateX(-0.47);
+// a rounded petal, narrow and cream at its base, coral at its broad tip
+function petal() {
+  const g = new SphereGeometry(1, 8, 6), p = g.attributes.position, cream = new Color("#fff0cc"), coral = new Color("#f58c75"), c = new Color(), colours = [];
+  for (let i = 0; i < p.count; i++) {
+    const y = p.getY(i);
+    p.setXYZ(i, p.getX(i) * 0.95 * (0.3 + 0.35 * (y + 1)), y, p.getZ(i) * 0.25);
+    c.copy(cream).lerp(coral, smoothstep(-0.9, 0, y)).toArray(colours, i * 3);
+  }
+  g.setAttribute("color", new Float32BufferAttribute(colours, 3));
+  g.computeVertexNormals();
+  return g.rotateX(-0.47);
+}
 
 export default function RepeatSnow({ place }) {
   const mesh = useRef(null);
-  const geo = useMemo(flake, []);
+  const geo = useMemo(petal, []);
   const seeds = useMemo(() => {
     const rand = mulberry32(20261230);
     return Array.from({ length: N }, () => {
-      const a = rand() * Math.PI * 2;
+      const a = DOCK + rand() * (Math.PI * 2 - 2 * DOCK);
       const r = 5.2 + rand() * 3.4;
-      return { x: Math.sin(a) * r, z: Math.cos(a) * r, y: 1.5 + rand() * 2.6, drop: 1 + rand() * 1.1, sway: rand() * 6.3, spin: rand() * 6.3, size: 0.085 + rand() * 0.085 };
+      return { x: Math.sin(a) * r, z: Math.cos(a) * r, y: 1.5 + rand() * 2.6, drop: 1 + rand() * 1.1, sway: rand() * 6.3, spin: rand() * 6.3, size: 0.13 + rand() * 0.07 };
     });
   }, []);
   const clock = useRef(0);
@@ -48,5 +59,5 @@ export default function RepeatSnow({ place }) {
     }
     mesh.current.instanceMatrix.needsUpdate = true;
   });
-  return <instancedMesh ref={mesh} args={[geo, mat("#62b4f0", { emissive: "#2a74d0", emissiveIntensity: 0.4 }), N]} frustumCulled={false} />;
+  return <instancedMesh ref={mesh} args={[geo, mat("#ffffff", { vertexColors: true }), N]} frustumCulled={false} />;
 }

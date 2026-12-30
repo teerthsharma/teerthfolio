@@ -9,7 +9,7 @@ import { execFileSync } from "node:child_process";
 import { tmpdir } from "node:os";
 import { fileURLToPath } from "node:url";
 import showcase from "../data/showcase.json" with { type: "json" };
-import { CAUSEWAY, DEPTH, LAGOON, LEVEL, PROMENADE, SHORE, SITES, SPURS, VILLAS, beamTour, lagoonAt, lagoonDepth, sandAt } from "../lib/world/coast.js";
+import { CAUSEWAY, DEPTH, LAGOON, LEVEL, PROMENADE, SHORE, SITES, SPURS, VILLAS, beamTour, lagoonAt, lagoonDepth, sandAt, sandDepth } from "../lib/world/coast.js";
 import { SITE as ROOKERY } from "../lib/world/rookery.js";
 import { RIDGES as SASTRUGI_RIDGES } from "../lib/world/sastrugi.js";
 import { WILD_COLLIDERS } from "../lib/world/wild.js";
@@ -26,7 +26,7 @@ import { AWAKE, LINE, auraAt, awakeBeat, awakeCredit, liftAt, skyAt } from "../l
 import { cancelTravel, freshInput, gateApproach } from "../lib/world/travel.js";
 import { pathFollower } from "../lib/world/path.js";
 import { MOTION, createSeal, nearestPlace, stepSeal } from "../lib/world/motion.js";
-import { DISTRICTS, ISLAND_RADIUS, LAB_RADIUS, NORTH_RIM, PLACES, PLACE_BY_ID, SPAWN, UPSTREAM_COUNT, UPSTREAM_LEAD, districtAt, dockPoint } from "../lib/world/places.js";
+import { DISTRICTS, ISLAND_RADIUS, LAB_RADIUS, NORTH_RIM, PLACES, PLACE_BY_ID, RADIATION_RADIUS, SPAWN, UPSTREAM_COUNT, UPSTREAM_LEAD, districtAt, dockPoint } from "../lib/world/places.js";
 import { DAM, MOAT, RESERVOIR, RIVER, GLACIER, WATERS, WHIRLPOOL, riverAt, waterGap } from "../lib/world/river.js";
 import { tickSnack } from "../components/world/life/snack.js";
 import { TOYS, blastAt, makeBowling, makeCone, makeStack, makeTnt, tickToys } from "../lib/world/toys.js";
@@ -1595,6 +1595,17 @@ if (process.env.LOOP_TABLE) console.log("loop humans (win = 3 clean in a row wit
     const step = angle(stops[(i + 1) % stops.length]) - angle(p), deg = (Math.abs(Math.atan2(Math.sin(step), Math.cos(step))) * 180) / Math.PI;
     assert.ok(deg <= 70, `Uriel's beam swings ${deg.toFixed(0)} degrees from stop ${i}`);
   });
+  // its open panel keeps the docked look, and no giant snow crystal grows in its warm district
+  const text = (f) => readFileSync(new URL(`../components/world/${f}`, import.meta.url), "utf8");
+  assert.ok(at.look.whole && /look\.whole/.test(text("CameraRig.jsx")), "Uriel's panel drops the lighthouse out of the view");
+  const rule = text("sky/Upfall.jsx").match(/const KEEP_OUT[^]*?(?=\/\/ The flake takes)/)[0];
+  const clear = new Function("PLACES", "LAND_COLLIDERS", "live", "sandDepth", "heightAt", "SITES", "RADIATION_RADIUS", `${rule}return clear;`)(PLACES, LAND_COLLIDERS, { seal: { x: 0, z: 0 } }, sandDepth, heightAt, SITES, RADIATION_RADIUS);
+  let grew = 0;
+  for (let x = -38; x <= 8; x++) for (let z = 76; z <= 112; z++) if (clear(x, z)) {
+    assert.ok(Math.hypot(x - at.x, z - at.z) >= RADIATION_RADIUS + 3, `a snow crystal grows at ${x}, ${z}, beside Uriel`);
+    grew++;
+  }
+  assert.ok(grew > 100, "the snow east of the coast grows no crystals");
   const dir = mkdtempSync(`${tmpdir()}/showcase-`);
   mkdirSync(`${dir}/data`);
   writeFileSync(`${dir}/data/showcase.json`, JSON.stringify(showcase));
@@ -1863,7 +1874,7 @@ for (const [k, g] of Object.entries(buildConcreteWall())) assert.ok(g, `dam-wall
 // the water, no crown between the camera and a dock, and inside their budget of draws and triangles.
 {
   const { SITES, PROMENADE, VILLAS, lagoonAt, sandAt } = await import("../lib/world/coast.js");
-  const { BOAT, CABANAS, CHAIR, COAST_COLLIDERS, CROWN_HIDES, DOCKS, HEDGES, PALMS, SITE_R, FLAMINGO, UMBRELLAS, blinds, toLine } = await import("../lib/world/coast-props.js");
+  const { BOAT, CABANAS, CHAIR, COAST_COLLIDERS, CROWN_HIDES, DOCKS, HEDGES, LOUNGERS, PALMS, SITE_R, FLAMINGO, TOWEL, UMBRELLAS, blinds, toLine } = await import("../lib/world/coast-props.js");
   const { coastBudget } = await import("../components/world/land/coast/props-geo.js");
   const mine = LAND_COLLIDERS.filter((c) => c.land === "coast");
   assert.ok(mine.length === COAST_COLLIDERS.length && VILLAS.every(([x, z]) => mine.some((c) => c.x === x && c.z === z)), "the coast's villas, palms and parasols are not solid");
@@ -1892,6 +1903,8 @@ for (const [k, g] of Object.entries(buildConcreteWall())) assert.ok(g, `dam-wall
     assert.ok(z < az + ((bz - az) * (x - ax)) / (bx - ax) || toLine(PROMENADE.line, x, z) >= 8, `the shade at ${x}, ${z} is ${toLine(PROMENADE.line, x, z).toFixed(1)} m off the walk on the camera's side: it dissolves beside the pup`);
   }
   for (const [x, z] of CABANAS) assert.ok(!blinds(x, z, -1, 7, 5), `the cabana at ${x}, ${z} stands beside or just south of a dock: the cutaway hollows it`);
+  for (const [x, z] of [...LOUNGERS, ...UMBRELLAS, TOWEL]) assert.ok(PALMS.every(([px, pz]) => Math.hypot(x - px, z - pz) >= 1.5), `a palm grows through the furniture at ${x}, ${z}`);
+  for (const [x, z] of CABANAS) assert.ok(Math.abs(x - FLAMINGO[0]) > 3 || z < FLAMINGO[1] || z > FLAMINGO[1] + 12, `the cabana at ${x}, ${z} stands in front of the flamingo`);
   assert.equal(HEDGES.length, 2 * VILLAS.length, "the hedges are not two clipped runs in front of each villa");
   for (const [x, z, size, yaw] of PALMS) {
     const at = `the palm at ${x.toFixed(1)}, ${z.toFixed(1)}`;
