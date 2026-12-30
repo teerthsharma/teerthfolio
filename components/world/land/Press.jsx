@@ -19,6 +19,8 @@ const STRATA = ["#f4605f", "#ff9a3d", "#ffd23f", null, "#3fcf94", "#35aef0", "#8
 const BAD = 3;
 const BRASS = "#e2a63c";
 const COPING = "#ffe0a6";
+// red above 1: the back wall is only ever seen in blue shade, where #ff alone lands as dusty rose
+const WALL = ["#ffb482", "#ffbe8e"].map((hex) => new Color(hex).multiply(new Color(1.65, 1, 1)));
 const SHELLS = ["#fffaf2", "#ffe2b8", "#ffdeda"];
 const SLAB = { w: 4.2, h: 0.43, d: 2.5 };
 const JAW_X = 4.6;
@@ -147,7 +149,7 @@ function standingGeo() {
     const x = -5 + i;
     const h = 2.3 + rand(i, 10) * 1.3;
     const z = -2.5 - rand(i, 11) * 0.6;
-    parts.push(paint(rough(new BoxGeometry(1.25, h, 1.3, 2, 3, 2).translate(x, h / 2 - 0.1, z).toNonIndexed(), 0.16), i % 2 ? "#ffa06c" : "#ffae78"));
+    parts.push(paint(rough(new BoxGeometry(1.25, h, 1.3, 2, 3, 2).translate(x, h / 2 - 0.1, z).toNonIndexed(), 0.16), WALL[i % 2]));
     parts.push(lump(x, h - 0.05, -2.6, 0.75, 0.3, 0.8, COPING, i + 20));
   }
   for (const side of [-1, 1]) {
