@@ -348,6 +348,8 @@ console.log("story check: ok");
   const bar = { left: 0, right: 1280, top: 0, bottom: 80 };
   assert.equal(layBubble(640, 100, 200, 40, 1280, 720, [bar]), null, "a bubble stands under the top bar");
   assert.ok(layBubble(5, 360, 200, 40, 390, 844, []).left >= 8, "a bubble leaves a phone's screen");
+  // the first pair on a phone: the pup stands in the way of every place beside its head, so the bubble goes over the pup
+  for (const h of [40, 58, 76]) { const at = layBubble(257, 496, 250, h, 390, 844, [{ left: 170, right: 236, top: 385, bottom: 470 }]); assert.ok(at && at.top + h <= 385 && at.top > 8, `a phone's bubble ${h} px high has no room`); }
 
   const film = (await import("../lib/film/p-aether-lang.js")).default.bubbles;
   assert.deepEqual(film.slice(0, 2).map((x) => x.text), written.lines["p-aether-lang"][0], "the film does not ask who is the strongest");
