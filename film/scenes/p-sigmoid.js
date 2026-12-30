@@ -1,6 +1,6 @@
 // p-sigmoid: a wave on the palm coast stands up and the pup is a swordsman with a black blade. The demon of many hands has not moved
 // yet, and he already has its shape. Laid over the plates: sea #5fd0d8 to #1560a0, foam #f4fcff and #c8f0ff, the ribbon's WATER blues
-// (#14387e #2274cc #58c2ea), the swirl's #0d2350, and at the last the homeward hush [0.08, 0.3, 0.62].
+// (#14387e #2274cc #58c2ea), the swirl's #0d2350, its blue glows, and at the last the homeward hush [0.08, 0.3, 0.62].
 import { shake } from "../fx.js";
 import { loadKit, CLEAN } from "../cast/hero-kit.js";
 import { loadNight } from "../cast/earring-seal-kit.js";

@@ -47,7 +47,7 @@ function eye(P, m, { open, side, t }) {
 
 const brows = (P) => { for (const m of sides) P.fill(m([[524, 180, 1], [544, 165], [574, 162], [600, 167], [620, 178, 1], [614, 187, 1], [592, 178], [568, 174], [544, 178]]), { z: 17, col: "#571426", col2: "#24050f", grad: [570, 164, 576, 188], hard: 0.7, ink: INK, inkW: 3 }); };
 
-function snout(P, t, key) {
+function snout(P, t) {
   for (const [i, m] of sides.entries()) {
     const pad = m([[640, 268], [624, 252], [600, 246], [574, 256], [561, 278], [568, 299], [592, 312], [620, 310], [640, 295, 1]]);
     P.fill(pad, { z: 27, col: i ? "#fdf1e2" : "#8087a8", col2: i ? "#c3b4be" : "#40476a", grad: [600 + 80 * i, 258, 610 + 60 * i, 312], hard: 0.55, jag: 8, tex: 0.3, ink: INK, inkW: 3 });
@@ -119,7 +119,7 @@ export function head(P, o = {}) {
     P.line([[566, 114], [534, 146], [518, 182], [506, 250], [514, 322], [552, 366]], [0, 3, 4, 4, 3, 0], "#5f8fe0", { z: 0, clip: SKULL });
     P.line([[522, 326], [562, 368], [640, 388], [718, 368], [758, 326]], [0, 14, 20, 14, 0], "#6f93d8", { z: 4, clip: SKULL, soft: 8, a1: 0.75 * key });
     P.fill([[534, 330], [590, 314], [640, 322], [690, 314], [748, 330], [722, 372], [640, 394], [556, 372]], { z: 5, clip: SKULL, col: "#7d86ac", col2: "#565e86", grad: [700, 330, 600, 390], hard: 0.3, a1: 0.55 * key, soft: 7 });
-    snout(P, t, key);
+    snout(P, t);
     for (const m of sides) { const ex = m([[576, 206]])[0][0]; P.with((x, y) => [ex + (x - ex) * 1.14, 206 + (y - 206) * 1.14, 1.14], () => eye(P, m, { open, side: m === flip ? 1 : 0, t })); }
     brows(P);
     P.fill(CAP, { z: 12, col: HAIR[1], col2: HAIR[0], grad: [600, 150, 720, 50], hard: 0.45, jag: 14, tex: 0.24, ink: INK, inkW: 3 });
@@ -134,7 +134,7 @@ export function head(P, o = {}) {
 }
 
 const drape = (x, y) => [x + 7 * Math.sin(y * 0.021 + x * 0.004), y + 11 * Math.sin(x * 0.019)];
-export function checked(P, q, { s = 56, a = 0.12, ox = 0, oy = 0, z = 0, night = 0, rim, rimDir = [0.8, -0.6], fold = [] } = {}) {
+export function checked(P, q, { s = 56, a = 0.12, ox = 0, oy = 0, z = 0, night = 0, rim, fold = [] } = {}) {
   P.with(drape, () => {
     P.fill(q, { z, col: GREEN.lit, col2: GREEN.low, grad: [700, 420, 560, 700], hard: 0.4, tex: 0.2 });
     const c = Math.cos(a), n = Math.sin(a), at = (u, v) => [ox + u * c - v * n, oy + u * n + v * c, 1];
