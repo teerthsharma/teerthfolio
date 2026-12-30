@@ -24,46 +24,53 @@ function emblem(P, t, flare) {
   K.circle(P, x, y, r * 1.44, -0.11 * t, 1, [0.4, 0.12, 1.05]);
 }
 
-// the cloak from below: one black and violet sweep, its gold hem running diagonally at the lens. It lifts for the whole shot
-function sweep(P, a, lift) {
-  const w = (u, v, c) => { const d = Math.min(1, Math.max(0, 880 - u) / 900); return [u + 12 * d * Math.sin(a * 6 + v * 0.01), v - 150 * lift * d * (1.2 - d * 0.5) + 22 * d * Math.sin(a * 9 - d * 7), ...(c ? [c] : [])]; };
-  const top = [w(890, 322), w(760, 318), w(610, 262), w(470, 300), w(330, 250, 1), w(190, 340), w(40, 318), w(-140, 250, 1)];
-  const q = [...top, [-140, 840, 1], [900, 840, 1], w(1040, 640), w(1090, 470), w(1010, 350)];
-  P.fill(q, { col: "#2a1260", col2: "#06040c", grad: [...w(800, 300), ...w(300, 640)], hard: 0.35, ink: "#04020a", inkW: 6, rim: "#a883f4", rimW: 10, rimDir: [-0.3, -1], wob: 0 });
-  for (const [f, W, k] of [[[[850, 360], [640, 380], [420, 420], [180, 470], [-80, 420]], 70, 1], [[[860, 350], [690, 330], [520, 350], [330, 330], [200, 380]], 34, 0.9], [[[780, 420], [560, 480], [330, 560], [60, 600]], 90, 0.55]]) {
-    P.line(f.map(([u, v]) => w(u, v)), [6, W, W * 0.6, 0], "#03020a", { clip: q, a1: 0.95, wob: 0 });
-    P.line(f.map(([u, v]) => w(u - 8, v - W * 0.42)), [0, W * 0.3, W * 0.16, 0], "#5c30b0", { clip: q, a1: k, soft: 3, wob: 0 });
-    P.line(f.map(([u, v]) => w(u - 10, v - W * 0.52)), [0, 5, 3, 0], "#b896ff", { clip: q, a1: k * 0.9, wob: 0 });
+// from below: the cloak flies up past him, one fold rolling down it, its violet lining fanned from the clasp in straight folds
+const CLASP = [846, 440, 1];
+const bump = (u, m, s) => Math.exp(-(((u - m) / s) ** 2));
+function trim(P, q, W) { P.line(q, W.map((v) => v + 10), "#04020a", { wob: 0 }); P.line(q, W, "#f4f1fb", { wob: 0 }); P.line(q, W.map((v) => v * 0.36), "#e8a830", { wob: 0 }); }
+function sweep(P, a) {
+  const k = smooth(0, 0.7, a), yL = mix(560, 190, k), uc = mix(0.9, 0.2, ramp(0, 0.75, a));
+  const hemY = (u) => Math.min(562, mix(yL, 440, u ** 1.6) - 100 * (0.4 + 0.6 * k) * bump(u, uc, 0.15) + 62 * bump(u, uc - 0.26, 0.14) + 12 * Math.sin(u * 15 + a * 14) * (1 - u));
+  const at = (u) => [mix(-90, 780, u), hemY(u)], hem = Array.from({ length: 17 }, (_, i) => at(i / 16));
+  const shoulder = [[884, 450], [1000, 404], [1150, 350], [1370, 296]], q = [...hem, ...shoulder, [1370, 840, 1], [-90, 840, 1]];
+  P.fill(q, { col: "#160c38", col2: "#05030a", grad: [700, 300, 420, 620], hard: 0.35, ink: "#04020a", inkW: 6, rim: "#a883f4", rimW: 12, rimDir: [-0.3, -1], wob: 0 });
+  const [x, y] = at(uc), F = [[x + 14, y + 8], [x - 20, y + 120], [x - 130, 800]], on = { clip: q, wob: 0 };
+  P.line(F, [6, 64, 96], "#020106", on);
+  P.line(F.map(([u, v]) => [u - 52, v - 8]), [0, 26, 0], "#3c1c7c", { ...on, soft: 4 });
+  P.line([[x - 8, y + 10], [x - 58, y + 70], [x - 100, y + 170]], [0, 7, 0], "#b896ff", on);
+  for (const [d, W] of [[58, 40], [150, 30]]) {
+    const f = [CLASP, [560, hemY(0.75) + d], [250, hemY(0.38) + d * 1.5], [-90, yL + d * 2]];
+    P.line(f, [2, W, W * 0.6, 0], "#030208", on);
+    P.line(f.map(([u, v]) => [u, v - W * 0.45]), [0, W * 0.2, W * 0.1, 0], "#452290", { ...on, soft: 2 });
   }
-  // the lining thrown open beyond the hem
-  const hem = [w(884, 336), w(770, 408), [680, 484], [624, 560], [598, 670], [590, 840]];
-  const lining = [...hem, [900, 840, 1], w(1040, 640), w(1090, 470), w(1010, 350)];
-  P.fill(lining, { col: "#4a2494", col2: "#10062a", grad: [900, 360, 760, 760], hard: 0.45, clip: q, wob: 0 });
-  for (const f of [[[910, 360], [830, 520], [850, 800]], [[980, 380], [960, 560], [990, 760]], [[880, 350], [730, 500], [720, 700]]]) { P.line(f, [4, 34, 10], "#12062c", { clip: lining }); P.line(f.map(([u, v]) => [u + 20, v]), [0, 8, 0], "#b48cff", { clip: lining, a1: 0.8 }); }
-  const W = [7, 14, 22, 32, 42, 52];
-  P.line(hem, W.map((v) => v + 10), "#04020a", { wob: 0 }); P.line(hem, W, "#f4f1fb", { wob: 0 }); P.line(hem, W.map((v) => v * 0.36), "#e8a830", { wob: 0 });
-  const upper = [w(880, 316), ...top.slice(1, 5)];
-  P.line(upper, [6, 11, 10, 8, 0], "#f4f1fb", { wob: 0 }); P.line(upper, [2, 4, 4, 3, 0], "#e8a830", { wob: 0 });
+  const B = [[600, 840], [712, 840], [850, 840], [990, 840], [1150, 840], [1370, 820], [1370, 700], [1370, 590], [1370, 500], [1370, 420]].map(([u, v], i) => [u + 22 * Math.sin(a * 7 + i * 1.3), v + 14 * Math.sin(a * 6 + i), 1]);
+  B.slice(1).forEach((b, i) => {
+    const w = [CLASP, B[i], b];
+    P.fill(w, { col: i % 2 ? "#261058" : "#6a3cc4", col2: "#1a0a40", grad: [...b.slice(0, 2), CLASP[0], CLASP[1]], hard: 0.25, wob: 0 });
+    P.line([CLASP, b], [0, i % 2 ? 4 : 11], i % 2 ? "#6a3cc0" : "#b48cff", { clip: w, wob: 0 });
+  });
+  trim(P, [CLASP, [mix(CLASP[0], B[0][0], 0.5), mix(CLASP[1], B[0][1], 0.5)], B[0]], [4, 22, 44]);
+  trim(P, hem, [30, 26, 15, 9]);
+  trim(P, [hem.at(-1), ...shoulder], [9, 8, 9, 14]);
 }
 // the tail end, close to the lens and out of focus
-function tail(P, a) {
-  const at = (u, v, c) => [1300 - 130 * a + u, 790 - 90 * a + v + 12 * Math.sin(a * 8 + u * 0.02), ...(c ? [c] : [])];
-  const q = [at(150, 260), at(30, 60), at(-20, -40), at(-170, -60), at(-230, -150, 1), at(-90, -140), at(0, -110), at(30, -220), at(110, -300, 1), at(120, -170), at(80, -50), at(170, 40), at(300, 220)];
-  P.fill(q, { col: "#2c1466", col2: "#0c0622", grad: [...at(-200, -150), ...at(120, 100)], hard: 0.3, soft: 11, wob: 0 });
-  P.line(q.slice(2, 10), [8, 16, 14, 12, 14, 16, 14, 8], [0.95, 0.65, 1.8], { soft: 14, a1: 0.8, wob: 0 });
+export function fluke(P, cx, cy, s, turned, soft = 9, [col, col2] = ["#12062e", "#05010f"]) {
+  const c = Math.cos(turned) * s, n = Math.sin(turned) * s, at = (u, v, q) => [cx + (u + 40) * c - (v + 150) * n, cy + (u + 40) * n + (v + 150) * c, ...(q ? [q] : [])];
+  const q = [at(190, 420), at(60, 80), at(-20, -40), at(-170, -60), at(-240, -160, 1), at(-90, -145), at(0, -105), at(30, -220), at(125, -310, 1), at(130, -170), at(90, -50), at(200, 60), at(470, 390)];
+  P.fill(q, { col, col2, grad: [...at(-120, -200), ...at(140, 120)], hard: 0.3, soft, rim: "#6a44b8", rimW: 9, rimDir: [-0.6, -0.8], wob: 0 });
+  for (const f of [[at(130, 90), at(20, -60), at(-180, -135)], [at(150, 80), at(60, -90), at(100, -255)]]) P.line(f, [30 * s, 18 * s, 0], "#3c1c80", { soft, wob: 0 });
 }
+const tilt = (cx, cy, a) => (x, y) => [cx + (x - cx) * Math.cos(a) - (y - cy) * Math.sin(a), cy + (x - cx) * Math.sin(a) + (y - cy) * Math.cos(a)];
 function side(F, t) {
-  const a = t - TURN, k = smooth(0, DUR - TURN, a), lift = 0.15 + 0.85 * ramp(0, DUR - TURN, a), cam = { x: mix(628, 648, k), y: mix(372, 350, k), zoom: 1.03 + 0.05 * k, roll: -0.04 + 0.02 * k };
+  const a = t - TURN, k = smooth(0, DUR - TURN, a), cam = { x: mix(636, 646, k), y: mix(366, 354, k), zoom: 1.02 + 0.04 * k };
   H.place(F, t, { x: 640, y: 250, zoom: 1.25 + 0.04 * k, roll: -0.12 }, 0.12);
   F.cels((P) => {
-    K.scaled(P, [925, 215], 0.92, [376, 226], () => emblem(P, t, 0.3 * k));
-    K.scaled(P, [905, 238], 0.6, [640, 250], () => {
-      const o = { t: 3 + 2.2 * twos(t, 24), yaw: -0.5, pitch: 0.17, roll: 0.09, look: [-5, 8], glow: 0.9 };
-      H.collarBack(P); H.body(P); P.with((x, y) => [x, y - 6], () => H.head(P, o)); H.collar(P);
-    });
+    K.scaled(P, [860, 215], 0.92, [376, 226], () => emblem(P, t, 0.3 * k));
+    const o = { t: 3 + 2.2 * twos(t, 24), yaw: -0.68, pitch: -0.2, roll: 0.05, look: [-9, 9], open: 0.82, glow: 0.9 };
+    P.with(tilt(846, 420, -0.2), () => K.scaled(P, [846, 262], 0.86, [640, 250], () => H.lowBust(P, o)));
   }, cam);
-  F.cels((P) => sweep(P, a, lift), cam);
-  F.cels((P) => { H.flakes(P, 3 + t * 2, true); tail(P, k); });
+  F.cels((P) => sweep(P, a), cam);
+  F.cels((P) => { H.flakes(P, 3 + t * 2, true); fluke(P, mix(1064, 1100, k), mix(540, 290, k), mix(0.86, 0.74, k), mix(0.25, -0.18, k), 6); });
   return { ...K.LOOK, bloom: 0.55, knee: 1, vig: 0.5, flash: 0.18 * (1 - ramp(0, 0.08, a)), flashC: [0.75, 0.55, 1] };
 }
 const TURN = 0.75;

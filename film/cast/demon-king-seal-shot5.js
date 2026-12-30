@@ -4,7 +4,6 @@ import { inCubic, outBack, outCubic, ramp, smooth, twos } from "../fx.js";
 import { glsl } from "../gl.js";
 import { mix } from "../painter.js";
 import { flat, keep, oval } from "./hero-kit.js";
-import { hash } from "./seal-head.js";
 import * as E from "./demon-king-seal-enemy.js";
 import * as H from "./demon-king-seal.js";
 import * as K from "./demon-king-seal-kit.js";
@@ -43,7 +42,19 @@ void main() {
   vec2 wq = d - vec2(0, -4); float arch = max(max(abs(wq.x) - 14., wq.y - 22.), min(-wq.y - 6., length(wq + vec2(0, 6)) - 14.));
   behind = mix(behind, vec3(2.6, 1.8, .8) - vec3(.6, .7, .45) * smoothstep(-20., 22., wq.y), smoothstep(1.2, -1.2, arch) * step(1.4, abs(wq.x)));
   behind += vec3(.8, .35, .06) * exp(-max(arch, 0.) / 14.);
-  float gap = smoothstep(w + 1.5, w - 1.5, e);
+  // burning pieces beyond the walls, seen only through the gaps: black, one thin orange edge
+  for (int i = 0; i < 18; i++) {
+    float f = float(i), u = uA.x * (.9 + hash(vec2(f, 42.))) - .25 * hash(vec2(f, 43.)); if (u <= 0.) continue;
+    float an = 6.2832 * hash(vec2(f, 41.)), D = 240. + 560. * pow(u, 1.5), s = 14. + u * u * (30. + 70. * hash(vec2(f, 44.))), th = an + u * 5. * (hash(vec2(f, 45.)) - .5);
+    vec2 l = p - uB.xy - vec2(cos(an) * D * 1.25, sin(an) * D * .75 + 140. * u * u);
+    l = mat2(cos(th), -sin(th), sin(th), cos(th)) * l;
+    float e0 = dot(l, vec2(.94, .34)) - .62 * s, sd = max(e0, max(dot(l, vec2(-.64, .77)) - .5 * s, dot(l, vec2(-.26, -.97)) - .42 * s));
+    behind = mix(behind, vec3(.014, .002, .022), smoothstep(1., -1., sd));
+    behind = mix(behind, vec3(2.2, .85, .12), smoothstep(1., -.5, sd) * smoothstep(-3.6, -2.4, e0));
+  }
+  // nothing stands within 70 px of the window
+  float clr = max(smoothstep(78., 100., r), 1. - smoothstep(.04, .2, part));
+  float gap = max(smoothstep(w + 1.5, w - 1.5, e), (1. - clr) * on);
   float young = 1. - smoothstep(.0, .5, part);
   float lit = exp(-ew / 2.4) * 1.3 * (e < w - 1.5 ? exp((e - w + 1.5) / 3.) : 1.) + .16 * exp(-ew / 11.) + exp(-e2 / 1.1) * .55 * young * smoothstep(420., 0., r - 200.);
   float rays = pow(noise(vec2(atan(d.y, d.x) * 14., uT * 3.)), 5.) * smoothstep(60., 420., r);
@@ -56,13 +67,13 @@ void main() {
   float flick = .6 + .8 * noise(p * .06 + vec2(0, uT * 9.));
   vec3 fire = (vec3(3., 2.1, 1.7) * exp(-ew / 2.2) + vec3(1.1, .18, .34) * exp(-ew / 5.) + vec3(.2, .03, .34) * exp(-ew / 16.)) * flick * live * smoothstep(.02, .3, part);
   c += fire;
-  c += (vec3(1.3, .85, 2.5) * lit * (e < w ? young : 1.) * mix(1., .1, smoothstep(.1, .5, part)) + vec3(.7, .35, 1.8) * rays * young) * on;
+  c += (vec3(1.3, .85, 2.5) * lit * clr * (e < w ? young : 1.) * mix(1., .1, smoothstep(.1, .5, part)) + vec3(.7, .35, 1.8) * rays * young) * on;
   c += vec3(2.2, 1.9, 3.) * exp(-r * r / 3000.) * young * on;
   o = vec4(c, 1);
 }`;
-const shatter = (F, t, x, y, run, part) => {
+const shatter = (F, t, x, y, run, part, thrown) => {
   if (!F.air.DK5_SHATTER) F.shader("DK5_SHATTER", SHATTER);
-  F.sky("DK5_SHATTER", { t, tex: keep(F), b: [x, y, run, part] });
+  F.sky("DK5_SHATTER", { t, tex: keep(F), a: [Math.max(0, thrown), 0, 0], b: [x, y, run, part] });
 };
 
 // a four-point glint as an eye catches, slanted so that the pair never reads as a frame across the face
@@ -74,9 +85,10 @@ function glint(P, [x, y], age) {
 function face(F, t) {
   const up = smooth(0.45, 0.85, t), k = smooth(0, PLACE, t), seen = smooth(0.74, 0.86, t), age = t - 0.82;
   E.walls(F, 5.6 + t, { vp: [640, 330], shut: 1, gap: GAP + 300, circles: 0.09 + 0.12 * seen });
-  const tilt = smooth(0.52, 0.76, t), cam = { x: mix(664, 640, tilt), y: mix(362, mix(276, 256, up), tilt), zoom: mix(3.05, mix(2.3, 2.65, k), tilt) + 0.07 * Math.exp(-Math.max(0, age) * 10) * ramp(0, 0.04, age), roll: -0.03 }; // the mouth stays above the spoken line
+  // begins on the mouth; his face stands at x 800 of 1280 so the spoken line has the coat to itself
+  const tilt = smooth(0.52, 0.76, t), zoom = mix(3.6, mix(2.3, 2.65, k), tilt) + 0.07 * Math.exp(-Math.max(0, age) * 10) * ramp(0, 0.04, age), cam = { x: 640 - 160 / zoom, y: mix(300, mix(276, 256, up), tilt), zoom, roll: -0.03 };
   F.cels((P) => H.flakes(P, 5.6 + t * 2), { x: 640, y: 360, zoom: 1.2 });
-  F.cels((P) => H.bust(P, { t: twos(t), smile: 0.05 + 1.05 * outBack(ramp(0.14, 0.36, t)), lift: 0.1 + 0.45 * outBack(ramp(0.8, 1.08, t)), pitch: mix(0.14, -0.1, up), roll: -0.02, yaw: 0, open: t < 0.79 ? mix(0.95, 0.5, ramp(0.6, 0.74, t)) : 1, wide: outBack(ramp(0.79, 0.88, t)), glow: 0.55 + 1.05 * seen }), cam);
+  F.cels((P) => H.bust(P, { t: twos(t), smile: 0.05 + 1.05 * outBack(ramp(0.14, 0.36, t)), lift: 0.1 + 0.45 * outBack(ramp(0.8, 1.08, t)), pitch: mix(0.14, -0.1, up), roll: -0.02, yaw: 0, corner: 1 - ramp(0.5, 0.7, t), open: t < 0.79 ? mix(0.95, 0.5, ramp(0.6, 0.74, t)) : 1, wide: outBack(ramp(0.79, 0.88, t)), glow: 0.55 + 1.05 * seen }), cam);
   // before the eyes open he is nearly in the dark; then they are the lamp
   F.cels((P) => {
     if (seen < 1) P.fill([[0, 0, 1], [1280, 0, 1], [1280, 720, 1], [0, 720, 1]], { col: "#04010c", a1: 0.36 * (1 - seen), wob: 0 });
@@ -84,6 +96,7 @@ function face(F, t) {
   }, cam);
   F.cels((P) => { for (const [x, y] of EYES) glint(P, [x + 9, y + 2], age); }, cam);
   F.cels((P) => H.flakes(P, 5.6 + t * 6, true));
+  F.cels((P) => P.fill([[60, 560, 1], [600, 560, 1], [600, 668, 1], [60, 668, 1]], { col: "#05020e", a1: 0.62, soft: 36, wob: 0 })); // the spoken line lies here
   return { ...K.LOOK, bloom: 0.8, flash: 0.22 * Math.max(0, 1 - Math.abs(age) * 14) };
 }
 // him from behind, black against what he does: hair in big points, the collar, a rim of light from what is ahead of him
@@ -114,17 +127,6 @@ function watcher(P, t, lit, red) {
     L([[640, 450], [634, 564], [644, 720]], [3, 9, 5], [0.3, 0.14, 0.75], { z: 41 });
   });
 }
-// burning pieces of the walls coming on past him: solid black, one edge alight; drawn behind him, so none crosses his head or tail
-function pieces(P, a) {
-  for (let i = 0; i < 18; i++) {
-    const an = 6.2832 * hash(i + 41), u = a * (0.9 + hash(i + 42)) - 0.25 * hash(i + 43);
-    if (u <= 0) continue;
-    const d = 240 + 560 * u ** 1.5, x = 640 + Math.cos(an) * d * 1.25, y = 318 + Math.sin(an) * d * 0.75 + 140 * u * u, s = 14 + u * u * (30 + 70 * hash(i + 44)), th = an + u * 5 * (hash(i + 45) - 0.5);
-    const q = [[0, 1.5], [1.3, 0.55], [2.5, 0.9], [3.6, 0.5], [4.9, 1]].map(([b, r]) => [x + s * r * Math.cos(th + b), y + s * r * Math.sin(th + b), 1]);
-    P.fill(q, { col: "#040109", wob: 0 });
-    P.line([q[3], q[4], q[0]], [0, 3 + s * 0.2, 0], [2.9, 1.2, 1.1], { wob: 2 });
-  }
-}
 function walls(F, t) {
   const still = Math.min(t, 1.25), z = 1 + 0.07 * smooth(0.75, 1.25, still) + 0.035 * outCubic(ramp(HIT, HIT + 0.15, t)) + 0.05 * inCubic(ramp(HIT, DUR, t));
   const cam = { x: 640, y: 360, zoom: z }, open = smooth(0.75, 1.2, still);
@@ -133,10 +135,8 @@ function walls(F, t) {
     wayOut(P, VP, 0.35, 1);
     [[560, 0.78], [420, 0.87], [305, 0.96], [215, 1.05], [140, 1.14]].forEach(([r, t0], i) => K.circle(P, VP[0], VP[1], r, (i % 2 ? -1 : 1) * still * 0.4, ramp(t0, t0 + 0.14, t)));
   }, cam);
-  if (t >= HIT) shatter(F, t, VP[0], VP[1] - 8, 0.25 + 0.95 * ramp(HIT, HIT + 0.22, t), smooth(HIT + 0.3, DUR + 0.08, t));
-  if (t > HIT + 0.3) F.cels((P) => pieces(P, t - HIT - 0.3));
+  if (t >= HIT) shatter(F, t, VP[0], VP[1] - 8, 0.25 + 0.95 * ramp(HIT, HIT + 0.22, t), smooth(HIT + 0.3, DUR + 0.08, t), t - HIT - 0.3);
   F.cels((P) => watcher(P, t, smooth(HIT, HIT + 0.08, t), smooth(HIT + 0.55, DUR - 0.1, t)), cam);
-  if (t > HIT + 0.3) F.cels((P) => H.flakes(P, 2 + (t - HIT) * 9, true));
   return { ...K.LOOK, bloom: t >= HIT ? 0.45 : 0.75, knee: t >= HIT ? 1.15 : 0.9, vig: 0.4 };
 }
 export const shot5 = (F, t) => (t < PLACE ? face(F, t) : walls(F, t - LATE));
