@@ -25,5 +25,6 @@ export function draw(F, t) {
   F.jolt = t < 11.4 ? shake(t, HITS) : [0, 0];
   if (t >= HOME - 1e-6) { plate(F, t); F.end({ t, bloom: 0, vig: 0, grain: 0, fringe: 0, sat: 1, knee: 1.05 }); return; }
   const n = AT.findLastIndex((s) => t >= s - 1e-6);
-  F.end({ t, ...LOOK, ...SHOTS[n](F, t - AT[n]), ...strike(F, t, STRIKES) });
+  // the flat drawings only: the shock that follows is laid behind him, inside shot 7
+  F.end({ t, ...LOOK, ...SHOTS[n](F, t - AT[n]), ...(t < STRIKES[0].t + 2 / fps && strike(F, t, STRIKES)) });
 }

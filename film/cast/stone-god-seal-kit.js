@@ -105,10 +105,14 @@ export function back(S, { x = 640, y = 760, s = 1, t = 0, lift = 0, wind = 0 } =
     const P = S, dark = "#0b080d", rim = { ink: INK, inkW: 4.5, rim: "#ffc050", rimW: 7, rimDir: [0.55, -0.83] };
     const w = Math.sin(t * 1.8) * 6 + wind * 34;
     const gold = (q, wd) => { P.line(q, q.map(() => wd + 5), INK); P.line(q, q.map(() => wd), GOLD); };
-    const hand = [mix(226, 268, lift), mix(-60, -450, lift)];
-    P.fill([[100, -250], [mix(200, 214, lift), mix(-206, -350, lift)], [hand[0] - 34, hand[1] + 40], [hand[0] + 30, hand[1] + 52], [mix(266, 248, lift), mix(-140, -262, lift)], [160, -160]], { col: "#2a170f", col2: "#120a08", grad: [220, -360, 120, -180], hard: 0.6, ...rim });
-    P.fill([[hand[0] - 34, hand[1] + 44, 1], [hand[0] - 50, hand[1] - 16], [hand[0] - 32, hand[1] - 70], [hand[0] - 6, hand[1] - 34], [hand[0] + 8, hand[1] - 86], [hand[0] + 28, hand[1] - 30], [hand[0] + 56, hand[1] - 56], [hand[0] + 50, hand[1] + 6], [hand[0] + 30, hand[1] + 52, 1]], { col: "#1d1922", col2: dark, grad: [hand[0], hand[1] - 70, hand[0], hand[1] + 50], ...rim });
-    gold([[hand[0] - 34, hand[1] + 44], [hand[0] + 30, hand[1] + 52]], 10);
+    const hand = [mix(226, 344, lift), mix(-60, -424, lift)];
+    P.fill([[100, -250], [mix(200, 262, lift), mix(-206, -322, lift)], [hand[0] - 34, hand[1] + 40], [hand[0] + 30, hand[1] + 52], [mix(266, 326, lift), mix(-140, -262, lift)], [160, -160]], { col: "#2a170f", col2: "#120a08", grad: [220, -360, 120, -180], hard: 0.6, ...rim });
+    // a gloved flipper, broad and round at the tips, a gold rim round it so that it stands off the dark behind
+    const paddle = [[-30, 46], [-40, 0], [-46, -48], [-36, -86], [-18, -96], [-4, -84], [6, -106], [26, -108], [34, -90], [50, -98], [66, -84], [62, -48], [52, -4], [30, 52]].map(([u, v]) => [hand[0] + u, hand[1] + v]);
+    P.fill(paddle, { col: "#2a2430", col2: dark, grad: [hand[0], hand[1] - 90, hand[0], hand[1] + 50], ...rim, inkW: 6 });
+    if (lift > 0.5) P.line([...paddle, paddle[0]], paddle.map(() => 6).concat(6), [2.3, 1.5, 0.45]);
+    for (const [a, b] of [[[-4, -82], [2, -44]], [[34, -88], [28, -50]]]) P.line([a, b].map(([u, v]) => [hand[0] + u, hand[1] + v]), [5, 0], "#c8a060");
+    gold([[hand[0] - 30, hand[1] + 44], [hand[0] + 30, hand[1] + 52]], 12);
     const coat = [[-330, 40, 1], [-240, -90], [-190, -220], [-118, -268], [-52, -290], [52, -290], [118, -268], [190, -220], [240, -90], [330 + w, 40, 1]];
     P.fill(coat, { col: "#3c2214", col2: "#110907", grad: [200, -290, -120, 40], hard: 0.6, ...rim, rimW: 10 });
     for (let j = 0; j < 7; j++) for (let i = -8 + (j % 2); i <= 8; i++) { const cx = i * 36 + (j % 2) * 2, cy = -172 + j * 30; P.line([[cx - 17, cy], [cx - 12, cy + 12], [cx, cy + 17], [cx + 12, cy + 12], [cx + 17, cy]], [1, 3, 3.8, 3, 1], GOLD, { clip: coat, a1: 0.18 + 0.12 * j }); }
@@ -120,24 +124,29 @@ export function back(S, { x = 640, y = 760, s = 1, t = 0, lift = 0, wind = 0 } =
       P.fill(q, { col: "#44261a", col2: "#130a08", grad: [k * 140, -390, k * 30, -260], hard: 0.6, ...rim });
       gold([[k * 8, -285], [k * 70, -305], [k * 157, -391], [k * 145, -302], [k * 104, -258]], 8);
     }
-    // the seal's head past the hair: cheek, muzzle, nose, whiskers, the corner of one lidded eye
+    // the seal's head, behind the hair
     const skull = [[20, -516], [84, -494], [122, -456], [134, -430], [176, -422], [208, -400, 1], [206, -370], [180, -346], [126, -336], [84, -310], [30, -300], [-20, -330], [-30, -480]];
     P.fill(skull, { col: "#96919a", col2: "#46414e", grad: [150, -430, 40, -320], hard: 0.6, ...rim, rimW: 9 });
-    P.fill([[144, -406], [198, -398], [204, -370], [168, -350], [128, -358], [120, -388]], { clip: skull, col: "#d8d0cc", wob: 0.3 });
+    // the hair over the back of the head, swept down to the tie
+    const hair = [[8, -532], [62, -522], [92, -500], [74, -466], [58, -420], [66, -370], [58, -336], [34, -300, 1], [-34, -300, 1], [-86, -336], [-112, -398], [-108, -466], [-66, -516]];
+    P.fill(hair, { col: "#3c2115", col2: "#150b09", grad: [50, -520, -30, -310], hard: 0.6, ...rim, rimW: 11 });
+    for (const [a, b, c] of [[-84, -96, -24], [-44, -58, -12], [-4, -14, 0], [40, 24, 12]]) P.line([[a * 0.35 + 8, -522], [a, -454], [b, -376], [c, -306]], [0, 6, 5, 0], "#0c0605", { clip: hair });
+    P.line([[-92, -446], [-48, -486], [18, -496], [66, -478]], [0, 12, 15, 0], "#c9854a", { clip: hair });
+    // forehead, brow ridge, cheek and muzzle stand in front of the hair
+    const front = [[56, -512, 1], [100, -502], [130, -476], [156, -452], [148, -430], [178, -420], [208, -400, 1], [206, -370], [180, -346], [126, -336], [84, -316], [50, -332, 1], [60, -390], [44, -450]];
+    P.fill(front, { col: "#a7a2ac", col2: "#57515f", grad: [150, -470, 60, -340], hard: 0.6, ...rim, rimW: 9 });
+    P.fill([[144, -406], [198, -398], [204, -370], [168, -350], [128, -358], [120, -388]], { clip: front, col: "#d8d0cc", wob: 0.3 });
     P.fill([[188, -412, 1], [214, -402], [210, -384], [194, -386]], { col: "#14101a", ink: INK, inkW: 3 });
     P.line([[207, -374], [184, -364], [156, -368]], [0, 3.6, 0], INK);
     for (const [dy, len, drop] of [[-386, 92, -6], [-374, 104, 12], [-362, 84, 26]]) P.line([[168, dy], [168 + len * 0.55, dy + drop * 0.3], [168 + len, dy + drop]], [3.4, 2, 0], [2.2, 1.6, 0.8]);
     for (const [u, v] of [[162, -384], [172, -372], [154, -370], [180, -382]]) P.fill(oval(u, v, 2.6, 2.6, 8), { col: INK, wob: 0 });
-    P.line([[112, -438], [134, -443], [150, -435]], [3, 8, 3], INK);
-    P.line([[124, -433], [134, -431], [144, -433]], [0, 6, 0], AMBER);
-    P.line([[148, -438], [160, -443], [170, -453]], [6, 4, 0], [1.0, 0.07, 0.03]);
-    // the hair over the back of the head, swept down to the tie
-    const hair = [[8, -532], [72, -518], [108, -478], [112, -446], [90, -466], [70, -444], [74, -398], [62, -350], [34, -300, 1], [-34, -300, 1], [-86, -336], [-112, -398], [-108, -466], [-66, -516]];
-    P.fill(hair, { col: "#3c2115", col2: "#150b09", grad: [50, -520, -30, -310], hard: 0.6, ...rim, rimW: 11 });
-    for (const [a, b, c] of [[-84, -96, -24], [-44, -58, -12], [-4, -14, 0], [40, 36, 12], [78, 60, 24]]) P.line([[a * 0.35 + 8, -522], [a, -454], [b, -376], [c, -306]], [0, 6, 5, 0], "#0c0605", { clip: hair });
-    P.line([[-92, -446], [-48, -486], [18, -496], [86, -470]], [0, 12, 15, 0], "#c9854a", { clip: hair });
-    // the one long lock, down past the far cheek
-    P.fill([[40, -526], [92, -504], [112, -462], [112, -406], [104 + w * 0.3, -350], [84 + w * 0.6, -306, 1], [90, -356], [92, -412], [82, -456], [62, -492]], { col: "#43251a", col2: "#1b0f0c", grad: [80, -510, 130, -330], hard: 0.6, ...rim, rim: "#ffd070" });
+    // the brow, the lidded eye under it, the red line running back from its corner
+    P.fill([[102, -458, 1], [128, -468], [158, -452, 1], [134, -453], [112, -448]], { col: "#2b1812", ink: INK, inkW: 3 });
+    P.line([[116, -434], [134, -441], [152, -434]], [4, 9, 4], INK);
+    P.fill([[122, -432, 1], [134, -434], [147, -431, 1], [134, -424]], { col: AMBER, ink: INK, inkW: 2.4 });
+    P.line([[116, -434], [102, -438], [84, -450]], [8, 6, 0], [1.3, 0.08, 0.03]);
+    // the one long lock, from the crown down behind the eye
+    P.fill([[30, -528], [78, -514], [76, -470], [66, -426], [68, -380], [84 + w * 0.6, -322, 1], [46, -374], [40, -430], [46, -486]], { col: "#43251a", col2: "#1b0f0c", grad: [60, -510, 90, -330], hard: 0.6, ...rim, rim: "#ffd070" });
     // the herring, hung clear of the cheek
     const ex = 100 + w * 0.5;
     P.line([[86, -342], [ex, -312]], [4.5, 4.5], GOLD);
@@ -163,6 +172,11 @@ export function backlit(S, k, to = "#12101c") {
   P.fill = (q, o) => S.fill(q, o.add ? o : { ...o, col: c(o.col), col2: c(o.col2) });
   P.line = (q, w, col, o) => S.line(q, w, c(col), o);
   return P;
+}
+// the dark a line is read against: the lower band on its side, near black, soft above
+export function band(P, side, from = side === "r" ? 600 : 680) {
+  const [a, b] = side === "r" ? [from, 1420] : [-140, from];
+  P.fill([[a, 560, 1], [b, 560, 1], [b, 820, 1], [a, 820, 1]], { col: "#030207", a1: 0.94, soft: 30, wob: 0 });
 }
 export const rise = (a, b, t) => smooth(a, b, t);
 export const pulse = (t, t0, d) => Math.sin(Math.PI * ramp(t0, t0 + d, t));

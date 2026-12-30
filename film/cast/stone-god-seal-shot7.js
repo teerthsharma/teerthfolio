@@ -4,52 +4,48 @@ import * as H from "./stone-god-seal.js";
 import { wave } from "./stone-god-seal-enemy.js";
 import { LOOK, sky, oval, rise } from "./stone-god-seal-kit.js";
 import { sea, blur } from "./stone-god-seal-shot2.js";
+import { strike } from "../strike.js";
 import { keep } from "./hero-kit.js";
 import { hash, inCubic, outBack, outCubic, ramp, smooth } from "../fx.js";
 import { mix } from "../painter.js";
 import { glsl } from "../gl.js";
 
 export const CUT = 0.5, IMPACT = 1.0;
-const HX = 860, HY = 452, R = 660; // where it lands, and how big it is
+const HX = 740, HY = 452, R = 900; // where it lands, and how big it is
+// the blow's second half, over the background alone: he is painted after it and stays sharp
+const BLOWN = [{ t: IMPACT + 2 / 24, x: HX, y: HY, k: 1.25, col: "#ffe49a", ink: "#180c04", flat: 0 }];
 
-// uB: centre x, y, radius, heat. A faceted sphere with three engraved gold belts, its underside burning
+// uB: centre x, y, radius, heat. One smooth dark ball, three engraved gold belts bending with it, a hot rim along its underside
 const STAR = glsl`
 void main() {
-  vec2 p = sheet(), q = (p - uB.xy) / uB.z; float d = length(q), a = atan(q.y, q.x), px = 1.4 / (uB.z * uCam.z);
-  float R = 1. + .05 * (noise(vec2(a * 17., 2.)) - .5) + .022 * (noise(vec2(a * 61., 5.)) - .5);
-  float inside = smoothstep(R + px, R - px, d), under = smoothstep(.2, 1., q.y / max(d, .001));
-  vec3 halo = vec3(1.5, .66, .08) * exp(-max(0., d - R) * 22.) * (.08 + .92 * under) * uB.w, c = vec3(0);
+  vec2 p = sheet(), q = (p - uB.xy) / uB.z; float d = length(q), px = 1.4 / (uB.z * uCam.z);
+  float inside = smoothstep(1. + px, 1. - px, d), under = smoothstep(.2, 1., q.y / max(d, .001));
+  vec3 halo = vec3(1.5, .66, .08) * exp(-max(0., d - 1.) * 26.) * (.08 + .92 * under) * uB.w, c = vec3(0);
   if (inside > 0.) {
-    vec2 n = q / max(R, d); float z = sqrt(max(0., 1. - dot(n, n))), ct = cos(.62), st = sin(.62);
+    vec2 n = q / max(1., d); float z = sqrt(max(0., 1. - dot(n, n))), ct = cos(.62), st = sin(.62);
     vec3 N = vec3(n, z), m = vec3(N.x, ct * N.y - st * N.z, st * N.y + ct * N.z);
     vec2 uv = vec2(atan(m.x, m.z), asin(clamp(m.y, -1., 1.)));
-    vec2 g = uv * vec2(8., 10.) + .7 * vec2(noise(uv * 9.), noise(uv * 9. + 4.)), i = floor(g), f = fract(g);
-    float d1 = 9., d2 = 9.; vec2 to = vec2(0); float id = 0.;
-    for (int y = -1; y <= 1; y++) for (int x = -1; x <= 1; x++) {
-      vec2 o2 = vec2(x, y), h = hash2(i + o2), r = o2 + h - f; float l = length(r);
-      if (l < d1) { d2 = d1; d1 = l; to = r; id = h.x; } else if (l < d2) d2 = l;
-    }
-    float seam = d2 - d1, lit = dot(N, normalize(vec3(.8, -.3, .42))) + .22 * (id - .5) + .18 * dot(normalize(to + .001), vec2(-.8, .5)) * step(.25, d1);
-    c = lit > .5 ? vec3(.36, .25, .15) : lit > .16 ? vec3(.15, .125, .13) : lit > -.18 ? vec3(.062, .066, .092) : vec3(.025, .03, .052);
-    c *= .86 + .28 * step(.5, fbm(uv * 26.));
-    c = mix(c, vec3(.008, .008, .014), smoothstep(.07, .035, seam));
-    c += vec3(2.2, 1.05, .16) * smoothstep(.055, .015, seam) * smoothstep(.7, .98, N.y) * uB.w;
+    float lit = dot(N, normalize(vec3(.8, -.3, .42)));
+    c = mix(vec3(.022, .028, .05), vec3(.066, .07, .1), smoothstep(-.2, -.14, lit));
+    c = mix(c, vec3(.16, .132, .13), smoothstep(.2, .26, lit));
+    c = mix(c, vec3(.34, .24, .15), smoothstep(.55, .61, lit));
+    c *= .94 + .12 * fbm(uv * 7.);
     for (int k = 0; k < 3; k++) {
-      float lat = k == 0 ? .06 : k == 1 ? .42 : .8, w = k == 1 ? .1 : .05, v = (uv.y - lat) / w;
+      float lat = k == 0 ? .0 : k == 1 ? .36 : .7, w = k == 1 ? .06 : .03, v = (uv.y - lat) / w;
       if (abs(v) < 1.3) {
-        float cell = fract(uv.x * (k == 1 ? 7. : 13.)) - .5, gem = abs(cell) * 3.2 + abs(v) * 1.15;
+        float cell = fract(uv.x * (k == 1 ? 9. : 17.)) - .5, gem = abs(cell) * 3.2 + abs(v) * 1.15;
         vec3 gold = lit > .3 ? vec3(1.35, .86, .22) : lit > -.1 ? vec3(.68, .37, .06) : vec3(.3, .15, .03);
         vec3 belt = mix(gold, gold * .34, step(abs(abs(v) - .62), .1));
         belt = mix(belt, vec3(.03, .015, .006), step(gem, .92));
         belt = mix(belt, vec3(2.5, 1.55, .36) * (.45 + .55 * uB.w), step(gem, .62));
-        belt = mix(belt, vec3(2.3, 1.6, .55), step(.78, -v) * step(-v, .94) * step(-.1, lit));
         belt = mix(belt, vec3(.02, .01, .005), step(1.04, abs(v)));
         c = belt;
       }
     }
-    c += vec3(1.4, .42, .02) * pow(smoothstep(.84, 1., N.y), 2.) * uB.w * (.6 + .5 * fbm(uv * 9. - uT * 2.));
-    c += vec3(2.2, 1.4, .45) * smoothstep(.93, .97, d / R) * smoothstep(-.2, .8, n.x + .55 * n.y);
-    c = mix(c, vec3(.015, .008, .006), smoothstep(R - 7. * px, R - 4. * px, d));
+    c += vec3(1.3, .4, .02) * pow(smoothstep(.86, 1., N.y), 2.) * uB.w * (.75 + .3 * fbm(uv * 4. - uT * 2.));
+    float rim = smoothstep(.2, .6, q.y / max(d, .001));
+    c = mix(c, vec3(3., 1.9, .55), smoothstep(1. - 16. * px, 1. - 12. * px, d) * rim);
+    c = mix(c, vec3(.03, .012, .004), smoothstep(1. - 4. * px, 1. - 2. * px, d));
   }
   o = vec4(c * inside + halo * (1. - inside), inside);
 }`;
@@ -107,8 +103,8 @@ export function shot7(F, t) {
   F.cels((P) => {
     // the air it tears: clouds dragged up past its flanks, streaks behind it
     const fall = hit ? Math.exp(-age * 3) : 1;
-    for (let i = 0; i < 10; i++) {
-      const k = i % 2 ? 1 : -1, n = Math.floor(i / 2), x = HX + k * (330 + 74 * n + 50 * hash(i)), y = bottom - 150 - 34 * n - 40 * hash(i + 3) * fall, rx = 62 + 50 * hash(i + 7);
+    for (let i = 0; i < 4; i++) {
+      const k = i % 2 ? 1 : -1, n = Math.floor(i / 2), x = HX + k * (500 + 130 * n + 50 * hash(i)), y = bottom - R + Math.sqrt(R * R - (x - HX) ** 2) - 130 - 30 * hash(i + 3) * fall, rx = 56 + 40 * hash(i + 7);
       for (let j = 2; j >= 0; j--) P.fill(billow(x + k * j * 46, y - j * 58 * fall, rx * (1 - 0.24 * j), rx * (0.62 - 0.1 * j), i + j * 2, 40), { col: "#4a8a86", col2: "#113c46", grad: [x, y + 30, x, y - 50 - j * 58], hard: 0.65, ink: "#08222a", inkW: 3, rim: "#ffb648", rimW: 9, rimDir: [-k * 0.6, 0.8] });
     }
     if (!hit) for (let i = 0; i < 30; i++) { const x = 60 + 1180 * hash(i + 2), top = bottom - 460 - 240 * hash(i); P.line([[x, top], [x, top + 140 + 220 * hash(i + 7)]], [0, 5], [2.3, 1.55, 0.55], { a1: 0.65 }); }
@@ -117,8 +113,8 @@ export function shot7(F, t) {
   if (hit) F.cels((P) => {
     const k = outCubic(ramp(0, 0.8, age));
     P.fill(oval(HX, HY, 980 * outCubic(ramp(0, 0.3, age)), 190), { col: [1.3, 0.8, 0.2], add: 1, soft: 160, a1: Math.exp(-age * 3.4), wob: 0 });
-    for (let i = 0; i < 18; i++) {
-      const side = i % 2 ? 1 : -1, n = Math.floor(i / 2), x = HX + side * (50 + 96 * n) * (0.35 + 0.8 * k), rx = (30 + 56 * hash(i + 4)) * (0.45 + 0.75 * k), ry = rx * (0.85 - 0.06 * n), y = HY + 8 + 9 * (n % 3);
+    for (let i = 0; i < 12; i++) {
+      const side = i % 2 ? 1 : -1, n = Math.floor(i / 2), x = HX + side * (190 + 125 * n) * (0.35 + 0.8 * k), rx = (30 + 56 * hash(i + 4)) * (0.45 + 0.75 * k), ry = rx * (0.4 + 0.05 * n), y = HY + 14 + 9 * (n % 3);
       const q = billow(x, y, rx, ry, i * 2.3);
       P.fill(q, { col: "#d8923a", col2: "#2c2624", grad: [x + rx * 0.3, y - ry, x - rx * 0.1, y + ry * 0.2], hard: 0.7, ink: "#24140a", inkW: 3.4, rim: "#ffe7a0", rimW: 8, rimDir: [0, -1], a1: 1 - 0.55 * ramp(0.35, 1.0, age) });
     }
@@ -131,18 +127,21 @@ export function shot7(F, t) {
     }
   }, cam);
   blur(F, keep(F), hit ? 3.2 : 4);
-  // him, near and sharp, at his tea. The blow takes his hair and nothing else
+  if (age >= BLOWN[0].t - IMPACT - 1e-6) strike(F, t, BLOWN);
+  // him, near and sharp, at his tea. The blow takes his hair and nothing else: not even the camera's shake
   const blow = hit ? outBack(ramp(0.02, 0.14, age)) * (0.45 + 0.55 * Math.exp(-age * 2.2)) : 0;
-  const s = 1.1 + 0.05 * (t - CUT), jolt = hit ? 7 * Math.exp(-age * 9) * Math.sin(age * 55) : 0;
+  const s = 1.1 + 0.05 * (t - CUT), shook = F.jolt;
+  F.jolt = [0, 0];
   F.cels((P) => {
-    P.with((x, y) => [330 + (x - 640) * s + jolt, 500 + (y - 300) * s, s], () => {
+    P.with((x, y) => [330 + (x - 640) * s, 500 + (y - 300) * s, s], () => {
       H.portrait(P, { t, open: 0, pitch: -0.09, roll: -0.02 - 0.016 * blow, wind: -blow, a: [150, 610], b: [1170, 340] });
       drink(P, t, 692, 374, age);
     });
   }, cam);
+  F.jolt = shook;
   F.cels((P) => {
     const lean = hit ? outCubic(ramp(0, 0.5, age)) : 0;
-    for (let i = 0; i < 8; i++) { const x = (1380 * hash(i + 61) - 900 * lean * (0.4 + hash(i)) + 2760) % 1380 - 50, y = 90 + 520 * hash(i + 63) + 30 * t; H.leaf(P, x, y, 0.8 + 1.4 * hash(i + 9), i + t * (1 + 7 * lean)); if (hit && age < 0.3) P.line([[x + 20, y], [x + 140 * (1 - age / 0.3) + 20, y - 8]], [3, 0], [2.6, 1.9, 0.7], { a1: 0.8 }); }
+    for (let i = 0; i < 8; i++) { const x = (1380 * hash(i + 61) - 900 * lean * (0.4 + hash(i)) + 2760) % 1380 - 50, y = 90 + 520 * hash(i + 63) + 30 * t; if (hit && x < 660 && y > 30 && y < 660) continue; H.leaf(P, x, y, 0.8 + 1.4 * hash(i + 9), i + t * (1 + 7 * lean)); if (hit && age < 0.3) P.line([[x + 20, y], [x + 140 * (1 - age / 0.3) + 20, y - 8]], [3, 0], [2.6, 1.9, 0.7], { a1: 0.8 }); }
   }, cam);
   return { ...LOOK, bloom: 0.42 + 0.3 * Math.exp(-Math.max(0, age) * 5) * (hit ? 1 : 0), knee: 1.02, vig: 0.5, flash: 0.3 * (1 - ramp(CUT, CUT + 0.1, t)), flashC: [1, 0.82, 0.45] };
 }

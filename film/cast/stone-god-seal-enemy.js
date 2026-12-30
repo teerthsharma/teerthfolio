@@ -3,16 +3,16 @@ import { cup } from "./stone-god-seal.js";
 import { curve, mixc, rgb } from "../painter.js";
 import { hash } from "./seal-head.js";
 
-// every tone of a drawing cut in warm rock, its bright water lines turned to seams of gold; light added on top goes out
+// the drawing cut in rock in three values: pale gold on the lit edge, mid brown on the face, near black in the hollow; added light goes out
 const INK = "#031018";
 const petrified = (S, k) => {
   const P = Object.create(S), m = Math.min(1, k), c = (v) => {
     if (!v) return v;
     const [r, g, b] = rgb(v), l = 0.3 * r + 0.59 * g + 0.11 * b;
-    return mixc(v, l < 0.1 ? "#1c1512" : l < 0.22 ? "#37291f" : l < 0.42 ? "#5c4730" : l < 0.7 ? "#94774e" : "#d2b27a", m);
+    return mixc(v, l < 0.1 ? "#0d0908" : l < 0.42 ? "#4c3824" : "#66492e", m);
   };
-  P.fill = (q, o) => S.fill(q, o.add ? { ...o, a1: (o.a1 ?? 1) * (1 - m) } : { ...o, col: c(o.col), col2: c(o.col2), ...(m > 0.5 && o.ink && { ink: "#140c06" }) });
-  P.line = (q, w, col, o) => (col === "#79e0d0" && m > 0.5 ? S.line(q, w, [2.1, 1.25, 0.26], { ...o, a1: 1 }) : S.line(q, w, c(col), o));
+  P.fill = (q, o) => S.fill(q, o.add ? { ...o, a1: (o.a1 ?? 1) * (1 - m) } : { ...o, col: c(o.col), col2: c(o.col2), ...(m > 0.5 && o.ink && { ink: "#140c06", rim: "#f2d896", rimW: 8, rimDir: [0.35, -0.94] }) });
+  P.line = (q, w, col, o) => S.line(q, w, c(col), o);
   return P;
 };
 const FOAM = { col: "#f4fbf8", col2: "#8fc3cc", hard: 0.7, jag: 10, ink: "#123049", inkW: 3 };
@@ -23,12 +23,13 @@ function claw(P, [x, y], a, L, w, bend = 0.9) {
 }
 // the whole curl sits below the letterbox: heights are drawn in toward the foot
 export function wave(S, o = {}) { S.with((x, y) => [x, 720 + (y - 720) * 0.86], () => water(S, o)); }
-function water(S, { t = 0, stone = 0 } = {}) {
+function water(S, { t = 0, stone = 0, eyeAt = [0, 0] } = {}) {
   const P = stone ? petrified(S, stone) : S, s = Math.sin(t * 1.4);
   const wall = [[-90, 800, 1], [-90, 330], [90, 176], [270, 36], [460, -38 + 5 * s], [690, -40], [900, 36], [1002, 112], [1040, 232], [1026, 330, 1], [964, 262], [884, 236], [832, 262], [790, 334], [788, 432], [834, 512], [916, 580], [1070, 640], [1370, 668], [1370, 800, 1]];
   P.fill(wall, { col: "#1f8f94", col2: "#06162e", grad: [720, 80, 380, 720], hard: 0.35, jag: 40, tex: 0.3, ink: INK, inkW: 6 });
   // the hollow under the curl
-  P.fill([[1000, 290], [890, 236], [820, 260], [792, 336], [790, 432], [840, 516], [740, 480], [650, 420], [616, 330], [660, 246], [780, 196], [930, 206]], { clip: wall, col: "#020a14", a1: 0.96, soft: 22 });
+  const rock = stone > 0.5, hollow = rock ? [[1010, 290], [900, 212], [820, 250], [794, 336], [790, 432], [840, 540], [660, 540], [470, 500], [400, 380], [430, 240], [560, 150], [760, 120], [940, 176]] : [[1000, 290], [890, 236], [820, 260], [792, 336], [790, 432], [840, 516], [740, 480], [650, 420], [616, 330], [660, 246], [780, 196], [930, 206]];
+  if (!rock) P.fill(hollow, { clip: wall, col: "#020a14", a1: 0.98, soft: 22 });
   // light inside the water, then the lines the water climbs along
   P.fill([[150, 330], [420, 130], [720, 96], [900, 150], [700, 180], [520, 300], [360, 560]], { clip: wall, col: [0.1, 0.55, 0.45], add: 1, soft: 60, a1: 0.55 });
   for (let i = 0; i < 28; i++) {
@@ -37,10 +38,14 @@ function water(S, { t = 0, stone = 0 } = {}) {
     P.line(q, [0, 4 + 11 * hash(i + 4) ** 2, 3, 0], i % 3 ? "#0a3a55" : "#79e0d0", { clip: wall, a1: i % 3 ? 0.85 : 0.7 });
   }
   for (let i = 0; i < 90; i++) { const x = hash(i + 7) * 700, y = 150 + 520 * hash(i + 8), r = 1.5 + 4 * hash(i + 9) ** 3; P.fill([[x - r, y], [x, y - r], [x + r, y], [x, y + r]], { clip: wall, col: "#c8fff0", a1: 0.6, wob: 0 }); }
+  if (rock) S.fill(hollow, { clip: wall, col: "#080504", ink: "#080504", inkW: 3, rim: "#3a2a1a", rimW: 10, rimDir: [-0.3, 0.95], wob: 0.5 });
+  if (rock) for (const q of [[[640, 420], [700, 392], [716, 420], [790, 448], [800, 520]], [[930, 212], [884, 262], [904, 290], [846, 318]], [[660, 262], [714, 270], [704, 232], [770, 214]], [[746, 478], [760, 432], [826, 420], [880, 462]]]) S.line(q.map(([x, y]) => [x + eyeAt[0], y, 1]), [0, 8, 6, 4, 0].slice(0, q.length), [2.3, 1.35, 0.26], { clip: hollow, wob: 0 });
   // the crest: a band of foam along the top edge, clawing down over the hollow
   const lip = curve([[-90, 318], [40, 214], [270, 38], [460, -36 + 5 * s], [690, -38], [900, 38], [1000, 112], [1038, 232], [1024, 318]], false, 30);
   const band = [...lip.map(([x, y], i) => [x, y - 6 - 16 * hash(i + 40) * (i % 2)]), ...lip.slice().reverse().map(([x, y], i) => [x - 8 + 16 * hash(i), y + 18 + 44 * ((lip.length - i) / lip.length) * (0.4 + 1.3 * hash(i + 2))])];
   P.fill(band, { ...FOAM, grad: [500, 30, 640, 190], inkW: 3 });
+  // as rock, one lit edge runs along the whole crest
+  if (rock) S.line(lip.map(([x, y]) => [x, y - 4]), lip.map((_, i) => (i && i < lip.length - 1 ? 11 : 0)), [1.15, 0.9, 0.48], { wob: 0.6 });
   for (let i = 4; i < lip.length; i += 2) { const [x, y] = lip[i], r = 3 + 9 * hash(i + 60); P.fill(Array.from({ length: 8 }, (_, k) => [x + 20 * hash(i) + r * 1.6 * Math.cos(k * 0.785), y + 16 + 24 * hash(i + 61) + r * 0.7 * Math.sin(k * 0.785)]), { clip: band, col: "#3f9aa4", a1: 0.8, wob: 2 }); }
   // foam claws in threes, growing towards the falling lip
   const len = lip.reduce((a, p, i) => [...a, i ? a[i - 1] + Math.hypot(p[0] - lip[i - 1][0], p[1] - lip[i - 1][1]) : 0], []);
@@ -50,12 +55,15 @@ function water(S, { t = 0, stone = 0 } = {}) {
   });
   for (const [x, y, a, L, w] of [[1022, 262, 1.9, 176, 32], [1000, 300, 2.25, 120, 24], [968, 214, 2.0, 140, 28]]) claw(P, [x, y], a + 0.08 * Math.sin(t * 3 + x), L, w, 1.45);
   // two eyes set deep in the throat, water running in front of them, the fold of the wave for a brow
-  for (const [x, y, d] of [[712, 356, -1], [832, 338, 1]]) {
+  const dull = rock;
+  for (const [x, y, d] of [[712 + eyeAt[0], 356 + eyeAt[1], -1], [832 + eyeAt[0], 338 + eyeAt[1], 1]]) {
     const eye = [[x - 40 * d, y + 2, 1], [x - 10 * d, y - 12], [x + 46 * d, y - 30, 1], [x + 30 * d, y + 8], [x - 4 * d, y + 20], [x - 24 * d, y + 16]];
     P.fill(Array.from({ length: 16 }, (_, k) => [x + 64 * Math.cos(k * 0.3927), y + 42 * Math.sin(k * 0.3927)]), { col: [0.02, 0.24, 0.28], add: 1, soft: 58, wob: 0 });
-    P.fill(eye, { col: [0.02, 0.5, 0.52], col2: [2.2, 2.6, 2.6], grad: [x, y + 20, x, y - 8], hard: 0.2, soft: 1.5, wob: 0.3 });
+    if (dull) S.fill(eye, { col: "#a89068", col2: "#dcc79a", grad: [x, y + 20, x, y - 30], hard: 0.7, ink: "#0d0908", inkW: 5, wob: 0.3 });
+    else P.fill(eye, { col: [0.02, 0.5, 0.52], col2: [2.2, 2.6, 2.6], grad: [x, y + 20, x, y - 8], hard: 0.2, soft: 1.5, wob: 0.3 });
     const brow = [[x - 58 * d, y - 2, 1], [x - 20 * d, y - 28], [x + 30 * d, y - 52], [x + 76 * d, y - 56, 1], [x + 46 * d, y - 34], [x + 4 * d, y - 17], [x - 30 * d, y - 8]];
-    P.fill(brow, { col: "#0c3a52", col2: "#020b16", grad: [x, y - 50, x, y - 8], hard: 0.6, ink: "#010810", inkW: 3 });
+    if (dull) S.fill(brow, { col: "#a68c64", col2: "#4c3824", grad: [x, y - 50, x, y - 8], hard: 0.6, ink: "#0d0908", inkW: 5 });
+    else P.fill(brow, { col: "#0c3a52", col2: "#020b16", grad: [x, y - 50, x, y - 8], hard: 0.6, ink: "#010810", inkW: 3 });
     P.line([[x - 56 * d, y - 5], [x - 20 * d, y - 30], [x + 30 * d, y - 53], [x + 74 * d, y - 57]], [0, 4, 4, 0], "#4fc0b8", { a1: 0.9 });
     for (const [k, w] of [[-4, 2.6], [20, 1.8]]) P.line([[x + k - 52, y + 56], [x + k - 14, y + 4], [x + k + 36, y - 40]], [0, w, 0], "#3fa8a4", { a1: 0.7 });
   }
@@ -78,36 +86,42 @@ export function watcher(S, { t = 0 } = {}) {
   const shape = (q, o = {}) => P.fill(q, { col: dark, ink: dark, inkW: 2, rim: lit, rimW: 5, rimDir: [-0.7, -0.7], ...o });
   S.fill([[880, 830, 1], [912, 668], [962, 604], [1040, 584], [1118, 594], [1176, 584], [1252, 588, 1], [1306, 634], [1360, 830, 1]], { col: "#14202a", col2: "#05080d", grad: [1060, 590, 1100, 720], hard: 0.6, jag: 26, tex: 0.3, ink: INK, inkW: 4, rim: lit, rimW: 6, rimDir: [-0.5, -0.86] });
   // the spear, level behind the back
-  P.line([[-176, -62], [110, -62]], [6, 6], dark); shape([[-172, -68, 1], [-188, -74], [-214, -62, 1], [-188, -50], [-172, -56, 1]]); P.line([[-168, -70], [-168, -54]], [5, 5], lit);
-  // hind flippers, a heavy seal body in a long coat that spreads on the rock, a round head with no ears
+  P.line([[-176, -62], [70, -62]], [6, 6], dark); shape([[-172, -68, 1], [-188, -74], [-214, -62, 1], [-188, -50], [-172, -56, 1]]); P.line([[-168, -70], [-168, -54]], [5, 5], lit);
+  // hind flippers, a heavy seal body in a long coat that spreads on the rock
   shape([[-118, 6, 1], [-146, 0], [-168, -10, 1], [-156, 6], [-170, 18, 1], [-142, 20], [-116, 16, 1]]);
   shape([[-140, 16, 1], [-104, -2], [-78, -28], [-62, -74], [-36, -112], [2, -122], [34, -108], [54, -72], [62, -34], [86, -10], [126, 8, 1], [66, 6], [16, 2], [-52, 6], [-96, 18]]);
   P.line([[-130, 14], [-92, 9], [-50, 0], [16, -5], [68, 0], [114, 6]], [0, 4, 4, 4, 3, 0], lit);
-  shape([[-34, -128], [-32, -166], [-8, -188], [24, -186], [40, -170], [50, -162], [66, -160], [76, -148], [74, -132], [64, -122], [48, -120], [36, -110], [20, -100], [-18, -102]]);
-  P.fill([[66, -162], [78, -158], [76, -149], [68, -150]], { col: "#000000" });
-  P.line([[14, -158], [28, -156], [39, -162]], [0, 3, 0], [2.4, 1.6, 0.4]);
-  P.line([[50, -134], [62, -133], [73, -135]], [0, 2.2, 0], lit);
-  for (const [y, k] of [[-142, -12], [-136, 1], [-130, 13]]) P.line([[62, y], [84, y + k * 0.3], [100, y + k]], [0, 1.4, 0], lit);
-  // long hair from the crown, tied low behind the neck, its end a coal
-  shape([[26, -189], [-2, -198], [-30, -188], [-48, -160], [-50, -132], [-44, -112, 1], [-28, -110, 1], [-26, -140], [-12, -168]]);
-  P.line([[22, -186], [-6, -172], [-22, -144], [-26, -112]], [0, 2.6, 2.6, 0], lit);
-  for (const q of [[[14, -193], [-14, -180], [-36, -154], [-38, -118]], [[-22, -188], [-46, -176], [-60, -150], [-64, -126]]]) P.line(q, [0, 3, 2.4, 0], lit);
-  shape([[-20, -192], [-46, -178], [-60, -152], [-64, -124, 1], [-52, -140], [-44, -156]]);
-  const tl = [[-37, -110], [-58, -90], [-82, -66], [-108, -52 + blow * 0.5], [-142, -52 + blow]];
-  P.line(tl, [16, 25, 24, 16, 0], lit); P.line(tl, [13, 21, 20, 12, 0], dark); P.line(tl.slice(2), [0, 13, 0], [2.2, 1.05, 0.14]);
-  P.line([[-48, -114], [-27, -104]], [7, 7], lit);
-  // the high collar, both points up beside the jaw
-  shape([[-38, -92], [-34, -132, 1], [-10, -108], [14, -96], [36, -106], [58, -132, 1], [52, -92], [18, -74]]);
-  P.line([[-33, -126], [-8, -105], [14, -93], [38, -104], [56, -126]], [3, 3, 3, 3, 3], lit);
-  // the flipper through the handle of a teapot, tea running from the spout
-  P.line([[22, -76], [44, -74], [62, -90]], [22, 16, 11], dark); P.line([[26, -86], [44, -84], [58, -96]], [0, 3, 0], lit);
+  // the tail streaming left from its low tie, the ends burning
+  const tl = [[-38, -108, 1], [-68, -104], [-108, -90 + blow * 0.4], [-150, -98 + blow], [-188, -82 + blow, 1], [-150, -74 + blow], [-112, -62 + blow * 0.4], [-70, -70], [-30, -88, 1]];
+  shape(tl);
+  P.fill([[-118, -130], [-118, -30], [-220, -30], [-220, -130]], { clip: tl, col: [2.2, 1.05, 0.14], soft: 26, wob: 0 });
+  // a smooth round head, the muzzle well out and a shade off the hair, no ears
+  shape([[-30, -148], [-25, -172], [-8, -187], [15, -188], [34, -178], [47, -164], [62, -162], [80, -160], [94, -150], [94, -136], [82, -127], [66, -124], [50, -123], [38, -112], [18, -103], [-16, -104]]);
+  P.fill([[14, -176], [34, -172], [47, -160], [78, -157], [90, -147], [89, -137], [78, -130], [46, -128], [26, -120], [8, -132], [6, -158]], { col: "#3a3440", col2: "#1c1824", grad: [60, -170, 40, -115], hard: 0.6, ink: lit, inkW: 1.6 });
+  P.fill([[82, -161], [96, -153], [94, -145], [83, -150]], { col: "#000000", ink: lit, inkW: 2 });
+  P.line([[30, -150], [42, -147], [54, -153]], [0, 4, 0], [2.4, 1.6, 0.4]);
+  P.line([[64, -134], [76, -133], [88, -137]], [0, 2.4, 0], lit);
+  for (const [y, k] of [[-141, -8], [-134, 8]]) P.line([[78, y], [104, y + k * 0.3], [122, y + k]], [0, 1.6, 0], lit);
+  // one mass of hair from the crown down to the tie, and one lock falling before the brow
+  shape([[30, -184], [12, -195], [-14, -194], [-36, -176], [-46, -150], [-48, -122], [-42, -94, 1], [-22, -98, 1], [-10, -122], [2, -150], [10, -170], [22, -178]], { ink: lit, inkW: 2.2 });
+  shape([[12, -192], [38, -184], [52, -168], [56, -152], [52, -138, 1], [44, -158], [30, -172], [12, -180]], { ink: lit, inkW: 2.2 });
+  P.line([[-49, -110], [-21, -100]], [9, 9], [2.4, 1.6, 0.4]);
+  // the gold herring at the ear
+  P.line([[-6, -148], [-5, -136]], [3, 3], [2.4, 1.6, 0.4]);
+  P.fill([[-5, -138, 1], [2, -126], [-3, -116], [3, -108, 1], [-5, -112, 1], [-13, -108, 1], [-7, -116], [-12, -126]], { col: [2.4, 1.6, 0.4], ink: dark, inkW: 2, wob: 0 });
+  // the high collar
+  shape([[-36, -90], [-33, -116, 1], [-12, -101], [12, -95], [34, -101], [50, -117, 1], [46, -86], [16, -74]]);
+  P.line([[-32, -112], [-11, -99], [12, -93], [35, -99], [48, -112]], [3, 3, 3, 3, 3], lit);
+  // the arm out of the coat, the glove through the handle, the pot level with his chest and well below the mouth
   const pot = (q, w) => { P.line(q, w.map((v) => v + 5), lit); P.line(q, w, dark); };
-  pot([[74, -116], [60, -118], [54, -104], [62, -92], [76, -94]], [6, 6, 6, 6, 6]);
-  pot([[104, -100], [122, -100], [132, -114], [142, -118]], [13, 9, 6, 4.5]);
-  shape([[72, -112], [80, -124], [96, -127], [110, -118], [114, -102], [108, -88], [92, -84], [78, -90], [70, -100]], { ink: lit, inkW: 3 });
-  pot([[80, -122], [106, -120]], [4, 4]);
-  P.fill([[90, -138], [96, -134], [96, -128], [89, -126], [85, -131]], { col: dark, ink: lit, inkW: 3 });
-  P.line([[80, -108], [86, -116], [96, -118]], [0, 3, 0], lit);
+  pot([[20, -74], [44, -66], [68, -76]], [20, 16, 12]);
+  pot([[98, -98], [82, -100], [76, -86], [84, -72], [98, -72]], [6, 6, 6, 6, 6]);
+  pot([[132, -82], [146, -84], [153, -96], [164, -101]], [12, 9, 6, 4.5]);
+  shape([[92, -94], [100, -105], [116, -108], [131, -100], [136, -86], [129, -72], [113, -66], [99, -70], [90, -82]], { ink: lit, inkW: 3 });
+  pot([[100, -104], [126, -103]], [4, 4]);
+  shape([[110, -116], [116, -118], [118, -110], [110, -108]], { ink: lit, inkW: 3 });
+  shape([[64, -84], [74, -92], [85, -88], [86, -78], [76, -72], [66, -74]], { ink: lit, inkW: 2.5 });
+  P.line([[60, -84], [64, -68]], [6, 6], [2.4, 1.6, 0.4]);
   S.line([[1215, 464], [1221, 480], [1222, 540], [1210, 566]], [3, 3.6, 3, 2.4], [2.4, 1.3, 0.25]);
   cup(S, { x: 1208, y: 577, s: 0.23, t, bare: true });
 }

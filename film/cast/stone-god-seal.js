@@ -72,7 +72,7 @@ function hairFront(P, o) {
   const w = sway(o.t, o.wind);
   CROWN.forEach((st, i) => mane(P, w(st), i === 1));
   // the sun's edge down the lit side
-  P.line([[700, 57], [742, 56], [794, 96], [822, 164], [824, 230], [794, 272], [748, 304]], [0, 5, 7, 7, 7, 5, 0], [1.9, 1.15, 0.4], { z: 15, wob: 0.3 });
+  P.line([[700, 57], [742, 56], [794, 96], [822, 164], [826, 212]], [0, 5, 7, 6, 0], [1.9, 1.15, 0.4], { z: 15, wob: 0.3 });
   P.line([[650, 130], [618, 154], [592, 170], [548, 172], [522, 194], [515, 232], [522, 274], [544, 312]], [0, 8, 9, 8, 7, 7, 5, 0], "#120a0c", { z: 33, a1: 0.3, soft: 5 });
   mane(P, w(BROW), false, 34);
 }
@@ -98,7 +98,12 @@ function faceLayers(P, Q, o) {
   P.fill([[470, 80], [600, 80], [576, 140], [562, 196], [572, 236], [470, 250]], { z: 3, clip: FACE, col: "#35241f", a1: 0.58, soft: 4 });
   P.fill([[470, 236], [572, 230], [560, 268], [578, 308], [576, 352], [606, 404], [470, 404]], { z: 3, clip: FACE, col: "#35241f", a1: 0.58, soft: 16 });
   P.fill([[760, 110], [748, 190], [756, 260], [740, 330], [690, 396], [820, 404], [820, 100]], { z: 3, clip: FACE, col: "#ffb45c", a1: 0.36, soft: 3, wob: 0 });
-  P.line([[710, 108], [758, 168], [773, 250], [766, 322], [722, 372], [684, 388]], [0, 8, 9, 8, 6, 0], [1.9, 1.15, 0.4], { z: 3, clip: FACE, wob: 0.3 });
+  // the sun caught in the tips of the fur and along the jaw: separate strokes, no line across the cheek
+  for (let i = 0; i < 30; i++) {
+    const v = i / 29, y = 196 + 136 * v, x = 781 + 8 * Math.sin(v * 2.8) - 16 * Math.max(0, v - 0.75) * 4 + 4 * hash(i);
+    P.line([[x - 5, y - 7], [x + 2, y + 1], [x + 6 + 4 * hash(i + 7), y + 10]], [0, 4.2, 0], [1.9, 1.15, 0.4], { z: -4, wob: 0 });
+  }
+  P.line([[746, 356], [718, 376], [682, 390], [650, 395]], [0, 5, 4, 0], [1.9, 1.15, 0.4], { z: 3, wob: 0.3 });
 }
 function brows(P, { brow = 0 }) {
   for (const m of sides) P.fill(m([[532, 176, 1], [556, 165], [590, 165 + brow * 0.4], [627, 171 + brow, 1], [600, 171 + brow], [566, 173], [547, 175]]), { z: 17, col: HAIR[1], col2: HAIR[3], grad: [570, 166, 576, 184], hard: 0.8, ink: INK, inkW: 2.4 });
@@ -106,7 +111,7 @@ function brows(P, { brow = 0 }) {
 const TOP = [[532, 190, 1], [552, 186], [576, 188], [598, 196], [614, 208, 1]];
 const BOT = [[614, 208, 1], [598, 214.5], [577, 216.5], [555, 212], [542, 203], [532, 190, 1]];
 // open 1 is wide; the held, lidded gaze is 0.8. glow lights the diamonds
-export function eyes(P, { open = 0.75, glow = 1, look = [0, 0], fine = 1 }) {
+export function eyes(P, { open = 0.75, glow = 1, look = [0, 0], fine = 1, tide = 0 }) {
   const low = BOT.slice(0, -1).reverse(), yb = (x) => { let i = 0; while (i < low.length - 2 && low[i + 1][0] < x) i++; const a = low[i], b = low[i + 1]; return mix(a[1], b[1], Math.max(0, Math.min(1, (x - a[0]) / (b[0] - a[0] || 1)))); };
   const top = TOP.map(([x, y, c], i) => (i === 0 || i === 4 ? [x, y, c] : [x, mix(yb(x) - 2, y, open), c])), W = (a) => a.map((v) => v * fine);
   for (const side of [0, 1]) {
@@ -124,6 +129,13 @@ export function eyes(P, { open = 0.75, glow = 1, look = [0, 0], fine = 1 }) {
       P.fill(diamond(e[0], e[1] + 3, 10.5, 13), { ...cl, col: "#2a0a00" });
       P.fill(diamond(e[0], e[1] + 3, 8.2, 10.8), { ...cl, col: [1.3 + 0.9 * glow, 0.95 + 0.85 * glow, 0.2 + 0.6 * glow] });
       P.fill(circle(e[0], e[1], 32, 21), { z: 14, col: [0.26 * glow, 0.12 * glow, 0.01], add: 1, soft: 20, wob: 0 });
+      // the wave he has not turned to look at, small in each eye: its crest rises across the diamond, foam along the top
+      if (tide > 0) {
+        const y = e[1] + 19 - 21 * tide, crest = [[-20, 5], [-10, 1], [-3, -5], [4, -7], [10, -3], [4, -3], [8, 1], [20, 3]].map(([u, v]) => [e[0] + u, y + v]), in_ = { z: 14, clip: circle(e[0], e[1], 16, 15, 20), wob: 0 };
+        P.fill([...crest, [e[0] + 22, e[1] + 30], [e[0] - 22, e[1] + 30]], { ...in_, col: [0.03, 0.62, 0.6], col2: [0.0, 0.14, 0.2], grad: [e[0], y - 4, e[0], y + 18], hard: 0.3 });
+        P.line(crest, [1.6, 2.4, 2.8, 3, 2.6, 1.6, 2.2, 1.6], [1.7, 2.5, 2.4], in_);
+        P.line([...diamond(e[0], e[1] + 3, 8.2, 10.8), [e[0], e[1] - 7.8, 1]], [1.3, 1.3, 1.3, 1.3, 1.3], [2.2, 1.5, 0.45], in_);
+      }
       P.line(m(top), W([3, 7.5, 8, 6.4, 2]), INK, { z: 15, wob: 0.2 });
       P.line(m([[552, 210], [574, 218], [598, 216], [610, 211]]), W([0, 1.8, 1.6, 0]), INK, { z: 15, a1: 0.85 });
       P.line(m([[540, 179], [566, 177], [594, 186], [608, 195]]), W([0, 2, 2, 0]), INK, { z: 15, a1: 0.75 });

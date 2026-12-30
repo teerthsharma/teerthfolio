@@ -2,7 +2,7 @@
 // Light: the sun in the curl, gold rim on him. Moves: the sea draws down, the wave surges, its eyes catch, spray, the tea.
 import { wave, watcher } from "./stone-god-seal-enemy.js";
 import * as H from "./stone-god-seal.js";
-import { LOOK, sky, rise, leaves, oval } from "./stone-god-seal-kit.js";
+import { LOOK, sky, rise, leaves, oval, band } from "./stone-god-seal-kit.js";
 import { hash, outCubic, ramp, shake } from "../fx.js";
 import { mix } from "../painter.js";
 
@@ -37,7 +37,7 @@ function tails(P, t) {
   for (let i = 0; i < 4; i++) { const x = 902 + 30 * i; P.line([[x - 11, 573 + w(2 - i / 2)], [x, 584 + w(2 - i / 2)], [x + 11, 573 + w(2 - i / 2)]], [0, 3.4, 0], "#8a5a18", { clip: q }); }
 }
 function tea(P, t) {
-  const q = [[1214, 464], [1224, 484], [1223, 536], [1209, 574]];
+  const q = [[1237, 484], [1242, 502], [1230, 548], [1212, 576]];
   P.line(q, [10, 16, 14, 10], [0.6, 0.3, 0.02], { add: 1, soft: 9 });
   P.line(q, [4, 8, 7, 5], [2.5, 1.45, 0.25]);
   P.line(q.map(([x, y]) => [x - 2, y]), [1.4, 2.6, 2.2, 1.4], [2.9, 2.5, 1.4]);
@@ -50,7 +50,7 @@ export function shot4(F, t) {
   sky(F, t, { sun: [1012, 440 - 22 * up], storm: 0.3 + 0.35 * up, zoom: 1.1 - 0.06 * up, y: 392 - 40 * up });
   F.cels((P) => sun(P, t, up), { x: 640, y: 372 - 14 * up, zoom: 1 + 0.02 * t });
   F.cels((P) => far(P, t, outCubic(ramp(0.05, 0.8, t))), { x: 640, y: 344 + 24 * up, zoom: 1.0 + 0.02 * t });
-  const at = (x, y) => { const k = 1 + 0.07 * loom; return [700 + (x - 830 - 150 * (1 - up)) * k, 720 + (y - 720 + 400 * (1 - up) + 50 * sink) * k, k]; };
+  const at = (x, y) => { const k = 1 + 0.07 * loom; return [700 + (x - 695 - 150 * (1 - up)) * k, 720 + (y - 720 + 400 * (1 - up) + 50 * sink) * k, k]; };
   const cam = { x: 690, y: 306 - 14 * loom, zoom: 0.95 + 0.04 * t, roll: 0.02 * (1 - up) - 0.012 * loom };
   F.cels((P) => P.with(at, () => {
     wave(P, { t: t * 1.3 });
@@ -80,5 +80,6 @@ export function shot4(F, t) {
     }
     H.leaf(P, mix(-40, 420, t / 1.5), 110 + 40 * t, 2.8, 2 + 2.4 * t, { soft: 12, a1: 0.95 });
   }, { x: 640, y: 360, zoom: 1 + 0.07 * t });
+  F.cels((P) => band(P, "l"));
   return { ...LOOK, bloom: 0.5 + 0.25 * flare, vig: 0.52, flash: 0.16 * flare, flashC: [0.7, 1, 0.95] };
 }
