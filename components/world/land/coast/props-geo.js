@@ -1,6 +1,6 @@
 // The palm coast's shapes, all vertex-coloured: one mesh of everything that stands still, one of the lit windows,
 // and the few pieces that are instanced or move. Plain three, so scripts/check-world.mjs can count the triangles.
-import { BoxGeometry, BufferGeometry, CatmullRomCurve3, Color, ConeGeometry, CylinderGeometry, Float32BufferAttribute, IcosahedronGeometry, Shape, ShapeGeometry, TorusGeometry, TubeGeometry, Vector3 } from "three";
+import { BoxGeometry, BufferGeometry, CatmullRomCurve3, Color, ConeGeometry, CylinderGeometry, Float32BufferAttribute, IcosahedronGeometry, OctahedronGeometry, Shape, ShapeGeometry, TorusGeometry, TubeGeometry, Vector3 } from "three";
 import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeometry.js";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { PIER, VILLAS } from "../../../../lib/world/coast.js";
@@ -144,7 +144,7 @@ function hedge(len, end, i) {
   const n = Math.max(2, Math.floor(len / 0.75));
   for (let k = 0; k < n; k++) {
     const x = ((k + 0.5) / n - 0.5) * (len - 0.3) - end * 0.2, hex = [TINT[0], WHITE, TINT[2]][(k + i) % 3];
-    for (const [dx, dz] of [[-0.075, 0.28], [0.075, 0.3], [0, 0.18]]) parts.push(painted(new IcosahedronGeometry(0.075, 0).translate(x + dx, 0.63, dz), hex));
+    for (const [dx, dz] of [[-0.075, 0.28], [0.075, 0.3], [0, 0.18]]) parts.push(painted(new OctahedronGeometry(0.085, 0).translate(x + dx, 0.63, dz), hex));
   }
   parts.push(painted(new IcosahedronGeometry(0.36, 1).translate(end * (len / 2 - 0.22), 0.88, 0), "#2f8a58", "#86d07a"));
   return parts;
@@ -228,10 +228,12 @@ export function palmTrunk() {
 }
 
 // [t along the frond, width]: whole near the heart, three notches cut into the outer half
-const EDGE = [[0, 0.35], [0.14, 1], [0.32, 1], [0.5, 1], [0.64, 1.2], [0.65, 0.3], [0.77, 1.3], [0.78, 0.3], [0.89, 1.35], [0.9, 0.3], [1, 0]];
+const EDGE = [[0, 0.35], [0.14, 1], [0.5, 1], [0.64, 1.2], [0.65, 0.3], [0.77, 1.3], [0.78, 0.3], [0.89, 1.35], [0.9, 0.3], [1, 0]];
+
+const SHADE_EDGE = [[0, 0.35], [0.14, 1], [0.78, 1.2], [1, 0]]; // flat on the sand, the notches are not seen
 
 // eight drooping fronds, folded along the midrib, and three coconuts; the origin is the top of the trunk
-export function palmCrown() {
+export function palmCrown(edge = EDGE, nuts = 3) {
   const parts = [], c = new Color();
   for (let f = 0; f < 8; f++) {
     const a = (f / 8) * Math.PI * 2 + (f % 2) * 0.2, L = f % 2 ? 2.5 : 2.1, lift = f % 2 ? 0.75 : 1.15;
@@ -242,8 +244,8 @@ export function palmCrown() {
       return [cx * L * t - cz * w, lift * Math.sin(t * 2.3) - 1.1 * t * t - (side ? 0.16 * Math.min(1, t * 5) : 0), cz * L * t + cx * w];
     };
     const pos = [], col = [];
-    for (let i = 1; i < EDGE.length; i++) {
-      const u = EDGE[i - 1], v = EDGE[i];
+    for (let i = 1; i < edge.length; i++) {
+      const u = edge[i - 1], v = edge[i];
       for (const s of [-1, 1]) {
         const q = [at(u, 0), at(v, 0), at(v, s), at(u, s)], t = [u[0], v[0], v[0], u[0]];
         for (const k of s < 0 ? [0, 1, 2, 0, 2, 3] : [0, 2, 1, 0, 3, 2]) {
@@ -258,9 +260,10 @@ export function palmCrown() {
     g.setAttribute("color", new Float32BufferAttribute(col, 3));
     parts.push(g);
   }
-  for (let k = 0; k < 3; k++) parts.push(painted(new IcosahedronGeometry(0.19, 0).translate(Math.cos(k * 2.1) * 0.22, -0.16, Math.sin(k * 2.1) * 0.22), "#a87343"));
+  for (let k = 0; k < nuts; k++) parts.push(painted(new OctahedronGeometry(0.21, 0).translate(Math.cos(k * 2.1) * 0.22, -0.16, Math.sin(k * 2.1) * 0.22), "#a87343"));
   return merged(parts);
 }
+export const palmShade = () => palmCrown(SHADE_EDGE, 0);
 
 export function umbrella(hex) {
   const parts = [post(0.05, 0.05, 2.35, 0, 0, 0, WHITE, 5), painted(new IcosahedronGeometry(0.1, 0).translate(0, 2.55, 0), hex)];
@@ -314,5 +317,5 @@ export function coastBudget(penguin = { body: painted(new IcosahedronGeometry(0.
   const count = (g) => (g.index ? g.index.count : g.attributes.position.count) / 3;
   const draws = 1 + 1 + 3 + TINT.length + 1 + 1;
   const still = [solids(penguin), windows(), flamingo(), boat()].reduce((sum, g) => sum + count(g), 0);
-  return { draws, tris: still + PALMS.length * (count(palmTrunk()) + 2 * count(palmCrown())) + UMBRELLAS.length * count(umbrella(WHITE)) };
+  return { draws, tris: still + PALMS.length * (count(palmTrunk()) + count(palmCrown()) + count(palmShade())) + UMBRELLAS.length * count(umbrella(WHITE)) };
 }

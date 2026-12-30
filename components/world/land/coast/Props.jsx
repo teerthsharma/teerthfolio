@@ -12,7 +12,7 @@ import { SEA_Y, heightAt } from "../../../../lib/world/terrain";
 import { flatShadow, groundPlane } from "../../MoverShadow";
 import { buildBody, buildFlipper } from "../../Penguins";
 import { mat } from "../../palette";
-import { TINT, TRUNK_BEND, TRUNK_TOP, boat, flamingo, palmCrown, palmTrunk, solids, umbrella, windows } from "./props-geo";
+import { TINT, TRUNK_BEND, TRUNK_TOP, boat, flamingo, palmCrown, palmShade, palmTrunk, solids, umbrella, windows } from "./props-geo";
 
 const hub = new Object3D();
 // unlit, so a pane is always lighter than its wall; userData.lamp keeps it a lamp for the light bake
@@ -35,7 +35,7 @@ export default function Props() {
   const lit = useMemo(windows, []);
   const trunk = useMemo(palmTrunk, []);
   const crown = useMemo(palmCrown, []);
-  const shadeGeo = useMemo(() => crown.clone().setAttribute("aGround", new InstancedBufferAttribute(new Float32Array(PALMS.length * 3), 3)), [crown]);
+  const shadeGeo = useMemo(() => palmShade().setAttribute("aGround", new InstancedBufferAttribute(new Float32Array(PALMS.length * 3), 3)), []);
   const parasols = useMemo(() => TINT.map(umbrella), []);
   const float = useMemo(flamingo, []);
   const sail = useMemo(boat, []);

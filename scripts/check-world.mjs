@@ -1885,7 +1885,7 @@ for (const [k, g] of Object.entries(buildConcreteWall())) assert.ok(g, `dam-wall
   for (const [x, z] of PALMS) assert.ok(!blinds(x, z, 0, 5, 4), `the palm at ${x.toFixed(1)}, ${z.toFixed(1)} stands just in front of a dock and hides its building`);
   for (const [x, z] of PALMS) assert.ok(!blinds(x, z, ...CROWN_HIDES), `the palm at ${x.toFixed(1)}, ${z.toFixed(1)} hides a docked pup from the camera`);
   const { draws, tris } = coastBudget();
-  assert.ok(draws <= 24 && tris <= 55000, `the coast's props cost ${draws} draws and ${tris} triangles`);
+  assert.ok(draws <= 24 && tris <= 36000, `the coast's props cost ${draws} draws and ${tris} triangles`);
 }
 
 console.log(`world check passed: quality ladder, cutscene cards and moves, bridges, ${PLACES.length} places, dry docks, river source to sea, dam holds, moat fed from the reservoir, districts, radiation everywhere, river between MujoRush and the Google range, trails and bridges, motion, walls, rim, docks, props, toys (TNT, stack, pins, cones), throttle, glide, skid, reaction, bump, arrival, drift, yaw cap, river ride, river exit, island river ride, the whirlpool, the geyser, the highway, MujoRush is solid, mutation looks, the Covenant's meadow and the rig at sea, ${UPSTREAM_COUNT.toLowerCase()} landings in every copy`);

@@ -95,7 +95,7 @@ function bulbAt(i, drop = 0) {
   const sag = Math.sin((Math.PI * (i % 4)) / 4);
   return [Math.sin(a) * (r + 0.05), y - 0.02 - sag * 0.05 - drop, z + Math.cos(a) * (r + 0.05)];
 }
-const bulbGeo = () => mergeGeometries(Array.from({ length: TOP.n * 4 }, (_, i) => paint(new IcosahedronGeometry(0.06, 1).translate(...bulbAt(i, 0.03)), C.lamp)));
+const bulbGeo = () => mergeGeometries(Array.from({ length: TOP.n * 4 }, (_, i) => paint(new IcosahedronGeometry(0.06, 0).translate(...bulbAt(i, 0.03)), C.lamp)));
 
 function pavilionGeo(colour) {
   const parts = [
