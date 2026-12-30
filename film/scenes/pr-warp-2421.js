@@ -4,7 +4,7 @@
 import { shake } from "../fx.js";
 import { strike } from "../strike.js";
 import { loadKit } from "../cast/hero-kit.js";
-import { CUT, DUR, HIT, HOME, loadSet } from "../cast/sealda-kit.js";
+import { CUT, HIT, HOME, loadSet } from "../cast/sealda-kit.js";
 import { shot1 } from "../cast/sealda-shot1.js";
 import { shot2 } from "../cast/sealda-shot2.js";
 import { shot3 } from "../cast/sealda-shot3.js";
@@ -19,7 +19,7 @@ import { shot11 } from "../cast/sealda-shot11.js";
 import { shot12 } from "../cast/sealda-shot12.js";
 import { shot13 } from "../cast/sealda-shot13.js";
 
-export const dur = DUR;
+export const dur = 18.4; // a number, which the film server reads
 export const fps = 24;
 const SHOTS = [shot1, shot2, shot3, shot4, shot5, shot6, shot7, shot8, shot9, shot10, shot11, shot12, shot13];
 const HITS = [[2.72, 10], [7.55, 14], [8.1, 26, 0.2], [8.5, 9], [8.92, 12], [9.4, 13], [9.65, 9], [10.2, 14], [10.75, 26, 0.2], [HIT, 44, 0.12], [13.9, 16]];
