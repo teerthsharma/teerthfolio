@@ -57,8 +57,6 @@ function flipper(P, k) {
       P.line([base, mid, [x, y + 18]], [6, 25, 30], "#59693f", on);
       P.line([base, mid, [x, y + 18]].map(([u, v]) => [u + 17, v + 3]), [0, 9, 7], "#111a10", on);
       P.line([base, mid, [x, y + 16]].map(([u, v]) => [u - 8, v]), [0, 4, 4], "#809256", on);
-      const tx = (x - 412) * 0.2, claw = [[x, y + 6], [x + tx * 0.5 - 2, y - 18], [x + tx - 9 + 3 * i, y - 40]];
-      P.line(claw, [25, 17, 1], INK); P.line(claw, [15, 10, 0], "#cfc6ac"); P.line(claw.map(([u, v]) => [u - 2, v]), [0, 3, 0], "#fff8e0");
     });
     // the soft pad in the middle and the wrinkles at the wrist
     P.fill(oval(414, 418, 74, 62, 22), { clip: HAND, col: "#77795a", col2: "#414a34", grad: [390, 370, 450, 480], hard: 0.3, soft: 5 });
@@ -66,6 +64,15 @@ function flipper(P, k) {
     for (let i = 0; i < 3; i++) { const l = [[336 + 14 * i, 508 + 25 * i], [420, 530 + 25 * i], [506 - 4 * i, 504 + 25 * i]]; P.line(l, [0, 9, 0], "#0e140e", on); P.line(l.map(([u, v]) => [u, v + 8]), [0, 4, 0], "#71824c", on); }
     // one hard green edge all the way round: the light is behind it
     P.line([...HAND, HAND[0]].map(([u, v]) => [u, v]), new Array(HAND.length + 1).fill(15), [0.35, 1.7, 0.55], { clip: HAND, wob: 0 });
+    // short broad nails grown out of the ridges' ends, hooked a little inward: inked round the free end only
+    TIPS.forEach(([x, y], i) => {
+      const tx = x + (i === 4 ? 4 : 0), ty = y - 12, l = Math.hypot(tx - 398 - 11 * i, ty - 372 - 8 * i), dx = (tx - 398 - 11 * i) / l, dy = (ty - 372 - 8 * i) / l, in_ = (-dy * (412 - tx) + dx * (400 - ty) > 0 ? 1 : -1) * 4;
+      const at = (u, v) => [tx + dx * u - dy * v, ty + dy * u + dx * v];
+      const nail = [at(-12, -7), at(-2, -8.5), at(6, -6 + in_ * 0.6), at(10, in_), at(6, 6 + in_ * 0.6), at(-2, 8.5), at(-12, 7)];
+      P.fill(nail, { col: "#5e3a20", col2: "#24130a", grad: [...at(-12, 0), ...at(10, 0)], hard: 0.3 });
+      P.line(nail.slice(1, 6), [0, 4, 5, 4, 0], INK);
+      P.line([at(-4, -3.5), at(3, -2)], [0, 3.6, 0], [0.55, 1.8, 0.7], { wob: 0 });
+    });
     // the sleeve's cuff
     const cuff = [[322, 582], [380, 562], [430, 576], [482, 560], [544, 584], [574, 830, 1], [300, 830, 1]];
     P.fill(cuff, { col: "#8a6a47", col2: "#2f241e", grad: [330, 570, 540, 720], hard: 0.45, jag: 12, tex: 0.6, ink: INK, inkW: 8, rim: "#8dffa0", rimW: 11, rimDir: [-0.5, -0.86] });

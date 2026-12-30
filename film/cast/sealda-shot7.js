@@ -29,7 +29,8 @@ float wake(vec2 m) {
 vec4 tile(vec2 w) {
   vec2 g = vec2(1., 1.732), a = mod(w, g) - g * .5, b = mod(w - g * .5, g) - g * .5, h = dot(a, a) < dot(b, b) ? a : b, mid = w - h, id = mid - g * .5;
   float r = floor(id.y / .866 + .5), q = floor(id.x - r * .5 + .5);
-  return vec4(mid, .5 - max(abs(h.x), dot(abs(h), vec2(.5, .866))), mod(q, 2.) + 2. * mod(r, 2.));
+  // one tile, one centre: unrounded it differs from pixel to pixel
+  return vec4(floor(mid.x * 2. + .5) * .5, floor(mid.y / .866 + .5) * .866, .5 - max(abs(h.x), dot(abs(h), vec2(.5, .866))), mod(q, 2.) + 2. * mod(r, 2.));
 }
 vec2 floorAt(vec2 p) { float z = 1400. / max(p.y - HOR + 40., 1.); return vec2((p.x - 640.) * z / 900., z); }
 vec3 tint(float k) { return k < .5 ? vec3(1., .66, .08) : k < 1.5 ? vec3(.02, .82, .7) : k < 2.5 ? vec3(1., .14, .4) : vec3(.4, .24, 1.); }
@@ -44,7 +45,7 @@ void main() {
   for (int i = 2; i >= 0; i--) {
     vec4 c = tile(floorAt(p + vec2(0, (.06 + .06 * float(i)) * 900. / z)));
     float l = lift(c, t);
-    if (l > 0.) { vec4 d = tile(floorAt(p + vec2(0, l))); if (d.xy == c.xy && d.z > .03) { top = d; Lt = l; } }
+    if (l > 0.) { vec4 d = tile(floorAt(p + vec2(0, l))); if (distance(d.xy, c.xy) < .1 && d.z > .03) { top = d; Lt = l; } }
   }
   vec3 col;
   if (Lt > 0.) {

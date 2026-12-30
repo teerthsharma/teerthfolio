@@ -176,9 +176,9 @@ export function bust(P, o = {}, rig) {
   hood(P);
   robe(P);
   const on = (draw) => P.with(seat, () => (rig ? P.with(rig, draw) : draw()));
-  on(() => head(P, { ...o, noWhisk: true }));
+  on(() => (o.face ?? head)(P, { ...o, noWhisk: true }));
   collar(P);
-  on(() => whiskers(P, o.t ?? 0));
+  if (!o.face) on(() => whiskers(P, o.t ?? 0));
   if (o.arm !== false) {
     // elbow out and down, forearm back up to the stick beside him, the cuff open toward us
     arm(P, [[668, 560], [724, 566], [790, 600], [806, 566], [800, 536], [852, 530], [862, 590], [838, 644, 1], [790, 652], [720, 634], [672, 618]], [826, 540, 30, 19], [[812, 532], [820, 504], [848, 492], [872, 508], [874, 536], [852, 552], [826, 550]], false);
@@ -194,15 +194,45 @@ export function bust(P, o = {}, rig) {
   motes(P, o.t ?? 0);
 }
 
-// from behind, on the bust's own seat: the two tufts, the back of the skull, the wisps and the robe's broad back
-export function back(P, o = {}) {
-  const t = o.t ?? 0;
+// from behind, mid-turn: a plain moss dome, the white hairs, both tufts flung right as long smears, one seam down the robe
+export function back(P) {
   P.with(seat, () => {
-    tufts(P, t, o.droop ?? 0);
-    P.fill(SKULL, { col: "#5c6c3e", col2: "#2b3b2a", grad: [560, 140, 720, 330], hard: 0.55, tex: 0.3, ink: INK, inkW: 7, rim: COLD, rimW: 14, rimDir: [0.9, -0.4] });
-    for (const q of [[[600, 108], [574, 66], [534, 52]], [[636, 100], [638, 50], [610, 16]], [[668, 106], [696, 68], [690, 40]]]) { P.line(q, [13, 8, 0], INK); P.line(q, [8, 5, 0], "#dce8e0"); }
-    for (const [y, w] of [[292, 62], [318, 46]]) P.line([[640 - w, y], [640, y + 14], [640 + w, y]], [0, 6, 0], INK, { a1: 0.7 });
+    [[[560, 196], [700, 104], [930, 92], [1190, 66], [1010, 134], [880, 150], [1040, 160], [760, 214]], [[700, 190], [900, 168], [1080, 190], [1260, 236], [1060, 236], [1150, 276], [900, 262], [690, 300]]].forEach((q, far) => {
+      const shape = q.map((v, i) => (i === 3 || i === 5 ? [...v, 1] : v));
+      P.fill(shape, { col: GREEN[far ? 0 : 1][1], col2: GREEN[far ? 0 : 1][3], grad: [700, 150, 1200, 240], hard: 0.6, jag: 20, tex: 0.3, ink: INK, inkW: 7, rim: "#a6ff9c", rimW: 9, rimDir: [0, 1] });
+      for (const d of [-22, 4, 30]) P.line([[q[0][0] + 60, q[0][1] + d * 0.6 + 40], [q[2][0], q[2][1] + 46 + d], [q[3][0] + 30, q[3][1] + 6 + d * 0.3]], [0, 7, 0], d ? "#c6d292" : "#eef8c4", { a1: 0.85 });
+    });
+    // wider than tall from behind: a seal's round head, not a post
+    const dome = SKULL.map(([x, y, c]) => [640 + (x - 640) * 1.18, 330 + (y - 330) * 0.86, c]);
+    P.fill(dome, { col: "#71864c", col2: "#2b3b2a", grad: [560, 120, 720, 360], hard: 0.55, tex: 0.3, ink: INK, inkW: 7, rim: "#b6ffb0", rimW: 16, rimDir: [-0.9, -0.3] });
+    for (const q of [[[600, 142], [636, 106], [702, 96]], [[636, 132], [690, 80], [770, 68]], [[668, 140], [722, 122], [778, 130]]]) { P.line(q, [13, 8, 0], INK); P.line(q, [8, 5, 0], "#eef4ea"); }
   });
-  cloth(P, [[540, 408], [470, 440], [424, 520], [398, 640], [366, 726, 1], [602, 704], [838, 726, 1], [806, 640], [780, 520], [734, 440], [664, 408], [602, 430]], [480, 440, 760, 660], { col: "#8a6a47", col2: "#201815", rim: "#b6ffb0", rimW: 10, rimDir: [-0.9, -0.2], inkW: 7 });
-  P.line([[540, 420], [602, 470], [664, 420]], [8, 20, 8], INK); P.line([[540, 420], [602, 470], [664, 420]], [4, 12, 4], "#94744a");
+  // sloped shoulders and a torn hem: a cloak, with the hood hanging down it
+  // sloped shoulders and a torn hem: a cloak, with the hood hanging down it
+  const q = [[540, 428], [446, 468], [376, 548], [340, 650], [280, 732, 1], [382, 704, 1], [456, 744, 1], [542, 710, 1], [628, 746, 1], [716, 708, 1], [804, 740, 1], [920, 726, 1], [858, 640], [826, 540], [756, 464], [664, 428], [602, 436]];
+  cloth(P, q, [420, 440, 800, 660], { col: "#8a6a47", col2: "#201815", rim: "#b6ffb0", rimW: 10, rimDir: [-0.9, -0.2], inkW: 7 });
+  const hood = [[506, 446, 1], [602, 436], [702, 444, 1], [682, 540], [634, 628, 1], [552, 548]];
+  P.fill(hood, { col: "#6e5334", col2: "#2a1d18", grad: [540, 450, 660, 590], hard: 0.45, jag: 12, tex: 0.6, ink: INK, inkW: 7, rim: "#b6ffb0", rimW: 9, rimDir: [-0.8, 0.3] });
+  P.line([[602, 440], [622, 540], [634, 624], [624, 724]], [2, 7, 6, 2], INK);
+}
+
+// the head in profile, facing right, mid-turn: one heavy lid, the muzzle out in front, the near tuft flung back
+export function side(P, o = {}) {
+  const t = o.t ?? 0;
+  P.with((x, y) => [x + 70, y + 8], () => tufts(Object.assign(Object.create(P), { fill: (q, f) => f.z !== undefined && q[0][0] < 640 && P.fill(q, f), line: (q, w, c, f) => q[0][0] < 640 && P.line(q, w, c, f) }), t, -20));
+  const skull = [[640, 100], [574, 112], [526, 160], [508, 232], [522, 310], [566, 368], [640, 396], [712, 382], [750, 340], [800, 322], [850, 290], [858, 254], [836, 232], [790, 216], [756, 196], [738, 148], [696, 112]];
+  P.fill(skull, { col: FUR.fur, col2: FUR.dark, grad: [700, 180, 560, 330], hard: 0.55, tex: 0.3, ink: INK, inkW: 7, rim: COLD, rimW: 10, rimDir: [-0.9, -0.3] });
+  P.fill([[752, 240], [806, 222], [850, 244], [856, 272], [840, 298], [792, 320], [744, 322], [720, 288]], { clip: skull, col: "#e6e7c6", col2: "#a5b27a", grad: [800, 240, 780, 320], hard: 0.5 });
+  P.fill([[500, 290], [600, 330], [700, 350], [760, 330], [760, 420], [500, 420]], { clip: skull, col: [0.1, 0.42, 0.14], add: 1, soft: 30, wob: 0 });
+  P.fill([[824, 226], [856, 232], [868, 250], [854, 264], [832, 256]], { col: FUR.nose, ink: INK, inkW: 5 });
+  P.line([[856, 278], [814, 294], [772, 292], [752, 280]], [2, 6, 5, 0], INK);
+  const eye = [[668, 204, 1], [700, 188], [738, 196, 1], [712, 214], [688, 214]];
+  P.fill(eye, { col: "#f2a93c", col2: "#6b2f0c", grad: [704, 214, 704, 190], ink: INK, inkW: 4 });
+  P.fill(oval(718, 204, 6, 9, 10), { clip: eye, col: "#1b0c0a" });
+  P.line([[662, 204], [700, 194], [742, 198]], [3, 10, 4], INK);
+  for (const w of [4.2, 3]) P.line(w > 4 ? [[660, 224], [706, 232], [740, 218]] : [[668, 242], [704, 248], [730, 238]], [0, w, 0], INK, { a1: 0.85 });
+  blade(P, [[748, 178], [548, 118], 30, 18], { i: 1, t, wind: 0.3, pal: SNOW[0], ink: 3, leaf: true });
+  blade(P, [[744, 186], [592, 176], 22, 10], { i: 2, t, wind: 0.3, pal: SNOW[0], ink: 3, leaf: true });
+  for (const [a, b, c] of [[[600, 108], [558, 76], [508, 74]], [[640, 100], [620, 52], [574, 38]], [[672, 106], [668, 66], [636, 40]]]) { P.line([a, b, c], [13, 8, 0], INK); P.line([a, b, c], [8, 5, 0], "#f6f8ea"); }
+  for (const [m, e] of [[[880, 262], [940, 300]], [[872, 290], [908, 350]], [[842, 316], [840, 384]], [[760, 268], [672, 300]]]) { const q = [[808, 272], m, e]; P.line(q, [8, 5.6, 0], INK); P.line(q, [5, 3.2, 0], "#f8ffe8"); }
 }

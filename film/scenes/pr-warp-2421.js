@@ -38,6 +38,6 @@ export function draw(F, t) {
   if (t >= HOME) { F.sky("PLATE", { t, tex: F.plate(t), aa: 0 }); return F.end({ t, bloom: 0, vig: 0, grain: 0, fringe: 0, sat: 1, knee: 1.05 }); }
   const look = SHOTS[i](F, a), blow = strike(F, t, STRIKES);
   // no radial smear on the three frames where he comes apart along the line: the cut has to be seen
-  if (t > HIT + 0.07 && t < HIT + 0.2) blow.zoomBlur = 0.012;
+  if (t > HIT + 0.07 && t < HIT + 0.3) blow.zoomBlur = 0.012;
   F.end({ t, ...look, ...blow });
 }

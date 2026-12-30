@@ -4,7 +4,7 @@ import { mix, scale } from "../painter.js";
 import { burst, outBack, outCubic, ramp, smooth, twos } from "../fx.js";
 import { INK } from "./instinct-seal.js";
 import { SKULL, turn } from "./seal-head.js";
-import { bust, head } from "./sealda.js";
+import { back, bust, head, side } from "./sealda.js";
 import { vader } from "./sealda-enemy.js";
 import { below, relit } from "./sealda-shot2.js";
 import { flat } from "./hero-kit.js";
@@ -130,6 +130,14 @@ function spin(F, t) {
   F.cels((P) => {
     P.with(place(806, 372, 0.84, 640, 380), () => vader(relit(P, { col: (c) => scale(c, 0.8) }), { t, saber: false, fog: false, halo: 1, feet: true, breath: 0.5 }));
     P.line([[950, 366], [1000, 404], H], [70, 46, 36], INK); P.line([[950, 366], [1000, 404], H], [56, 34, 24], "#1c1628"); P.line([[953, 356], [1004, 392], [H[0], H[1] - 8]], [0, 8, 0], "#e0342a");
+    // the red blade, its hilt and his closed flipper are all behind the small one, who passes in front of them
+    const sweep = Array.from({ length: 14 }, (_, i) => tip(u - 0.14 + (0.14 * i) / 13, reach + 40));
+    P.line(sweep.map((_, i) => tip(u - 0.14 + (0.14 * i) / 13, reach * 0.66)), [0, 60, 130], [0.7, 0.02, 0.02], { add: 1, soft: 30, a1: 0.7, wob: 0 });
+    P.line(sweep, [0, 8, 18], [2.4, 0.2, 0.1], { add: 0.5, wob: 0 });
+    beam(P, H, tip(u, reach + 90), RED, 22);
+    hilt(P, H, ang(u), 0.75);
+    const grip = [H[0] - 36 * Math.cos(ang(u)), H[1] - 36 * Math.sin(ang(u))], reachIn = Math.atan2(H[1] - 404, H[0] - 1000);
+    P.with((a, b) => [grip[0] + (a - grip[0]) * 0.72, grip[1] + (b - grip[1]) * 0.72, 0.72], () => paw(P, [grip[0] + 76 * Math.cos(reachIn), grip[1] + 76 * Math.sin(reachIn)], reachIn, ["#2a2538", "#05040b"], "#ff3a2e", -1));
   }, cam);
   const ring = (a, b) => Array.from({ length: 30 }, (_, i) => loop(x, y - 12, mix(a, b, i / 29)));
   const lead = 2.2 + u * 19;
@@ -140,21 +148,19 @@ function spin(F, t) {
   };
   const glint = (P, back) => { if ((lead % 6.2832 > 3.1416) === back) P.line(ring(lead - 1.5, lead), [0, 30, 46], [1.4, 3, 1.8], { add: 0.4, soft: 5, wob: 0 }); };
   F.cels((P) => { half(P, 3.1416, 6.2832, 13); glint(P, true); }, cam);
-  const hero = { t: twos(u), open: 0.36, stick: false, arm: false, saber: false };
-  const rig = turn({ yaw: mix(0.75, -0.7, q), pitch: 0.05, roll: mix(0.12, -0.1, q) }), sx = 0.8 - 0.16 * Math.sin(Math.min(1, q) * 3.1416);
-  const put = (P, dx, stretch) => P.with((a, b) => { const w = (a - 602) * sx * stretch, d = (b - 500) + 0.12 * Math.max(0, w) * (stretch - 1); return [x + dx + w * 1.5, y + d * 1.5, 1.5]; }, () => bust(dx ? flat(P, [0.14, 0.34, 0.17], { a1: 0.34 - dx / 1000 }) : P, hero, rig));
+  // one full turn: face looking left, the back of the head, the profile coming round, then the face held on the contact
+  const phase = t < 0.1 ? 0 : t < 0.27 ? 1 : t < 0.4 ? 2 : 3;
+  const hero = { t: twos(u), open: 0.36, stick: false, arm: false, saber: false, face: phase === 2 ? side : undefined };
+  const rig = turn({ yaw: [-0.62, 0, 0, -0.7][phase], pitch: 0.05, roll: mix(0.12, -0.1, q) }), sx = phase === 1 ? 0.78 : 0.8 - 0.16 * Math.sin(Math.min(1, q) * 3.1416);
+  const put = (P, dx, stretch) => P.with((a, b) => { const w = (a - 602) * sx * stretch, d = (b - 500) + 0.12 * Math.max(0, w) * (stretch - 1); return [x + dx + w * 1.5, y + d * 1.5, 1.5]; }, () => { const G = dx ? flat(P, [0.14, 0.34, 0.17], { a1: 0.34 - dx / 1000 }) : P; if (phase === 1) back(G); else bust(G, hero, rig); });
   F.cels((P) => {
     for (const [dx, k] of [[150, 1.08], [74, 1.04]]) put(P, dx, k);
     for (let i = 0; i < 14; i++) { const v = y - 230 + 31 * i + 12 * hash(i + 5), from = x + 170 + 240 * hash(i + 9), len = 200 + 330 * hash(i + 2); P.line([[from, v], [from + len * 0.5, v - 16], [from + len, v - 40]], [0, 5 + 16 * hash(i + 7), 0], i % 3 ? (i % 2 ? "#7f9152" : "#b08f5e") : "#d8ffe0", { a1: 0.8, wob: 0 }); }
   }, cam);
   F.cels((P) => put(P, 0, 1), cam);
   F.cels((P) => {
-    // the red blade sweeps under his chin, the tip coming up to the ring
-    const sweep = Array.from({ length: 14 }, (_, i) => tip(u - 0.14 + (0.14 * i) / 13, reach + 40));
-    P.line(sweep.map((_, i) => tip(u - 0.14 + (0.14 * i) / 13, reach * 0.66)), [0, 60, 130], [0.7, 0.02, 0.02], { add: 1, soft: 30, a1: 0.7, wob: 0 });
-    P.line(sweep, [0, 8, 18], [2.4, 0.2, 0.1], { add: 0.5, wob: 0 });
-    beam(P, H, tip(u, reach + 90), RED, 22);
-    hilt(P, H, ang(u), 0.75);
+    // only as they meet does the end of the red blade come over him
+    if (t >= 0.375) beam(P, tip(u, reach - 110), tip(u, reach + 90), RED, 22);
     half(P, 0, 3.1416, 19);
     glint(P, false);
     const c = meetAt;
@@ -165,6 +171,6 @@ function spin(F, t) {
     }
     dust(P, t, [0.8, 1.3, 1.0], 30, 61);
   }, cam);
-  return { ...LOOK, bloom: 0.46 + 0.14 * hot, knee: 1.02, flash: 0.04 * hot, zoomBlur: 0.02 + 0.03 * hot, zoomAt: [0.5, 0.5] };
+  return { ...LOOK, bloom: 0.46 + 0.14 * hot, knee: 1.02, flash: 0.04 * hot, zoomBlur: 0.012 + 0.012 * hot, zoomAt: [0.5, 0.5] };
 }
 export const shot6 = (F, t) => (t < 0.4 - 0.004 ? meet(F, t) : spin(F, t - 0.4));
