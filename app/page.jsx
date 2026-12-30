@@ -1,7 +1,7 @@
 import SealGame from "../components/world/SealGame";
 import { PERSON, WEBSITE, jsonLd } from "../lib/jsonld";
 import { BELOW_PLACES } from "../lib/world/below";
-import { PLACES, PROFILE } from "../lib/world/places";
+import { LETTER, PLACES, PROFILE } from "../lib/world/places";
 
 // Next resolves the root URL without its trailing slash, so canonical and og:url both point at the sitemap's home entry.
 const OPEN_GRAPH = {
@@ -77,7 +77,7 @@ export default function Home() {
         <p>{PROFILE.line}</p>
         <p><a href={`mailto:${PROFILE.email}`}>{PROFILE.email}</a></p>
         <p><a href="/privacy">Privacy</a></p>
-        {[...PLACES, ...BELOW_PLACES].map((place) => (
+        {[...PLACES, ...BELOW_PLACES, LETTER].map((place) => (
           <article key={place.id}>
             <h2>{place.id === "home" ? place.name : <a href={`/projects/${place.id}`}>{place.name}</a>}</h2>
             {place.section === "upstream" && <p>{place.verb} {place.repo} #{place.pr}: {place.title}</p>}

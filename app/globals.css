@@ -2781,10 +2781,13 @@ html[data-cutscene="still"] .awake-card {
   box-shadow: 0 0 0 3px #fffdf4, 0 6px 18px rgba(23, 20, 31, 0.25);
   opacity: 0;
   scale: 0.8;
-  transition: opacity 0.4s, scale 0.4s;
+  visibility: hidden;
+  transition: opacity 0.4s, scale 0.4s, visibility 0s 0.4s;
   pointer-events: none;
 }
 .seats[data-on="true"] {
+  visibility: visible;
+  transition: opacity 0.4s, scale 0.4s;
   opacity: 1;
   scale: 1;
 }
@@ -2835,6 +2838,10 @@ html[data-cutscene="still"] .awake-card {
 }
 .game:has(.hud[data-below="true"]) + .privacy-link {
   color: #c9d4ff !important;
+  background: rgba(10, 12, 40, 0.82);
+  margin: -4px -6px;
+  padding: 4px 6px;
+  border-radius: 6px;
 }
 @media (max-width: 720px) {
   .seats {
@@ -2844,9 +2851,14 @@ html[data-cutscene="still"] .awake-card {
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  .crossing,
-  .crossing[data-on="true"] {
-    transition-duration: 0.01s;
+  /* a fade, not a cut: the iris stays whole and only its opacity moves */
+  .hud .crossing {
+    --iris: -1%;
+    opacity: 0;
+    transition-duration: 0.5s !important;
+  }
+  .hud .crossing[data-on="true"] {
+    opacity: 1;
   }
 }
 html[data-hud="off"] .seats,

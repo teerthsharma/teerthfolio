@@ -3,9 +3,9 @@ import SealGame from "../../../components/world/SealGame";
 import { SITE_URL } from "../../../lib/site";
 import { PERSON, jsonLd } from "../../../lib/jsonld";
 import { BELOW_PLACES } from "../../../lib/world/below";
-import { PLACES, PROFILE } from "../../../lib/world/places";
+import { LETTER, PLACES, PROFILE } from "../../../lib/world/places";
 
-const PROJECTS = [...PLACES, ...BELOW_PLACES].filter((p) => p.id !== "home");
+const PROJECTS = [...PLACES, ...BELOW_PLACES, LETTER].filter((p) => p.id !== "home");
 const paper = (place) => /arxiv\.org/.test(place.links[0]?.url);
 
 // Upstream titles are the data title plus the brand. These five would pass 60 characters, so they use shorter forms.
@@ -37,7 +37,7 @@ function placeTitle(place) {
 
 // Upstream descriptions open with the repo and PR. Lab descriptions under 120 characters gain the lab name.
 function placeDescription(place) {
-  const body = `${place.hook} ${place.body}`;
+  const body = `${place.hook}${/[.!?]$/.test(place.hook) ? "" : "."} ${place.body}`;
   if (place.section === "upstream") return clip(`${place.kind}: ${body}`, 160);
   return clip(body.length < 120 ? `${place.name} ${place.section}: ${body}` : body, 160);
 }
@@ -86,11 +86,11 @@ export default async function ProjectPage({ params }) {
   if (!place) notFound();
   const data = {
     "@context": "https://schema.org",
-    "@type": paper(place) ? "ScholarlyArticle" : place.section === "below" ? "CreativeWork" : "SoftwareSourceCode",
+    "@type": paper(place) ? "ScholarlyArticle" : ["below", "letter"].includes(place.section) ? "CreativeWork" : "SoftwareSourceCode",
     name: placeTitle(place),
     description: place.hook,
     url: `${SITE_URL}/projects/${place.id}`,
-    ...(place.section === "below" ? { sameAs: place.links[0].url } : { codeRepository: place.links[0]?.url, programmingLanguage: place.language }),
+    ...(["below", "letter"].includes(place.section) ? { sameAs: place.links[0].url } : { codeRepository: place.links[0]?.url, programmingLanguage: place.language }),
     author: PERSON,
   };
   return (

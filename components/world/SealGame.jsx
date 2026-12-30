@@ -199,7 +199,7 @@ export default function SealGame({ spawn }) {
     if (params.get("hud") === "off") document.documentElement.dataset.hud = "off";
     const place = PLACE_BY_ID[params.get("spawn") ?? spawn];
     if (params.get("hud") === "off") document.documentElement.dataset.hud = "off";
-    if (place) {
+    if (place && place.section !== "letter") {
       const dock = dockPoint(place);
       Object.assign(live.seal, { x: dock.x, z: dock.z, vx: 0, vz: 0, heading: Math.PI });
     }

@@ -480,6 +480,10 @@ function HomePanel({ place, titleRef }) {
 function Panel({ open, titleRef }) {
   const [shownId, setShownId] = useState(open);
   if (open && open !== shownId) setShownId(open);
+  // the letter waits off the island until the gull sets it down: opened without that, it is read where the seal is
+  useEffect(() => {
+    if (open === LETTER.id && !LETTER.down) Object.assign(LETTER, { x: live.seal.x, z: live.seal.z });
+  }, [open]);
   const place = PLACE_BY_ID[shownId];
   const Variant = place?.section === "upstream" ? UpstreamPanel : ["lab", "below", "letter"].includes(place?.section) ? LabPanel : HomePanel;
   return (
@@ -544,7 +548,7 @@ function FallbackCard({ place }) {
 
 // The Underside is not listed until its door has opened: until then one row leads to the hideout.
 function UnderTheIce() {
-  const found = useUi((s) => s.ready && s.caught >= 0 && doorOpen());
+  const found = useUi((s) => s.ready && s.caught >= 0 && (s.below || doorOpen()));
   const letter = useUi((s) => s.list && story.letter);
   return (
     <>
