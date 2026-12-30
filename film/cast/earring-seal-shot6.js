@@ -108,12 +108,22 @@ function sunk(D, k) {
   N.line = (q, w, c, f = {}) => D.line(q, w, f.add ? c : m(c), f);
   return N;
 }
+// its eyes while the pen runs: deep red-orange at half light and no flare, so only the pen is gold
+function ember(D, gold) {
+  const N = Object.create(D), m = (c) => c && mixc(mixc(c, "#c01c00", 0.7), "#000000", 0.4);
+  const n = (c) => c && (Array.isArray(c) ? c.map((v, i) => v * [0.45, 0.14, 0.05][i]) : m(c));
+  N.fill = (q, f = {}) => {
+    D.fill(q, { ...f, col: n(f.col), col2: n(f.col2), a1: (f.a1 ?? 1) * (f.soft === 2 ? 0 : 1) });
+    if (gold > 0) D.fill(q, { ...f, a1: (f.a1 ?? 1) * gold });
+  };
+  return N;
+}
 function demon(P, at, t, o = {}) {
   const k = o.k ?? 0.3, lit = 1 - smooth(0.35, 0.94, k);
   P.fill(oval(at.x, at.y - 90 * at.s, 440 * at.s, 330 * at.s), { col: [0.11, 0.25, 0.46], add: 1, soft: 210, a1: 1 - lit, wob: 0 });
   placed(P, at, (D) => {
     D.with((x, y) => [x, y - 4], () => outline(D, (E) => body(E, t), mixc("#6ca8e0", "#bfe8ff", lit), null, 13));
-    body(sunk(D, k), t); eyes(D, t, o);
+    body(sunk(D, k), t); eyes(o.gold < 1 ? ember(D, o.gold) : D, t, o);
   });
 }
 const RIDGE = [[-90, 575], [170, 534], [420, 508], [575, 480], [730, 462], [900, 476], [1060, 456], [1200, 470], [1370, 450]];
@@ -199,7 +209,7 @@ function first(F, t) {
     const tree = () => trunk(P, 872, 800, -80, 25, 12, "#040818", "#5f8cbc", 55);
     if (m >= 0.3) tree();
     for (let i = 3; i > 0 && m > 0 && m < 1; i--) placed(P, way(FAR, ONE, Math.max(0, m - 0.14 * i), 60), (D) => body(flat(D, "#4a86a0", { a1: 0.34 - 0.08 * i }), t));
-    demon(P, at, t, { k: mix(0.93, 0.2, m), a: 1 });
+    demon(P, at, t, { k: mix(0.93, 0.2, m), a: 1, gold: smooth(0.6, 0.68, t) });
     ridge(P, 200 * m);
     if (m < 0.3) tree();
     blown(P, at, t, smooth(0, 0.22, m) * (1 - smooth(0.04, 0.26, a)));

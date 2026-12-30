@@ -17,7 +17,7 @@ function breath(P, t) {
   if (t < 0.12) return;
   const at = (u) => { const k = Math.min(TRAIL.length - 1.001, u * (TRAIL.length - 1)), i = Math.floor(k), f = k - i; return [mix(TRAIL[i][0], TRAIL[i + 1][0], f), mix(TRAIL[i][1], TRAIL[i + 1][1], f) + 5 * Math.sin(u * 11 - t * 6) * u]; };
   // narrow and soft off the corner of the mouth, widening into the printed cloud
-  for (let i = 0; i < 16; i++) { const m = i / 15, u = mix(0.012, Math.min(g, 0.55), m), [x, y] = at(u), r = 2.2 + 15 * m ** 1.3; P.fill(oval(x, y + 3 * m * Math.sin(i * 2.1 - t * 8), r, r * 0.66, 12), { col: "#e6f1ff", a1: 0.5 + 0.3 * m, soft: 1.5 + r * 0.45, wob: 0 }); }
+  for (let i = 0; i < 16; i++) { const m = i / 15, u = mix(0.012, Math.min(g, 0.55), m), [x, y] = at(u), r = 2.2 + 15 * m ** 1.3; P.fill(oval(x, y + 3 * m * Math.sin(i * 2.1 - t * 8), r, r * 0.66, 12), { col: "#e6f1ff", a1: u < 0.4 ? 0.25 : 0.5 + 0.3 * m, soft: (1.5 + r * 0.45) * (u < 0.4 ? 2 : 1), wob: 0 }); }
   if (g < 0.4) return;
   const puffs = Array.from({ length: 11 }, (_, i) => { const u = mix(0.4, g, i / 10), [x, y] = at(u); return [x + 9 * (hash(i + 2) - 0.5), y + 8 * (hash(i + 3) - 0.5) - 8 * (i % 2), (7 + 19 * Math.sin(Math.PI * (0.06 + 0.8 * (i / 10))) * (0.6 + 0.8 * hash(i + 4))) * smooth(0.4, 0.75, g) * (1 + 0.05 * Math.sin(t * 7 + i))]; });
   for (const [x, y, r] of puffs) P.fill(oval(x, y, r + 3, r * 0.76 + 3, 16), { col: "#1b2c5e", a1: 0.92, wob: 1.6 });

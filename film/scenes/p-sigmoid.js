@@ -25,6 +25,7 @@ const HITS = [[1.45, 9], [3.04, 7], [5.92, 20, 0.2], [9.76, 12], [10.84, 18], [1
 const STRIKES = [
   { t: 5.92, x: 800, y: 430, k: 0.55, col: "#d6fff2", flat: 0 },
   { t: 12.5, x: 640, y: 350, k: 1.5, col: "#ffd27a", ink: "#2a0806", flat: 2, cut: 0.5 },
+  { t: 12.583, x: 640, y: 350, k: 0.55, col: "#ffd27a", ink: "#2a0806", flat: 0 },
 ];
 
 export async function load(F) { loadKit(F); loadNight(F); loadApart(F); await F.loadPlates("p-sigmoid"); }

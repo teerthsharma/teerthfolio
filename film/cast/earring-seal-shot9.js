@@ -14,7 +14,8 @@ const BITS = Array.from({ length: COLS * ROWS }, (_, k) => {
   return { x, y, go: 0.25 + off * 0.00072 + 0.07 * hash(k + 7), dx: (x - C[0]) / l, dy: (y - C[1]) / l, spin: (hash(k + 13) - 0.5) * 7, up: 0.6 + hash(k + 19) };
 });
 const slide = (t) => outBack(ramp(0.1, 0.27, t));
-const flight = (b, s, a, t) => [(T[0] * 48 + N[0] * 34) * s * slide(t) + (b.dx + N[0] * s * 0.7) * (110 * a + 380 * a * a), (T[1] * 48 + N[1] * 34) * s * slide(t) + (b.dy + N[1] * s * 0.7) * (110 * a + 380 * a * a) - 330 * b.up * a * a];
+const shear = (t) => -45 * outCubic(ramp(0.1, 0.45, t)); // along the cut: the upper half up it, the lower down it
+const flight = (b, s, a, t) => [(T[0] * shear(t) + N[0] * 34 * slide(t)) * s + (b.dx + N[0] * s * 0.7) * (110 * a + 380 * a * a), (T[1] * shear(t) + N[1] * 34 * slide(t)) * s + (b.dy + N[1] * s * 0.7) * (110 * a + 380 * a * a) - 330 * b.up * a * a];
 const vec = (b) => `vec4(${b.x.toFixed(1)}, ${b.y.toFixed(1)}, ${b.go.toFixed(3)}, ${b.spin.toFixed(2)})`;
 const APART = glsl`
 uniform sampler2D uTex;
@@ -25,13 +26,14 @@ const vec2 C = vec2(${C[0]}., ${C[1]}.), N = vec2(${N}), T = vec2(${T});
 void main() {
   vec2 p = vec2(vUv.x, 1. - vUv.y) * vec2(1280, 720);
   float t = uT, g1 = clamp((t - .1) / .17, 0., 1.) - 1., gap = 1. + 2.7 * g1 * g1 * g1 + 1.7 * g1 * g1;
+  float h1 = 1. - clamp((t - .1) / .35, 0., 1.), shear = -45. * (1. - h1 * h1 * h1);
   vec4 acc = vec4(0);
   for (int i = 0; i < COLS * ROWS; i++) for (int k = 0; k < 2; k++) {
     float s = k == 0 ? -1. : 1., a = max(0., t - B[i].z);
     float size = (1. - .07 * smoothstep(0., .05, a)) * (1. - smoothstep(.22, .6, a));
     if (size <= .01) continue;
     vec2 seed = B[i].xy, dir = normalize(seed - C) + N * s * .7;
-    vec2 d = (T * 48. + N * 34.) * s * gap + dir * (110. * a + 380. * a * a) - vec2(0, 330. * UP[i] * a * a);
+    vec2 d = (T * shear + N * 34. * gap) * s + dir * (110. * a + 380. * a * a) - vec2(0, 330. * UP[i] * a * a);
     float th = B[i].w * a, c = cos(th), n = sin(th);
     vec2 r = p - seed - d, q = seed + vec2(c * r.x + n * r.y, -n * r.x + c * r.y) / size;
     if (dot(q - seed, q - seed) > 62000.) continue;
@@ -46,7 +48,8 @@ void main() {
     }
     if (who != i) continue;
     vec2 uv = vec2(q.x / 1280., 1. - q.y / 720.);
-    if (uv.x < 0. || uv.x > 1. || uv.y < 0. || uv.y > 1.) continue;
+    if (uv.y < 0. || uv.y > 1.) continue;
+    uv.x = 1. - abs(1. - abs(uv.x));                  // the shear runs past the picture's sides: fold it back
     vec4 pix = texture(uTex, uv);
     if (pix.a < .02) continue;
     float wob = 5. * (noise(q * .06) - .5) + 2. * (noise(q * .2) - .5);

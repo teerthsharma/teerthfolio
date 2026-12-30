@@ -21,7 +21,7 @@ function water(P, t, side, front) {
   }
 }
 
-// the breath: one long roll of vapour off the mouth, curling at its ends like a printed cloud
+// the breath: one long roll of soft vapour off the mouth, curling like a printed cloud
 function vapour(P, t, k) {
   if (k <= 0.01) return;
   const path = (u) => [846 + 500 * u, 436 + 46 * Math.sin(u * 3.6) - 190 * u * u + 7 * Math.sin(u * 9 - t * 7)];
@@ -32,9 +32,7 @@ function vapour(P, t, k) {
   }
   for (const [d, a, b, w] of [[-4, 0, 0.62, 13], [30, 0.16, 0.86, 9], [-34, 0.3, 0.98, 7]]) {
     const n = 14, pts = Array.from({ length: n }, (_, i) => { const u = mix(a, b, i / (n - 1)) * k, [x, y] = path(u); return [x, y + d * u * 1.5]; });
-    const [ex, ey] = pts[n - 1], s = Math.sign(d) || -1, R = 34 * k;
-    for (let i = 1; i <= 9; i++) { const g = i * 0.55, r = R * (1 - i / 12); pts.push([ex + r * Math.sin(g), ey + s * (R - r * Math.cos(g))]); }
-    P.line(pts, [1, w, w * 0.8, w * 0.5, 0], "#f2f8ff", { a1: 0.9, soft: 1.5, wob: 1.5 });
+    P.line(pts, [1, w, w * 0.8, w * 0.5, 0], "#f2f8ff", { a1: 0.45, soft: 1.5, wob: 1.5 });
   }
 }
 
@@ -59,7 +57,7 @@ export function shot7(F, t) {
       P.fill([[510, 150], [560, 200], [552, 262], [590, 330], [640, 392], [500, 420], [470, 210]], { clip: SKULL, col: [0.36, 0.12, 0.015], add: 1, soft: 30, a1: k, wob: 0 });
       P.fill(oval(596, 286, 50, 36), { col: [0.22, 0.07, 0.01], add: 1, soft: 30, a1: k, wob: 0 });
       // the fire's edge light in broken fur flicks: one unbroken arc read as a glass bowl
-      for (const [x, y, x2, y2, w] of [[540, 150, 512, 196, 8], [514, 214, 500, 262, 10], [511, 272, 527, 306, 9], [524, 318, 556, 350, 8], [566, 356, 596, 376, 5]])
+      for (const [x, y, x2, y2, w] of [[540, 150, 512, 196, 4], [514, 214, 500, 262, 5], [511, 272, 527, 306, 4.5]])
         P.line([[x2 + 4, y2 - 2], [(x + x2) / 2 - 1, (y + y2) / 2], [x, y], [x - 8, y - 2]], [0, w * 0.7, w * 0.5, 0], [1.9, 0.8, 0.16], { a1: Math.min(1, k) });
     });
     // the coat's collar stands up over the jaw, so the chin is a chin and the checks read at once

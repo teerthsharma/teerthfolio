@@ -117,7 +117,7 @@ export function shot8(F, t) {
       ribbon(P, [...pts, ...neck], 92, t * 1.5, { pal: FIRE, claw: 1.5, side: -1, blunt: grow });
       if (grow > 0) { P.fill(oval(hx - 40, hy, 250), { col: [0.3, 0.1, 0.01], add: 1, soft: 180, wob: 0 }); ears(P, hx, hy, ang, size, t); }
     }
-    him(P, t, st, { fire: 1, open: mix(0.66, 0.52, smooth(0.5, 0.85, a)) + 0.3 * beat, pitch: -0.05 + 0.08 * smooth(0.5, 0.85, a), swing: 0.16 * Math.sin(t * 7) + 0.4 * settle, glint: ramp(0.35, 1.3, a) * 0.9, hilt: { x: mix(540, 556, ramp(0, 0.1, a)), y: mix(520, 612, ramp(0, 0.14, a)), ang: mix(-1.62, 0.94, outBack(ramp(0, 0.2, a))) } });
+    him(P, t, st, { fire: 1, open: mix(0.66, 0.52, smooth(0.5, 0.85, a)), pitch: -0.05 + 0.08 * smooth(0.5, 0.85, a), swing: 0.16 * Math.sin(t * 7) + 0.4 * settle, glint: ramp(0.35, 1.3, a) * 0.9, hilt: { x: mix(540, 556, ramp(0, 0.1, a)), y: mix(520, 612, ramp(0, 0.14, a)), ang: mix(-1.62, 0.94, outBack(ramp(0, 0.2, a))) } });
     crescent(P, a);
     burst(P, a - 0.02, 640, 330, 46, 950, FIRE.foam, 12);
   }, cam);
