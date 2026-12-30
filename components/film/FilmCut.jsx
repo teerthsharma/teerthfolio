@@ -69,6 +69,7 @@ function Run({ dock, done }) {
     const end = film.credit.t[1], mine = () => live.arrival.id === dock;
     const overlay = new Overlay(host.current, { bubbles: film.bubbles, credit: { ...film.credit, style: { ...CREDIT_STYLE, ...film.credit.style } } }, {});
     let raf = 0, last = 0, t = 0, over = false, dead = false, free = still;
+    live.filmUp = true;
     const release = () => { live.engineSkip = null; live.engineCover = false; live.film = null; if (mine()) live.arrival.len = 0; };
     const fail = (e) => {
       if (dead || t > 0) return;
@@ -122,7 +123,7 @@ function Run({ dock, done }) {
         v.currentTime = film.still; raf = requestAnimationFrame(tick);
       };
     });
-    return () => { clearTimeout(guard); cancelAnimationFrame(raf); overlay.dispose(); document.removeEventListener("visibilitychange", shown); if (!dead) release(); dead = true; v.removeAttribute("src"); v.load(); };
+    return () => { live.filmUp = false; clearTimeout(guard); cancelAnimationFrame(raf); overlay.dispose(); document.removeEventListener("visibilitychange", shown); if (!dead) release(); dead = true; v.removeAttribute("src"); v.load(); };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [dock]);
   return (

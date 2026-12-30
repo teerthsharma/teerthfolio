@@ -146,6 +146,7 @@ export default function Hideout() {
       if (d < best) [near, best] = [i, d];
     }
     const a = at.current;
+    if (near === 0 && getUi().ask) near = -1; // the head statue asks with its face clear
     if (near >= 0 && near !== a.seat && a.up < 0.05) {
       a.seat = near;
       rowUv(k.read, k.readBase, near);

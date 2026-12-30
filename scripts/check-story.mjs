@@ -64,7 +64,7 @@ for (const [on, off] of [[{ open: "home" }, { open: null }], [{ list: true }, { 
   setUi(on); assert.equal(cloud(), null, `asked over ${JSON.stringify(on)}`);
   setUi(off); assert.equal(cloud(), "ask");
 }
-for (const [on, off] of [[() => (live.arrival.id = "home"), () => (live.arrival.id = null)], [() => (live.travelTo = "rimuru"), () => (live.travelTo = null)], [() => (live.finale = 2), () => (live.finale = null)]]) {
+for (const [on, off] of [[() => (live.arrival.id = "home"), () => (live.arrival.id = null)], [() => (live.filmUp = true), () => (live.filmUp = false)], [() => (live.travelTo = "rimuru"), () => (live.travelTo = null)], [() => (live.finale = 2), () => (live.finale = null)]]) {
   on(); assert.equal(cloud(), null, "asked over a film, a trip or the finale");
   off(); assert.equal(cloud(), "ask");
 }
@@ -117,6 +117,7 @@ out();
 assert.equal(cloud(), "ask");
 setUi({ word: true, ask: null }); run(1);
 assert.ok(getUi().word && getUi().ask === null, "the question lies under the password");
+live.filmUp = true; run(1); assert.ok(getUi().word, "a film's card shuts the field"); live.filmUp = false;
 assert.equal(put(hx, hz + 9), null);
 assert.equal(getUi().word, false, "the password stays up behind a pup that left");
 cloud(); setUi({ word: true, ask: null });
