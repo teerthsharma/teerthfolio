@@ -80,6 +80,7 @@ export default function Seal() {
   useFrame((state, delta) => {
     const s = live.seal;
     stepDrive(drive, s, near, state.clock.elapsedTime, delta);
+    if (live.arrival.id) drive.idle = Math.min(drive.idle, 1.5); // a film or a move gives back a pup that is awake
     // air: a whirlpool or geyser throw (motion.js). ride: on the loop ribbon
     // (lib/world/loop.js): rideY is the origin's height, ridePitch rolls the
     // body round the loop, inverted over the top.
