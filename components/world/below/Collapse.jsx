@@ -1,26 +1,59 @@
 "use client";
 
-// Answer collapse: pale little seal ghosts in a ring, each sending its own coloured thread straight up. One after
-// another the threads lean, take the same red and knot into one ringed red moon; then it lets go and they are many.
+// Answer collapse: little seals asleep in a ring, a picture over each head. One after another the pictures turn into
+// the same gold star, then are many again, while a brass magnifying glass hung over them walks its light round the ring.
 
 import { useFrame } from "@react-three/fiber";
 import { useMemo, useRef } from "react";
-import { AdditiveBlending, BufferAttribute, BufferGeometry, CircleGeometry, Color, CylinderGeometry, DoubleSide, DynamicDrawUsage, MeshBasicMaterial, Object3D, RingGeometry, TorusGeometry } from "three";
+import { AdditiveBlending, BatchedMesh, BufferAttribute, BufferGeometry, Color, CylinderGeometry, DoubleSide, DynamicDrawUsage, ExtrudeGeometry, MeshBasicMaterial, Object3D, RingGeometry, Shape, SphereGeometry, TorusGeometry, Vector2, Vector3 } from "three";
 import { BELOW_BY_ID } from "../../../lib/world/below";
-import { GLOW, LIT, SOLID, T, merge, part, quads, seat, tiny } from "./kit";
+import { GEM, GLOW, LIT, SOLID, T, merge, part, quads, seat, tiny } from "./kit";
 
 const N = 34;
-const SEG = 20;
+const SEG = 8;
 const RING = 4.1;
-const MOON = [0, 4.35, 0];
+const LENS = [-0.35, 4.4, 0];
 const CYCLE = 15;
-const RED = new Color("#ff1030");
+const HOP = 1.2;
+const GOLD = new Color("#ffce3a");
+const LAMP = new Color("#fff0c4");
+const DUSK = new Color("#c2cbf2");
 
 const GHOSTS = Array.from({ length: N }, (_, i) => {
   const a = (i / N) * Math.PI * 2;
   const r = RING + (i % 2 ? 0.28 : -0.2);
-  return { x: Math.cos(a) * r, z: Math.sin(a) * r, a, hue: new Color().setHSL((i * 0.618) % 1, 0.95, 0.56), turn: -Math.cos(a) * 0.7 };
+  return { x: Math.cos(a) * r, z: Math.sin(a) * r, a, top: i % 2 ? 2.25 : 1.6, hue: new Color().setHSL((i * 0.618) % 1, 0.9, 0.66), turn: -Math.cos(a) * 0.7 };
 });
+
+const around = (n, f) => Array.from({ length: n }, (_, i) => f((i / n) * Math.PI * 2, i));
+const STAR = around(10, (a, i) => [Math.sin(a) * (i % 2 ? 0.55 : 1.15), Math.cos(a) * (i % 2 ? 0.55 : 1.15)]);
+const PICTURES = [
+  around(20, (a) => [Math.sin(a) ** 3, (13 * Math.cos(a) - 5 * Math.cos(2 * a) - 2 * Math.cos(3 * a) - Math.cos(4 * a)) / 16]),
+  [[1, 0], [0.6, 0.5], [0, 0.6], [-0.45, 0.2], [-1, 0.65], [-0.8, 0], [-1, -0.65], [-0.45, -0.2], [0, -0.6], [0.6, -0.5]],
+  around(18, (a) => [0.95 * Math.sin(a) * Math.sin(a / 2), Math.cos(a)]),
+  [[0, 1], [-0.95, -0.7], [0.95, -0.7]],
+  [[0, 1.1], [-0.7, 0], [0, -1.1], [0.7, 0]],
+  around(30, (a) => [Math.sin(a) * (0.75 + 0.3 * Math.cos(5 * a)), Math.cos(a) * (0.75 + 0.3 * Math.cos(5 * a))]),
+  [[0.15, 1.1], [-0.65, -0.1], [-0.05, -0.1], [-0.25, -1.1], [0.65, 0.2], [0.05, 0.2], [0.45, 1.1]],
+];
+
+// one picture as a chunky bevelled token: white face, darker sides, tinted per seal
+function token(points) {
+  const shape = new Shape(points.map(([x, y]) => new Vector2(x, y)));
+  const g = part(new ExtrudeGeometry(shape, { depth: 0.3, bevelSize: 0.08, bevelThickness: 0.12, bevelSegments: 1 }), "#ffffff");
+  const n = g.attributes.normal, c = g.attributes.color;
+  for (let i = 0; i < c.count; i++) if (n.getZ(i) < 0.9) c.setXYZ(i, 0.55, 0.55, 0.62);
+  return g;
+}
+
+function pictures() {
+  const tokens = [STAR, ...PICTURES].map(token);
+  const mesh = new BatchedMesh(N, tokens.reduce((s, g) => s + g.attributes.position.count, 0), 0, new MeshBasicMaterial({ vertexColors: true }));
+  const ids = tokens.map((g) => mesh.addGeometry(g));
+  GHOSTS.forEach((ghost, i) => mesh.setColorAt(mesh.addInstance(ids[1 + (i % PICTURES.length)]), ghost.hue));
+  mesh.frustumCulled = mesh.perObjectFrustumCulled = false;
+  return { mesh, ids };
+}
 
 function threads() {
   const pos = new Float32Array(N * (SEG + 1) * 2 * 3), col = new Float32Array(pos.length), index = [];
@@ -37,106 +70,133 @@ function threads() {
   return g;
 }
 
-function build() {
-  const solid = [];
-  solid.push(part(new TorusGeometry(RING, 0.62, 5, 48), "#2b2456", { p: [0, 0, 0], r: [Math.PI / 2, 0, 0], s: [1, 1, 0.22] }));
-  solid.push(part(new CylinderGeometry(1.9, 2.1, 0.12, 40), "#3a1c52", { p: [0, 0.06, 0] }));
-  const lit = [
-    part(new TorusGeometry(1.95, 0.05, 5, 48), "#ff4d6a", { p: [0, 0.14, 0], r: [Math.PI / 2, 0, 0], k: 1.3 }),
-    part(new TorusGeometry(RING + 0.78, 0.04, 4, 64), "#8a5ad8", { p: [0, 0.06, 0], r: [Math.PI / 2, 0, 0] }),
-  ];
-  const moon = [];
-  const flat = (geo, color, z, k = 1) => moon.push(part(geo, color, { p: [0, 0, z], k }));
-  flat(new CircleGeometry(1.3, 44), "#c40f2e", 0, 1.1);
-  [[1.3, 1.22, "#ff8a7a"], [1.03, 0.95, "#4d0418"], [0.72, 0.64, "#4d0418"], [0.41, 0.34, "#4d0418"]].forEach(([a, b, c], i) => flat(new RingGeometry(b, a, 48), c, 0.01 + i * 0.002));
-  flat(new CircleGeometry(0.16, 20), "#1c0010", 0.03);
-  for (let i = 0; i < 3; i++) {
-    const a = (i / 3) * Math.PI * 2;
-    const drop = merge([part(new CircleGeometry(0.12, 14), "#1c0010"), part(new CircleGeometry(0.075, 3), "#1c0010", { p: [-0.11, 0.06, 0], r: [0, 0, 2.4] })]);
-    drop.rotateZ(a + Math.PI / 2).translate(Math.cos(a) * 0.84, Math.sin(a) * 0.84, 0.035);
-    moon.push(drop);
+function glass() {
+  const flat = (r, x) => [r * Math.cos(x), r * Math.sin(x), 0];
+  const grip = -Math.PI / 4, lie = [0, 0, grip - Math.PI / 2];
+  const brass = merge([
+    part(new TorusGeometry(1.45, 0.19, 8, 44), "#d9963c"),
+    part(new TorusGeometry(1.29, 0.07, 6, 44), "#9a601e", { p: [0, 0, 0.1] }),
+    part(new CylinderGeometry(0.2, 0.26, 0.42, 10), "#d9963c", { p: flat(1.78, grip), r: lie }),
+    part(new CylinderGeometry(0.23, 0.18, 1.2, 10), "#6e4326", { p: flat(2.55, grip), r: lie }),
+    part(new CylinderGeometry(0.25, 0.25, 0.12, 10), "#d9963c", { p: flat(3.18, grip), r: lie }),
+    part(new SphereGeometry(0.22, 10, 7), "#d9963c", { p: flat(3.38, grip) }),
+  ]);
+  const pane = part(new RingGeometry(0.001, 1.32, 44, 6), "#ffffff");
+  const at = pane.attributes.position, c = pane.attributes.color;
+  const core = new Color("#c99a48"), mid = new Color("#4a4260"), edge = new Color("#5f8ec4"), mix = new Color();
+  for (let i = 0; i < c.count; i++) {
+    const d = Math.hypot(at.getX(i), at.getY(i)) / 1.32;
+    if (d < 0.6) mix.copy(core).lerp(mid, d / 0.6); else mix.copy(mid).lerp(edge, (d - 0.6) / 0.4);
+    c.setXYZ(i, mix.r, mix.g, mix.b);
   }
-  const glows = [
-    ...GHOSTS.map((g) => ({ p: [g.x, 0.5, g.z], s: 0.62, c: "#c9d2ff", a: 0.22 })),
-    { p: MOON, s: 3.4, c: "#ff1a3c", a: 0 },
-    { p: [0, 0.16, 0], s: 3.6, c: "#ff2a48", a: 0, mode: 1 },
+  const glint = (r, w, from, span) => part(new RingGeometry(r - w, r, 16, 1, from, span), "#d8ecff", { p: [0, 0, 0.03] });
+  return { brass, lens: merge([pane, glint(1.12, 0.16, 1.75, 0.95), glint(1.12, 0.16, 2.85, 0.16), glint(1.05, 0.08, 5.2, 0.5)]) };
+}
+
+// the shaft from the lens (y = 1) down to the lit spot (y = 0)
+function shaft() {
+  const g = part(new CylinderGeometry(1.15, 0.95, 1, 28, 1, true), "#ffffff", { p: [0, 0.5, 0] });
+  const at = g.attributes.position, c = g.attributes.color, warm = new Color("#ffd58a");
+  for (let i = 0; i < c.count; i++) {
+    // dark at its two flanks, so the shaft has no hard edge
+    const k = (at.getY(i) > 0.5 ? 0.2 : 0.07) * (at.getZ(i) / Math.hypot(at.getX(i), at.getZ(i))) ** 2;
+    c.setXYZ(i, warm.r * k, warm.g * k, warm.b * k);
+  }
+  return g;
+}
+
+function build() {
+  const solid = [
+    part(new TorusGeometry(RING, 0.62, 5, 48), "#2b2a62", { r: [Math.PI / 2, 0, 0], s: [1, 1, 0.22] }),
+    part(new CylinderGeometry(1.9, 2.1, 0.12, 40), "#232a6a", { p: [0, 0.06, 0] }),
   ];
-  return { solid: merge(solid), lit: merge(lit), moon: merge(moon), ghost: tiny("#dfe6ff", "#4a5290"), threads: threads(), glows: quads(glows) };
+  const lit = [
+    part(new TorusGeometry(1.95, 0.05, 5, 48), "#c98a3c", { p: [0, 0.14, 0], r: [Math.PI / 2, 0, 0] }),
+    part(new TorusGeometry(RING + 0.78, 0.04, 4, 64), "#6f86e0", { p: [0, 0.06, 0], r: [Math.PI / 2, 0, 0] }),
+  ];
+  const glows = [
+    { p: [0, 0.24, 0], s: 2.7, c: "#ffc765", a: 0.85, mode: 1 },
+    { p: [0, 0.25, 0], s: 1.25, c: "#fff0c4", a: 0.75, mode: 1 },
+    { p: LENS, s: 2.9, c: "#ffc765", a: 0.28 },
+    ...GHOSTS.map((g) => ({ p: [g.x, 0.5, g.z], s: 0.62, c: "#c9d2ff", a: 0.16 })),
+  ];
+  return { solid: merge(solid), lit: merge(lit), ghost: tiny("#dfe6ff", "#4a5290"), pictures: pictures(), threads: threads(), ...glass(), shaft: shaft(), glows: quads(glows) };
 }
 
 const dummy = new Object3D();
 const mix = new Color();
+const spot = new Vector3(), up = new Vector3(0, 1, 0), dir = new Vector3();
 const clamp01 = (x) => Math.min(1, Math.max(0, x));
 const ease = (x) => x * x * (3 - 2 * x);
-const point = [0, 0, 0], ahead = [0, 0, 0];
-
-function along(out, g, k, u, t) {
-  const v = 1 - u;
-  const cx = g.x * (1 - 0.12 * k), cz = g.z * (1 - 0.12 * k), cy = 3.4 + 1.2 * k;
-  const ex = g.x * (1 - k), ez = g.z * (1 - k), ey = 4.5 + (MOON[1] - 4.5) * k;
-  const wave = Math.sin(u * 7 - t * 2.2 + g.a * 5) * 0.11 * u * (1 - u * k);
-  out[0] = v * v * g.x + 2 * v * u * cx + u * u * ex + wave;
-  out[1] = v * v * 0.75 + 2 * v * u * cy + u * u * ey;
-  out[2] = v * v * g.z + 2 * v * u * cz + u * u * ez + wave;
-  // wound round the moon as they reach it
-  const wind = k * Math.max(0, u - 0.6) / 0.4;
-  out[0] += Math.cos(g.a * 3 + u * 9 + t) * 0.42 * wind * (1.15 - u);
-  out[1] += Math.sin(g.a * 3 + u * 9 + t) * 0.42 * wind * (1.15 - u);
-  return out;
-}
 
 export default function Collapse() {
-  const ref = useRef(), ghosts = useRef(), moon = useRef();
+  const ref = useRef(), ghosts = useRef(), lens = useRef(), beam = useRef();
   const g = useMemo(build, []);
-  const silk = useMemo(() => new MeshBasicMaterial({ vertexColors: true, transparent: true, opacity: 0.95, blending: AdditiveBlending, depthWrite: false, side: DoubleSide }), []);
-  const ghostly = useMemo(() => new MeshBasicMaterial({ vertexColors: true, transparent: true, opacity: 0.82 }), []);
+  const silk = useMemo(() => new MeshBasicMaterial({ vertexColors: true, transparent: true, blending: AdditiveBlending, depthWrite: false, side: DoubleSide, forceSinglePass: true }), []);
+  const ghostly = useMemo(() => new MeshBasicMaterial({ vertexColors: true, transparent: true, opacity: 0.96 }), []);
   const place = BELOW_BY_ID["u-collapse"];
 
   useFrame(() => {
     if (!seat(ref.current, place)) return;
     const t = T.value;
     const c = t % CYCLE;
-    const let_go = 1 - ease(clamp01((c - 11.5) / 1.6));
+    // the light rests on a seal, then crosses to the next
+    const step = t / HOP;
+    const a = ((Math.floor(step) + ease(clamp01((step % 1) * 1.6 - 0.6))) / N) * Math.PI * 2;
+    spot.set(Math.cos(a) * RING, 0.2, Math.sin(a) * RING);
+
     const pos = g.threads.attributes.position, col = g.threads.attributes.color;
-    let knot = 0, v = 0;
+    let v = 0;
     for (let i = 0; i < N; i++) {
       const ghost = GHOSTS[i];
-      const k = ease(clamp01((c - 3 - i * 0.11) / 1.8)) * let_go;
-      knot += k / N;
+      const k = ease(clamp01((c - 3 - i * 0.16) / 0.9)) * (1 - ease(clamp01((c - 11.5 - i * 0.07) / 0.9)));
+      const under = ease(clamp01(1.6 - Math.hypot(ghost.x - spot.x, ghost.z - spot.z)));
+      const y = 0.2 + Math.sin(t * 1.4 + i * 1.3) * 0.08;
+      const top = ghost.top + Math.sin(t * 1.1 + i * 2.1) * 0.1;
       for (let s = 0; s <= SEG; s++) {
         const u = s / SEG;
-        along(point, ghost, k, u, t);
-        along(ahead, ghost, k, Math.min(1, u + 0.04) === u ? u - 0.04 : u + 0.04, t);
-        const dx = ahead[0] - point[0], dy = ahead[1] - point[1];
-        const l = Math.hypot(dx, dy) || 1;
-        const w = (0.042 + 0.02 * Math.sin(u * 12 - t * 5 + i)) * (1 - 0.5 * u * u);
-        const ox = (-dy / l) * w, oy = (dx / l) * w;
-        pos.array[v] = point[0] + ox; pos.array[v + 1] = point[1] + oy; pos.array[v + 2] = point[2];
-        pos.array[v + 3] = point[0] - ox; pos.array[v + 4] = point[1] - oy; pos.array[v + 5] = point[2];
-        mix.copy(ghost.hue).lerp(RED, clamp01(k * 1.6 - (1 - u) * 0.6));
-        const bright = (0.3 + 0.7 * u) * (s === SEG ? 1 - k : 1) * (0.8 + 0.6 * Math.max(0, Math.sin(u * 9 - t * 4 + i * 2)) ** 6);
+        const x = ghost.x + Math.sin(u * 6 - t * 2 + ghost.a * 5) * 0.09 * Math.sin(u * Math.PI);
+        const py = y + 0.6 + u * (top - y - 0.6);
+        pos.array[v] = x + 0.022; pos.array[v + 1] = py; pos.array[v + 2] = ghost.z;
+        pos.array[v + 3] = x - 0.022; pos.array[v + 4] = py; pos.array[v + 5] = ghost.z;
+        mix.copy(ghost.hue).lerp(GOLD, k).multiplyScalar(0.12 + 0.52 * u + 0.24 * under);
         for (let e = 0; e < 6; e += 3) {
-          col.array[v + e] = mix.r * bright; col.array[v + e + 1] = mix.g * bright; col.array[v + e + 2] = mix.b * bright;
+          col.array[v + e] = mix.r; col.array[v + e + 1] = mix.g; col.array[v + e + 2] = mix.b;
         }
         v += 6;
       }
-      dummy.position.set(ghost.x, 0.2 + Math.sin(t * 1.4 + i * 1.3) * 0.11 + 0.1 * k, ghost.z);
-      dummy.rotation.set(-0.3 * k, ghost.turn, Math.sin(t * 0.9 + i) * 0.1);
-      dummy.scale.setScalar(1.15);
+      const size = 0.23 * (1 + 0.4 * under);
+      dummy.position.set(ghost.x, top + 0.2, ghost.z);
+      dummy.rotation.set(-0.5, Math.sin(t * 0.8 + i) * 0.35, 0);
+      // the picture flips like a card: its own answer on one side, the gold star on the other
+      const star = k > 0.5;
+      g.pictures.mesh.setGeometryIdAt(i, g.pictures.ids[star ? 0 : 1 + (i % PICTURES.length)]);
+      g.pictures.mesh.setColorAt(i, star ? GOLD : ghost.hue);
+      dummy.scale.set(size * Math.max(0.05, Math.abs(1 - 2 * k)), size, size);
+      dummy.updateMatrix();
+      g.pictures.mesh.setMatrixAt(i, dummy.matrix);
+      dummy.position.set(ghost.x, y, ghost.z);
+      dummy.rotation.set(-0.3 * under, ghost.turn, Math.sin(t * 0.9 + i) * 0.1);
+      dummy.scale.setScalar(1.15 + 0.12 * under);
       dummy.updateMatrix();
       ghosts.current.setMatrixAt(i, dummy.matrix);
+      ghosts.current.setColorAt(i, mix.copy(DUSK).lerp(LAMP, under));
     }
     pos.needsUpdate = true;
     col.needsUpdate = true;
     ghosts.current.instanceMatrix.needsUpdate = true;
-    const full = ease(clamp01((knot - 0.15) / 0.85));
-    moon.current.scale.setScalar(Math.max(0.001, full) * (1 + 0.03 * Math.sin(t * 3)));
-    moon.current.visible = full > 0.01;
-    moon.current.rotation.set(-0.32, 0, t * 0.35);
-    const alpha = g.glows.attributes.aColor;
-    alpha.setW(N, 0.65 * full);
-    alpha.setW(N + 1, 0.55 * full);
-    alpha.needsUpdate = true;
+    ghosts.current.instanceColor.needsUpdate = true;
+
+    lens.current.position.set(LENS[0], LENS[1] + Math.sin(t * 0.9) * 0.08, LENS[2]);
+    lens.current.rotation.set(-0.6 + Math.sin(a) * 0.12, Math.cos(a) * 0.24, 0.1 + Math.sin(t * 0.5) * 0.04);
+    dir.copy(lens.current.position).sub(spot);
+    beam.current.position.copy(spot);
+    beam.current.scale.set(1, dir.length(), 1);
+    beam.current.quaternion.setFromUnitVectors(up, dir.normalize());
+    const at = g.glows.attributes.aAt;
+    at.setXY(0, spot.x, 0.24); at.setZ(0, spot.z);
+    at.setXY(1, spot.x, 0.25); at.setZ(1, spot.z);
+    at.needsUpdate = true;
   });
 
   return (
@@ -144,10 +204,14 @@ export default function Collapse() {
       <mesh geometry={g.solid} material={SOLID} />
       <mesh geometry={g.lit} material={LIT} />
       <instancedMesh ref={ghosts} args={[g.ghost, ghostly, N]} frustumCulled={false} />
-      <mesh ref={moon} geometry={g.moon} material={LIT} position={MOON} />
+      <primitive object={g.pictures.mesh} />
+      <group ref={lens}>
+        <mesh geometry={g.brass} material={GEM} />
+        <mesh geometry={g.lens} material={silk} renderOrder={6} />
+      </group>
+      <mesh ref={beam} geometry={g.shaft} material={silk} frustumCulled={false} renderOrder={5} />
       <mesh geometry={g.threads} material={silk} frustumCulled={false} renderOrder={4} />
-      <mesh geometry={g.glows} material={GLOW} renderOrder={3} />
+      <mesh geometry={g.glows} material={GLOW} frustumCulled={false} renderOrder={3} />
     </group>
   );
 }
-
