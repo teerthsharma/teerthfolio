@@ -1,5 +1,5 @@
 // The first one stops a metre from the lens. Octagons of orange light open from the point, ring after ring, to the edges of the frame.
-import { embers, field, HIT, LOOK, oval, portrait, sea, spears } from "./unit-seal-kit.js";
+import { embers, field, HIT, LOOK, oval, portrait, ROSETTE, sea, spears } from "./unit-seal-kit.js";
 import { flipper } from "./unit-seal.js";
 import { hash, inCubic, outBack, outCubic, ramp, smooth } from "../fx.js";
 import { mix } from "../painter.js";
@@ -23,12 +23,9 @@ void main() {
     c += vec3(1.1, .5, .05) * smoothstep(2.2, .6, abs(e + 17.)) * .8;
     float st = 6.28318 / (16. + 4. * fk), a = (floor(an / st + .5 * mod(fk, 2.)) + .5 - .5 * mod(fk, 2.)) * st;
     vec2 dir = vec2(cos(a), sin(a)), h = q - dir * (r + 52.) / oct(dir);
-    float R = 23. + 3. * fk, l = length(h * vec2(1., 1.12)), ha = atan(h.y, h.x);
-    float seg = smoothstep(.36, .46, noise(vec2(ha * 2.3 + a * 7., fk * 3.)));
-    float ring = smoothstep(R * .34, R * .22, abs(l - R * (.9 + .12 * sin(ha * 2. + a * 7.)))) * seg;
-    float core = .7 * smoothstep(R * .56, R * .4, length(h - R * .16 * vec2(cos(a * 5.), sin(a * 3.))) * (1. + .3 * sin(ha * 2. + a * 11.)));
-    float on = (.55 + 1.3 * fresh) * step(.02, ramp(r + 52.));
-    c += (vec3(1.9, 1.2, .14) * ring + vec3(.85, .34, .01) * core) * on;
+    vec2 spot = rosette(h, (23. + 3. * fk) * .68, floor(an / st + .5 * mod(fk, 2.)) + fk * 41.);
+    float on = (.55 + 1.3 * fresh) * step(.02, ramp(r + 52.)) * step(mod(fk, 2.), .5);
+    c += (vec3(1.9, 1.2, .14) * spot.x + vec3(.75, .28, .0) * spot.y) * on;
   }
   vec2 h = q / 52.; vec2 a = mod(h, vec2(1, 1.732)) - vec2(.5, .866), b = mod(h - vec2(.5, .866), vec2(1, 1.732)) - vec2(.5, .866);
   vec2 g = dot(a, a) < dot(b, b) ? a : b, id = floor((h - g) * 2. + .5); vec2 ag = abs(g);
@@ -61,7 +58,7 @@ function lance(P, near, shudder, hot) {
 }
 
 export function shot7(F, t) {
-  if (!F.air.UL7_OUTER) F.shader("UL7_OUTER", "float ramp(float r) { return clamp((uB.z - r - 20.) / 60., 0., 1.); }" + OUTER);
+  if (!F.air.UL7_OUTER) F.shader("UL7_OUTER", ROSETTE + "float ramp(float r) { return clamp((uB.z - r - 20.) / 60., 0., 1.); }" + OUTER);
   const hit = t - CONTACT, inn = inCubic(ramp(0, CONTACT, t)), push = 0.035 * ramp(CONTACT, 1.1, t);
   const front = hit < 0 ? 0 : 90 + 1750 * outCubic(ramp(0, 0.8, hit));
   const flare = hit < 0 ? 0 : Math.exp(-hit * 5), lit = smooth(0, 0.1, hit);
@@ -96,10 +93,16 @@ export function shot7(F, t) {
     for (let i = 0; i < 7; i++) {
       const a = 1.7 + 0.62 * i + hash(i), r = 260 + 640 * outCubic(ramp(0, 1.3, hit)) * (0.6 + 0.6 * hash(i + 2)), x = TIP[0] + r * Math.cos(a), y = TIP[1] + r * Math.sin(a) * 0.8, s = 12 + 26 * hash(i + 5), rot = hit * (2 + 3 * hash(i)) + i, flat = 0.35 + 0.65 * Math.abs(Math.cos(rot * 1.3));
       const hex = Array.from({ length: 6 }, (_, k) => [x + s * Math.cos(rot + k * 1.047), y + s * flat * Math.sin(rot + k * 1.047), 1]);
-      if (Math.hypot(x - 630, (y - 370) * 1.1) < 330) continue;
+      if (y > 525 || Math.hypot(x - 630, (y - 370) * 1.1) < 330) continue;
       P.fill(hex, { col: [1.2, 0.45, 0.03], a1: 0.3, wob: 0 });
       P.line([...hex, hex[0]], [3, 3], [2.4, 1.1, 0.15], { wob: 0 });
     }
+  });
+  // under 'Halt.' the armour falls into one hard black shadow, one thin orange edge on the collar
+  const collar = [[-60, 640], [150, 600], [236, 546], [370, 540], [520, 556], [640, 578], [760, 556], [920, 540], [1190, 546], [1340, 590]].map(([x, y]) => [x, y, 1]);
+  if (hit >= 0) F.cels((P) => {
+    P.fill([...collar, [1340, 800, 1], [-60, 800, 1]], { col: "#0a0208", a1: smooth(0, 0.04, hit), wob: 0 });
+    P.line(collar.slice(3, 8), [0, 4, 5, 4, 0], [1.3, 0.55, 0.08], { wob: 0 });
   });
   return { ...LOOK, bloom: 0.62, flash: hit < 0 ? 0 : 0.45 * Math.exp(-hit * 14), flashC: [1, 0.7, 0.3] };
 }

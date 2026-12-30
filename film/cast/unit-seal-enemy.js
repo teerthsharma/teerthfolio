@@ -161,6 +161,73 @@ void main() {
   o = vec4(c, 1);
 }`;
 
-export function loadEnemy(F) { F.shader("UE_ANGEL", ANGEL); }
+// The struck eye at point blank, drawn flat so it stays sharp: uB the wound on screen, px per eye cell, the buckle. uA.x: seconds since the drive
+const STRUCK = SKYLINE + glsl`
+const float HZ = 626., RW = 4.1, H = .62;
+vec4 ball(vec2 p) {
+  vec2 d = p - uB.xy; float a = uA.x;
+  vec2 w = (p + d * uB.w * exp(-dot(d, d) / 52900.) - uB.xy) / uB.z;
+  float r = length(w);
+  if (r > RW) return vec4(0);
+  vec2 uv = w * (RW * asin(min(r / RW, .999)) / max(r, 1e-4));
+  uv = mat2(.964, .267, -.267, .964) * uv;
+  float j = floor(uv.y / H + .5), xo = uv.x - .5 * mod(j, 2.), i = floor(xo + .5);
+  vec2 e = vec2(xo - i, uv.y - j * H), at = vec2(i + .5 * mod(j, 2.), j * H);
+  float ring = floor(length(at) / .9 + .4), shut = clamp((a - .42 - .2 * ring) / .09, 0., 1.), open = 1. - shut;
+  bool white = mod(j, 2.) > .5;
+  float x = e.x / .45, base = max(0., 1. - x * x), hh = .265 * pow(base, .75), px = 1. / uB.z, iw = max(.017, 3.2 * px);
+  float top = mix(.085 * base, -hh, open), bot = mix(.085 * base, hh * .88, open);
+  float in_ = smoothstep(-px, px, e.y - top) * smoothstep(-px, px, bot - e.y) * step(abs(x), 1.);
+  vec3 c = white ? vec3(.84, .82, .76) : vec3(.022, .008, .038);
+  c *= .86 + .28 * fbm(uv * 9.);
+  vec3 ink = white ? vec3(.02, .0, .03) : vec3(.9, .87, .82);
+  vec3 sc = mix(vec3(.62, .48, .52), vec3(.97, .94, .87), smoothstep(0., .13, min(e.y - top, bot - e.y)) * smoothstep(1., .55, abs(x)));
+  sc = mix(sc, vec3(.62, .1, .14), .55 * smoothstep(.56, .8, fbm(e * vec2(16., 38.))) * smoothstep(.35, .9, abs(x)));
+  vec2 q = e + clamp(at * .022, -.09, .09); float ir = length(q), an = atan(q.y, q.x);
+  vec3 iris = mix(vec3(1.25, .08, .06), vec3(.3, .0, .05), smoothstep(.07, .2, ir)) * (.6 + .9 * noise(vec2(an * 14., ir * 22.)));
+  sc = mix(sc, iris, smoothstep(.21 + px, .21 - px, ir));
+  sc = mix(sc, vec3(.05, .0, .02), smoothstep(px * 2., 0., abs(ir - .21) - .008));
+  sc = mix(sc, vec3(.006, .0, .008), smoothstep(.082 + px, .082 - px, ir));
+  sc += vec3(1.5, 1.35, 1.3) * smoothstep(.036 + px, .036 - px, length(q - vec2(.085, -.075)));
+  sc *= 1. - .5 * smoothstep(.09, 0., e.y - top);
+  c = mix(c, sc, in_);
+  float line = smoothstep(iw + px, iw - px, abs(e.y - top) - .004 * base) + smoothstep(iw * .7 + px, iw * .7 - px, abs(e.y - bot));
+  c = mix(c, ink, clamp(line, 0., 1.) * step(abs(x), 1.04));
+  c = mix(c, ink, .7 * smoothstep(iw * .5 + px, iw * .5 - px, abs(e.y - top + .065 * base + .012)) * step(abs(x), .86));
+  float lash = step(top, e.y) * step(e.y, top + .11 * base) * smoothstep(.2, .08, abs(fract((x - (e.y - top) * x * 2.2) * 4.) - .5));
+  c = mix(c, ink, lash * shut * step(abs(x), 1.));
+  c = mix(c, vec3(0), smoothstep(.04, .016, H * .5 - abs(e.y)));
+  vec3 n = vec3(w / RW, sqrt(max(0., 1. - r * r / (RW * RW))));
+  float ld = dot(n, normalize(vec3(.75, -.4, .45)));
+  c *= mix(.22, 1., smoothstep(-.02, .06, ld)) * mix(vec3(.75, .68, 1.), vec3(1), smoothstep(0., .1, ld));
+  c *= (1. - .5 * shut) * mix(1., .5, smoothstep(.75, 1.35, a));
+  float l = length(d), ca = atan(d.y, d.x);
+  c *= 1. - clamp(uB.w * 2.2, 0., 1.) * smoothstep(.62, .78, noise(vec2(ca * 13., l * .006))) * smoothstep(330., 90., l);
+  c += vec3(.55, .04, .07) * smoothstep(.8, .99, r / RW) * smoothstep(-.1, .7, w.y / RW);
+  c += vec3(.3, .36, .4) * smoothstep(.93, .995, r / RW) * smoothstep(.0, .8, dot(w / RW, vec2(.8, -.5)));
+  c = mix(c, vec3(0), smoothstep(RW - 9. * px, RW - 5. * px, r));
+  return vec4(c, 1);
+}
+void main() {
+  vec2 p = sheet();
+  vec4 s;
+  if (p.y < HZ) s = ball(p);
+  else {
+    float y = p.y - HZ;
+    vec4 m = ball(vec2(p.x + 6. * (noise(vec2(p.x * .03, y * .3 - uT)) - .5), HZ - y * 4.));
+    vec3 c = mix(vec3(.17, .008, .022), vec3(.028, .0, .008), smoothstep(0., 90., y)) + m.rgb * vec3(.62, .12, .15) * exp(-y / 75.);
+    c += vec3(.6, .1, .1) * smoothstep(.72, .82, noise(vec2(p.x * .012 + uT * .2, y * .5))) * exp(-y / 40.);
+    c += vec3(.9, .2, .18) * smoothstep(1.6, .2, abs(y - 1.));
+    s = vec4(c, 1);
+  }
+  vec3 lo = town(p, vec3(0), HZ, .62), hi = town(p, vec3(1), HZ, .62), thru = hi - lo;
+  vec2 win = p - vec2(1010., HZ - 8.);
+  lo += vec3(1.8, 1.1, .3) * step(box(win, vec2(0), vec2(4., 5.)), 0.) + vec3(.6, .3, .05) * exp(-length(win) / 17.);
+  float a = 1. - clamp(thru.g, 0., 1.) * (1. - s.a);
+  o = vec4(lo + s.rgb * thru, a);
+}`;
+export const struck = (F, t, { at, size, buckle, a }) => F.sky("UE_HIT", { t, b: [...at, size, buckle], a: [a, 0, 0], blend: "over" });
+
+export function loadEnemy(F) { F.shader("UE_ANGEL", ANGEL); F.shader("UE_HIT", STRUCK); }
 // open: the eyes on the bands, 0..1. first: the yellow one. spin: the bands' turn (0.5 puts the yellow eye dead ahead). bloom: petals. wave: px gone dark
 export function angel(F, t, { open = 1, first = 0, spin = 0.5, bloom = 1, wave = 0, cam } = {}) { F.sky("UE_ANGEL", { t, k: open, b: [first, spin, bloom, wave], aa: 0, ...cam }); }

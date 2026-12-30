@@ -38,19 +38,20 @@ function plate(P, q, [lit, base], o = {}) {
 const oval = (x, y, rx, ry = rx, n = 18) => Array.from({ length: n }, (_, i) => [x + rx * Math.cos((i / n) * 6.2832), y + ry * Math.sin((i / n) * 6.2832)]);
 const glow = (P, x, y, r, col, z = 0) => P.fill(oval(x, y, r), { z, col, add: 1, soft: r * 0.8, wob: 0 });
 
+// the lab's mark, in enamel: one big leopard rosette on silver fur, six more cut by the violet-black rim
 export function mark(P, x, y, r, z = 0) {
-  P.fill(oval(x, y, r * 1.2), { z, col: "#120a10", ink: INK, inkW: 3 });
-  P.fill(oval(x, y, r * 1.09), { z, col: PAL.bone[0] });
-  const disc = oval(x, y, r * 0.93);
-  P.fill(disc, { z, col: "#eeb234", ink: INK, inkW: 2 });
-  // broken rosettes: an open ring round a darker gold middle
-  [[0, 0.02], [0.6, -0.3], [0.04, -0.62], [-0.58, -0.3], [-0.55, 0.36], [0.06, 0.64], [0.6, 0.34]].forEach(([u, v], i) => {
-    const cx = x + u * r, cy = y + v * r, R = r * (0.2 + 0.025 * hash(i + 3)), at = (t, k = 1) => [cx + R * k * Math.cos(t), cy + R * k * 0.9 * Math.sin(t)];
-    P.fill(Array.from({ length: 8 }, (_, k) => at(k * 0.785, 0.62 + 0.2 * hash(i * 9 + k))), { z, col: "#b06c10", clip: disc, wob: 0.4 });
-    let a = 6.28 * hash(i + 11);
-    for (const span of [1.9, 1.3, 1.1]) { P.line([0, 1, 2, 3].map((k) => at(a + (span * k) / 3, 1.08)), [R * 0.3, R * 0.7, R * 0.65, R * 0.25], "#1a0c04", { z, clip: disc, wob: 0.4 }); a += span + 0.66; }
-  });
-  for (const [u, v] of [[0.3, -0.2], [-0.28, -0.04], [0.32, 0.26], [-0.2, 0.34], [-0.76, 0.04], [0.8, 0.02], [0.3, -0.76]]) P.fill(oval(x + u * r, y + v * r, r * 0.05, r * 0.04, 7), { z, col: "#1a0c04", clip: disc, wob: 0.4 });
+  P.fill(oval(x, y, r * 1.2), { z, col: "#1c0a30", ink: INK, inkW: 3 });
+  P.fill(oval(x, y, r), { z, col: PAL.acid[0] });
+  const disc = oval(x, y, r * 0.94);
+  P.fill(disc, { z, col: "#dfe4ee", col2: "#98a1b6", grad: [x - r * 0.5, y - r * 0.6, x + r * 0.5, y + r * 0.7], hard: 0.4, ink: "#1c0a30", inkW: 2.5 });
+  const blot = (cx, cy, rx, ry, a, seed) => P.fill(Array.from({ length: 9 }, (_, k) => { const t = k * 0.698, m = 0.75 + 0.5 * hash(seed * 9 + k), u = rx * m * Math.cos(t), v = ry * m * Math.sin(t); return [cx + u * Math.cos(a) - v * Math.sin(a), cy + u * Math.sin(a) + v * Math.cos(a)]; }), { z, col: "#0c0610", clip: disc, wob: 0.3 });
+  const rosette = (cx, cy, R, n, turn, seed) => {
+    P.fill(oval(cx, cy, R * 0.66, R * 0.6, 9), { z, col: "#f0b023", col2: "#b06a08", grad: [cx, cy - R * 0.6, cx, cy + R * 0.6], hard: 0.4, clip: disc, wob: 1.4 });
+    for (let i = 0; i < n; i++) { const a = turn + (i * 6.2832) / n + 0.3 * (hash(seed + i) - 0.5); blot(cx + R * Math.cos(a), cy + R * Math.sin(a), R * (0.22 + 0.1 * hash(seed + i + 3)), R * (0.3 + 0.18 * hash(seed + i + 7)), a, seed + i); }
+  };
+  rosette(x, y, r * 0.38, 5, 0.3, 2);
+  for (let i = 0; i < 6; i++) { const a = 0.55 + i * 1.047; rosette(x + r * 0.9 * Math.cos(a), y + r * 0.9 * Math.sin(a), r * 0.2, 4, i * 1.7, 20 + 5 * i); }
+  P.line([-2.75, -2.35, -1.95, -1.55].map((a) => [x + r * 0.76 * Math.cos(a), y + r * 0.76 * Math.sin(a)]), [0, r * 0.14, r * 0.1, 0], [1.25, 1.3, 1.45], { z, a1: 0.9, clip: disc, wob: 0 });
 }
 
 function pylon(P, m) {
@@ -79,7 +80,7 @@ function armour(P, o) {
     plate(P, m([[246, 640, 1], [340, 618], [430, 578], [426, 620], [336, 668], [256, 690, 1]]), PAL.deep);
   }
   mark(o.raw, 372, 450, 60);
-  o.raw.fill(oval(372, 450, 72), { col: NIGHT, a1: 0.42 * (1 + 0.8 * (o.dim ?? 0)), wob: 0 });
+  o.raw.fill(oval(372, 450, 72), { col: NIGHT, a1: 0.3 * (1 + 1.4 * (o.dim ?? 0)), wob: 0 });
   for (const m of sides) {
     plate(P, m([[544, 368, 1], [494, 398], [478, 452], [522, 494], [606, 510, 1], [582, 446]]), PAL.deep);
     P.line(m([[540, 384], [500, 408], [490, 450], [526, 482], [598, 500]]), [3, 8, 8, 6, 2], PAL.acid[0]);
@@ -101,12 +102,12 @@ const TOP = [[534, 189, 1], [553, 187], [574, 189], [594, 196], [613, 209, 1]];
 const BOT = [[613, 209, 1], [598, 215], [578, 217], [558, 212], [545, 202], [534, 189, 1]];
 const under = (x) => { const l = BOT.slice().reverse(); let i = 0; while (i < l.length - 2 && l[i + 1][0] < x) i++; return mix(l[i][1], l[i + 1][1], Math.max(0, Math.min(1, (x - l[i][0]) / (l[i + 1][0] - l[i][0] || 1)))); };
 // half-lidded, a near-white core and a green iris in a black socket: the brightest thing on him
-function eyes(P, open, lamp, shut) {
+function eyes(P, open, lamp, shut, look = [0, 0]) {
   P.fill(both([[640, 178], [580, 158], [520, 166], [500, 200], [526, 232], [578, 240], [618, 228], [640, 238]]), { z: 11, col: "#040207", soft: 2 });
   for (const m of sides) {
     const top = TOP.map(([x, y, c], i) => (i === 0 || i === 4 ? [x, y, c] : [x, mix(under(x) - 3, y, open), c]));
     if (shut) { P.line(m([[534, 192], [556, 206], [584, 212], [613, 209]]), [1, 5, 5, 1], [0.3 * lamp, 0.8 * lamp, 0.1 * lamp], { z: 15, wob: 0 }); continue; }
-    const shape = m([...top, ...BOT.slice(1, -1)]), [c] = m([[577, 204]]), cl = { z: 14, clip: shape, wob: 0 };
+    const shape = m([...top, ...BOT.slice(1, -1)]), [[cx, cy]] = m([[577, 204]]), c = [cx + look[0], cy + look[1]], cl = { z: 14, clip: shape, wob: 0 };
     const ring = (r, col, o) => P.fill(oval(c[0], c[1], r, r), { ...cl, col, ...o });
     P.fill(shape, { z: 14, col: [1.5 * lamp, 2.1 * lamp, 0.9 * lamp], col2: [2.5 * lamp, 2.7 * lamp, 2.1 * lamp], grad: [c[0], 192, c[0], 212], hard: 0.3, wob: 0 });
     ring(12.5, [0.3 * lamp, 0.9 * lamp, 0.03 * lamp]);
@@ -128,7 +129,7 @@ export function head(P, o = {}) {
   }
   P.with(pads, () => sealHead(P, { grin: 0, four: false, open: 0, low: 0, pal: FUR, t }));
   if (roar > 0) maw(P, roar);
-  eyes(o.raw, lid, lamp, shut || lamp < 0.05);
+  eyes(o.raw, lid, lamp, shut || lamp < 0.05, o.look);
   for (const m of sides) {
     plate(P, m([[514, 148, 1], [486, 200], [476, 282], [496, 352], [548, 392, 1], [558, 366], [534, 326], [526, 286], [530, 248], [524, 218], [520, 184, 1]]), PAL.violet, { z: 18 });
     plate(P, m([[518, 220, 1], [560, 236], [598, 232, 1], [566, 252], [536, 266], [524, 294, 1], [516, 258]]), PAL.acid, { z: 19, inkW: 3.6 });
@@ -181,7 +182,7 @@ export function head(P, o = {}) {
 export function body(P, o = {}) { armour(P, o); }
 
 const quarter = (yaw) => (x, y) => [640 + (x - 640) * (1 - 0.42 * yaw * Math.sign(x - 640) * Math.sign(yaw || 1)), y];
-// o: t, lid, shut, glow, broken, roar, tremble, dim 0..1, key (colour), yaw, pitch, roll
+// o: t, lid, shut, glow, look, broken, roar, tremble, dim 0..1, key (colour), yaw, pitch, roll
 export function bust(P, o = {}) {
   EDGE = o.key ?? KEY;
   const yaw = o.yaw ?? 0, D = shaded(P, o.dim ?? 0), q = { ...o, raw: P };

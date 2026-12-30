@@ -9,7 +9,7 @@ const sag = (a, b, d) => [a, [mix(a[0], b[0], 0.25), mix(a[1], b[1], 0.25) + d *
 const streak = (P, x, y, t, col, n, w, gap = 7) => { for (let i = 0; i < n; i++) { const k = 1 - i / n, dx = 3 * Math.sin(t * 2.3 + i * 1.7); P.line([[x + dx - w * (0.4 + 0.6 * hash(i)) * k, y + i * gap], [x + dx + w * (0.4 + 0.6 * hash(i + 7)) * k, y + i * gap]], [0.5, 2.6, 0.5], col.map((v) => v * k), { add: 1, soft: 1.6, wob: 0 }); } };
 
 // a house standing in the water, its wall's foot at (x, y); s its size. A small round head waits in the one window that is lit
-export function house(P, t, x, y, s, { lit = true, ring = 0 } = {}) {
+export function house(P, t, x, y, s, { lit = true, ring = 0, head = 0, mirror = true } = {}) {
   const at = (u, v, k) => [x + u * s, y + v * s, ...(k ? [k] : [])];
   const roof = [at(-92, -84, 1), at(-34, -136, 1), at(52, -134, 1), at(106, -84, 1)];
   const shell = [at(-78, 0, 1), at(-78, -88, 1), at(90, -88, 1), at(90, 0, 1)];
@@ -26,12 +26,13 @@ export function house(P, t, x, y, s, { lit = true, ring = 0 } = {}) {
   P.fill(oval(wx + w / 2, wy + h / 2, w * 1.5, h * 1.4), { col: [0.34, 0.17, 0.03], add: 1, soft: w * 1.3, wob: 0 });
   P.fill(box(wx, wy, w, h), { col: [2.3, 1.45, 0.5], col2: [1.6, 0.78, 0.2], grad: [wx, wy, wx + w, wy + h], hard: 0.3, ink: DARK, inkW: 3.4 * s, wob: 0 });
   P.fill([[wx, wy, 1], [wx + w * 0.34, wy, 1], [wx + w * 0.2, wy + h * 0.42], [wx + w * 0.08, wy + h * 0.6], [wx, wy + h, 1]], { col: "#8a2a16", col2: "#4a0e10", grad: [wx, wy, wx + w * 0.3, wy + h * 0.6], hard: 0.6, wob: 0 });
-  P.fill(oval(wx + w * 0.68, wy + h * 0.82, 10 * s, 10 * s), { col: DARK, clip: box(wx, wy, w, h), wob: 0 });
-  P.fill(oval(wx + w * 0.68, wy + h * 1.06, 15 * s, 11 * s), { col: DARK, clip: box(wx, wy, w, h), wob: 0 });
-  for (const m of [-1, 1]) P.line([[wx + w * 0.68 + m * 5 * s, wy + h * 0.84], [wx + w * 0.68 + m * 15 * s, wy + h * 0.87]], [1.3 * s, 0], DARK, { wob: 0 });
+  const hx = wx + w * (0.68 - 0.34 * head), hy = wy + h * (0.82 - 0.17 * head);
+  P.fill(oval(hx, hy, 10 * s, 10 * s), { col: DARK, clip: box(wx, wy, w, h), wob: 0 });
+  P.fill(oval(hx, hy + h * 0.24, 15 * s, 11 * s), { col: DARK, clip: box(wx, wy, w, h), wob: 0 });
+  for (const m of [-1, 1]) P.line([[hx + m * 5 * s, hy + h * 0.02], [hx + m * 15 * s, hy + h * 0.05]], [1.3 * s, 0], DARK, { wob: 0 });
   P.line([[wx + w / 2, wy], [wx + w / 2, wy + h]], [2.6 * s, 2.6 * s], DARK, { wob: 0 });
   P.line([[wx, wy + h * 0.36], [wx + w, wy + h * 0.36]], [2.6 * s, 2.6 * s], DARK, { wob: 0 });
-  streak(P, wx + w / 2, 2 * y - wy - h + 4, t, [1.3, 0.62, 0.12], 13, w * 0.55, 6.4 * s);
+  if (mirror) streak(P, wx + w / 2, 2 * y - wy - h + 4, t, [1.3, 0.62, 0.12], 13, w * 0.55, 6.4 * s);
 }
 // the level crossing: post, crossed boards, two lamps that take turns, the arm down
 export function crossing(P, t, x, y, s, { ring = 0, arm = 330 } = {}) {

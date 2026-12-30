@@ -41,8 +41,24 @@ void main() {
   o = vec4(c, 1);
 }`;
 
+// a leopard rosette: four or five short fat blots, none alike, in a rough ring round a darker middle. x: the blots, y: the middle
+export const ROSETTE = glsl`
+vec2 rosette(vec2 h, float R, float seed) {
+  float n = 4. + step(.5, hash(vec2(seed, 1.))), turn_ = 6.28318 * hash(vec2(seed, 2.)), ink = 0.;
+  for (int i = 0; i < 5; i++) {
+    float f = float(i); if (f >= n) break;
+    float a = turn_ + 6.28318 * f / n + .45 * (hash(vec2(seed + f, 3.)) - .5);
+    vec2 d = vec2(cos(a), sin(a)), q = h - d * R * (.86 + .3 * hash(vec2(seed + f, 7.))); q = vec2(dot(q, d), dot(q, vec2(-d.y, d.x)));
+    q.x += .55 * q.y * q.y / R; // each blot bends along the ring
+    float l = length(q / (R * vec2(.21 + .14 * hash(vec2(seed + f, 4.)), .3 + .26 * hash(vec2(seed + f, 5.))))) - 1. + .2 * sin(atan(q.y, q.x) * 2. + seed * 5. + f * 2.3);
+    ink = max(ink, smoothstep(.2, -.2, l));
+  }
+  return vec2(ink, smoothstep(R * .7, R * .56, length(h) * (1. + .2 * sin(atan(h.y, h.x) * 2. + seed))) * (1. - ink));
+}
+`;
+
 // octagons of orange light from uB.xy out to radius uB.z, amber leopard rosettes riding them, hexagons inside. uB.w: keep the face clear
-const FIELD = glsl`
+const FIELD = ROSETTE + glsl`
 float oct(vec2 q) { q = abs(q); return max(max(q.x, q.y), (q.x + q.y) * .7071); }
 void main() {
   vec2 p = sheet(), q = p - uB.xy;
@@ -56,16 +72,15 @@ void main() {
     if (mod(fk, 2.) > .5) {
       float n = 8. + 2. * fk, st = 6.28318 / n, a = (floor(an / st) + .5) * st;
       vec2 dir = vec2(cos(a), sin(a)), h = q - dir * r / oct(dir);
-      float R = 7. + 2.1 * fk, l = length(h), ha = atan(h.y, h.x);
-      ros += smoothstep(R * .4, R * .24, abs(l - R * (1. + .18 * sin(ha * 3. + a * 5.)))) * smoothstep(.36, .46, noise(vec2(ha * 2.3 + a * 7., fk * 3.))) * fade;
-      core += .7 * smoothstep(R * .56, R * .4, length(h - R * .16 * vec2(cos(a * 5.), sin(a * 3.))) * (1. + .3 * sin(ha * 2. + a * 11.))) * fade;
+      vec2 spot = rosette(h, (7. + 2.1 * fk) * .72, floor(an / st) + fk * 37.) * fade;
+      ros += spot.x; core += spot.y;
     }
   }
   vec2 h = q / 30.; vec2 a = mod(h, vec2(1, 1.732)) - vec2(.5, .866), b = mod(h - vec2(.5, .866), vec2(1, 1.732)) - vec2(.5, .866);
   vec2 g = abs(dot(a, a) < dot(b, b) ? a : b);
   c += smoothstep(.43, .5, max(g.x, dot(g, vec2(.5, .866)))) * .45 * smoothstep(min(uB.z, 260.), 40., d);
   float clear = 1. - .96 * uB.w * exp(-pow(length((p - vec2(620, 385)) / vec2(345, 325)), 6.));
-  vec3 col = (vec3(1.5, .52, .05) * c + vec3(.7, .18, .0) * glow + vec3(1.7, 1.05, .12) * ros + vec3(.75, .38, .02) * core) * clear;
+  vec3 col = (vec3(1.5, .52, .05) * c + vec3(.7, .18, .0) * glow + vec3(1.7, 1.05, .12) * ros + vec3(.7, .27, .0) * core) * clear;
   col += vec3(3., 2., .9) * exp(-length(q) / 11.) + vec3(1.4, .5, .05) * exp(-length(q) / 46.);
   o = vec4(col * uK, 1);
 }`;
@@ -92,7 +107,7 @@ void main() {
   o = vec4(col * al, al);
 }`;
 
-// stars under the black glass, round uB.xy; uK 0..1 puts them out from the farthest in. uB.z: one stays out
+// stars under the black glass, round uB.xy; uK 0..1 puts them out from the farthest in. uB.z: one stays out. uB.w: keep the last line's ground calm
 const STARS = glsl`
 void main() {
   vec2 p = sheet(); vec3 c = vec3(0);
@@ -105,7 +120,8 @@ void main() {
     c += vec3(.8, .86, 1.2) * (smoothstep(z, z * .4, l) * 1.6 + exp(-l / (z * 2.6)) * .25) * on * (.75 + .25 * sin(uT * 5. + f));
     c += vec3(1.4, .5, .45) * flare * (exp(-d.y * 1.6) * exp(-d.x / 9.) + exp(-d.x * 1.6) * exp(-d.y / 9.));
   }
-  o = vec4(c * uA.a, 0);
+  vec2 s = abs(vec2(vUv.x, 1. - vUv.y) * vec2(1280, 720) - vec2(1000, 600)) - vec2(250, 70);
+  o = vec4(c * uA.a * mix(1., smoothstep(0., 24., max(s.x, s.y)), uB.w), 0);
 }`;
 
 export function load(F) { loadKit(F); loadEnemy(F); F.shader("UL_SEA", SEA); F.shader("UL_FIELD", FIELD); F.shader("UL_SPEARS", SPEARS); F.shader("UL_STARS", STARS); }
@@ -113,7 +129,7 @@ export function load(F) { loadKit(F); loadEnemy(F); F.shader("UL_SEA", SEA); F.s
 export const sea = (F, t, { ring = 1, hz = 470, rain = 0, glow = 0, cam } = {}) => F.sky("UL_SEA", { t, b: [...HIT, hz, glow], k: ring, aa: rain, ...cam });
 export const field = (F, t, { at = HIT, r = 1600, k = 1, face = 0 } = {}) => F.sky("UL_FIELD", { t, b: [...at, r, face], k, blend: "add" });
 export const spears = (F, t, k, cam) => F.sky("UL_SPEARS", { t, k, blend: "over", ...cam });
-export const stars = (F, t, out, { a = 1, gone = 0, cam } = {}) => F.sky("UL_STARS", { t, b: [...PUP, gone, 0], k: out, aa: a, blend: "add", ...cam });
+export const stars = (F, t, out, { a = 1, gone = 0, calm = 0, cam } = {}) => F.sky("UL_STARS", { t, b: [...PUP, gone, calm], k: out, aa: a, blend: "add", ...cam });
 
 // one of the enemy's spears, its point at (x, y), the shaft running back along ang
 export function spear(P, x, y, ang, s = 1, gold = false) {

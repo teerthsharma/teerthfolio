@@ -1,13 +1,14 @@
 // The clamp breaks and it roars. Both flippers go into the field, tear it into a blade of light and drive it up: the eyes go out from the
 // wound like a city's lamps, and two pillars of light stand on the horizon like a gate.
 import { bust, flipper, PAL } from "./unit-seal.js";
-import { angel } from "./unit-seal-enemy.js";
-import { embers, field, LOOK, oval, portrait, sea } from "./unit-seal-kit.js";
+import { angel, struck } from "./unit-seal-enemy.js";
+import { field, LOOK, oval, portrait, sea } from "./unit-seal-kit.js";
 import { hash, turn } from "./seal-head.js";
 import { burst, inCubic, outBack, outCubic, ramp, smooth } from "../fx.js";
 import { mix } from "../painter.js";
 
-export const BREAK = 0.22, ROAR = 0.44, TEAR = 0.76, BLADE = 1.0;
+export const BREAK = 0.22, ROAR = 0.44, TEAR = 0.76, BLADE = 1.0, CONTACT = 2 / 24;
+const HOLD = 0.022;
 const INK = "#05020a", BONE = ["#f6eed6", "#8d7c66"];
 // drawn in the bust's own head space, so it stays on the face
 const onHead = (P, o, draw) => {
@@ -118,19 +119,101 @@ const rings = (P, x, y, a) => {
   for (let i = 0; i < 46; i++) { const th = ((i + hash(i + Math.floor(a * 24))) / 46) * 6.2832, r = 430 + 240 * hash(i + 5); P.line([[x + r * Math.cos(th), y + r * Math.sin(th)], [x + 1100 * Math.cos(th), y + 1100 * Math.sin(th)]], [0, 4 + 12 * hash(i + 2)], i % 3 ? "#0a0208" : [1.2, 0.35, 0.05], { wob: 0 }); }
 };
 
-// the rift the claws pull open in the field: w its half width
-function rift(P, w, t, k = 1) {
-  const side = (s, m = 1) => Array.from({ length: 13 }, (_, i) => { const y = -40 + 68 * i, w2 = w * m, bulge = Math.exp(-(((y - 350) / 250) ** 2)); return [650 + s * (w2 * bulge * (0.7 + 0.6 * hash(i * 3 + s + 5)) + 3) + 18 * (0.5 - y / 720), y, 1]; });
-  const q = [...side(1), ...side(-1).reverse()];
-  P.fill(q, { col: [1.4, 0.55, 0.05], add: 1, soft: 40, a1: k, wob: 2 });
-  P.fill(q, { col: [2.2, 0.95, 0.04], a1: k, soft: 2, wob: 3 });
-  P.fill([...side(1, 0.66), ...side(-1, 0.66).reverse()], { col: [3, 2.3, 0.8], a1: k, soft: 10, wob: 6 });
-  P.fill([...side(1, 0.3), ...side(-1, 0.3).reverse()], { col: [3, 3, 2.6], a1: k, soft: 6, wob: 8 });
-  for (let i = 0; i < 9; i++) {
-    const y = 130 + 56 * i + 30 * hash(i + 2), h = w * Math.exp(-(((y - 350) / 250) ** 2)) * 1.05, sag = (hash(i + 8) - 0.5) * 90;
-    P.line([[650 - h, y], [650, y + sag], [650 + h, y + 14 * (hash(i) - 0.5)]], [9, 1.5, 9], i % 3 ? [1.6, 0.45, 0.0] : [0.35, 0.04, 0.0], { a1: k, wob: 1 });
+const torn = (a, b, n, amp, seed) => Array.from({ length: n }, (_, i) => {
+  const u = i / (n - 1), j = i && i < n - 1 ? (i % 2 ? 1 : -1) * amp * (0.35 + hash(seed + i)) : 0, dx = b[0] - a[0], dy = b[1] - a[1], l = Math.hypot(dx, dy) || 1;
+  return [a[0] + dx * u - (dy / l) * j, a[1] + dy * u + (dx / l) * j, 1];
+});
+// the tear the claws drag open in the field: w its half width
+function rift(P, w) {
+  const l = torn([652, 60], [640, 660], 13, 34, 3).map(([x, y], i) => [x - w * Math.sin((i / 12) * Math.PI) * (0.75 + 0.5 * hash(i)), y, 1]);
+  const r = torn([652, 60], [640, 660], 14, 34, 41).map(([x, y], i) => [x + w * Math.sin((i / 13) * Math.PI) * (0.75 + 0.5 * hash(i + 7)), y, 1]);
+  const q = [...l, ...r.slice().reverse()];
+  P.fill(q, { col: [1.3, 0.45, 0.03], add: 1, soft: 36, wob: 0 });
+  P.fill(q, { col: "#0c0208", wob: 0 });
+  P.line(torn([650, 100], [641, 620], 11, 16, 9), [2, 14 + w * 0.3, 2], [1.6, 0.7, 0.05], { add: 1, soft: 14, clip: q, wob: 0 });
+  P.line(torn([650, 100], [641, 620], 11, 16, 9), [0, 5 + w * 0.1, 0], [3, 2.8, 2], { clip: q, wob: 0 });
+  for (const side of [l, r]) { P.line(side, [3, 13, 13, 3], INK, { wob: 0 }); P.line(side, [0, 3.4, 3.4, 0], [2.8, 1.3, 0.15], { wob: 0 }); }
+}
+// The strip of the field ripped out and held: foot (x, y), length len, width w, shown from u0 to u1 of its length
+const LEAN = 0.028;
+const along = (x, y, len, u, s) => [x + len * u * LEAN + s, y - len * u, 1];
+function edges(x, y, len, w, u0, u1) {
+  return [-1, 1].map((side) => {
+    const n = side < 0 ? 15 : 14;
+    const all = Array.from({ length: n }, (_, i) => {
+      const u = i / (n - 1), mid = i && i < n - 1;
+      const s = side * w * 0.5 * (1 - u) ** 0.72 * (1 + 0.2 * Math.sin(u * 11 + side * 2)) + (mid ? (i % 2 ? 1 : -1) * w * (0.04 + 0.1 * hash(i * 7 + side + 3)) * (1 - 0.6 * u) : 0);
+      return [u + (mid ? (hash(i * 3 + side) - 0.5) * 0.04 : 0), mid || !i ? s : w * 0.02];
+    });
+    const cut = (v) => { const k = Math.max(1, all.findIndex((q) => q[0] >= v)), [a, s] = all[k - 1], [b, z] = all[k]; return [v, mix(s, z, (v - a) / (b - a || 1))]; };
+    return [cut(u0), ...all.filter((q) => q[0] > u0 && q[0] < u1), cut(u1)].map(([u, s]) => along(x, y, len, u, s));
+  });
+}
+const ngon = (x, y, r, n, a0 = 0) => Array.from({ length: n + 1 }, (_, i) => [x + r * Math.cos(a0 + (i * 6.2832) / n), y + r * Math.sin(a0 + (i * 6.2832) / n), 1]);
+function strip(P, t, { x, y, len, w, u0 = 0, u1 = 1 }) {
+  if (u1 - u0 < 0.02) return;
+  const [l, r] = edges(x, y, len, w, u0, u1), q = [...l, ...r.slice().reverse()];
+  P.fill(q, { col: [0.9, 0.3, 0.02], add: 1, soft: 34, a1: 0.7, wob: 0 });
+  P.fill(q, { col: "#2c0803", col2: "#b4520a", grad: [x - w * 0.5, y, x + w * 0.45, y - 40], hard: 0.45, wob: 0 });
+  const [ox, oy] = along(x, y, len, 0.3, -w * 0.12);
+  for (let i = 0; i < 6; i++) P.line(ngon(ox, oy, 26 + 34 * i, 8, 0.3927), [3.6, 3.6], [2.3, 1.1, 0.1], { clip: q, wob: 0 });
+  for (let i = 0; i < 26; i++) {
+    const [hx, hy] = along(x, y, len, 0.04 + 0.034 * i, (i % 3 - 1) * w * 0.24);
+    if (i % 5 === 1) P.fill(ngon(hx, hy, 11, 6).slice(0, 6), { col: [1.9, 0.85, 0.08], clip: q, a1: 0.8, wob: 0 });
+    P.line(ngon(hx, hy, 14, 6), [2.6, 2.6], [1.7, 0.66, 0.05], { clip: q, wob: 0 });
   }
-  for (const s of [-1, 1]) P.line(side(s), [2, 13, 13, 2], [2.6, 1.1, 0.1], { a1: k, wob: 1 });
+  const core = torn(along(x, y, len, u0, w * 0.13), along(x, y, len, u1, w * 0.02), 9, 9, 23);
+  P.line(core, [w * 0.22, w * 0.12, 2], [2.2, 1.2, 0.3], { add: 1, soft: 9, clip: q, wob: 0 });
+  P.line(core, [w * 0.09, w * 0.06, 1], [3, 3, 2.6], { clip: q, wob: 0 });
+  [l, r].forEach((e, side) => e.slice(1).forEach((b, i) => {
+    if (hash(i * 13 + side * 5 + 2) < 0.17) return P.line([e[i], b], [3, 3], [2.8, 1.5, 0.25], { wob: 0 });
+    P.line([e[i], b], [12 + 2 * hash(i + side), 10 + 3 * hash(i + 9)], INK, { wob: 0 });
+  }));
+  for (let i = 0; i < 44; i++) {
+    const c = (t * (1.3 + hash(i)) + hash(i + 5)) % 1, u = mix(u0, u1, hash(i + 11)), side = i % 3 ? 1 : -1;
+    const [bx, by] = along(x, y, len, u, side * w * 0.5 * (1 - u) ** 0.72), X = bx + side * 30 * c + 190 * c * (0.4 + hash(i + 2)), Y = by + 190 * c * c + 30 * c;
+    if (i < 11) {
+      const a = 1.9 + side * 0.4 + c * 5 * (hash(i + 4) - 0.5), L = (24 + 36 * hash(i + 8)) * (1 - 0.6 * c), dx = Math.cos(a) * L, dy = Math.sin(a) * L, k = 7 * (1 - c);
+      P.fill([[X - dx, Y - dy, 1], [X - dy * 0.2 + k, Y + dx * 0.2, 1], [X + dx, Y + dy, 1], [X + dy * 0.1, Y - dx * 0.1 + k * 0.4, 1]], { col: [1.5, 0.55, 0.03], ink: INK, inkW: 3.4, wob: 0 });
+    } else { const k = 4.4 * (1 - c) * (0.4 + hash(i + 6)); P.fill([[X - k, Y], [X, Y - k * 1.7], [X + k, Y], [X, Y + k * 1.7]], { col: [3, 1.5, 0.3], wob: 0 }); }
+  }
+}
+// the strip goes to hexagons from the bottom up
+function crumble(P, a, { x, y, len, w }, umax) {
+  for (let i = 0; i < 70; i++) {
+    const u = (umax * (i + hash(i))) / 70, born = 0.5 + 0.42 * (u / umax), d = a - born;
+    if (d < 0 || d > 0.6) continue;
+    const s = (hash(i + 3) - 0.5) * w * (1 - u) ** 0.72, [bx, by] = along(x, y, len, u, s), r = (9 + 13 * hash(i + 8)) * (1 - d / 0.65), rot = i + d * 9 * (hash(i) - 0.5);
+    const q = ngon(bx + (s * 4 + 190 * (hash(i + 9) - 0.3)) * d, by + 60 * d + 900 * d * d, r, 6, rot);
+    P.fill(q.slice(0, 6), { col: [1.6, 0.66, 0.04], col2: "#5a1c02", grad: [bx - r, by - r, bx + r, by + r], hard: 0.6, ink: INK, inkW: 5, wob: 0 });
+    P.line(q.slice(0, 3), [3, 3], [3, 2.2, 0.7], { wob: 0 });
+  }
+}
+// a gauntlet clenched round the strip at (x, y), its arm coming in from side m
+function fist(P, x, y, s, m) {
+  const at = (q) => q.map(([u, v, c]) => [x + m * u * s, y + v * s, c ?? 1]);
+  const skin = { col: "#b6b0b5", col2: "#57515f", ink: INK, inkW: 6 * s, tex: 0.3, rim: m > 0 ? "#ff9a2c" : "#ff4438", rimW: 9 * s, rimDir: [m, -0.5], wob: 0.3 };
+  const violet = { col: PAL.violet[0], col2: PAL.violet[1], hard: 0.75, ink: INK, inkW: 6 * s, rim: skin.rim, rimW: 9 * s, rimDir: [m, -0.4], wob: 0.3 };
+  P.fill(at([[96, -34], [190, 6], [520, 290], [380, 430], [112, 96], [78, 58]]), { ...violet, grad: [x + m * 200 * s, y, x + m * 160 * s, y + 200 * s] });
+  P.line(at([[178, 40], [420, 270]]), [20 * s, 30 * s], PAL.acid[0], { wob: 0 });
+  P.fill(at([[30, -58], [86, -66], [142, -30], [146, 40], [104, 84], [40, 72]].map(([a, b]) => [a, b, 0])), { ...skin, grad: [x, y - 60 * s, x, y + 80 * s] });
+  P.fill(at([[100, -62], [160, -36], [176, 30], [132, 90], [104, 78], [130, 26], [124, -28]]), { ...violet, grad: [x + m * 100 * s, y - 60 * s, x + m * 170 * s, y + 80 * s] });
+  P.line(at([[120, -50], [152, -20], [156, 40]]), [3 * s, 9 * s, 3 * s], PAL.acid[0], { wob: 0 });
+  for (let i = 0; i < 3; i++) {
+    const v = -40 + 38 * i, tip = -58 + 12 * i, q = [[x + m * 66 * s, y + (v - 4) * s], [x + m * 8 * s, y + (v - 9) * s], [x + m * (tip + 14) * s, y + (v + 6) * s]];
+    P.line(q, [46 * s, 44 * s, 32 * s], INK, { wob: 0 });
+    P.line(q, [35 * s, 33 * s, 22 * s], "#a9a3aa", { wob: 0 });
+    P.line(q.map(([a, b]) => [a, b - 8 * s]), [6 * s, 9 * s, 3 * s], "#e2dade", { wob: 0 });
+    P.fill(at([[tip + 20, v - 6], [tip - 20, v + 20], [tip + 18, v + 17]]), { col: BONE[0], col2: BONE[1], grad: [x, y + v * s, x, y + (v + 18) * s], ink: INK, inkW: 3.4 * s, wob: 0 });
+  }
+  P.fill(at([[60, -62], [92, -74], [106, -50], [70, -42]]), { ...violet, grad: [x, y - 74 * s, x, y - 40 * s], inkW: 4 * s });
+}
+// the point goes in: white light behind, a black star torn round it
+function rip(P, x, y, k) {
+  const star = (R, r, n, seed, rot) => Array.from({ length: n * 2 }, (_, i) => { const a = rot + (i * Math.PI) / n + (hash(seed + i) - 0.5) * 0.24, d = (i % 2 ? r : R * (0.6 + 0.75 * hash(seed + i * 3))) * k; return [x + d * Math.cos(a), y + d * Math.sin(a) * 0.86, 1]; });
+  P.fill(ngon(x, y, 120 * k, 14).slice(0, 14), { col: [0.7, 0.66, 0.62], add: 1, soft: 60 * k, wob: 0 });
+  P.fill(star(142, 74, 11, 5, 0.2), { col: [3, 3, 2.8], wob: 0 });
+  P.fill(star(120, 60, 11, 5, 0.2), { col: "#04000a", wob: 0 });
 }
 const chips = (P, a, x, y, n, speed, seed) => {
   for (let i = 0; i < n; i++) {
@@ -140,32 +223,6 @@ const chips = (P, a, x, y, n, speed, seed) => {
     P.line([...q, q[0]], [4, 4], [2.6, 1.4, 0.2], { wob: 0 });
   }
 };
-// the blade torn out of the field: two clean edges, a dark fuller, a point in the sky, a guard of the gate's own cells
-function blade(P, top, w, a, k) {
-  const base = 900, guard = Math.max(top + 120, 548), L = guard - top, X = (y) => 642 + 30 * (1 - (y - top) / 800);
-  const half = (u) => w * (u < 0.74 ? 0.86 + 0.3 * u : 1.082 * (1 - ((u - 0.74) / 0.26) ** 1.4));
-  const edge = (s, m) => Array.from({ length: 14 }, (_, i) => { const u = i / 14, y = guard - L * u; return [X(y) + s * half(u) * m, y, i === 11 ? 1 : 0]; });
-  const shape = (m) => [[X(top) , top - 40 * (m - 1), 1], ...edge(1, m).reverse(), ...edge(-1, m)];
-  P.fill(shape(1.55), { col: [1.0, 0.32, 0.02], add: 1, soft: 56, a1: 0.8 * k, wob: 0 });
-  P.fill(shape(1.26), { col: "#1c0414", a1: k, wob: 3 });
-  P.fill(shape(1), { col: [1.9, 0.82, 0.03], a1: k, wob: 0.4 });
-  P.fill(shape(0.64), { col: [2.1, 1.9, 1.25], a1: k, soft: 2, wob: 0 });
-  P.line([[X(guard), guard], [X(top + L * 0.5), top + L * 0.5], [X(top + L * 0.14), top + L * 0.14]], [w * 0.34, w * 0.24, 0], [1.9, 0.85, 0.05], { a1: k, wob: 0 });
-  P.line([[X(guard), guard], [X(top + L * 0.5), top + L * 0.5], [X(top + L * 0.2), top + L * 0.2]], [w * 0.09, w * 0.06, 0], [3, 3, 2.6], { a1: k, wob: 0 });
-  for (const s of [-1, 1]) P.line([...edge(s, 1), [X(top), top]], [4, 6, 2], [3, 2.6, 1.3], { a1: k, wob: 0 });
-  const grip = [[X(guard) - w * 0.42, guard], [X(guard) + w * 0.42, guard], [X(base) + w * 0.36, base], [X(base) - w * 0.36, base]].map(([x, y]) => [x, y, 1]);
-  P.fill(grip, { col: [2.4, 1.1, 0.08], a1: k, soft: 2, wob: 0.5 });
-  for (const s of [-1, 1]) {
-    const x = X(guard), g = [[x, guard - 26], [x + s * (w + 96), guard - 18], [x + s * (w + 190), guard - 104], [x + s * (w + 132), guard + 16], [x, guard + 40]].map(([px, py]) => [px, py, 1]);
-    P.fill(g, { col: [1.9, 0.62, 0.02], a1: 0.92 * k, soft: 1.5, wob: 0.5 });
-    P.line(g.slice(0, 4), [3, 8, 4, 2], [3, 2.2, 0.8], { a1: k, wob: 0 });
-  }
-  for (let i = 0; i < 18; i++) {
-    const u = (hash(i) + a * 1.5) % 1, th = u * 14 + i * 2.1, y = guard - L * u * 0.93, x = X(y) + Math.cos(th) * (w * 1.6 + 40), front = Math.sin(th), s = (8 + 12 * hash(i + 3)) * (1 + 0.45 * front);
-    const q = Array.from({ length: 6 }, (_, j) => [x + s * Math.cos(j * 1.047), y + s * 0.6 * Math.sin(j * 1.047), 1]);
-    P.line([...q, q[0]], [4, 4], front > 0 ? [2.8, 1.7, 0.4] : [1.3, 0.4, 0.03], { a1: k, wob: 0 });
-  }
-}
 function lightning(P, x, y, a) {
   const k = Math.exp(-a * 2.2), grow = outCubic(ramp(0, 0.5, a));
   if (k < 0.05) return;
@@ -173,7 +230,7 @@ function lightning(P, x, y, a) {
     const th = i * 0.698 + hash(i) * 0.5, len = (260 + 420 * hash(i + 4)) * grow, pts = [[x, y]];
     for (let j = 1; j <= 6; j++) { const d = (len * j) / 6, off = (hash(i * 11 + j) - 0.5) * 80; pts.push([x + Math.cos(th) * d - Math.sin(th) * off, y + Math.sin(th) * d * 0.85 + Math.cos(th) * off, 1]); }
     const fork = [pts[3], [pts[3][0] + Math.cos(th + 0.8) * len * 0.22, pts[3][1] + Math.sin(th + 0.8) * len * 0.2], [pts[3][0] + Math.cos(th + 0.55) * len * 0.42, pts[3][1] + Math.sin(th + 0.55) * len * 0.36, 1]];
-    for (const [q, w] of [[pts, 17], [fork, 9]]) {
+    for (const [q, w] of [[pts, 12], [fork, 6]]) {
       P.line(q, [w * 2.4 * k, w * k, 0], [1.2, 0.5, 0.04], { add: 1, soft: 14, wob: 1 });
       P.line(q, [w * k, w * 0.5 * k, 0], [3, 2.6, 1.6], { wob: 1.5 });
     }
@@ -181,18 +238,18 @@ function lightning(P, x, y, a) {
 }
 function pillars(F, a, far) {
   F.cels((P) => {
-    for (const x of [486, 806]) {
-      const h = mix(596, -90, outCubic(far)), q = (w) => [[x - w * 1.5, 600, 1], [x - w * 0.62, 560], [x - w * 0.5, h, 1], [x + w * 0.5, h, 1], [x + w * 0.62, 560], [x + w * 1.5, 600, 1]];
-      P.fill(q(78), { col: [0.22, 0.2, 0.55], add: 1, soft: 60, wob: 0 });
+    for (const x of [392, 888]) {
+      const h = mix(626, -90, outCubic(far)), q = (w) => [[x - w * 1.5, 630, 1], [x - w * 0.62, 560], [x - w * 0.5, h, 1], [x + w * 0.5, h, 1], [x + w * 0.62, 560], [x + w * 1.5, 630, 1]];
+      P.fill(q(62), { col: [0.14, 0.13, 0.36], add: 1, soft: 60, wob: 0 });
       P.fill(q(36), { col: [0.7, 0.75, 1.2], add: 1, soft: 26, wob: 0 });
       P.fill(q(19), { col: [2.6, 2.7, 3], soft: 2, wob: 0.5 });
       for (const s of [-1, 1]) P.line([[x + s * 22, 590], [x + s * 18, h]], [2.4, 2.4], [1.1, 1.3, 2.4], { wob: 0 });
-      P.fill(oval(x, 599, 130 * far, 11), { col: [1.8, 1.8, 2.4], add: 1, soft: 14, wob: 0 });
+      P.fill(oval(x, 628, 130 * far, 11), { col: [1.8, 1.8, 2.4], add: 1, soft: 14, wob: 0 });
       for (let i = 0; i < 17; i++) {
-        const y = 605 + 6.6 * i, w = (30 + 5 * i) * (0.45 + 0.75 * hash(i * 3 + x + Math.floor(a * 10))) * far, dx = 7 * Math.sin(a * 5 + i * 1.7 + x);
+        const y = 633 + 5.4 * i, w = (30 + 5 * i) * (0.45 + 0.75 * hash(i * 3 + x + Math.floor(a * 10))) * far, dx = 7 * Math.sin(a * 5 + i * 1.7 + x);
         P.line([[x + dx - w, y], [x + dx, y], [x + dx + w, y]], [0, 4.6 - 0.18 * i, 0], [2 - 0.08 * i, 1.7 - 0.085 * i, 2.4 - 0.09 * i], { wob: 0 });
       }
-      for (let i = 0; i < 22; i++) { const u = (hash(i + x) + a * (0.16 + 0.2 * hash(i))) % 1, mx = x + (hash(i + x + 7) - 0.5) * 110, y = 596 - 560 * u * far, r = 1.4 + 3 * hash(i + 2) ** 2; P.fill([[mx - r, y], [mx, y - r * 2.6], [mx + r, y], [mx, y + r * 2.6]], { col: [1.9, 2, 2.8], a1: 1 - u, wob: 0 }); }
+      for (let i = 0; i < 22; i++) { const u = (hash(i + x) + a * (0.16 + 0.2 * hash(i))) % 1, mx = x + (hash(i + x + 7) - 0.5) * 110, y = 624 - 590 * u * far, r = 1.4 + 3 * hash(i + 2) ** 2; P.fill([[mx - r, y], [mx, y - r * 2.6], [mx + r, y], [mx, y + r * 2.6]], { col: [1.9, 2, 2.8], a1: 1 - u, wob: 0 }); }
     }
   });
 }
@@ -227,41 +284,49 @@ export function shot9(F, t) {
     F.cels((P) => breath(P, a));
     return { ...LOOK, bloom: 0.62, vig: 0.5, zoomBlur: 0.11 * Math.exp(-a * 10) + 0.014, zoomAt: [0.5, 0.42], fringe: 0.008 };
   }
-  if (t < BLADE) {
-    // in (claws bite), out (the field rips), and together: what was between them is a blade
-    const a = t - TEAR, bite = inCubic(ramp(0, 0.083, a)), rip = outCubic(ramp(0.083, 0.17, a)), shut = inCubic(ramp(0.17, 0.24, a));
-    const x = mix(mix(mix(30, 262, bite), 96, rip), 430, shut), y = mix(mix(mix(690, 520, bite), 560, rip), 760, shut), lean = mix(mix(1.3, 1.1, bite), 0.3, shut) - 0.22 * rip * (1 - shut);
+  if (t < BLADE + HOLD) {
+    // hook in, drag it apart with the wrists turning, then both fists shut round the foot of what was between them
+    const a = t - TEAR, hook = inCubic(ramp(0, 0.05, a)), drag = outCubic(ramp(0.05, 0.16, a)), held = a >= 0.17;
+    const x = mix(mix(120, 560, hook), 250, drag), y = mix(mix(690, 520, hook), 590, drag), lean = mix(1.15, -0.25, drag);
     sea(F, t, { hz: 600, glow: 0.8 });
-    field(F, t, { at: [640, 345], r: 1600, k: 0.6 + 0.3 * bite });
+    field(F, t, { at: [640, 345], r: 1600, k: held ? 0.4 : 0.6 + 0.3 * hook });
     F.cels((P) => {
-      if (rip > 0) { rift(P, mix(210 * rip, 26, shut), t); chips(P, a - 0.083, 650, 350, 34, 3400, 60); }
-      if (bite > 0.6) burst(P, a - 0.05, 645, 355, 22, 900, [2.6, 1.6, 0.3], 8);
+      if (held) { grip(P, t, 0, 0); return; }
+      if (drag > 0) { rift(P, 190 * drag); chips(P, a - 0.05, 650, 350, 26, 3400, 60); }
+      if (hook > 0.6) burst(P, a - 0.04, 645, 355, 22, 900, [2.6, 1.6, 0.3], 8);
       for (const m of [-1, 1]) {
-        const wx = 645 + m * (645 - x), from = 645 + m * 900;
-        if (a < 0.083) P.line([[from, y + 170], [mix(from, wx, 0.6), y + 40], [wx, y]], [0, 150, 210], [0.35, 0.16, 0.6], { a1: 0.55, soft: 26, wob: 0 });
+        const wx = 645 + m * (645 - x);
+        if (a < 0.05) P.line([[645 + m * 900, y + 170], [mix(645 + m * 900, wx, 0.6), y + 40], [wx, y]], [0, 150, 210], [0.35, 0.16, 0.6], { a1: 0.55, soft: 26, wob: 0 });
         flipper(P, wx, y, 1.3, -m * lean);
       }
     });
-    return { ...LOOK, bloom: 0.72, zoomBlur: 0.06 * (1 - rip) * bite + 0.05 * shut, zoomAt: [0.5, 0.52] };
+    return { ...LOOK, bloom: 0.66, zoomBlur: 0.06 * (1 - drag) * hook, zoomAt: [0.5, 0.52] };
   }
-  const a = t - BLADE, rise = outCubic(ramp(0, 0.16, a)), far = smooth(0.34, 0.6, a), wave = 80 + 1150 * smooth(0.12, 1.45, a), k = smooth(0, 0.9, a);
-  const cam = { x: 690, y: mix(420, 360, k), zoom: mix(1.18, 1, k) };
-  angel(F, BLADE + 0.3, { open: 1, wave: a < 0.08 ? 0 : wave, cam });
-  const wound = [(700 - cam.x) * cam.zoom + 640, (470 - cam.y) * cam.zoom + 360];
+  const a = t - BLADE, c = a - CONTACT, far = smooth(0.78, 1.15, a), pull = ramp(0.3, 1.3, a), e = mix(pull, smooth(0, 1, pull), 0.5);
+  const at = [640, mix(238, 262, e)], size = 720 * (1 + 0.04 * ramp(0, 0.3, a)) * (130 / 750) ** e;
+  angel(F, t, { open: 1, wave: c < 0 ? 0 : 80 + 1150 * smooth(0.1, 1.3, c), cam: { x: 752, y: 181, zoom: 1.42 } });
+  struck(F, t, { at, size, buckle: c < 0 ? 0 : 0.42 * outBack(ramp(0, 0.12, c)) * (1 - 0.6 * smooth(0.5, 1.2, a)), a });
   if (far > 0) pillars(F, a, far);
   F.cels((P) => {
-    const top = mix(700, 62, outBack(ramp(0, 0.2, a))) - 190 * inCubic(ramp(0.5, 1.1, a)), fade = 1 - smooth(0.55, 1.1, a), w = 70 * (1 - 0.78 * smooth(0.24, 0.95, a));
-    lightning(P, ...wound, a);
-    if (fade > 0) {
-      blade(P, top, w, a, fade);
-      const [wx, wy] = wound, r = 70 + 330 * outCubic(ramp(0.02, 0.4, a));
-      P.line(Array.from({ length: 25 }, (_, i) => [wx + r * Math.cos(i * 0.2618), wy + r * 0.2 * Math.sin(i * 0.2618)]), [9 * fade, 9 * fade], [2.6, 1.8, 0.6], { a1: fade * (1 - ramp(0.14, 0.4, a)), wob: 1 });
-      P.fill(oval(wx, wy, 150 * (1 - smooth(0.1, 0.5, a)) + 30, 60 * (1 - smooth(0.1, 0.5, a)) + 14), { col: [2.2, 1.5, 0.6], add: 1, soft: 40, a1: fade, wob: 0 });
-    }
-    burst(P, a, ...wound, 34, 1100, [2.6, 1.6, 0.4], 11); burst(P, a, ...wound, 24, 800, "#06030c", 29);
-    embers(P, a, wound, 46);
-    const sink = 420 * inCubic(ramp(0.3, 0.75, a)), lift = 90 * (1 - rise);
-    if (sink < 400) for (const m of [-1, 1]) flipper(P, 648 + m * 196, 868 + lift + sink, 1.06, -m * 0.52);
+    const [wx, wy] = at, hole = c < 0 ? 0 : outBack(ramp(0, 0.09, c)) * (size / 750) ** 0.8;
+    if (hole > 0) { lightning(P, wx, wy, c * 2.2 + 0.06); burst(P, c, wx, wy, 18, 1100, [2.6, 1.6, 0.4], 11); rip(P, wx, wy, hole); }
+    grip(P, t, a, wy);
   });
-  return { ...LOOK, bloom: mix(0.6, 0.5, smooth(0, 0.6, a)), flash: 0.45 * Math.exp(-a * 14), flashC: [1, 0.96, 0.86], zoomBlur: 0.08 * Math.exp(-a * 7) };
+  return { ...LOOK, bloom: mix(0.6, 0.5, smooth(0, 0.6, a)), flash: c < 0 ? 0 : 0.4 * Math.exp(-c * 14), flashC: [1, 0.96, 0.86], zoomBlur: c < 0 ? 0 : 0.07 * Math.exp(-c * 9), zoomAt: [0.5, 0.6] };
+}
+// The strip in both fists. a: seconds since the drive began, wound: the height of the eye it goes into
+function grip(P, t, a, wound) {
+  const k = ramp(0.022, CONTACT, a), up = k * k * (3 - 2 * k), sh = a > CONTACT && a < 0.55 ? 2.6 : 0, beat = Math.floor(t * 24);
+  const x = 640 + sh * (hash(beat) * 2 - 1), y = mix(766, 572, up) + sh * (hash(beat + 7) * 2 - 1), s = mix(1.3, 0.9, up), G = y - 62 * s;
+  const rod = { x, y, len: mix(610, 640, up), w: 230 * s }, umax = a < 0.022 ? 1 : Math.min(1, (y - mix(y - rod.len, wound + 24, up)) / rod.len);
+  const cut = ramp(0.5, 0.92, a) * umax, gone = 520 * inCubic(ramp(0.56, 0.86, a));
+  if (cut < umax - 0.02) strip(P, t, { ...rod, u0: cut, u1: umax });
+  if (a >= 0.5) crumble(P, a, rod, umax);
+  if (gone > 500) return;
+  if (k > 0 && k < 1) for (const m of [-1, 1]) for (let i = 0; i < 4; i++) {
+    const sx = x + m * (50 + 42 * i) * s;
+    P.line([[sx, G + 40], [sx + m * 8, G + 190], [sx + m * 20, G + 420]], [30 - 4 * i, 14, 0], i % 2 ? [1.5, 0.9, 1.8] : [0.45, 0.2, 0.8], { a1: 0.75, soft: 3, wob: 0 });
+  }
+  fist(P, x, G + 44 * s + gone, s * 1.12, 1);
+  fist(P, x, G - 34 * s + gone, s * 1.12, -1);
 }
