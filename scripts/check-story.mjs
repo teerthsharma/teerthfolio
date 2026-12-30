@@ -221,7 +221,7 @@ console.log("story check: ok");
   const { PEAK_WORLD } = await import("../lib/world/peak.js");
   const { HIDEOUT_WORLD } = await import("../lib/world/hideout.js");
   const { FOUNTAIN_TRAVEL, GEYSER } = await import("../lib/world/land.js");
-  const { WHIRLPOOL } = await import("../lib/world/river.js");
+  const { WHIRLPOOL, waterGap } = await import("../lib/world/river.js");
   const colliders = [...PLACES.map(({ x, z, radius }) => ({ x, z, radius })), ...PHYSICS_COLLIDERS];
   const island = { colliders, radius: ISLAND_RADIUS, northRim: NORTH_RIM, props: [], whirlpool: WHIRLPOOL, geyser: GEYSER, fountain: FOUNTAIN_TRAVEL, fountainSeen: false, peak: PEAK_WORLD, hideout: HIDEOUT_WORLD, places: PLACES, time: 0 };
   const follow = pathFollower(island);
@@ -338,6 +338,25 @@ console.log("story check: ok");
   const { Worker, isMainThread, parentPort, workerData } = await import("node:worker_threads");
   if (!isMainThread) parentPort.postMessage(workerData.map(wander));
   else {
+    // openAt names only places the pup can be: not past the north shore, not in the hideout's hill
+    assert.ok(!openAt(0, -83.5) && !openAt(38, 54), "openAt counts a place the pup cannot be");
+    // the gull's letter lands where the pup can swim to it: drops from a sample of standing pups, swum with the real walls
+    const drop = mulberry(9);
+    let stood = 0, drops = 0, stranded = 0;
+    while (stood < 600) {
+      const x = (drop() - 0.5) * 232, z = (drop() - 0.5) * 232, s = createSeal(x, z);
+      stepSeal(s, { input: null, target: null, boost: false }, 1 / 120, island);
+      if (Math.hypot(s.x - x, s.z - z) > 0.01 || waterGap(x, z) < 0) continue; // nothing starts while the pup is in the river
+      stood++;
+      if (!start("gull", 0, s, drop)) continue;
+      drops++;
+      const near = () => Math.hypot(s.x - ev.x, s.z - ev.z) < 1.8;
+      for (let i = 0; i < 600 && !near(); i++) stepSeal(s, { input: null, target: { x: ev.x, z: ev.z }, boost: false }, 1 / 60, island);
+      if (!near()) stranded++;
+    }
+    assert.equal(stranded, 0, `${stranded} of ${drops} letters land where the pup cannot swim to them`);
+    assert.ok(drops > stood * 0.8, `the gull finds room for only ${drops} of ${stood} drops`);
+
     const seeds = Number(process.env.PACE_SEEDS) || 32;
     const threads = Math.min(8, (await import("node:os")).availableParallelism());
     const share = (k) => Array.from({ length: seeds }, (_, i) => i + 1).filter((n) => n % threads === k);
