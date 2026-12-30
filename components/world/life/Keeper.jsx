@@ -71,8 +71,8 @@ for (const s of [-1, 1]) {
 
 const LINES = [
   [CX - HALF, GZ, CX + HALF, GZ],
-  [CX - HALF - 0.7, GZ, CX - HALF - 0.7, GZ + 2.4], [CX + HALF + 0.7, GZ, CX + HALF + 0.7, GZ + 2.4], [CX - HALF - 0.7, GZ + 2.4, CX + HALF + 0.7, GZ + 2.4],
-  [PITCH.crowdX + 0.8, GZ, PITCH.crowdX + 0.8, SZ + 1.5], [CX + HALF + 1.7, GZ, CX + HALF + 1.7, SZ + 1.5], [PITCH.crowdX + 0.8, SZ + 1.5, CX + HALF + 1.7, SZ + 1.5],
+  [CX - HALF + 0.2, GZ, CX - HALF + 0.2, GZ + 2.4], [CX + HALF - 0.2, GZ, CX + HALF - 0.2, GZ + 2.4], [CX - HALF + 0.2, GZ + 2.4, CX + HALF - 0.2, GZ + 2.4],
+  [CX - HALF - 1.7, GZ, CX - HALF - 1.7, SZ + 1.5], [CX + HALF + 1.7, GZ, CX + HALF + 1.7, SZ + 1.5], [CX - HALF - 1.7, SZ + 1.5, CX + HALF + 1.7, SZ + 1.5],
 ];
 const LOGS = [
   ...[-1, 1].flatMap((s) => [
@@ -195,7 +195,7 @@ export default function Keeper() {
     const bob = Math.abs(Math.sin(t * (Math.abs(moved) > 0.3 ? 11 : 2.4))) * (Math.abs(moved) > 0.3 ? 0.09 : 0.025) * calm;
     const size = spec.size, y = ground(K.x, LZ) + bob + drop + Math.abs(pose.lean) * 0.25 * size;
     const sway = Math.abs(moved) > 0.3 ? Math.sin(t * 11) * 0.12 * calm : 0;
-    penguin(fx, 0, K.x, y, LZ, size, (K.ball.x - K.x) * 0.07 * (1 - flat) + flat * 1.25, 0.15, 0.06 * (1 - flat), pose.lean + sway, flat, t * 14 * calm);
+    penguin(fx, 0, K.x, y, LZ, size, (K.ball.x - K.x) * 0.07 * (1 - flat) + flat * (K.x < CX ? -1.25 : 1.25), 0.15, 0.06 * (1 - flat), pose.lean + sway, flat, t * 14 * calm);
     const held = K.mode === "held";
     for (let h = 0; h < 2; h++) {
       const s = h ? 1 : -1, stretch = reach === s ? 1 : 0;

@@ -39,7 +39,7 @@ import { PEAK, SEA_Y, WATER_Y, groundAt, heightAt, meadowAt } from "../lib/world
 import { PEAK_PATH, PEAK_WORLD, peakBlocked, peakFloor } from "../lib/world/peak.js";
 import { PHYSICS_COLLIDERS } from "../lib/world/wild.js";
 import { HIDEOUT, HIDEOUT_WORLD, hideoutBlocked } from "../lib/world/hideout.js";
-import { PITCH, makeKeeper, tickKeeper } from "../lib/world/keeper.js";
+import { CROWD, PITCH, makeKeeper, tickKeeper } from "../lib/world/keeper.js";
 import { RINGS, makeRings, tickRings } from "../lib/world/rings.js";
 const ENGINE_ONLY = new Set(["pr-anyps5-12609", "pr-tensorflow-128930", "p-asmodeus", "p-sigmoid", "p-uriel", "pr-warp-2421", "pr-zstd-4724"]); // docks only a film or the engine plays: no R3F move
 
@@ -1984,6 +1984,9 @@ console.log("coast check passed: sites on sand, the lagoon's depth, the beach, t
   for (const p of PLACES) assert.ok(Math.hypot(p.x - PITCH.x, p.z - PITCH.z) - p.radius > 13, `${p.id} crowds the pitch`);
   const away = Math.hypot(PITCH.x - SPAWN.x, PITCH.z - SPAWN.z);
   assert.ok(away >= 20 && away <= 45, `the pitch is ${away.toFixed(1)} m from the start`);
+
+  // a 390 px phone sees about 3.5 m to each side of the pitch; behind the goal line the net would hide them
+  for (const c of CROWD) assert.ok(Math.abs(c.x - PITCH.x) <= 3.5 && c.z > PITCH.goalZ, `a cheering penguin at ${c.x}, ${c.z} is off a phone's screen or behind the net`);
 
   const shoot = (aimX, speed, big = false) => {
     const K = makeKeeper(), L = { seal: createSeal(60, 60), squeak: 0, cheer: { n: 0, x: 0, z: 0 } };
