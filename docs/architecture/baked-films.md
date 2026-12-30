@@ -16,7 +16,7 @@ From the message of commit `73e9099`, on an RTX 4060 laptop:
 | Its playback, headless Chrome | median frame 6.1 ms, longest 121 ms |
 | The same on Intel UHD (`0cfbebc`) | median frame 6.1 ms, 8 video frames dropped; 24.1 ms and 35 dropped while the island was still drawn underneath |
 
-The 27 films are 97 MB in `public/film/`: 1.1 to 3.4 MB AV1 and 1.1 to 3.1 MB HEVC each. A visitor fetches one file per dock, while the seal walks up to it. At AV1 crf 44 and H.264 crf 28 the first six averaged 8.4 MB a pair; crf 56 and HEVC crf 35 average 5.6 MB, and crops of `pr-anyps5-12609` at crf 57 show no difference from the painted frame at 1:1. AV1's grain synthesis saved 1 % and is not used. `www.evilseal.si` is served by the Vercel project `teerthfolio`, which has no Git connection: it is updated by `vercel deploy --prod` from a clean checkout, and has accepted 138 MB of them. The project the Git connection builds is another one and does not hold the domain.
+The 39 films are 144 MB in `public/film/`: 1.1 to 3.4 MB AV1 and 1.1 to 3.1 MB HEVC each. A visitor fetches one file per dock, while the seal walks up to it. At AV1 crf 44 and H.264 crf 28 the first six averaged 8.4 MB a pair; crf 56 and HEVC crf 35 average 5.6 MB, and crops of `pr-anyps5-12609` at crf 57 show no difference from the painted frame at 1:1. AV1's grain synthesis saved 1 % and is not used. `www.evilseal.si` is served by the Vercel project `teerthfolio`, which has no Git connection: it is updated by `vercel deploy --prod` from a clean checkout, and has accepted 138 MB of them. The project the Git connection builds is another one and does not hold the domain.
 
 ## 2. The path of a film
 
