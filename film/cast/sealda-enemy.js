@@ -136,7 +136,7 @@ function sabre(P, t, open = 1, cut = -1) {
 }
 
 // the small penguin under the face plate, astonished
-function chick(P, t) {
+function chick(P) {
   const hole = [[640, 112], [552, 148], [526, 240], [556, 330], [640, 368], [724, 330], [754, 240], [728, 148]], on = { clip: hole, wob: 0.2 };
   P.fill(hole, { col: "#141222", col2: "#05040a", grad: [640, 140, 640, 360], hard: 0.4, ink: INK, inkW: 7 });
   P.fill([[640, 190], [606, 168], [566, 188], [556, 250], [580, 318], [640, 348], [700, 318], [724, 250], [714, 188], [674, 168]], { ...on, col: "#f4f2fb", col2: "#9a98c0", grad: [610, 200, 700, 340], hard: 0.55, ink: INK, inkW: 4 });
@@ -169,7 +169,7 @@ export function vader(P, o = {}) {
     chest(P, t);
     helmet(P);
     const k = o.plate ?? 0;
-    if (k > 0) chick(P, t);
+    if (k > 0) chick(P);
     P.with((x, y) => [x, y - 335 * k], () => {
       if (k > 0) P.fill([[500, 130], [640, 100], [780, 130], [766, 260], [722, 350], [640, 432], [558, 350], [514, 260]], { col: "#1c1826", col2: "#06040c", grad: [720, 140, 580, 360], hard: 0.5, ink: INK, inkW: 7, rim: EDGE, rimW: 10, rimDir: [0.8, -0.5] });
       lenses(P);

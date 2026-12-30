@@ -1,12 +1,47 @@
 // Shot 9, 11.3 to 12.1 s: Sealda lifts one flipper and everything stops in the air.
-// A hand: the flipper large in front, his calm face beyond it, the thrown hall hanging still. Green light; only the ring moves.
+// A hand: the flipper large in front, his calm face beyond it, the thrown hall rushing past; then it hangs, held in green.
 import { mix } from "../painter.js";
-import { outBack, outCubic, ramp, smooth } from "../fx.js";
+import { hash, outBack, outCubic, ramp, smooth } from "../fx.js";
 import { INK } from "./instinct-seal.js";
 import { turn } from "./seal-head.js";
 import { bust } from "./sealda.js";
-import { debris, dust, FREEZE, hall, LOOK, oval, place } from "./sealda-kit.js";
+import { debris, dust, FREEZE, hall, lamp, LOOK, oval, place } from "./sealda-kit.js";
 
+const STOP = FREEZE - 11.3, PALM = [406, 372];
+const PIECES = [
+  [190, 196, 2.0, 0.5, 0], [1130, 188, 1.7, -0.7, 1], [520, 128, 1.25, 1.2, 2], [1018, 112, 0.95, 0.3, 0], [112, 452, 1.5, -0.3, 1], [1196, 450, 2.3, 0.9, 0],
+  [756, 118, 0.8, -1.1, 1], [352, 118, 0.7, 2.1, 0], [1188, 620, 1.5, -1.4, 2], [112, 640, 2.5, 1.7, 0], [636, 190, 0.55, 0.9, 2], [906, 168, 0.6, -0.4, 1],
+];
+const SHAPES = [
+  [[-34, -62], [26, -70], [40, -10], [30, 52], [4, 74], [-28, 58], [-18, 6]],
+  [[0, -52], [46, -26], [46, 26], [0, 52], [-46, 26], [-46, -26]],
+  [[-48, -14], [8, -44], [52, 22], [-6, 16]],
+];
+// k: 1 in flight, 0 where it hangs; held: how far the green has taken it
+function piece(P, [x, y, s, a, kind], i, k, held, tremble) {
+  const dx = x - 640, dy = y - 330, far = Math.hypot(dx, dy), px = x - (dx / far) * 420 * k + tremble * (hash(i + 3) - 0.5), py = y - (dy / far) * 300 * k + tremble * (hash(i + 8) - 0.5);
+  const sc = s * (1 - 0.55 * k), th = a + 3.6 * k * (i % 2 ? 1 : -1), c = Math.cos(th) * sc, n = Math.sin(th) * sc, at = ([u, v]) => [px + u * c - v * n, py + u * n + v * c, 1];
+  const q = SHAPES[kind].map(at);
+  if (k > 0.02) for (const j of [0, 2, 3]) P.line([q[j % q.length], [q[j % q.length][0] - (dx / far) * 340 * k, q[j % q.length][1] - (dy / far) * 250 * k]], [13 * sc * k + 2, 0], j ? "#8fc8e8" : "#ff6a4a", { a1: 0.75 });
+  if (held > 0) {
+    P.line([...q, q[0]], new Array(q.length + 1).fill(17 + 5 * sc), [0.1, 0.8, 0.3], { add: 1, soft: 13, a1: held, wob: 0 });
+    P.line([...q, q[0]], new Array(q.length + 1).fill(9), [0.5, 2, 0.8], { a1: held, wob: 0 });
+  }
+  if (kind === 2) {
+    P.fill(q, { col: [0.3, 0.65, 0.95], col2: [0.06, 0.16, 0.3], grad: [px - 40 * sc, py - 40 * sc, px + 40 * sc, py + 30 * sc], a1: 0.75, ink: "#dff4ff", inkW: 4 });
+    P.line([at([-30, -16]), at([4, -34])], [2, 8 * sc], [2, 2.4, 2.8], { wob: 0 });
+    return;
+  }
+  P.fill(q, { col: kind ? "#4a3f70" : "#5a5478", col2: "#0b0916", grad: [px - 40 * sc, py - 50 * sc, px + 40 * sc, py + 50 * sc], hard: 0.62, jag: 8, tex: 0.4, ink: INK, inkW: 4 + 2.4 * sc, rim: held > 0.3 ? "#9dffb4" : "#8fd8ff", rimW: 9 * sc, rimDir: [-dx / far, -dy / far] });
+  if (kind) {
+    const lid = SHAPES[1].map(([u, v]) => at([u * 0.66 - 6, v * 0.66 - 6]));
+    P.fill(lid, { col: [["#d99a22", "#17a596", "#c22a5a", "#6a4ad0"][i % 4], "#140f2a"][0], col2: "#140f2a", grad: [px - 30 * sc, py - 36 * sc, px + 34 * sc, py + 40 * sc], hard: 0.4, ink: INK, inkW: 3 });
+  } else {
+    P.line([at([-8, -66]), at([-2, -8]), at([-12, 56])], [2, 7 * sc, 2], "#e8332a");
+    P.line([at([16, -40]), at([8, 4]), at([20, 44])], [0, 5 * sc, 0], INK);
+  }
+  P.line([at([-30, -30]), at([-6, -48])], [0, 4 * sc, 0], "#e8f4ff", { a1: 0.7 });
+}
 function flipper(P) {
   const q = [[382, 820], [370, 640], [322, 520], [284, 390], [294, 292], [338, 226], [410, 196], [484, 204], [538, 250], [556, 330], [534, 424], [566, 462], [566, 500], [530, 520], [508, 528], [514, 650], [556, 820]];
   P.fill(q, { col: "#93a468", col2: "#2b3b2a", grad: [360, 320, 560, 620], hard: 0.55, jag: 10, tex: 0.35, ink: INK, inkW: 9, rim: "#b6ffb0", rimW: 26, rimDir: [-0.9, -0.3] });
@@ -14,16 +49,32 @@ function flipper(P) {
   for (const [x, y, dx] of [[344, 228, -8], [412, 208, 0], [480, 214, 8]]) P.line([[x, y + 14], [x + dx * 0.5, y - 4], [x + dx, y - 24]], [13, 7, 0], INK);
   P.line([[350, 480], [420, 516], [506, 494]], [0, 7, 0], INK, { a1: 0.7 });
 }
+const ring = (P, [x, y], R, w, col, o) => { const q = oval(x, y, R, R, 48); P.line([...q, q[0]], new Array(49).fill(w), col, { wob: 0, ...o }); };
 export function shot9(F, t) {
-  const stop = FREEZE - 11.3, held = Math.min(t, stop), up = outBack(ramp(0.02, 0.34, t)), push = smooth(stop, 0.8, t), cam = { x: 640, y: 360, zoom: mix(1.0, 1.06, push), roll: -0.04 };
-  hall(F, 11.3 + held, { foe: 0.35, hor: 560, R: 390, win: [800, 290], broke: 1, cam });
+  const a = t - STOP, held = Math.min(t, STOP), up = outBack(ramp(0.02, 0.3, t)), k = 1 - outCubic(ramp(0, STOP, t)) ** 0.8;
+  const run = 1900 * outCubic(Math.max(0, a) / 0.4), push = smooth(STOP, 0.8, t), jolt = a >= 0 ? Math.exp(-a * 16) : 0;
+  const cam = { x: 640, y: 360, zoom: mix(1.0, 1.05, push) + 0.05 * jolt, roll: mix(-0.055, -0.035, ramp(0, STOP, t)) };
+  hall(F, 11.3 + held, { foe: 0.45, hor: 570, R: 420, win: [720, 270], broke: 1, cam });
   F.cels((P) => { debris(P, 11.3 + t, { from: [200, 230], k: 0.8 }); debris(P, 11.3 + t, { from: [1100, 160], k: 0.55, seed: 60 }); }, cam);
-  F.cels((P) => { P.with(place(840, 404, 1.28, 602, 422), () => bust(P, { t: held, open: 0.4, saber: false, stick: false, arm: false }, turn({ yaw: -0.3, pitch: 0.02, roll: 0.03 }))); }, cam);
+  const taken = (i) => { const [x, y] = PIECES[i]; return ramp(0, 0.05, a - 0.4 * (1 - Math.cbrt(Math.max(0, 1 - Math.hypot(x - PALM[0], y - PALM[1]) / 1900)))); };
+  const tremble = a >= 0 ? 16 * Math.exp(-a * 9) : 0;
+  F.cels((P) => PIECES.forEach((q, i) => q[2] < 1.4 && piece(P, q, i, k, taken(i), tremble)), cam);
+  lamp(F, t, [820, 390], 230, 300, 0.45, [0.002, 0.004, 0.012], cam);
+  F.cels((P) => { P.with(place(848, 414, 1.26, 602, 422), () => bust(P, { t: held, open: a > 0 ? 0.52 : 0.36, saber: false, stick: false, arm: false, droop: 14 * (1 - ramp(STOP, STOP + 0.1, t)) }, turn({ yaw: -0.3, pitch: 0.02, roll: 0.03 }))); }, cam);
+  F.cels((P) => PIECES.forEach((q, i) => q[2] >= 1.4 && piece(P, q, i, k, taken(i), tremble)), cam);
   F.cels((P) => {
-    P.with((x, y) => [x - 20, y + 360 * (1 - up)], () => flipper(P));
-    const a = t - stop;
-    if (a > 0) { const R = 1100 * outCubic(a / 0.45), ring = oval(406, 360, R, R, 40); P.line([...ring, ring[0]], new Array(41).fill(22 * (1 - ramp(0, 0.45, a))), [0.6, 2.2, 0.9], { wob: 0 }); }
+    P.fill(oval(PALM[0] + 10, PALM[1], 250, 260), { col: [0.03, 0.4, 0.14], add: 1, soft: 160, a1: up * (0.5 + 0.5 * ramp(STOP - 0.1, STOP, t)), wob: 0 });
+    P.with((x, y) => [x - 20 + 3 * jolt * Math.sin(t * 90), y + 360 * (1 - up)], () => flipper(P));
+    if (a < 0 && t > 0.14) for (let i = 0; i < 2; i++) { const u = (t * 5 + i * 0.5) % 1; ring(P, PALM, 40 + 190 * (1 - u), 7 * u, [0.6, 2, 0.8], { a1: u }); }
+    if (a >= 0) {
+      for (const [lag, w] of [[0, 26], [0.07, 11], [0.14, 6]]) if (a > lag) ring(P, PALM, 1300 * outCubic((a - lag) / 0.45), w * (1 - ramp(0, 0.5, a - lag)), [0.6, 2.2, 0.9]);
+      for (let i = 0; i < 34; i++) {
+        const x = 1280 * hash(i + 71), y = 90 + 520 * hash(i + 13), d = Math.hypot(x - PALM[0], y - PALM[1]); if (d > run || d < 170) continue;
+        const r = (4 + 13 * hash(i + 5) ** 2) * (0.7 + 0.3 * Math.sin(a * 22 + i * 2));
+        P.fill(Array.from({ length: 8 }, (_, j) => { const u = (j / 8) * 6.2832 + i, s = j % 2 ? r * 0.22 : r; return [x + s * Math.cos(u), y + s * Math.sin(u), 1]; }), { col: i % 3 ? [1.4, 2.6, 1.6] : [2.8, 1.5, 0.7], wob: 0 });
+      }
+    }
     dust(P, held, [0.6, 1.6, 0.8], 50, 29);
   }, cam);
-  return { ...LOOK, bloom: 0.55, sat: 1.05 - 0.2 * ramp(stop, stop + 0.1, t), flash: 0.35 * Math.max(0, 1 - Math.abs(t - stop - 0.02) * 14), flashC: [0.6, 1, 0.7] };
+  return { ...LOOK, bloom: 0.55 + 0.25 * jolt, sat: 1.08 - 0.22 * ramp(STOP, STOP + 0.1, t), flash: 0.17 * Math.max(0, 1 - Math.abs(a - 0.02) * 16), flashC: [0.6, 1, 0.7], zoomBlur: a < 0 ? 0.035 * k : 0 };
 }
