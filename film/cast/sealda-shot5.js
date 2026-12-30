@@ -1,17 +1,29 @@
 // Shot 5, 7.2 to 8.1 s: the stick is let go; the green blade snaps on; he is gone before the stick lands.
 // Hands twice (the flipper leaving the knot, the flipper on the hilt), then the empty floor. The blade lights the last two.
 import { mix } from "../painter.js";
-import { burst, hash, inCubic, outBack, outCubic, ramp, smooth, twos } from "../fx.js";
+import { burst, hash, inCubic, outCubic, ramp, twos } from "../fx.js";
 import { flat } from "./hero-kit.js";
 import { INK } from "./instinct-seal.js";
 import { bust, stick } from "./sealda.js";
 import { beam, dust, GREEN, hall, lamp, LOOK, oval, spun, sparks } from "./sealda-kit.js";
 
 const SNAP = 0.35, GO = 0.56;
-const PAW = [[800, 342], [812, 314], [846, 306], [872, 320], [880, 346], [862, 368], [824, 372], [786, 396], [700, 452], [672, 410], [752, 362]];
-function paw(P, o = {}) {
-  P.fill(PAW, { col: "#93a468", col2: "#2b3b2a", grad: [850, 320, 700, 430], hard: 0.55, jag: 8, tex: 0.3, ink: INK, inkW: 5, rim: "#b6ffb0", rimW: 9, rimDir: [-0.5, 0.85], ...o });
-  if (!o.a1) for (const y of [324, 340, 356]) P.line([[846, y - 3], [866, y], [880, y + 6]], [0, 4, 0], INK);
+// the flipper on the knot, its bare wrist coming out of the sleeve; lift 0..1: the claws open off the wood
+const PAW = [[800, 342], [812, 314], [846, 306], [872, 320], [880, 346], [862, 368], [824, 372], [790, 392], [730, 438], [696, 400], [768, 354]];
+function paw(P, lift = 0, o = {}) {
+  P.fill(PAW.map(([x, y], i) => (i > 0 && i < 6 ? [x - 4 * lift, y - 7 * lift] : [x, y])), { col: "#93a468", col2: "#2b3b2a", grad: [850, 320, 750, 410], hard: 0.55, jag: 8, tex: 0.3, ink: INK, inkW: 5, rim: "#b6ffb0", rimW: 9, rimDir: [-0.5, 0.85], ...o });
+  if (!o.a1) for (const y of [324, 340, 356]) P.line([[846 + 6 * lift, y - 3 - 12 * lift], [866 + 6 * lift, y - 14 * lift], [880 + 4 * lift, y + 6 - 16 * lift]], [0, 4, 0], INK);
+}
+// the wide sand sleeve over the forearm, from past the corner to well short of the wrist: ragged hem, dark mouth, two folds
+const MOUTH = [776, 371], U = [-0.842, 0.54]; // along the arm, from the wrist to the corner
+const q = (u, v) => [MOUTH[0] + U[0] * u - U[1] * v, MOUTH[1] + U[1] * u + U[0] * v];
+const opening = (P) => P.fill(Array.from({ length: 18 }, (_, i) => { const a = (i / 18) * 6.2832; return q(6 + 25 * Math.cos(a), 46 * Math.sin(a)); }), { col: "#140d0c", ink: "#c9a56c", inkW: 3.5 });
+function sleeve(P) {
+  const hem = [[16, 52], [4, 40], [18, 30], [9, 17], [20, 6], [8, -8], [19, -19], [6, -32], [17, -43], [5, -52]].map(([u, v]) => [...q(u, v), 1]);
+  const shape = [q(60, -60), q(140, -78), q(250, -98), q(340, -104), q(340, 116), q(240, 100), q(130, 78), q(50, 58), ...hem];
+  P.fill(shape, { col: "#b08f5e", col2: "#2f241e", grad: [...q(30, -60), ...q(160, 100)], hard: 0.5, jag: 9, tex: 0.6, ink: INK, inkW: 5, rim: "#b6ffb0", rimW: 8, rimDir: [-0.2, 1] });
+  for (const l of [[q(34, -22), q(110, -44), q(290, -54)], [q(32, 26), q(100, 34), q(280, 54)]]) { P.line(l, [1, 14, 7], "#1a100c", { clip: shape }); P.line(l.map(([x, y]) => [x - 6, y - 10]), [0, 5, 2], "#e8c993", { clip: shape }); }
+  for (const [v, d] of [[-48, 16], [-30, 8], [-6, 12], [20, 7], [42, 17]]) { const l = [q(14, v), q(12 - d * 0.6, v + 3), q(12 - d, v + 8)]; P.line(l, [6, 4, 1], INK); P.line(l, [3.4, 2, 0], "#c9a56c"); }
 }
 function rush(P, t, ang, n, col, k, seed = 0, mid = [640, 360]) {
   const c = Math.cos(ang), s = Math.sin(ang), f = Math.floor(t * 24);
@@ -21,7 +33,7 @@ function rush(P, t, ang, n, col, k, seed = 0, mid = [640, 360]) {
   }
 }
 function hands(F, t) {
-  const grip = Math.sin(Math.PI * ramp(0, 0.09, t)), open = outBack(ramp(0.09, 0.24, t)), fall = inCubic(ramp(0.14, 0.82, t));
+  const grip = Math.sin(Math.PI * ramp(0, 0.12, t)), lift = ramp(0.13, 0.13 + 2 / 24, t), swing = ramp(0.17, 0.3, t) ** 2, fall = inCubic(ramp(0.34, 0.9, t));
   const cam = { x: 822, y: 336, zoom: mix(2.62, 2.34, outCubic(t / SNAP)), roll: -0.05 + 0.02 * t };
   hall(F, 7.2 + t, { hor: 470, R: 270, win: [800, 300], cam });
   lamp(F, t, [830, 340], 110, 150, 0.6, [0.002, 0.008, 0.008], cam);
@@ -31,10 +43,11 @@ function hands(F, t) {
       stick(P);
       P.line([[822, 270], [810, 262], [790, 264], [774, 280]], [0, 6, 5, 0], [0.6, 2, 0.8], { add: 0.6, wob: 0 });
     });
-    const at = (k) => (x, y) => [x + 7 * grip - 125 * k, y - 4 * grip + 62 * k];
-    if (open > 0.05 && t < 0.3) for (const [lag, a1] of [[0.22, 0.28]]) P.with(at(open * (1 - lag)), () => paw(flat(P, [0.2, 0.75, 0.3], { a1 }), { a1 }));
-    P.with(at(open + 0.3 * smooth(0.2, SNAP, t)), () => paw(P));
-    if (t > 0.1 && t < 0.21) rush(P, t, 2.66, 7, "#d8ffd8", 0.6, 3, [800, 390]);
+    // the whole arm swings down about a point past the corner and leaves the stick standing
+    const at = (k) => (x, y) => { const a = 0.25 * k, c = Math.cos(a), n = Math.sin(a), dx = x - 540, dy = y - 520; return [540 + dx * c - dy * n + 7 * grip - 300 * k, 520 + dx * n + dy * c - 4 * grip + 170 * k]; };
+    if (swing > 0.03 && swing < 1) P.with(at(swing * 0.6), () => paw(flat(P, [0.2, 0.75, 0.3], { a1: 0.28 }), lift, { a1: 0.28 }));
+    P.with(at(swing + 0.04 * lift), () => { opening(P); paw(P, lift); sleeve(P); });
+    if (t > 0.21 && t < 0.3) rush(P, t, 2.55, 7, "#d8ffd8", 0.6, 3, [770, 420]);
     dust(P, t, [0.6, 1.4, 0.8], 24, 11);
   }, cam);
   return { ...LOOK, bloom: 0.5, vig: 0.6 };

@@ -1,7 +1,7 @@
 // Shot 9, 11.3 to 12.1 s: Sealda lifts one flipper and everything stops in the air.
-// A hand: the flipper large in front, his calm face beyond it, the thrown hall rushing past; then it hangs, held in green.
+// A hand: the flipper large in front, palm in shadow, his calm face beyond it. It all hangs; then only the motes move.
 import { mix } from "../painter.js";
-import { hash, outBack, outCubic, ramp, smooth } from "../fx.js";
+import { hash, outBack, outCubic, ramp } from "../fx.js";
 import { INK } from "./instinct-seal.js";
 import { turn } from "./seal-head.js";
 import { bust } from "./sealda.js";
@@ -42,39 +42,64 @@ function piece(P, [x, y, s, a, kind], i, k, held, tremble) {
   }
   P.line([at([-30, -30]), at([-6, -48])], [0, 4 * sc, 0], "#e8f4ff", { a1: 0.7 });
 }
-function flipper(P) {
-  const q = [[382, 820], [370, 640], [322, 520], [284, 390], [294, 292], [338, 226], [410, 196], [484, 204], [538, 250], [556, 330], [534, 424], [566, 462], [566, 500], [530, 520], [508, 528], [514, 650], [556, 820]];
-  P.fill(q, { col: "#93a468", col2: "#2b3b2a", grad: [360, 320, 560, 620], hard: 0.55, jag: 10, tex: 0.35, ink: INK, inkW: 9, rim: "#b6ffb0", rimW: 26, rimDir: [-0.9, -0.3] });
-  for (const l of [[[348, 232], [366, 320], [396, 430]], [[414, 206], [420, 310], [430, 440]], [[482, 216], [470, 320], [464, 430]]]) { P.line(l, [3, 6, 0], INK, { a1: 0.55 }); P.line(l.map(([x, y]) => [x - 9, y]), [0, 4, 0], "#d8e6a8", { clip: q, a1: 0.7 }); }
-  for (const [x, y, dx] of [[344, 228, -8], [412, 208, 0], [480, 214, 8]]) P.line([[x, y + 14], [x + dx * 0.5, y - 4], [x + dx, y - 24]], [13, 7, 0], INK);
-  P.line([[350, 480], [420, 516], [506, 494]], [0, 7, 0], INK, { a1: 0.7 });
+// a seal's front flipper seen from the palm: five blunt finger ridges, the first the longest, a claw from each, shallow notches between
+const TIPS = [[322, 176], [373, 188], [422, 209], [468, 236], [510, 270]];
+const HAND = [[366, 660], [352, 560], [314, 484], [288, 380], [286, 280], [292, 212], [304, 178], [322, 164], [342, 176], [348, 212, 1],
+  [356, 188], [373, 174], [392, 190], [398, 232, 1], [405, 210], [422, 196], [442, 212], [445, 256, 1], [452, 236], [468, 223], [488, 240],
+  [490, 282, 1], [498, 266], [514, 258], [532, 276], [544, 336], [540, 430], [516, 508], [510, 570], [516, 660]];
+const spread = (k) => (x, y) => [412 + (x - 412) * (1 + 0.1 * k * ramp(470, 250, y)), y - 3 * k * ramp(330, 180, y)];
+function flipper(P, k) {
+  P.with(spread(k), () => {
+    P.fill(HAND, { col: "#48563a", col2: "#141d16", grad: [340, 240, 520, 580], hard: 0.4, tex: 0.3, ink: INK, inkW: 11 });
+    const on = { clip: HAND };
+    TIPS.forEach(([x, y], i) => {
+      const base = [398 + 11 * i, 372 + 8 * i], mid = [mix(base[0], x, 0.55), mix(base[1], y, 0.55)];
+      P.line([base, mid, [x, y + 18]], [6, 25, 30], "#59693f", on);
+      P.line([base, mid, [x, y + 18]].map(([u, v]) => [u + 17, v + 3]), [0, 9, 7], "#111a10", on);
+      P.line([base, mid, [x, y + 16]].map(([u, v]) => [u - 8, v]), [0, 4, 4], "#809256", on);
+      const tx = (x - 412) * 0.2, claw = [[x, y + 6], [x + tx * 0.5 - 2, y - 18], [x + tx - 9 + 3 * i, y - 40]];
+      P.line(claw, [25, 17, 1], INK); P.line(claw, [15, 10, 0], "#cfc6ac"); P.line(claw.map(([u, v]) => [u - 2, v]), [0, 3, 0], "#fff8e0");
+    });
+    // the soft pad in the middle and the wrinkles at the wrist
+    P.fill(oval(414, 418, 74, 62, 22), { clip: HAND, col: "#77795a", col2: "#414a34", grad: [390, 370, 450, 480], hard: 0.3, soft: 5 });
+    P.line([[364, 398], [388, 370], [428, 362]], [0, 9, 0], "#a3a57e", on);
+    for (let i = 0; i < 3; i++) { const l = [[336 + 14 * i, 508 + 25 * i], [420, 530 + 25 * i], [506 - 4 * i, 504 + 25 * i]]; P.line(l, [0, 9, 0], "#0e140e", on); P.line(l.map(([u, v]) => [u, v + 8]), [0, 4, 0], "#71824c", on); }
+    // one hard green edge all the way round: the light is behind it
+    P.line([...HAND, HAND[0]].map(([u, v]) => [u, v]), new Array(HAND.length + 1).fill(15), [0.35, 1.7, 0.55], { clip: HAND, wob: 0 });
+    // the sleeve's cuff
+    const cuff = [[322, 582], [380, 562], [430, 576], [482, 560], [544, 584], [574, 830, 1], [300, 830, 1]];
+    P.fill(cuff, { col: "#8a6a47", col2: "#2f241e", grad: [330, 570, 540, 720], hard: 0.45, jag: 12, tex: 0.6, ink: INK, inkW: 8, rim: "#8dffa0", rimW: 11, rimDir: [-0.5, -0.86] });
+    P.line([[318, 612], [430, 596], [550, 614]], [20, 24, 20], INK, { clip: cuff }); P.line([[318, 612], [430, 596], [550, 614]], [10, 14, 10], "#c49a62", { clip: cuff });
+    for (const x of [376, 438, 496]) P.line([[x, 626], [x - 8, 700], [x - 4, 820]], [0, 12, 8], "#1a100c", { clip: cuff });
+  });
 }
 const ring = (P, [x, y], R, w, col, o) => { const q = oval(x, y, R, R, 48); P.line([...q, q[0]], new Array(49).fill(w), col, { wob: 0, ...o }); };
 export function shot9(F, t) {
+  // b: the two frames in which it stops; past them nothing in the picture moves but the motes
   const a = t - STOP, held = Math.min(t, STOP), up = outBack(ramp(0.02, 0.3, t)), k = 1 - outCubic(ramp(0, STOP, t)) ** 0.8;
-  const run = 1900 * outCubic(Math.max(0, a) / 0.4), push = smooth(STOP, 0.8, t), jolt = a >= 0 ? Math.exp(-a * 16) : 0;
-  const cam = { x: 640, y: 360, zoom: mix(1.0, 1.05, push) + 0.05 * jolt, roll: mix(-0.055, -0.035, ramp(0, STOP, t)) };
+  const b = ramp(-0.02, 0.055, a), still = a > 0.06, jolt = a >= 0 && !still ? Math.exp(-a * 16) : 0;
+  const cam = { x: 640, y: 360, zoom: mix(1.0, 1.04, b) + 0.04 * jolt, roll: mix(-0.055, -0.035, ramp(0, STOP, t)) };
   hall(F, 11.3 + held, { foe: 0.45, hor: 570, R: 420, win: [720, 270], broke: 1, cam });
   F.cels((P) => { debris(P, 11.3 + t, { from: [200, 230], k: 0.8 }); debris(P, 11.3 + t, { from: [1100, 160], k: 0.55, seed: 60 }); }, cam);
-  const taken = (i) => { const [x, y] = PIECES[i]; return ramp(0, 0.05, a - 0.4 * (1 - Math.cbrt(Math.max(0, 1 - Math.hypot(x - PALM[0], y - PALM[1]) / 1900)))); };
-  const tremble = a >= 0 ? 16 * Math.exp(-a * 9) : 0;
+  const taken = () => b;
+  const tremble = a >= 0 && !still ? 16 * Math.exp(-a * 9) : 0;
   F.cels((P) => PIECES.forEach((q, i) => q[2] < 1.4 && piece(P, q, i, k, taken(i), tremble)), cam);
   lamp(F, t, [820, 390], 230, 300, 0.45, [0.002, 0.004, 0.012], cam);
-  F.cels((P) => { P.with(place(848, 414, 1.26, 602, 422), () => bust(P, { t: held, open: a > 0 ? 0.52 : 0.36, saber: false, stick: false, arm: false, droop: 14 * (1 - ramp(STOP, STOP + 0.1, t)) }, turn({ yaw: -0.3, pitch: 0.02, roll: 0.03 }))); }, cam);
+  F.cels((P) => { P.with(place(848, 414, 1.26, 602, 422), () => bust(P, { t: held, open: a > 0 ? 0.52 : 0.36, saber: false, stick: false, arm: false, droop: 14 * (1 - b) }, turn({ yaw: -0.3, pitch: 0.02, roll: 0.03 }))); }, cam);
   F.cels((P) => PIECES.forEach((q, i) => q[2] >= 1.4 && piece(P, q, i, k, taken(i), tremble)), cam);
   F.cels((P) => {
-    P.fill(oval(PALM[0] + 10, PALM[1], 250, 260), { col: [0.03, 0.4, 0.14], add: 1, soft: 160, a1: up * (0.5 + 0.5 * ramp(STOP - 0.1, STOP, t)), wob: 0 });
-    P.with((x, y) => [x - 20 + 3 * jolt * Math.sin(t * 90), y + 360 * (1 - up)], () => flipper(P));
+    P.fill(oval(PALM[0] + 10, PALM[1], 270, 280), { col: [0.02, 0.24, 0.09], add: 1, soft: 160, a1: up * (0.5 + 0.5 * ramp(STOP - 0.1, STOP, t)), wob: 0 });
+    P.with((x, y) => [x - 20, y + 360 * (1 - up)], () => flipper(P, b));
     if (a < 0 && t > 0.14) for (let i = 0; i < 2; i++) { const u = (t * 5 + i * 0.5) % 1; ring(P, PALM, 40 + 190 * (1 - u), 7 * u, [0.6, 2, 0.8], { a1: u }); }
     if (a >= 0) {
-      for (const [lag, w] of [[0, 26], [0.07, 11], [0.14, 6]]) if (a > lag) ring(P, PALM, 1300 * outCubic((a - lag) / 0.45), w * (1 - ramp(0, 0.5, a - lag)), [0.6, 2.2, 0.9]);
+      if (!still) for (const [lag, w] of [[0, 26], [0.03, 11]]) if (a > lag) ring(P, PALM, 1300 * outCubic((a - lag) / 0.2), w, [0.6, 2.2, 0.9]);
       for (let i = 0; i < 34; i++) {
-        const x = 1280 * hash(i + 71), y = 90 + 520 * hash(i + 13), d = Math.hypot(x - PALM[0], y - PALM[1]); if (d > run || d < 170) continue;
-        const r = (4 + 13 * hash(i + 5) ** 2) * (0.7 + 0.3 * Math.sin(a * 22 + i * 2));
+        const x = 1280 * hash(i + 71), y = 90 + 520 * hash(i + 13), d = Math.hypot(x - PALM[0], y - PALM[1]); if (d < 190) continue;
+        const r = (4 + 13 * hash(i + 5) ** 2) * b;
         P.fill(Array.from({ length: 8 }, (_, j) => { const u = (j / 8) * 6.2832 + i, s = j % 2 ? r * 0.22 : r; return [x + s * Math.cos(u), y + s * Math.sin(u), 1]; }), { col: i % 3 ? [1.4, 2.6, 1.6] : [2.8, 1.5, 0.7], wob: 0 });
       }
     }
-    dust(P, held, [0.6, 1.6, 0.8], 50, 29);
+    dust(P, t, [0.6, 1.6, 0.8], 50, 29);
   }, cam);
-  return { ...LOOK, bloom: 0.55 + 0.25 * jolt, sat: 1.08 - 0.22 * ramp(STOP, STOP + 0.1, t), flash: 0.17 * Math.max(0, 1 - Math.abs(a - 0.02) * 16), flashC: [0.6, 1, 0.7], zoomBlur: a < 0 ? 0.035 * k : 0 };
+  return { ...LOOK, bloom: 0.55 + 0.25 * jolt, sat: 1.08 - 0.22 * b, flash: still ? 0 : 0.17 * Math.max(0, 1 - Math.abs(a - 0.02) * 16), flashC: [0.6, 1, 0.7], zoomBlur: a < 0 ? 0.035 * k : 0 };
 }

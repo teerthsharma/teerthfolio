@@ -1,12 +1,13 @@
 // Shot 10, 12.1 to 13.1 s: warp. The eyes; the stars stretch and he stretches with them; one green line through the whole hall.
 // An eye close-up, a wind-up held two frames, three frames of smear across Vader, then the line: the biggest hit, 0.45 s in.
 import { mix } from "../painter.js";
-import { outCubic, ramp, smooth, twos } from "../fx.js";
+import { outBack, outCubic, ramp, smooth, twos } from "../fx.js";
 import { INK } from "./instinct-seal.js";
 import { bust, head, whiskers } from "./sealda.js";
 import { vader } from "./sealda-enemy.js";
 import { beam, debris, dust, GREEN, hall, hash, HIT, LOOK, oval, place, sparks, warp } from "./sealda-kit.js";
 
+const STILL = 0.42; // 12.97 s
 const FROM = [1060, 225], TO = [230, 540], L = Math.hypot(TO[0] - FROM[0], TO[1] - FROM[1]), D = [(TO[0] - FROM[0]) / L, (TO[1] - FROM[1]) / L], N = [-D[1], D[0]];
 const at = (u) => [mix(FROM[0], TO[0], u), mix(FROM[1], TO[1], u)];
 // a point so far behind (back) and aside (off) of one on the path
@@ -46,11 +47,20 @@ export function shot10(F, t) {
     }, cam);
     return { ...LOOK, bloom: 0.65, zoomBlur: 0.12 * ramp(0.16, 0.24, t), zoomAt: [0.5, 0.5] };
   }
-  const after = t - hit, cam = { x: 640, y: 360, zoom: after < 0 ? mix(1.02, 1.0, ramp(0.24, hit, t)) : 1.0 + 0.1 * Math.exp(-after * 7) + 0.03 * smooth(0.1, 0.55, after), roll: -0.04 };
+  // the last three frames of the shot stand still but for the sparks; b: seconds since the picture came back from the flats
+  const after = t - hit, held = Math.min(after, STILL), b = now - HIT - 2 / 24, still = smooth(0.2, STILL, after);
+  const cam = { x: 640, y: 360, zoom: after < 0 ? mix(1.02, 1.0, ramp(0.24, hit, t)) : 1.0 + 0.1 * Math.exp(-held * 7) + 0.03 * smooth(0.1, 0.55, held), roll: -0.04 };
   hall(F, now, { foe: 0.4, hor: 540, R: 400, win: [640, 300], warp: after < 0 ? 1 : 1 - smooth(0.1, 0.5, after), broke: 1, cam });
   if (after < 0) warp(F, t, { stretch: 1, dark: 0.35, k: 0.9, at: [640, 340], cam });
-  F.cels((P) => debris(P, now, { from: [180, 160], k: 0.9 }), cam);
-  F.cels((P) => P.with(place(640, 330, 0.72, 640, 330), () => vader(P, { t, saber: 1, fog: true, halo: 1 })), cam);
+  F.cels((P) => debris(P, Math.min(now, HIT + STILL), { from: [60, 210], k: 0.9 }), cam);
+  if (still > 0) F.cels((P) => P.fill([[-100, -100, 1], [1380, -100, 1], [1380, 820, 1], [-100, 820, 1]], { col: "#020208", a1: 0.62 * still, wob: 0 }), cam);
+  // he takes it: the two halves stand apart along the line and slide home, the head snaps back, the stars go out, the breath stops
+  const took = after >= 0 && b >= -1e-3, gust = took ? outCubic(ramp(0, 0.12, b)) : 0;
+  const apart = took ? 7 * (1 - smooth(0.084, 0.21, b)) : 0, jerk = took ? outBack(ramp(0, 0.1, b)) : 0, a = -0.14 * jerk, c = Math.cos(a), s = Math.sin(a);
+  const slid = (x, y) => { const up = (x - FROM[0]) * N[0] + (y - FROM[1]) * N[1] > 0 ? apart : -apart; return [x + D[0] * up, y + D[1] * up]; };
+  const helm = (x, y) => { const dx = x - 640, dy = y - 340; return [640 + dx * c - dy * s - 12 * jerk, 340 + (dx * s + dy * c) * (1 - 0.03 * jerk) - 8 * jerk]; };
+  const flick = !took ? 1 : b < 0.25 && hash(Math.floor(t * 24) + 2) > 0.5 ? 0.45 : mix(1, 0.55, ramp(0, 0.3, b));
+  F.cels((P) => P.with(slid, () => P.with(place(640, 330, 0.72, 640, 330), () => vader(P, { t: took ? HIT - 12.1 : t, saber: 1, dim: flick, breath: took ? 0 : 1, fog: !took, halo: 1 - 0.55 * still, blow: gust * (1 - 0.35 * smooth(0.1, 0.3, b)), helm: took ? helm : undefined, out: took ? ramp(0.02, 0.21, b) : 0 }))), cam);
   if (t < 0.33) {
     const k = ramp(0.24, 0.31, t);
     F.cels((P) => {
@@ -71,17 +81,19 @@ export function shot10(F, t) {
       for (const [b, o] of [[-40, -153], [-42, -172]]) P.line([trail(h, b, o), trail(h, b + 34, o + 2)], [5, 0], INK);
     }, cam);
   } else {
-    const w = 46 * (1 - 0.8 * smooth(0.05, 0.5, after)), A = [1420, 40], B = [-140, 660], on = (u) => [mix(A[0], B[0], u), mix(A[1], B[1], u)];
+    const w = mix(46, 3.5, smooth(0.02, 0.48, after) ** 0.6), A = [1420, 40], B = [-140, 660], on = (u) => [mix(A[0], B[0], u), mix(A[1], B[1], u)];
     F.cels((P) => {
-      beam(P, A, B, GREEN, w);
+      beam(P, A, B, GREEN, apart > 0.5 ? w * 0.55 : w, apart > 0.5 ? 0.35 : 1);
       const f = Math.floor(t * 24), fade = 1 - smooth(0.1, 0.55, after);
       for (let i = 0; i < 90; i++) {
         const u = hash(i + 11), [x, y] = on(u), s = hash(i + 41) < 0.5 ? -1 : 1, r = 14 + (60 + 200 * hash(i + 7) ** 2) * outCubic(after / 0.4), v = 60 * after * after * 6, px = x + s * r * 0.4, py = y + s * r * 0.9 + v;
         if (hash(i + f) < 0.3 + 0.6 * fade) P.line([[px, py], [px + s * 14 * fade, py + s * 30 * fade + 6]], [4.5 * fade + 1, 0], i % 4 ? [0.8, 2.6, 1.1] : [3, 3, 2.4], { wob: 0 });
       }
       if (after < 0.16) sparks(P, t, 640, 350, 0.45 * (1 - after * 4), 30);
-      dust(P, t, [0.7, 1.8, 0.9], 40, 5);
+      // the last sparks, falling from the hairline
+      for (let i = 0; i < 26 && after > 0.2; i++) { const [x, y] = on(0.1 + 0.8 * hash(i + 61)), fall = after - 0.2, py = y + 6 + (90 + 200 * hash(i + 3)) * fall + 500 * fall * fall; P.line([[x, py], [x, py + 9 + 12 * hash(i)]], [3.6, 0], i % 3 ? [0.9, 2.6, 1.2] : [3, 3, 2.4], { wob: 0 }); }
+      dust(P, Math.min(t, hit + STILL), [0.7, 1.8, 0.9], 40, 5);
     }, cam);
   }
-  return { ...LOOK, bloom: 0.55 + (after > 0 ? 0.5 * Math.exp(-after * 5) : 0), zoomBlur: after < 0 ? 0.035 * ramp(0.33, hit, t) : 0, zoomAt: [0.2, 0.3], flash: after < 0 ? 0 : 0.3 * Math.exp(-after * 10), flashC: [0.7, 1, 0.75] };
+  return { ...LOOK, bloom: 0.55 + (after > 0 ? 0.5 * Math.exp(-after * 5) : 0) - 0.2 * still, zoomBlur: after < 0 ? 0.035 * ramp(0.33, hit, t) : 0, zoomAt: [0.2, 0.3], flash: after < 0 ? 0 : 0.3 * Math.exp(-after * 10), flashC: [0.7, 1, 0.75] };
 }

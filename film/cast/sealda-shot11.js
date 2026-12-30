@@ -1,77 +1,108 @@
-// Shot 11, 13.1 to 15.1 s: he stands behind the enemy, turned away, eyes shut. The red blade falls in two; the floor finishes.
-// One huge place with a face near: the camera draws back from him as the colour runs from the tall one's feet to every wall.
+// Shot 11, 13.1 to 15.1 s: back to back. He is behind the tall one, facing us, eyes shut. The red blade parts and falls, the tall one
+// sinks, and the colour runs from his feet to every wall.
 import { mix } from "../painter.js";
-import { burst, outCubic, ramp, smooth, twos } from "../fx.js";
+import { burst, ramp, smooth, twos } from "../fx.js";
 import { glsl } from "../gl.js";
+import { INK } from "./instinct-seal.js";
 import { turn } from "./seal-head.js";
 import { bust } from "./sealda.js";
-import { vader } from "./sealda-enemy.js";
-import { debris, dust, DROP, hall, hash, LOOK, oval, place, sparks } from "./sealda-kit.js";
+import { vaderBack } from "./sealda-enemy.js";
+import { dust, DROP, hall, hash, LOOK, oval, place, RED, sparks } from "./sealda-kit.js";
 
-const HOR = 236, FOOT = [430, 470], CUT_AT = [572, 199];
+const HOR = 236, FOOT = [370, 520], S = 0.62, LAND = 14.35, SINK = 14.4, OPEN = 14.45;
 const ground = (x, y) => { const z = 1700 / (y - HOR + 100); return [((x - 640) * z) / 920, z * 0.55]; };
-const SEED = ground(...FOOT);
+const TRAIL = [FOOT, [520, 548], [670, 610], [850, 700]].map(([x, y]) => ground(x, y));
+const v2 = ([a, b]) => `vec2(${a.toFixed(3)}, ${b.toFixed(3)})`;
 
-// the floor over the hall's, lit hard as the wave takes it. uA: horizon, seed; uB.x: the wave's age
+// the floor over the hall's. uA.x: the wave's age
 const FLOOR = glsl`
+float seg(vec2 p, vec2 a, vec2 b) { vec2 e = b - a; return distance(p, a + e * clamp(dot(p - a, e) / dot(e, e), 0., 1.)); }
 void main() {
-  vec2 p = sheet(); float fy = p.y - uA.x, age = uB.x, z = 1700. / (max(fy, 0.) + 100.);
-  vec2 w = vec2((p.x - 640.) * z / 920., z * .55), seed = uA.yz;
-  float R = max(age, 0.) * 7. + max(age, 0.) * age * 6.;
+  vec2 p = sheet(); float fy = p.y - ${HOR}., age = uB.x, z = 1700. / (max(fy, 0.) + 100.);
+  vec2 w = vec2((p.x - 640.) * z / 920., z * .55);
+  float R = max(age, 0.) * 14. + max(age, 0.) * age * 22.;
   if (fy <= 0.) {
-    float k = smoothstep(.12, 1., age), up = exp(fy / 150.), a = fbm(vec2(p.x * .004 - uT * .05, 3.)) * 3.;
+    float k = smoothstep(.3, .8, age), up = exp(fy / 110.), a = fbm(vec2(p.x * .004 - uT * .05, 3.)) * 3.;
     vec3 c = .5 + .5 * cos(6.2832 * (a + vec3(0., .33, .66)));
-    o = vec4(c * up * k * .34 + vec3(.6, .8, 1.) * exp(fy / 9.) * k * .7, 0.); return;
+    o = vec4(c * up * k * .2 + vec3(.6, .8, 1.) * exp(fy / 9.) * k * .5, 0.); return;
   }
   vec2 g = vec2(1., 1.732), a = mod(w, g) - g * .5, b = mod(w - g * .5, g) - g * .5, h = dot(a, a) < dot(b, b) ? a : b, id = w - h - g * .5, mid = id + g * .5;
   float hex = max(abs(h.x), dot(abs(h), vec2(.5, .866))), edge = .5 - hex;
   float r_ = floor(id.y / .866 + .5), q_ = floor(id.x - r_ * .5 + .5), k = mod(q_, 2.) + 2. * mod(r_, 2.);
   vec3 tint = k < .5 ? vec3(1., .66, .08) : k < 1.5 ? vec3(.02, .82, .7) : k < 2.5 ? vec3(1., .14, .4) : vec3(.4, .24, 1.);
-  float d = distance(mid, seed), on = step(d, R), front = on * exp(-(R - d) * .9) * (1. - smoothstep(.9, 1.5, age)), pop = on * exp(-(R - d) * .35);
-  float old = step(distance(mid, vec2(-1.7, 4.2)), 2.2) + step(distance(mid, vec2(1.4, 5.6)), 2.6) + step(distance(mid, vec2(-2.3, 6.)), 3.2) + step(distance(mid, vec2(2.1, 3.7)), 3.2) + step(distance(mid, vec2(.2, 4.7)), 3.);
+  float d = distance(mid, ${v2(TRAIL[0])}), on = step(d, R) * step(0., age), front = on * exp(-(R - d) * .5) * (1. - smoothstep(.6, 1., age)), pop = on * exp(-(R - d) * .2);
+  float road = step(min(min(seg(mid, ${v2(TRAIL[0])}, ${v2(TRAIL[1])}), seg(mid, ${v2(TRAIL[1])}, ${v2(TRAIL[2])})), seg(mid, ${v2(TRAIL[2])}, ${v2(TRAIL[3])})), .56);
   float shine = .78 + .34 * fbm(vec2(p.x * .012, p.y * .02));
-  vec3 base = mix(vec3(.022, .026, .062), tint * .2, min(old, 1.));
-  vec3 lit = tint * (.56 + .26 * pop) * shine + tint * smoothstep(.2, .07, edge) * .3 + vec3(1) * smoothstep(.1, .075, edge) * smoothstep(.05, .075, edge) * .22;
+  vec3 base = mix(vec3(.022, .032, .082) + .012 * mod(k, 3.) * vec3(.6, .7, 1.), tint * .44 * shine + tint * smoothstep(.2, .07, edge) * .3, road);
+  vec3 lit = tint * (.54 + .26 * pop) * shine + tint * smoothstep(.2, .07, edge) * .3 + vec3(1) * smoothstep(.1, .075, edge) * smoothstep(.05, .075, edge) * .22;
   lit *= 1. - .25 * smoothstep(-.3, .35, h.y);
-  vec3 c = mix(base, lit, on) + (tint * 1.6 + .5) * front;
+  vec3 c = mix(base, lit, on) + (tint * 1.4 + .4) * front;
   float joint = smoothstep(.045, .022, edge);
   c = mix(c, mix(vec3(.004, .004, .012), vec3(.02, .05, .12), on), joint);
-  c += vec3(.04, .09, .18) * smoothstep(.07, .045, edge) * smoothstep(.02, .045, edge) * (1. - on);
+  c += vec3(.05, .12, .26) * smoothstep(.072, .046, edge) * smoothstep(.022, .046, edge) * (1. - max(on, road));
   c *= 1. - .35 * smoothstep(9., 17., z);
   c += vec3(.3, .42, .8) * exp(-fy / 18.) * .5;
   o = vec4(c, 1.);
 }`;
 
+const HAND = [556, 376], AIM = -0.87, MID = 148, LONG = 300;
+const along = (r, from = HAND, a = AIM) => [from[0] + r * Math.cos(a), from[1] + r * Math.sin(a)];
+function glow(P, a, b, k) {
+  P.line([a, b], [96, 96], [0.55, 0.02, 0.01], { add: 1, soft: 48, a1: 0.6 * k, wob: 0 });
+  P.line([a, b], [28, 24], RED, { add: 0.5, soft: 7, a1: k, wob: 0 });
+  P.line([a, b], [18, 15], [2.8, 0.2, 0.12], { a1: k, wob: 0 });
+  P.line([a, b], [7, 6], [3.2, 2.4, 2.2], { a1: k, wob: 0 });
+}
+// the blade held out to his right; from DROP the upper half tips over and falls, and goes out after it lands
+function sabre(P, now, t) {
+  const k = 1 + 0.06 * Math.sin(t * 19), a = now - DROP;
+  if (a < 0) glow(P, along(0), along(LONG), k);
+  else {
+    glow(P, along(0), along(MID - 6), k * 0.8);
+    const u = ramp(0, LAND - DROP, a), c = along((MID + LONG) / 2), x = mix(c[0], 690, u), y = mix(c[1], 556, u * u) - 26 * Math.sin(Math.PI * Math.min(1, u * 1.6)) * (1 - u), ang = mix(AIM, 0.06, u * u * 0.55 + u * 0.45);
+    const out = (1 - ramp(LAND, LAND + 0.14, now)) * (now > LAND && hash(Math.floor(now * 24)) > 0.5 ? 0.45 : 1);
+    if (out > 0.02) glow(P, along(-72, [x, y], ang), along(72, [x, y], ang), out);
+    else P.line([along(-72, [x, y], ang), along(72, [x, y], ang)], [9, 9], "#3a0a10");
+    P.fill(oval(...along(MID - 6), 8, 8, 8), { col: [3, 1.8, 0.8], soft: 5, wob: 0 });
+    if (now >= LAND) { sparks(P, t, 706, 558, 0.22 * Math.max(0, 1 - (now - LAND) * 4), 22); burst(P, now - LAND, 706, 558, 14, 300, "#ff6a4a", 4); }
+  }
+}
+function arm(P, slump) {
+  const q = [[470, 330], [506, 334], [544, 362], [576, 372], [574, 398], [540, 398], [488, 388], [452, 372]].map(([x, y]) => [x, y + slump]);
+  P.fill(q, { col: "#1c1826", col2: "#05040b", grad: [520, 340 + slump, 500, 400 + slump], hard: 0.55, ink: INK, inkW: 6, rim: "#ff3a2e", rimW: 9, rimDir: [0.2, -1] });
+}
+
 export function shot11(F, t) {
   if (!F.air.SD_S11) F.shader("SD_S11", FLOOR);
-  const now = 13.1 + t, age = now - DROP, back = smooth(0.72, 1.35, t), push = smooth(0, 0.72, t);
-  const cam = { x: mix(mix(752, 728, push), 640, back), y: mix(mix(392, 384, push), 360, back), zoom: mix(mix(1.2, 1.26, push), 1.0, back), roll: mix(0.035, 0.012, back) };
-  hall(F, now, { foe: 0.15, hor: HOR, R: 235, win: [430, 120], broke: 1, cam });
-  F.sky("SD_S11", { t: now, a: [HOR, SEED[0], SEED[1]], aa: 1, b: [age, 0, 0, 0], blend: "over", ...cam });
+  const now = 13.1 + t, age = now - DROP, push = smooth(0, 2, t);
+  const cam = { x: mix(646, 634, push), y: 360, zoom: mix(1.0, 1.042, push), roll: mix(0.012, 0.004, push) };
+  const nod = smooth(SINK, SINK + 0.34, now), slump = smooth(SINK + 0.09, SINK + 0.5, now), settle = smooth(SINK + 0.16, SINK + 0.68, now);
+  hall(F, now, { foe: 0.15, hor: HOR, R: 248, win: [372, 196], broke: 1, cam });
+  F.sky("SD_S11", { t: now, b: [age, 0, 0, 0], blend: "over", ...cam });
   F.cels((P) => {
-    const road = [[96, 318], [300, 424], [FOOT[0] + 70, FOOT[1] + 26], [700, 590], [900, 690]], a1 = 1 - 0.45 * ramp(0.2, 1.6, t);
-    P.line(road, [8, 40, 70, 110, 150], [0.06, 0.5, 0.2], { add: 1, soft: 40, a1: a1 * 0.8, wob: 4 });
-    for (const [dy, w] of [[-13, 7], [15, 5]]) P.line(road.map(([x, y], i) => [x, y + dy * (0.4 + i * 0.3)]), [0, w * 0.5, w, w * 1.6, w], [0.5, 2.1, 0.8], { a1, wob: 3 });
-    for (let i = 0; i < 40; i++) { const u = hash(i + 3) * 3.999, j = Math.floor(u), f = u - j, x = mix(road[j][0], road[j + 1][0], f) + 40 * (hash(i + 9) - 0.5), y = mix(road[j][1], road[j + 1][1], f) - ((t * (30 + 70 * hash(i)) + 60 * hash(i + 5)) % 90), r = 1.4 + 3 * hash(i + 17) ** 2; P.fill(oval(x, y, r, r, 6), { col: [0.8, 2.4, 1.1], a1, wob: 0 }); }
-    P.fill(oval(FOOT[0], FOOT[1] + 4, 150, 24), { col: "#000000", a1: 0.75, soft: 16 });
+    // cold light behind the helmet so that its outline is all there from the first frame
+    P.fill(oval(372, 190, 250, 190), { col: [0.1, 0.2, 0.42], add: 1, soft: 130, a1: 0.8, wob: 0 });
+    P.fill(oval(FOOT[0], FOOT[1] + 6, 250, 30), { col: "#000004", a1: 0.8, soft: 18 });
+    P.with((x, y) => [FOOT[0] + (x - 640) * S, FOOT[1] + (y - 736) * S, S], () => vaderBack(P, { t, nod: (48 / S) * nod, slump: (30 / S) * slump, settle }));
+    arm(P, 30 * slump);
+    P.with((x, y) => (age < 0 ? [x, y] : [x, y + 30 * slump]), () => sabre(P, now, t));
+    if (settle > 0 && settle < 1) for (let i = 0; i < 12; i++) { const s = i % 2 ? 1 : -1; P.fill(oval(FOOT[0] + s * (150 + 110 * hash(i) * settle), FOOT[1] - 6 - 26 * hash(i + 3) * settle, 22 + 30 * settle, 9 + 12 * settle, 12), { col: "#8a94b8", a1: 0.4 * Math.sin(Math.PI * settle), soft: 14, wob: 14 }); }
   }, cam);
-  F.cels((P) => debris(P, now, { from: [180, 160], k: 0.9 }), cam);
-  F.cels((P) => P.with(place(FOOT[0], FOOT[1] - 205, 0.5, 640, 330), () => vader(P, { t, saber: 1, cut: age >= 0 ? age : -1, halo: 0.75, feet: true, fog: false })), cam);
   F.cels((P) => {
-    const [x, y] = CUT_AT;
-    if (age > -0.09 && age < 0.04) P.line([[x - 150, y + 70], [x + 150, y - 70]], [0, 12, 0], [2.4, 3.2, 2.6], { wob: 0 });
-    if (age >= 0 && age < 0.3) { sparks(P, t, x, y, 0.34 * (1 - age / 0.3), 34); burst(P, age, x, y, 18, 420, "#ff6a4a", 9); }
+    const [x, y] = along(MID);
+    if (age > -0.09 && age < 0.05) P.line([[x - 130, y - 92], [x + 130, y + 92]], [0, 12, 0], [2.4, 3.2, 2.6], { wob: 0 });
+    if (age >= 0 && age < 0.3) { sparks(P, t, x, y, 0.3 * (1 - age / 0.3), 34); burst(P, age, x, y, 18, 420, "#ff6a4a", 9); }
   }, cam);
-  const eyes = ramp(1.3, 1.5, t), lift = 1 - smooth(1.2, 1.5, t);
+  const slit = ramp(OPEN, OPEN + 0.1, now);
   F.cels((P) => {
-    P.fill(oval(1005, 716, 300, 50), { col: "#000000", a1: 0.7, soft: 30 });
-    const k = smooth(0.15, 0.6, age);
-    P.fill(oval(1000, 640, 330, 190), { col: [0.34, 0.14, 0.3], add: 1, soft: 150, a1: k * 0.6, wob: 0 });
-    P.with(place(1012, 430 + 5 * lift, 0.95, 602, 422), () => bust(P, { t: twos(t), shut: t < 1.3, open: mix(0.2, 0.42, eyes), stick: false, arm: false, droop: 26 * lift }, turn({ yaw: 0.24, pitch: 0.09 * lift + 0.02, roll: 0.04 })));
-    const g = Math.max(0, 1 - Math.abs(t - 1.52) * 9);
-    if (g > 0) P.fill([[1078 - 70 * g, 406], [1078, 403], [1078 + 70 * g, 406], [1078, 409]].map((q) => [...q, 1]), { col: [2.6, 3.2, 2.4], wob: 0 });
+    P.fill(oval(970, 716, 300, 50), { col: "#000000", a1: 0.7, soft: 30 });
+    P.fill(oval(975, 640, 330, 190), { col: [0.1, 0.32, 0.18], add: 1, soft: 150, a1: 0.55, wob: 0 });
+    // mirrored: his own blade hangs at the right, far from the lower left
+    P.with(place(975, 434, 0.95, 602, 422), () => P.with((x, y) => [1204 - x, y], () => bust(P, { t: twos(t), shut: now < OPEN, open: 0.17 * slit, stick: false, arm: false }, turn({ yaw: -0.2, pitch: 0.07, roll: -0.03 }))));
+    const g = Math.max(0, 1 - Math.abs(now - OPEN - 0.14) * 9);
+    if (g > 0) P.fill([[1036 - 66 * g, 410], [1036, 407], [1036 + 66 * g, 410], [1036, 413]].map((q) => [...q, 1]), { col: [2.6, 3.2, 2.4], wob: 0 });
     dust(P, t, [0.7, 1.4, 1.0], 36, 37);
   }, cam);
-  const flash = 0.34 * Math.max(0, 1 - Math.abs(age - 0.03) * 18);
-  return { ...LOOK, bloom: 0.5 + 0.2 * outCubic(age / 0.4) * (1 - ramp(0.4, 1.1, age)), flash, flashC: [1, 0.8, 0.7], zoomBlur: age >= 0 ? 0.05 * Math.max(0, 1 - age * 6) : 0, zoomAt: [0.3, 0.6] };
+  const flash = 0.3 * Math.max(0, 1 - Math.abs(age - 0.03) * 18);
+  return { ...LOOK, bloom: 0.46 + 0.14 * ramp(0, 0.2, age) * (1 - ramp(0.4, 1.1, age)), flash, flashC: [1, 0.8, 0.7], zoomBlur: age >= 0 ? 0.035 * Math.max(0, 1 - age * 6) : 0, zoomAt: [0.3, 0.6] };
 }

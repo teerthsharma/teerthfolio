@@ -12,7 +12,9 @@ const rim = (P, q, w, o = {}) => P.line(q, w, EDGE, { a1: 0.95, ...o });
 function halo(P, t, k = 1) {
   for (let i = 0; i < 12; i++) { const x = 640 + (i - 5.5) * 82 + 14 * Math.sin(t + i), y = 560 - 190 * Math.sin((i / 11) * Math.PI) + 90 * hash(i + 3); P.fill(oval(x, y, 120, 100), { col: [0.34, 0.09, 0.13], add: 1, a1: 0.55 * k, soft: 90, wob: 20 }); }
 }
-function cape(P, t) {
+// blow 0..1: a gust has flung the lower half of the cloak wide
+function cape(P, t, blow = 0) {
+  if (blow) return P.with((x, y) => { const k = blow * Math.max(0, Math.min(1, (y - 320) / 330)); return [640 + (x - 640) * (1 + 0.24 * k), y - 34 * k * Math.abs(x - 640) / 430]; }, () => cape(P, t));
   const sw = 10 * Math.sin(t * 1.5);
   const q = [[640, 300], [520, 318], [446, 356], [392, 450], [330, 560], [262, 660], [214 + sw, 726, 1], [330, 704], [420, 736, 1], [520, 706], [640, 734], [760, 706], [860, 736, 1], [950, 704], [1070 - sw, 726, 1], [1018, 660], [950, 560], [890, 450], [834, 356], [760, 318]];
   P.fill(q, { col: "#15121c", col2: "#04030a", grad: [820, 420, 520, 660], hard: 0.4, jag: 10, tex: 0.3, ink: INK, inkW: 6 });
@@ -56,7 +58,8 @@ function helmet(P) {
   P.line([[640, 28], [640, 90], [640, 146]], [0, 5, 3], "#4a3a52", on);
 }
 
-function lenses(P) {
+// out 0..1: how many of the stars in the glass have gone dark
+function lenses(P, out = 0) {
   P.line([[490, 144], [560, 128], [640, 172], [720, 128], [790, 144]], [4, 20, 26, 20, 4], INK);
   rim(P, [[646, 162], [720, 118], [788, 136]], [0, 5, 0]);
   for (const s of [-1, 1]) {
@@ -66,8 +69,8 @@ function lenses(P) {
     P.fill(glass, { col: "#0b0d22", col2: "#010106", grad: [x, y - 34, x, y + 30], hard: 0.3, ink: INK, inkW: 4, wob: 0 });
     P.line([[x - 30, y + 14], [x - 26, y - 14], [x - 4, y - 30], [x + 22, y - 24]], [0, 3, 3, 0], "#6f7fb8", on);
     P.line([[x - 8, y - 32], [x - 14, y], [x - 8, y + 30]], [2, 2], "#4a568a", on);
-    for (let i = 0; i < 26; i++) { const a = hash(i + s * 40 + 80) * 6.2832, r = 38 * Math.sqrt(hash(i + s + 9)), d = 0.6 + 2.2 * hash(i + 17) ** 3; P.fill(oval(x + r * Math.cos(a), y + r * Math.sin(a), d, d, 6), { ...on, col: [2, 2.1, 2.6] }); }
-    P.fill([[x + 14, y - 8], [x + 17, y - 19], [x + 20, y - 8], [x + 30, y - 5], [x + 20, y - 2], [x + 17, y + 9], [x + 14, y - 2], [x + 4, y - 5]].map(([a, b]) => [a - 36, b - 4, 1]), { ...on, col: [2.6, 2.7, 3] });
+    for (let i = 0; i < 26; i++) { if (hash(i + s * 7 + 301) < out) continue; const a = hash(i + s * 40 + 80) * 6.2832, r = 38 * Math.sqrt(hash(i + s + 9)), d = 0.6 + 2.2 * hash(i + 17) ** 3; P.fill(oval(x + r * Math.cos(a), y + r * Math.sin(a), d, d, 6), { ...on, col: [2, 2.1, 2.6] }); }
+    if (out < (s < 0 ? 0.55 : 0.95)) P.fill([[x + 14, y - 8], [x + 17, y - 19], [x + 20, y - 8], [x + 30, y - 5], [x + 20, y - 2], [x + 17, y + 9], [x + 14, y - 2], [x + 4, y - 5]].map(([a, b]) => [a - 36, b - 4, 1]), { ...on, col: [2.6, 2.7, 3] });
     P.line([[x + 10, y + 34], [x + 34, y + 18], [x + 40, y - 6]], [0, 7, 0], RED, on);
     rim(P, [[x - 6, y - 55], [x + 36, y - 42], [x + 57, y - 4], [x + 48, y + 32]], [0, 5, 6, 0], { a1: s > 0 ? 0.95 : 0.55 });
     P.fill([[x - s * 62, y - 16, 1], [x - s * 62, y - 66], [x + s * 62, y - 66], [x + s * 62, y - 48, 1]], { col: "#07060d", ink: INK, inkW: 3 });
@@ -109,16 +112,17 @@ function fog(P, t) {
   }
 }
 
-const glow = (P, a, b, k) => {
-  P.line([a, b], [150, 150], [0.55, 0.02, 0.01], { add: 1, soft: 76, a1: 0.55 * k, wob: 0 });
-  P.line([a, b], [46, 40], RED, { add: 0.5, soft: 9, wob: 0 });
-  P.line([a, b], [28, 24], [2.8, 0.2, 0.12], { wob: 0 });
-  P.line([a, b], [11, 9], [3.2, 2.4, 2.2], { wob: 0 });
+// w narrows the halo of a blade that is failing
+const glow = (P, a, b, k, w = 1) => {
+  P.line([a, b], [150 * w * w, 150 * w * w], [0.55, 0.02, 0.01], { add: 1, soft: 76, a1: 0.55 * k, wob: 0 });
+  P.line([a, b], [46 * w, 40 * w], RED, { add: 0.5, soft: 9 * w, wob: 0 });
+  P.line([a, b], [28, 24], [2.8, 0.2, 0.12], { a1: Math.min(1, 0.35 + 0.65 * w), wob: 0 });
+  P.line([a, b], [11 * w, 9 * w], [3.2, 2.4, 2.2], { wob: 0 });
 };
 // open 0..1: how far the blade has grown; cut: seconds since it was cut through
-function sabre(P, t, open = 1, cut = -1) {
+function sabre(P, t, open = 1, cut = -1, dim = 1) {
   const a = [916, 452], k = 1 + 0.07 * Math.sin(t * 19), at = (u) => [916 + 79 * u, 452 - 407 * u];
-  if (open > 0 && cut < 0) glow(P, a, at(open), k);
+  if (open > 0 && cut < 0) glow(P, a, at(open), k * dim, dim);
   if (cut >= 0) {
     const d = Math.min(1.2, cut), dx = 46 * d, dy = 14 * d + 420 * d * d, turn = 2.4 * d * d, m = at(0.73), c = Math.cos(turn), n = Math.sin(turn);
     const move = ([x, y]) => [m[0] + (x - m[0]) * c - (y - m[1]) * n + dx, m[1] + (x - m[0]) * n + (y - m[1]) * c + dy];
@@ -159,25 +163,56 @@ function wing(P, k) {
 }
 // seen from below: the crown draws in and the floor end spreads
 const below = (x, y) => { const k = 0.8 + 0.34 * Math.max(0, Math.min(1, y / 720)); return [640 + (x - 640) * k, y < 360 ? y + 12 * (1 - y / 360) : y]; };
-// o: t; saber 0..1 (false: none); cut seconds; feet; fog (false: none); halo, breath 0..1; wing 0..1; plate 0..1 slid open
+// o: t; saber 0..1 (false: none), dim 1..0 its glow; cut seconds; blow, out: taking a hit; helm: a bend for the head; feet; fog (false: none); halo, breath 0..1; wing 0..1; plate 0..1 slid open
 export function vader(P, o = {}) {
   const t = o.t ?? 0;
   halo(P, t, o.halo ?? 1);
   P.with(below, () => {
-    cape(P, t);
+    cape(P, t, o.blow);
     if (o.feet) feet(P);
     chest(P, t);
-    helmet(P);
+    const helm = o.helm ?? ((x, y) => [x, y]);
+    P.with(helm, () => helmet(P));
     const k = o.plate ?? 0;
     if (k > 0) chick(P);
-    P.with((x, y) => [x, y - 335 * k], () => {
+    P.with(helm, () => P.with((x, y) => [x, y - 335 * k], () => {
       if (k > 0) P.fill([[500, 130], [640, 100], [780, 130], [766, 260], [722, 350], [640, 432], [558, 350], [514, 260]], { col: "#1c1826", col2: "#06040c", grad: [720, 140, 580, 360], hard: 0.5, ink: INK, inkW: 7, rim: EDGE, rimW: 10, rimDir: [0.8, -0.5] });
-      lenses(P);
+      lenses(P, o.out);
       grille(P);
-    });
+    }));
     breath(P, t, o.breath ?? 1);
     if (o.wing) wing(P, o.wing);
   });
-  if (o.saber !== false) sabre(P, t, o.saber ?? 1, o.cut ?? -1);
+  if (o.saber !== false) sabre(P, t, o.saber ?? 1, o.cut ?? -1, o.dim);
   if (o.fog !== false) fog(P, t);
+}
+
+// from behind: the plain glossy dome with its ridge and flared brim, the cloak to the floor in folds. No lenses, grille or lamps.
+// nod and slump: how far head and shoulders have sunk; settle 0..1: the cloth pooling
+export function vaderBack(P, { t = 0, nod = 0, slump = 0, settle = 0 } = {}) {
+  const sag = ([x, y, c]) => [640 + (x - 640) * (1 + 0.09 * settle * Math.max(0, Math.min(1, (y - 450) / 280))), y + slump * Math.max(0, Math.min(1, (560 - y) / 220)), c];
+  const sway = 7 * Math.sin(t * 1.7);
+  const q = [[640, 306], [540, 320], [462, 356], [420, 440], [372, 570], [300, 682], [228 - sway, 730, 1], [330, 716], [420, 740, 1], [530, 718], [640, 738, 1], [752, 718], [862, 740, 1], [950, 716], [1054 + sway, 730, 1], [980, 682], [908, 570], [860, 440], [818, 356], [740, 320]].map(sag);
+  P.fill(q, { col: "#1b1724", col2: "#05040b", grad: [820, 380, 520, 660], hard: 0.4, jag: 9, tex: 0.3, ink: INK, inkW: 7 });
+  // five folds, a dark crease and a lit lip beside each
+  [[[520, 372], [466, 540], [386, 720]], [[584, 400], [556, 560], [520, 724]], [[650, 414], [652, 570], [646, 728]], [[712, 396], [748, 560], [772, 722]], [[768, 368], [846, 530], [912, 722]]].forEach((l, i) => {
+    const f = l.map(sag);
+    P.line(f, [0, 20, 30], "#000000", { clip: q }); P.line(f.map(([x, y]) => [x + 19, y]), [0, 7, 10], i > 2 ? "#a8242e" : "#3c3658", { clip: q });
+  });
+  rim(P, [[742, 320], [820, 358], [860, 442], [908, 570], [980, 680], [1048, 726]].map(sag), [3, 11, 14, 14, 12, 6], { clip: q });
+  P.line([[538, 322], [464, 358], [422, 442], [374, 570], [304, 680], [238, 726]].map(sag), [2, 8, 8, 7, 5, 3], "#6f86c8", { clip: q });
+  const down = ([x, y, c]) => [x, y + nod, c];
+  const shell = [[640, 22], [562, 36], [500, 92], [470, 178], [462, 250], [438, 306], [398, 350], [344, 380, 1], [430, 398], [534, 412], [640, 418], [746, 412], [850, 398], [936, 380, 1], [882, 350], [842, 306], [818, 250], [810, 178], [780, 92], [718, 36]].map(down);
+  P.fill(shell, { col: "#2c2740", col2: "#05040b", grad: [720, 60 + nod, 540, 330 + nod], hard: 0.35, tex: 0.12, ink: INK, inkW: 8, wob: 0.3 });
+  const on = { clip: shell, wob: 0.2 };
+  // the centre ridge
+  P.line([[640, 24], [640, 190], [640, 372]].map(down), [6, 18, 12], "#05040a", on);
+  P.line([[630, 30], [628, 190], [627, 366]].map(down), [0, 8, 0], "#8d86b4", on);
+  // gloss: one hard crescent and its dot, and the lip of the brim
+  P.line([[522, 190], [528, 128], [556, 80], [596, 54]].map(down), [0, 22, 17, 0], [1.3, 1.45, 1.9], on);
+  P.line([[516, 236], [515, 220]].map(down), [14, 14], [1.3, 1.45, 1.9], on);
+  P.line([[372, 376], [470, 366], [640, 376], [810, 366], [908, 376]].map(down), [0, 9, 9, 9, 0], "#000000", on);
+  P.line([[380, 384], [500, 392], [640, 398], [780, 392], [900, 384]].map(down), [0, 5, 6, 5, 0], "#5a5484", on);
+  rim(P, [[718, 38], [780, 94], [810, 180], [818, 250], [842, 308], [882, 352], [932, 378]].map(down), [0, 14, 17, 14, 12, 10, 3], { clip: shell });
+  P.line([[560, 40], [502, 94], [474, 180], [466, 250], [442, 306], [402, 348], [352, 378]].map(down), [0, 7, 8, 8, 7, 6, 2], "#7d96d8", { clip: shell });
 }

@@ -1,161 +1,130 @@
-// Shot 7, 9.4 to 10.5 s: from above. The small one leaps and spins over a slow red arc; three blows, and the floor takes colour.
-// Every tile wakes where the green blade has passed or a blow has landed: four colours, and no two that touch are alike.
-import { mix } from "../painter.js";
-import { burst, clamp, hash, outBack, ramp, smooth } from "../fx.js";
+// Shot 7, 9.0 to 10.5 s: the camera on the floor. His feet and ours: wherever the green tip drags, the tiles wake, four colours,
+// no two that touch alike; the red tip strikes among them. Then the lock of shot 6.
+import { burst, outCubic, ramp } from "../fx.js";
+import { glsl } from "../gl.js";
+import { flip } from "./seal-head.js";
 import { INK } from "./instinct-seal.js";
-import { head } from "./sealda.js";
-import { dust, GREEN, LOOK, oval, RED } from "./sealda-kit.js";
+import { lock } from "./sealda-shot6.js";
+import { beam, dust, GREEN, hall, hash, LOOK, oval, RED, sparks } from "./sealda-kit.js";
 
-const S = 118;
-const BLOWS = [[0.2, 364, 486], [0.5, 918, 236], [0.8, 668, 330]];
-const OLD = [[436, 250, 130], [842, 508, 150]];
-const VADER = [694, 400];
-const KEYS = [[-0.12, 206, 590, 0], [0.2, 364, 486, 0.3], [0.5, 918, 236, 1], [0.8, 668, 318, 0.8], [1.12, 340, 270, 0.7]];
-function path(t) {
-  let i = 1; while (i < KEYS.length - 1 && t > KEYS[i][0]) i++;
-  const [t0, x0, y0] = KEYS[i - 1], [t1, x1, y1, high] = KEYS[i], u = ramp(t0, t1, t), e = mix(u, u * u * (3 - 2 * u), 0.8);
-  const h = Math.sin(Math.PI * e) * high, bend = Math.sin(Math.PI * e) * (i % 2 ? 90 : -90), l = Math.hypot(x1 - x0, y1 - y0), fly = Math.sin(Math.PI * u);
-  return { x: mix(x0, x1, e) - ((y1 - y0) / l) * bend, y: mix(y0, y1, e) + ((x1 - x0) / l) * bend - 70 * h, h, fly, i, u, tumble: fly > 0.74, lean: (i % 2 ? 1 : -1) * 0.7 * (u > 0.5 ? u - 1 : u) };
-}
-// the blade's angle: flung out in a pose at each blow, a wheel between: tip, grip
-const STRIKE = [2.5, 2.5, 2.55, 0.35, 3.7];
-function bladeAt(t) {
-  const p = path(t), a = p.tumble ? t * 40 + 1 : STRIKE[p.u < 0.5 ? p.i - 1 : p.i] - p.lean, k = 1 + 0.35 * p.h, c = Math.cos(a) * k, n = Math.sin(a) * k;
-  return [p.x + 290 * c, p.y + 18 + 260 * n, p.x + 128 * c, p.y + 18 + 112 * n];
-}
+const HOR = 250, STRIKE = 0.4; // 9.4 s
+const X0 = 1230, X1 = 610, SKID = 0.56;
+const tipX = (t) => X0 - (X0 - X1) * outCubic(t / SKID), tipY = (x) => 505 + (X0 - x) * 0.085;
+const ground = (x, y) => { const z = 1400 / (y - HOR + 40); return [((x - 640) * z) / 900, z]; };
 
-const TINT = [["#ffcf3f", "#d9790a"], ["#35eacb", "#077f8c"], ["#ff5288", "#a80f54"], ["#9672ff", "#3f22b4"]];
-const TRAIL = Array.from({ length: 40 }, (_, i) => { const t = -0.1 + i * 0.03, p = path(t); return [t, p.x, p.y]; });
-function wakes(x, y) {
-  let at = 9;
-  for (const [a, bx, by, r] of OLD.map(([bx, by, r]) => [-1, bx, by, r])) if (Math.hypot(x - bx, y - by) < r) at = a;
-  for (const [a, bx, by] of BLOWS) { const d = Math.hypot(x - bx, y - by); if (d < 280) at = Math.min(at, a + d / 1250); }
-  for (const [a, bx, by] of TRAIL) if (Math.hypot(x - bx, y - by) < 84) { at = Math.min(at, a); break; }
+// uA: tip's path on the floor, from-to. uB: the red blade's mark, the shot's time, the tip's screen x now
+const FLOOR = glsl`
+const float HOR = ${HOR}., X0 = ${X0}., X1 = ${X1}., SKID = ${SKID};
+float wake(vec2 m) {
+  vec2 a = uA.xy, b = uA.zw, ab = b - a;
+  float h = clamp(dot(m - a, ab) / dot(ab, ab), 0., 1.), d = distance(m, a + ab * h), at = 9.;
+  vec2 q = a + ab * h;
+  float x = clamp(640. + q.x * 900. / q.y, X1, X0), passed = SKID * (1. - pow(max(0., (x - X1) / (X0 - X1)), 1. / 3.));
+  if (d < 3.6) at = passed + max(d - .55, 0.) * .085;
+  float r = distance(m, uB.xy);
+  if (r < 2.8) at = min(at, ${STRIKE} + r * .07);
   return at;
 }
-const TILES = [];
-for (let r = -5; r < 13; r++) for (let q = -10; q < 18; q++) {
-  const x = (q + r * 0.5) * S + 40, y = r * 0.866 * S + 30;
-  if (x > -120 && x < 1400 && y > -110 && y < 830) TILES.push([x, y, (((q % 2) + 2) % 2) + 2 * (((r % 2) + 2) % 2), wakes(x, y), TILES.length]);
+// the tile under a floor point: xy its centre, z how far inside its edge, w which of the four colours
+vec4 tile(vec2 w) {
+  vec2 g = vec2(1., 1.732), a = mod(w, g) - g * .5, b = mod(w - g * .5, g) - g * .5, h = dot(a, a) < dot(b, b) ? a : b, mid = w - h, id = mid - g * .5;
+  float r = floor(id.y / .866 + .5), q = floor(id.x - r * .5 + .5);
+  return vec4(mid, .5 - max(abs(h.x), dot(abs(h), vec2(.5, .866))), mod(q, 2.) + 2. * mod(r, 2.));
 }
-const hex = (x, y, r) => Array.from({ length: 6 }, (_, i) => { const a = (i / 6) * 6.2832 + 0.5236; return [x + r * Math.cos(a), y + r * Math.sin(a), 1]; });
-function floor(P, t) {
-  P.fill([[-200, -200, 1], [1480, -200, 1], [1480, 920, 1], [-200, 920, 1]], { col: "#050615", wob: 0 });
-  const R = S / 1.732 - 4;
-  for (const [x, y, k, at, i] of TILES) {
-    const age = t - at;
-    if (age < 0) {
-      P.fill(hex(x, y, R), { col: "#1b2150", col2: "#0a0c26", grad: [x - 30, y - 50, x + 30, y + 50], hard: 0.3, wob: 0, step: 24, rim: "#3f7fd8", rimW: 3.5, rimDir: [-0.5, -0.86] });
-      continue;
-    }
-    const up = age > 0.6 ? 1 : outBack(ramp(0, 0.16, age)), r = R * (0.82 + 0.18 * up), lift = 9 * up, [c, d] = TINT[k], hot = Math.exp(-age * 16);
-    P.fill(hex(x, y + 6, r), { col: d, wob: 0, step: 24, ink: "#04040c", inkW: 3 });
-    P.fill(hex(x, y - lift, r), { col: c, col2: d, grad: [x - 20, y - 60, x + 30, y + 66], hard: 0.35, wob: 0, step: 24, tex: 0.12, rim: "#fff6e0", rimW: 6, rimDir: [-0.5, -0.86], ink: d, inkW: 2 });
-    P.line([[x - r * 0.55, y - lift - r * 0.28], [x - r * 0.1, y - lift - r * 0.62]], [0, 7, 0], "#ffffff", { a1: 0.75, wob: 0 });
-    if (hot > 0.04) P.fill(hex(x, y - lift, r * 1.04), { col: [2.2, 2.3, 2], a1: hot, wob: 0, step: 24 });
-    else if (age < 2 && hash(i + Math.floor(t * 12)) > 0.93) P.fill(oval(x + 30 * (hash(i) - 0.5), y - lift + 24 * (hash(i + 1) - 0.5), 5, 5, 6), { col: [2.4, 2.4, 2.4], wob: 0 });
+vec2 floorAt(vec2 p) { float z = 1400. / max(p.y - HOR + 40., 1.); return vec2((p.x - 640.) * z / 900., z); }
+vec3 tint(float k) { return k < .5 ? vec3(1., .66, .08) : k < 1.5 ? vec3(.02, .82, .7) : k < 2.5 ? vec3(1., .14, .4) : vec3(.4, .24, 1.); }
+float lift(vec4 c, float t) { float age = t - wake(c.xy); if (age < 0.) return 0.; float u = clamp(age / .083, 0., 1.); return (u + .45 * sin(3.1416 * u)) * .16 * 900. / c.y; }
+void main() {
+  vec2 p = sheet(); float fy = p.y - HOR, t = uB.z;
+  if (fy <= 0.) { o = vec4(vec3(.25, .4, .8) * exp(fy / 14.) * .25, 0.); return; }
+  float z = 1400. / (fy + 40.), px = z / 900.;
+  vec4 base = tile(floorAt(p));
+  float L = lift(base, t);
+  vec4 top = base; float Lt = 0.;
+  for (int i = 2; i >= 0; i--) {
+    vec4 c = tile(floorAt(p + vec2(0, (.06 + .06 * float(i)) * 900. / z)));
+    float l = lift(c, t);
+    if (l > 0.) { vec4 d = tile(floorAt(p + vec2(0, l))); if (d.xy == c.xy && d.z > .03) { top = d; Lt = l; } }
+  }
+  vec3 col;
+  if (Lt > 0.) {
+    float age = t - wake(top.xy);
+    vec3 k = tint(top.w);
+    float shine = .8 + .35 * fbm(vec2(p.x * .012, p.y * .025));
+    col = k * (.6 + .25 * exp(-age * 5.)) * shine;
+    col += k * smoothstep(.19, .06, top.z) * .4 + vec3(.9) * smoothstep(.1, .07, top.z) * smoothstep(.045, .07, top.z) * .35;
+    col = mix(col, vec3(1.25, 1.3, 1.2), exp(-age * 17.) * .85);
+    col = mix(col, vec3(.012, .01, .03), smoothstep(.052, .032, top.z));
+  } else if (L > 0.) {
+    col = tint(base.w) * .2 * (1. - smoothstep(.0, .2, -base.z));
+    col = mix(col, vec3(.004, .004, .012), smoothstep(.035, .012, base.z));
+  } else {
+    col = vec3(.022, .028, .068) + .012 * mod(base.w, 3.) * vec3(.6, .7, 1.);
+    col = mix(col, vec3(.004, .004, .012), smoothstep(.042 + px, .02, base.z));
+    col += vec3(.04, .1, .22) * smoothstep(.078, .048, base.z) * smoothstep(.022, .048, base.z);
+  }
+  col *= 1. - .5 * smoothstep(7., 24., z);
+  col += vec3(.2, .32, .7) * exp(-fy / 16.) * .45;
+  o = vec4(col, 1.);
+}`;
+
+// his two feet, huge, and the hem of the cloak over them
+const FOOT = [[600, 676], [560, 684], [506, 698], [488, 716], [520, 712], [536, 724], [560, 710], [584, 724], [600, 706], [622, 696]];
+function tall(P, t) {
+  const sway = 7 * Math.sin(t * 5);
+  P.fill(oval(250, 592, 360, 46), { col: "#000004", a1: 0.75, soft: 30 });
+  for (const [x, y, s, m] of [[170, 590, 2.3, false], [404, 536, 1.8, true]]) {
+    const q = (m ? flip(FOOT).map(([a, b]) => [a - 170, b]) : FOOT).map(([a, b]) => [x + (a - 555) * s, y + (b - 702) * s]);
+    P.fill(q, { col: "#e0701c", col2: "#5a1a0a", grad: [x, y - 55, x - 40, y + 50], hard: 0.55, jag: 8, tex: 0.3, ink: INK, inkW: 9, rim: "#ffb46a", rimW: 11, rimDir: [0.4, -0.9] });
+    for (const d of [-48, 0, 48]) P.line([[x + d * 0.3, y - 34 * s * 0.5], [x + d * 0.8, y - 6], [x + d * 1.15, y + 20]], [2, 7, 0], "#7a2a0c", { clip: q });
+  }
+  const hem = [[-120, -80, 1], [300, -80], [344, 150], [408, 320], [500 + sway, 462, 1], [424, 458], [366 + sway, 508, 1], [296, 478], [226 + sway, 534, 1], [146, 492], [62 + sway, 556, 1], [-120, 540, 1]];
+  P.fill(hem, { col: "#17131f", col2: "#04030a", grad: [330, 200, 80, 500], hard: 0.45, jag: 12, tex: 0.3, ink: INK, inkW: 9, rim: "#ff3a2e", rimW: 14, rimDir: [1, -0.2] });
+  for (const [x, w] of [[60, 34], [190, 46], [300, 30]]) {
+    const l = [[x * 0.5, -40], [x * 0.8, 240], [x + sway, 492]];
+    P.line(l, [2, w, 6], "#010104", { clip: hem }); P.line(l.map(([a, b]) => [a + w * 0.6, b]), [0, 8, 2], "#6a2a3c", { clip: hem });
   }
 }
-function vader(P, a, t) {
-  const c = Math.cos(a), n = Math.sin(a), at = ([x, y, k]) => [VADER[0] + x * c - y * n, VADER[1] + x * n + y * c, k];
-  const q = (pts) => pts.map(at), both = (half) => [...half, ...half.slice().reverse().filter((p) => p[1]).map(([x, y, k]) => [x, -y, k])];
-  const sway = 12 * Math.sin(t * 9);
-  P.fill(oval(VADER[0] + 26, VADER[1] + 30, 215, 200, 24), { col: "#01010a", a1: 0.6, soft: 34 });
-  P.fill(oval(VADER[0], VADER[1], 290, 290, 24), { col: [0.34, 0.01, 0.02], add: 1, a1: 0.7, soft: 90, wob: 0 });
-  const cape = both([[60, 0], [52, 118], [-4, 176], [-70, 214], [-104, 190], [-166, 210 + sway], [-188, 150], [-252, 122 + sway], [-238, 66], [-282 - sway, 0, 1]]);
-  P.fill(q(cape), { col: "#1a1424", col2: "#05040b", grad: [...at([40, 0]), ...at([-270, 0])], hard: 0.4, jag: 8, tex: 0.3, ink: INK, inkW: 8, rim: "#ff3a2e", rimW: 11, rimDir: [-c, -n] });
-  for (const s of [1, -1]) for (const [l, w] of [[[[-20, 60], [-60, 130], [-58, 214]], 13], [[[-50, 40], [-130, 100], [-162, 206]], 16], [[[-66, 20], [-160, 56], [-244, 122]], 12]]) {
-    const p = l.map(([x, y]) => at([x, y * s]));
-    P.line(p, [0, w, 2], "#000000", { a1: 0.95 }); P.line(l.map(([x, y]) => at([x, (y + 11) * s])), [0, w * 0.34, 0], "#c2262a", { a1: 0.9 });
-  }
-  for (const s of [1, -1]) P.fill(q([[92, 34], [150, 26], [184, 40, 1], [160, 50], [178, 70, 1], [146, 70], [150, 92, 1], [108, 80], [84, 62]].map(([x, y, k]) => [x, y * s, k])), { col: "#c8601c", col2: "#4a1606", grad: [...at([170, 50 * s]), ...at([90, 50 * s])], hard: 0.5, ink: INK, inkW: 5 });
-  P.fill(q(both([[86, 0], [70, 90], [18, 138], [-60, 126], [-96, 0]])), { col: "#2a2436", col2: "#0a0812", grad: [...at([60, -60]), ...at([-60, 60])], hard: 0.5, ink: INK, inkW: 6, rim: "#ff3a2e", rimW: 9 });
-  P.fill(q(both([[70, 0], [62, 74], [12, 104], [-44, 134, 1], [-70, 96], [-98, 56], [-108, 0]])), { col: "#161020", col2: "#06040c", grad: [...at([40, -80]), ...at([-70, 80])], hard: 0.5, ink: INK, inkW: 7, rim: "#ff4a36", rimW: 10, rimDir: [-c, -n] });
-  P.fill(q(both([[58, 0], [52, 34], [128, 18, 1], [132, 0]])), { col: "#8a809c", col2: "#1a1626", grad: [...at([128, -20]), ...at([60, 20])], hard: 0.5, ink: INK, inkW: 5 });
-  for (const u of [74, 90, 106]) P.line(q([[u, 30 - (u - 74) * 0.36], [u + 10, 0], [u, -30 + (u - 74) * 0.36]]), [3, 6, 3], "#05040a");
-  for (const s of [1, -1]) {
-    const [x, y] = at([60, 48 * s]);
-    P.fill(oval(x, y, 24, 24, 14), { col: "#0b0d22", ink: "#8a809c", inkW: 8 });
-    P.fill(oval(x + 7 * c, y + 7 * n, 7, 7, 8), { col: [3, 0.5, 0.35], wob: 0 });
-    P.fill(oval(x - 6, y - 7, 4, 4, 6), { col: [2.4, 2.5, 2.8], wob: 0 });
-  }
-  ["#ff3a2a", "#e8f4ff", "#ffb13a"].forEach((col, i) => {
-    const [x, y] = at([6 + 28 * i, -116 + 9 * i]);
-    P.fill(oval(x, y, 11, 11, 10), { col, ink: INK, inkW: 5 });
-    P.fill(oval(x, y, 24, 24, 10), { col, add: 1, a1: 0.35, soft: 14, wob: 0 });
-  });
-  const dome = oval(...at([-22, 0]), 82, 82, 30);
-  P.fill(dome, { col: "#4c4464", col2: "#0b0914", grad: [VADER[0] - 70, VADER[1] - 80, VADER[0] + 30, VADER[1] + 40], hard: 0.3, ink: INK, inkW: 6, rim: "#ff5040", rimW: 9, rimDir: [-c, -n] });
-  P.line(q([[58, 0], [-20, 0], [-102, 0]]), [3, 12, 3], "#181424"); P.line(q([[54, -5], [-20, -6], [-96, -5]]), [0, 4, 0], "#a99ac8");
-  P.line([[VADER[0] - 66, VADER[1] - 6], [VADER[0] - 52, VADER[1] - 46], [VADER[0] - 12, VADER[1] - 66]], [0, 17, 0], [1.7, 1.6, 1.9]);
-  P.fill(oval(VADER[0] + 6, VADER[1] - 56, 7, 7, 8), { col: [2.2, 2.2, 2.5], wob: 0 });
-}
-function redSword(P, a, t) {
-  const ang = (u) => a + mix(-1.25, 1.35, smooth(-0.1, 1.2, u)), pt = (u, r) => [VADER[0] + r * Math.cos(ang(u)), VADER[1] + r * Math.sin(ang(u))];
-  const out = Array.from({ length: 14 }, (_, i) => pt(t - 0.42 + (0.42 * i) / 13, 366)), mid = out.map((_, i) => pt(t - 0.42 + (0.42 * i) / 13, 274));
-  P.line(mid, [0, 90, 170], [0.75, 0.02, 0.02], { add: 1, soft: 30, a1: 0.7, wob: 0 });
-  P.line(out, [0, 6, 18], [2.4, 0.2, 0.1], { add: 0.5, wob: 0 });
-  const g = pt(t, 150), e = pt(t, 392), arm = [pt(t, 56), pt(t, 120), g];
-  P.line(arm, [86, 62, 46], INK); P.line(arm, [70, 48, 34], "#1c1628"); P.line(arm, [0, 9, 0], "#e0342a");
-  P.line([pt(t, 128), pt(t, 176)], [26, 26], INK); P.line([pt(t, 130), pt(t, 174)], [16, 16], "#6a6478");
-  P.line([pt(t, 180), e], [86, 70], [0.6, 0.02, 0.01], { add: 1, soft: 40, a1: 0.7, wob: 0 });
-  P.line([pt(t, 180), e], [26, 20], RED, { wob: 0 }); P.line([pt(t, 182), pt(t, 386)], [9, 7], [3.2, 2.4, 2.2], { wob: 0 });
-}
-function pose(P, p, t, arm) {
-  const sq = 0.14 * Math.exp(-p.u * 14), k = 0.5 * (1 + 0.3 * p.h), c = Math.cos(p.lean), n = Math.sin(p.lean);
-  const at = (x, y) => [p.x + (x * c - y * n) * (1 + sq), p.y + (x * n + y * c) * (1 - sq)];
-  P.fill(oval(p.x, p.y + 10, 130, 110), { col: "#03020c", a1: 0.7, soft: 44 });
-  const robe = [[-44, 30], [-92, 74], [-118, 132, 1], [-62, 118], [-30, 148, 1], [6, 122], [46, 150, 1], [70, 116], [120, 128, 1], [90, 70], [44, 30]].map(([x, y, h]) => [...at(x * k * 2.3, y * k * 2.3), h]);
-  P.fill(robe, { col: "#c49a62", col2: "#3a2418", grad: [p.x - 50, p.y + 30, p.x + 70, p.y + 140], hard: 0.5, tex: 0.4, ink: INK, inkW: 7, rim: "#b6ffb0", rimW: 9, rimDir: [-0.7, -0.5] });
-  const [, , gx, gy] = arm, limb = [at(0, 62), [(p.x + gx) / 2 + 6, (p.y + gy) / 2 + 30], [gx, gy]];
-  P.line(limb, [52, 40, 30], INK); P.line(limb, [40, 30, 21], "#9a744a");
-  P.with((x, y) => [...at((x - 640) * k, (y - 250) * k), k], () => head(P, { t, open: 0.52, droop: -46 * p.fly }));
-}
-// the tumble keeps his face: the same pose turning over, the blade a ring round it
-function wheel(P, p, t, grip) {
-  const k = 1 + 0.25 * p.h, turn = t * 27, at = (r, a) => [p.x + r * k * Math.cos(a), p.y + r * k * Math.sin(a)];
-  const arc = (r, a, span) => Array.from({ length: 14 }, (_, i) => at(r, a - span * (1 - i / 13)));
-  P.fill(oval(p.x, p.y, 190 * k, 180 * k), { col: "#03020c", a1: 0.65, soft: 46 });
-  P.fill(oval(p.x, p.y, 170 * k, 170 * k), { col: [0.04, 0.36, 0.12], add: 1, soft: 50, wob: 0 });
-  for (const [r, q, w, col, a1] of [[150, 1.6, 30, "#8ea55c", 0.6], [172, 4.4, 24, "#8ea55c", 0.45], [128, 3.2, 12, "#f4fccd", 0.8], [208, 0.2, 8, "#d8ffe0", 0.85]]) P.line(arc(r, turn * 0.8 + q, 1.9), [0, w, 0], col, { a1 });
-  pose(P, { ...p, lean: (p.u - 0.5) * 4.2, fly: 1 }, t, [0, 0, ...grip]);
+// our robe's hem, skidding in above the drag so that nothing covers the waking tiles, the moss flipper round the hilt
+function small(P, t, x, y) {
+  const hx = x + 300, hy = y - 218, flap = 12 * Math.sin(t * 31);
+  const q = [[hx + 110, -90, 1], [hx + 300, -90, 1], [hx + 300, hy - 150], [hx + 390, hy + 4], [hx + 344 + flap, hy + 70, 1], [hx + 268, hy + 24], [hx + 204, hy + 92 + flap, 1], [hx + 142, hy + 34], [hx + 66, hy + 94, 1], [hx + 22, hy + 30], [hx - 62, hy + 50 - flap, 1], [hx - 6, hy - 62], [hx + 74, hy - 190]];
+  P.fill(q, { col: "#b08f5e", col2: "#2f241e", grad: [hx - 40, hy + 20, hx + 280, hy - 160], hard: 0.5, jag: 16, tex: 0.6, ink: INK, inkW: 8, rim: "#b6ffb0", rimW: 18, rimDir: [-0.7, 0.7] });
+  for (const d of [20, 130, 236]) { const l = [[hx + 150 + d * 0.3, hy - 260], [hx + d + 30, hy - 60], [hx + d + flap, hy + 68]]; P.line(l, [0, 16, 4], "#1a100c", { clip: q }); P.line(l.map(([a, b]) => [a - 17, b]), [0, 6, 2], "#e8c993", { clip: q }); }
+  P.line([[hx + 10, hy - 34], [hx + 180, hy - 62], [hx + 356, hy - 22]], [30, 34, 30], INK, { clip: q }); P.line([[hx + 10, hy - 34], [hx + 180, hy - 62], [hx + 356, hy - 22]], [18, 22, 18], "#4a3324", { clip: q });
+  const g = Math.atan2(y - hy, x - (x + 300)), c = Math.cos(g), n = Math.sin(g), m = (u, v) => [x + 262 + c * u - n * v, y - 190 + n * u + c * v];
+  P.line([m(-76, 0), m(24, 0)], [30, 30], INK); P.line([m(-74, 0), m(22, 0)], [21, 21], "#3d3a48"); P.line([m(24, -18), m(24, 18)], [13, 13], "#d9c38c");
+  P.fill([m(-64, -26), m(-30, -38), m(6, -30), m(18, -6), m(6, 24), m(-34, 32), m(-66, 18), m(-108, -2), m(-104, -34)], { col: "#a5b27a", col2: "#35472a", grad: [...m(-10, -36), ...m(-50, 30)], hard: 0.55, jag: 6, tex: 0.3, ink: INK, inkW: 6, rim: "#b6ffb0", rimW: 9 });
+  for (const u of [-44, -26, -8]) P.line([m(u, 2), m(u + 4, 18), m(u - 2, 30)], [0, 4, 0], INK);
 }
 
 export function shot7(F, t) {
-  const u = smooth(0, 1.1, t), punch = BLOWS.reduce((v, [a]) => v + (t >= a ? 0.07 * Math.exp(-(t - a) * 14) : 0), 0);
-  const cam = { x: mix(622, 668, u), y: mix(372, 344, u), zoom: mix(1.04, 1.16, u) + punch, roll: mix(-0.1, 0.08, u) };
-  const p = path(t), a = Math.atan2(path(t - 0.16).y - VADER[1], path(t - 0.16).x - VADER[0]);
-  F.cels((P) => floor(P, t), cam);
+  if (t >= 0.65 - 0.004) return lock(F, t - 0.65);
+  if (!F.air.SD_S7) F.shader("SD_S7", FLOOR);
+  const x = tipX(t), y = tipY(x), hit = t - STRIKE, jolt = hit >= 0 ? Math.exp(-hit * 12) : 0, mark = [500, 588];
+  const cam = { x: 640 + 8 * t, y: 360, zoom: 1.02 + 0.05 * outCubic(t / 0.65) + 0.04 * jolt, roll: 0.012 };
+  hall(F, 9.0 + t, { foe: 0.5, hor: HOR, R: 210, win: [720, 130], cam });
+  F.sky("SD_S7", { t, a: [...ground(X0, tipY(X0)), ground(X1, tipY(X1))[0]], aa: ground(X1, tipY(X1))[1], b: [...ground(...mark), t, x], blend: "over", ...cam });
   F.cels((P) => {
-    for (const [at, x, y] of BLOWS) {
-      const age = t - at; if (age < 0 || age > 0.13) continue;
-      const R = 250 * (1 - age / 0.13) + 40, star = Array.from({ length: 16 }, (_, i) => { const u = (i / 16) * 6.2832 + at * 7, r = i % 2 ? R * 0.2 : R * (i % 4 ? 0.6 : 1); return [x + r * Math.cos(u), y + r * Math.sin(u), 1]; });
-      P.fill(star, { col: [2.8, 2.7, 2.1], wob: 0 });
+    tall(P, t);
+    small(P, t, x, y);
+    const grip = [x + 262, y - 190];
+    for (let i = 0; i < 5; i++) { const v = y - 320 + 62 * i + 14 * hash(i + 3), from = x + 560 + 90 * hash(i); P.line([[from, v], [from + 300, v - 18]], [0, 9, 0], "#c8ffd8", { a1: 0.7 * (1 - ramp(0.18, 0.4, t)), wob: 0 }); }
+    beam(P, grip, [x, y], GREEN, 24);
+    sparks(P, t, x, y, 0.2 + 0.12 * Math.max(0, 1 - t / SKID), 26);
+    // the red one comes down among the colours
+    if (t > 0.26) {
+      const k = ramp(0.29, STRIKE, t) ** 2, end = [820 + (mark[0] - 820) * k, 130 + (mark[1] - 130) * k], from = [200 + 40 * k, -130 + 90 * k];
+      if (k > 0.05 && hit < 0.08) P.line([[from[0] + 330, from[1] + 50], [end[0] + 250, end[1] - 210], end], [0, 70, 30], [0.8, 0.03, 0.02], { add: 1, soft: 30, a1: 0.8, wob: 0 });
+      beam(P, from, end, RED, 26);
     }
-    P.with((x, y) => [VADER[0] + (x - VADER[0]) * 1.12, VADER[1] + (y - VADER[1]) * 1.12, 1.12], () => { redSword(P, a, t); vader(P, a, t); });
-    P.fill(oval(p.x + 60 * p.h, p.y + 40 + 160 * p.h, 78 - 20 * p.h, 46 - 12 * p.h), { col: "#000008", a1: 0.65, soft: 16 });
+    if (hit >= 0) {
+      sparks(P, t, mark[0], mark[1], 0.55 * Math.max(0.25, 1 - hit * 3), 46);
+      burst(P, hit, mark[0], mark[1], 26, 620, "#ff8a4a", 5);
+      const r = 60 + 1500 * hit, ring = oval(mark[0], mark[1], r, r * 0.22, 40);
+      if (hit < 0.2) P.line([...ring, ring[0]], new Array(41).fill(14 * (1 - hit * 5)), [3, 1.4, 0.9], { wob: 0 });
+    }
+    dust(P, t, [0.9, 1.1, 1.6], 26, 17);
   }, cam);
-  F.cels((P) => {
-    const lead = Math.atan2(bladeAt(t)[1] - p.y, bladeAt(t)[0] - p.x), span = p.tumble ? 3.6 : 2.1 * Math.max(0, 1 - Math.abs(p.u < 0.5 ? p.u : p.u - 1) * 4.5);
-    if (span > 0.1) {
-      const sweep = (r) => Array.from({ length: 22 }, (_, i) => { const q = lead - span * (1 - i / 21); return [p.x + r * Math.cos(q), p.y + 18 + r * 0.9 * Math.sin(q)]; });
-      P.line(sweep(196), [0, 46, 92], [0.03, 0.5, 0.16], { add: 1, soft: 18, a1: 0.8, wob: 0 });
-      P.line(sweep(264), [0, 14, 32], GREEN, { add: 0.5, wob: 0 });
-      P.line(sweep(264).slice(7), [0, 4, 10], [2.8, 3.2, 2.8], { wob: 0 });
-    }
-    const arm = bladeAt(t), [ex, ey, gx, gy] = arm;
-    const from = p.tumble ? [p.x + (gx - p.x) * 0.7, p.y + (gy - p.y) * 0.7] : [gx, gy];
-    if (p.tumble) wheel(P, p, t, from);
-    else pose(P, p, t, arm);
-    P.line([from, [ex, ey]], [50, 46], [0.05, 0.5, 0.15], { add: 1, soft: 24, wob: 0 });
-    P.line([from, [ex, ey]], [19, 15], GREEN, { wob: 0 }); P.line([from, [ex, ey]], [8, 6], [3, 3.2, 3], { wob: 0 });
-    if (!p.tumble) P.fill(oval(gx, gy, 23, 23, 14), { col: "#b8ca82", col2: "#55653f", grad: [gx - 16, gy - 16, gx + 16, gy + 16], hard: 0.55, ink: INK, inkW: 6 });
-    for (const [at, x, y] of BLOWS) {
-      const age = t - at; if (age < 0) continue;
-      burst(P, age, x, y, 26, 430, "#fff4c0", x); burst(P, age * 1.2, x, y, 14, 300, "#8affb0", y);
-    }
-    dust(P, t, [0.9, 1, 1.5], 30, 17);
-  }, cam);
-  const hot = BLOWS.reduce((v, [at]) => Math.max(v, t >= at ? Math.exp(-(t - at) * 18) : 0), 0);
-  return { ...LOOK, bloom: 0.3 + 0.18 * hot, vig: 0.42, sat: 1.1, knee: 1.08, flash: 0.06 * clamp(hot * 1.6 - 0.6), flashC: [1, 0.97, 0.85], zoomBlur: 0.022 * hot };
+  return { ...LOOK, bloom: 0.36 + 0.16 * jolt, vig: 0.4, sat: 1.1, knee: 1.08, flash: 0.05 * jolt, flashC: [1, 0.9, 0.8], zoomBlur: 0.025 * jolt, zoomAt: [mark[0] / 1280, 1 - mark[1] / 720] };
 }

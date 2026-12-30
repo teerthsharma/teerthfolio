@@ -6,7 +6,7 @@ import { INK } from "./instinct-seal.js";
 import { hash } from "./seal-head.js";
 
 export const DUR = 18.4, HOME = 17.7;
-export const CUT = [0, 2.0, 4.0, 5.2, 7.2, 8.1, 9.4, 10.5, 11.3, 12.1, 13.1, 15.1, 16.1]; // start of shot n is CUT[n - 1]
+export const CUT = [0, 2.0, 4.0, 5.2, 7.2, 8.1, 9.0, 10.5, 11.3, 12.1, 13.1, 15.1, 16.1]; // start of shot n is CUT[n - 1]
 export const PUP = [646, 436]; // where the pup sits in the plates
 export const HIT = 12.55; // the green line: the biggest hit
 export const GREEN = [0.45, 2.1, 0.7], RED = [2.2, 0.12, 0.08];
@@ -32,7 +32,7 @@ float streaks(vec2 c, float s, float time) {
 const HALL = STREAKS + glsl`
 float stars(vec2 p, float s, float k) { vec2 i = floor(p / s), f = fract(p / s) - .5; float h = hash(i + k); vec2 j = vec2(hash(i + k + 3.), hash(i + k + 7.)) - .5; return step(.86, h) * smoothstep(.11 * (h - .7) * 3., 0., length(f - j * .7)); }
 // where the blows land on the floor: x, z, when, how far the colour may run
-const vec4 SEED[6] = vec4[6](vec4(-1.7, 4.2, 8.45, 2.2), vec4(1.4, 5.6, 9.1, 2.6), vec4(-2.3, 6.0, 9.6, 3.2), vec4(2.1, 3.7, 9.9, 3.2), vec4(.2, 4.7, 10.2, 3.), vec4(0., 5., 13.9, 40.));
+const vec4 SEED[6] = vec4[6](vec4(-1.7, 4.2, 8.5, 2.2), vec4(1.4, 5.6, 9.05, 2.6), vec4(-2.3, 6.0, 9.4, 3.2), vec4(2.1, 3.7, 9.65, 3.2), vec4(.2, 4.7, 10.2, 3.), vec4(0., 5., 13.9, 40.));
 vec3 tiles(vec2 w, float foe) {
   vec2 g = vec2(1., 1.732), a = mod(w, g) - g * .5, b = mod(w - g * .5, g) - g * .5, h = dot(a, a) < dot(b, b) ? a : b, id = w - h - g * .5;
   float edge = .5 - max(abs(h.x), dot(abs(h), vec2(.5, .866)));

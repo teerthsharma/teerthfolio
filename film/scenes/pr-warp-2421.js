@@ -22,9 +22,9 @@ import { shot13 } from "../cast/sealda-shot13.js";
 export const dur = DUR;
 export const fps = 24;
 const SHOTS = [shot1, shot2, shot3, shot4, shot5, shot6, shot7, shot8, shot9, shot10, shot11, shot12, shot13];
-const HITS = [[2.72, 10], [7.55, 14], [8.1, 26, 0.2], [9.6, 9], [9.9, 9], [10.2, 12], [10.75, 26, 0.2], [HIT, 44, 0.22], [13.9, 16]];
+const HITS = [[2.72, 10], [7.55, 14], [8.1, 26, 0.2], [8.5, 9], [8.92, 12], [9.4, 13], [9.65, 9], [10.2, 14], [10.75, 26, 0.2], [HIT, 44, 0.12], [13.9, 16]];
 const STRIKES = [
-  { t: 8.1, x: 656, y: 320, k: 0.7, col: "#fff0c0", ink: "#14081c", flat: 1 },
+  { t: 8.1, x: 640, y: 360, k: 0.7, col: "#fff0c0", ink: "#14081c", flat: 1 },
   { t: HIT, x: 640, y: 350, k: 1.5, col: "#c8ffcc", ink: "#04160c", flat: 2, cut: 0.45 },
 ];
 
@@ -36,5 +36,8 @@ export function draw(F, t) {
   F.jolt = i === 0 || i === 12 ? [0, 0] : shake(t, HITS);
   // the last frames are the plate itself
   if (t >= HOME) { F.sky("PLATE", { t, tex: F.plate(t), aa: 0 }); return F.end({ t, bloom: 0, vig: 0, grain: 0, fringe: 0, sat: 1, knee: 1.05 }); }
-  F.end({ t, ...SHOTS[i](F, a), ...strike(F, t, STRIKES) });
+  const look = SHOTS[i](F, a), blow = strike(F, t, STRIKES);
+  // no radial smear on the three frames where he comes apart along the line: the cut has to be seen
+  if (t > HIT + 0.07 && t < HIT + 0.2) blow.zoomBlur = 0.012;
+  F.end({ t, ...look, ...blow });
 }
