@@ -13,7 +13,7 @@ import { getUi, live, useUi } from "../../../lib/world/store";
 import { engineActive } from "../../../lib/anime/live.js";
 import FrameGuard from "./FrameGuard";
 import Guest from "./Guest";
-import { getMove, loadMove } from "./moves";
+import { getMove, hasMove, loadMove } from "./moves";
 import PupUpright from "./PupUpright";
 import { ReturnWipe } from "./kit";
 import { accentFor } from "../../../lib/world/cutscene/look";
@@ -42,6 +42,7 @@ export default function Cutscene() {
   useEffect(() => {
     if (!want) return;
     if (getMove(want)) { again(); return; } // loaded between this render and the effect: re-render so Move is set
+    if (!hasMove(want)) { if (live.arrival.id === want) live.arrival.len = 0; return; } // a film-only dock whose film failed
     loadMove(want).then(again, (e) => {
       console.error(`[cutscene ${want}] move failed to load`, e);
       if (live.arrival.id === want) live.arrival.len = 0; // as EngineCut's onEnd: the arrival ends, the seal is not held in a bare-pup arrival

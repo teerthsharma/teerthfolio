@@ -5,8 +5,12 @@ import { useEffect, useRef, useState } from "react";
 import { Overlay } from "../../lib/anime/cutscenes/framework/overlay.js";
 import { engineOwns } from "../../lib/anime/live.js";
 import { CREDIT_STYLE, FILMS } from "../../lib/film/films.js";
+import { BELOW_PLACES, WAY_BACK, sameSide } from "../../lib/world/below.js";
+import { HIDEOUT } from "../../lib/world/hideout.js";
+import { CLEAN } from "../../lib/world/loop.js";
 import { LETTER, PLACES, PLACE_BY_ID, SPAWN_PLAY } from "../../lib/world/places.js";
 import { getUi, live, setUi, useUi } from "../../lib/world/store";
+import { doorOpen, story } from "../../lib/world/story.js";
 import { registerEngineProvider } from "../world/cutscene/prewarm.js";
 import { arrivalClock } from "../world/replay.js";
 
@@ -31,14 +35,24 @@ function homeward() {
   return away && vx * (home.x - x) + vz * (home.z - z) > 0;
 }
 
+const fetchNear = (id) => { if (!navigator.connection?.saveData) prefetch(id); };
+
+// the films no place plays are fetched when their moment is close
+function comingUp() {
+  const near = (p) => Math.hypot(live.seal.x - p.x, live.seal.z - p.z) < 14;
+  if (!story.below && doorOpen() && near(HIDEOUT.hall)) fetchNear("crossing");
+  if (!story.up && near(WAY_BACK)) fetchNear("crossing-up");
+  if (live.seal.loopStreak >= CLEAN.need - 1) fetchNear("loop-awakening");
+}
+
 registerEngineProvider({
   jobs() {
+    comingUp();
     const back = homeward();
-    return [...PLACES, PLACE_BY_ID["u-collapse"], LETTER, PLACE_BY_ID[SPAWN_PLAY]].filter((p) => FILMS[p.id] && (p.id !== SPAWN_PLAY || back));
+    // the pup's own side of the ice only: the island never fetches what plays under it
+    return [...PLACES, ...BELOW_PLACES, LETTER, PLACE_BY_ID[SPAWN_PLAY]].filter((p) => FILMS[p.id] && sameSide(p, live.seal) && (p.id !== SPAWN_PLAY || back));
   },
-  step(place) {
-    if (!navigator.connection?.saveData) prefetch(place);
-  },
+  step: fetchNear,
 });
 
 export default function FilmCut() {

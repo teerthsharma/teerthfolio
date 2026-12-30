@@ -19,7 +19,7 @@ import { LOOK_BY_ID } from "../lib/world/looks.js";
 import { CUE_NAMES } from "../lib/world/cutscene/cues.js";
 import { CARDS, cardFor } from "../lib/world/cutscene/cards/index.js";
 import { HOLD, PACE, exitAt, realAt, realLength, sceneT } from "../lib/world/cutscene/clock.js";
-import { APPROVED, BUILDS, MIN_BEAT, MIN_BUBBLE, MIN_CREDIT, BREATH, POSES, READ, beatAt, radiusAt, signAt, timelineFor } from "../lib/world/cutscene/timeline.js";
+import { APPROVED, BUILDS, MIN_BEAT, MIN_BUBBLE, MIN_CREDIT, BREATH, POSES, READ, arrivalLength, beatAt, cutsceneMode, radiusAt, signAt, timelineFor } from "../lib/world/cutscene/timeline.js";
 import { DISPLAY, TIERS, classify, dprFor, displayTier, gpuName } from "../lib/world/quality.js";
 import { AWAKENING, CLEAN, ENTRY, LOOP, RIDE_LENGTH, mustFinish } from "../lib/world/loop.js";
 import { AWAKE, LINE, auraAt, awakeBeat, awakeCredit, liftAt, skyAt } from "../lib/world/awakening.js";
@@ -39,7 +39,7 @@ import { PEAK, SEA_Y, WATER_Y, groundAt, heightAt, meadowAt } from "../lib/world
 import { PEAK_PATH, PEAK_WORLD, peakBlocked, peakFloor } from "../lib/world/peak.js";
 import { PHYSICS_COLLIDERS } from "../lib/world/wild.js";
 import { HIDEOUT, HIDEOUT_WORLD, hideoutBlocked } from "../lib/world/hideout.js";
-const ENGINE_ONLY = new Set(["pr-anyps5-12609", "pr-tensorflow-128930"]); // docks only the engine plays: no R3F move (v1, 2026-11-17)
+const ENGINE_ONLY = new Set(["pr-anyps5-12609", "pr-tensorflow-128930", "p-asmodeus", "p-sigmoid", "p-uriel", "pr-warp-2421", "pr-zstd-4724"]); // docks only a film or the engine plays: no R3F move
 
 const colliders = [...PLACES.map(({ x, z, radius }) => ({ x, z, radius })), ...PHYSICS_COLLIDERS];
 const world = { colliders, radius: ISLAND_RADIUS, northRim: NORTH_RIM, props: [], hideout: HIDEOUT_WORLD };
@@ -1445,7 +1445,7 @@ if (process.env.LOOP_TABLE) console.log("loop humans (win = 3 clean in a row wit
 {
   const json = readFileSync(new URL("../data/showcase.json", import.meta.url), "utf8");
   const ids = PLACES.map((p) => p.id).sort();
-  assert.deepEqual(CARDS.map((c) => c.id).filter((id) => !["spawn-seal", "u-collapse", "ef-letter"].includes(id)).sort(), ids, "a card for exactly the places (the statue's play, the letter and the Underside's film stand outside the island)");
+  assert.deepEqual(CARDS.map((c) => c.id).filter((id) => !["spawn-seal", "u-collapse", "ef-letter", "u-sameworld", "u-alcyone", "u-leopard", "u-latent"].includes(id)).sort(), ids, "a card for exactly the places (the statue's play, the letter and the Underside's film stand outside the island)");
   const moves = readFileSync(new URL("../components/world/cutscene/moves/index.js", import.meta.url), "utf8");
   for (const id of ids) {
     assert.ok(existsSync(new URL(`../lib/world/cutscene/cards/${id}.js`, import.meta.url)), `${id} has no card file`);
@@ -1833,6 +1833,16 @@ for (const [k, g] of Object.entries(buildConcreteWall())) assert.ok(g, `dam-wall
     for (const [i, [at]] of f.cues.entries()) assert.ok(i === 0 || at >= f.cues[i - 1][0], `${id} film cue ${i} at ${at} is out of order: the player would fire it late`);
     for (const [i, { t, text }] of f.bubbles.entries()) assert.ok((i === 0 || t[0] >= f.bubbles[i - 1].t[1]) && t[1] - t[0] >= 0.027 * text.length, `${id} film line ${i} overlaps the last one or is too short to read`);
   }
+}
+
+// Every film manifest plays: listed in lib/film/films.js, and its dock can fire it (a card and the approval).
+{
+  const { FILMS } = await import("../lib/film/films.js");
+  const manifests = readdirSync(new URL("../lib/film/", import.meta.url)).filter((f) => f.endsWith(".js") && f !== "films.js").map((f) => f.slice(0, -3)).sort();
+  assert.deepEqual(Object.keys(FILMS).sort(), manifests, "lib/film/films.js lists every manifest in lib/film/");
+  const noDock = ["crossing", "crossing-up", AWAKENING.id]; // no place plays these, so they need no card
+  for (const id of manifests) if (!noDock.includes(id)) assert.ok(APPROVED.has(id) && cardFor(id), `${id}'s film never fires: it needs a card and the approval`);
+  for (const id of ["crossing", "crossing-up"]) assert.ok(cutsceneMode(id) === "full" && arrivalLength(id) >= FILMS[id].dur, `${id} cannot start as an arrival`);
 }
 
 // The palm coast's props (lib/world/coast-props.js): solid where they stand, off every dock and walk, the flamingo alone in

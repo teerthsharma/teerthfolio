@@ -34,6 +34,7 @@ const LOAD = {
 const LOADED = {};
 const PENDING = {};
 export const getMove = (id) => LOADED[id] ?? null;
+export const hasMove = (id) => Boolean(LOAD[id]);
 export function loadMove(id) {
   if (LOADED[id]) return Promise.resolve(LOADED[id]);
   if (!LOAD[id]) return Promise.reject(new Error(`no move ${id}`));
