@@ -1,14 +1,13 @@
-// 10, the coat becomes the pup's back: he turns to light, the last frames close on it, and there is the pup on the black glass.
-import { GREEN, PUP } from "./enforcer-seal-kit.js";
-import { walker } from "./enforcer-seal-shot9.js";
+// 10, the change back: his back to us, down to the pup's size; the coat swirls over him, falls as a ring of water, and there is the pup.
+import { GREEN, PUP, sealBack } from "./enforcer-seal-kit.js";
+import { whiskers } from "./enforcer-seal-shot9.js";
 import { oval } from "./enforcer-seal.js";
-import { homeward } from "./hero-kit.js";
+import { INK } from "./instinct-seal.js";
 import { hash } from "./seal-head.js";
-import { inCubic, outCubic, ramp, smooth } from "../fx.js";
+import { inCubic, outBack, outCubic, ramp, smooth } from "../fx.js";
 import { mix } from "../painter.js";
 
-// his outline from behind (walker's coordinates) and the pup's in the plate, both clockwise from the crown
-const HIM = [[640, 76], [736, 52], [734, 98], [780, 130], [810, 244], [848, 322], [810, 362], [768, 388], [750, 390], [830, 450], [920, 480], [968, 560], [980, 700], [960, 880], [1010, 1016], [920, 990], [904, 860], [922, 940], [986, 1112], [862, 1084], [810, 1150], [890, 1206], [760, 1210], [728, 1124], [650, 966], [556, 1122], [520, 1210], [390, 1206], [470, 1150], [426, 1086], [294, 1114], [358, 940], [376, 860], [360, 990], [270, 1016], [320, 880], [300, 700], [312, 560], [360, 480], [450, 450], [530, 390], [470, 356], [438, 324], [476, 232], [488, 170], [524, 116], [568, 90], [552, 48], [610, 80]];
+// the pup's outline in the plate, clockwise from the crown
 export const PUPS = [[650, 469], [668, 473], [684, 487], [692, 498], [690, 515], [697, 530], [697, 548], [700, 566], [690, 572], [691, 585], [680, 583], [668, 566], [660, 556], [640, 555], [626, 547], [614, 537], [590, 545], [572, 545], [574, 539], [592, 532], [612, 525], [607, 505], [610, 490], [622, 477], [636, 470]];
 const N = 120;
 export function even(q) {
@@ -21,77 +20,78 @@ export function even(q) {
     return [mix(a[0], b[0], u), mix(a[1], b[1], u)];
   });
 }
-const Z = 1.9, K = 0.41, FOOT = 540, LAND = 0.62;
-const foot = [PUP[0], PUP[1] - 54]; // the middle of the camera while it is close
-const world = (x, y) => [foot[0] + (640 + (x - 640) * K - 640) / Z, foot[1] + (FOOT + (y - 1220) * K - 360) / Z];
-const from = even(HIM.map(([x, y]) => world(x, y))), to = even(PUPS);
-// his shape, a seconds into the shot: it pulls in from the hem up, twisting a little on the way
-const shape = (a) => from.map(([x, y], i) => {
-  const u = smooth(0.18 + 0.06 * (i / N), LAND - 0.01, a), [X, Y] = to[i], bulge = Math.sin(Math.PI * u) * 9;
-  return [mix(x, X, u) + bulge * Math.sin(i * 0.33 + a * 14), mix(y, Y, u) + bulge * 0.5 * Math.cos(i * 0.41 + a * 11)];
-});
+// the plate with the pup taken out (uK 1): its place is filled from the floor beside it. uA: a colour laid over, and how much
+const BARE = `
+uniform sampler2D uTex;
+vec3 plate(vec2 p) { vec2 u = p / vec2(1280, 720); u.y = 1. - u.y; return texture(uTex, u).rgb; }
+void main() {
+  vec2 p = sheet();
+  float hole = max(1. - smoothstep(.85, 1.15, length((p - vec2(642., 531.)) / vec2(80., 70.))), 1. - smoothstep(.8, 1.25, length((p - vec2(648., 456.)) / vec2(46., 18.)))) * uK;
+  vec3 c = plate(p);
+  if (hole > 0.) c = mix(c, mix(plate(p - vec2(168., -4.)), plate(p + vec2(176., 6.)), smoothstep(590., 700., p.x)), hole);
+  o = vec4(mix(c, c * uA.rgb + uA.rgb * .02, uA.a), 1);
+}`;
 
-export function shot10(F, t) {
-  return homeward(F, t, {
-    t0: 0, pup: [PUP[0], PUP[1] + 6], tint: [0.08, 0.3, 0.34], light: [0.8, 1.1, 1.04], glow: [0.15, 0.7, 0.6], spark: "#bffff0",
-    draw: () => {},
-    extra: (G, now, cam, s, pop) => {
-      const a = now, gone = 1 - smooth(0.95, 1.15, a), gy = PUP[1] + 56;
-      // ripples in the glass where he lands, and the rain that was on the coat falling back to it
-      if (pop >= 0 && gone > 0) G.cels((P) => {
-        for (let i = 0; i < 4; i++) {
-          const u = ramp(i * 0.07, 0.48 + i * 0.05, pop), r = 46 + 250 * outCubic(u);
-          if (u > 0 && u < 1) P.line([...oval(PUP[0], gy, r, r * 0.26, 48), [PUP[0] + r, gy]], Array(3).fill(4.5 * (1 - u)), i % 2 ? GREEN : "#d8fff6", { a1: (1 - u) * gone, wob: 0 });
-        }
-        for (let i = 0; i < 26; i++) {
-          const q = hash(i + 4) * 6.283, v = 70 + 170 * hash(i + 9), x = PUP[0] + Math.cos(q) * v * outCubic(pop * 1.7), y = PUP[1] + 30 + Math.sin(q) * v * 0.3 * outCubic(pop * 1.7) - (170 * pop - 420 * pop * pop) * (0.5 + hash(i)), r = (1.4 + 2.4 * hash(i + 2)) * (1 - ramp(0.1, 0.5, pop));
-          if (r > 0.3 && y < gy + 20) P.fill(oval(x, y, r * 0.75, r * 1.3, 10), { col: "#c4f4f2", a1: gone, wob: 0 });
-        }
-      }, cam);
-      if (pop >= 0) return;
-      // the green frames follow him down and close on the light, one inside the next
-      G.cels((P) => {
-        for (let i = 0; i < 5; i++) {
-          const u = ramp(0.08 + i * 0.07, 0.44 + i * 0.05, a); if (u <= 0 || u >= 1) continue;
-          const w = mix(400, 34, inCubic(u)), h = w * 0.72, ang = (i % 2 ? 1 : -1) * 0.22 * u, c = Math.cos(ang), n = Math.sin(ang), cy = mix(foot[1] - 10, PUP[1], u);
-          const p = (x, y) => [PUP[0] + x * c - y * n, cy + x * n + y * c, 1], box = (x, y) => [p(-x, -y), p(x, -y), p(x, y), p(-x, y), p(-x, -y)], on = Math.min(1, u * 4);
-          const out = box(w * 1.14, h * 1.14), mid = box(w, h);
-          // a frame of film, as in the street: a dark perforated band between two lit edges
-          for (let j = 0; j < 4; j++) P.fill([out[j], out[j + 1], mid[j + 1], mid[j]], { col: "#03201c", a1: 0.82 * on, wob: 0 });
-          P.line(mid, Array(5).fill(10 + 10 * u), GREEN, { a1: 0.16 * on, add: 1, soft: 14, wob: 0 });
-          P.line(mid, Array(5).fill(1 + 3 * u), "#d6ffe8", { a1: on, wob: 0 });
-          P.line(out, Array(5).fill(0.6 + 1.6 * u), GREEN, { a1: 0.8 * on, wob: 0 });
-          const r = w * 0.028, hole = (x, y) => P.fill([p(x - r, y - r * 1.3), p(x + r, y - r * 1.3), p(x + r, y + r * 1.3), p(x - r, y + r * 1.3)], { col: GREEN, a1: 0.9 * on, wob: 0 });
-          for (const m of [-1, 1]) for (let j = 0; j < 9; j++) hole(m * w * 1.07, h * (j / 4.5 - 0.89));
-        }
-      }, cam);
-      G.cels((P) => {
-        const lit = a >= 0.2, pts = shape(a);
-        if (!lit) { P.with((x, y) => [...world(x, y), K / Z], () => walker(Q(P), a + 2, 4.2, GREEN)); return; }
-        for (let i = 3; i > 0; i--) { const old = shape(a - i * 0.045); P.line([...old, old[0]], Array(4).fill(3.2 - 0.6 * i), GREEN, { a1: 0.75 - 0.18 * i, wob: 0 }); }
-        // its image in the black glass
-        P.fill(pts.map(([x, y]) => [x + 4 * Math.sin(y * 0.14 + a * 20), 2 * gy - y]), { col: [0.3, 0.9, 0.8], a1: 0.22, soft: 5, wob: 0 });
-        P.fill(pts, { col: [0.2, 0.9, 0.75], a1: 0.55, soft: 26, add: 0.6, wob: 0 });
-        const ys = pts.map((q) => q[1]), y0 = Math.min(...ys), y1 = Math.max(...ys), cx = pts.reduce((v, q) => v + q[0], 0) / N;
-        P.fill(pts, { col: [0.55, 1.0, 0.86], col2: [0.03, 0.3, 0.27], grad: [cx - 20, y0, cx + 20, y1], hard: 0.3, ink: [0.6, 1.4, 1.1], inkW: 3, wob: 0 });
-        // its near side takes the frames' light, so it stays a body and not a cut-out
-        P.fill(pts.map(([x, y]) => [cx - 6 + (x - cx) * 0.62, y0 + 4 + (y - y0) * 0.66]), { col: [0.9, 1.15, 1.08], a1: 0.85, soft: 14, wob: 0 });
-        const seam = 1 - smooth(0.2, 0.42, a);
-        if (seam > 0) for (const q of [[[640, 640], [650, 966]], [[452, 806], [640, 826], [828, 806]], [[548, 392], [640, 452], [732, 392]], [[378, 540], [376, 860]], [[902, 540], [904, 860]], [[564, 130], [640, 190], [634, 360]]]) P.line(q.map(([x, y]) => world(x, y)), [0, 2.4, 0], [0.25, 0.75, 0.68], { a1: seam, wob: 0 });
-        // streaks of rain drawn into him
-        for (let i = 0; i < 22; i++) {
-          const q = hash(i + 61) * 6.283, u = (hash(i + 3) + a * 2.6) % 1, r = mix(300, 40, u), r2 = r + 60 * (1 - u);
-          P.line([[PUP[0] + Math.cos(q) * r2, PUP[1] + Math.sin(q) * r2 * 0.7], [PUP[0] + Math.cos(q) * r, PUP[1] + Math.sin(q) * r * 0.7]], [0, 2.6], "#cffcfa", { a1: 0.85 * u, wob: 0 });
-        }
-      }, cam);
-    },
-  });
+// one swirl of the coat: the cloth wound into a round bundle, its hems trailing, the collar and the two rings going round with it
+function swirl(P, x, y, r, spin, a) {
+  const at = (q, k) => [x + Math.cos(q) * r * k, y + Math.sin(q) * r * k * 1.1], cloth = { col2: "#060912", hard: 0.5, tex: 0.3, ink: INK, inkW: 4, a1: a };
+  for (let i = 0; i < 3; i++) {
+    const q = spin + i * 2.094;
+    P.fill([at(q, 0.5), at(q + 0.7, 0.98), at(q + 1.5, 1.12), at(q + 2.3, 1.36), at(q + 2.62, 1.22), at(q + 2.2, 1.04), at(q + 1.6, 0.72), at(q + 0.9, 0.5)], { ...cloth, col: "#1a2336", grad: [...at(q, 0.4), ...at(q + 1.6, 1.2)] });
+    P.line([at(q + 0.75, 0.98), at(q + 1.5, 1.12), at(q + 2.3, 1.35)], [0, 7, 3], GREEN, { a1: a, wob: 0 });
+  }
+  P.fill(Array.from({ length: 14 }, (_, i) => at(spin + i * 0.449, 0.92 + 0.08 * Math.sin(i * 2.7 + spin))), { ...cloth, col: "#232e46", grad: [x - r, y - r, x + r, y + r] });
+  for (let i = 0; i < 3; i++) {
+    const q = spin * 1.2 + i * 2.094, fold = [at(q, 0.86), at(q + 0.9, 0.62), at(q + 1.9, 0.36), at(q + 2.9, 0.1)];
+    P.line(fold, [0, 22, 14, 0], "#02040a", { a1: a, wob: 0 });
+    P.line([at(q + 0.1, 0.72), at(q + 0.9, 0.48), at(q + 1.9, 0.24)], [0, 5, 0], i ? "#3a4a6c" : GREEN, { a1: a, wob: 0 });
+  }
+  const [cx, cy] = at(spin * 0.8, 0.54);
+  for (const m of [-9, 9]) { const o = oval(cx + m, cy, 13, 13, 20); o.push(o[0]); P.line(o, [7, 7], INK, { a1: a, wob: 0 }); P.line(o, [3.6, 3.6], "#e9c878", { a1: a, wob: 0 }); }
 }
 
-// the walker's ink is meant for the full sheet; scaled down with him. Every call goes back to the painter itself
-function Q(P) {
-  const D = Object.create(P);
-  D.fill = (q, o = {}) => P.fill(q, { ...o, inkW: (o.inkW ?? 0) * K, soft: (o.soft ?? 0) * K });
-  D.line = (q, w, col, o) => P.line(q, w, col, o);
-  return D;
+export function shot10(F, t) {
+  if (!F.air.US10_BARE) F.shader("US10_BARE", BARE);
+  const a = t, back = smooth(0.85, 1.3, a), q = 1 - smooth(0.7, 1.18, a), shown = a >= 0.6 - 1e-6;
+  const cam = { x: mix(PUP[0], 640, back), y: mix(PUP[1] - 60, 360, back), zoom: mix(1.9, 1, back) };
+  F.sky("US10_BARE", { t, tex: F.plate(t), k: shown ? 0 : 1, a: [0.08, 0.3, 0.34], aa: 0.82 * (1 - smooth(0.55, 0.95, a)), ...cam });
+  // where the pup's crown and soles are on screen while the camera is close
+  const on = (y) => 360 + (y - (PUP[1] - 60)) * 1.9, mid = 640, gy = on(PUP[1] + 62);
+  // one frame of film, tilted, closing round him
+  const u = ramp(0.06, 0.52, a);
+  if (u > 0 && a < 0.5) F.cels((P) => {
+    const w = mix(720, 190, outCubic(u)), h = w * 0.74, ang = -0.17, c = Math.cos(ang), n = Math.sin(ang), cy = mix(360, 482, u);
+    const p = (x, y) => [mid + x * c - y * n, cy + x * n + y * c, 1], box = (x, y) => [p(-x, -y), p(x, -y), p(x, y), p(-x, y), p(-x, -y)], lit = Math.min(1, u * 5);
+    const out = box(w * 1.16, h * 1.16), in_ = box(w, h);
+    for (let j = 0; j < 4; j++) P.fill([out[j], out[j + 1], in_[j + 1], in_[j]], { col: "#03201c", a1: 0.85 * lit, wob: 0 });
+    P.line(in_, Array(5).fill(5), "#d6ffe8", { a1: lit, wob: 0 });
+    P.line(out, Array(5).fill(3), GREEN, { a1: lit, wob: 0 });
+    for (const m of [-1, 1]) for (let j = 0; j < 9; j++) { const x = m * w * 1.08, y = h * (j / 4.4 - 0.9), r = w * 0.03; P.fill([p(x - r, y - r * 1.3), p(x + r, y - r * 1.3), p(x + r, y + r * 1.3), p(x - r, y + r * 1.3)], { col: GREEN, a1: 0.9 * lit, wob: 0 }); }
+  });
+  // his back to us all the way: from the last shot's size to the pup's own
+  const s = smooth(0.04, 0.5, a), k = 0.83 * Math.pow(0.104 * 1.9 / 0.83, s), crown = mix(132, on(PUP[1] - 56), s);
+  if (a < 0.54) F.cels((P) => {
+    const squash = 1 - 0.12 * Math.sin(Math.PI * ramp(0.4, 0.54, a));
+    P.fill(oval(mid, crown + 1176 * k, 420 * k, 46 * k), { col: "#000000", a1: 0.6, soft: 26 * k, wob: 0 });
+    P.with((x, y) => [mid + (x - 640) * k, crown + 1176 * k + (y - 1224) * k * squash, k], () => { sealBack(P, { t, rim: GREEN }); if (k > 0.3) whiskers(P, t); });
+  });
+  // the coat drops in one swirl, and is a ring of water
+  const d = ramp(0.6, 0.78, a);
+  if (a > 0.4 && d < 1) F.cels((P) => {
+    const form = outBack(ramp(0.4, 0.49, a)), y0 = on(PUP[1] + 2), y = mix(y0, gy, outCubic(d));
+    P.with((x, yy) => [mid + (x - mid) * (1 + 0.5 * outCubic(d)), y + (yy - y) * (1 - 0.93 * outCubic(d)), 1], () => swirl(P, mid, y, 142 * form, a * 17, 1 - inCubic(ramp(0.5, 1, d))));
+  });
+  if (a >= 0.64 && a < 1.3) F.cels((P) => {
+    const gone = 1 - smooth(0.95, 1.25, a);
+    for (let i = 0; i < 4; i++) {
+      const v = ramp(i * 0.06, 0.46 + i * 0.05, a - 0.64), r = 110 + 260 * outCubic(v);
+      if (v < 1) { const o = oval(mid, gy, r, r * 0.25, 48); P.line([...o, o[0]], Array(3).fill(i ? 6 * (1 - v) : 12 * (1 - v)), i % 2 ? GREEN : "#d8fff6", { a1: (1 - v * 0.7) * gone, wob: 0 }); }
+    }
+    const age = a - 0.64;
+    for (let i = 0; i < 24; i++) {
+      const w = -3.14 * hash(i + 4), v = 150 + 260 * hash(i + 9), x = mid + Math.cos(w) * (110 + v * age), y = gy + Math.sin(w) * v * age * 1.6 + 620 * age * age, r = (2 + 4 * hash(i + 2)) * (1 - ramp(0.15, 0.45, age));
+      if (r > 0.4 && y < gy + 26) P.fill(oval(x, y, r * 0.75, r * 1.3, 10), { col: "#c4f4f2", a1: gone, wob: 0 });
+    }
+  });
+  return { flash: 0.3 * (1 - smooth(0, 0.1, a)), flashC: [0.3, 1, 0.7], bloom: 0.5 * q, knee: 0.95, vig: 0.3 * q, grain: 0.025 * q, fringe: 0, sat: 1, bars: 0.085 * (1 - smooth(0.4, 0.7, a)) };
 }

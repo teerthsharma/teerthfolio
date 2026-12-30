@@ -2,7 +2,8 @@
 import { LOOK as HERO } from "./hero-kit.js";
 import { INK } from "./instinct-seal.js";
 import { hash } from "./seal-head.js";
-import { oval, TEAL, WARM } from "./enforcer-seal.js";
+import { TEAL, WARM } from "./enforcer-seal.js";
+import { mix, rgb } from "../painter.js";
 import { glsl } from "../gl.js";
 
 export const PUP = [645, 525]; // the pup's middle in the plates
@@ -42,6 +43,7 @@ void main() {
     c += vec3(.25, .6, .66) * d * uB.w * (l == 0 ? .22 : .34); }
   c *= .78 + .22 * smoothstep(120., 520., length(p - vec2(400, 300))) + .5 * exp(-length(p - vec2(400, 300)) / 230.);
   c += vec3(.02, .12, .13) * smoothstep(.0, 30., 30. - (p.y - edge));
+  float l = max(c.g, c.b); c = mix(c, vec3(l * 1.05 + .01, l * .1, l * .13), uK * smoothstep(-.01, .05, l - c.r));
   o = vec4(c, 1);
 }`;
 // the neon street seen in the black glass, below the line uB.x, before it exists above it. uA.a: how strongly
@@ -60,36 +62,65 @@ void main() {
 }`;
 export const load = (F) => { F.shader("US_CITY", CITY); F.shader("US_GLASS", GLASS); };
 
-export const city = (F, t, { win = [1180, 150], from = -200, rain = 1, cam, blend = null } = {}) => F.sky("US_CITY", { t, b: [win[0], win[1], from, rain], blend, ...cam });
+export const city = (F, t, { win = [1180, 150], from = -200, rain = 1, red = 0, cam, blend = null } = {}) => F.sky("US_CITY", { t, k: red, b: [win[0], win[1], from, rain], blend, ...cam });
 export const glass = (F, t, { line, k, cam }) => F.sky("US_GLASS", { t, b: [line, 0, 0, 0], aa: k, blend: "over", ...cam });
 
-// near drops crossing the lens. hold: the second at which every drop stops in the air, and is seen as a bead
-export function rain(P, t, n, a, { hold, seed = 0 } = {}) {
-  const still = hold !== undefined;
+// near drops crossing the lens
+export function rain(P, t, n, a, { seed = 0 } = {}) {
   for (let i = 0; i < n; i++) {
     const h = (k) => hash(i * 12.9 + k * 78.2 + seed);
-    const y = ((h(1) * 900 + (still ? hold : t) * (900 + 700 * h(2))) % 1000) - 140, x = -60 + 1400 * h(3) - y * 0.16, L = still ? 7 + 10 * h(4) : 40 + 90 * h(4);
-    P.line([[x + L * 0.16, y - L], [x, y]], [0, still ? 3 + 7 * h(5) ** 2 : 1.4 + 3 * h(5) ** 3], "#cffcfa", { a1: a * (0.35 + 0.65 * h(6)), soft: still ? 0 : 1.2, wob: 0 });
-    if (still && h(5) > 0.5) P.fill(oval(x - 1, y - 2, 1.6 + 2 * h(4)), { col: [2, 2.3, 2.3], a1: a, wob: 0 });
+    const y = ((h(1) * 900 + t * (900 + 700 * h(2))) % 1000) - 140, x = -60 + 1400 * h(3) - y * 0.16, L = 40 + 90 * h(4);
+    P.line([[x + L * 0.16, y - L], [x, y]], [0, 1.4 + 3 * h(5) ** 3], "#cffcfa", { a1: a * (0.35 + 0.65 * h(6)), soft: 1.2, wob: 0 });
   }
 }
 
-// him from behind, head on (640, 300), coat running off the sheet. rim: the light of the frames on him
-export function back(P, { t = 0, rim = TEAL } = {}) {
-  const coat = [[640, 392], [552, 396], [470, 432], [340, 474], [262, 560], [226, 800], [1054, 800], [1018, 560], [940, 474], [810, 432], [728, 396]];
-  P.fill(coat, { col: "#1b2233", col2: "#05070e", grad: [420, 420, 780, 700], hard: 0.55, tex: 0.22, ink: INK, inkW: 6 });
-  P.line([[552, 400], [470, 436], [342, 478], [268, 560], [234, 700]], [0, 12, 12, 8, 0], rim);
-  P.line([[728, 400], [810, 436], [938, 478], [1012, 560], [1046, 700]], [0, 7, 7, 5, 0], WARM, { a1: 0.85 });
-  P.line([[640, 450], [632, 590], [646, 800]], [0, 7, 9], "#03050a");
-  for (const q of [[[470, 520], [500, 640], [486, 760]], [[810, 520], [776, 640], [796, 760]]]) P.line(q, [0, 9, 0], "#03050a", { a1: 0.8 });
-  const head = [[640, 150], [560, 164], [508, 228], [504, 318], [546, 388], [640, 410], [734, 388], [776, 318], [772, 228], [720, 164]];
+// the key light turned red: cold colours drawn through redKey come out red by k, warm and neutral ones stay
+export function reddened(c, k = 1) {
+  const [r, g, b] = rgb(c), l = Math.max(g, b), w = Math.min(1, Math.max(0, (r - 0.45) / 0.5)), m = k * Math.min(1, Math.max(0, (l - r - 0.015) / 0.09));
+  return [mix(r, l * 1.08, m), mix(g, l * (0.1 + 0.45 * w), m), mix(b, l * (0.13 + 0.45 * w), m)];
+}
+export function redKey(P, k = 1) {
+  if (k <= 0) return P;
+  const Q = Object.create(P), turn = (f) => { const s = { ...f }; for (const key of ["col", "col2", "ink", "shade", "rim"]) if (s[key] !== undefined) s[key] = reddened(s[key], k); return s; };
+  Q.fill = (q, f = {}) => P.fill(q, turn(f));
+  Q.line = (q, w, col, f = {}) => P.line(q, w, reddened(col, k), turn(f));
+  return Q;
+}
+
+// him from behind, a seal: the head runs into sloped shoulders with no neck, flippers out at the sides, the coat tapering to two hind
+// flippers. Crown near y 48, soles near 1222. rim: the light of the frames on him. sway: the flippers' swing, -1..1
+export const BACK = [[640, 330], [548, 350], [486, 410], [424, 500], [376, 620], [356, 760], [366, 890], [414, 1000], [492, 1080], [574, 1108], [640, 1064, 1], [706, 1108], [788, 1080], [866, 1000], [914, 890], [924, 760], [904, 620], [856, 500], [794, 410], [732, 350]];
+export function sealBack(P, { t = 0, rim = TEAL, sway = 0 } = {}) {
+  const fur = { col: "#8a8f9c", col2: "#2c2f3e", hard: 0.55, tex: 0.3, ink: INK, inkW: 6 }, cloth = { col: "#1d2535", col2: "#04060c", hard: 0.55, tex: 0.22, ink: INK, inkW: 6 };
+  for (const m of [-1, 1]) {
+    const X = (u) => 640 + m * u;
+    // hind flipper: a fan of three toes
+    P.fill([[X(20), 1060], [X(84), 1074], [X(198), 1160], [X(236), 1204, 1], [X(172), 1188], [X(160), 1224, 1], [X(112), 1186], [X(76), 1214, 1], [X(40), 1150]], { ...fur, grad: [X(60), 1070, X(160), 1210] });
+    for (const q of [[[X(70), 1100], [X(186), 1188]], [[X(56), 1116], [X(140), 1198]]]) P.line(q, [0, 7, 0], INK);
+    // front flipper: a long paddle out from under the shoulder
+    const w = 26 * sway * m, side = [[X(180), 510], [X(310), 592], [X(440 + w), 696], [X(530 + w), 756, 1], [X(462 + w), 768], [X(452 + w), 812, 1], [X(392 + w), 780], [X(344 + w), 800, 1], [X(290), 746], [X(214), 680]];
+    P.fill(side, { ...fur, grad: [X(200), 540, X(460), 800] });
+    P.fill([[X(160), 490], [X(314), 588], [X(402), 672], [X(316), 744], [X(196), 660]], { ...cloth, grad: [X(160), 510, X(360), 720] });
+    P.line([[X(186), 512], [X(310), 592], [X(440 + w), 696], [X(524 + w), 752]], [0, 12, 11, 5], rim);
+    for (const [u, v] of [[446, 790], [388, 776]]) P.line([[X(u - 62), v - 60], [X(u + w), v]], [0, 6, 0], INK);
+  }
+  P.fill(BACK, { ...cloth, grad: [470, 420, 800, 900] });
+  P.line(BACK.slice(0, 9), [0, 14, 17, 17, 15, 12, 8, 4, 0], rim);
+  P.line(BACK.slice(11).reverse(), [0, 6, 9, 11, 11, 10, 9, 5, 0], rim, { a1: 0.85 });
+  P.line([[640, 440], [630, 700], [640, 1060]], [0, 8, 10], "#010308");
+  for (const m of [-1, 1]) for (const q of [[[150, 560], [112, 700], [150, 870]], [[196, 800], [162, 930], [110, 1030]], [[64, 830], [84, 940], [52, 1050]]]) P.line(q.map(([u, v]) => [640 + m * u, v]), [0, 11, 0], "#010308", { a1: 0.85 });
+  const head = [[640, 150], [560, 164], [508, 228], [500, 318], [530, 400], [640, 432], [750, 400], [780, 318], [772, 228], [720, 164]];
   P.fill(head, { col: "#5b6070", col2: "#23252f", grad: [560, 250, 720, 380], hard: 0.55, ink: INK, inkW: 5 });
   // the same untidy hair as from the front: long pointed locks that hang, three tufts that will not lie down
   const hairT = [[640, 76], [672, 82], [736, 52, 1], [734, 98], [780, 130], [802, 186], [810, 244], [848, 322, 1], [800, 296], [810, 362, 1], [768, 320], [768, 388, 1], [730, 322], [704, 404, 1], [678, 326], [642, 420, 1], [614, 330], [580, 400, 1], [558, 322], [520, 388, 1], [510, 318], [470, 356, 1], [480, 292], [438, 324, 1], [476, 232], [488, 170], [524, 116], [568, 90], [552, 48, 1], [610, 80]];
   P.fill(hairT, { col: "#27344a", col2: "#080a12", grad: [590, 130, 690, 330], hard: 0.55, tex: 0.2, ink: INK, inkW: 5 });
   for (const q of [[[636, 92], [566, 150], [522, 242], [472, 326]], [[640, 92], [598, 190], [576, 292], [580, 376]], [[646, 92], [652, 200], [646, 320], [642, 398]], [[650, 92], [704, 190], [722, 290], [706, 382]], [[658, 92], [738, 156], [776, 246], [810, 332]]]) P.line(q, [0, 11, 8, 0], INK, { a1: 0.9 });
   for (const q of [[[560, 118], [610, 94], [650, 100]], [[532, 150], [500, 220], [492, 284]], [[706, 112], [752, 160], [776, 232]], [[612, 160], [596, 252], [598, 318]]]) P.line(q, [0, 7, 0], "#9df0e2", { a1: 0.85 });
-  P.fill([[548, 388], [640, 410], [732, 388], [738, 428], [640, 452], [542, 428]], { col: "#e8f2f4", col2: "#61728a", grad: [560, 400, 720, 440], hard: 0.6, ink: INK, inkW: 4 });
-  P.fill([[520, 420], [640, 446], [760, 420], [748, 462], [640, 488], [532, 462]], { col: "#151c2c", col2: "#06080f", grad: [540, 430, 720, 480], hard: 0.6, ink: INK, inkW: 4 });
-  for (let i = 0; i < 40; i++) { const x = 300 + 680 * hash(i + 4), y = 480 + 240 * hash(i + 19) + 8 * ((t * 2 + hash(i)) % 1), r = 2 + 2.6 * hash(i + 2); P.fill([[x, y - r * 2.4, 1], [x + r, y], [x, y + r], [x - r, y]], { col: "#dcfffa", a1: 0.8, wob: 0 }); }
+  // the turned-up collar sits straight on the shoulders
+  for (const m of [-1, 1]) {
+    const c = [[640 + m * 8, 462, 1], [640 + m * 122, 372, 1], [640 + m * 158, 408], [640 + m * 108, 470], [640 + m * 26, 506]];
+    P.fill(c, { ...cloth, col: "#2a344c", grad: [640, 380, 640 + m * 130, 500], inkW: 4 });
+    P.line(c.slice(0, 3), [2, 9, 4], rim);
+  }
+  for (let i = 0; i < 26; i++) { const x = 420 + 440 * hash(i + 4), y = 480 + 280 * hash(i + 19) + 8 * ((t * 2 + hash(i)) % 1), r = 2 + 2.4 * hash(i + 2); P.fill([[x, y - r * 2.4, 1], [x + r, y], [x, y + r], [x - r, y]], { col: "#dcfffa", a1: 0.75, wob: 0 }); }
 }

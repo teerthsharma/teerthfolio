@@ -1,5 +1,5 @@
-// 9, one huge place: he walks away from us down a wet street through film frames that certify green one by one. Light: the frames.
-import { back, GREEN, LOOK, rain } from "./enforcer-seal-kit.js";
+// 9, one huge place: his coat sweeps past the lens and opens on the green street; then low behind him as the certified frames pass over.
+import { BACK, GREEN, LOOK, rain, sealBack } from "./enforcer-seal-kit.js";
 import { oval, TEAL } from "./enforcer-seal.js";
 import { INK } from "./instinct-seal.js";
 import { hash } from "./seal-head.js";
@@ -7,8 +7,9 @@ import { glsl } from "../gl.js";
 import { outBack, ramp, smooth, twos } from "../fx.js";
 import { mix, mixc } from "../painter.js";
 
-const VX = 640, VY = 262, GY = 330, SPEED = 1.35, GAP = 0.62;
-// the street in one-point perspective: two walls at +-600, a wet floor GY below the eye. uB.x: metres walked, uB.y: green on the floor
+const VX = 640, VY = 262, GY = 330, SPEED = 1.35, CUT = 0.8;
+// the street in one-point perspective: two walls at +-600, a wet floor GY below the eye. uB.x: metres walked, uB.y: green on the floor,
+// uB.z: the floor gives back straight upright smears and nothing else, uB.w: the line under which it is dark
 export const STREET = glsl`
 vec3 wall(vec2 q, float walked, float soft) {
   float z = 600. / max(abs(q.x), 1.), a = z + walked, side = step(0., q.x), blk = floor(a * 1.15) + side * 37., wy = q.y * z;
@@ -33,7 +34,11 @@ void main() {
   float base = 330. * abs(q.x) / 600.;
   vec3 c;
   if (q.y < base) c = wall(q, walked, 2.);
-  else {
+  else if (uB.z > .5) {
+    vec2 m = vec2(q.x, 2. * base - q.y);
+    c = (wall(m, walked, 30.) + wall(m + vec2(0, 50), walked, 30.) + wall(m + vec2(0, 120), walked, 30.)) * vec3(.14, .2, .2) * smoothstep(620., 60., q.y - base);
+    c += vec3(.004, .02, .026) + vec3(.012, .1, .062) * uB.y * exp(-abs(q.x) / 380.) * (.3 + .9 * smoothstep(.45, .8, noise(vec2(q.x * .035, 3.))));
+  } else {
     float z = 330. / max(q.y, 1.); vec2 w = vec2(q.x * z, z + walked);
     float rip = noise(vec2(w.x * .05, w.y * 14.)) - .5;
     vec2 m = vec2(q.x + 26. * rip * q.y / 300., 2. * base - q.y);
@@ -55,6 +60,7 @@ void main() {
   for (int l = 0; l < 2; l++) { float s = l == 0 ? 1. : .55; vec2 r = vec2(p.x + p.y * .16, p.y) * vec2(.16, .011) / s; float col = floor(r.x);
     r.y -= uT * (9. + 4. * hash(vec2(col, 7.))) / s + hash(vec2(col, 1.)) * 20.;
     c += vec3(.25, .6, .66) * step(.72, hash(vec2(col, floor(r.y)))) * smoothstep(.0, .9, fract(r.y)) * smoothstep(.16, .02, abs(fract(r.x) - .5)) * (l == 0 ? .2 : .3); }
+  if (uB.w > 0.) c *= 1. - .82 * smoothstep(uB.w - 40., uB.w + 30., p.y);
   o = vec4(c, 1);
 }`;
 
@@ -83,34 +89,8 @@ function gate(P, z, lit, pop) {
   }
 }
 
-// the long coat below the kit's shoulders, two hind flippers that step, and two sleeves that swing
-function legs(P, step, rim) {
-  const sway = 30 * Math.sin(step * Math.PI);
-  for (const m of [-1, 1]) {
-    const up = Math.max(0, m * Math.sin(step * Math.PI)), x = 640 + m * 120, y = 1150 - 84 * up;
-    P.fill([[x - 46, y - 130], [x + 46, y - 130], [x + 40, y + 6], [x + m * 150, y + 44 - 20 * up, 1], [x + m * 84, y + 56], [x + m * 116, y + 92 - 20 * up, 1], [x - m * 24, y + 66], [x - 44, y + 4]],
-      { col: "#6a7182", col2: "#20232f", grad: [x, y - 60, x, y + 60], hard: 0.55, ink: INK, inkW: 6 });
-    P.line([[x + m * 30, y + 10], [x + m * 116, y + 44 - 20 * up]], [0, 10, 0], "#c9fff0", { a1: 0.9 });
-    P.line([[x + m * 14, y + 34], [x + m * 80, y + 76 - 20 * up]], [0, 6, 0], INK);
-  }
-  const coat = [[356, 700], [924, 700], [904, 850], [922, 940], [986 + sway, 1112], [826 + sway * 1.3, 1082, 1], [728 + sway, 1124], [650 + sway * 0.6, 966, 1], [556 + sway, 1122], [426 + sway * 1.3, 1086, 1], [294 + sway, 1114], [358, 940], [376, 850]];
-  P.fill(coat, { col: "#171e2e", col2: "#04060c", grad: [460, 760, 760, 1060], hard: 0.55, tex: 0.22, ink: INK, inkW: 6 });
-  P.line([[378, 790], [376, 860], [358, 940], [298 + sway, 1108]], [9, 12, 10, 3], rim);
-  P.line([[902, 790], [904, 860], [922, 940], [982 + sway, 1108]], [6, 8, 7, 2], rim, { a1: 0.8 });
-  for (const q of [[[500, 860], [470, 960], [446 + sway, 1070]], [[780, 860], [812, 960], [840 + sway, 1070]], [[584, 900], [576, 990], [546 + sway, 1080]], [[700, 900], [712, 990], [754 + sway, 1080]]]) P.line(q, [0, 11, 0], "#000207", { a1: 0.85 });
-}
-function arms(P, step, rim) {
-  for (const m of [-1, 1]) {
-    const sw = m * Math.sin(step * Math.PI), at = (dx, y) => [640 + m * (dx + 16 * sw * ((y - 480) / 400)), y - 26 * Math.max(0, sw) * ((y - 480) / 400)];
-    P.fill([at(280, 462), at(378, 500), at(408, 640), at(414, 790), at(402, 884), at(318, 892), at(306, 760), at(288, 640), at(246, 540)], { col: "#1b2335", col2: "#05070e", grad: [640 + m * 260, 480, 640 + m * 400, 800], hard: 0.55, tex: 0.22, ink: INK, inkW: 6 });
-    P.line([at(290, 470), at(374, 510), at(406, 640), at(412, 790), at(402, 872)], [4, 10, 10, 8, 3], rim, { a1: m < 0 ? 1 : 0.85 });
-    P.fill([at(320, 880), at(400, 876), at(406, 894), at(318, 906)], { col: "#e8f2f4", col2: "#61728a", grad: [...at(320, 880), ...at(400, 900)], hard: 0.6, ink: INK, inkW: 4 });
-    P.fill([at(326, 900), at(396, 892), at(418, 946), [...at(440, 1016), 1], at(384, 990), at(356, 1004), at(330, 960)], { col: "#8a909d", col2: "#2a2d3a", grad: [...at(330, 900), ...at(430, 1000)], hard: 0.55, ink: INK, inkW: 5 });
-    for (const q of [[at(366, 952), at(380, 986)], [at(390, 946), at(420, 992)]]) P.line(q, [0, 6, 0], INK);
-  }
-}
 // from behind he is still a seal: the whiskers stand out past the hair, and the rain hangs on them
-function whiskers(P, t) {
+export function whiskers(P, t) {
   for (const m of [-1, 1]) for (let i = 0; i < 3; i++) {
     const sw = 6 * Math.sin(t * 5 + i + m), tip = [640 + m * (268 - 14 * i), 322 + 34 * i + sw];
     P.line([[640 + m * 128, 322 + 14 * i], [640 + m * 196, 304 + 24 * i], tip], [6, 4, 1], "#e8fff8", { a1: 0.95 });
@@ -119,52 +99,83 @@ function whiskers(P, t) {
   }
 }
 
-// all of him from behind, in the kit's sheet coordinates: crown near y 66, soles near 1220. step: the walk's phase
-export function walker(P, t, step, rim) {
-  legs(P, step, rim);
-  P.with((x, y) => [640 + (x - 640) * (1 - 0.3 * smooth(470, 800, y)), y, 1], () => back(P, { t, rim }));
-  P.line([[452, 806], [546, 822], [640, 826], [734, 822], [828, 806]], [6, 14, 14, 14, 6], "#242f48", { wob: 0 });
-  P.line([[456, 798], [640, 816], [824, 798]], [1, 4, 1], rim, { a1: 0.6 });
-  for (const x of [566, 714]) P.fill(oval(x, 822, 11), { col: "#8493a6", col2: "#1c2433", grad: [x - 8, 814, x + 8, 830], hard: 0.6, ink: INK, inkW: 3 });
-  arms(P, step, rim);
-  whiskers(P, t);
+// his coat, close enough to fill the lens, going by from left to right. x: its leading edge
+function sweep(P, x) {
+  const at = (u, v, k) => [x + u, v, ...(k ? [k] : [])], q = (l) => l.map(([u, v, k]) => at(u, v, k));
+  const body = q([[-1900, -90, 1], [-70, -90], [40, 150], [96, 390], [30, 620], [130, 820, 1], [-1780, 820, 1], [-1960, 500], [-1850, 220]]);
+  P.fill(body, { col: "#121b2b", col2: "#03050a", grad: [x - 1100, 0, x - 500, 700], hard: 0.3, tex: 0.35, ink: INK, inkW: 10 });
+  const on = { clip: body, wob: 0 };
+  // folds pulled by the throw, no two alike
+  for (const [l, w] of [[[[-1620, -60], [-1500, 260], [-1700, 780]], 130], [[[-1240, -60], [-1420, 420], [-1300, 780]], 60], [[[-520, 300], [-300, 520], [-250, 780]], 150], [[[-240, -60], [-90, 220], [-120, 560]], 80]]) {
+    P.line(q(l), [0, w, 0], "#010308", { ...on, soft: 24 });
+    P.line(q(l.map(([u, v]) => [u - w * 0.55, v])), [0, 16, 0], "#1f4a52", on);
+  }
+  // the lapel, notched, its edge lit, and the pin of two linked rings on it
+  const lapel = [[-1180, -80, 1], [-860, 40], [-540, 330], [-460, 470, 1], [-600, 450, 1], [-540, 570, 1], [-820, 800, 1], [-960, 420], [-1090, 160]];
+  P.fill(q(lapel), { col: "#26314a", col2: "#070b14", grad: [x - 1100, 60, x - 640, 600], hard: 0.55, tex: 0.3, ink: INK, inkW: 10 });
+  P.line(q(lapel.slice(0, 7)), [0, 12, 14, 12, 10, 9, 4], GREEN);
+  for (const u of [-800, -728]) { const o = oval(...at(u, 300), 52, 52, 28); o.push(o[0]); P.line(o, [22, 22], INK, { wob: 0 }); P.line(o, [13, 13], "#e9c878", { wob: 0 }); }
+  P.fill(q([[-1520, 440, 1], [-1190, 470, 1], [-1210, 540], [-1530, 512]]), { col: "#1b2436", col2: "#060a12", grad: [x - 1400, 440, x - 1350, 540], hard: 0.5, ink: INK, inkW: 8 });
+  for (const v of [120, 330]) { P.fill(oval(...at(-330 - v * 0.2, v), 30), { col: "#8493a6", col2: "#141b29", grad: [x - 380, v - 30, x - 300, v + 30], hard: 0.6, ink: INK, inkW: 7 }); }
+  P.line(q([[-70, -90], [40, 150], [96, 390], [30, 620], [130, 820]]), [8, 22, 30, 22, 8], GREEN);
+  P.line(q([[-108, -90], [2, 150], [56, 390], [-8, 620], [88, 820]]), [3, 6, 8, 6, 3], "#e8fff2", { a1: 0.8 });
+  P.line(q([[-1850, 220], [-1960, 500], [-1780, 820]]), [6, 18, 6], GREEN, { a1: 0.8 });
+  for (let i = 0; i < 70; i++) { const [a, b] = at(-1800 * hash(i + 2), 720 * hash(i + 8)), r = 3 + 8 * hash(i + 4) ** 2; P.fill([[a, b - r * 2, 1], [a + r, b], [a, b + r], [a - r, b]], { col: "#c8fff0", a1: 0.55, wob: 0 }); }
+}
+
+// the street the frames cross: a frame comes at us every third of a second and lights as it comes near
+const frames = (t, z0, step, speed, from) => Array.from({ length: 10 }, (_, i) => { const z = z0 + step * i - speed * (t - from); return { z, lit: smooth(1.62, 1.36, z), pop: (1.56 - z) / speed }; }).filter((g) => g.z > 0.3 && g.z < 4.8).reverse();
+
+// 9a: far down the street, waddling away, while the coat that was at the lens goes by
+function away(F, t) {
+  const gates = frames(t, 1.75, 0.55, 1.35, 0), green = Math.min(1, gates.reduce((a, g) => a + g.lit, 0) / 3);
+  const step = twos(t) * 2.3, k = 0.4 - 0.05 * t, foot = 600 - 18 * t, rock = 0.05 * Math.sin(step * Math.PI), bob = 9 * Math.abs(Math.sin(step * Math.PI));
+  const cam = { x: 640, y: 350, zoom: 1.04 + 0.04 * t, roll: 0.012 };
+  F.sky("US9_STREET", { t, b: [SPEED * t, green, 1, 575], ...cam });
+  const rim = mixc(TEAL, GREEN, 0.5 + 0.5 * green);
+  F.cels((P) => {
+    P.fill(oval(VX, VY + 30, 190, 150), { col: [0.08, 0.42, 0.28], add: 1, soft: 140, a1: 0.6, wob: 0 });
+    for (const g of gates) if (g.z >= 1) gate(P, g.z, g.lit, g.pop);
+    // him in the wet floor: upright streaks only
+    for (let i = 0; i < 9; i++) { const x = 640 + (i - 4) * 30, len = 50 + 70 * hash(i + 3); P.line([[x, foot + 4], [x, foot + len]], [9, 0], i % 3 ? "#010409" : rim, { a1: i % 3 ? 0.8 : 0.3, wob: 0 }); }
+    P.with((x, y) => { const dx = (x - 640) * k, dy = (y - 1200) * k; return [640 + dx * Math.cos(rock) - dy * Math.sin(rock), foot - bob + dx * Math.sin(rock) + dy * Math.cos(rock), k]; }, () => { sealBack(P, { t, rim, sway: Math.sin(step * Math.PI) }); whiskers(P, t); });
+    for (const g of gates) if (g.z < 1) gate(P, g.z, g.lit, g.pop);
+  }, cam);
+  F.cels((P) => { rain(P, t, 60, 0.34, { seed: 13 }); if (t < 0.6) sweep(P, 300 + 3700 * t); });
+  return { ...LOOK, bloom: 0.55 };
+}
+
+// 9b: low behind him, cut at the hip; each frame passes overhead, lights his back from the crown down and shows its tick
+function under(F, t) {
+  const u = t - CUT, gates = frames(u, 1.72, 0.6, 1.5, 0), push = smooth(0, 1.2, u);
+  const green = Math.min(1, gates.reduce((a, g) => a + g.lit, 0) / 3), pulse = Math.max(0, ...gates.map((g) => g.lit * Math.max(0, 1 - Math.abs(g.z - 1) * 2.4)));
+  const cam = { x: 640, y: mix(206, 190, push), zoom: 1.02 + 0.03 * push, roll: -0.01 };
+  F.sky("US9_STREET", { t, b: [SPEED * t, green, 1, cam.y + 205], ...cam });
+  F.cels((P) => {
+    P.fill(oval(VX, VY + 20, 220, 170), { col: [0.08, 0.42, 0.28], add: 1, soft: 160, a1: 0.6, wob: 0 });
+    for (const g of gates) if (g.z >= 1.05) gate(P, g.z, g.lit, g.pop);
+  }, cam);
+  const k = 0.63 + 0.04 * push, breath = 4 * Math.sin(t * 4);
+  const place = (x, y) => [640 + (x - 640) * k, 150 - 16 * push + (y - 48) * k + breath * (1 - y / 900), k];
+  F.cels((P) => P.with(place, () => {
+    const rim = mixc(TEAL, GREEN, 0.5 + 0.5 * green);
+    sealBack(P, { t, rim, sway: 0.4 * Math.sin(t * 3) });
+    whiskers(P, t);
+    // the light of the frame going over, travelling down his back
+    for (const g of gates) {
+      const q = ramp(1.5, 0.55, g.z); if (q <= 0 || q >= 1) continue;
+      const y = mix(40, 900, q), a = Math.sin(Math.PI * q);
+      for (const clip of [BACK, [[640, 70], [520, 130], [480, 260], [508, 340], [772, 340], [800, 260], [760, 130]]])
+        P.line([[330, y + 70], [640, y - 20], [950, y + 70]], [46, 70, 46], [0.2, 0.9, 0.5], { clip, add: 0.9, soft: 44, a1: 0.55 * a, wob: 0 });
+    }
+    for (const q of [BACK.slice(0, 6), BACK.slice(14).reverse()]) if (pulse > 0) P.line(q, [0, 22, 24, 22, 14, 0], [0.5, 1.5, 0.9], { add: 0.8, a1: pulse, soft: 8, wob: 0 });
+  }));
+  F.cels((P) => { for (const g of gates) if (g.z < 1.05) gate(P, g.z, g.lit, g.pop); }, cam);
+  F.cels((P) => rain(P, t, 45, 0.28, { seed: 13 }));
+  return { ...LOOK, bloom: 0.55 };
 }
 
 export function shot9(F, t) {
   if (!F.air.US9_STREET) F.shader("US9_STREET", STREET);
-  const walked = SPEED * t, out = smooth(-0.1, 1.6, t), step = twos(t) * 2.1, bob = Math.abs(Math.sin(step * Math.PI));
-  // his size, and where his hind flippers meet the street
-  const k = mix(0.96, 0.41, out), foot = mix(1215, 540, out), zh = GY / Math.max(40, foot - VY);
-  const cam = { x: 640 + 6 * Math.sin(step * Math.PI), y: 360 - 5 * bob, zoom: 1.04, roll: mix(-0.035, 0.012, smooth(0, 2, t)) };
-  // the frames come toward us, and each lights in its turn: one every third of a second
-  const gates = Array.from({ length: 12 }, (_, i) => {
-    const at = -0.16 + i * 0.34, z = 1.4 + GAP * i - walked;
-    return { z, lit: smooth(at, at + 0.07, t), pop: t - at };
-  }).filter((g) => g.z > 0.3 && g.z < 4.8).reverse();
-  const green = Math.min(1, gates.reduce((a, g) => a + g.lit, 0) / 4);
-  const pulse = Math.max(0, ...gates.map((g) => g.lit * Math.max(0, 1 - Math.abs(g.z - zh) * 4.5)));
-  F.sky("US9_STREET", { t, b: [walked, green, 0, 0], ...cam });
-  F.cels((P) => {
-    P.fill(oval(VX, VY + 30, 190, 150), { col: [0.08, 0.42, 0.28], add: 1, soft: 140, a1: 0.6, wob: 0 });
-    for (const g of gates) if (g.z >= zh) gate(P, g.z, g.lit, g.pop);
-  }, cam);
-  const rim = mixc(TEAL, GREEN, 0.5 + 0.5 * green);
-  const place = (x, y) => [640 + (x - 640) * k + 9 * k * Math.sin(step * Math.PI), foot + (y - 1220) * k - 22 * bob * k, k];
-  // him in the wet floor
-  F.cels((P) => {
-    P.fill(oval(640, foot - 520 * k, 560 * k, 600 * k), { col: [0.05, 0.3, 0.2], add: 1, soft: 300 * k, a1: 0.45 + 0.55 * pulse, wob: 0 });
-    P.fill(oval(640, foot + 2, 340 * k, 30 * k), { col: "#000000", a1: 0.75, soft: 24 * k, wob: 0 });
-    for (let i = 0; i < 14; i++) { const y = foot + 6 + i * 13, w = (170 - i * 8) * k * 1.8, x = 640 + 16 * Math.sin(t * 7 + i * 1.7); P.line([[x - w, y], [x + w, y]], [0, 8 * k, 0], "#010409", { a1: 0.8 * (1 - i / 15), wob: 0 }); if (i % 3 === 1) for (const m of [-1, 1]) P.line([[x + m * w * 0.7, y + 4], [x + m * w * 1.15, y + 4]], [0, 4 * k, 0], rim, { a1: 0.5 * (1 - i / 15), wob: 0 }); }
-  });
-  F.cels((P) => P.with(place, () => {
-    walker(P, t, step, rim);
-    for (const q of [[[552, 396], [470, 432], [360, 462]], [[552, 48, 1], [568, 90], [524, 116], [488, 170], [476, 232], [438, 324, 1]]]) P.line(q, [0, 9, 0], "#dfffee", { a1: 0.35 + 0.65 * pulse });
-    if (pulse > 0) for (const q of [[[552, 396], [470, 432], [360, 462]], [[728, 396], [810, 432], [920, 462]], [[552, 48, 1], [568, 90], [524, 116], [488, 170], [476, 232], [438, 324, 1]], [[736, 52, 1], [734, 98], [780, 130], [802, 186], [810, 244], [848, 322, 1]]]) P.line(q, [0, 26, 0], [0.5, 1.5, 0.9], { add: 0.8, a1: pulse, soft: 7, wob: 0 });
-  }));
-  F.cels((P) => { for (const g of gates) if (g.z < zh) gate(P, g.z, g.lit, g.pop); }, cam);
-  F.cels((P) => {
-    rain(P, t, 80, 0.38, { seed: 13 });
-    for (let i = 0; i < 7; i++) { const u = (hash(i + 8) + t * (0.35 + 0.3 * hash(i))) % 1, x = i % 2 ? 1300 - 260 * hash(i + 2) : -20 + 260 * hash(i + 3), y = -60 + 640 * u, r = 10 + 24 * hash(i + 5); P.fill(oval(x, y, r * 0.8, r), { col: i % 3 ? "#7fe8d8" : "#ffd29a", a1: 0.14, soft: 4, add: 0.6, wob: 0 }); }
-  });
-  return { ...LOOK, bloom: 0.55 };
+  return t < CUT ? away(F, t) : under(F, t);
 }

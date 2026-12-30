@@ -1,5 +1,5 @@
-// 6, the prop: armour leaves swing out plate over plate on four clacks, then the muzzle head on, charging. Light: cold core, red from the right.
-import { city, LOOK, rain, RED } from "./enforcer-seal-kit.js";
+// 6, the prop: armour leaves swing out plate over plate on four clacks, then the muzzle head on, charging. Light: red, and the only cold thing is the gun's core.
+import { city, LOOK, rain, redKey, RED } from "./enforcer-seal-kit.js";
 import { gun, oval, TEAL } from "./enforcer-seal.js";
 import { INK } from "./instinct-seal.js";
 import { hash } from "./seal-head.js";
@@ -53,13 +53,14 @@ const halo = (P, y, rx, a, t) => { for (let k = 0; k < 10; k++) { const a0 = t +
 function unfold(F, t) {
   const open = CLACKS.reduce((v, at) => v + 0.25 * outBack(ramp(at - 0.03, at + 0.11, t)), 0), push = inCubic(ramp(0.72, HEAD_ON, t)), in_ = smooth(0, HEAD_ON, t);
   const cam = { x: 640, y: mix(336 - 14 * in_, 130, push), zoom: mix(0.98 + 0.14 * in_, 2.3, push), roll: mix(-0.15, -0.04, in_) };
-  city(F, t, { win: [150, 140], cam: { zoom: 1.7 + 0.5 * push, x: 760 } });
+  city(F, t, { red: 1, win: [150, 140], cam: { zoom: 1.7 + 0.5 * push, x: 760 } });
   F.cels((P) => {
     P.fill(oval(1300, 360, 420, 500), { col: RED, add: 1, soft: 300, a1: 0.28, wob: 0 });
     for (let i = 0; i < 4; i++) P.fill(oval(1180 + 40 * i, 140 + 170 * i, 26 + 9 * i), { col: [0.9, 0.08, 0.1], add: 1, a1: 0.3, soft: 8, wob: 0 });
   });
-  F.cels((P) => rain(P, t, 40, 0.25, { seed: 2 }), cam);
-  F.cels((P) => {
+  F.cels((P) => rain(redKey(P), t, 40, 0.25, { seed: 2 }), cam);
+  F.cels((cold) => {
+    const P = redKey(cold);
     P.fill(oval(640, 330, 330, 360), { col: [0.03, 0.34, 0.32], add: 1, soft: 250, a1: 0.35 + 0.5 * open, wob: 0 });
     CLACKS.forEach((at, i) => { if (t > at + 0.05) halo(P, 104 - 34 * i, 96 + 30 * i, 0.35 * ramp(at + 0.05, at + 0.15, t), t * (i % 2 ? -3 : 3)); });
     for (let i = 3; i >= 0; i--) for (const m of [-1, 1]) {
@@ -73,7 +74,7 @@ function unfold(F, t) {
       arm(P, i, m, swing(i, t));
       leaf(P, i, m, swing(i, t));
     }
-    gun(P, 640, 470, { t: twos(t), s: 1.75, open: Math.min(1.1, open), big: false, ring: 1 });
+    gun(P, 640, 470, { t: twos(t), s: 1.75, open: Math.min(1.1, open), big: false, ring: 1, core: cold });
     CLACKS.forEach((at, i) => {
       const a = t - at - 0.09;
       if (a < 0 || a > 0.3) return;
@@ -86,10 +87,10 @@ function unfold(F, t) {
       }
     });
     const charge = smooth(0.72, HEAD_ON, t);
-    P.fill(oval(640, 110, 30 + 60 * charge), { col: [0.6, 2, 1.8], add: 1, soft: 30 + 50 * charge, a1: charge, wob: 0 });
+    cold.fill(oval(640, 110, 30 + 60 * charge), { col: [0.6, 2, 1.8], add: 1, soft: 30 + 50 * charge, a1: charge, wob: 0 });
     for (let i = 0; i < 26 * charge; i++) { const a = i * 2.4, r = 60 + 220 * (1 - ((t * 2.2 + i * 0.13) % 1)); P.line([[640 + r * Math.cos(a), 110 + r * Math.sin(a)], [640 + (r + 40) * Math.cos(a), 110 + (r + 40) * Math.sin(a)]], [4, 0], "#d8fffa", { wob: 0 }); }
   }, cam);
-  F.cels((P) => rain(P, t, 34, 0.45, { seed: 9 }));
+  F.cels((P) => rain(redKey(P), t, 34, 0.45, { seed: 9 }));
   return { ...LOOK, bloom: 0.5, zoomBlur: push > 0.3 ? 0.05 * push : 0, zoomAt: [0.5, 0.55] };
 }
 
@@ -109,12 +110,13 @@ function petal(P, a, r0, r1, k) {
 function muzzle(F, t) {
   const u = ramp(HEAD_ON, 1.6, t), wide = outBack(ramp(HEAD_ON, HEAD_ON + 0.18, t)), charge = smooth(HEAD_ON, 1.55, t);
   const cam = { x: 640, y: 360, zoom: 0.92 + 0.14 * outCubic(u) + 0.75 * inCubic(u), roll: -0.1 + 0.16 * u };
-  city(F, t, { win: [120, 110], cam: { zoom: 2.4, x: 700 } });
+  city(F, t, { red: 1, win: [120, 110], cam: { zoom: 2.4, x: 700 } });
   F.cels((P) => {
     P.fill(oval(1340, 360, 460, 560), { col: RED, add: 1, soft: 320, a1: 0.34, wob: 0 });
     P.fill(oval(640, 360, 620, 560), { col: "#01040a", a1: 0.7, soft: 180, wob: 0 });
   });
-  F.cels((P) => {
+  F.cels((cold) => {
+    const P = redKey(cold);
     for (let k = 0; k < 7; k++) petal(P, k * 0.8976 - 0.5 + 0.55 * wide + 0.1 * u, mix(150, 232, wide), 500 + 24 * wide, k);
     P.fill(oval(...C, 226, 226, 48), { col: "#111725", col2: "#04060c", grad: [640, 150, 640, 570], hard: 0.5, ink: INK, inkW: 9 });
     for (let k = 0; k < 12; k++) {
@@ -127,27 +129,27 @@ function muzzle(F, t) {
     P.fill(oval(...C, 148, 148, 48), { col: "#062a2e", col2: "#010408", grad: [640, 360, 640, 505], hard: 0.1, wob: 0 });
     for (let k = 0; k < 9; k++) { const a = k * 0.698 + t * 3.4; P.line([pol(a, 146), pol(a + 0.5, 104), pol(a + 1.15, 66), pol(a + 2, 34)], [16, 9, 4, 0], k % 2 ? "#1d7c7e" : "#0b343c", { wob: 0 }); }
     const r = 26 + 74 * charge, beat = Math.floor(t * 24);
-    P.fill(oval(...C, r * 2.6), { col: [0.15, 1.1, 1], add: 1, soft: r * 1.6, a1: 0.75, wob: 0 });
+    cold.fill(oval(...C, r * 2.6), { col: [0.15, 1.1, 1], add: 1, soft: r * 1.6, a1: 0.75, wob: 0 });
     for (let k = 0; k < 11; k++) {
       const a = hash(k + beat) * 6.2832, reach = 120 + 40 * hash(k + beat + 5) + 120 * charge * (k < 4 ? 1 : 0);
       const q = [0.25, 0.45, 0.62, 0.82, 1].map((v, j) => pol(a + 0.34 * (hash(k * 7 + j + beat) - 0.5), reach * v));
-      P.line(q, [9 * charge + 3, 5, 0], [1, 2.6, 2.4], { add: 0.3, wob: 0 });
+      cold.line(q, [9 * charge + 3, 5, 0], [1, 2.6, 2.4], { add: 0.3, wob: 0 });
     }
-    P.fill(oval(...C, r), { col: [1, 2.4, 2.2], soft: r * 0.3, wob: 0 });
-    P.fill(oval(...C, r * 0.55), { col: [3, 3.2, 3.2], soft: r * 0.14, wob: 0 });
+    cold.fill(oval(...C, r), { col: [1, 2.4, 2.2], soft: r * 0.3, wob: 0 });
+    cold.fill(oval(...C, r * 0.55), { col: [3, 3.2, 3.2], soft: r * 0.14, wob: 0 });
     for (let k = 0; k < 60; k++) {
       const v = (hash(k) + t * 2.1) % 1, a = hash(k + 3) * 6.2832 + v * 1.6, d = mix(460, 70, v * v), s = 7 * (1 - v) + 1.5;
       P.line([pol(a - 0.09, d + 46), pol(a, d)], [0, s], v > 0.6 ? [1.6, 2.6, 2.5] : "#bfeff2", { a1: 0.9 * charge + 0.1, wob: 0 });
     }
   }, cam);
-  F.cels((P) => {
-    const w = 0.4 + 0.6 * charge;
+  F.cels((cold) => {
+    const P = redKey(cold), w = 0.4 + 0.6 * charge;
     P.line([[-200, 360], [640, 360], [1480, 360]], [0, 16 * w, 0], [0.4, 1.6, 1.5], { add: 0.8, soft: 8, a1: 0.8, wob: 0 });
     P.line([[120, 360], [640, 360], [1160, 360]], [0, 4 * w, 0], HOT, { wob: 0 });
     rain(P, t, 40, 0.5, { seed: 21 });
   });
   const end = inCubic(ramp(1.45, 1.6, t));
-  return { ...LOOK, bloom: 0.5 + 0.4 * charge, knee: 0.95, zoomBlur: 0.015 + 0.07 * end, flash: Math.max(0.28 * Math.exp(-(t - HEAD_ON) * 22), 0.5 * end), flashC: [0.82, 1, 0.98] };
+  return { ...LOOK, bloom: 0.5 + 0.4 * charge, knee: 0.95, zoomBlur: 0.015 + 0.07 * end, flash: Math.max(0.28 * Math.exp(-(t - HEAD_ON) * 22), 0.5 * end), flashC: [1, 0.78, 0.76] };
 }
 
 export function shot6(F, t) { return t < HEAD_ON ? unfold(F, t) : muzzle(F, t); }

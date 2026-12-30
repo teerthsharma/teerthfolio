@@ -124,10 +124,9 @@ export function head(P, o = {}) {
   P.with(level, () => sealHead(Q, { t, grin: 0, four: false, open: 0, low: 0, brow: -7, pal: FUR }));
   // one hard terminator down the brow, the bridge and round the far muzzle pad
   P.fill([[700, 90], [682, 160], [652, 196], [654, 232], [672, 254], [700, 262], [716, 286], [708, 314], [680, 336], [652, 366], [640, 400], [810, 400], [810, 90]], { z: 41, clip: FACE, col: NIGHT, a1: 0.7, wob: 0 });
-  P.fill([[520, 318], [568, 340], [640, 350], [690, 338], [760, 300], [800, 420], [480, 420]], { z: 30, clip: FACE, col: NIGHT, a1: 0.45, soft: 12 });
   P.fill([[480, 90], [800, 90], [800, 176], [730, 162], [640, 168], [566, 176], [480, 200]], { z: 6, clip: FACE, col: NIGHT, a1: 0.6, soft: 2 });
-  // one smooth chin over the shared head's square jaw shade
-  P.fill([[556, 322], [600, 317], [640, 315], [688, 317], [736, 308], [724, 362], [692, 385], [640, 393], [588, 385], [560, 364]], { z: 30, clip: FACE, col: "#656c7a", col2: "#2b2f40", grad: [592, 330, 700, 372], hard: 0.35, tex: 0.2, wob: 0 });
+  // one soft round shadow over the shared head's square jaw shade
+  P.fill(oval(646, 372, 112, 58, 40), { z: 30, clip: FACE, col: "#4a5160", soft: 24, wob: 0 });
   // and the near side takes the gun's light, a rim that thins as it follows the jaw
   P.fill([[480, 176], [522, 182], [524, 224], [534, 252], [532, 288], [540, 318], [556, 346], [576, 366], [604, 386, 1], [566, 392], [480, 372]], { z: 30, clip: FACE, col: TEAL, a1: 0.55, wob: 0 });
   P.line([[524, 164], [508, 222], [507, 272], [516, 324], [536, 352], [562, 374], [596, 388]], [0, 8, 9, 8, 6, 3, 0], "#dcfff8", { z: 30 });
@@ -151,7 +150,7 @@ export function head(P, o = {}) {
 }
 
 // ---- the tide gun: a heavy pistol, muzzle up, its two shell plates slid apart on cold light. x, y: the core; open 0..1 -----------
-export function gun(P, x, y, { t = 0, s = 1, ang = 0, open = 1, ring = 1, paw = true, big = true } = {}) {
+export function gun(P, x, y, { t = 0, s = 1, ang = 0, open = 1, ring = 1, paw = true, big = true, core = P } = {}) {
   const at = (u, v) => { const c = Math.cos(ang), n = Math.sin(ang); return [x + s * (u * c - v * n), y + s * (u * n + v * c)]; };
   const q = (pts) => pts.map(([u, v, k]) => [...at(u, v), ...(k ? [k] : [])]);
   const F = (pts, o) => P.fill(q(pts), { ink: INK, inkW: 5 * s, ...o });
@@ -173,8 +172,8 @@ export function gun(P, x, y, { t = 0, s = 1, ang = 0, open = 1, ring = 1, paw = 
   for (let i = 0; i < 6; i++) L([[-124 - 6 * i, 124 + 21 * i], [-60 - 5 * i, 138 + 21 * i]], [4, 4], "#03050a");
   L([[-110, 96], [-136, 172], [-160, 244]], [4, 5, 2], TEAL, { a1: 0.85 });
   // the core: a cold rod in the slot, ringed in dark
-  F([[-22, -172, 1], [22, -172, 1], [24, 44], [-24, 44]], { col: "#a8fff0", col2: "#075662", grad: [...at(-6, -60), ...at(30, -60)], hard: 0.1, inkW: 3 * s });
-  P.fill(q([[-6, -168], [5, -168], [6, 40], [-7, 40]]), { col: [1.1, 2, 1.9], soft: 7 * s, wob: 0 });
+  core.fill(q([[-22, -172, 1], [22, -172, 1], [24, 44], [-24, 44]]), { col: "#a8fff0", col2: "#075662", grad: [...at(-6, -60), ...at(30, -60)], hard: 0.1, ink: INK, inkW: 3 * s });
+  core.fill(q([[-6, -168], [5, -168], [6, 40], [-7, 40]]), { col: [1.1, 2, 1.9], soft: 7 * s, wob: 0 });
   for (let i = 0; i < 6; i++) steel([[-26, -148 + 34 * i], [26, -148 + 34 * i], [26, -137 + 34 * i], [-26, -137 + 34 * i]], "#2b3649", "#070a10", { inkW: 3 * s });
   // the two shell plates, slid apart and past each other
   const g = 6 + 22 * open;
@@ -200,7 +199,10 @@ export function gun(P, x, y, { t = 0, s = 1, ang = 0, open = 1, ring = 1, paw = 
     for (const v of [166, 198, 228]) L([[-124, v - 6], [-92, v], [-64, v - 1]], [0, 4, 0], INK);
     L([[-150, 240], [-176, 192], [-170, 150], [-140, 132]], [0, 7, 7, 0], "#e6fffa");
   }
-  if (ring > 0) { if (big) holo(-150, 120, 28, 0.95 * ring, true); holo(-232, 50, 13, 0.8 * ring, true); holo(-232, 50, 13, 0.8 * ring, false); }
+  if (ring > 0 && big) holo(-150, 120, 28, 0.95 * ring, true);
+  steel([[-8, -220, 1], [8, -220, 1], [12, -204, 1], [-12, -204, 1]], "#8a7440", "#241c0c", { inkW: 3 * s });
+  for (const u of [-12, 12]) { const o = q(oval(u, -235, 18, 18, 24)); o.push(o[0]); P.line(o, [11 * s, 11 * s], INK, { wob: 0 }); P.line(o, [5.5 * s, 5.5 * s], "#e9c878", { wob: 0 }); }
+  P.line(q(oval(-12, -235, 18, 18, 24).slice(21).concat(oval(-12, -235, 18, 18, 24).slice(0, 4))), [5.5 * s, 5.5 * s], "#e9c878", { wob: 0 });
   for (let i = 0; i < 7; i++) drop(P, ...at(-72 - g + 2 * i, -120 + 25 * i + 14 * hash(i)), 3 * s * (0.6 + hash(i + 2)));
 }
 

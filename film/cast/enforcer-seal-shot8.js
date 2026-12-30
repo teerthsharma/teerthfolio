@@ -25,12 +25,12 @@ void main() {
   vec2 p = sheet(); float t = uT;
   vec2 w = vec2(fbm(p * .006 + vec2(t * .35, 0)), fbm(p * .006 + vec2(3.1, -t * .25))) - .5;
   if (uK > .5) {
-    float band = smoothstep(440., 660., p.y + 60. * w.y) + .35 * smoothstep(900., 1280., p.x);
+    float band = (smoothstep(440., 660., p.y + 60. * w.y) + .35 * smoothstep(900., 1280., p.x)) * (1. - smoothstep(420., 500., p.y) * smoothstep(560., 760., p.x));
     float a = band * smoothstep(.34, .72, fbm9(p * vec2(.0032, .0075) + w * .8 + vec2(t * .22, 0.))) * .5;
     o = vec4(vec3(.5, .63, .66) * a, a); return;
   }
-  float d = quad(p, vec2(704, 80), vec2(1238, 44), vec2(1214, 556), vec2(728, 524));
-  vec2 c = vec2(968, 296);
+  float d = quad(p, vec2(704, 70), vec2(1238, 40), vec2(1214, 462), vec2(728, 436));
+  vec2 c = vec2(968, 250);
   float near = fbm9(p * .0042 + w * 1.9 - vec2(t * .16, t * .04));
   vec3 fog = mix(vec3(.2, .31, .35), vec3(.82, .9, .91), smoothstep(.28, .74, near)) * (.74 + .5 * exp(-length((p - c) * vec2(1, 1.15)) / 230.));
   vec2 q = p + w * 52.; float m = sin(t * 2.3), n = sin(t * 1.7 + 2.);
@@ -49,8 +49,8 @@ void main() {
   col += mix(vec3(.02, .045, .06), vec3(.1, .2, .23), smoothstep(-200., 200., c.y - p.y)) * band;
   col += vec3(.75, .95, .95) * smoothstep(2.6, .6, abs(d)) + vec3(.3, .55, .6) * smoothstep(1.8, .4, abs(d - 16.));
   float out_ = max(d, 0.);
-  float spill = smoothstep(.34, .78, fbm9(p * vec2(.0036, .0085) + w * 1.2 + vec2(t * .2, -t * .02))) * exp(-out_ / 240.) * (1. - inside) * smoothstep(150., 380., p.y);
-  col += vec3(.4, .54, .58) * spill * .55 + vec3(.14, .27, .31) * exp(-out_ / 95.) * (1. - inside) * (1. - band) * .8;
+  float spill = smoothstep(.34, .78, fbm9(p * vec2(.0036, .0085) + w * 1.2 + vec2(t * .2, -t * .02))) * exp(-out_ / 240.) * (1. - inside) * smoothstep(150., 380., p.y) * (1. - smoothstep(440., 490., p.y));
+  col += vec3(.4, .54, .58) * spill * .55 + vec3(.14, .27, .31) * exp(-out_ / 95.) * (1. - inside) * (1. - band) * .8 * (1. - smoothstep(440., 500., p.y));
   o = vec4(col, max(inside, max(band, spill * .5)));
 }`;
 
@@ -75,8 +75,8 @@ export function shot8(F, t) {
       P.fill(oval(782, 252, 92, 190), { ...on, col: [0.34, 0.5, 0.54], add: 1, soft: 64, a1: 0.85, z: 42 });
       for (const q of [[[690, 62], [728, 74], [754, 98]], [[764, 118], [786, 148], [794, 180]], [[786, 214], [796, 240], [806, 262]]]) P.line(q, [0, 7, 0], [1.1, 1.45, 1.5], { a1: look, z: 43 });
     });
-    P.line([[730, 388], [796, 426], [916, 468], [1026, 522], [1088, 606], [1100, 700]], [0, 7, 9, 8, 5, 0], [1.1, 1.4, 1.45], { a1: 0.9 });
-    P.line([[734, 396], [796, 434], [910, 478], [1014, 532], [1070, 610]], [0, 44, 60, 44, 0], [0.35, 0.55, 0.6], { add: 1, soft: 34, a1: 0.3 });
+    P.line([[730, 388], [796, 426], [870, 456], [930, 478]], [0, 7, 7, 0], [1.1, 1.4, 1.45], { a1: 0.9 });
+    P.line([[734, 396], [796, 434], [890, 470]], [0, 44, 0], [0.35, 0.55, 0.6], { add: 1, soft: 34, a1: 0.3 });
     const gx = mix(404, 372, low), gy = mix(356, 488, low), ang = mix(0.04, -1.3, low), shut = smooth(DOWN + 0.1, DOWN + 0.46, t);
     gun(P, gx, gy, { t: hush, s: 1.02, ang, open: 1 - shut, big: false, ring: 1 - shut });
     const puff = ramp(DOWN + 0.44, STILL + 0.3, t);
@@ -87,6 +87,13 @@ export function shot8(F, t) {
     if (pulse > 0 && pulse < 1) P.line([...oval(x, y, 114 + 230 * outCubic(pulse), 108 + 220 * outCubic(pulse), 48), oval(x, y, 114 + 230 * outCubic(pulse), 108 + 220 * outCubic(pulse), 48)[0]], [7 * (1 - pulse), 7 * (1 - pulse)], PALE, { a1: 0.6 * (1 - pulse), wob: 0 });
   }, cam);
   F.sky("US_FOG8", { t, k: 1, blend: "over" });
-  F.cels((P) => rain(P, t, 70, 0.38, { seed: 11 }));
+  // below the screen everything falls to one dark tone, for the line
+  const CALM = [[700, 512, 1], [1400, 490, 1], [1400, 800, 1], [760, 800, 1]];
+  F.cels((P) => {
+    P.fill(CALM, { col: "#03090f", a1: 0.93, soft: 46, wob: 0 });
+    const Q = Object.create(P);
+    Q.line = (q, w, col, f) => P.line(q, w, col, { ...f, cut: CALM });
+    rain(Q, t, 70, 0.38, { seed: 11 });
+  });
   return { ...LOOK, bloom: 0.45, knee: 1, sat: 1, vig: 0.52 };
 }

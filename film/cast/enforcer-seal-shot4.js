@@ -1,6 +1,6 @@
 // 4, one huge place: the screen hung over the wet street, one penguin behind the pillar and out, the same; the ring closes green.
 // Shots 5 and 7 stand in the same street, so the place, the seal in profile and the drops of light are exported from here.
-import { city, GREEN, LOOK, rain, RED } from "./enforcer-seal-kit.js";
+import { city, GREEN, LOOK, rain, redKey, RED } from "./enforcer-seal-kit.js";
 import { hung, screen } from "./enforcer-seal-enemy.js";
 import { oval, TEAL, verdict, WARM } from "./enforcer-seal.js";
 import { blade, INK } from "./instinct-seal.js";
@@ -34,10 +34,12 @@ function umbrella(P, x, y, s, rim, o = {}) {
   for (const u of [-31, -16, 17, 32]) P.line(q([[2, -88], [u * 0.8, -74], [u, -60]]), [1, 1.1 * s, 0], rim, { a1: 0.5, ...o });
 }
 
-export function place(F, t, { red = 0, cam, toys = [], split = 0, tear = 0, warp = (x, y) => [x, y, 1], gone = false, extra } = {}) {
+// sign: drawn on the screen outside the warp, so that a glitch or a swell never bends a word
+export function place(F, t, { red = 0, cam, toys = [], split = 0, tear = 0, warp = (x, y) => [x, y, 1], gone = false, wet: drizzle = 1, extra, sign } = {}) {
   const glow = mixc("#41d9d2", "#ff2b45", red), tube = mixc("#8ffff0", "#ff5a68", red), far = { ...cam, zoom: 1 + ((cam?.zoom ?? 1) - 1) * 0.55 };
-  city(F, t, { cam: { zoom: 1.02 + ((cam?.zoom ?? 1) - 1) * 0.3 }, win: [1050, 40] });
-  F.cels((P) => {
+  city(F, t, { red, rain: drizzle, cam: { zoom: 1.02 + ((cam?.zoom ?? 1) - 1) * 0.3, y: 360 + Math.max(0, (cam?.y ?? 360) - 400) }, win: [1050, 40] });
+  const cels = (draw, view) => F.cels((P) => draw(redKey(P, red)), view);
+  cels((P) => {
     P.fill(oval(606, 300, 640, 420), { col: glow, add: 1, soft: 260, a1: 0.2, wob: 0 });
     for (const [m, edge] of [[1, 176], [-1, 1104]]) {
       const X = (u) => (m > 0 ? u : 1280 - u), e = m > 0 ? edge : 1280 - edge;
@@ -57,7 +59,7 @@ export function place(F, t, { red = 0, cam, toys = [], split = 0, tear = 0, warp
     for (const [a, b, sag, w] of [[[-60, 40], [330, 58], 46, 4], [[120, -40], [500, 30], 30, 3], [[930, 40], [1340, 70], 52, 4], [[800, 26], [1180, -40], 30, 3], [[-60, 130], [262, 80], 34, 2.4], [[1010, 76], [1340, 180], 40, 2.4]])
       P.line([a, [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2 + sag], b], [w, w, w], "#02070b", { wob: 0 });
   }, far);
-  F.cels((P) => {
+  cels((P) => {
     P.fill([[300, 480], [912, 470], [1130, 700], [110, 720]], { col: glow, col2: "#000000", grad: [600, 480, 600, 700], hard: 0, add: 1, soft: 46, a1: 0.22, wob: 0 });
     P.fill([[-80, 560, 1], [1360, 548, 1], [1360, 820, 1], [-80, 820, 1]], { col: mixc("#08222c", "#1b0812", red), col2: "#010307", grad: [640, 552, 640, 700], hard: 0.1 });
     P.line([[-80, 561], [1360, 549]], [3, 3], glow, { a1: 0.5, wob: 0 });
@@ -67,8 +69,8 @@ export function place(F, t, { red = 0, cam, toys = [], split = 0, tear = 0, warp
     for (let i = 0; i < 46; i++) { const y = 566 + 140 * hash(i + 32), x = 120 + 1040 * hash(i + 45) + 6 * Math.sin(t * 5 + i), w = 8 + 60 * hash(i + 57); P.line([[x - w, y], [x + w, y - 1]], [0, 1.5 + 2.5 * hash(i + 3), 0], i % 9 ? glow : WARM, { a1: 0.6, add: 0.6, wob: 0 }); }
     for (const [x, y] of [[250, 646], [520, 604], [800, 662], [960, 590]]) { const u = (t * 1.6 + hash(x)) % 1; P.line([...oval(x, y, 6 + 40 * u, 1.5 + 9 * u, 18), oval(x, y, 6 + 40 * u, 1.5 + 9 * u, 18)[0]], [1.6, 1.6], tube, { a1: 0.7 * (1 - u), wob: 0 }); }
   }, cam);
-  F.cels((P) => {
-    if (!gone) P.with(bill, () => P.with(warp, () => { screen(P, t, { toys, red, split, tear }); extra?.(P); }));
+  cels((P) => {
+    if (!gone) P.with(bill, () => { P.with(warp, () => { screen(P, t, { toys, red, split, tear }); extra?.(P); }); sign?.(P); });
     for (const [x, y, s, v] of [[236, 590, 0.86, 16], [318, 576, 0.66, 11], [1010, 578, 0.7, -13], [430, 572, 0.5, 7]]) umbrella(P, x + v * t * (1 - red), y, s, glow);
   }, cam);
 }
@@ -144,9 +146,31 @@ export function brackets(P, x, col, { w = 162, a = 1, guess = false, grow = 0 } 
   if (guess) for (const y of [top, low]) for (let u = l + 72; u < r - 72; u += 38) P.line([[u, y], [u + 20, y]], [5, 5], col, { a1: a, wob: 0 });
 }
 
+// the screen upside down in a puddle at the pup's side of the street, broken by one raindrop. a: how strongly it shows
+const G = 556, AT = [505, 790], FELL = 0.44;
+function puddle(P, t, toys, a) {
+  const age = t - FELL, R = 30 + 620 * Math.max(0, age), amp = age < 0 ? 0 : 58 * Math.exp(-age * 2.8);
+  const shake = (x, y) => { const d = Math.hypot(x - AT[0], (y - AT[1]) * 2.2), u = (d - R) / 100, k = amp * Math.sin((d - R) * 0.072) * Math.exp(-u * u); return [x + 0.7 * k, y + k, 1]; };
+  const mirror = (x, y) => { const [u, v] = bill(x, y), Y = 2 * G - v; return shake(u + 3 * Math.sin(Y * 0.085 - t * 6), Y); };
+  P.fill([[-300, G, 1], [1580, G - 8, 1], [1580, 1400, 1], [-300, 1400, 1]], { col: "#0b323b", col2: "#02090e", grad: [640, G, 640, 1150], hard: 0.1, a1: a });
+  P.with(mirror, () => screen(tint(P, (o) => ({ ...o, a1: (o.a1 ?? 1) * 0.95 * a, inkA: (o.inkA ?? 1) * a })), t, { toys }));
+  for (let i = 0; i < 16; i++) { const y = G + 22 + 440 * hash(i + 61), x = -100 + 1500 * hash(i + 67) + 14 * Math.sin(t * 3 + i), w = 50 + 190 * hash(i + 71); P.line([shake(x - w, y), shake(x, y), shake(x + w, y)], [0, 2 + 4 * hash(i), 0], i % 4 ? "#02080d" : "#8ff6e6", { a1: (i % 4 ? 0.8 : 0.35) * a, wob: 0 }); }
+  // the wet road round it: a dark lip along the far side and two shores
+  const shore = (q) => { const l = q.map(([x, y]) => [x, y, 1]); P.fill(l, { col: "#08141b", col2: "#010307", grad: [640, G, 640, 1000], hard: 0.2, tex: 0.6, jag: 12, a1: a, wob: 7 }); P.line(l.slice(1, -1), [0, ...Array(q.length - 4).fill(3.5), 0], "#4fd8cc", { a1: 0.5 * a, wob: 7 }); };
+  shore([[-300, G - 6], [-90, G + 8], [-24, G + 70], [-52, G + 150], [16, G + 250], [-6, G + 360], [76, G + 480], [-300, 1400]]);
+  shore([[1580, G - 12], [1360, G + 8], [1262, G + 56], [1290, G + 140], [1214, G + 230], [1232, G + 350], [1150, G + 480], [1580, 1400]]);
+  if (age < 0) {
+    const fall = ramp(0.14, FELL, t); if (fall > 0) { const y = mix(300, AT[1], fall * fall); P.line([[AT[0] + 6, y - 40 - 150 * fall], [AT[0], y]], [0, 9], "#cffcfa", { a1: 0.8, wob: 0 }); bead(P, AT[0], y, 22, "#c9fff6"); }
+    return;
+  }
+  for (let i = 0; i < 4; i++) { const u = ramp(i * 0.08, 0.5 + i * 0.12, age), r = 26 + 330 * outCubic(u); if (u > 0 && u < 1) { const o = oval(AT[0], AT[1], r, r / 2.2, 44); P.line([...o, o[0]], Array(3).fill(9 * (1 - u)), i % 2 ? "#8ff6e6" : "#f0fffd", { a1: (1 - u) * a, wob: 0 }); } }
+  for (let i = 0; i < 11; i++) { const q = -3.14 * (i + 0.5) / 11, v = 120 + 190 * hash(i + 3), x = AT[0] + Math.cos(q) * v * age * 1.9, y = AT[1] + Math.sin(q) * v * age * 3.2 + 900 * age * age, r = 10 * (1 - ramp(0.12, 0.45, age)); if (r > 0.5 && y < AT[1] + 20) bead(P, x, y, r, "#d8fffa", a); }
+}
+
 export function shot4(F, t) {
+  const tilt = smooth(0.86, 1.24, t), slide = 620 * (1 - tilt);
   const push = 0.35 * t / 2 + 0.65 * smooth(0, 2, t), found = smooth(1.2, 1.4, t);
-  const cam = { x: mix(640, 650, push), y: mix(352, 330, push), zoom: 1.0 + 0.1 * push, roll: mix(0.03, 0.012, push) };
+  const cam = { x: mix(575, mix(640, 650, push), tilt), y: mix(662 - 12 * t, mix(352, 330, push), tilt), zoom: mix(0.85 + 0.04 * t, 1.0 + 0.1 * push, tilt), roll: mix(-0.02, mix(0.03, 0.012, push), tilt) };
   const x = t < 0.75 ? mix(350, 652, smooth(0.05, 0.6, t)) : mix(652, 900, smooth(0.8, 1.3, t));
   const hidden = x > 570 && x < 735;
   place(F, t, { cam, toys: [[x, 1]], extra: (P) => {
@@ -155,9 +179,10 @@ export function shot4(F, t) {
     const scan = ramp(0.95, 1.45, t); if (scan > 0 && scan < 1) { const y = 170 + 400 * scan; P.line([[x - 162, y], [x + 162, y]], [0, 7, 7, 0], "#eafffa", { wob: 0 }); P.line([[x - 162, y], [x + 162, y]], [0, 26, 26, 0], TEAL, { add: 1, soft: 16, a1: 0.45, wob: 0 }); P.fill([[x - 170, y - 70], [x + 170, y - 70], [x + 170, y], [x - 170, y]], { col: TEAL, add: 1, a1: 0.16, soft: 18, wob: 0 }); }
     verdict(P, { x: 652, y: 326, rx: 430 * (1 + 0.24 * (1 - outCubic(ramp(1.2, 1.5, t)))), ry: 268 * (1 + 0.24 * (1 - outCubic(ramp(1.2, 1.5, t)))), word: "CERTIFIED", h: 46, w: 12, t, col: GREEN, ink: "#eafff2", k: ramp(1.2, 1.6, t) });
   } });
+  F.cels((P) => puddle(P, t, [[x, 1]], 1 - 0.75 * tilt), cam);
   F.cels((P) => rain(P, t, 90, 0.34, { seed: 2 }), cam);
-  F.cels((P) => profile(P, t, { x: 1170 - 16 * push, y: 404 - 8 * push, s: 1.08 + 0.05 * push, rim: found > 0.5 ? "#a8ffd4" : TEAL, a: -0.02 }));
-  F.cels((P) => umbrella(P, mix(20, 230, t / 2), 800, 3.3, mixc("#41d9d2", "#8fffc0", found), { soft: 5 }));
+  if (tilt > 0) F.cels((P) => profile(P, t, { x: 1170 - 16 * push + slide, y: 404 - 8 * push, s: 1.08 + 0.05 * push, rim: found > 0.5 ? "#a8ffd4" : TEAL, a: -0.02 }));
+  F.cels((P) => umbrella(P, mix(20, 230, t / 2), 800 + slide, 3.3, mixc("#41d9d2", "#8fffc0", found), { soft: 5 }));
   F.cels((P) => rain(P, t, 24, 0.5, { seed: 6 }));
   return { ...LOOK, bloom: 0.55, flash: t > 1.55 ? 0.14 * Math.exp(-(t - 1.55) * 12) : 0, flashC: [0.5, 1, 0.75] };
 }

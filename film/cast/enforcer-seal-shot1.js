@@ -127,19 +127,22 @@ export function shot1(F, t) {
       verdict(P, { x, y, rx: mix(260, 84, outCubic(d)), t: t * 6, w: 5 });
       P.fill(oval(x, y, 13, 9), { col: [2.2, 2.6, 2.5], a1: d, wob: 0 });
     }
-    // the splash crown he comes up through: one sheet of black water thrown out of the glass, a bead over each tongue
-    const c = t - 1.95;
-    if (c > 0 && c < 0.55) {
-      const r = 100 + 520 * outCubic(c * 1.8), fade = 1 - ramp(0.3, 0.55, c), tall = Math.sin(Math.PI * ramp(-0.06, 0.55, c));
-      const at = (q, h = 0, k = 1) => [base[0] + Math.cos(q) * (r * k + h * 0.4), base[1] + Math.sin(q) * r * 0.22 * k - h];
-      const teeth = Array.from({ length: 15 }, (_, i) => { const q = -0.15 + (3.44 * i) / 14, h = (60 + 170 * hash(i + 1)) * tall * (0.6 + 0.6 * Math.abs(Math.cos(q))); return { q, h }; });
-      const top = teeth.flatMap(({ q, h }) => [at(q - 0.11, h * 0.12), at(q - 0.035, h * 0.45), at(q - 0.02, h * 0.92), at(q, h), at(q + 0.02, h * 0.92), at(q + 0.035, h * 0.45)]);
-      const sheet = [...top, ...Array.from({ length: 13 }, (_, i) => [...at(3.3 - (3.46 * i) / 12, -18, 0.9)])];
-      P.fill(sheet, { col: "#3fa9a8", col2: "#021016", grad: [base[0], base[1] - 110, base[0], base[1] + 40], hard: 0.3, ink: "#c4fff4", inkW: 3, a1: 0.93 * fade, wob: 0 });
-      for (const { q, h } of teeth) P.line([at(q - 0.05, h * 0.2), at(q - 0.012, h * 0.55), at(q - 0.006, h * 0.9)], [0, 4, 0], "#eafffb", { a1: 0.8 * fade, wob: 0 });
-      P.line(Array.from({ length: 13 }, (_, i) => at((3.14 * i) / 12, -6, 0.96)), [0, 7, 0], "#f4fffd", { a1: fade, wob: 0 });
-      for (const [i, { q, h }] of teeth.entries()) { const [x, y] = at(q, h * 1.3 + 24 * ramp(0.1, 0.5, c)); P.fill(oval(x, y, 6 + 5 * hash(i + 2), 8 + 7 * hash(i + 2)), { col: "#e6fffc", col2: "#3f8f9a", grad: [x - 8, y - 8, x + 8, y + 8], hard: 0.5, a1: fade, wob: 0 }); }
-    }
+  });
+  // one torn sheet of water, low on the left and tall on the right, thrown past the lens to the right
+  const c = t - 1.9;
+  if (c > 0 && c < 0.3) F.cels((P) => {
+    const [bx, by] = screen([647, 575], WIDE), k = 1 + 8 * c, g = outCubic(ramp(0, 0.12, c)), fade = 1 - ramp(0.19, 0.3, c);
+    P.with((x, y) => [bx + (x - bx) * k + 500 * c + 4200 * c * c, by + (y - by) * k + 260 * c, k], () => {
+      const at = (dx, h) => [bx + dx + h * g * 0.55, by - h * g];
+      const sheet = (q) => { P.fill(q, { col: "#63c6c2", col2: "#062a33", grad: [bx, by - 170, bx + 60, by + 20], hard: 0.35, ink: "#d8fff8", inkW: 2, a1: 0.82 * fade, wob: 2 }); };
+      sheet([at(-104, 0), at(-92, 26), [...at(-74, 62)], at(-60, 24), [...at(-44, 40)], at(-30, 10), at(-6, 0)]);
+      sheet([at(6, 0), [...at(4, 96)], at(26, 54), [...at(52, 176)], at(70, 82), at(82, 108), [...at(128, 268)], at(132, 140), [...at(150, 118)], at(170, 130), [...at(226, 196)], at(214, 78), [...at(268, 108)], at(236, 24), at(150, 34), at(96, -8), at(46, 14)]);
+      for (const [dx, h0, h1] of [[14, 24, 78], [56, 50, 150], [118, 60, 232], [208, 40, 170]]) P.line([at(dx, h0), at(dx + 6, (h0 + h1) / 2), at(dx - 2, h1)], [0, 5, 0], "#f4fffd", { a1: fade, wob: 0 });
+      for (const [dx, h, r] of [[-80, 92, 5], [8, 134, 7], [58, 214, 9], [96, 176, 4], [146, 312, 11], [188, 280, 6], [256, 222, 8], [300, 132, 5], [318, 74, 9], [-20, 58, 3]]) {
+        const [x, y] = at(dx, h + 60 * c);
+        P.fill([[x - r, y + r * 0.5], [x - r * 0.2, y - r * 0.9], [x + r * 1.7, y - r * 2.1, 1], [x + r * 0.9, y + r * 0.2]], { col: "#e6fffc", col2: "#3f8f9a", grad: [x - r, y - r, x + r, y + r], hard: 0.5, a1: fade, wob: 0 });
+      }
+    });
   });
   if (solid) F.cels((P) => {
     const a = t - 2.35, r = 430 + 900 * outCubic(a * 2.6);
