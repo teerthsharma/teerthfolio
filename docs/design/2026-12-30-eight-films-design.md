@@ -1,0 +1,178 @@
+# Eight films
+
+The new places get their scenes. With the letter (`ef-letter`) and the first paper (`u-collapse`) that makes ten: two papers, three projects, the way between the worlds, three places of the lab, and the invitation.
+
+| Film | Place | Style, one per film | The seal is |
+|---|---|---|---|
+| `p-sigmoid` | sigmoid | Demon Slayer: the Transparent World | the boy with the earrings |
+| `p-asmodeus` | Asmodeus | The Devil Is a Part-Timer! (issue 47) | the demon lord in a crew cap |
+| `p-uriel` | Uriel | The Seven Deadly Sins: the sun in the palm | the pride of the morning |
+| `u-latent` | the second paper | Gurren Lagann | two pilots and a drill |
+| `crossing` | hideout to Underside | Naruto: Kamui | the masked one with one eye |
+| `u-sameworld` | SameWorld | Psycho-Pass | the enforcer with the judging gun |
+| `u-alcyone` | W-JEPA | Blue Lock | the striker who sees the whole field |
+| `u-leopard` | Leopard Guard | Evangelion | the armoured giant behind the field |
+
+## Global constraints
+
+1. **Opens and closes on the playable pup.** The first second is the plate of its own place (`F.loadPlates("<dock>")`), pushing in on the pup. The last shot is the pup again, whole and upright, dissolving into the live picture with `homeward` (`film/cast/hero-kit.js`). The change into the hero and the change back both happen on screen.
+2. **A recognisable seal parody at first sight.** A grey seal with a cream belly wearing the character: hair, eyes, clothes, the one prop. A stranger who knows the show names the hero from one still. A design of one's own fails.
+3. **Aura over cheer.** The hero is still, lidded and sure of itself; it is the strongest one there. The enemy is its victim, never the owner of the power.
+4. **Close-ups.** Faces, eyes, flippers, the prop, one huge place. The seal is large in frame. A lit full body in a wide shot reads as a doll; a silhouette does not.
+5. **Anime language.** Anticipation, smear, impact frames, held poses, cut on action. One hit of the film is the biggest and the rest build to it. Something changes on screen at least every 1.5 s.
+6. **Colour.** One saturated signature palette per film, never washed out, light against dark at every beat.
+7. **Words.** Bubbles sit in the lower half (`y` 0.78 to 0.84), at most five, each readable at 0.05 s a character. Facts are quoted below and are used as written: no other number, name or claim. No real brand, logo or lettering in the picture.
+8. **Hand-written GLSL and JS only.** No image, model or sound files, no generated art. `draw(F, t)` depends on `t` alone.
+9. **Files.** A film owns `film/scenes/<dock>.js`, its own new `film/cast/<name>*.js` and `lib/film/<dock>.js`. Kits are imported, never edited. `lib/film/films.js` belongs to the wiring task.
+10. **Manifest.** `dur, home, still, bubbles, credit { t, text, sub }, cues`, cues only from `lib/world/cutscene/cues.js`, in order. Length 15 to 19 s, except `crossing`, 8 to 9 s.
+11. Comments: at most two lines per sixty. Colour encodes the story, not decoration.
+
+A film passes when its contact sheet can stand beside `p-epsilon-hollow` and `spawn-seal` without being the weak one, and all of the above hold.
+
+### Task 1: p-asmodeus, The Devil Is a Part-Timer!
+
+The project: a bank of small models, one per stretch of time. It answers from one while the pattern holds, and switches back to an earlier one when that pattern returns.
+
+Hero: Sadao Maou as a seal. First form: red and dark crew shirt, visor cap, messy dark hair, a tired polite smile. True form: two curved horns (one broken short), long black hair, slit red eyes, a high-collared black cloak lined in deep red with gold clasps, larger than the frame. Studio language: thin clean line, two-tone cel, a saturated night city, sodium orange against cold blue, a hard red key on the demon.
+
+1. The pup on the snow; its shadow on the ground grows two horns.
+2. A burger counter at night, close: the cap, the smile, flippers squaring a tray. The street outside goes red, a tray rattles.
+3. The enemy, close: a winged seal with a purple fringe and a smirk, black feathers, over a broken overpass. It has come before.
+4. Fear leaves the windows of the city as red motes and runs to the crew seal. The visor's shadow drops over the eyes. They open red.
+5. The return, in three drawn steps: horns, hair, cloak. The cap stays on for the first two, then burns off. Portrait, held.
+6. Behind him a row of dark thrones, each with an earlier shape of him; one lights and his outline snaps onto it. That is the project: he goes back to the one that already knows.
+7. One flipper lifts. The feathers stop in the air. One blow, the biggest hit of the film, and the winged one is gone past the moon.
+8. The city mends itself backwards, slab by slab, as he turns away; the cloak folds up into the crew shirt; the cap lands on his head; the pup.
+
+Lines: "Welcome. I will be right with you." / "You again." / "I do not relearn. I remember." / "11× lower regret than the best baseline, 10/10 fresh seeds."
+Credit: `Asmodeus`; sub `When an old pattern returns, it remembers instead of relearning.`
+
+### Task 2: p-sigmoid, Demon Slayer
+
+The project: measuring the shape of a trained model's activations as a state, and rolling that state forward with one ridge solve instead of a second network.
+
+Hero: Tanjiro as a seal. Dark burgundy hair swept back, the flame mark on the brow, hanafuda earrings with a rising sun, green and black checked haori, a black blade. Lidded, kind, unstoppable. Studio language: a night forest in snow lit by the moon; the blade's path as a woodblock print, thick black contour round flat bands of water, then of fire, over soft deep air.
+
+1. The pup on the snow; its breath steams; the steam becomes a ribbon of drawn water that wraps it.
+2. Eyes, close: the mark burns in. Portrait, held, earrings swinging.
+3. The enemy, close and huge: a demon of many grasping hands coming through the trees at the lens.
+4. The Transparent World: all sound and colour drop out. The demon turns to glass; inside it only its shape is left, a few nested glowing loops and one bright thread.
+5. The heart of the film: a pale outline of where the demon will be opens ahead of it, before it has moved. Then it moves, and fits the outline exactly. Twice; the second time the hero is already standing there.
+6. One breath. One stroke: water turns to fire along the blade, a dragon's circle that fills the frame, the biggest hit.
+7. The demon comes apart into sparks and the snow falls through them. The blade goes home; click.
+8. The ribbon unwinds and is breath again; the pup.
+
+Lines: "It has not happened yet." / "I only need its shape." / "0.855 read from the shape. 0.469 for the control." / "One solve."
+Credit: `sigmoid`; sub `Predicting a neural network's next activations from their shape`
+
+### Task 3: u-leopard, Evangelion
+
+The project: Leopard checks every proposed change to an MoE router and keeps it only if it helps more prompts than it hurts. A bad update never reaches the weights.
+
+Hero: a seal inside Unit-01's armour. Violet plates, acid green panels, the single long horn, orange-lit eyes under a heavy brow, the jaw clamp. Then the jaw breaks open. A small round leopard-spotted emblem on the shoulder is the lab's own touch. Studio language: hard black shadow, a red sky over a flat dark sea, power lines and small buildings for size, black and orange warning hexagons with no lettering, cuts to near-stills with one thing moving.
+
+1. The pup on the black glass; the glass goes dark red; a huge shape stands up behind it, lit from the chest.
+2. Eyes snap on, close. Then the profile and horn against the red sky, power lines at the ankle.
+3. Up in the clouds a ring opens and drops thousands of spears. Most are black; a few are lit gold.
+4. The first black spear stops in the air a metre from the lens: octagons of orange light open from the point of contact, ring after ring. This is the greatest frame.
+5. The rain: black spears stop and shatter by the hundred; each gold one is let through and becomes a light on the armour. The seal has not moved.
+6. One enormous spear. The field bends, cracks. The jaw clamp breaks; the roar; both flippers take hold of the crack and shut it.
+7. The spear splits along its whole length, up to the ring, and the ring goes out: the biggest hit. A cross of light on the horizon.
+8. The sea is flat. The lights on the armour dim one by one and it folds down into the pup.
+
+Lines: "Halt." / "Each one is judged." / "65,536 updates, gated in 2.8 ms." / "A bad update never reaches the weights."
+Credit: `Leopard Guard`; sub `a gate for MoE training stability.`
+
+### Task 4: u-latent, Gurren Lagann
+
+The paper: "Topology Is All You Need in Latent Spaces: Exact Predictive Shape from Hamiltonian Rollouts to Zeta Arithmetic", with Aman Bhardwaj. The results concern exact task sufficiency, not the performance of a trained model.
+
+Heroes: two seals. The pilot is Simon: spiky dark blue hair, goggles, a red jacket, a small glowing drill on a cord. The second stands behind his shoulder: a tall dark-haired seal with pointed orange shades and a ragged red cape, arms folded; he is a presence and is never named in the picture. Studio language: thick uneven line, hot red against spiral green, enormous foreshortening, figures drawn as flat black and white at the peaks.
+
+1. The pup on the black glass; a small spiral of green light turns under its flipper; it digs up a drill the size of a key.
+2. Goggles down, close. The second seal's shades slide into frame behind him. Two grins, one held.
+3. The enemy: a flat grey grid from edge to edge of the sky, every cell the same blank face. It presses down and flattens hills.
+4. The drill turns. Its thread draws closed orbits, one inside another, like planets; the orbits become the ribs of a machine with a face on its chest.
+5. Both flippers slam the controls together. The machine stands, shades and all, and points straight up.
+6. The drill grows: larger than the machine, than the hill, than the clouds. Galaxies bend round it into its spiral.
+7. Through the grid: the biggest hit. The grid tears into one clean ring and the ring keeps the shape of the drill that made it.
+8. Stars again. Two small silhouettes on the machine's shoulder. The drill is a key on a cord; the pup.
+
+Lines: "They flattened it. The shape is still there." / "Together, then." / "Topology is all you need." / "Exact predictive shape."
+Credit: `Topology Is All You Need in Latent Spaces · arXiv:2612.32411`; sub `with Aman Bhardwaj`
+
+### Task 5: crossing, Kamui
+
+The first time the red cloud in the hideout opens, the pup goes through it. 8 to 9 s, no facts. It opens on the plates of `crossing` (the hall, the pup on the cloud) and ends on the plates of `crossing-below` (the pup on the black glass of the second world), so the two worlds join without a cut.
+
+Hero: Obito as a seal, seen only in pieces: the orange mask with its one eye hole at the centre of a spiral, a black high-collared cloak with red clouds.
+
+1. The eleven sleeping statues; the red cloud under the pup begins to turn. The candles lean toward it.
+2. The mask rises out of the dark beside the lens. In the hole, one red eye opens and its three marks spin into a pinwheel. Extreme close-up, the greatest frame.
+3. Space twists. The hall, statues and light are drawn into the eye as one long spiral smear, the pup last, a blink of it stretched like ribbon.
+4. Between: a grey silence of endless square blocks at different heights, the masked seal standing on one, very small, then very near. One beat of nothing moving.
+5. The blocks tip over and are the black glass, stars switching on beneath it. The spiral lets go and the pup drops out of it, lands, shakes.
+
+Lines: "This side was always here."
+Credit: `Sealvin Labs`; sub `An independent AI research lab.`
+
+### Task 6: u-sameworld, Psycho-Pass
+
+The project: a world model evaluation benchmark. It flags objects that vanish, merge or split and answers CERTIFIED, VIOLATION or REFUSED.
+
+Hero: Kogami as a seal. Untidy black hair over one eye, black suit, loosened tie, white shirt, tired grey eyes, and the judging gun: a heavy dark pistol whose shell slides apart to show cold teal light. Studio language: wet night city, teal and black with one warm window, rain in every shot, holographic rings in the gun's sight.
+
+1. The pup on the black glass; rain begins; a neon street is reflected in the glass before it exists above it.
+2. Rain on the suit shoulder, the hair, the eye. He lifts the gun; the sight's ring turns over the iris.
+3. A film screen hangs in the street and plays a small world: a toy penguin sliding behind a pillar and coming out. Same penguin. The ring closes green: CERTIFIED.
+4. Again: it goes behind the pillar and two come out. The ring goes red: VIOLATION. The gun unfolds, plate over plate, held on the muzzle.
+5. The shot: the biggest hit. The false world swells and bursts into drops of light, and the rain stops in the air for one second.
+6. A third screen, all fog, a shape that might be anything. He looks. He lowers the gun: REFUSED. This stillness is what makes him the strongest one there.
+7. He walks off through frames that are all green, his back to us; the coat becomes the pup's back.
+
+The three verdict words are drawn in the gun's ring, crisp and spelled as here.
+Lines: "Same world?" / "It split." / "I do not guess." / "5,134 real frames certified, 0 wrong."
+Credit: `SameWorld`; sub `World model evaluation benchmark`
+
+### Task 7: u-alcyone, Blue Lock
+
+The project, W-JEPA: hide a window of a landscape and it predicts the shape of what it cannot see: how many basins the window holds, how long each survives as the water rises, and how much each one holds.
+
+Hero: Isagi as a seal. Short dark blue hair with the two-leaf cowlick, wide blue eyes that go flat and burning, black and electric blue suit. Studio language: black field, electric blue flame, faces cut into jagged panels, puzzle pieces of light.
+
+1. The pup on the black glass; a ball rolls into frame and stops against it.
+2. The field from above at night: not grass but a relief of hills and hollows with water standing in them. A black window drops over the middle.
+3. The enemy: a wall of faceless keepers in front of the window, close, arms out.
+4. Eyes, close: the pupils narrow, blue fire. The world goes black but for puzzle pieces of light; around the window the slopes run on past its edge as lines.
+5. The water rises. In the dark of the window, hollows he cannot see light up one at a time, each its own blue, and one by one brim over and go out; the last holds longest. Every piece turns and locks.
+6. The kick: anticipation, smear, contact, the biggest hit. The ball threads the wall as a line of blue fire.
+7. The window shatters. Behind it is exactly the shape that he drew. Portrait, held, one line.
+8. Water settles over the field and is the black glass; the pup with the ball.
+
+Lines: "Hide it. I still know its shape." / "Count the basins." / "0.945 in the hidden window. 0.572 for the majority class." / "Found it."
+Credit: `W-JEPA`; sub `Predict the watershed.`
+
+### Task 8: p-uriel, The Seven Deadly Sins
+
+The project: a model reads a small, well-lit view of everything it knows, and can zoom to the exact line. Three claims from its README, as written: "Fewest tokens in, same information out."; recall at 5 of 1.000 on 100 frozen queries; a server peak of 52.7 MiB.
+
+Hero: Escanor as a seal. By night a thin stooped seal with round glasses and a drooping moustache, in a barman's waistcoat. By day broad past the edges of the frame, golden hair and moustache, bare chest, a huge moon-bladed axe carried in one flipper. Studio language: storybook night indigo against white-gold noon, heavy ink.
+
+1. The pup on the snow by its tower at dusk; every window of the tower is dark.
+2. Night, inside: a library with no top. The thin seal under a falling heap of paper, one candle, glasses sliding. A page is taller than he is.
+3. The enemy is the heap: it rises like a wave, thousands of sheets, and closes over him. The candle goes out.
+4. One line of light under the paper. The clock hand. The sun comes up inside the pile.
+5. The change: glasses off, close; the flipper that closes on the axe is four times the size. Portrait, held, looking down at the lens.
+6. He opens one palm. A small sun stands in it, not large; it lights only what it is turned to. In the dark round him the pages are a graph of points joined by threads.
+7. He closes the palm: the biggest hit. The heap is gone in one white breath. One page is left, one line on it burning gold, and a thread runs from it back into the dark to where it came from.
+8. Dusk falls down him; he shrinks into the glasses, polite; the pup. One window of the tower stays lit.
+
+Lines: "S-so much to read..." / "And who decided that?" / "Fewest tokens in, same information out." / "Recall at 5: 1.000, on 100 frozen queries."
+Credit: `Uriel`; sub `Fewest tokens in, same information out.`
+
+### Task 9: Uriel's place and the wiring
+
+- `p-uriel` becomes a project on the island: an entry in `data/showcase.json` beside sigmoid and Asmodeus, a place in `lib/world/places.js`, a building in `components/world/monuments/Uriel.jsx`, a card, a page at `/projects/p-uriel`. The building is a slim tower of light: a flame in a lantern room, a small graph of lit points inside the flame, windows that are dark except the one that the light is turned to. Pastel and solid like its neighbours; it keeps its own glow (warm white-gold on slate).
+- All eight films are listed in `lib/film/films.js`, each of their places fires on arrival, and `FilmCut.jsx` finds places that lie in the Underside.
+- `crossing` plays the first time the pup goes down, in place of the iris; the world changes under the film while it covers the screen. Later crossings, and the way up, keep the iris. Skip and reduced motion work, a film that cannot play falls back to the iris, and the pup can never be left between the worlds.
+- `scripts/check-world.mjs` and `scripts/check-story.mjs` cover the new entries.
