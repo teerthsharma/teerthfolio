@@ -50,6 +50,7 @@ export async function generateMetadata({ params }) {
     title: placeTitle(place),
     description: placeDescription(place),
     alternates: { canonical: `/projects/${place.id}` },
+    ...(place.section === "letter" ? { robots: { index: false } } : {}),
     openGraph: {
       title: placeTitle(place),
       description: place.hook,
