@@ -138,10 +138,11 @@ function kick(F, t) {
     if (!on) ripple(P, x, FLOOR, (t * 0.9) % 0.9, 190);
     if (!flat) ring(P, still, false);
     const q = pose(t);
-    if (go > 0 && !on) {
+    // the smear waits for real speed: before it, it is only ticks between the flukes
+    if (go > 0.5 && !on) {
       const tips = Array.from({ length: 9 }, (_, i) => { const p = pose(Math.max(DOWN, t - 0.085 * (1 - i / 8))), e = spine(p).at(-1), a = e[2] + p.lag; return [[e[0] + 10 * Math.cos(a), e[1] + 10 * Math.sin(a)], [e[0] + 270 * Math.cos(a), e[1] + 270 * Math.sin(a)]]; });
       const band = [...tips.map((v) => v[1]), ...tips.map((v) => [mix(v[0][0], v[1][0], 0.2), mix(v[0][1], v[1][1], 0.2)]).reverse()];
-      P.fill(band, { col: "#d6f6ff", col2: "#1256e8", grad: [...tips[8][1], ...tips[0][1]], hard: 0.45, a1: 0.9 * smooth(0, 0.3, go), ink: "#0a1a5a", inkW: 4, wob: 4 });
+      P.fill(band, { col: "#d6f6ff", col2: "#1256e8", grad: [...tips[8][1], ...tips[0][1]], hard: 0.45, a1: 0.9 * smooth(0.5, 0.75, go), ink: "#0a1a5a", inkW: 4, wob: 4 });
       for (const [k, w] of [[0.97, 40], [0.66, 18], [0.42, 10]]) { const ln = tips.map((v) => [mix(v[0][0], v[1][0], k), mix(v[0][1], v[1][1], k)]); P.line(ln, [0, w * go, w * 1.3 * go], [1.2, 2.0, 2.5], { wob: 0 }); }
       for (const [dt, al] of [[0.06, 0.2], [0.03, 0.36]]) tail(P, pose(t - dt), { a1: al });
     }

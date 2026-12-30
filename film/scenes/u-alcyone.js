@@ -2,7 +2,7 @@
 // plates: a navy hush (#040718 to #0f246b), blue fire #1f7cff, white-blue light; nothing drawn that depends on their surroundings.
 import { load as loadKit, ROLLED, START } from "../cast/striker-seal-kit.js";
 import { loadKit as loadHero } from "../cast/hero-kit.js";
-import { shot1, onGlass } from "../cast/striker-seal-shot1.js";
+import { shot1, onGlass, ping } from "../cast/striker-seal-shot1.js";
 import { shot2, DROP } from "../cast/striker-seal-shot2.js";
 import { shot3 } from "../cast/striker-seal-shot3.js";
 import { shot4 } from "../cast/striker-seal-shot4.js";
@@ -11,12 +11,12 @@ import { run, SLAPS } from "../cast/striker-seal-run.js";
 import { shot6, HIT, HOLD, flatBall } from "../cast/striker-seal-shot6.js";
 import { shot7 } from "../cast/striker-seal-shot7.js";
 import { shot8 } from "../cast/striker-seal-shot8.js";
-import { shake } from "../fx.js";
+import { inCubic, ramp, shake } from "../fx.js";
 import { strike } from "../strike.js";
 
-export const dur = 20;
+export const dur = 19;
 export const fps = 24;
-const HOME = 19.1;
+const HOME = 18.2;
 const CLEAN = { bloom: 0, vig: 0, grain: 0, fringe: 0, sat: 1, knee: 1.05 };
 const SHOTS = [shot1, shot2, shot3, shot4, shot5, run, shot6, shot7, shot8];
 const KICK = START[6] + HIT;
@@ -29,8 +29,8 @@ const STRIKES = [
   // a hair early, so the ring is already wide on the first frame, and its dark arc drawn light: nothing lands on the blank face
   { t: START[2] - 0.02, x: 640, y: 300, k: 0.7, col: "#cfe8ff", ink: "#cfe8ff", flat: 0, chips: 0 },
   { t: KICK, x: 856, y: 476, k: 1.6, col: "#bfe8ff", ink: "#040a24", flat: 2, cut: 0.44, chips: 26 },
-  // after the two flats the shock is all but gone, so the squashed ball reads in the silence
-  { t: KICK + 2 / 24, x: 856, y: 476, k: 0.001, col: "#bfe8ff", ink: "#040a24", flat: 0, chips: 0, lines: 0 },
+  // after the two flats the shock is gone, off the sheet, so the squashed ball reads clean in the silence
+  { t: KICK + 2 / 24, x: -4000, y: 476, k: 0.001, col: "#bfe8ff", ink: "#040a24", flat: 0, chips: 0, lines: 0 },
   { t: START[7] - 0.02, x: 640, y: 320, k: 1.0, col: "#e8f8ff", flat: 0 },
 ];
 
@@ -41,7 +41,9 @@ export function draw(F, t) {
   F.jolt = t >= START[8] ? [0, 0] : shake(t, HITS);
   if (t >= HOME - 1e-6) {
     F.sky("PLATE", { t, tex: F.plate(t), aa: 0 });
-    F.cels((P) => onGlass(P, ROLLED[0], ROLLED[1], ROLLED[2], ROLLED[0] / ROLLED[2]));
+    // the ball goes out as a light before the world is live again: it is not lying there
+    const u = ramp(18.35, 18.6, t), [x, y, r] = ROLLED;
+    F.cels((P) => { if (u < 1) onGlass(P, x, y, r * (1 - inCubic(u)), x / r); ping(P, x, y, 70, Math.sin(Math.PI * ramp(18.4, 18.8, t))); });
     return F.end({ t, ...CLEAN });
   }
   const n = START.findLastIndex((s) => t >= s - 1e-6);

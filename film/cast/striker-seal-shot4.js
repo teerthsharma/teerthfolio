@@ -45,9 +45,9 @@ export function shot4(F, t) {
     return { ...LOOK, bars: 0, bloom: 0.55, flash: 0.16 * Math.max(0, 1 - Math.abs(t - SLIT) * 12), flashC: [0.6, 0.85, 1], zoomBlur: 0.06 * Math.exp(-t * 14) + 0.03 * hit };
   }
   // behind his shoulder: the next shot's own first view, run backwards in time so that the cut into it cannot be seen
-  const a = t - CUT, next = shot5(F, t - 1.9);
+  const a = t - CUT, next = shot5(F, t - 1.75);
   F.cels((P) => {
-    const live = ramp(0.02, 0.1, a) * (1 - ramp(0.5, 0.74, a)), eye = { ...EYE, D: 960 - 26 * (a - 0.75) };
+    const live = ramp(0.016, 0.08, a) * (1 - ramp(0.4, 0.59, a)), eye = { ...EYE, D: 960 - 26 * (a - 0.6) };
     for (let j = 0; j < 6 && live > 0; j++) {
       const d = 26 + 62 * j + ((a * 170) % 62), fade = Math.max(0, 1 - d / 470) * live;
       const q = Array.from({ length: 121 }, (_, i) => {
@@ -57,9 +57,9 @@ export function shot4(F, t) {
       P.line(q, [7, 7], [0.03, 0.22, 0.8], { add: 1, soft: 8, a1: fade, wob: 0, cut: HEAD });
       P.line(q, j % 3 ? [1.5, 1.5] : [3, 3], [0.3, 1.05, 1.9], { a1: fade, wob: 0, cut: HEAD });
     }
-    const gone = 1 - ramp(0.42, 0.72, a);
-    if (gone > 0) pieces(P, SHARDS.map(([x, y, s, r]) => [x + (x - 640) * (0.09 * a + 0.5 * (1 - gone)), y + (y - 340) * (0.09 * a + 0.5 * (1 - gone)), s * smooth(0, 0.14, a), r + a * 0.5]), t, 3, { a1: gone });
-    burst(P, a, 640, 330, 22, 700, [0.6, 1.5, 2.2], 12);
+    const gone = 1 - ramp(0.336, 0.576, a);
+    if (gone > 0) pieces(P, SHARDS.map(([x, y, s, r]) => [x + (x - 640) * (0.09 * a + 0.5 * (1 - gone)), y + (y - 340) * (0.09 * a + 0.5 * (1 - gone)), s * smooth(0, 0.112, a), r + a * 0.5]), t, 3, { a1: gone });
+    burst(P, a / 0.8, 640, 330, 22, 700, [0.6, 1.5, 2.2], 12);
   });
-  return { ...next, flash: 0.4 * (1 - smooth(0, 0.12, a)), flashC: [0.25, 0.55, 1], zoomBlur: 0.07 * Math.exp(-a * 12) };
+  return { ...next, flash: 0.4 * (1 - smooth(0, 0.096, a)), flashC: [0.25, 0.55, 1], zoomBlur: 0.07 * Math.exp(-a * 12) };
 }

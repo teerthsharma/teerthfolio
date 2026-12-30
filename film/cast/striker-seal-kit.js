@@ -4,7 +4,7 @@ import { glsl } from "../gl.js";
 import { hash } from "../fx.js";
 import { oval } from "./hero-kit.js";
 
-export const START = [0, 2.7, 4.4, 6.5, 8.4, 10.9, 12.1, 14.2, 17.4];
+export const START = [0, 2.7, 4.3, 6.05, 7.8, 10.3, 11.35, 13.45, 16.5];
 export const PUP = [646, 532]; // where the pup sits in the plates
 export const ROLLED = [714, 564, 25]; // the ball against it: x, y, r
 export const LOOK = { bloom: 0.5, knee: 0.97, vig: 0.4, grain: 0.026, fringe: 0.003, bars: 0.075 };
@@ -134,7 +134,7 @@ export const night = (F, t, hz = 430, cam) => F.sky("WJ_NIGHT", { t, a: [hz, 0, 
 export const fire = (F, t, x = 640, y = 330, s = 1, k = 1, cam) => F.sky("WJ_FIRE", { t, b: [x, y, s, 0], k, blend: "over", ...cam });
 export const project = (x, y, z = 0, { gx = 640, gy = 325, s = 1, persp = 0, lift = 0 } = {}) => { const qy = ((y - gy) * s) / (1 - persp * (y - gy) * s); return [640 + (x - gx) * s * (1 + persp * qy), 360 + qy - z * lift]; };
 
-export function piece(P, x, y, s, r, { tabs = [1, -1, 1, -1], a1 = 1, soft = 0, lit = 1, col } = {}) {
+export function piece(P, x, y, s, r, { tabs = [1, -1, 1, -1], a1 = 1, soft = 0, lit = 1, col, edge = 0 } = {}) {
   const c = Math.cos(r), n = Math.sin(r), C = [[-1, -1], [1, -1], [1, 1], [-1, 1]], q = [];
   C.forEach(([ax, ay], e) => {
     const [bx, by] = C[(e + 1) % 4], k = tabs[e], nx = (by - ay) / 2, ny = -(bx - ax) / 2;
@@ -143,6 +143,7 @@ export function piece(P, x, y, s, r, { tabs = [1, -1, 1, -1], a1 = 1, soft = 0, 
   });
   P.fill(q, { col: [0.05, 0.3 * lit, 0.9 * lit], add: 1, soft: s * 0.8, a1: 0.45 * a1, wob: 0 });
   P.fill(q, { col: col ?? [0.55 * lit, 1.25 * lit, 1.6 * lit], col2: [0.03, 0.22, 0.85], grad: [x - s, y - s, x + s, y + s], hard: 0.35, a1: 0.93 * a1, soft, wob: 0, ...(soft ? {} : { ink: "#e6fbff", inkW: Math.max(2, s * 0.09), inkV: 0.2 }) });
+  if (edge) P.line([...q, q[0]], Array(q.length + 1).fill(edge), [2.2, 2.5, 2.8], { wob: 0 });
 }
 export const pieces = (P, list, t, seed = 0, o = {}) => list.forEach(([x, y, s, r], i) => piece(P, x, y + 7 * Math.sin(t * 1.3 + (i + seed) * 2.2), s, r + 0.18 * Math.sin(t * 0.7 + i), { tabs: [1, hash(i + seed) > 0.5 ? 1 : -1, -1, hash(i + seed + 4) > 0.5 ? 1 : -1], ...o }));
 
