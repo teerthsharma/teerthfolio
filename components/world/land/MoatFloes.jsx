@@ -5,7 +5,7 @@
 
 import { useFrame } from "@react-three/fiber";
 import { useLayoutEffect, useMemo, useRef } from "react";
-import { AdditiveBlending, BufferGeometry, Color, CylinderGeometry, Float32BufferAttribute, MeshBasicMaterial, Object3D, OctahedronGeometry, RingGeometry } from "three";
+import { AdditiveBlending, BufferGeometry, Color, CircleGeometry, CylinderGeometry, Float32BufferAttribute, MeshBasicMaterial, Object3D, OctahedronGeometry, RingGeometry } from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { featuresForTier } from "../../../lib/quality/modes";
 import { litTint } from "../../../lib/world/litTint";
@@ -20,11 +20,13 @@ import { mat } from "../palette";
 const R = SIDE * 0.81;
 const TOP = WATER_Y + 0.3;
 const PALE = new Color("#e4f6ff");
+const FROST = new Color("#f6fdff");
 const PAINT = COLOURS.map((c) => new Color(c));
 const RING_S = 0.34;
 const HOLD = 4.2;
 const DRAIN = 1.6;
 const REST = 1.2;
+const HALO = CELLS.map((c) => (Math.hypot(c.x - MOAT.ring.x, c.z - MOAT.ring.z) > 14 ? 0.86 : 1));
 const DOCK = dockPoint(PLACE_BY_ID["pr-warp-2421"]);
 const fromDock = (c) => Math.hypot(c.x - DOCK.x, c.z - DOCK.z);
 const SEED = CELLS.reduce((best, c, i) => (fromDock(c) < fromDock(CELLS[best]) ? i : best), 0);
@@ -47,11 +49,13 @@ const tint = new Color();
 const DEEP = new Color("#5f9fd0");
 const flat = () => tint.setScalar(1);
 const floeGeo = () => shade(mergeGeometries([
-  new CylinderGeometry(R * 0.82, R, 0.12, 6).translate(0, -0.06, 0),
+  new CircleGeometry(R * 0.82, 6, Math.PI / 6).rotateX(-Math.PI / 2),
   new CylinderGeometry(R, R * 0.86, 0.46, 6, 1, true).translate(0, -0.35, 0),
 ]), (x, y) => tint.setScalar(1).lerp(DEEP, smoothstep(-0.04, -0.4, y)));
+// the bevel is its own mesh, so the body's colour never reaches it: a frosted edge round every floe
+const frostGeo = () => shade(new CylinderGeometry(R * 0.82, R, 0.12, 6, 1, true).translate(0, -0.06, 0), flat);
 const rimGeo = () => shade(new RingGeometry(R * 0.56, R * 0.72, 6, 1, Math.PI / 6).rotateX(-Math.PI / 2), flat);
-const haloGeo = () => shade(new RingGeometry(R * 0.86, R * 1.42, 6, 1, Math.PI / 6).rotateX(-Math.PI / 2), (x, y, z) => tint.setScalar(Math.hypot(x, z) < R ? 1 : 0));
+const haloGeo = () => shade(new RingGeometry(R * 0.86, R * 1.2, 6, 1, Math.PI / 6).rotateX(-Math.PI / 2), (x, y, z) => tint.setScalar(Math.hypot(x, z) < R ? 1 : 0));
 const glintGeo = () => shade(mergeGeometries([
   new OctahedronGeometry(1, 0).scale(0.3, 0.02, 0.045),
   new OctahedronGeometry(1, 0).scale(0.045, 0.02, 0.3),
@@ -60,7 +64,7 @@ const glintGeo = () => shade(mergeGeometries([
 // the night-dark water under the field: a still sheet just over the moat's surface, fading out at every edge
 function nightGeo() {
   const { x: KX, z: KZ } = MOAT.ring;
-  const radii = [[8, 0], [9.3, 1], [12, 1], [15.1, 1], [16.1, 0]];
+  const radii = [[8.6, 0], [9.8, 1], [12, 1], [13.6, 1], [15, 0]];
   const turns = [[114, 0], [128, 1], [142, 1], [156, 1], [170, 1], [184, 1], [198, 1], [210, 0.7], [224, 0]];
   const pos = [], col = [], index = [];
   turns.forEach(([deg, a]) => radii.forEach(([r, b]) => {
@@ -88,16 +92,17 @@ const dark = () => new MeshBasicMaterial({ color: "#0a1440", vertexColors: true,
 export default function MoatFloes() {
   const tier = useUi((s) => s.tier);
   const mirror = featuresForTier(tier).shaders;
-  const geo = useMemo(() => ({ night: nightGeo(), halo: haloGeo(), floe: floeGeo(), rim: rimGeo(), glint: glintGeo() }), []);
-  const paint = useMemo(() => ({ light: additive(), night: dark() }), []);
+  const geo = useMemo(() => ({ night: nightGeo(), halo: haloGeo(), floe: floeGeo(), frost: frostGeo(), rim: rimGeo(), glint: glintGeo() }), []);
+  const paint = useMemo(() => ({ light: additive(), solid: new MeshBasicMaterial({ vertexColors: true, toneMapped: false }), night: dark() }), []);
   // ground, not wall: the camera's cutaway must not open the floes in front of the pup
   const ice = useMemo(() => litTint(mat("#ffffff", { vertexColors: true, roughness: mirror ? 0.36 : 0.85 }).clone(), { cut: false }), [mirror]);
   const floes = useRef(null);
+  const frosts = useRef(null);
   const rims = useRef(null);
   const halos = useRef(null);
   const glints = useRef(null);
   const st = useRef(null);
-  if (!st.current) st.current = { wave: colouring(SEED), t: 0, now: 0, on: -1, at: { x: 0, z: 0, t: -10 }, o: new Object3D(), c: new Color(), g: new Color(), y: new Float32Array(CELLS.length) };
+  if (!st.current) st.current = { wave: colouring(SEED), t: 0, now: 0, on: -1, at: { x: 0, z: 0, t: -10 }, o: new Object3D(), c: new Color(), g: new Color(), x: new Float32Array(CELLS.length), y: new Float32Array(CELLS.length), z: new Float32Array(CELLS.length) };
 
   const draw = (dt) => {
     const a = st.current;
@@ -123,37 +128,49 @@ export default function MoatFloes() {
       const pop = age > 0 && age < 0.55 ? Math.sin((age / 0.55) * Math.PI) : 0;
       let y = TOP + Math.sin(a.now * 1.2 + phase) * 0.05 + seeded(i, 5) * 0.08 + pop * 0.3;
       const under = Math.hypot(c.x - s.x, c.z - s.z);
-      if (under < 1.7) y -= 0.38 * (1 - under / 1.7);
+      const press = Math.max(0, 1 - under / 1.7);
+      const ux = under > 0 ? ((c.x - s.x) / under) * press : 0;
+      const uz = under > 0 ? ((c.z - s.z) / under) * press : 0;
+      y -= 0.38 * press;
       const far = Math.hypot(c.x - a.at.x, c.z - a.at.z);
       const ripple = since - far * 0.1;
       const wave = ripple > 0 && ripple < 0.5 ? Math.sin((ripple / 0.5) * Math.PI * 2) / (1 + far * 0.35) : 0;
       y -= wave * 0.12;
+      a.x[i] = c.x + ux * 0.45;
       a.y[i] = y;
-      a.o.position.set(c.x, y, c.z);
-      a.o.rotation.set(Math.sin(a.now * 0.8 + phase) * 0.035, 0, Math.cos(a.now * 0.7 + phase) * 0.035);
+      a.z[i] = c.z + uz * 0.45;
+      a.o.position.set(a.x[i], y, a.z[i]);
+      a.o.rotation.set(Math.sin(a.now * 0.8 + phase) * 0.035 + uz * 0.15, 0, Math.cos(a.now * 0.7 + phase) * 0.035 - ux * 0.15);
       a.o.scale.setScalar(0.9 + seeded(i, 6) * 0.18 + pop * 0.04);
       a.o.updateMatrix();
       floes.current.setMatrixAt(i, a.o.matrix);
-      floes.current.setColorAt(i, a.c.copy(PALE).lerp(PAINT[colour[i]], k));
+      floes.current.setColorAt(i, a.c.copy(PALE).lerp(PAINT[colour[i]], k * 0.7));
+      frosts.current.setMatrixAt(i, a.o.matrix);
+      frosts.current.setColorAt(i, FROST);
       const hold = k * Math.max(0, Math.sin(a.t * 2.6 - ring[i] * 0.8)) * smoothstep(painted - 0.4, painted + 0.4, a.t);
       const lit = k * (Math.max(0, 1 - Math.abs(age - 0.2) * 2.2) + 0.2 + hold * 0.6) + Math.max(0, wave) * 0.7;
+      // the rim carries the colour at full strength, growing out of the floe as it takes it
+      const size = a.o.scale.x;
       a.o.position.y = y + 0.012;
+      a.o.scale.setScalar(size * k);
       a.o.updateMatrix();
       rims.current.setMatrixAt(i, a.o.matrix);
-      rims.current.setColorAt(i, a.g.copy(PAINT[colour[i]]).multiplyScalar(lit));
+      rims.current.setColorAt(i, a.g.copy(PAINT[colour[i]]).multiplyScalar(0.85 + lit * 0.5));
+      a.o.scale.setScalar(size);
       a.o.position.y = WATER_Y + 0.03;
       a.o.rotation.set(0, 0, 0);
+      a.o.scale.multiplyScalar(HALO[i]);
       a.o.updateMatrix();
       halos.current.setMatrixAt(i, a.o.matrix);
       halos.current.setColorAt(i, a.g.copy(PAINT[colour[i]]).multiplyScalar(k * 0.3 + lit * 0.18));
     }
     GLINTS.forEach(([i, phase], n) => {
-      a.o.position.set(CELLS[i].x + R * 0.3, a.y[i] + 0.06, CELLS[i].z + R * 0.3);
+      a.o.position.set(a.x[i] + R * 0.3, a.y[i] + 0.06, a.z[i] + R * 0.3);
       a.o.scale.setScalar(Math.max(0, Math.sin(a.now * 1.9 + phase)) ** 10 * 0.8);
       a.o.updateMatrix();
       glints.current.setMatrixAt(n, a.o.matrix);
     });
-    for (const m of [floes.current, rims.current, halos.current, glints.current]) {
+    for (const m of [floes.current, frosts.current, rims.current, halos.current, glints.current]) {
       m.instanceMatrix.needsUpdate = true;
       if (m.instanceColor) m.instanceColor.needsUpdate = true;
     }
@@ -161,7 +178,7 @@ export default function MoatFloes() {
 
   useLayoutEffect(() => {
     draw(0);
-    for (const m of [floes.current, rims.current, halos.current, glints.current]) m.computeBoundingSphere();
+    for (const m of [floes.current, frosts.current, rims.current, halos.current, glints.current]) m.computeBoundingSphere();
   });
   useFrame((_, dt) => {
     if (Math.hypot(live.seal.x - SITE.x, live.seal.z - SITE.z) < 60) draw(Math.min(dt, 0.05));
@@ -172,7 +189,8 @@ export default function MoatFloes() {
       <mesh geometry={geo.night} material={paint.night} renderOrder={-1} />
       <instancedMesh ref={halos} args={[geo.halo, paint.light, CELLS.length]} />
       <instancedMesh ref={floes} args={[geo.floe, ice, CELLS.length]} castShadow receiveShadow />
-      <instancedMesh ref={rims} args={[geo.rim, paint.light, CELLS.length]} />
+      <instancedMesh ref={frosts} args={[geo.frost, ice, CELLS.length]} receiveShadow />
+      <instancedMesh ref={rims} args={[geo.rim, paint.solid, CELLS.length]} />
       <instancedMesh ref={glints} args={[geo.glint, paint.light, GLINTS.length]} />
     </group>
   );
