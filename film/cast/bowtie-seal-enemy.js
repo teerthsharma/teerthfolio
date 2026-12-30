@@ -32,7 +32,7 @@ export function culprit(P, { t = 0, lean = 0, face = 1, stand = false, gold = 0,
   if (stand) {
     P.with(spin(sway, 735, 864, 0, 0), () => {
       STAND.forEach(flat);
-      P.with(spin(0.22, 735, 390, 0, -190 + 200 * sink), () => { flat([...HEAD_TOP, [730, 462], ...BEAK]); features(); });
+      P.with(spin(0.22 * (1 - sink), 735, 390, 0, -190 + 200 * sink), () => P.with((x, y) => [735 + (x - 735) * (1 - 0.45 * sink), y], () => { flat([...HEAD_TOP, [730, 462], ...BEAK]); features(); }));
     });
     return;
   }

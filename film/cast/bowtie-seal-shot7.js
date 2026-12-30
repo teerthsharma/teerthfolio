@@ -1,6 +1,6 @@
 // Shot 7: the great doors slam on the black figure, the flipper is thrown at the lens, and the lamp comes round on him.
 // Nobody is in it: the eyes and grin go out and the black falls, empty, like a coat.
-import { burst, hash, inCubic, outBack, outCubic, ramp, smooth, twos } from "../fx.js";
+import { burst, hash, outBack, outCubic, ramp, smooth, twos } from "../fx.js";
 import { glsl } from "../gl.js";
 import { mix, rgb } from "../painter.js";
 import { bowtie } from "./bowtie-seal.js";
@@ -138,9 +138,9 @@ function heap(P, t, k, shut) {
   P.with((x, y) => [AT + x * (1 - 0.24 * k), FLOOR + y * (y < 0 ? b : 1)], () => P.with(sag, () => {
     P.fill(oval(30, 4, 350, 24), { col: "#2a0c04", a1: 0.55, soft: 16, wob: 0 });
     flatly([[-236, -4, 1], [-196, -40], [-150, -50], [-104, -86], [-30, -104], [44, -100], [110, -74], [178, -62], [236, -24], [268, 2, 1], [206, -2], [156, 14, 1], [90, -2], [20, 16, 1], [-56, 0], [-132, 14, 1], [-182, -2]]);
-    flatly([[-108, -76], [-206, -62], [-300, -40], [-376, -22, 1], [-368, 8, 1], [-290, -2], [-196, -16], [-120, -24]]);
-    flatly([[84, -70], [176, -78], [262, -58], [318, -24], [386, -12, 1], [372, 20, 1], [296, 12], [236, -16], [160, -34], [92, -28]]);
-    for (const [x, y, a] of [[-372, -7, -0.35], [379, 4, 0.3]]) { P.fill(oval(x, y, 9, 17, 14).map(([px, py]) => [x + (px - x) * Math.cos(a) - (py - y) * Math.sin(a), y + (px - x) * Math.sin(a) + (py - y) * Math.cos(a)]), { col: "#2a1248", ink: "#a8641e", inkW: 3 }); }
+    flatly([[-108, -76], [-206, -62], [-300, -40], [-352, -27], [-374, -10], [-360, 5], [-330, 6], [-290, -2], [-196, -16], [-120, -24]]);
+    flatly([[84, -70], [176, -78], [262, -58], [318, -24], [362, -14], [384, 4], [368, 16], [336, 15], [296, 12], [236, -16], [160, -34], [92, -28]]);
+    for (const m of [-1, 1]) rim([[m * 336, -24 - 2 * m], [m * 330, -10], [m * 342, 3 + 4 * m]], 3, "#c9702a");
     flatly([[-92, -92], [-132, -112], [-184, -96], [-214, -62], [-268, -40, 1], [-214, -34], [-168, -26], [-112, -40], [-76, -64]]);
     const sway = 3 * Math.sin(t * 9) * k;
     flatly([[-66, -90], [-96 + sway, -154, 1], [-30, -126], [10, -118], [52, -128], [112 + sway, -160, 1], [92, -92], [20, -74]]);
@@ -151,23 +151,23 @@ function heap(P, t, k, shut) {
     rim([[-92, -84], [-42, -101], [-6, -88]], 5);
     rim([[44, -94], [116, -70], [184, -58], [240, -20]], 8);
     rim([[-236, -8], [-190, -40], [-148, -50], [-112, -80]], 7);
-    rim([[-372, -22], [-296, -42], [-204, -63], [-126, -76]], 7);
-    rim([[110, -76], [190, -78], [266, -56], [320, -24], [384, -13]], 6);
+    rim([[-364, -19], [-296, -42], [-204, -63], [-126, -76]], 7);
+    rim([[110, -76], [190, -78], [266, -56], [320, -24], [374, -6]], 6);
     rim([[-210, -66], [-176, -98], [-132, -110], [-98, -94]], 6);
     rim([[-96, -154], [-66, -112], [-42, -100]], 5);
     rim([[112, -159], [96, -112], [70, -92]], 5);
     rim([[-176, -4], [-124, 6], [-70, -6], [-20, 8], [30, 10]], 4, "#c9702a");
     rim([[60, -6], [108, -18], [162, 4], [214, -8]], 4, "#c9702a");
-    rim([[-362, 7], [-290, -1], [-214, -13]], 3.5, "#c9702a");
-    rim([[360, 18], [296, 10], [238, -15]], 3.5, "#c9702a");
+    rim([[-352, 5], [-290, -1], [-214, -13]], 3.5, "#c9702a");
+    rim([[356, 15], [296, 10], [238, -15]], 3.5, "#c9702a");
     for (const q of [[[-150, -36], [-104, -54], [-66, -40]], [[-70, -66], [-52, -34], [-84, -4]], [[84, -54], [120, -34], [178, -30]], [[92, -10], [126, -22], [160, -8]], [[-282, -22], [-230, -38], [-186, -34]], [[220, -48], [262, -26], [300, -16]]]) rim(q, 6, "#6a36a4");
   }));
 }
 
 function emptied(F, t, u) {
-  const full = smooth(0.03, 0.09, u), out = smooth(0.2, 0.24, u), rise = Math.sin(Math.PI * ramp(0.28, 0.4, u)), fall = inCubic(ramp(0.36, 0.675, u)), down = u >= 0.68;
+  const full = smooth(0.03, 0.09, u), out = smooth(0.2, 0.24, u), rise = Math.sin(Math.PI * ramp(0.28, 0.4, u)), fall = ramp(0.42, 0.675, u) ** 1.5, down = u >= 0.68;
   // the cloth is first seen as tall as the black was last, then settles; the head sinks as the collar comes to stand in its place
-  const settle = down ? 1 - smooth(0.04, 0.19, u - 0.68) : 0, sink = ramp(0.6, 0.675, u), lean = 1 - smooth(0.56, 0.675, u);
+  const settle = down ? 1 - smooth(0.04, 0.19, u - 0.68) : 0, sink = smooth(0.47, 0.66, u), lean = 1 - smooth(0.42, 0.6, u);
   // the camera comes down with the coat, then goes on in to its open collar
   const push = smooth(0.32, 0.68, u), close = ramp(0.68, 1.4, u) ** 0.8, cam = { x: 640 + 12 * push, y: mix(360, 490, push) + 20 * close, zoom: 1 + 0.35 * push + 0.4 * close };
   hall(F, t, { win: [110, 640, 1170], lamp: [AT, 330, 0.25 + 0.85 * full], cam: { x: 640, y: mix(350, 420, push), zoom: 1.2 * (1 + (cam.zoom - 1) * 0.6) } });

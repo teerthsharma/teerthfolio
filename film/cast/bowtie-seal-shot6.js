@@ -122,7 +122,7 @@ export function shot6(F, t) {
   // the last 0.4 s: in on the cold thread between the taken and the left over, and the lamp goes down before the doors
   const lean = ramp(1.52, 1.95, t) ** 1.2;
   const cam = { x: 640 + 6 * smooth(1.2, 1.5, t) + 14 * lean + jx, y: 352 - 2 * lean + jy, zoom: z * (1 + 0.08 * lean) };
-  const warm = (1 + 0.3 * hit + 0.02 * Math.sin(t * 23) + 0.015 * Math.sin(t * 41)) * (1 - 0.34 * ramp(1.75, 1.9, t));
+  const dim = ramp(1.74, 1.91, t), warm = (1 + 0.3 * hit + 0.02 * Math.sin(t * 23) + 0.015 * Math.sin(t * 41)) * (1 - 0.34 * dim);
   F.sky("BOW_WALL", { t, a: [warm, 0.85 + 0.45 * no, 0], b: [360, 220, 0, 0], ...cam });
   F.cels((P) => {
     for (const [a, to] of [[0, [-40, 90]], [1, [300, 20]], [2, [930, 30]]]) { const [x, y, ang] = PRINTS[a], p = turned(x, y, ang)(0, -146); P.line([p, [(p[0] + to[0]) / 2, (p[1] + to[1]) / 2 + 26], to], [3, 3, 3], "#8c0c2a"); }
@@ -182,6 +182,8 @@ export function shot6(F, t) {
       const p = post(a), back = inCubic(ramp(stay, stay + 0.12, age)), push = 8 * Math.exp(-age * 20);
       arm(P, p[0] + 10 + 210 * back, p[1] + 12 - push + 520 * back);
     });
+    // the pictures lose the lamp with the wall; the cold side of the thread keeps its moon
+    if (dim > 0) P.fill(oval(250, 340, 560, 560, 48), { col: "#06020f", a1: 0.42 * dim, soft: 110, wob: 0 });
   }, cam);
   F.cels((P) => {
     const sway = 6 * Math.sin(t * 2.2), o = { wob: 0, soft: 5 };
