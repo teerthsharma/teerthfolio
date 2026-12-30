@@ -1,12 +1,13 @@
 // 6, close and low: he walks up the falling pieces as if they were a stair. The seal from the collar down, long black coat, a cape that
 // ends in a tail, hind flippers on broken black glass; then from below and close, coming up against the window that grows to plain light.
-import { outBack, outCubic, ramp, smooth, twos } from "../fx.js";
-import { mix } from "../painter.js";
-import { flat, oval } from "./hero-kit.js";
+import { outCubic, ramp, smooth, twos } from "../fx.js";
+import { mix, mixc } from "../painter.js";
+import { oval } from "./hero-kit.js";
 import { INK } from "./instinct-seal.js";
 import { hash } from "./seal-head.js";
 import * as H from "./demon-king-seal.js";
 import * as K from "./demon-king-seal-kit.js";
+import { fluke } from "./demon-king-seal-shot3.js";
 
 export const DUR = 1.1;
 const SKY = [860, 40];
@@ -44,11 +45,12 @@ function step(P, x, y, w, age, seed) {
 // one hind flipper, heel at (x, y - 120), webbed toes fanned down to y; glow: the step's light from under it
 function flipper(P, x, y, s, ang, glow = 0, far = false) {
   const c = Math.cos(ang) * s, n = Math.sin(ang) * s, at = (u, v, q) => [x + u * c - v * n, y + u * n + v * c, ...(q ? [q] : [])], poly = (a) => a.map((p) => at(...p));
-  const shape = poly([[-46, -190], [-54, -112], [-98, -54], [-156, 18], [-142, 44], [-110, 30, 1], [-86, 40], [-62, 8, 1], [-34, 22], [-10, -4, 1], [6, 8], [24, -6, 1], [46, 22], [68, 6, 1], [96, 42], [122, 28, 1], [150, 44], [162, 14], [108, -62], [64, -126], [56, -190]]);
-  // no top edge: the grey fades up into the body, under the shadow the coat hem throws across both
-  const open = { clip: poly([[-240, -128, 1], [240, -128, 1], [240, 220, 1], [-240, 220, 1]]), clipSoft: 70 * s };
-  P.fill(shape, { col: far ? "#706a86" : "#a9a3b8", col2: far ? "#2c2644" : "#4b4466", grad: [...at(-50, -120), ...at(70, 0)], hard: 0.7, jag: 14, tex: 0.34, ink: INK, inkW: 6, rim: "#ff8a6a", rimW: 16, rimDir: [1, -0.12], ...open });
-  P.fill(poly([[-86, -156], [0, -168], [86, -156], [74, -106], [0, -92], [-74, -104]]), { col: "#2a2244", a1: far ? 0.35 : 0.6, soft: 34 * s, wob: 0 });
+  const shape = poly([[-60, -240], [-70, -170], [-96, -96], [-160, 18], [-142, 44], [-110, 30, 1], [-86, 40], [-62, 8, 1], [-34, 22], [-10, -4, 1], [6, 8], [24, -6, 1], [46, 22], [68, 6, 1], [96, 42], [122, 28, 1], [150, 44], [166, 14], [152, -96], [160, -170], [150, -240]]);
+  // the near one has no top edge: it comes out of the belly; the far one is solid grey behind it, lit by violet
+  const open = far ? {} : { clip: poly([[-240, -196, 1], [240, -196, 1], [240, 220, 1], [-240, 220, 1]]), clipSoft: 80 * s };
+  P.fill(shape, { col: far ? "#77718c" : "#a9a3b8", col2: far ? "#3a3458" : "#4b4466", grad: [...at(-50, -120), ...at(70, 0)], hard: 0.7, jag: 14, tex: 0.34, ink: INK, inkW: 6, rim: far ? "#a878ff" : "#ff8a6a", rimW: 16, rimDir: [1, -0.12], ...open });
+  if (far) P.fill(poly([[-90, -150], [20, -164], [130, -150], [110, -108], [20, -94], [-80, -106]]), { col: "#2a2244", a1: 0.45, soft: 34 * s, wob: 0 });
+  for (let i = 0; i < 30; i++) { const u = -56 + 196 * hash(i + 91), v = -226 + 104 * hash(i + 92); if (!far) P.line(poly([[u, v], [u + 4, v + 16], [u + 4, v + 34]]), [0, 4.4 * s, 0], i % 3 === 0 ? "#fff6e8" : i % 3 === 1 ? "#6f648a" : "#a9a3b8", { a1: 0.8 }); }
   if (glow > 0) P.fill(shape, { col: [0.5, 0.2, 1.4], add: 1, a1: 0.55 * glow, clip: poly([[-160, -40], [-60, -14], [20, -4], [100, -22], [160, -50], [160, 70], [-160, 70]]), clipSoft: 24, wob: 0 });
   // five digits: a ridge of light and a shadow each, and a small claw at the tip
   for (const [a, b, d, e] of [[-24, -126, 24, 8], [-10, -74, 8, 6], [4, -8, -30, 6], [18, 68, 6, 6], [28, 130, 26, 8]]) {
@@ -113,23 +115,34 @@ function arch(P, x, y, w, plain) {
   const bar = 1 - ramp(90, 260, w);
   if (bar > 0) for (const q of [[[x, y - h], [x, y + h * 1.4]], [[x - w, y], [x + w, y]]]) P.line(q, [w * 0.09, w * 0.09], "#3a1430", { a1: bar, wob: 0 });
 }
-// from below and close: he comes up into the frame, chin and collar large, looking down past the lens at the way out behind him
+// him against the light: every paint sunk toward the night, the glows left alone
+function dim(P) {
+  const d = (c) => (c === undefined || (Array.isArray(c) && Math.max(...c) > 1) ? c : mixc(c, "#06020e", 0.78));
+  const D = Object.create(P);
+  D.fill = (q, f = {}) => P.fill(q, f.add ? f : { ...f, col: d(f.col ?? "#000000"), col2: d(f.col2), ink: d(f.ink), rim: d(f.rim) });
+  D.line = (q, w, c, f = {}) => P.line(q, w, f.add ? c : d(c), f);
+  return D;
+}
+// from below: head and collar climb up and to the left, out of the way of the window that opens to plain light
 function low(F, t) {
-  const age = t - CUT, k = ramp(CUT, DUR - 0.03, t), up = outCubic(ramp(CUT, CUT + 0.3, t)), grow = k ** 1.25;
-  K.cloud(F, 8 + t, 640, 120, mix(240, 420, k), { x: 640, y: 360, zoom: 1.04 + 0.05 * k });
+  const age = t - CUT, k = ramp(CUT, DUR - 1 / 24, t), end = ramp(0.68, 1, k), in_ = smooth(0.68, 1, k);
+  const wx = mix(1035, 640, in_), wy = mix(262, 330, in_), w = mix(24, 128, ramp(0, 0.75, k) ** 1.2) + 660 * end * end;
+  K.cloud(F, 8 + t, wx, wy - 90, mix(200, 380, k), { x: 640, y: 360, zoom: 1.04 + 0.05 * k });
   F.cels((P) => {
-    P.fill(K.SHEET, { col: "#0a0220", a1: 0.5, wob: 0 });
-    arch(P, mix(1050, 640, smooth(0.1, 0.8, k)), mix(215, 300, k), 24 * 38 ** grow, smooth(0.55, 1, k));
+    P.fill(K.SHEET, { col: "#0a0220", a1: 0.45 * (1 - end), wob: 0 });
+    arch(P, wx, wy, w, smooth(0.6, 1, k));
     H.flakes(P, 8 + t * 4);
   });
-  const o = { t: 2 + 2 * twos(t, 24), lift: 0.3 + 0.6 * outBack(ramp(CUT + 0.1, DUR, t)), yaw: -0.1, pitch: 0.2, roll: -0.05, look: [-2, 9], glow: 0.85 };
+  const x = mix(590, 360, k), y = mix(590, 318, 1 - (1 - k) ** 1.7);
   F.cels((P) => {
-    const at = (dx, dy, D) => K.scaled(P, [560 + dx, mix(900, 344, up) - 14 * age + dy], 1.45, [640, 250], () => D.with((x, y) => [640 + (x - 640) * (1 + 0.0006 * Math.max(-150, y - 260)), y], () => H.bust(D, o)));
-    at(8, -7, flat(P, [2.2, 1.3, 0.55])); at(-5, -5, flat(P, [0.75, 0.35, 1.9]));
-    at(0, 0, P);
+    P.fill(oval(x + 50, y, 430, 340), { col: [mix(0.3, 0.6, k), 0.14, 0.1], add: 1, soft: 200, a1: 0.8, wob: 0 });
+    const o = { t: 2 + 2 * twos(t, 24), yaw: -0.55, pitch: -0.2, roll: 0.1, look: [-6, 7], open: 0.85, glow: 0.8, lamp: P };
+    K.scaled(P, [x, y], 1.25, [640, 250], () => P.with((u, v) => [u + 0.1 * (v - 420), v - 0.1 * (u - 640)], () => H.lowBust(dim(P), o)));
+    // the tail stays low at the left, in front of the coat
+    fluke(P, mix(150, 116, k), mix(584, 548, k), 0.55, -0.35 + 0.12 * Math.sin(age * 7), 3, ["#4a2494", "#1c0c46"]);
   }, { x: 640, y: 360, zoom: 1 + 0.05 * k, roll: -0.03 });
   F.cels((P) => H.flakes(P, 8 + t * 7, true));
-  return { ...K.LOOK, bloom: 0.55, knee: 1.05, vig: 0.48 * (1 - k), flash: 0.85 * ramp(DUR - 0.13, DUR, t), flashC: [0.95, 0.97, 1], zoomBlur: 0.05 * Math.max(0, 1 - age * 12) };
+  return { ...K.LOOK, bloom: 0.55, knee: 1.05, vig: 0.48 * (1 - k), zoomBlur: 0.05 * Math.max(0, 1 - age * 12) };
 }
 export function shot6(F, t) {
   if (t >= CUT - 1e-6) return low(F, t);
@@ -156,8 +169,8 @@ export function shot6(F, t) {
   F.cels((P) => {
     P.with(lean, () => cape(P, x, y, T));
     step(P, 748, 488, 196, T - 0.68, 57);
-    if (T <= 0.4) flipper(P, x + 130, y + 150, 0.62, -0.34, 0, true);
     step(P, 420, 580, 224, T - 0.18, 11);
+    if (T <= 0.4) flipper(P, x + 130, y + 150, 0.62, -0.34, 0, true);
     if (T > 0.4) flipper(P, 738 - 170 * b, 478 - 80 * b - 56 * Math.sin(Math.PI * (1 - b)), 0.76, -0.2 + 0.5 * b, T >= 0.68 ? Math.exp(-(T - 0.68) * 4) : 0);
     P.with(lean, () => figure(P, x, y, T, Math.max(a, up * (1 - up) * 4, off)));
     const flare = Math.max(T >= 0.18 ? Math.exp(-(T - 0.18) * 3.5) : 0, T >= 0.68 ? Math.exp(-(T - 0.68) * 3.5) : 0);
