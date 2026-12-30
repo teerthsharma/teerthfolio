@@ -70,3 +70,7 @@ The lighthouse is seen whole, from far back: 405 draw calls against about 160 el
 | `?play&echoes=n` | the first `n` seats are lit, for this page only |
 | `?spawn=u-lab` | starts at a place, in whichever world it stands |
 | `?play&debug` | adds `window.__event("fin")`: `star`, `shoal`, `fin`, `stampede`, `stutter` or `gull` |
+
+## 7. The maze
+
+A 25 m walled maze, PAC-SEAL, stands 30 m east and 27 m south of the domain's centre, once per period, on rock kept dry and bare. Its rules are pure numbers in `lib/world/maze.js` (layout, walls, embers, imps, routing) and `components/world/below/Maze.jsx` draws them in four draw calls, hidden beyond 44.5 m. Inside it `stepSeal` takes a lower top speed and more grip (`MAZE_WORLD`). The walls are 0.85 m, and the pup is held 0.45 m further back from a wall between it and the lens, or the wall hides it. A clear is kept as `maze` in the story's saved key and puts a burning crown between the horns. `scripts/check-story.mjs` holds the rules.

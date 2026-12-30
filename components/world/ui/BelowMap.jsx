@@ -6,6 +6,7 @@
 import { useEffect, useRef } from "react";
 import { BELOW_PLACES, ORIGIN, PERIOD, wrap } from "../../../lib/world/below";
 import { MAP } from "../../../lib/world/hell";
+import { MAZE, N } from "../../../lib/world/maze";
 import { live } from "../../../lib/world/store";
 import { useFold } from "./Minimap";
 
@@ -31,6 +32,7 @@ export default function BelowMap({ onSelect }) {
     const tick = () => {
       const { x, z, heading } = live.seal;
       for (const p of BELOW_PLACES) svg.current.querySelector(`[data-id="${p.id}"]`).setAttribute("transform", `translate(${SIZE / 2 + wrap(p.home.x - x) * K} ${SIZE / 2 + wrap(p.home.z - z) * K})`);
+      svg.current.querySelector("[data-maze]").setAttribute("transform", `translate(${SIZE / 2 + wrap(ORIGIN.x + MAZE.x - x) * K} ${SIZE / 2 + wrap(MAZE.z - z) * K})`);
       svg.current.querySelector("[data-grid]").setAttribute("transform", `translate(${SIZE / 2 + ((ORIGIN.x - x) * K) % SIZE} ${SIZE / 2 + ((ORIGIN.z - z) * K) % SIZE})`);
       svg.current.querySelector(".minimap-seal").setAttribute("transform", `translate(${SIZE / 2} ${SIZE / 2}) rotate(${(-heading * 180) / Math.PI})`);
       raf = requestAnimationFrame(tick);
@@ -47,6 +49,7 @@ export default function BelowMap({ onSelect }) {
           <g data-grid="">
             {[-1, 0, 1].flatMap((i) => [-1, 0, 1].map((j) => <path key={`${i} ${j}`} d={SEAS} transform={`translate(${i * SIZE} ${j * SIZE}) scale(${K})`} fill="#ff7a2a" />))}
           </g>
+          <path data-maze="" d={`M${(-N / 2) * K} ${(-N / 2) * K}h${N * K}v${N * K}h${-N * K}z`} fill="#1c1430" stroke="#ff9a3d" strokeWidth="1.5" />
           {BELOW_PLACES.map((p) => (
             <g key={p.id} data-id={p.id} style={{ cursor: "pointer" }} onClick={() => onSelect(p)}>
               <circle r={p.radius * K + 5} fill={p.color} opacity="0.22" />

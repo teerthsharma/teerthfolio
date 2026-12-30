@@ -12,6 +12,7 @@ import { PHYSICS_COLLIDERS } from "../../lib/world/wild";
 import { arrivalHold, arrivalLength, beatAt, cutFor, cutsceneMode } from "../../lib/world/cutscene/timeline";
 import { BELOW_PLACES, BELOW_WORLD, follow as followBelow } from "../../lib/world/below";
 import { carry, crossing, stepCrossing } from "../../lib/world/crossing";
+import { way as mazeWay } from "../../lib/world/maze";
 import { ISLAND_RADIUS, LETTER, NORTH_RIM, PLACES, PLACE_BY_ID, SOLID_PLACES, SPAWN, SPAWN_PLAY, districtAt, dockPoint } from "../../lib/world/places";
 import { AWAKENING, mustFinish } from "../../lib/world/loop";
 import { engineActive } from "../../lib/anime/live";
@@ -144,7 +145,7 @@ export default function Controller() {
     }
 
     CONTROLS.input = input;
-    CONTROLS.target = holding ? null : below ? live.target : follow(live.seal, live.target, t);
+    CONTROLS.target = holding ? null : below ? mazeWay(live.seal, live.target) : follow(live.seal, live.target, t);
     if (!below && live.target && !holding && !CONTROLS.target) cancelTravel(live); // the route was given up
     CONTROLS.boost = live.boost;
 

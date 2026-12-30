@@ -6,7 +6,7 @@ import { MOTION, createSeal, nearestPlace, stepSeal } from "../lib/world/motion.
 import { PLACES } from "../lib/world/places.js";
 import { FINALE, OPEN_AT, SEATS, complete, doorOpen, light, parse, stepFinale, story } from "../lib/world/story.js";
 
-assert.deepEqual(parse("{oops"), { caught: [], below: false, up: false, letter: false, finale: false, hall: false });
+assert.deepEqual(parse("{oops"), { caught: [], below: false, up: false, letter: false, finale: false, hall: false, maze: 0 });
 assert.deepEqual(parse('{"caught":[2,2,99,-1,"x",0],"below":1}').caught, [2, 0]);
 for (let i = 0; i < SEATS; i++) {
   assert.equal(doorOpen(), i >= OPEN_AT);
@@ -128,7 +128,7 @@ for (const input of [{ x: 1, z: 0 }, { x: 0, z: -1 }, { x: 1, z: 0.6 }]) {
   for (let i = 0; i < 120 * 80; i++) {
     follow(seal.x, seal.z);
     const [x, z] = [seal.x, seal.z];
-    stepSeal(seal, { input, target: null, boost: false }, 1 / 120, BELOW_WORLD);
+    stepSeal(seal, { input, target: null, boost: false }, 1 / 120, { ...BELOW_WORLD, maze: null }); // the maze is a wall: checked further down
     const step = Math.hypot(seal.x - x, seal.z - z);
     assert.ok(step < 0.6, `the seal jumped ${step} m`);
     went += step;
@@ -209,6 +209,112 @@ assert.match(readFileSync("components/world/CameraRig.jsx", "utf8"), /!sameSide\
   crossTo(false, null, clock);
   assert.equal(getUi().crossing, "up", "a later way up plays the film again");
   run(3);
+}
+// PAC-SEAL (lib/world/maze.js): the small maze can be eaten empty by a pup that walks it, and its walls hold
+{
+  const M = await import("../lib/world/maze.js");
+  const { groundOf, sownGround } = await import("../lib/world/hell.js");
+  const { mulberry32 } = await import("../components/world/life/spawn.js");
+  const { EMBERS, FLAMES, FREE, HALF, LAYOUT, MAZE, N, OUTSIDE, at, cellU, cellV, collide, createMaze, gap, inMaze, isWall, MAZE_WORLD, stepMaze, uOf, vOf, way } = M;
+  const world = (u, v) => ({ x: ORIGIN.x + MAZE.x + u, z: MAZE.z + v });
+  const counts = () => ({ eat: 0, caught: 0, flame: 0, bonk: 0, win: 0 });
+  assert.ok(N <= 27 && EMBERS.length >= 40 && EMBERS.length <= 60 && FLAMES.length === 4, `${N} m, ${EMBERS.length} embers`);
+  for (let u = -HALF - 2; u <= HALF + 2; u += 0.5) for (let v = -HALF - 2; v <= HALF + 2; v += 0.5) assert.ok(!groundOf(MAZE.x + u, MAZE.z + v).lava, `lava under the maze at ${u}, ${v}`);
+  assert.ok(sownGround(MAZE.x, MAZE.z + 1).lava !== undefined && LAYOUT.every((r) => r.length === N));
+  // corridors: every floor tile lies in a clear 3 x 3, so none is narrower than 3 m
+  for (let j = 1; j < N - 1; j++) for (let i = 0; i < N; i++) {
+    if (isWall(i, j)) continue;
+    let wide = false;
+    for (let y = -1; y <= 1; y++) for (let x = -1; x <= 1; x++) wide ||= [-1, 0, 1].every((b) => [-1, 0, 1].every((a) => !isWall(i + x + a, j + y + b)));
+    assert.ok(wide, `a corridor narrower than 3 m at ${i}, ${j}`);
+  }
+  // every ember and flame is within the pup's bite of somewhere it can walk to from the gate
+  const W = N + 4, seen = new Set(), todo = [M.nearestFree(OUTSIDE.u, OUTSIDE.v)];
+  while (todo.length) {
+    const k = todo.pop();
+    if (seen.has(k) || !FREE[k]) continue;
+    seen.add(k);
+    todo.push(k + 1, k - 1, k + W, k - W);
+  }
+  for (const e of [...EMBERS, ...FLAMES]) assert.ok([...seen].some((k) => Math.hypot(at((k % W) - 2) - e.u, at(Math.floor(k / W) - 2) - e.v) < 1), `an ember out of reach at ${e.u}, ${e.v}`);
+  // the walls close on every image of the torus, and a pup set down inside one is moved out
+  for (const k of [0, 1, -2]) {
+    const s = createSeal(world(-6, -10).x + k * PERIOD, world(-6, -10).z - k * PERIOD);
+    for (let i = 0; i < 360; i++) stepSeal(s, { input: { x: -1, z: 0 }, target: null, boost: true }, 1 / 120, BELOW_WORLD);
+    assert.ok(Math.abs(uOf(s.x) - (-HALF + 1 + MOTION.sealRadius)) < 0.05, `the west wall lets the pup to u ${uOf(s.x)}`);
+  }
+  for (let i = 0; i < N; i += 1) for (let j = 0; j < N; j += 1) {
+    const s = createSeal(world(at(i) + 0.3, at(j) - 0.2).x, world(at(i) + 0.3, at(j) - 0.2).z);
+    collide(s, MOTION.sealRadius);
+    assert.ok(gap(uOf(s.x), vOf(s.z)) > MOTION.sealRadius - 0.06, `a pup set down at tile ${i}, ${j} stays in the wall`);
+  }
+  // no imp enters a wall in 60 s, chasing or blue (the pup is held in the air, out of their reach)
+  {
+    const m = createMaze(), rand = mulberry32(3), s = createSeal(world(0, 4).x, world(0, 4).z), fx = counts();
+    for (let i = 0; i < 60 * 60; i++) {
+      s.flight = 1;
+      if (i % 900 === 450) m.fright = 6;
+      stepMaze(m, s, 1 / 60, rand, fx);
+      for (const imp of m.imps) assert.ok(gap(imp.u, imp.v) >= 1.4, `an imp in a wall at ${imp.u}, ${imp.v}`);
+    }
+  }
+  // thrown out when caught; a soul flame turns them blue and a touch sends one home
+  {
+    const m = createMaze(), s = createSeal(world(cellU(14), cellV(14)).x, world(cellU(14), cellV(14)).z), fx = counts(), rand = mulberry32(1);
+    m.imps[0].wait = 0;
+    stepMaze(m, s, 1 / 60, rand, fx);
+    Object.assign(s, world(m.imps[0].u, m.imps[0].v));
+    stepMaze(m, s, 1 / 60, rand, fx);
+    assert.equal(fx.caught, 1);
+    for (let i = 0; i < 180; i++) stepSeal(s, { input: null, target: null, boost: false }, 1 / 120, BELOW_WORLD);
+    assert.ok(Math.abs(uOf(s.x) - OUTSIDE.u) < 0.2 && Math.abs(vOf(s.z) - OUTSIDE.v) < 0.2 && !inMaze(s.x, s.z), `thrown to ${uOf(s.x)}, ${vOf(s.z)}`);
+    Object.assign(s, world(FLAMES[0].u, FLAMES[0].v));
+    stepMaze(m, s, 1 / 60, rand, fx);
+    m.imps[0].wait = 0;
+    stepMaze(m, s, 1 / 60, rand, fx);
+    Object.assign(s, world(m.imps[0].u, m.imps[0].v));
+    stepMaze(m, s, 1 / 60, rand, fx);
+    assert.deepEqual([fx.flame, fx.bonk, fx.caught], [1, 1, 1]);
+  }
+  // the ember tour: a pup that walks to the nearest ember, the imps held at home, clears it; it fills again once the pup is gone
+  {
+    const m = createMaze(), rand = mulberry32(7), fx = counts(), s = createSeal(world(OUTSIDE.u, OUTSIDE.v).x, world(OUTSIDE.u, OUTSIDE.v).z);
+    const ctl = { input: null, target: null, boost: false }, goal = { x: 0, z: 0 };
+    let t = 0, aim = null;
+    for (const imp of m.imps) imp.wait = Infinity;
+    for (; t < 240 && !m.won; t += 1 / 60) {
+      if (aim === null || m.eaten[aim]) {
+        let d = Infinity;
+        EMBERS.forEach((e, i) => { const k = Math.hypot(e.u - uOf(s.x), e.v - vOf(s.z)); if (!m.eaten[i] && k < d) { d = k; aim = i; } });
+      }
+      Object.assign(goal, world(EMBERS[aim].u, EMBERS[aim].v));
+      ctl.target = way(s, goal);
+      for (let k = 0; k < 2; k++) stepSeal(s, ctl, 1 / 120, BELOW_WORLD);
+      assert.ok(s.flight > 0 || gap(uOf(s.x), vOf(s.z)) > MOTION.sealRadius - 0.06, "the walking pup is in a wall");
+      stepMaze(m, s, 1 / 60, rand, fx);
+    }
+    assert.ok(m.won && fx.win === 1 && story.maze === 1, `not cleared: ${m.left} embers left after ${t.toFixed(0)} s, caught ${fx.caught}`);
+    console.log(`maze: the ember tour takes ${t.toFixed(0)} s`);
+    Object.assign(s, world(-40, 0));
+    stepMaze(m, s, 1 / 60, rand, fx);
+    assert.ok(!m.won && m.left === EMBERS.length, "the maze does not fill again");
+    story.maze = 0;
+  }
+  // the lens looks north and down over the walls: a pup stands further back from the one in front of it, so it is seen
+  {
+    const s = createSeal(world(9, 10.9).x, world(9, 10.9).z);
+    MAZE_WORLD.collide(s, MOTION.sealRadius);
+    assert.ok(11.5 - vOf(s.z) >= 1.3, `the south wall hides the pup: ${(11.5 - vOf(s.z)).toFixed(2)} m behind it`);
+  }
+  // a click across the maze from outside goes round it instead of pinning the pup on the wall, whichever side it starts from
+  for (const [from, to] of [[[-14, 4], [15, 2]], [[0, -15], [0, 15]], [[15, 0], [-10, -6]], [[0, 15], [1, -15]]]) {
+    const s = createSeal(world(...from).x, world(...from).z), goal = world(...to), ctl = { input: null, target: null, boost: false };
+    for (let i = 0; i < 120 * 30; i++) {
+      ctl.target = way(s, goal);
+      stepSeal(s, ctl, 1 / 120, BELOW_WORLD);
+    }
+    assert.ok(Math.hypot(s.x - goal.x, s.z - goal.z) < 1, `a trip from ${from} to ${to} stops at ${uOf(s.x).toFixed(1)}, ${vOf(s.z).toFixed(1)}`);
+  }
 }
 console.log("story check: ok");
 
