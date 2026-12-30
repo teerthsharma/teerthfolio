@@ -1,15 +1,15 @@
 "use client";
 
-// ASMODEUS: a carousel of eras, four snow-globe alcoves with their own weather, under a horned crown, a small calm demon seal at the hub.
+// ASMODEUS: a carousel of eras, four snow-globe alcoves with their own weather, a small calm demon seal at the hub under a horned beach top.
 // When the weather over it turns, the carousel does not build a new alcove: it swings back to the one it has, overshoots and clunks.
 
 import { useFrame } from "@react-three/fiber";
 import { useLayoutEffect, useMemo, useRef } from "react";
-import { BoxGeometry, Color, ConeGeometry, CylinderGeometry, DoubleSide, Float32BufferAttribute, IcosahedronGeometry, MeshBasicMaterial, Object3D, OctahedronGeometry, SphereGeometry, TorusGeometry } from "three";
+import { BoxGeometry, CatmullRomCurve3, CircleGeometry, Color, ConeGeometry, CylinderGeometry, DoubleSide, Float32BufferAttribute, IcosahedronGeometry, MeshBasicMaterial, Object3D, OctahedronGeometry, SphereGeometry, TorusGeometry, TubeGeometry, Vector3 } from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { live } from "../../../lib/world/store";
 import { clamp, easeOutBack, smoothstep, wrapAngle } from "../life/util";
-import { mat } from "../palette";
+import { C, mat } from "../palette";
 
 const TAU = Math.PI * 2;
 const RING = 1.98; // m (local; the scene scales monuments 1.7): hub to alcove centre
@@ -48,20 +48,61 @@ const ball = (r, x, y, z, hex, s = [1, 1, 1], detail = 1) => paint(new Icosahedr
 const smooth = (r, x, y, z, hex, s = [1, 1, 1]) => paint(new SphereGeometry(r, 14, 10).scale(...s).translate(x, y, z), hex);
 
 function horn(side, root, out, rise, z, r, hex, tip) {
-  return Array.from({ length: 9 }, (_, i) => {
-    const u = i / 8;
+  return Array.from({ length: 14 }, (_, i) => {
+    const u = i / 13;
     const x = side * (root[0] + out * Math.sin(u * 2.1));
     const y = root[1] + rise * (1 - Math.cos(u * 1.9)) * 0.75;
     return ball(r * (1 - u * 0.8), x, y, z, u > 0.7 ? tip : hex);
   });
 }
 
-function pavilionGeo() {
+// the beach top: stripes in the place's colour and cream, a scalloped hem, small flags, horns
+const TOP = { r: 1.3, y: 3.02, h: 0.38, z: -0.2, n: 12 };
+const flag = (x, y, z, hex, pole = 0.42) => [
+  cyl(0.018, 0.018, pole, x, y, z, "#e8b650", 5),
+  paint(new ConeGeometry(0.11, 0.3, 3).rotateZ(-Math.PI / 2).scale(1, 1, 0.2).translate(x + 0.16, y + pole - 0.09, z), hex),
+];
+
+function topGeo(colour) {
+  const { r, y, h, z, n } = TOP;
+  const wedge = TAU / n;
+  const parts = [];
+  for (let k = 0; k < n; k++) {
+    const hex = k % 2 ? "#fff1dc" : colour;
+    const mid = (k + 0.5) * wedge;
+    parts.push(
+      paint(new ConeGeometry(r, h, 2, 1, true, k * wedge, wedge).translate(0, y + h / 2, z), hex),
+      paint(new CylinderGeometry(r, r, 0.1, 2, 1, true, k * wedge, wedge).translate(0, y - 0.05, z), hex),
+      paint(new CircleGeometry(r * Math.tan(wedge / 2), 8, Math.PI, Math.PI).scale(1, 0.6, 1).rotateY(mid).translate(Math.sin(mid) * r, y - 0.08, z + Math.cos(mid) * r), hex),
+    );
+  }
+  // none at the sides, where the horns stand
+  for (const [turn, hex] of [[-1 / 24, "#ffc43d"], [1 / 24, "#ff5a52"], [5 / 12, "#ff5a52"], [7 / 12, "#ffc43d"]])
+    parts.push(...flag(Math.sin(turn * TAU) * r, y - 0.02, z + Math.cos(turn * TAU) * r, hex));
+  parts.push(
+    cyl(0.14, 0.2, 0.14, 0, y + h - 0.05, z, "#e8b650", 8),
+    ...flag(0, y + h + 0.05, z, "#ff5a52", 0.16), // short, so the dock view keeps it in frame
+    ...horn(-1, [0.8, y + 0.1], 0.42, 0.44, z, 0.16, "#c8313f", "#ffd9a0"),
+    ...horn(1, [0.8, y + 0.1], 0.42, 0.44, z, 0.16, "#c8313f", "#ffd9a0"),
+  );
+  return parts;
+}
+
+// a string of warm bulbs, swagged along the band: [x, y, z] of the i-th of four per stripe
+function bulbAt(i, drop = 0) {
+  const { r, y, z, n } = TOP;
+  const a = (i / (n * 4)) * TAU;
+  const sag = Math.sin((Math.PI * (i % 4)) / 4);
+  return [Math.sin(a) * (r + 0.05), y - 0.02 - sag * 0.05 - drop, z + Math.cos(a) * (r + 0.05)];
+}
+const bulbGeo = () => mergeGeometries(Array.from({ length: TOP.n * 4 }, (_, i) => paint(new IcosahedronGeometry(0.06, 1).translate(...bulbAt(i, 0.03)), C.lamp)));
+
+function pavilionGeo(colour) {
   const parts = [
-    cyl(2.82, 2.9, 0.12, 0, 0, 0, "#3d2f6b", 24),
-    cyl(2.6, 2.66, 0.08, 0, 0.12, 0, "#5b4795", 24),
+    cyl(2.82, 2.9, 0.12, 0, 0, 0, "#8a74cf", 24),
+    cyl(2.6, 2.66, 0.08, 0, 0.12, 0, "#a892e2", 24),
     cyl(0.7, 0.82, 0.2, 0, 0.2, 0, "#e8b650"),
-    cyl(0.6, 0.66, 0.62, 0, 0.4, 0, "#4b3784"),
+    cyl(0.6, 0.66, 0.62, 0, 0.4, 0, "#9a83da"),
     cyl(0.76, 0.66, 0.14, 0, 1.02, 0, "#e8b650"),
     cyl(0.58, 0.62, 0.1, 0, 1.16, 0, "#c8313f"),
   ];
@@ -78,27 +119,17 @@ function pavilionGeo() {
     parts.push(smooth(0.06, side * 0.24, Y + 0.66, 0.34, "#ff8fae", [1, 0.6, 0.4]));
     parts.push(paint(new ConeGeometry(0.085, 0.34, 6).translate(0, 0.17, 0).rotateZ(-side * 0.55).translate(side * 0.19, Y + 0.98, 0.02), "#ff5a52"));
     parts.push(smooth(0.17, side * 0.36, Y + 0.12, 0.2, "#7b57b8", [1.1, 0.4, 0.8]));
-    parts.push(cyl(0.06, 0.08, 1.45, side * 0.66, 1.1, -0.42, "#e8b650", 6));
+    parts.push(cyl(0.06, 0.08, TOP.y - 1.1, side * 0.72, 1.1, -0.42, "#e8b650", 6));
   }
-  parts.push(
-    cyl(1.02, 1.02, 0.12, 0, 2.52, -0.2, "#e8b650", 16),
-    paint(new ConeGeometry(1, 0.55, 16).translate(0, 2.915, -0.2), "#5a2f8f"),
-    cyl(0.14, 0.18, 0.12, 0, 3.12, -0.2, "#e8b650", 8),
-    ball(0.13, 0, 3.36, -0.2, "#ff5a52"),
-    ...horn(-1, [0.86, 2.72], 0.66, 0.78, -0.2, 0.2, "#c8313f", "#ffd9a0"),
-    ...horn(1, [0.86, 2.72], 0.66, 0.78, -0.2, 0.2, "#c8313f", "#ffd9a0"),
-  );
-  for (let i = 0; i < 10; i++) {
-    const a = (i / 10) * TAU;
-    parts.push(paint(new ConeGeometry(0.11, 0.3, 4).translate(Math.sin(a), 2.79, -0.2 + Math.cos(a)), "#ffd36a"));
-  }
+  const wire = new CatmullRomCurve3(Array.from({ length: TOP.n * 4 }, (_, i) => new Vector3(...bulbAt(i))), true);
+  parts.push(...topGeo(colour), paint(new TubeGeometry(wire, TOP.n * 8, 0.012, 3, true), "#3d2f6b"));
   return mergeGeometries(parts);
 }
 
 // What stands in each globe, in the globe's own frame (floor at y = 0): [lit parts, glowing parts].
 function era(i) {
   const lit = [
-    cyl(GLOBE * 1.02, GLOBE * 1.1, FLOOR - 0.26, 0, -FLOOR + 0.2, 0, "#2f2456"),
+    cyl(GLOBE * 1.02, GLOBE * 1.1, FLOOR - 0.26, 0, -FLOOR + 0.2, 0, "#6a50b4"),
     cyl(GLOBE, GLOBE, 0.08, 0, -0.08, 0, WEATHER[i].floor, 18),
     paint(new TorusGeometry(GLOBE, 0.055, 6, 24).rotateX(Math.PI / 2), "#f2c35c"),
     paint(new TorusGeometry(GLOBE, 0.028, 4, 20, Math.PI), "#f2c35c"),
@@ -148,9 +179,10 @@ const dummy = new Object3D();
 const tint = new Color();
 
 export default function Asmodeus({ place }) {
-  const geo = useMemo(() => ({ pavilion: pavilionGeo(), ...carouselGeo(), flake: new IcosahedronGeometry(1, 0), petal: new OctahedronGeometry(1, 0).scale(1, 0.32, 0.62) }), []);
+  const geo = useMemo(() => ({ pavilion: pavilionGeo(place.color), bulbs: bulbGeo(), ...carouselGeo(), flake: new IcosahedronGeometry(1, 0), petal: new OctahedronGeometry(1, 0).scale(1, 0.32, 0.62) }), [place.color]);
   const flakeMat = useMemo(() => new MeshBasicMaterial(), []);
   const glowMat = useMemo(() => new MeshBasicMaterial({ vertexColors: true }), []);
+  const bulbMat = useMemo(() => new MeshBasicMaterial({ vertexColors: true, toneMapped: false, color: new Color(1.5, 1.18, 1.1) }), []); // unlit, as the lamp posts
   const body = mat("#ffffff", { vertexColors: true, roughness: 0.55 });
   const glass = mat("#bfe6ff", { opacity: 0.2, roughness: 0.08, metalness: 0.05, side: DoubleSide, flat: false });
   const wheel = useRef(null);
@@ -178,6 +210,7 @@ export default function Asmodeus({ place }) {
     wheel.current.rotation.z = clunk * 0.012;
 
     const t = a.now;
+    bulbMat.color.setRGB(1.5, 1.18, 1.1).multiplyScalar(1 + 0.12 * Math.sin(t * Math.PI));
     for (let i = 0; i < 4 * FLAKES; i++) {
       const e = Math.floor(i / FLAKES);
       const w = WEATHER[e];
@@ -227,6 +260,7 @@ export default function Asmodeus({ place }) {
   return (
     <group>
       <mesh geometry={geo.pavilion} material={body} castShadow receiveShadow />
+      <mesh geometry={geo.bulbs} material={bulbMat} />
       <group ref={wheel}>
         <mesh geometry={geo.lit} material={body} castShadow receiveShadow />
         <mesh geometry={geo.glowing} material={glowMat} />

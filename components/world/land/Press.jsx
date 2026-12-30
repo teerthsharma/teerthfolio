@@ -1,11 +1,11 @@
 "use client";
 
-// THE ZSTANDARD PRESS (meta/zstd #4724): two blue-ice jaws squeeze a leaning stack of coloured snow strata.
+// THE ZSTANDARD PRESS (meta/zstd #4724): two coral-stone jaws, set with shells and brass, squeeze a leaning stack of coloured strata.
 // Each squeeze throws out the one cracked grey slab, down a ramp of its own rubble; every bright stratum stays.
 
 import { useFrame } from "@react-three/fiber";
 import { useLayoutEffect, useMemo, useRef } from "react";
-import { BoxGeometry, Color, ConeGeometry, DodecahedronGeometry, ExtrudeGeometry, Float32BufferAttribute, IcosahedronGeometry, Object3D, Shape } from "three";
+import { BoxGeometry, BufferGeometry, Color, ConeGeometry, CylinderGeometry, DodecahedronGeometry, ExtrudeGeometry, Float32BufferAttribute, IcosahedronGeometry, Object3D, Shape } from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { PLACE_BY_ID } from "../../../lib/world/places";
 import { live } from "../../../lib/world/store";
@@ -17,6 +17,11 @@ const DOCK = PLACE_BY_ID["pr-zstd-4724"];
 const SITE = { x: DOCK.x, z: DOCK.z - 6 }; // the press stands behind its reading point, wherever places.js puts it
 const STRATA = ["#f4605f", "#ff9a3d", "#ffd23f", null, "#3fcf94", "#35aef0", "#8a76f2", "#f573b8"];
 const BAD = 3;
+const BRASS = "#e2a63c";
+const COPING = "#ffe0a6";
+// red above 1: the back wall is only ever seen in blue shade, where #ff alone lands as dusty rose
+const WALL = ["#ffb482", "#ffbe8e"].map((hex) => new Color(hex).multiply(new Color(1.65, 1, 1)));
+const SHELLS = ["#fffaf2", "#ffe2b8", "#ffdeda"];
 const SLAB = { w: 4.2, h: 0.43, d: 2.5 };
 const JAW_X = 4.6;
 const CYCLE = 9;
@@ -61,6 +66,34 @@ const lump = (x, y, z, sx, sy, sz, hex, seed) => {
   return paint(g, hex);
 };
 
+const brass = (g) => paint(g, BRASS);
+const rivet = (x, y, z, r = 0.09) => paint(new IcosahedronGeometry(r, 0).translate(x, y, z), "#ffe08a");
+
+// a scallop, hinge low, facing +z; its ribs take two tones
+function shell(r, hex) {
+  const hinge = [0, -r * 0.5, r * 0.34];
+  const rim = (i) => {
+    const a = Math.PI * (-0.04 + (1.08 * i) / 12);
+    const k = i % 2 ? 1 : 0.93;
+    return [Math.cos(a) * r * k, Math.sin(a) * r * k - r * 0.3, i % 2 ? r * 0.2 : r * 0.12];
+  };
+  const fan = [];
+  for (let i = 0; i < 12; i++) fan.push(...hinge, ...rim(i), ...rim(i + 1));
+  for (const side of [-1, 1]) {
+    const ear = [[side * r * 0.5, -r * 0.62, r * 0.1], [0, -r * 0.3, r * 0.3], [0, -r * 0.66, r * 0.3]];
+    fan.push(...(side > 0 ? [ear[2], ear[0], ear[1]] : [ear[2], ear[1], ear[0]]).flat());
+  }
+  const g = new BufferGeometry().setAttribute("position", new Float32BufferAttribute(fan, 3));
+  g.computeVertexNormals();
+  paint(g, hex);
+  const c = g.attributes.color;
+  for (let i = 0; i < 36; i++) if (Math.floor(i / 3) % 2) c.setXYZ(i, c.getX(i) * 0.93, c.getY(i) * 0.8, c.getZ(i) * 0.76);
+  return g;
+}
+
+// a fossil hole in the coral stone
+const pit = (x, y, z, r) => paint(new IcosahedronGeometry(r, 0).scale(1.3, 0.7, 0.25).translate(x, y, z), "#e08d7d");
+
 function slabGeo() {
   const g = new BoxGeometry(1, 1, 1, 6, 2, 4);
   const p = g.attributes.position;
@@ -78,44 +111,72 @@ function jawGeo() {
   const shape = new Shape();
   PROFILE.forEach(([x, y], i) => (i ? shape.lineTo(x, y) : shape.moveTo(x, y)));
   const body = new ExtrudeGeometry(shape, { depth: 2.8, bevelThickness: 0.25, bevelSize: 0.18, bevelSegments: 1 }).translate(0, 0, -1.4);
-  const parts = [paint(body, (y) => (y < 1.4 ? "#2f6fbe" : y < 2.8 ? "#4b97db" : "#8ccdf2"))];
-  [[-1.45, 0.6, 1.25, "#3a7fca"], [-0.35, 1.8, 1.5, "#5aa9e2"], [-0.7, 3.05, 2.1, "#7cc4ee"]].forEach(([x, y, w, hex], i) => {
-    parts.push(paint(rough(new BoxGeometry(w * 1.7, 0.62, 0.6, 5, 2, 2).rotateZ(0.05 - i * 0.04).translate(x, y, 1.55).toNonIndexed(), 0.22), hex));
-    parts.push(paint(rough(new BoxGeometry(w * 1.6, 0.17, 0.68, 6, 1, 2).rotateZ(0.05 - i * 0.04).translate(x, y + 0.37, 1.58).toNonIndexed(), 0.12), "#c3e6fb"));
+  const parts = [paint(body, (y) => (y < 1.4 ? "#ee9482" : y < 2.8 ? "#f6b09a" : "#fdd2bd"))];
+  [[-1.45, 0.6, 1.25], [-0.35, 1.8, 1.5], [-0.7, 3.05, 2.1]].forEach(([x, y, w], i) => {
+    const tilt = 0.05 - i * 0.04;
+    const on = (g) => g.rotateZ(tilt).translate(x, y, 0);
+    parts.push(paint(rough(on(new BoxGeometry(w * 1.7, 0.62, 0.6, 5, 2, 2)).translate(0, 0, 1.55).toNonIndexed(), 0.1), ["#f3a28e", "#f8b8a3", "#fcc9b5"][i]));
+    parts.push(brass(on(new BoxGeometry(w * 1.74, 0.2, 0.72).translate(0, 0.36, 1.6))));
+    parts.push(paint(on(new BoxGeometry(w * 1.74, 0.06, 0.74).translate(0, 0.48, 1.6)), "#ffe391"));
+    for (let k = 0; k < 4; k++) parts.push(rivet(x + (k / 3 - 0.5) * w * 1.4, y + 0.36 + Math.sin(tilt) * (k / 3 - 0.5) * w * 1.4, 1.98));
   });
-  [[2.3, 4.75], [1.2, 5.15], [0, 5.35], [-1.2, 5.15], [-2.2, 4.5]].forEach(([x, y], i) =>
-    parts.push(lump(x, y, rand(i, 6) * 0.6, 0.9, 0.42, 1.75, "#ffffff", i + 9)));
+  [[0.35, 0.8], [1.35, 2.55], [1.6, 3.8], [-1.6, 4.25]].forEach(([x, y], i) =>
+    parts.push(shell(i === 1 ? 0.75 : 0.45, SHELLS[i % 3]).rotateZ((rand(i, 3) - 0.5) * 0.7).translate(x, y, 1.68)));
+  [[-2.1, 1.2], [-1.85, 2.5], [-2.3, 3.7], [-0.4, 4.45], [0.6, 3.85], [0.55, 2.45], [-0.9, 1.15], [-1.7, -0.05], [0.1, -0.1], [2.25, 4.15], [1.1, 4.55], [-0.2, 2.45]].forEach(([x, y], i) =>
+    parts.push(pit(x, y, 1.66, 0.05 + rand(i, 4) * 0.07)));
+  [[2.3, 4.75], [1.2, 5.15], [0, 5.35], [-1.2, 5.15], [-2.2, 4.5]].forEach(([x, y], i) => {
+    parts.push(lump(x, y, rand(i, 6) * 0.6, 0.9, 0.42, 1.75, COPING, i + 9));
+    parts.push(rivet(x, y + 0.45, 1.1, 0.16));
+    if (i % 2) parts.push(shell(0.48, SHELLS[i - 1]).translate(x, y + 0.5, 0.9));
+  });
   return mergeGeometries(parts);
 }
 
-function icicleGeo() {
+// brass drops under the brow, which jingle when the jaws shut
+function chimeGeo() {
   return mergeGeometries(Array.from({ length: 12 }, (_, i) => {
     const u = rand(i, 7);
     const len = 0.28 + rand(i, 8) * 0.55;
-    const cone = new ConeGeometry(0.07 + len * 0.08, len, 5).rotateX(Math.PI).translate(1.75 + u * 0.85, 2.82 + u * 0.55 - len / 2, -1.3 + (i / 11) * 3);
-    return paint(cone, "#c8ecff");
-  }));
+    const [x, top, z] = [1.75 + u * 0.85, 2.82 + u * 0.55, -1.3 + (i / 11) * 3];
+    return [brass(new CylinderGeometry(0.025, 0.025, len, 5).translate(x, top - len / 2, z)), brass(new CylinderGeometry(0.08, 0.2, 0.26, 7).translate(x, top - len, z))];
+  }).flat());
 }
 
-// Everything that never moves: the dark back wall the bright stack reads against, the tall cliffs, talus and the rubble ramp.
+// Everything that never moves: the coral-rose back wall the bright stack reads against, the coral towers, talus and the rubble ramp.
 function standingGeo() {
   const parts = [];
   for (let i = 0; i < 11; i++) {
     const x = -5 + i;
     const h = 2.3 + rand(i, 10) * 1.3;
-    parts.push(paint(rough(new BoxGeometry(1.25, h, 1.3, 2, 3, 2).translate(x, h / 2 - 0.1, -2.5 - rand(i, 11) * 0.6).toNonIndexed(), 0.35), i % 2 ? "#245a9e" : "#2c68ae"));
-    parts.push(lump(x, h - 0.05, -2.6, 0.75, 0.3, 0.8, "#eef6ff", i + 20));
+    const z = -2.5 - rand(i, 11) * 0.6;
+    parts.push(paint(rough(new BoxGeometry(1.25, h, 1.3, 2, 3, 2).translate(x, h / 2 - 0.1, z).toNonIndexed(), 0.16), WALL[i % 2]));
+    parts.push(lump(x, h - 0.05, -2.6, 0.75, 0.3, 0.8, COPING, i + 20));
   }
   for (const side of [-1, 1]) {
     [[6.4, -0.9, 8.6, 1.5], [7.7, 0.4, 5.6, 1.15], [5.3, -2.7, 7, 1.25], [7.9, -2.4, 6.2, 1.3]].forEach(([x, z, h, r], i) => {
       const seed = i + (side > 0 ? 40 : 50);
-      const tower = new BoxGeometry(r * 1.7, h, r * 1.5, 3, 5, 3).rotateY(rand(seed, 12) - 0.5).translate(side * x, h / 2 - 0.2, z);
-      parts.push(paint(rough(tower.toNonIndexed(), 0.42), (y) => (y < h * 0.3 ? "#2f6fbe" : y < h * 0.65 ? "#4b97db" : "#93d1f4")));
-      parts.push(lump(side * x, h - 0.15, z, r * 1.05, 0.45, r, "#ffffff", seed));
+      const turn = rand(seed, 12) - 0.5;
+      const on = (g) => g.rotateY(turn).translate(side * x, 0, z);
+      const rows = Math.round(h / 1.25);
+      parts.push(paint(on(new BoxGeometry(r * 1.55, h - 0.4, r * 1.35).translate(0, h / 2 - 0.2, 0)), "#d98476"));
+      for (let k = 0; k < rows; k++) {
+        const tall = h / rows;
+        const block = on(new BoxGeometry(r * (1.62 + rand(seed + k, 2) * 0.16), tall - 0.08, r * (1.42 + rand(seed + k, 3) * 0.16), 3, 2, 3)).translate(0, (k + 0.5) * tall - 0.2, 0);
+        parts.push(paint(rough(block.toNonIndexed(), 0.13), ["#ee9482", "#f3a28e", "#f7ab90", "#fbb999"][Math.min(3, Math.floor((k / rows) * 3) + (k % 2))]));
+        parts.push(on(pit((rand(seed + k, 4) - 0.5) * r * 1.2, (k + 0.3 + rand(seed + k, 5) * 0.4) * tall, r * 0.8, 0.06 + rand(seed + k, 9) * 0.07)));
+      }
+      parts.push(brass(on(new BoxGeometry(r * 1.92, 0.34, r * 1.72).translate(0, h * 0.66, 0))));
+      parts.push(paint(on(new BoxGeometry(r * 2, 0.34, r * 1.8).translate(0, h - 0.12, 0)), COPING));
+      parts.push(brass(new CylinderGeometry(0.14, 0.3, 0.45, 8).translate(side * x, h + 0.26, z)));
+      parts.push(rivet(side * x, h + 0.75, z, 0.34));
+      for (let k = -1; k < 2; k++) parts.push(on(rivet(k * r * 0.55, h * 0.66, r * 0.88, 0.11)));
+      parts.push(on(shell(0.55 + rand(seed + 1, 6) * 0.2, SHELLS[i === 1 ? 0 : (i + 1) % 3]).rotateZ((rand(seed + 1, 7) - 0.5) * 0.7).translate((rand(seed + 1, 8) - 0.5) * r * 0.7, h * 0.83, r * 0.8 + 0.08)));
     });
     for (let i = 0; i < 7; i++) {
       const x = side * (4.4 + rand(i, 13 + side) * 4);
-      parts.push(lump(x, 0.12, 1.7 + rand(i, 15 + side) * 0.9, 0.3 + rand(i, 16) * 0.4, 0.26, 0.35, i % 2 ? "#b9def5" : "#ffffff", i + 60));
+      const z = 1.7 + rand(i, 15 + side) * 0.9;
+      if (i % 2) parts.push(lump(x, 0.12, z, 0.3 + rand(i, 16) * 0.4, 0.26, 0.35, "#f5ad92", i + 60));
+      else parts.push(shell(0.36, SHELLS[i % 3]).rotateX(-1.2).rotateY((rand(i, 17) - 0.5) * 2).translate(x, 0.2, z));
     }
   }
   for (let i = 0; i < 40; i++) {
@@ -163,12 +224,13 @@ const dummy = new Object3D();
 const tint = new Color();
 
 export default function Press() {
-  const geo = useMemo(() => ({ jaw: jawGeo(), ice: icicleGeo(), standing: standingGeo(), slab: slabGeo(), bad: crackedGeo(), puff: new IcosahedronGeometry(1, 0) }), []);
+  const geo = useMemo(() => ({ jaw: jawGeo(), chime: chimeGeo(), standing: standingGeo(), slab: slabGeo(), bad: crackedGeo(), puff: new IcosahedronGeometry(1, 0) }), []);
   const ground = useMemo(() => heightAt(SITE.x, SITE.z), []);
-  const ice = mat("#ffffff", { vertexColors: true, roughness: 0.3 });
-  const snow = mat("#ffffff", { roughness: 0.75 });
+  const stone = mat("#ffffff", { vertexColors: true, roughness: 0.55 });
+  const strata = mat("#ffffff", { roughness: 0.75 });
+  const sand = mat("#fff1d8", { roughness: 0.9, opacity: 0.7 });
   const jaws = useRef([]);
-  const icicles = useRef([]);
+  const chimes = useRef([]);
   const slabs = useRef(null);
   const lips = useRef(null);
   const bad = useRef(null);
@@ -184,7 +246,7 @@ export default function Press() {
       jaw.rotation.z = side * 0.05 * s;
     });
     const shake = t > SLAM ? Math.exp(-(t - SLAM) * 2.6) : 0;
-    icicles.current.forEach((ice, n) => ice.position.set(Math.sin(t * 61 + n) * 0.05 * shake, Math.sin(t * 47 + n * 2) * 0.09 * shake, 0));
+    chimes.current.forEach((c, n) => c.position.set(Math.sin(t * 61 + n) * 0.05 * shake, Math.sin(t * 47 + n * 2) * 0.09 * shake, 0));
 
     const spring = t > 6.4 ? Math.exp(-(t - 6.4) * 2.4) * Math.sin((t - 6.4) * 11) * 0.11 : 0;
     const flat = 1 - 0.5 * k + spring - (s < 0 ? s * 0.25 : 0);
@@ -245,10 +307,10 @@ export default function Press() {
       const side = wave === 1 ? 1 : -1;
       const drift = 1 - (1 - clamp(age, 0, 1)) ** 2;
       if (wave === 3) dummy.position.set(4.3 + (rand(i, 36) - 0.5) * 2.4 * drift, 0.3 + rand(i, 37) * drift, 3.5 + (rand(i, 38) - 0.5) * 1.6 * drift);
-      else if (wave === 2) dummy.position.set((rand(i, 36) - 0.5) * 4.4, 0.2 + rand(i, 37) * 0.3 * drift, 1.3 + drift * (0.6 + rand(i, 38)));
+      else if (wave === 2) dummy.position.set((i & 4 ? 1 : -1) * (2.3 + rand(i, 36) * 0.9 + drift * 0.8), 0.15, 1.3 + drift * 0.6); // past the stack's two ends
       else dummy.position.set(side * (1.3 + drift * rand(i, 36) * 1.6), 1.6 + (rand(i, 37) - 0.3) * 1.8 * drift, 0.9 + rand(i, 38) * 1.4 * drift);
       dummy.rotation.set(i, i * 2, 0);
-      dummy.scale.setScalar(size);
+      dummy.scale.setScalar(size * 0.67);
       dummy.updateMatrix();
       puffs.current.setMatrixAt(i, dummy.matrix);
     }
@@ -258,7 +320,7 @@ export default function Press() {
   useLayoutEffect(() => {
     STRATA.forEach((hex, i) => {
       slabs.current.setColorAt(i, tint.set(hex ?? "#000000"));
-      lips.current.setColorAt(i, tint.set("#fbfdff"));
+      lips.current.setColorAt(i, tint.set("#fff3e0"));
     });
     dummy.scale.setScalar(0);
     dummy.updateMatrix();
@@ -274,17 +336,17 @@ export default function Press() {
 
   return (
     <group position={[SITE.x, ground, SITE.z]}>
-      <mesh geometry={geo.standing} material={ice} receiveShadow />
+      <mesh geometry={geo.standing} material={stone} receiveShadow />
       {[0, 1].map((n) => (
         <group key={n} ref={(g) => { jaws.current[n] = g; }} scale={[n ? -1 : 1, 1, 1]}>
-          <mesh geometry={geo.jaw} material={ice} receiveShadow />
-          <mesh ref={(m) => { icicles.current[n] = m; }} geometry={geo.ice} material={ice} />
+          <mesh geometry={geo.jaw} material={stone} receiveShadow />
+          <mesh ref={(m) => { chimes.current[n] = m; }} geometry={geo.chime} material={stone} />
         </group>
       ))}
-      <instancedMesh ref={slabs} args={[geo.slab, snow, STRATA.length]} receiveShadow />
-      <instancedMesh ref={lips} args={[geo.slab, snow, STRATA.length]} />
-      <mesh ref={bad} geometry={geo.bad} material={ice} />
-      <instancedMesh ref={puffs} args={[geo.puff, snow, PUFFS]} />
+      <instancedMesh ref={slabs} args={[geo.slab, strata, STRATA.length]} receiveShadow />
+      <instancedMesh ref={lips} args={[geo.slab, strata, STRATA.length]} />
+      <mesh ref={bad} geometry={geo.bad} material={stone} />
+      <instancedMesh ref={puffs} args={[geo.puff, sand, PUFFS]} />
     </group>
   );
 }
