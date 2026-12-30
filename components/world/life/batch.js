@@ -12,7 +12,7 @@ export const bare = (g) => {
 
 export function batch(shapes) {
   const list = Object.entries(shapes);
-  const material = litTint(new MeshStandardMaterial({ vertexColors: true, roughness: 0.7 }));
+  const material = litTint(new MeshStandardMaterial({ vertexColors: true, roughness: 0.7 }), { cut: false });
   material.userData.essential = true; // the boot's stand-in cannot place batched pieces (components/world/boot.js)
   const mesh = new BatchedMesh(list.reduce((n, [, [, count]]) => n + count, 0), list.reduce((n, [, [g]]) => n + g.attributes.position.count, 0), 0, material);
   const ids = {};
