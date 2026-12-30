@@ -1135,6 +1135,31 @@
         ],
         "caption": null
       }
+    },
+    {
+      "id": "p-uriel",
+      "section": "lab",
+      "local": true,
+      "name": "Uriel",
+      "tagline": "Fewest tokens in, same information out.",
+      "language": "Rust",
+      "url": "https://github.com/teerthsharma/uriel",
+      "more": null,
+      "claim": "A model should read a small, well-lit view of everything it knows, and be able to zoom to the exact line.",
+      "specs": [
+        {
+          "value": "1.000",
+          "label": "recall at 5 on 100 frozen queries"
+        },
+        {
+          "value": "52.7 MiB",
+          "label": "server peak"
+        }
+      ],
+      "tags": [],
+      "figure": {
+        "name": "uriel"
+      }
     }
   ]
 }

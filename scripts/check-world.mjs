@@ -4,7 +4,11 @@
 import { FUTURE_Z, FOUNTAIN_TRAVEL, GEYSER, HIGHWAY, LAND_COLLIDERS, PATHS, RIG, SIGNPOSTS, onHighway } from "../lib/world/land.js";
 import assert from "node:assert/strict";
 import { CatmullRomCurve3, Color, SRGBColorSpace, Vector3 } from "three";
-import { existsSync, readFileSync, readdirSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
+import { execFileSync } from "node:child_process";
+import { tmpdir } from "node:os";
+import { fileURLToPath } from "node:url";
+import { SITES } from "../lib/world/coast.js";
 import showcase from "../data/showcase.json" with { type: "json" };
 import { LOOK_BY_ID } from "../lib/world/looks.js";
 import { CUE_NAMES } from "../lib/world/cutscene/cues.js";
@@ -156,7 +160,7 @@ for (const p of PLACES) {
   const dock = dockPoint(p);
   assert.ok(p.district, `${p.id} has no district`);
   assert.equal(districtAt(dock.x, dock.z)?.id, p.district.id, `${p.id}'s dock is not in its district`);
-  assert.ok(p.id === "pr-polychrom-79" || dock.z <= 88, `${p.id}'s dock at z ${dock.z} puts the follow camera (21 m behind it) in the cloud bank that starts at z 108`);
+  assert.ok(p.id === "pr-polychrom-79" || p.id in SITES || dock.z <= 88, `${p.id}'s dock at z ${dock.z} puts the follow camera (21 m behind it) in the cloud bank that starts at z 108`);
   if (p.section === "lab") assert.match(p.radiation ?? "", /^#[0-9a-f]{6}$/i, `${p.id} has no radiation colour`);
 }
 for (const a of DISTRICTS) {
@@ -1560,6 +1564,23 @@ if (process.env.LOOP_TABLE) console.log("loop humans (win = 3 clean in a row wit
     for (const n of `${c.upstream} ${c.lab} ${c.orgs} ${c.results.map((r) => `${r.repo} ${r.quote}`).join(" ")}`.match(/\d[\d,]*(?:\.\d+)?/g)) assert.ok(json.includes(n), `the credit says ${n}, which showcase.json does not`);
     assert.ok(/honoured one/.test(LINE.text) && LINE.bold.every((b) => LINE.text.includes(b)), "the line and its bold words");
   }
+}
+
+// Uriel (the owner: the lighthouse that warms the palm coast): the last lab project, in its README's words, at its
+// coast site, and a new run of the extractor over a landing site that does not have it yet keeps it.
+{
+  const u = showcase.lab.at(-1), at = PLACE_BY_ID["p-uriel"];
+  assert.deepEqual([u.id, u.name, u.tagline, u.claim, u.language, u.url], ["p-uriel", "Uriel", "Fewest tokens in, same information out.", "A model should read a small, well-lit view of everything it knows, and be able to zoom to the exact line.", "Rust", "https://github.com/teerthsharma/uriel"]);
+  assert.deepEqual(u.specs, [{ value: "1.000", label: "recall at 5 on 100 frozen queries" }, { value: "52.7 MiB", label: "server peak" }]);
+  assert.deepEqual([at.x, at.z], SITES["p-uriel"]);
+  assert.ok(readFileSync(new URL("../components/world/monuments/index.js", import.meta.url), "utf8").includes(`${at.figure.name}: Uriel`), "Uriel has no building");
+  const dir = mkdtempSync(`${tmpdir()}/showcase-`);
+  mkdirSync(`${dir}/data`);
+  writeFileSync(`${dir}/data/showcase.json`, JSON.stringify(showcase));
+  for (const f of ["index.html", "work.html"]) writeFileSync(`${dir}/${f}`, "");
+  execFileSync(process.execPath, [fileURLToPath(new URL("extract-showcase.mjs", import.meta.url)), dir], { cwd: dir, stdio: "pipe" });
+  assert.deepEqual(JSON.parse(readFileSync(`${dir}/data/showcase.json`, "utf8")).lab, [u], "a new extract loses Uriel");
+  rmSync(dir, { recursive: true });
 }
 
 // Quality ladder: the renderer string picks the right first rung, and a rung

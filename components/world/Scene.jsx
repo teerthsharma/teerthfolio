@@ -86,7 +86,7 @@ function Buildings() {
               <group scale={LAB_SCALE}>
                 <Building place={place} />
               </group>
-              <LabDecor place={place} radius={place.radius} />
+              {place.id !== "p-uriel" && <LabDecor place={place} radius={place.radius} />}
             </>
           ) : (
             Building && <Building place={place} />

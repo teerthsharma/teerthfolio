@@ -24,6 +24,7 @@ import Sigmoid from "./Sigmoid";
 import Smatrix from "./Smatrix";
 import Transport from "./Transport";
 import Units from "./Units";
+import Uriel from "./Uriel";
 import Witness from "./Witness";
 
 export const SCULPTURES = {
@@ -51,4 +52,5 @@ export const SCULPTURES = {
   link: Link, // tangle
   asmodeus: Asmodeus, // Asmodeus
   sigmoid: Sigmoid, // sigmoid
+  uriel: Uriel, // Uriel
 };
