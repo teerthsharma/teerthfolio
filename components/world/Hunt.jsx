@@ -49,7 +49,7 @@ export default function Hunt() {
       if (seat >= 0 && light(seat)) {
         live.echo = { n: live.echo.n + 1, seat, x: echoes[seat].x, z: echoes[seat].z, at: t };
         live.cheer.n += 1;
-        Object.assign(live.cheer, { x: s.x, z: s.z });
+        Object.assign(live.cheer, { x: echoes[seat].x, z: Math.min(s.z, echoes[seat].z) - 5 }); // far side of the pup, so the paper never falls across its face
         s.impact = Math.max(s.impact, 0.4);
         setUi({ caught: story.caught.length, say: { text: ECHOES[seat].say, n: ++said } });
       }
