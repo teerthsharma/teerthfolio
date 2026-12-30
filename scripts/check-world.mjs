@@ -6,7 +6,7 @@ import assert from "node:assert/strict";
 import { CatmullRomCurve3, Color, SRGBColorSpace, Vector3 } from "three";
 import { existsSync, readFileSync, readdirSync } from "node:fs";
 import showcase from "../data/showcase.json" with { type: "json" };
-import { CAUSEWAY, DEPTH, LAGOON, LEVEL, PROMENADE, SHORE, SITES, VILLAS, lagoonAt, lagoonDepth, sandAt } from "../lib/world/coast.js";
+import { CAUSEWAY, DEPTH, LAGOON, LEVEL, PROMENADE, SHORE, SITES, SPURS, VILLAS, lagoonAt, lagoonDepth, sandAt } from "../lib/world/coast.js";
 import { SITE as ROOKERY } from "../lib/world/rookery.js";
 import { RIDGES as SASTRUGI_RIDGES } from "../lib/world/sastrugi.js";
 import { WILD_COLLIDERS } from "../lib/world/wild.js";
@@ -1835,6 +1835,9 @@ console.log(`world check passed: quality ladder, cutscene cards and moves, bridg
     if (lagoonDepth(x, z) > 0.8) assert.ok(heightAt(x, z) <= LEVEL - 0.03, `the ford breaks the water at ${x.toFixed(1)}, ${z.toFixed(1)} (${heightAt(x, z).toFixed(3)})`);
     if (i === 0 || i === 40) assert.ok(lagoonDepth(x, z) < 0.6, `the ford ends in the water at ${x}, ${z}`);
   }
+  const kerb = new CatmullRomCurve3(PROMENADE.line.map(([x, z]) => new Vector3(x, 0, z))).getSpacedPoints(200);
+  const docks = [...PLACES.map(dockPoint), ...Object.values(SITES).map(([x, z]) => ({ x, z: z + 6.6 }))];
+  for (const [x, z] of SPURS.flatMap((s) => [s.from, s.to])) assert.ok(kerb.some((p) => Math.hypot(p.x - x, p.z - z) <= PROMENADE.width / 2 + 0.5) || docks.some((d) => Math.hypot(d.x - x, d.z - z) < 0.3), `a stepping-stone spur ends nowhere at ${x}, ${z}`);
   const toys = buildToys();
   for (const p of [...toys.tnt, ...toys.stacks.flatMap((q) => q.base), ...toys.bowling.pins, ...toys.cones]) assert.ok(Math.hypot(p.x - ROOKERY.x, p.z - ROOKERY.z) >= ROOKERY.radius + 3, `a ${p.kind} stands in the rookery at ${p.x.toFixed(1)}, ${p.z.toFixed(1)}`);
   const snowy = [...Object.values(buildGroups()).flat(), ...buildFlock(), ...toys.cones, ...toys.tnt, ...SASTRUGI_RIDGES, ...WILD_COLLIDERS];

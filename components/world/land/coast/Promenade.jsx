@@ -4,12 +4,12 @@
 
 import { useMemo } from "react";
 import { BufferGeometry, CatmullRomCurve3, Color, Float32BufferAttribute, Vector3 } from "three";
-import { CAUSEWAY, LEVEL, PROMENADE, SITES } from "../../../../lib/world/coast";
-import { PLACE_BY_ID, dockPoint } from "../../../../lib/world/places";
+import { CAUSEWAY, LEVEL, PROMENADE, SPURS, fordAt, sandAt } from "../../../../lib/world/coast";
 import { heightAt } from "../../../../lib/world/terrain";
 import { mat } from "../../palette";
 
 const CORAL = new Color("#f58c75"), CREAM = new Color("#fffdf8"), KERB = new Color("#ee7a66");
+const ICING = new Color("#ffead6"), PALE = new Color("#ffc4b4"), WET = new Color("#c9604f"), WHITE = new Color("#ffffff");
 const HALF = PROMENADE.width / 2, KERB_WIDE = 0.25;
 const MAT = mat("#ffffff", { vertexColors: true, flat: false, roughness: 0.85 });
 
@@ -48,35 +48,49 @@ function tiles() {
       tri(KERB, rim(k, HALF), rim(k + 1, HALF + KERB_WIDE), rim(k + 1, HALF));
     }
   }
-  // round stones, their tops just clear of the sand and the water
-  const stone = (x, z, colour, r) => {
-    const top = Math.max(heightAt(x, z), LEVEL) + 0.045;
-    const rim = (k, y) => [x + r * Math.cos(k * 0.628), y, z - r * Math.sin(k * 0.628)];
-    for (let k = 0; k < 10; k++) {
-      tri(colour, [x, top, z], rim(k, top), rim(k + 1, top));
-      tri(colour, rim(k, top), rim(k, top - 0.12), rim(k + 1, top));
-      tri(colour, rim(k + 1, top), rim(k, top - 0.12), rim(k + 1, top - 0.12));
+  // round stones: a top, then rings down and out from it, each [radius, height, colour]
+  const stone = (x, z, top, r, colour, rings) => {
+    const rim = (k, q, y) => [x + q * Math.cos(k * 0.628), y, z - q * Math.sin(k * 0.628)];
+    for (let k = 0; k < 10; k++) tri(colour, [x, top, z], rim(k, r, top), rim(k + 1, r, top));
+    let [q0, y0] = [r, top];
+    for (const [q1, y1, band] of rings) {
+      for (let k = 0; k < 10; k++) {
+        tri(band, rim(k, q0, y0), rim(k, q1, y1), rim(k + 1, q0, y0));
+        tri(band, rim(k + 1, q0, y0), rim(k, q1, y1), rim(k + 1, q1, y1));
+      }
+      [q0, y0] = [q1, y1];
     }
   };
+  // a spur's stone, its top just clear of the ground: coral on sand, cream in a coral rim on snow
+  const flag = (x, z, colour) => {
+    const top = Math.max(heightAt(x, z), LEVEL) + 0.045;
+    if (sandAt(x, z) < 0.5) stone(x, z, top, 0.32, ICING, [[0.39, top, CORAL], [0.39, top - 0.12, KERB]]);
+    else stone(x, z, top, 0.38, colour, [[0.38, top - 0.12, colour]]);
+  };
+  // the ford's stand up out of the water: a pale bevel, a wet band at the waterline, sides to the bed and a foam ring
   const [[ax, az], [bx, bz]] = CAUSEWAY;
   for (let i = 0; i < 8; i++) {
     const f = i / 7, side = (i % 2 ? 1 : -1) * 0.22;
-    stone(ax + (bx - ax) * f + side, az + (bz - az) * f, i % 2 ? CORAL : CREAM, 0.44);
+    const x = ax + (bx - ax) * f + side, z = az + (bz - az) * f, colour = i % 2 ? CORAL : CREAM;
+    const top = LEVEL + 0.12, bed = Math.min(heightAt(x, z), LEVEL) - 0.03;
+    stone(x, z, top, 0.45, colour, [[0.55, top - 0.05, i % 2 ? PALE : WHITE], [0.55, LEVEL + 0.03, colour], [0.55, LEVEL - 0.03, WET], [0.55, bed, KERB]]);
+    for (let k = 0; k < 10; k++) {
+      const foam = (j, q) => [x + q * Math.cos(j * 0.628), LEVEL + 0.012, z - q * Math.sin(j * 0.628)];
+      tri(WHITE, foam(k, 0.57), foam(k, 0.68), foam(k + 1, 0.57));
+      tri(WHITE, foam(k + 1, 0.57), foam(k, 0.68), foam(k + 1, 0.68));
+    }
   }
-  // the spurs: from each dock and from the ford's south end to the kerb
+  // the spurs, clear of the kerb and of the ford's own stones
   const along = curve.getSpacedPoints(200);
-  const off = (x, z) => Math.min(...along.map((q) => Math.hypot(q.x - x, q.z - z))) > HALF + KERB_WIDE + 0.35;
-  const spurs = Object.entries(SITES).map(([id, [x, z]]) => {
-    const d = PLACE_BY_ID[id] ? dockPoint(PLACE_BY_ID[id]) : { x, z: z + 6.6 };
-    return [[d.x, d.z], id === "pr-zstd-4724" ? [-77.5, 74.9] : id === "p-uriel" ? [-23, 105.2] : [x, z + 13]];
-  });
-  for (const line of [...spurs, [CAUSEWAY[1], [-54.35, 84.7], [-55, 95.5]]]) {
-    let next = line[0] === CAUSEWAY[1] ? 1.1 : 0.4, n = 0;
+  const off = (x, z) => fordAt(x, z) < 0.5 && Math.min(...along.map((q) => Math.hypot(q.x - x, q.z - z))) > HALF + KERB_WIDE + 0.35;
+  for (const { from, bends = [], to, gap = 0.4 } of SPURS) {
+    const line = [from, ...bends, to];
+    let next = gap, n = 0;
     for (let i = 1; i < line.length; i++) {
       const [px, pz] = line[i - 1], [qx, qz] = line[i], run = Math.hypot(qx - px, qz - pz);
       for (; next < run; next += 1.05) {
         const x = px + ((qx - px) * next) / run, z = pz + ((qz - pz) * next) / run;
-        if (off(x, z)) stone(x, z, n++ % 2 ? KERB : CORAL, 0.38);
+        if (off(x, z)) flag(x, z, n++ % 2 ? KERB : CORAL);
       }
       next -= run;
     }

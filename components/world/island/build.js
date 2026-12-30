@@ -211,7 +211,9 @@ function coastBand(from, to, y, colorAt, skipRiver) {
   for (let i = 0; i < SEA_SEGS; i++) {
     const w0 = line[i];
     const w1 = line[i + 1];
-    if (!w0 || !w1 || (skipRiver && (w0.river || w1.river))) continue;
+    const a = (i / SEA_SEGS) * Math.PI * 2;
+    // skipRiver is the foam's: no foam on the river's mouth, nor under the palm beach's own surf
+    if (!w0 || !w1 || (skipRiver && (w0.river || w1.river || beachAt(Math.cos(a) * w0.r, Math.sin(a) * w0.r) > 0.5))) continue;
     const quad = [[at(i, from), 0], [at(i + 1, from), 0], [at(i, to), 1], [at(i + 1, to), 0 + 1], [at(i, to), 1], [at(i + 1, from), 0]];
     for (const [p, t] of quad) {
       positions.push(...p);

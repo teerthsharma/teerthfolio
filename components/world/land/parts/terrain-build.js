@@ -14,7 +14,7 @@
 
 // No React and no DOM here: ground.worker.js runs it off the main thread.
 import { BufferAttribute, BufferGeometry, Color, Float32BufferAttribute } from "three";
-import { sandAt } from "../../../../lib/world/coast";
+import { sandAt, sandEdge } from "../../../../lib/world/coast";
 import { ISLAND_RADIUS, ZONES } from "../../../../lib/world/places";
 import { beachAt, fbm, groundAt, KEEP_TOP } from "../../../../lib/world/terrain";
 import { regionChannels, regionWeights, zoneWeights } from "../../../../lib/world/regions";
@@ -26,6 +26,7 @@ const X0 = -140;
 const X1 = 140;
 const Z0 = -152;
 const Z1 = 140;
+const CUT = 4; // a triangle on the sand's edge becomes CUT x CUT
 const CULL_Y = -1; // a cell whose four corners are all deeper than this, out at sea (under the opaque sea), is not drawn
 
 // Directions from the land up to the camera, over every view it ever takes
@@ -159,14 +160,22 @@ function zoneTint(out, x, z, shade = 0, scale = 1) {
   return out.lerp(zoneMix.multiplyScalar(1 / sum), t * scale * (k / sum));
 }
 
-// Sand over whatever the ground wears, snow melting into it in wet patches. Returns how much sand lies here.
+// Metres of sand past the melting edge: the wandering outline broken into rounded tongues and a few loose snow islands.
+const melt = (x, z) => {
+  const d = sandEdge(x, z);
+  return d < -3 ? d : d + (fbm(x / 2, z / 2) - 0.5) * 9 * s01(5, 1.5, d);
+};
+
+// Sand over whatever the ground wears: a crisp edge with a thin wet rim inside it. Past the rim, only where there is
+// beach. Returns how much sand lies here.
 function sandTint(out, x, z, h) {
   const s = sandAt(x, z);
-  if (s <= 0) return 0;
-  const melt = s01(0.05, 0.95, s + (fbm(x / 1.9, z / 1.9) - 0.5) * 1.3);
-  dry.copy(K.sand).lerp(K.sandWarm, s01(0.4, 0.65, fbm(x / 9, z / 6 + 4))).lerp(K.sandWet, s01(-0.14, -0.25, h)).lerp(K.lagoonBed, s01(-0.16, -0.28, h) * s01(110, 104, Math.hypot(x, z)));
-  out.lerp(K.sandWet, 0.55 * s01(0, 0.5, melt)).lerp(dry, s01(0.3, 0.8, melt));
-  return s;
+  if (s <= 0 && melt(x, z) <= -0.2) return 0;
+  const r = Math.hypot(x, z), shore = r > ISLAND_RADIUS - 7 ? 1 + (beachAt(x, z) - 1) * s01(ISLAND_RADIUS - 7, ISLAND_RADIUS, r) : 1;
+  const w = s01(0.35, 0.95, shore), m = melt(x, z);
+  dry.copy(K.sand).lerp(K.sandWarm, s01(0.4, 0.65, fbm(x / 9, z / 6 + 4))).lerp(K.sandWet, Math.max(0.65 * s01(0.75, 0.35, m), s01(-0.14, -0.25, h))).lerp(K.lagoonBed, s01(-0.16, -0.28, h) * s01(110, 104, r));
+  out.lerp(dry, w * s01(-0.2, 0.2, m));
+  return s * w;
 }
 const dry = new Color();
 
@@ -178,6 +187,7 @@ function plainColor(out, x, z, h, g) {
   if (g.gap >= 0) zoneTint(out, x, z);
   out.lerp(K.oldIce, 0.6 * g.oldBed);
   if (g.gap < 1.8) out.lerp(K.wet, s01(1.8, 0, g.gap) * 0.85);
+  out.lerp(K.cliff, g.cliff); // the ice cliff, where the bank slopes into the beach
   return regionTint(out, x, z);
 }
 
@@ -244,6 +254,7 @@ export function buildTerrain() {
   const RG = new Array(n * 4);
   const SAND = new Array(n); // ripple strength: sand near the sea
   const c = new Color();
+  const bare = new Float32Array(n * 3); // the colour before the sand
   const g = {};
   const at = (i) => INFO_KEYS.forEach((k, j) => (g[k] = info[i * INFO_KEYS.length + j]));
   for (let i = 0; i < n; i++) {
@@ -251,6 +262,7 @@ export function buildTerrain() {
     regionWeights(pos[i * 3], pos[i * 3 + 2], W);
     const x = pos[i * 3], z = pos[i * 3 + 2];
     plainColor(c, x, z, pos[i * 3 + 1], g);
+    c.toArray(bare, i * 3);
     const s = sandTint(c, x, z, pos[i * 3 + 1]);
     COL[i * 3] = c.r;
     COL[i * 3 + 1] = c.g;
@@ -267,10 +279,37 @@ export function buildTerrain() {
   }
   const index = [];
   const avg = {};
+  // A plain triangle on the sand's edge is cut into CUT x CUT, so the edge and its rim are finer than the 1 m grid.
+  // Its sides stay straight lines, so it meets its neighbours without a crack.
+  const near = new Float32Array(n);
+  for (let i = 0; i < n; i++) near[i] = melt(pos[i * 3], pos[i * 3 + 2]);
+  const edgy = (tri) => Math.min(...tri.map((i) => near[i])) < 1.5 && Math.max(...tri.map((i) => near[i])) > -1;
+  const cut = (tri) => {
+    const row = [];
+    for (let a = 0; a <= CUT; a++)
+      for (let b = 0; a + b <= CUT; b++) {
+        const w = [(CUT - a - b) / CUT, a / CUT, b / CUT];
+        const mix = (from, size, k) => w[0] * from[tri[0] * size + k] + w[1] * from[tri[1] * size + k] + w[2] * from[tri[2] * size + k];
+        const x = mix(pos, 3, 0), h = mix(pos, 3, 1), z = mix(pos, 3, 2);
+        c.setRGB(mix(bare, 3, 0), mix(bare, 3, 1), mix(bare, 3, 2));
+        sandTint(c, x, z, h);
+        (row[a] ??= []).push(P.length / 3);
+        P.push(x, h, z);
+        N.push(mix(gridNormal, 3, 0), mix(gridNormal, 3, 1), mix(gridNormal, 3, 2));
+        COL.push(c.r, c.g, c.b);
+        for (let k = 0; k < 4; k++) RG.push(mix(RG, 4, k));
+        SAND.push(mix(SAND, 1, 0));
+      }
+    for (let a = 0; a < CUT; a++)
+      for (let b = 0; a + b < CUT; b++) {
+        index.push(row[a][b], row[a + 1][b], row[a][b + 1]);
+        if (a + b + 1 < CUT) index.push(row[a + 1][b], row[a + 1][b + 1], row[a][b + 1]);
+      }
+  };
   for (let k = 0; k < cells.length; k += 2) {
     const tris = cells[k];
     if (!cells[k + 1]) {
-      index.push(...tris);
+      for (const tri of [tris.slice(0, 3), tris.slice(3)]) if (edgy(tri)) cut(tri); else index.push(...tri);
       continue;
     }
     for (let t = 0; t < 6; t += 3) {

@@ -4,33 +4,37 @@
 
 import { useFrame } from "@react-three/fiber";
 import { useMemo } from "react";
-import { BufferGeometry, CatmullRomCurve3, DoubleSide, Float32BufferAttribute, MeshBasicMaterial, Vector3 } from "three";
-import { LAGOON, LEVEL, SHORE, lagoonAt, lagoonDepth } from "../../../../lib/world/coast";
+import { BufferGeometry, CatmullRomCurve3, DoubleSide, Float32BufferAttribute, MeshBasicMaterial, Vector2, Vector3 } from "three";
+import { LAGOON, LEVEL, SHORE, fordAt, lagoonAt, lagoonDepth } from "../../../../lib/world/coast";
 import { ISLAND_RADIUS as R } from "../../../../lib/world/places";
-import { SEA_Y, heightAt } from "../../../../lib/world/terrain";
+import { live } from "../../../../lib/world/store";
+import { SEA_Y, beachAt, heightAt } from "../../../../lib/world/terrain";
 
 const STREAMS = [
   [[-58, 60], [-54.5, 64.5], [-54, 69], [-52, 74]],
   [[-33, 67], [-31.5, 71.5], [-34, 75], [-34, 80]],
   [[-91, 59], [-93, 66], [-98, 72], [-99, 79], [-104, 84]],
+  [[-13, 88], [-16, 87.2], [-18.5, 84.6], [-22.5, 83.4]], // off the east snow into the lagoon
 ];
 
 const time = { value: 0 };
+const pup = { value: new Vector2(1e4, 1e4) };
 const clamp01 = (t) => Math.min(1, Math.max(0, t));
 const geometry = (position, data) => new BufferGeometry()
   .setAttribute("position", new Float32BufferAttribute(position, 3))
-  .setAttribute("aData", new Float32BufferAttribute(data, 2));
+  .setAttribute("aData", new Float32BufferAttribute(data, 3));
 
 function sheet(body) {
   // the shader sets its own alpha; opacity 0.5 only tells the light export that water casts no shadow
   const m = new MeshBasicMaterial({ transparent: true, opacity: 0.5, depthWrite: false, side: DoubleSide, toneMapped: false });
   m.onBeforeCompile = (s) => {
     s.uniforms.uTime = time;
+    s.uniforms.uPup = pup;
     s.vertexShader = s.vertexShader
-      .replace("#include <common>", "#include <common>\nattribute vec2 aData;\nvarying vec2 vData;\nvarying vec2 vAt;")
+      .replace("#include <common>", "#include <common>\nattribute vec3 aData;\nvarying vec3 vData;\nvarying vec2 vAt;")
       .replace("#include <begin_vertex>", "#include <begin_vertex>\nvData = aData;\nvAt = position.xz;");
     s.fragmentShader = s.fragmentShader
-      .replace("#include <common>", "#include <common>\nuniform float uTime;\nvarying vec2 vData;\nvarying vec2 vAt;\nvec3 lin(int r, int g, int b) { return pow(vec3(r, g, b) / 255.0, vec3(2.2)); }")
+      .replace("#include <common>", "#include <common>\nuniform float uTime;\nuniform vec2 uPup;\nvarying vec3 vData;\nvarying vec2 vAt;\nvec3 lin(int r, int g, int b) { return pow(vec3(r, g, b) / 255.0, vec3(2.2)); }")
       .replace("#include <color_fragment>", body);
   };
   m.customProgramCacheKey = () => body;
@@ -38,7 +42,7 @@ function sheet(body) {
 }
 
 // aData: metres inside the lagoon's edge and 0, or on a stream: across it (-1..1) and 1 + its fade.
-// Three steps of colour, a slow net of light, foam where water meets sand.
+// Three steps of colour, a slow net of light, foam where water meets sand, and rings round the wading pup.
 const LAGOON_MAT = sheet(`
   float m = vData.x, t = uTime;
   if (vData.y > 0.5) {
@@ -52,24 +56,30 @@ const LAGOON_MAT = sheet(`
     float patches = 0.5 + 0.5 * sin(vAt.x * 0.7 + t * 0.2) * sin(vAt.y * 0.9 - t * 0.15);
     col = mix(col, vec3(1.0), 0.2 * patches * (1.0 - smoothstep(0.0, 0.2, abs(net))));
     float foam = 1.0 - smoothstep(0.035, 0.09, abs(m - 0.74 - 0.05 * sin(t * 1.3 + vAt.x * 1.7 + vAt.y)));
+    vec2 p = vAt - uPup;
+    float d = length(p) + 0.05 * sin(5.0 * atan(p.y, p.x) + 3.0 * t), g = fract(t * 0.5), wet = step(0.78, m);
+    col = mix(col, lin(190, 242, 234), 0.5 * wet * (1.0 - smoothstep(0.6, 0.95, d)));
+    float ring = max(0.95 * (1.0 - smoothstep(0.05, 0.12, abs(d - 0.95))), 0.6 * (1.0 - g) * (1.0 - smoothstep(0.04, 0.1, abs(d - 0.95 - 1.1 * g))));
+    foam = max(foam, ring * wet);
     diffuseColor = vec4(mix(col, vec3(1.0), foam), max(a, foam * 0.95));
   }
 `);
 
-// aData: metres along the shore, radius. A wave runs up the sand and slides back; clear water behind it, the sea's own further out.
-const U0 = (SHORE.from * R).toFixed(1), U1 = (SHORE.to * R).toFixed(1);
+// aData: metres along the shore, radius, how much beach there is. A wave runs up the sand and slides back; clear water behind it, the sea's own further out.
 const SURF_MAT = sheet(`
   float u = vData.x, r = vData.y, t = uTime;
   float run = pow(0.5 + 0.5 * sin(t * 1.05 + u * 0.07), 1.6);
-  float edge = ${(R + 1.4).toFixed(1)} - 3.0 * run + 0.25 * sin(u * 0.8) + 0.15 * sin(u * 2.1 + t);
+  float edge = ${(R + 0.6).toFixed(1)} - 2.2 * run + 0.25 * sin(u * 0.8) + 0.15 * sin(u * 2.1 + t);
   float out_ = sqrt(clamp((r - edge) / (${(R + 3).toFixed(1)} - edge), 0.0, 1.0));
-  float ends = smoothstep(${U0}, ${(+U0 + 7).toFixed(1)}, u) * (1.0 - smoothstep(${(+U1 - 7).toFixed(1)}, ${U1}, u));
+  float ends = vData.z;
   float wet = step(edge, r) * (1.0 - smoothstep(${(R + 4).toFixed(1)}, ${(R + 6).toFixed(1)}, r)) * ends;
   float foam = step(edge, r) * (1.0 - step(edge + 0.2 + 0.16 * sin(u * 1.7 - t * 0.8) * sin(u * 0.53), r));
   float line = ${(R + 4).toFixed(1)} - 1.6 * fract(t * 0.13) + 0.3 * sin(u * 0.45);
   foam = max(foam, 0.7 * (1.0 - smoothstep(0.1, 0.28, abs(r - line))));
   vec3 water = mix(lin(112, 228, 242), lin(54, 180, 212), out_);
-  diffuseColor = vec4(mix(water, vec3(1.0), foam), max(wet * mix(0.35, 0.9, out_), foam * ends));
+  // solid past the sand's own waterline: the edge where the sea's plane meets the ground never shows through
+  float body = max(mix(0.35, 0.9, out_), smoothstep(${(R + 0.2).toFixed(1)}, ${(R + 0.95).toFixed(2)}, r));
+  diffuseColor = vec4(mix(water, vec3(1.0), foam), max(wet * body, foam * ends));
 `);
 
 function lagoon() {
@@ -81,7 +91,8 @@ function lagoon() {
       const cell = [[x, z], [x, z + STEP], [x + STEP, z], [x + STEP, z], [x, z + STEP], [x + STEP, z + STEP]];
       const depth = cell.map(([a, b]) => lagoonDepth(a, b));
       if (Math.max(...depth) < 0.5) continue;
-      cell.forEach(([a, b], i) => { p.push(a, LEVEL, b); d.push(depth[i], 0); });
+      // over the ford the depth reads as the clear, pale step: a light path from bank to bank
+      cell.forEach(([a, b], i) => { p.push(a, LEVEL, b); d.push(depth[i] - Math.max(0, depth[i] - 0.9) * fordAt(a, b), 0, 0); });
     }
   for (const line of STREAMS) {
     const curve = new CatmullRomCurve3(line.map(([x, z]) => new Vector3(x, 0, z)));
@@ -90,7 +101,7 @@ function lagoon() {
     const at = (u) => {
       const q = curve.getPointAt(u), t = curve.getTangentAt(u), w = (0.2 + 0.45 * u) * clamp01((u * length) / 2.5);
       const fade = Math.min(clamp01((u * length) / 2), clamp01((R - 0.5 - Math.hypot(q.x, q.z)) / 2.5), clamp01((1.8 - lagoonDepth(q.x, q.z)) / 0.9));
-      return [-1, 1].map((side) => [q.x - t.z * w * side, q.z + t.x * w * side, side, 1 + fade]);
+      return [-1, 1].map((side) => [q.x - t.z * w * side, q.z + t.x * w * side, side, 1 + fade, 0]);
     };
     for (let i = 0; i < 28; i++) {
       const [a, b] = at(i / 28), [c, e] = at((i + 1) / 28);
@@ -106,10 +117,18 @@ function lagoon() {
 function surf() {
   const p = [], d = [];
   const COLS = 80, ROWS = [-3, -2, -1, 0, 1, 2, 3, 4.5, 6];
+  const angle = (i) => SHORE.from - 0.11 + ((SHORE.to - SHORE.from + 0.22) * i) / COLS;
+  // the sea's own waterline, metres past where it lies on the open beach: the wave follows it round both ends
+  const shift = Array.from({ length: COLS + 1 }, (_, i) => {
+    let r = R - 1;
+    while (r < R + 7 && heightAt(Math.cos(angle(i)) * r, Math.sin(angle(i)) * r) > SEA_Y) r += 0.1;
+    return r - (R + 1.1);
+  });
   const at = (i, j) => {
-    const a = SHORE.from + ((SHORE.to - SHORE.from) * i) / COLS, r = R + ROWS[j];
-    const x = Math.cos(a) * r, z = Math.sin(a) * r;
-    return [[x, Math.max(heightAt(x, z), SEA_Y) + 0.06, z], [a * R, r]];
+    const a = angle(i), r = R + ROWS[j];
+    const x = Math.cos(a) * (r + shift[i]), z = Math.sin(a) * (r + shift[i]);
+    // water never climbs: flat at the rim's level up a bank, and gone before the bank starts
+    return [[x, Math.min(Math.max(heightAt(x, z), SEA_Y), 0) + 0.06, z], [a * R, r, clamp01((beachAt(Math.cos(a) * R, Math.sin(a) * R) - 0.35) / 0.35)]];
   };
   for (let i = 0; i < COLS; i++)
     for (let j = 0; j + 1 < ROWS.length; j++)
@@ -120,7 +139,10 @@ function surf() {
 export default function CoastWater() {
   const water = useMemo(lagoon, []);
   const beach = useMemo(surf, []);
-  useFrame(({ clock }) => { time.value = clock.elapsedTime; });
+  useFrame(({ clock }) => {
+    time.value = clock.elapsedTime;
+    pup.value.set(live.seal.x, live.seal.z);
+  });
   return (
     <>
       <mesh name="coast-lagoon" geometry={water} material={LAGOON_MAT} />
