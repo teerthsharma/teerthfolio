@@ -318,3 +318,17 @@ Bystanders say things as the pup goes by: the lines in `data/banter.json`, by pl
 - Three catches make the echoes chatty: a woken statue in the hideout mutters one line to a pup that sits near it.
 - A pure `stepBanter` in `lib/world/banter.js` holds the rules, with a check in `scripts/check-story.mjs` seen failing first.
 - The film of `p-aether-lang` gains the first exchange about the strongest, if its manifest has room for it without overlapping another line (`lib/film/p-aether-lang.js`; the picture is not painted again).
+
+### Task 18: the first minute
+
+A stranger who only presses W should be inside the story within a minute. In the playtest nobody took an echo for something to chase, the first key press drove the pup into the igloo's film, and an idle pup under its halo looked dead.
+
+- **No film on the first key press.** No film starts until the pup has once been 20 m from where it woke. The spawn film and a place opened on purpose are not touched.
+- **The first echo comes to the visitor.** For a visitor who has met none: 3 s after the pup first moves, one echo runs across the picture 10 to 14 m ahead of the pup, on the side the camera sees. It stops, turns, looks at the pup for 1.2 s, gives one hop and the two-note call. It waits until the pup is within 7 m or 6 s have passed, bolts 12 m, stops, looks back. After the second bolt its own way of getting away takes over where it stands. Pure rules in `lib/world/echoes.js`, a check in `scripts/check-story.mjs` seen failing first; the rule holds for 200 seeded walks.
+- **It is easy to see.** Until the first catch that echo carries a brighter rim and a short tail of light on the snow, in its own ghost colour, on every look of the island.
+- **The ring of seats shows from the first sighting,** dim, with one place slowly breathing, so that a catch has somewhere to go. Unlit places have a contrast of at least 3 : 1 against the snow.
+- **After the first catch the way is lit.** The echo runs to its seat along the trail to the hideout and small lanterns of its colour light behind it, one after the other, and stay until the pup has been there.
+- **The twelfth cushion.** In the hall one cushion is empty and warm; the red cloud leans a little toward the pup and pulls single flakes to itself, more with every echo that is home.
+- **An idle pup sleeps.** Instead of the halo a small bubble grows and shrinks at its nose and pops when it wakes. The halo stays for whatever else uses it.
+- **The title** stands clear of the hideout's mouth on a 1280 x 720 screen and leaves when the pup moves.
+- No text explains any of it. Reduced motion: the echo is there and looks, without the hop and the tail.
