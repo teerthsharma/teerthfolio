@@ -24,6 +24,7 @@ import { groundPending } from "./land/ground";
 import Atmosphere from "./Atmosphere";
 import { openBoot } from "./boot";
 import CameraRig from "./CameraRig";
+import CoastProps from "./land/coast/Props";
 import Districts from "./Districts";
 import Controller from "./Controller";
 import Below from "./Below";
@@ -255,6 +256,7 @@ export default function Scene() {
           <Sea />
           <Harbour />
           <Districts />
+          <CoastProps />
           <Buildings />
           <SpawnStatue />
           <Props />

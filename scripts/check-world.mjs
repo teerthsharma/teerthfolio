@@ -1793,4 +1793,26 @@ for (const [k, g] of Object.entries(buildConcreteWall())) assert.ok(g, `dam-wall
   }
 }
 
+// The palm coast's props (lib/world/coast-props.js): solid where they stand, off every dock and walk, the flamingo alone in
+// the water, no crown between the camera and a dock, and inside their budget of draws and triangles.
+{
+  const { SITES, PROMENADE, VILLAS, lagoonAt, sandAt } = await import("../lib/world/coast.js");
+  const { COAST_COLLIDERS, CROWN_HIDES, DOCKS, PALMS, SITE_R, FLAMINGO, blinds, toLine } = await import("../lib/world/coast-props.js");
+  const { coastBudget } = await import("../components/world/land/coast/props-geo.js");
+  const mine = LAND_COLLIDERS.filter((c) => c.land === "coast");
+  assert.ok(mine.length === COAST_COLLIDERS.length && VILLAS.every(([x, z]) => mine.some((c) => c.x === x && c.z === z)), "the coast's villas, palms and parasols are not solid");
+  for (const { x, z, radius } of mine) {
+    const at = `the coast's prop at ${x.toFixed(1)}, ${z.toFixed(1)}`;
+    for (const [id, [sx, sz]] of Object.entries(SITES)) assert.ok(Math.hypot(x - sx, z - sz) >= SITE_R[id] + radius + 0.3, `${at} stands in ${id}`);
+    for (const [dx, dz] of DOCKS) assert.ok(Math.hypot(x - dx, z - dz) >= radius + MOTION.sealRadius + 0.6, `${at} stands on a dock`);
+    assert.ok(toLine(PROMENADE.line, x, z) >= PROMENADE.width / 2 + radius, `${at} stands on the promenade`);
+    const float = x === FLAMINGO[0] && z === FLAMINGO[1];
+    assert.ok(float ? lagoonAt(x, z) > 0.5 : lagoonAt(x, z) === 0 && sandAt(x, z) > 0.6, `${at} is ${float ? "not afloat" : "not on dry sand"}`);
+  }
+  assert.ok(PALMS.length >= 24, `only ${PALMS.length} palms: not rows`);
+  for (const [x, z] of PALMS) assert.ok(!blinds(x, z, ...CROWN_HIDES), `the palm at ${x.toFixed(1)}, ${z.toFixed(1)} hides a docked pup from the camera`);
+  const { draws, tris } = coastBudget();
+  assert.ok(draws <= 24 && tris <= 55000, `the coast's props cost ${draws} draws and ${tris} triangles`);
+}
+
 console.log(`world check passed: quality ladder, cutscene cards and moves, bridges, ${PLACES.length} places, dry docks, river source to sea, dam holds, moat fed from the reservoir, districts, radiation everywhere, river between MujoRush and the Google range, trails and bridges, motion, walls, rim, docks, props, toys (TNT, stack, pins, cones), throttle, glide, skid, reaction, bump, arrival, drift, yaw cap, river ride, river exit, island river ride, the whirlpool, the geyser, the highway, MujoRush is solid, mutation looks, the Covenant's meadow and the rig at sea, ${UPSTREAM_COUNT.toLowerCase()} landings in every copy`);
