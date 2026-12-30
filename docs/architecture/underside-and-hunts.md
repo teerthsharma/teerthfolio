@@ -47,14 +47,18 @@ The eleventh catch plays the finale once (`stepFinale` in `lib/world/story.js`, 
 
 The floor is one plane and one shader (`components/world/below/Floor.jsx`), and it fills the screen, so its cost is the domain's cost. Over lava the view ray is walked down one block, to the wall or the surface it meets. `Scatter.jsx` stands the braziers, basalt, amber, fungus trees and lava falls, `Air.jsx` the embers, `components/world/seal/Horns.jsx` the horns.
 
-Measured in Chrome on Intel UHD Graphics at 1440 x 900, High quality pinned, mean of 4 s:
+Measured at `d7965b22` in Chrome on Intel UHD Graphics, 1440 x 900 at full resolution, High quality pinned (`look=3`), lowest and highest mean of six runs of 2 s:
 
-| At | Before the textures | Now | Without the floor |
-|---|---|---|---|
-| Sealvin Labs, `at=0,20` | 25.8 ms | 11.2 to 12.0 ms | 6.2 ms |
-| the paper, `at=-40,24` | not measured | 9.8 to 10.0 ms | 6.1 ms |
+| At | Frame |
+|---|---|
+| the arrival, `below&at=0,17` | 8.8 to 9.2 ms |
+| the π₀ paper, `below&spawn=u-collapse` | 8.6 to 9.1 ms |
+| open lava, `below&at=-60,60` | 7.5 to 8.1 ms |
+| the island's start, `at=10,40` | 7.9 to 8.8 ms |
+| the palm coast, `spawn=p-asmodeus` | 12.2 to 12.7 ms |
+| the lighthouse, `spawn=p-uriel` | 15.6 to 18.2 ms |
 
-On Auto the first version fell to tier 1 at 0.83 of the resolution; now it stays on High at full resolution. The island itself runs at a median 6.1 ms there, the same as the live site at `b7e8e35`. The display refreshes at 165 Hz, so 6.1 ms is the floor of the measurement.
+The lighthouse is seen whole, from far back: 405 draw calls against about 160 elsewhere, and on Auto the game steps its look down there. A probe has to keep the pointer moving: after 30 s without input the game draws at half pace and `requestAnimationFrame` still fires at the display's rate, so an idle page reads 6 ms anywhere.
 
 `Scatter.jsx` plants the same garden on every visit. `u-collapse`'s film was shot in it, so a new seed needs new plates.
 
