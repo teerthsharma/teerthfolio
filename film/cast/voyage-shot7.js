@@ -12,23 +12,54 @@ import { at, falls, LOOK, soap, updraft } from "./voyage-kit.js";
 export const TIP = 0.85;
 const { INK, SAILW, CORAL, SUN, NAVY, rose } = H;
 
-// uB: horizon y, lip y, how far the ship has run, roll. The sea lies below the lip; between lip and horizon there is nothing to stand on
+// the lip of the world and what pours off it. L: the ends' y and the bulge toward us; V: where the sheets' lines meet
+const LIP = `
+float lipY(float x, vec3 L) { float u = x / 1280.; return mix(L.x, L.y, u) + L.z * 4. * u * (1. - u) + 7. * (noise(vec2(x * .02, uT * 5.)) - .5); }
+vec3 falls(vec2 p, vec3 L, vec2 V, vec3 c) {
+  float yl = lipY(p.x, L), u = p.x;
+  for (int i = 0; i < 3; i++) u = V.x + (p.x - V.x) * (lipY(u, L) - V.y) / (p.y - V.y);
+  float y0 = lipY(u, L), sc = (p.y - V.y) / (y0 - V.y), k = (p.y - y0) / abs(V.y - y0);
+  c = mix(vec3(.05, .07, .3), vec3(.012, .012, .085), smoothstep(yl, yl + 330., p.y));
+  float at[9] = float[](-130., 55., 250., 405., 560., 790., 965., 1150., 1350.);
+  float wide[9] = float[](62., 78., 34., 56., 26., 84., 40., 70., 58.);
+  float len[9] = float[](.8, .62, .9, .48, .72, .84, .55, .92, .7);
+  for (int i = 0; i < 9; i++) {
+    float f = float(i), x = u - at[i] - 30. * (noise(vec2(f * 7., k * 5. - uT * 3.)) - .5);
+    float d = (abs(x) - wide[i] * (1. - .35 * k / len[i])) * sc;
+    float end = (len[i] * (V.y < y0 ? 2.2 : 1.) + .14 * (noise(vec2(x * .09 + f, uT * 2.)) - .5) - k) * abs(V.y - y0);
+    d = max(d, -end);
+    if (d > 3.) continue;
+    float s = noise(vec2(x * .075 + f * 3., k * 7. - uT * 8.));
+    vec3 w = mix(vec3(.04, .24, .68), vec3(.13, .55, .95), smoothstep(.44, .47, s + .14 * step(x, -wide[i] * .3)));
+    w = mix(w, vec3(.82, 1.02, 1.14), smoothstep(.68, .7, s));
+    w = mix(w, vec3(1.15, 1.22, 1.28), smoothstep(34., 6., p.y - yl));
+    w = mix(w, vec3(.025, .05, .24), smoothstep(.25, 1., k / len[i]) * .85);
+    c = mix(w, vec3(.006, .012, .09), smoothstep(-4.5, -3., d));
+    c = mix(c, vec3(.012, .012, .085), smoothstep(1., 3., d));
+  }
+  return c;
+}
+vec3 lipBand(vec2 p, vec3 L, vec3 c) {
+  float u = p.x / 1280., yl = lipY(p.x, L), thick = 30. + 20. * sin(3.14159 * clamp(u, 0., 1.));
+  float top = yl - thick + 9. * (noise(vec2(p.x * .045, uT * 6.)) - .5), bot = yl + 16. * pow(noise(vec2(p.x * .05, uT * 4.)), 2.);
+  if (p.y > top - 5. && p.y < bot + 5.) {
+    float h = (p.y - top) / (bot - top);
+    vec3 w = mix(vec3(1.3, 1.36, 1.42), vec3(.55, .86, 1.08), smoothstep(.56, .6, h + .3 * (noise(vec2(p.x * .03 - uT * 3., p.y * .05)) - .5)));
+    w = mix(w, vec3(.2, .55, .92), smoothstep(.84, .87, h));
+    c = mix(vec3(.02, .05, .24), w, smoothstep(0., 2., p.y - top) * smoothstep(0., 2., bot - p.y));
+  }
+  return c;
+}`;
+// uB: horizon y, the near edge's y, how far the ship has run, roll. uK: how far over the lip we are
 const AHEAD = glsl`
+${LIP}
 void main() {
   vec2 p = sheet() - vec2(640, 360); float cs = cos(uB.w), sn = sin(uB.w); p = mat2(cs, -sn, sn, cs) * p + vec2(640, 360);
   float H = uB.x, y = p.y - H;
   vec3 c = mix(vec3(.66, .9, 1.), vec3(.16, .52, .95), smoothstep(0., -170., y)); c = mix(c, vec3(.04, .17, .62), smoothstep(-160., -420., y));
   float cl = fbm(vec2(p.x * .005 + uT * .04, y * .017)), cy = smoothstep(-200., -30., y);
   c = mix(c, vec3(.72, .83, 1.), smoothstep(.56, .57, cl + .1 * cy)); c = mix(c, vec3(1.06, 1.04, 1.), smoothstep(.62, .63, fbm(vec2(p.x * .005 + uT * .04, y * .017 + .12)) + .1 * cy) * step(y, 0.));
-  if (y > 0.) {
-    c = mix(vec3(.62, .9, 1.), vec3(.05, .24, .72), smoothstep(0., 40., y));
-    c = mix(c, vec3(.012, .04, .24), smoothstep(30., 130., y)); c = mix(c, vec3(.006, .003, .048), smoothstep(120., 380., y));
-    vec2 q = p - vec2(690, H - 240.); float a = atan(q.x, q.y);
-    float ray = smoothstep(.5, .82, noise(vec2(a * 17. + uT * .25, uT * .2))) * .65 + smoothstep(.6, .9, noise(vec2(a * 47. - uT * .4, 3.))) * .4;
-    c += vec3(.2, .7, 1.05) * ray * smoothstep(0., 90., y) * (1. - smoothstep(130., 520., y));
-    vec2 g = vec2(p.x, p.y - uT * 130.) / 46., gi = floor(g), h = hash2(gi); float d = length((fract(g) - .5 - (h - .5) * .7) * vec2(46., 24.));
-    c += vec3(.5, .9, 1.3) * smoothstep(2.4, .6, d) * step(.8, h.x) * smoothstep(60., 200., y);
-  }
+  if (y > 0.) c = mix(mix(vec3(.62, .9, 1.), vec3(.05, .09, .36), smoothstep(0., 60., y)), vec3(.012, .012, .085), smoothstep(60., 320., y));
   float edge = uB.y + 18. * (noise(vec2(p.x * .024, uT * 7.)) - .5) + 9. * (noise(vec2(p.x * .09, uT * 11.)) - .5);
   if (y > 0. && p.y > edge) {
     float z = 170. / (y + 6.); vec2 w = vec2((p.x - 640.) * z * .02, z * 4. + uB.z);
@@ -48,17 +79,29 @@ void main() {
     c = mix(c, vec3(.7, .94, 1.05), spill * smoothstep(34., 0., past) * .9);
     c = mix(c, vec3(1.25, 1.32, 1.4), smoothstep(10., 3., past));
   }
+  if (uK > .001) {
+    vec2 q = sheet(); vec3 L = mix(vec3(uB.y, uB.y, 0.), vec3(246., 322., 92.), uK); float yl = lipY(q.x, L);
+    if (y > 0. && q.y < yl) {
+      float z = 170. / (y + 6.); vec2 w = vec2((p.x - 640.) * z * .02, z * 4. + uB.z);
+      float n = noise(w * vec2(1.3, 1.9)) * .65 + noise(w * vec2(3.6, 3.)) * .35;
+      vec3 sea = mix(vec3(.45, .84, 1.), vec3(.04, .34, .76), smoothstep(4., 90., y));
+      sea = mix(sea, vec3(.02, .18, .55), smoothstep(.42, .39, n)); sea = mix(sea, vec3(1.05, 1.12, 1.16), smoothstep(.66, .675, n));
+      c = mix(c, sea, smoothstep(0., .3, uK));
+    }
+    if (q.y > yl && q.y < yl + uK * 900.) c = falls(q, L, vec2(735., 770.), c);
+    c = mix(c, lipBand(q, L, c), smoothstep(0., .2, uK));
+  }
   o = vec4(c, 1);
 }`;
-const RUSH = glsl`
+// looking up from under the edge: a band of sky, the lip, its water pouring down past us. uB: the lip's ends and bulge
+const DROP = glsl`
+${LIP}
 void main() {
-  vec2 p = sheet(), d = p - uB.xy; float r = length(d), a = atan(d.y, d.x);
-  vec3 c = mix(vec3(.1, .34, .82), vec3(.012, .03, .2), smoothstep(150., 800., r));
-  float s = noise(vec2(a * 26., r * .004 - uT * 9.)) * .6 + noise(vec2(a * 67., r * .008 - uT * 15.)) * .4;
-  c = mix(c, vec3(.22, .66, .98), smoothstep(.56, .6, s) * smoothstep(150., 420., r));
-  c = mix(c, vec3(.9, 1.1, 1.2), smoothstep(.69, .72, s) * smoothstep(260., 560., r));
-  c += vec3(.4, .7, .9) * exp(-r / 260.) * .45;
-  o = vec4(c, 1);
+  vec2 p = sheet(); vec3 L = uB.xyz;
+  vec3 c = mix(vec3(.1, .4, .9), vec3(.6, .88, 1.), smoothstep(50., 170., p.y));
+  c = mix(c, vec3(1.06, 1.04, 1.), smoothstep(.6, .61, fbm(vec2(p.x * .006 + uT * .1, p.y * .02))));
+  if (p.y > lipY(p.x, L)) c = falls(p, L, vec2(860., -520.), c);
+  o = vec4(lipBand(p, L, c), 1);
 }`;
 const WOOD = { col: "#d8924a", col2: "#6e3418", ink: INK, tex: 0.3 };
 
@@ -99,20 +142,32 @@ function back(P, t, lift) {
   P.line([[X, 562], [X + 4, 700], [X, 820]], [6, 8, 8], "#6a0a14", { clip: vest });
   for (const m of [-1, 1]) P.line([[X + m * 108, 536], [X + m * 150, 640], [X + m * 140, 760]], [4, 13, 3], "#6a0a14", { clip: vest });
   P.line([[X - 112, 528], [X - 50, 556], [X, 566], [X + 50, 556], [X + 112, 528]], [10, 20, 20, 20, 10], INK); P.line([[X - 108, 527], [X - 50, 553], [X, 562], [X + 50, 553], [X + 108, 527]], [5, 11, 11, 11, 5], "#d8301c");
-  P.fill([[X + 96, 402], [X + 142, 412], [X + 170, 444], [X + 168, 478], [X + 138, 494], [X + 92, 498]], { col: "#e4d8c4", col2: "#fff6e4", grad: [X + 100, 490, X + 170, 420], hard: 0.5, ink: INK, inkW: 7 });
-  P.fill(oval(X + 170, 440, 13, 10, 12), { col: "#1c1630", ink: INK, inkW: 4 });
-  const head = [[X - 116, 370], [X - 70, 316], [X, 300], [X + 80, 318], [X + 122, 384], [X + 132, 452], [X + 104, 524], [X + 40, 560], [X - 50, 556], [X - 112, 516], [X - 132, 444]];
-  P.fill(head, { col: "#4a5068", col2: "#9298ae", grad: [X - 80, 540, X + 100, 360], hard: 0.55, tex: 0.25, ink: INK, inkW: 9, rim, rimW: 18, rimDir: [0.95, -0.2] });
-  for (const [x, y, r] of [[-50, 512, 11], [-22, 532, 7], [44, 508, 9]]) P.fill(oval(X + x, y, r, r * 0.8, 10), { col: "#343a52", clip: head });
-  for (const [a, b, c] of [[[140, 462], [206, 452], [262, 470]], [[140, 478], [198, 486], [244, 520]], [[132, 448], [190, 420], [246, 420]]]) { P.line([[X + a[0], a[1]], [X + b[0], b[1]], [X + c[0], c[1]]], [8, 6, 0], INK); P.line([[X + a[0], a[1] - 3], [X + b[0], b[1] - 3], [X + c[0], c[1] - 3]], [3, 2, 0], "#f4fbff"); }
-  P.line([[X + 98, 396], [X + 116, 404], [X + 134, 398]], [3, 9, 3], INK);
-  const locks = [[-128, 372, -176, 476, 34], [-96, 396, -124, 522, 36], [-44, 410, -62, 548, 40], [16, 414, 8, 534, 42], [68, 404, 82, 520, 36], [104, 378, 142, 460, 28]];
-  P.fill([[X - 128, 330], [X + 112, 330], [X + 116, 420], [X + 40, 452], [X - 60, 456], [X - 136, 424]], { col: "#1c1a26", ink: INK, inkW: 0 });
-  locks.forEach(([x0, y0, x1, y1, w], i) => { const s = 7 * Math.sin(t * 6 + i) - 30 * lift, yy = y1 - 46 * lift; P.fill([[X + x0 - w, y0 - 30], [X + x0 + w, y0 - 30], [X + (x0 + x1) / 2 + w * 0.7, (y0 + yy) / 2 + 8], [X + x1 + s * 0.4, yy, 1], [X + (x0 + x1) / 2 - w * 0.75, (y0 + yy) / 2]], { col: "#3f4466", col2: "#14121e", grad: [X + x0 + 30, y0 - 30, X + x1, yy], hard: 0.6, ink: INK, inkW: 6, inkFade: 0.2 }); P.line([[X + x0 + w * 0.4, y0], [X + (x0 + x1) / 2 + w * 0.35, (y0 + yy) / 2]], [0, 7, 0], "#7a86b8"); });
-  const crest = [[X - 124, 392], [X - 122, 342], [X - 134, 326 - 14 * lift, 1], [X - 92, 314], [X - 88, 284 - 22 * lift, 1], [X - 44, 298], [X - 14, 272 - 26 * lift, 1], [X + 14, 298], [X + 54, 278 - 22 * lift, 1], [X + 62, 304], [X + 112, 304 - 16 * lift, 1], [X + 108, 344], [X + 124, 390], [X + 40, 366], [X - 50, 372]];
-  P.fill(crest, { col: "#3f4466", col2: "#171522", grad: [X - 60, 260, X + 20, 390], hard: 0.55, ink: INK, inkW: 8, rim: "#9fb4e8", rimW: 9, rimDir: [0.6, -0.8] });
-  for (const [a, b] of [[[-60, 318], [-28, 296]], [[24, 320], [52, 298]], [[-96, 336], [-116, 326]]]) P.line([[X + a[0], a[1]], [X + b[0], b[1] - 16 * lift]], [0, 9, 0], "#7a86b8");
-  at(P, { x: X - 4 + 34 * lift, y: 338 - 72 * lift, s: 0.66, ang: -0.04 - 0.16 * lift }, () => H.hat(P, { t, rim }), 640, 150);
+  const skull = oval(X, Y, 122, 124, 30);
+  const up = (x, y, len, lean, w, i) => {
+    const L = len * (0.45 + 0.55 * lift) + 3 * Math.sin(t * 13 + i), tip = [X + x + lean + 5 * Math.sin(t * 11 + i * 2), Y + y - L, 1];
+    P.fill([[X + x - w, Y + y + 14], [X + x - w * 0.62 + lean * 0.3, Y + y - L * 0.45], tip, [X + x + w * 0.45 + lean * 0.5, Y + y - L * 0.42], [X + x + w, Y + y + 14]], { col: "#3f4466", col2: "#14121e", grad: [X + x - w, Y + y, X + x + w, Y + y - L * 0.6], hard: 0.6, ink: INK, inkW: 6 });
+    P.line([[X + x - w * 0.3, Y + y], [X + x - w * 0.2 + lean * 0.4, Y + y - L * 0.55]], [0, 7, 0], "#8d9ac8");
+  };
+  P.fill(skull, { col: "#4a5068", col2: "#9298ae", grad: [X - 80, Y + 110, X + 100, Y - 50], hard: 0.55, tex: 0.25, ink: INK, inkW: 9, rim, rimW: 18, rimDir: [0.95, 0.2] });
+  for (const [x, y, r] of [[-56, 76, 11], [-28, 96, 7], [8, 84, 9]]) P.fill(oval(X + x, Y + y, r, r * 0.8, 10), { col: "#343a52", clip: skull });
+  const muzzle = [[X + 68, Y + 8], [X + 118, Y - 2], [X + 160, Y + 14], [X + 176, Y + 46], [X + 160, Y + 78], [X + 118, Y + 94], [X + 66, Y + 86], [X + 50, Y + 48]];
+  P.fill(muzzle, { col: "#d9c7ac", col2: "#fff6e4", grad: [X + 90, Y + 94, X + 150, Y + 10], hard: 0.5, ink: INK, inkW: 7 });
+  P.fill([[X + 148, Y + 8], [X + 172, Y + 6], [X + 188, Y + 20], [X + 180, Y + 36], [X + 160, Y + 38], [X + 146, Y + 24]], { col: "#1c1630", ink: INK, inkW: 4 });
+  P.fill(oval(X + 164, Y + 15, 7, 4, 8), { col: "#e6eaf8" });
+  P.line([[X + 164, Y + 40], [X + 160, Y + 62], [X + 132, Y + 70], [X + 100, Y + 60]], [6, 6, 6, 2], INK);
+  for (const [x, y] of [[122, 46], [140, 52], [126, 58]]) P.fill(oval(X + x, Y + y, 3.5, 3.5, 7), { col: "#6a4a30" });
+  for (const [a, b, c] of [[[140, 50], [206, 36], [262, 52]], [[138, 66], [198, 74], [244, 108]], [[122, 76], [158, 108], [186, 140]]]) { P.line([[X + a[0], Y + a[1]], [X + b[0], Y + b[1]], [X + c[0], Y + c[1]]], [8, 6, 0], INK); P.line([[X + a[0], Y + a[1] - 3], [X + b[0], Y + b[1] - 3], [X + c[0], Y + c[1] - 3]], [3, 2, 0], "#f4fbff"); }
+  const eye = [[X + 52, Y - 22, 1], [X + 76, Y - 24], [X + 108, Y - 20, 1], [X + 96, Y - 3], [X + 72, Y - 2]];
+  P.fill(eye, { col: "#fbf7ee", ink: INK, inkW: 3 });
+  P.fill(oval(X + 88, Y - 16, 10, 13, 14), { clip: eye, col: "#2a1612" }); P.fill(oval(X + 92, Y - 17, 3.5, 3, 8), { clip: eye, col: [1.8, 1.8, 1.8] });
+  P.line([[X + 44, Y - 17], [X + 54, Y - 23], [X + 80, Y - 25], [X + 110, Y - 21], [X + 118, Y - 26]], [2, 9, 11, 9, 1], INK);
+  P.line([[X + 50, Y - 44], [X + 80, Y - 48], [X + 110, Y - 38]], [4, 13, 4], "#2a2540");
+  P.line([[X + 58, Y + 14], [X + 80, Y + 21], [X + 104, Y + 14]], [3, 7, 3], "#5c2432");
+  for (const x of [70, 90]) P.line([[X + x - 1, Y + 10], [X + x + 2, Y + 28]], [4.5, 4.5], "#5c2432");
+  [[-106, -54, 54, -34, 21], [-70, -96, 74, -20, 23], [-28, -118, 84, -8, 24], [20, -118, 78, 8, 23], [62, -100, 62, 24, 21], [96, -70, 42, 30, 16]].forEach(([x, y, len, lean, w], i) => up(x, y, len, lean, w, i));
+  P.fill([[X + 104, Y - 66], [X + 62, Y - 108], [X, Y - 128], [X - 70, Y - 108], [X - 116, Y - 50], [X - 126, Y - 4], [X - 138, Y + 34, 1], [X - 100, Y + 8], [X - 84, Y + 40, 1], [X - 60, Y], [X - 34, Y + 26, 1], [X - 24, Y - 8], [X - 4, Y - 26], [X + 16, Y + 22, 1], [X + 28, Y - 40], [X + 50, Y - 30, 1], [X + 58, Y - 68], [X + 92, Y - 46, 1]], { col: "#3f4466", col2: "#171522", grad: [X - 90, Y - 110, X + 10, Y + 20], hard: 0.55, ink: INK, inkW: 8, rim: "#9fb4e8", rimW: 9, rimDir: [-0.6, -0.8] });
+  P.line([[X - 92, Y - 46], [X - 56, Y - 90], [X - 4, Y - 104]], [0, 11, 0], "#7a86b8");
+  at(P, { x: X + 6 - 44 * lift, y: 338 - 142 * lift, s: 0.66 - 0.08 * lift, ang: -0.04 - 0.16 * lift }, () => H.hat(P, { t, rim }), 640, 150);
 }
 
 function hung(P, t, k) {
@@ -131,7 +186,7 @@ function aboard(F, t) {
   const lip = H0 + 52 + 200 * inCubic(run) + 700 * over;
   const roll = 0.012 * Math.sin(t * 9) * (1 - over) + 0.13 * over + 0.02 * breath;
   const d = twos(t);
-  F.sky("V7_AHEAD", { t, b: [H0, lip, 16 * t + 8 * t * t, roll] });
+  F.sky("V7_AHEAD", { t, b: [H0, lip, 16 * t + 8 * t * t, roll], k: over });
   const cam = { x: 640, y: 360 - 4 * breath, zoom: 1.02 + 0.06 * breath + 0.03 * over, roll: 0 };
   const dip = 96 * over - 30 * breath + 16 * coil;
   F.cels((P) => { const c = Math.cos(-roll * 0.5), n = Math.sin(-roll * 0.5); P.with((x, y) => [640 + (x - 640) * c - (y - 500) * n, 500 + dip + (x - 640) * n + (y - 500) * c], () => deck(P, d, breath)); }, cam);
@@ -148,77 +203,117 @@ function aboard(F, t) {
   return { ...LOOK, bars: 0.085 + 0.04 * breath, vig: 0.24 + 0.22 * breath, bloom: 0.42, zoomBlur: 0.035 * (1 - smooth(0.2, 0.5, t)) + 0.02 * coil, zoomAt: [0.62, 0.45], sat: 1.08 + 0.08 * breath };
 }
 
-// the bow seen from below and ahead: keel and stem coming at the lens, the figurehead over them, the sail full above
-export function bowOn(P, { t = 0 } = {}) {
-  const sail = [[258, -6, 1], [640, -44], [1022, -6, 1], [1100, 110], [1052, 244, 1], [640, 196], [228, 244, 1], [180, 110]];
-  P.line([[640, -240], [640, 260]], [30, 42], INK); P.line([[640, -240], [640, 260]], [18, 28], "#a4622e");
-  P.fill(sail, { col: SAILW.lit, col2: SAILW.base, grad: [400, 0, 820, 220], hard: 0.55, ink: INK, inkW: 8, shade: "#8fa0d0", shadeW: 46, rim: "#fff3c0", rimW: 14, rimDir: [-0.5, -0.8] });
-  for (const x of [380, 500, 780, 900]) P.line([[640 + (x - 640) * 0.72, -36], [x, 100], [640 + (x - 640) * 1.02, 228]], [2, 7, 2], "#8d9ac6", { clip: sail });
-  P.fill(oval(640, 70, 96, 88, 28), { col: SUN.lit, col2: SUN.base, grad: [600, 0, 690, 150], hard: 0.55, ink: INK, inkW: 6, clip: sail });
-  rose(P, 640, 70, 68, { col: CORAL.lit, back: NAVY.base, eye: SUN.lit });
-  P.line([[226, -16], [640, -52], [1054, -16]], [24, 30, 24], INK); P.line([[232, -16], [640, -52], [1048, -16]], [13, 18, 13], "#a4622e");
-  for (const m of [-1, 1]) { const q = [[640, -90], [640 + m * 380, 268]]; P.line(q, [10, 14], INK); P.line(q, [5, 8], "#e8cb8c"); }
-  const hull = [[190, 214, 1], [420, 284], [640, 300], [860, 284], [1090, 214, 1], [1058, 364], [952, 508], [804, 630], [640, 712, 1], [476, 630], [328, 508], [222, 364]];
-  P.fill(hull, { ...WOOD, grad: [520, 260, 700, 640], hard: 0.45, inkW: 11, rim: "#9fecff", rimW: 26, rimDir: [0, 1] });
+// a lock of black hair blown straight up: root (x, y), length, lean, half width
+function lock(P, x, y, L, lean, w) {
+  P.fill([[x - w, y + 14], [x - w * 0.62 + lean * 0.3, y - L * 0.45], [x + lean, y - L, 1], [x + w * 0.45 + lean * 0.5, y - L * 0.42], [x + w, y + 14]], { col: "#3f4466", col2: "#14121e", grad: [x - w, y, x + w, y - L * 0.6], hard: 0.6, ink: INK, inkW: 6 });
+  P.line([[x - w * 0.3, y], [x - w * 0.2 + lean * 0.4, y - L * 0.55]], [0, 7, 0], "#8d9ac8");
+}
+// the hull from under, the ship falling: keel out of the lower left, stern far and narrow up to the right. origin: the figurehead
+function keelUp(P) {
+  const hull = [[-210, 30, 1], [0, -30], [220, -130], [430, -270], [600, -420, 1], [668, -386, 1], [610, -290], [450, -120], [280, 70], [90, 260], [-220, 500], [-960, 900, 1], [-960, 330, 1], [-520, 90], [-330, 10]];
+  P.fill(hull, { ...WOOD, grad: [-100, -100, 160, 360], hard: 0.45, inkW: 11, rim: "#9fecff", rimW: 30, rimDir: [0.55, 0.83] });
+  const on = { clip: hull };
+  [[-960, 420], [-960, 540], [-960, 660], [-960, 780]].forEach(([x, y], i) => P.line([[640, -404], [180 - i * 40, -20 + i * 70], [-300 - i * 20, 210 + i * 110], [x, y]], [2, 6, 9, 13], "#4a2210", on));
+  const keel = [[650, -402], [390, -150], [150, 40], [-220, 285], [-960, 700]];
+  P.fill([...keel, [-960, 900, 1], [-220, 500], [90, 260], [280, 70], [450, -120], [610, -290]], { ...on, col: "#3a1608", a1: 0.62, wob: 0 });
+  P.line(keel, [6, 18, 30, 44, 92], INK, on);
+  P.line(keel, [3, 9, 15, 22, 48], "#e0a058", on);
+  P.line(keel.map(([x, y]) => [x - 8, y - 14]), [1, 3, 4, 6, 12], "#ffe0a8", on);
+  for (const [x, y, r] of [[-430, 262, 52], [-160, 108, 42], [80, -30, 31], [290, -172, 21], [452, -288, 13]]) { P.fill(oval(x, y, r * 0.8, r, 18), { col: "#3a1c10", ink: INK, inkW: 6 }); P.fill(oval(x, y, r * 0.5, r * 0.66, 14), { col: "#ffe08a", col2: "#e8901c", grad: [x, y - r, x, y + r], hard: 0.5, ink: INK, inkW: 3 }); }
+  const edge = [[-40, -10], [90, -60], [220, -130], [430, -270], [600, -420]];
+  P.line(edge.map(([x, y]) => [x + 12, y + 46]), [30, 34, 24, 15, 8], CORAL.base, on);
+  P.line(edge, [46, 40, 28, 18, 10], INK); P.line(edge, [32, 28, 19, 12, 6], SAILW.lit);
+  for (let i = 3; i < 16; i++) { const u = (i / 16) * 4, j = Math.floor(u), x = mix(edge[j][0], edge[j + 1][0], u - j), y = mix(edge[j][1], edge[j + 1][1], u - j), r = 26 * (1 - u / 5.5); P.fill([[x - r, y - 6], [x - r * 0.3, y - r * 1.5, 1], [x, y - r * 0.6], [x + r * 0.7, y - r * 1.2, 1], [x + r, y - 10]], { col: "#62c257", col2: "#24703a", grad: [x, y - r, x, y], ink: INK, inkW: 4 }); }
+  P.fill([[566, -418, 1], [570, -482, 1], [664, -488, 1], [668, -404, 1]], { col: "#ffe4b8", col2: "#9a6a9a", grad: [580, -480, 660, -410], hard: 0.55, ink: INK, inkW: 5 });
+  for (const x of [590, 632]) P.fill([[x, -432, 1], [x, -462], [x + 10, -470], [x + 20, -462], [x + 20, -434, 1]], { col: [1.7, 1.3, 0.55], ink: INK, inkW: 3 });
+  P.fill([[548, -480, 1], [578, -510], [654, -514], [688, -486, 1]], { col: CORAL.lit, col2: CORAL.base, grad: [590, -510, 650, -480], hard: 0.6, ink: INK, inkW: 5 });
+  P.line([[618, -510], [618, -560]], [7, 5], INK); P.fill([[620, -562, 1], [690, -548], [620, -530, 1]], { col: CORAL.lit, ink: INK, inkW: 4 });
+}
+// him behind the rail, seen from below: vest and hair blown up, the hat pressed back on his head
+function riding(P, t) {
+  const w = (i) => 9 * Math.sin(t * 23 + i * 2);
   for (const m of [-1, 1]) {
-    const X = (x) => 640 + m * x;
-    P.fill([[640, 300, 1], [X(216), 286], [X(410), 244, 1], [X(372), 392], [X(252), 522], [X(128), 632], [640, 712, 1]], { clip: hull, col: m < 0 ? "#f0b066" : "#3a1608", a1: m < 0 ? 0.3 : 0.34 });
-    for (const [k, w] of [[1, 11], [2, 9], [3, 8]]) P.line([[X(14), 712 - k * 96], [X(150), 672 - k * 100], [X(300), 570 - k * 100], [X(440), 444 - k * 92]], [w * 1.2, w, w * 0.8, 4], "#4a2210", { clip: hull });
-    for (const [x, y, r] of [[154, 446, 27], [272, 390, 21], [362, 326, 15]]) { P.fill(oval(X(x), y, r * 0.8, r, 18), { col: "#3a1c10", ink: INK, inkW: 6 }); P.fill(oval(X(x), y, r * 0.5, r * 0.66, 14), { col: "#ffe08a", col2: "#e8901c", grad: [X(x), y - r, X(x), y + r], hard: 0.5, ink: INK, inkW: 3 }); }
+    const X = (x) => 640 + m * x, up = m > 0 ? -130 : 0, q = (x, y, c) => [X(x), y + up, c];
+    const flap = [q(130, 470), q(176, 392), q(262, 346), q(330 + w(1), 280), q(428 + w(2), 250, 1), q(388, 332), q(372 + w(3), 410), q(404 + w(1), 468, 1), q(318, 478), q(250, 560)];
+    P.fill(flap, { col: "#f0402e", col2: "#8c1420", grad: [X(150), 500 + up, X(340), 270 + up], hard: 0.6, ink: INK, inkW: 9, rim: "#ffb0a0", rimW: 14, rimDir: [m * 0.8, -0.6] });
+    P.line([q(178, 446), q(270, 392), q(380 + w(2), 284)], [3, 9, 2], "#7c1020", { clip: flap });
+    for (const [x, y] of [[196, 424], [252, 386]]) P.fill(oval(X(x), y + up, 13, 13, 12), { col: "#ffdd5c", ink: INK, inkW: 4 });
   }
-  P.line([[196, 250], [420, 322], [640, 340], [860, 322], [1084, 250]], [30, 36, 38, 36, 30], CORAL.base, { clip: hull });
-  P.line([[640, 330], [640, 520], [640, 712]], [40, 34, 8], INK); P.line([[640, 330], [640, 520], [640, 700]], [24, 20, 2], "#e0a058"); P.line([[632, 334], [634, 600]], [7, 4], "#ffe0a8");
-  const rim = [[174, 196, 1], [420, 268], [640, 286], [860, 268], [1106, 196, 1], [1094, 238, 1], [860, 314], [640, 332], [420, 314], [186, 238, 1]];
-  P.fill(rim, { col: SAILW.lit, col2: SAILW.base, grad: [640, 236, 640, 326], hard: 0.6, ink: INK, inkW: 9 });
-  for (let i = 0; i < 24; i++) { const x = 196 + i * 38.6, y = 216 + 66 * (1 - ((x - 640) / 468) ** 2); P.fill([[x - 22, y + 4], [x - 8 + 6 * hash(i), y - 22 - 14 * hash(i + 3), 1], [x + 2, y - 6], [x + 14, y - 18 - 10 * hash(i + 9), 1], [x + 24, y + 4]], { col: "#62c257", col2: "#24703a", grad: [x, y - 30, x, y + 4], ink: INK, inkW: 4 }); }
-  at(P, { x: 640, y: 318, s: 0.82 }, () => figurehead(P, { t, rim: "#9fecff" }), 640, 360);
-}
-export function wings(P, t, { y = 520, k = 1 } = {}) {
-  for (const m of [-1, 1]) for (const [dx, dy, reach, lift, col] of [[240, 40, 620, 330, "#3f9ae8"], [190, 90, 520, 200, "#bfeaff"], [110, 130, 380, 90, "#ffffff"]]) {
-    const X = (x) => 640 + m * x, w = (i) => 22 * Math.sin(t * 40 + i * 2.1);
-    P.fill([[X(dx - 90), y + dy + 40, 1], [X(dx + reach * 0.3), y - lift * 0.3 * k], [X(dx + reach * 0.62), y - lift * 0.86 * k + w(1)], [X(dx + reach * k), y - lift * k + w(2), 1], [X(dx + reach * 0.7), y - lift * 0.5 * k], [X(dx + reach * 0.92), y - lift * 0.42 * k + w(3), 1], [X(dx + reach * 0.55), y - lift * 0.18 * k], [X(dx + reach * 0.72), y + 20 + w(4), 1], [X(dx + reach * 0.34), y + dy * 0.4], [X(dx + 40), y + dy + 80, 1]], { col, col2: "#dff6ff", grad: [X(dx), y + dy, X(dx + reach), y - lift], hard: 0.4, ink: "#123a78", inkW: 6 });
-  }
+  H.bust(P, { t, lid: 0.36, shade: 0.55, sure: 1, wear: false, rim: "#a8f0ff" });
+  for (const m of [-1, 1]) for (const [x, y, L, lean, wd] of [[132, 196, 112, 46, 26], [150, 252, 84, 62, 22], [118, 150, 88, 18, 24]]) lock(P, 640 + m * x, y, L + w(x), m * lean, wd);
+  at(P, { x: 646, y: 118, s: 1.04, ang: -0.07 }, () => H.hat(P, { t, rim: "#a8f0ff" }), 640, 150);
 }
 
+// the fall begins: the lens far below, the ship rolled over us and coming down, him looking straight at us
 function coming(F, t, a) {
-  const u = ramp(0, 0.27, a), s = mix(0.74, 1.16, u * u), y = mix(300, 420, u), d = twos(t);
-  const cam = { x: 640, y: 360, zoom: 1.0 + 0.05 * u, roll: 0.07 - 0.12 * u };
-  F.sky("V7_RUSH", { t, b: [660, 300, 0, 0], ...cam });
-  F.cels((P) => at(P, { x: 650, y, s }, () => { wings(P, t, { y: 470, k: 0.8 + 0.5 * u }); bowOn(P, { t: d }); }), cam);
-  F.cels((P) => { S.spray(P, t, { x: 180, y: 720, n: 30, k: 1.1, seed: 8 }); S.spray(P, t + 0.3, { x: 1120, y: 720, n: 30, k: 1.1, seed: 29 }); updraft(P, t * 2, { n: 14, k: 1.4, seed: 17 }); });
-  soap(F, t, 650, y - 20, 640 * s + 110, 500 * s + 90);
-  return { ...LOOK, vig: 0.34, bloom: 0.4, zoomBlur: 0.02 + 0.1 * Math.exp(-a * 14) + 0.05 * u * u, zoomAt: [0.5, 0.5], sat: 1.12 };
+  const u = ramp(0.04, 0.34, a) ** 1.5, d = twos(t), k = mix(0.6, 1.5, u), c = mix(0.7, 0.98, u);
+  const him = [mix(668, 690, u), mix(270, 282, u)], fig = [him[0] - 172 * c, him[1] + 318 * c];
+  F.sky("V7_DROP", { t, b: [mix(150, 112, u), mix(214, 176, u), 44, 0] });
+  const rail = (x) => him[1] + 214 * c - 0.34 * (x - him[0]);
+  const under = [[-200, rail(-200), 1], [1500, rail(1500), 1], [1500, 1400, 1], [-200, 1400, 1]];
+  F.cels((P) => {
+    at(P, { x: fig[0], y: fig[1], s: k }, () => keelUp(P), 0, 0);
+    const D = Object.create(P);
+    D.fill = (q, f = {}) => P.fill(q, { cut: under, ...f }); D.line = (q, w, col, f = {}) => P.line(q, w, col, { cut: under, ...f });
+    D.fill([[him[0] - 240 * c, him[1] - 120 * c], [him[0], him[1] - 250 * c], [him[0] + 260 * c, him[1] - 100 * c], [him[0] + 250 * c, him[1] + 240 * c], [him[0] - 260 * c, him[1] + 240 * c]], { col: "#040a2c", a1: 0.62, soft: 60 * c, wob: 0 });
+    at(D, { x: him[0], y: him[1], s: c, ang: 0.3 }, () => riding(D, d), 640, 250);
+    const lay = (dx, dy) => [him[0] + dx * c, rail(him[0] + dx * c) + dy * c, 1], wall = [lay(-420, -6), lay(440, -6), lay(440, 40), lay(60, 112), lay(-420, 190)];
+    P.fill(wall, { ...WOOD, col: "#b8703a", col2: "#4a2010", grad: [him[0], rail(him[0]), him[0] + 40 * c, rail(him[0]) + 140 * c], hard: 0.4, inkW: 8, rim: "#9fecff", rimW: 14, rimDir: [0.3, 1] });
+    const beam = [lay(-430, -6), lay(10, -6), lay(450, -6)].map(([x, y]) => [x, y]);
+    P.line(beam, [42 * c, 34 * c, 24 * c], INK); P.line(beam, [29 * c, 23 * c, 16 * c], "#e8a85c"); P.line(beam.map(([x, y]) => [x, y - 7 * c]), [7 * c, 6 * c, 4 * c], "#ffe8b0");
+    at(P, { x: fig[0], y: fig[1], s: mix(0.44, 0.74, u), ang: 0.36 }, () => figurehead(P, { t: d, lid: 0.55, rim: "#9fecff" }), 640, 360);
+  });
+  F.cels((P) => {
+    updraft(P, t * 2, { n: 9, k: 1.5, seed: 17, x0: -40, w: 300 }); updraft(P, t * 2.2, { n: 9, k: 1.5, seed: 43, x0: 1010, w: 300 });
+    S.spray(P, t, { x: 120, y: 700, n: 26, k: 1.0, seed: 8 }); S.spray(P, t + 0.3, { x: 1150, y: 640, n: 26, k: 1.0, seed: 29 });
+  });
+  return { ...LOOK, vig: 0.32, bloom: 0.36, zoomBlur: 0, sat: 1.12 };
 }
 
-// the ship from above and astern, bow up the page: what falls away from us
+// the ship from above and astern, bow up the page: what falls away from us. The stern is near and wide, the bow far and narrow
 export function fromAbove(P, { t = 0 } = {}) {
-  const deck = [[640, -70, 1], [720, 30], [792, 170], [820, 380], [792, 560], [752, 660, 1], [528, 660, 1], [488, 560], [460, 380], [488, 170], [560, 30]];
+  const ray = (i, r0, r1, col) => { const g = (i / 14) * 6.2832, c = Math.cos(g), n = Math.sin(g) * 0.56, q = (r, v) => [640 + r * c - v * Math.sin(g), -92 + r * n + v * Math.cos(g) * 0.56]; P.fill([q(r0, -28), [...q(r1 + 8 * Math.sin(t * 7 + i), 0), 1], q(r0, 28)], { col, ink: INK, inkW: 6 }); };
+  for (let i = 0; i < 14; i++) ray(i + 0.5, 74, 190, "#c8520e");
+  for (let i = 0; i < 14; i++) ray(i, 74, 162, SUN.base);
+  P.fill(oval(640, -92, 90, 52, 26), { col: SUN.low, col2: "#8a3a0a", grad: [640, -144, 640, -40], hard: 0.4, ink: INK, inkW: 8 });
+  P.fill([[600, -100], [612, -130], [640, -142], [668, -130], [680, -100], [660, -114], [640, -120], [620, -114]], { col: "#c9cddc", ink: INK, inkW: 5 });
+  const deck = [[640, -80, 1], [672, 40], [704, 170], [748, 340], [836, 500], [884, 620], [878, 722, 1], [402, 722, 1], [396, 620], [444, 500], [532, 340], [576, 170], [608, 40]];
   const side = deck.map(([x, y, c]) => [x + (x - 640) * 0.12, y + 92, c]);
-  P.fill(side, { ...WOOD, grad: [470, 400, 812, 500], hard: 0.4, inkW: 10, rim: "#8fe8ff", rimW: 22, rimDir: [0.3, 1] });
-  for (const x of [530, 594, 660, 724]) P.fill(oval(x + 8, 706, 17, 20, 14), { col: "#ffe08a", col2: "#e8901c", grad: [x, 686, x, 726], hard: 0.5, ink: INK, inkW: 7 });
-  P.line(side.slice(2, 10).map(([x, y]) => [x, y - 26]), [20, 20, 20, 20], CORAL.base, { clip: side });
-  P.fill(deck, { col: "#f0b466", col2: "#b86c34", grad: [520, 60, 760, 600], hard: 0.45, ink: INK, inkW: 10, tex: 0.3 });
-  for (let i = -5; i <= 5; i++) P.line([[640 + i * 16, -6], [640 + i * 32, 200], [640 + i * 30, 640]], [2, 4, 4], "#6a3416", { clip: deck });
-  P.line([...deck, deck[0]].map(([x, y]) => [640 + (x - 640) * 0.93, 320 + (y - 320) * 0.95]), [13, 13, 13, 13], "#62c257");
-  P.line([...deck, deck[0]], [13, 13, 13, 13], "#fff2d8"); P.line([...deck, deck[0]], [3, 3, 3, 3], INK);
-  const cabin = [[556, 470, 1], [724, 470, 1], [736, 590, 1], [544, 590, 1]];
-  P.fill(cabin.map(([x, y]) => [x, y + 34, 1]), { col: "#c9d0e8", ink: INK, inkW: 7 });
-  P.fill(cabin, { col: CORAL.lit, col2: CORAL.base, grad: [560, 470, 720, 590], hard: 0.6, ink: INK, inkW: 8 });
-  P.fill(oval(640, 134, 52, 46, 22), { col: "#d8382c", ink: INK, inkW: 8 }); P.fill(oval(640, 108, 68, 58, 26), { col: "#ffe08a", col2: "#eeb548", grad: [610, 70, 680, 150], hard: 0.55, ink: INK, inkW: 7 });
-  P.fill(oval(640, 102, 36, 31, 18), { col: "#ffe9a8", ink: "#a86c1e", inkW: 4 }); P.line([...oval(640, 102, 42, 36, 24), [682, 102]], [11, 11], "#d8382c", { wob: 0 });
+  P.fill(side, { ...WOOD, grad: [420, 400, 870, 560], hard: 0.4, inkW: 10, rim: "#8fe8ff", rimW: 22, rimDir: [0.3, 1] });
+  for (const x of [466, 578, 702, 814]) P.fill(oval(x, 772, 24, 28, 14), { col: "#ffe08a", col2: "#e8901c", grad: [x, 744, x, 800], hard: 0.5, ink: INK, inkW: 8 });
+  P.line(side.slice(2, 12).map(([x, y]) => [x, y - 26]), [14, 24, 30, 14], CORAL.base, { clip: side });
+  P.fill(deck, { col: "#f0b466", col2: "#b86c34", grad: [520, 60, 760, 640], hard: 0.45, ink: INK, inkW: 10, tex: 0.3 });
+  for (let i = -5; i <= 5; i++) P.line([[640 + i * 6, -10], [640 + i * 22, 250], [640 + i * 46, 720]], [2, 4, 7], "#6a3416", { clip: deck });
+  P.line([...deck, deck[0]].map(([x, y]) => [640 + (x - 640) * 0.91, 330 + (y - 330) * 0.95]), [13, 13], "#62c257");
+  P.line([...deck, deck[0]], [13, 13], "#fff2d8"); P.line([...deck, deck[0]], [3, 3], INK);
+  const cabin = [[506, 508, 1], [774, 508, 1], [800, 664, 1], [480, 664, 1]];
+  P.fill(cabin.map(([x, y]) => [x, y + 44, 1]), { col: "#c9d0e8", ink: INK, inkW: 8 });
+  P.fill(cabin, { col: CORAL.lit, col2: CORAL.base, grad: [500, 500, 780, 660], hard: 0.6, ink: INK, inkW: 9 });
+  P.line([[640, 512], [640, 660]], [9, 14], "#9c241c");
   const b = 12 * Math.sin(t * 9);
-  const sail = [[300, 236, 1], [640, 168 - b], [980, 236, 1], [1000, 312], [958, 392, 1], [640, 318 - b], [322, 392, 1], [280, 312]];
-  P.fill(sail.map(([x, y, c]) => [x, y + 44, c]), { col: "#0a0c28", a1: 0.35, soft: 12 });
-  P.fill(sail, { col: SAILW.lit, col2: SAILW.base, grad: [500, 220, 780, 360], hard: 0.55, ink: INK, inkW: 9, shade: "#8fa0d0", shadeW: 30 });
-  for (const x of [460, 820]) P.line([[640 + (x - 640) * 0.8, 200], [x, 280], [640 + (x - 640) * 0.9, 352]], [2, 8, 2], "#8d9ac6", { clip: sail });
-  P.line([[288, 236], [640, 160 - b], [992, 236]], [26, 34, 26], INK); P.line([[296, 236], [640, 160 - b], [984, 236]], [14, 20, 14], "#a4622e");
-  P.fill(oval(640, 250 - b * 0.6, 82, 70, 24), { col: SUN.lit, col2: SUN.base, grad: [600, 200, 690, 310], hard: 0.55, ink: INK, inkW: 6 });
-  rose(P, 640, 250 - b * 0.6, 60, { col: CORAL.lit, back: NAVY.base, eye: SUN.lit });
-  at(P, { x: 640, y: -96, s: 0.5 }, () => figurehead(P, { t }), 640, 360);
+  const sail = [[396, 352, 1], [640, 306 - b], [884, 352, 1], [902, 412], [864, 478, 1], [640, 430 - b], [416, 478, 1], [378, 412]];
+  P.fill(sail.map(([x, y, c]) => [x, y + 40, c]), { col: "#0a0c28", a1: 0.35, soft: 12 });
+  P.fill(sail, { col: SAILW.lit, col2: SAILW.base, grad: [500, 330, 780, 460], hard: 0.55, ink: INK, inkW: 9, shade: "#8fa0d0", shadeW: 30 });
+  P.line([[386, 352], [640, 300 - b], [894, 352]], [24, 32, 24], INK); P.line([[392, 352], [640, 300 - b], [888, 352]], [13, 19, 13], "#a4622e");
+  P.fill(oval(640, 372 - b * 0.6, 52, 44, 24), { col: SUN.lit, col2: SUN.base, grad: [600, 330, 690, 420], hard: 0.55, ink: INK, inkW: 6 });
+  rose(P, 640, 372 - b * 0.6, 36, { col: CORAL.lit, back: NAVY.base, eye: SUN.lit });
+  for (const m of [-1, 1]) P.fill([[640 + m * 130, 112], [640 + m * 240, 134], [640 + m * 306, 228 + 8 * Math.sin(t * 17 + m), 1], [640 + m * 218, 208], [640 + m * 122, 194]], { col: "#b4bacc", col2: "#4a5068", grad: [640 + m * 100, 110, 640 + m * 290, 220], hard: 0.5, ink: INK, inkW: 9 });
+  const vest = [[488, 118], [560, 70], [720, 70], [792, 118], [770, 232], [736, 300, 1], [640, 250, 1], [544, 300, 1], [510, 232]];
+  P.fill(vest, { col: "#f0402e", col2: "#8c1420", grad: [560, 80, 720, 280], hard: 0.55, ink: INK, inkW: 10 });
+  P.line([[640, 140], [640, 250]], [12, 7], "#7c1020", { clip: vest });
+  for (const m of [-1, 1]) for (const y of [170, 222]) P.fill(oval(640 + m * 30, y, 11, 11, 10), { col: "#ffdd5c", ink: INK, inkW: 4 });
+  const brim = oval(640, 44, 134, 118, 34), on = { clip: brim };
+  P.fill(brim, { col: "#ffe08a", col2: "#d99a30", grad: [580, -40, 700, 150], hard: 0.55, tex: 0.2, ink: INK, inkW: 10, rim: "#fff6c8", rimW: 10, rimDir: [-0.5, -0.8] });
+  for (const k of [0.86, 0.72]) P.line([...oval(640, 44, 134 * k, 118 * k, 30), [640 + 134 * k, 44]], [3, 3], "#a86c1e", { wob: 0 });
+  for (let i = 0; i < 26; i++) { const g = (i / 26) * 6.2832, c = Math.cos(g), n = Math.sin(g); P.line([[640 + 70 * c, 44 + 62 * n], [640 + 140 * c, 44 + 124 * n]], [2, 3], "#a86c1e", { ...on, a1: 0.75 }); }
+  P.fill(oval(640, 44, 68, 62, 26), { col: "#d8382c", ink: INK, inkW: 6 });
+  const crown = oval(640, 38, 54, 48, 24);
+  P.fill(crown, { col: "#fff0b4", col2: "#e8a838", grad: [610, 0, 680, 90], hard: 0.55, ink: INK, inkW: 4 });
+  for (const d of [-28, -9, 10, 29]) { P.line([[580, 38 + d], [700, 38 + d]], [2, 2], "#b97a22", { clip: crown, a1: 0.8 }); P.line([[640 + d, -20], [640 + d, 100]], [2, 2], "#b97a22", { clip: crown, a1: 0.5 }); }
 }
 
 function away(F, t, a) {
-  const u = ramp(0.27, 0.65, a), d = twos(t), vp = [730, 430];
+  const u = ramp(0.4, 0.65, a), d = twos(t), vp = [730, 430];
   const k = 1 - (1 - u) ** 1.6, x = mix(610, vp[0], k), y = mix(330, vp[1], k), s = 1.05 * (0.17 / 1.05) ** (u ** 1.3), ang = -0.4 + 1.25 * u;
   const cam = { x: 640, y: 360, zoom: 1.04 + 0.1 * u, roll: -0.08 - 0.42 * u };
   falls(F, t, vp, cam);
@@ -243,7 +338,7 @@ function away(F, t, a) {
     }
   }, cam);
   F.cels((P) => { updraft(P, t * 1.3, { n: 14, k: 1.4, seed: 7 }); });
-  return { ...LOOK, vig: 0.44, bloom: 0.42, zoomBlur: 0.03 + 0.12 * Math.exp(-(a - 0.27) * 12), zoomAt: [vp[0] / 1280, 1 - vp[1] / 720], sat: 1.1 };
+  return { ...LOOK, vig: 0.44, bloom: 0.42, zoomBlur: 0.03 + 0.12 * Math.exp(-(a - 0.4) * 12), zoomAt: [vp[0] / 1280, 1 - vp[1] / 720], sat: 1.1 };
 }
 // the well the ship drops into. uB: centre, radius
 const DARK = glsl`
@@ -256,8 +351,8 @@ void main() {
 }`;
 
 export function shot7(F, t) {
-  if (!F.air.V7_AHEAD) { F.shader("V7_AHEAD", AHEAD); F.shader("V7_RUSH", RUSH); F.shader("V7_DARK", DARK); }
+  if (!F.air.V7_AHEAD) { F.shader("V7_AHEAD", AHEAD); F.shader("V7_DROP", DROP); F.shader("V7_DARK", DARK); }
   if (t < TIP) return aboard(F, t);
   const a = t - TIP;
-  return a < 0.27 ? coming(F, t, a) : away(F, t, a);
+  return a < 0.4 ? coming(F, t, a) : away(F, t, a);
 }

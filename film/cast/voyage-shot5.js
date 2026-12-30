@@ -1,5 +1,6 @@
-// 5: the whole ship from among the statues: bow toward us, the great pool round her. A soap skin runs from masthead to keel and rings once.
+// 5: the ship from among the statues, big and bow toward us: the soap skin, nearly closed, shuts from masthead to keel and rings once.
 import { hash, outCubic, ramp, smooth, twos } from "../fx.js";
+import { mix } from "../painter.js";
 import { oval } from "./hero-kit.js";
 import * as H from "./straw-seal.js";
 import * as S from "./straw-seal-set.js";
@@ -23,10 +24,10 @@ function watcher(P, x, foot, h, t, seed) {
 }
 
 export function shot5(F, t) {
-  const d = twos(t), k = smooth(0, 0.9, t), close = outCubic(ramp(0.04, 0.55, t)), ring = t >= 0.56 ? t - 0.56 : -1;
+  const d = twos(t), k = smooth(0, 0.45, t), close = mix(0.82, 1, outCubic(ramp(0, 0.2, t))), ring = t >= 0.22 - 1e-6 ? Math.max(0, t - 0.22) : -1;
   const kick = ring >= 0 ? Math.exp(-ring * 9) : 0, cam = { x: 640, y: 352, zoom: 1.0 + 0.13 * k + 0.03 * kick, roll: 0.02 - 0.03 * k };
   const bob = 0.16 * Math.sin(t * 5);
-  const pr = view({ eye: [-13 + 1.2 * k, 0.9, -14.5 - 0.3 * k], to: [-0.3, 6.2, 4.6], f: 950, roll: 0.035 * Math.sin(t * 4 + 1), dy: bob, long: 1.6 });
+  const pr = view({ eye: [-6.4 + 0.5 * k, 0.9, -15.6], to: [-0.6, 6.4, 4.6], f: 1360, roll: 0.035 * Math.sin(t * 4 + 1), dy: bob, long: 1.6 });
   vortex(F, t, { y: 570, flat: 3.0, lum: 0.95, above: "#1b1150", dark: 0.95, cam });
   F.cels((P) => {
     for (const [x, foot, h, s] of [[70, 505, 340, 1], [215, 478, 230, 2], [330, 462, 170, 3], [960, 460, 165, 4], [1070, 476, 240, 5], [1225, 508, 350, 6]]) watcher(P, x, foot, h, t, s);
@@ -36,7 +37,7 @@ export function shot5(F, t) {
     P.fill(oval(660, 600, 430, 52), { col: "#020a30", a1: 0.6, soft: 36, wob: 0 });
     vessel(P, pr, { t: d, stern: true, wet: 0.4, water: 1.35 - bob, canvas: { w: 7.6, emblem: 0.82, y1: 12.8 }, face: { sx: 0.9, ang: -0.03 }, pup: () => { const a = pr([-3.3, 6.7, 2.3]); at(P, { x: a[0], y: a[1], s: (a[2] * 3.1) / 560 }, () => H.bust(P, { t: d, lid: 0.45, shade: 0.8, sure: 0.9, yaw: 0.12, rim: "#8fe4ff" }), 640, 390); } });
   }, cam);
-  soap(F, t, 652, 338 - 8 * bob, 452, 342, { close, ring, cam });
+  soap(F, t, 640, 344 - 8 * bob, 600, 410, { close, ring, cam });
   if (ring >= 0) F.cels((P) => { for (const [x, y, r] of [[300, 150, 38], [1010, 190, 28], [930, 80, 18], [250, 420, 20], [1070, 420, 24]]) star(P, x, y, r * Math.max(0, 1 - ring * 2.6)); }, cam);
   // near the lens: a swell crossing, and one watcher's shoulder
   F.cels((P) => {

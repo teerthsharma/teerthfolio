@@ -3,8 +3,11 @@
 import { burst, hash, inCubic, outCubic, ramp, smooth, twos } from "../fx.js";
 import { mix } from "../painter.js";
 import { glsl } from "../gl.js";
-import { oval } from "./hero-kit.js";
-import { bowOn, fromAbove, wings } from "./voyage-shot7.js";
+import { flat, oval } from "./hero-kit.js";
+import * as H from "./straw-seal.js";
+import { CORAL, SAILW } from "./straw-seal.js";
+import { figurehead } from "./voyage.js";
+import { fromAbove } from "./voyage-shot7.js";
 import { at, LOOK, star, updraft } from "./voyage-kit.js";
 
 export const CUT = 0.34;
@@ -37,7 +40,7 @@ void main() {
   }
   o = vec4(c, 1);
 }`;
-const HORIZON = 262, BREACH = [640, 520];
+const HORIZON = 322, BREACH = [520, 446];
 // the second world seen from just over its glass. uB.x: age of the breach
 const GLASS = glsl`
 vec2 cell(vec2 g) { vec2 i = floor(g), f = fract(g); float a = 9., b = 9.; for (int u = -1; u <= 1; u++) for (int v = -1; v <= 1; v++) { vec2 n = vec2(u, v); float e = length(n + hash2(i + n) - f); if (e < a) { b = a; a = e; } else b = min(b, e); } return vec2(a, b - a); }
@@ -76,7 +79,7 @@ function shard(P, x, y, r, turn, i) {
   P.line([q[0], [x, y], q[2]], [0, r * 0.07, 0], "#d8fcff", { a1: 0.7, wob: 0 });
 }
 function crown(P, a, from, to, cols) {
-  const n = 9, R = 230 + 240 * outCubic(ramp(0, 0.34, a)), lift = 250 * Math.sin(Math.PI * Math.min(1, 0.22 + a * 1.9));
+  const n = 9, R = 270 + 260 * outCubic(ramp(0, 0.34, a)), lift = 150 * Math.sin(Math.PI * Math.min(1, 0.22 + a * 1.9));
   const ring = (g, k = 1) => [BREACH[0] + Math.cos(g) * R * k, BREACH[1] + 30 + Math.sin(g) * R * 0.24 * k];
   const q = [[...ring(from, 0.84), 1]];
   for (let i = 0; i < n; i++) {
@@ -95,6 +98,33 @@ function crown(P, a, from, to, cols) {
 }
 const crescents = (P, x, y, r, w) => { const arc = (a0, a1, k, ww, col) => P.line(Array.from({ length: 14 }, (_, i) => { const g = mix(a0, a1, i / 13); return [x + Math.cos(g) * r * k, y + Math.sin(g) * r * k * 0.9]; }), [0, ww, 0], col, { wob: 0 }); arc(2.6, 5, 1, w, "#e4fcff"); arc(2.9, 4.4, 0.95, w * 0.45, "#ff9ae0"); arc(-0.6, 1.5, 1, w * 0.7, "#9fffd0"); arc(-0.2, 1.1, 0.95, w * 0.4, "#c0a8ff"); };
 
+// the bow standing up out of the hole, its keel turned to us: the figurehead at the top left, the hull running down into the dark
+function standing(P) {
+  const hull = [[96, 148, 1], [330, 176], [600, 292], [850, 430], [1070, 640, 1], [1010, 860, 1], [380, 860, 1], [300, 640], [170, 440], [60, 268], [50, 190]];
+  P.fill(hull, { col: "#c87c3c", col2: "#4a1c1c", grad: [240, 220, 640, 640], hard: 0.4, ink: H.INK, inkW: 11, tex: 0.32, rim: "#8ff4ff", rimW: 30, rimDir: [0.3, 0.95] });
+  const on = { clip: hull }, keel = [[120, 185], [262, 340], [386, 500], [478, 660], [540, 860]];
+  P.fill([...keel, [380, 860, 1], [300, 640], [170, 440], [60, 268], [50, 190]], { ...on, col: "#f0b066", col2: "#8a4a5a", grad: [80, 220, 420, 700], hard: 0.4, wob: 0 });
+  for (const [k, w] of [[0.24, 6], [0.46, 8], [0.7, 10]]) P.line([[130, 180], [320 + 130 * (1 - k), 250 + 190 * k], [560 + 110 * (1 - k), 390 + 250 * k], [720 + 300 * (1 - k), 640 + 230 * k]], [3, w, w * 1.3, w * 1.6], "#3a1408", on);
+  P.line([[124, 172], [334, 218], [590, 336], [830, 478], [1040, 690]], [10, 34, 44, 52, 60], CORAL.base, on);
+  for (const [x, y, r] of [[352, 326, 22], [494, 418, 30], [652, 522, 39]]) { P.fill(oval(x, y, r, r * 1.08, 20), { col: "#3a1c10", ink: H.INK, inkW: 7 }); P.fill(oval(x, y, r * 0.62, r * 0.68, 16), { col: "#ffe08a", col2: "#e8901c", grad: [x, y - r, x, y + r], hard: 0.5, ink: H.INK, inkW: 4 }); }
+  P.line(keel, [24, 40, 50, 58, 70], H.INK); P.line(keel, [13, 23, 30, 36, 44], "#e0a058"); P.line(keel.map(([x, y]) => [x - 9, y - 4]), [3, 6, 8, 10, 12], "#ffe0a8");
+  const edge = [[96, 146], [330, 174], [600, 290], [850, 428], [1070, 640]];
+  P.line(edge, [20, 34, 42, 48, 54], H.INK); P.line(edge, [10, 22, 28, 33, 38], SAILW.lit);
+  for (let i = 1; i < 17; i++) { const u = (i / 17) * 4, j = Math.floor(u), x = mix(edge[j][0], edge[j + 1][0], u - j), y = mix(edge[j][1], edge[j + 1][1], u - j), r = 11 + 17 * (u / 4); P.fill([[x - r, y - 8], [x - r * 0.3, y - r * 1.6, 1], [x + r * 0.1, y - r * 0.7], [x + r * 0.8, y - r * 1.2, 1], [x + r, y - 6]], { col: "#62c257", col2: "#24703a", grad: [x, y - r * 1.4, x, y], ink: H.INK, inkW: 4 }); }
+}
+function aboard(P, t, back) {
+  const me = { t, lid: 0.3, shade: 0.7, sure: 1, rim: "#7ff4ff" };
+  at(P, { x: 932, y: 290, s: 0.95, ang: -0.14 }, () => {
+    if (back) {
+    P.with((x, y) => [x + 17, y + 6], () => H.bust(flat(P, [0.62, 0.3, 1.25]), me));
+    P.with((x, y) => [x - 4, y + 13], () => H.bust(flat(P, [0.25, 1.25, 1.5]), me));
+      return;
+    }
+    H.bust(P, me);
+    at(P, { x: 868, y: 118, s: 0.62, ang: -0.62 }, () => H.flipper(P, { rim: "#7ff4ff" }), 640, 430);
+  }, 640, 250);
+}
+
 function falling(F, t) {
   const k = ramp(0, CUT, t), vp = [690, 420], d = twos(t);
   const cam = { x: 640, y: 360, zoom: 1 + 0.16 * k * k, roll: 0.08 + 0.3 * k };
@@ -110,7 +140,7 @@ function falling(F, t) {
 }
 
 function breaking(F, t) {
-  const a = t - CUT, d = twos(t), up = outCubic(ramp(0, 0.3, a)), s = mix(0.46, 0.68, up), y = mix(620, 352, up), ang = -0.1 + 0.07 * up;
+  const a = t - CUT, d = twos(t), up = outCubic(ramp(0, 0.26, a)), rise = 250 * (1 - up);
   const cam = { x: 640, y: 372 - 12 * up, zoom: 1.0 + 0.07 * up, roll: -0.05 + 0.02 * up };
   F.sky("V10_GLASS", { t, b: [a, HORIZON, 0, 0], ...cam });
   F.cels((P) => {
@@ -125,34 +155,42 @@ function breaking(F, t) {
     for (let i = front ? 0 : 1; i < 26; i += 2) {
       const g = -3.14159 * hash(i + 11) + (front ? 0.5 * (hash(i) - 0.5) : 0), v = 0.45 + hash(i + 23), out = 170 + 640 * v * outCubic(ramp(0, 0.45, a));
       const x = BREACH[0] + Math.cos(g) * out * (front ? 1.15 : 0.95), sy = BREACH[1] + Math.sin(g) * out * 0.62 + (front ? 60 : 0) + 420 * a * a;
-      shard(P, x, sy, (front ? 34 + 56 * hash(i + 4) ** 2 : 18 + 30 * hash(i + 4)) * (0.7 + up * 0.5), g + a * 9 * (hash(i) - 0.5), i);
+      if (front && Math.abs(x - 930) < 220 && sy < 480) continue;
+      shard(P, x, sy, (front ? 26 + 40 * hash(i + 4) ** 2 : 18 + 30 * hash(i + 4)) * (0.7 + up * 0.5), g + a * 9 * (hash(i) - 0.5), i);
     }
   };
+  const ringAt = [932, 270], lip = BREACH[1] + 34;
+  const under = [[-400, lip, 1], [80, lip + 26], [BREACH[0], lip + 50], [960, lip + 26], [1700, lip, 1], [1700, 2000, 1], [-400, 2000, 1]];
   F.cels((P) => {
-    const hole = Array.from({ length: 34 }, (_, i) => { const g = (i / 34) * 6.2832, k = (i % 2 ? 0.8 : 1) + 0.3 * hash(i + 71); return [BREACH[0] + Math.cos(g) * 300 * k, BREACH[1] + 34 + Math.sin(g) * 66 * k, 1]; });
-    P.fill(oval(BREACH[0], BREACH[1] + 34, 400, 110, 30), { col: [0.2, 0.85, 1.0], add: 1, soft: 90, a1: 0.6, wob: 0 });
-    P.fill(hole, { col: "#01030c", col2: "#0a2c48", grad: [640, BREACH[1], 640, BREACH[1] + 90], hard: 0.3, ink: "#9ff4ff", inkW: 6, wob: 0 });
+    const hole = Array.from({ length: 34 }, (_, i) => { const g = (i / 34) * 6.2832, k = (i % 2 ? 0.8 : 1) + 0.3 * hash(i + 71); return [BREACH[0] + Math.cos(g) * 540 * k, lip + Math.sin(g) * 144 * k, 1]; });
+    P.fill(oval(BREACH[0], lip, 650, 180, 30), { col: [0.2, 0.85, 1.0], add: 1, soft: 90, a1: 0.6, wob: 0 });
+    P.fill(hole, { col: "#01030c", col2: "#0a2c48", grad: [640, BREACH[1], 640, BREACH[1] + 90], hard: 0.3, ink: "#9ff4ff", inkW: 8, wob: 0 });
+    const u = Math.max(0, a - 0.04), R = 250 + 760 * outCubic(ramp(0, 0.45, u)), w = 40 * Math.exp(-u * 3);
+    if (a >= 0.04) {
+      burst(P, u, ringAt[0], ringAt[1], 34, 1100, "#dffcff", 8);
+      for (const [dr, col, k] of [[16, "#ff9ae0", 0.5], [0, "#ffffff", 1], [-17, "#8ff8ff", 0.6], [-32, "#b8a0ff", 0.35]]) P.line(Array.from({ length: 41 }, (_, i) => { const g = (i / 40) * 6.2832; return [ringAt[0] + Math.cos(g) * (R + dr), ringAt[1] + Math.sin(g) * (R + dr) * 0.86]; }), [w * k, w * k], col, { wob: 0 });
+      for (let i = 0; i < 16; i++) { const g = (i / 16) * 6.2832; star(P, ringAt[0] + Math.cos(g) * (R + 40), ringAt[1] + Math.sin(g) * (R + 40) * 0.86, 22 * Math.max(0, 1 - u * 3)); }
+    }
     flying(P, false);
     crown(P, a, -3.14, 0, ["#bff8ff", "#1c6a92"]);
-    // the hull is still coming out: what is under the hole's lip is not drawn
-    const lip = 360 + (BREACH[1] + 34 - y) / s, under = [[-400, lip, 1], [500, lip + 26], [640, lip + 40], [780, lip + 26], [1700, lip, 1], [1700, 2000, 1], [-400, 2000, 1]];
+  }, cam);
+  // the captain and the bow are layers of their own: every cut costs points, and one layer holds only so many
+  const layer = (dy, draw) => F.cels((P) => {
     const D = Object.create(P);
     D.fill = (q, f = {}) => P.fill(q, { cut: under, ...f }); D.line = (q, w, c, f = {}) => P.line(q, w, c, { cut: under, ...f });
-    at(D, { x: 640, y, s, ang }, () => { if (a < 0.22) wings(D, t, { y: 500, k: 0.45 }); bowOn(D, { t: d }); });
+    D.with((x, yy) => [x, yy + dy, 1], () => draw(D));
   }, cam);
+  layer(rise * 0.6, (D) => { D.fill(oval(940, 380, 300, 250, 30), { col: [0.1, 0.55, 0.9], add: 1, soft: 150, a1: 0.6, wob: 0 }); aboard(D, d, true); });
+  layer(rise * 0.6, (D) => aboard(D, d, false));
+  layer(rise, (D) => { standing(D); at(D, { x: 136, y: 214, s: 0.7, ang: -0.42 }, () => figurehead(D, { t: d, lid: 0.55, rim: "#9fecff" }), 640, 360); });
   F.cels((P) => {
-    crown(P, a, 3.14, 0, ["#f4ffff", "#2f9ab8"]);
+    const near = Array.from({ length: 19 }, (_, i) => { const g = (i / 18) * 3.14159, k = (i % 2 ? 0.92 : 1.06) + 0.1 * hash(i + 71); return [BREACH[0] + Math.cos(g) * 540 * k, lip + Math.sin(g) * 140 * k, 1]; });
+    P.line(near, near.map(() => 26), "#0a2c48", { wob: 0 }); P.line(near, near.map(() => 13), "#5cd8f4", { wob: 0 }); P.line(near.map(([x, y]) => [x, y - 4]), near.map(() => 4), "#f0feff", { wob: 0 });
     flying(P, true);
-    if (a < 0.07) crescents(P, 640, y - 30, 540 * s, 26);
-    else {
-      const u = a - 0.07, R = 330 + 1900 * outCubic(ramp(0, 0.45, u)), w = 34 * Math.exp(-u * 7);
-      for (const [dr, col, k] of [[14, "#ff9ae0", 0.5], [0, "#ffffff", 1], [-15, "#8ff8ff", 0.6], [-28, "#b8a0ff", 0.35]]) P.line(Array.from({ length: 41 }, (_, i) => { const g = (i / 40) * 6.2832; return [640 + Math.cos(g) * (R + dr), 300 + Math.sin(g) * (R + dr) * 0.74]; }), [w * k, w * k], col, { wob: 0 });
-      burst(P, u, 640, 300, 30, 1000, "#dffcff", 8);
-      for (let i = 0; i < 16; i++) { const g = (i / 16) * 6.2832; star(P, 640 + Math.cos(g) * (R + 40), 300 + Math.sin(g) * (R + 40) * 0.74, 20 * Math.max(0, 1 - u * 3.4)); }
-    }
+    for (const [x, y, r, g, v] of [[40, 590, 130, 0.6, -90], [1240, 540, 150, 2.2, 120], [1010, 668, 92, 4.0, 40], [1262, 96, 70, 1.1, 150], [330, 650, 74, 3.1, -30]]) shard(P, x + v * a, y + 90 * a * a - 40 * a, r, g + a * 3, 4);
   }, cam);
   F.cels((P) => updraft(P, t * 1.4, { n: 10, k: 1.2, seed: 33, drop: false, col: "#b8ffe0" }));
-  return { ...LOOK, bloom: 0.55, vig: 0.3, zoomBlur: 0.09 * Math.exp(-a * 14), zoomAt: [0.5, 0.3], flash: 0.16 * (1 - smooth(CUT, CUT + 0.1, t)), flashC: [0.8, 1, 0.95], sat: 1.1 };
+  return { ...LOOK, bloom: 0.5, vig: 0.3, zoomBlur: 0.07 * Math.exp(-a * 18), zoomAt: [0.42, 0.18], flash: 0.16 * (1 - smooth(CUT, CUT + 0.1, t)), flashC: [0.8, 1, 0.95], sat: 1.1 };
 }
 
 export function shot10(F, t) {

@@ -17,9 +17,9 @@ import { CLEAN, load as loadVoyage } from "../cast/voyage-kit.js";
 
 export const dur = 11;
 export const fps = 24;
-const SHOTS = [[0, shot1], [1.4, shot2], [2.3, shot3], [3.15, shot4], [4.35, shot5], [5.25, shot6], [6.0, shot7], [7.5, shot8], [8.05, shot9], [8.95, shot10], [9.65, shot11]];
-const HOME = 10.96;
-const HITS = [[1.82, 10], [2.7, 24, 0.2], [4.91, 8], [5.47, 14], [6.85, 46, 0.16], [9.36, 22, 0.2]];
+const SHOTS = [[0, shot1], [1.4, shot2], [2.3, shot3], [3.15, shot4], [4.8, shot5], [5.25, shot6], [6.0, shot7], [7.5, shot8], [8.05, shot9], [8.95, shot10], [9.65, shot11]];
+const HOME = 10.6;
+const HITS = [[1.82, 10], [2.7, 24, 0.2], [5.02, 8], [5.47, 14], [6.85, 46, 0.16], [9.36, 22, 0.2]];
 const STRIKES = [
   { t: 2.7, x: 640, y: 210, k: 0.8, col: "#ffe9a0", ink: "#10143a", flat: 1, cut: 0.5 },
   { t: 6.85, x: 660, y: 320, k: 1.5, col: "#f4fbff", ink: "#0c1450", flat: 2, cut: 0.5 },

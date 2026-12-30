@@ -9,7 +9,7 @@ const WOOD = { col: "#d08a42", col2: "#7c4220", ink: INK, tex: 0.3 };
 const FACE = { col: "#d3d7e4", col2: "#8b90a8" };
 
 // head centre (640, 360), face radius 150, rays to about 300. blink 0..1
-export function figurehead(P, { t = 0, blink = 0, rim = "#7fd8ff" } = {}) {
+export function figurehead(P, { t = 0, blink = 0, lid = 0, rim = "#7fd8ff" } = {}) {
   const petal = (a, r0, r1, w, o) => {
     const c = Math.cos(a), s = Math.sin(a), q = (r, v, k) => [640 + r * c - v * s, 360 + r * s + v * c, ...(k ? [k] : [])];
     const sway = 9 * Math.sin(t * 6 + a * 3);
@@ -31,6 +31,11 @@ export function figurehead(P, { t = 0, blink = 0, rim = "#7fd8ff" } = {}) {
       P.fill(oval(ex, ey, 34, 38, 24), { col: "#171230", col2: "#3c2f74", grad: [ex, ey, ex, ey + 34], hard: 0.4, ink: INK, inkW: 7 });
       P.fill(oval(ex - 11, ey - 14, 12, 11, 12), { col: [1.5, 1.5, 1.55], wob: 0 });
       P.fill(oval(ex + 12, ey + 16, 5, 5, 8), { col: "#cfe0ff", wob: 0 });
+      if (lid) {
+        const y = ey - 38 + 76 * lid;
+        P.fill([[ex - 44, ey - 48, 1], [ex + 44, ey - 48, 1], [ex + 42, y - 4, 1], [ex, y + 4], [ex - 42, y - 4, 1]], { col: "#b9bed0", clip: oval(ex, ey, 39, 43, 24) });
+        P.line([[ex - 40, y - 3], [ex, y + 4], [ex + 40, y - 3]], [4, 12, 4], INK);
+      }
     }
     P.line([[X(44), 290], [X(84), 278], [X(122), 294]], [4, 14, 4], "#5a5f78");
     for (const [x, y] of [[62, 424], [84, 440], [52, 448]]) P.fill(oval(X(x), y, 5, 5, 7), { col: "#6a4a30", wob: 0 });
