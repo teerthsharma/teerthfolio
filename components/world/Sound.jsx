@@ -82,6 +82,8 @@ function createEngine() {
   let prevBoom = 0;
   let prevFizz = 0;
   let prevCheer = 0;
+  let prevRing = 0;
+  let prevMiss = 0;
   let prevHail = 0;
   let prevStroke = 0;
   let prevWhoosh = false;
@@ -873,6 +875,11 @@ function createEngine() {
     prevFizz = live.fizz;
     if (audible && live.cheer.n !== prevCheer) playCheer();
     prevCheer = live.cheer.n;
+    // the river rings: a note that climbs with each, a soft fall when the ride breaks
+    if (audible && live.ring.n !== prevRing) pluckTone(523.25 * 2 ** ([0, 2, 4, 7, 9, 12, 16][live.ring.k] / 12));
+    prevRing = live.ring.n;
+    if (audible && live.ring.miss !== prevMiss && beginVoice(0.6)) sweepTone(ctx.currentTime, 440, 220, 0.55, 0.11);
+    prevMiss = live.ring.miss;
     if (audible && live.hail !== prevHail && beginVoice(0.45)) {
       fireSqueakChirp(0, 880); // the first echo's two notes, low then high
       fireSqueakChirp(0.2, 1175);
