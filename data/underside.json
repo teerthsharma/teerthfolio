@@ -50,7 +50,7 @@
       "links": [{ "label": "Read how it works", "url": "https://sealvinlabs.com/research/leopard/" }, { "label": "View on GitHub", "url": "https://github.com/teerthsharma/leopard-guard" }]
     },
     {
-      "id": "u-collapse", "at": [-40, 4], "radius": 5, "color": "#ff4d5e",
+      "id": "u-collapse", "at": [-40, 4], "radius": 5, "color": "#ffc765",
       "name": "π₀ Does Not Lie", "tagline": "Caustic and Kernel-Checked Hallucination Certificates from the Topology of Answer Collapse",
       "claim": "Ask a model about n entities whose answers must all differ. If it gives only m distinct answers, at least n − m of them are wrong, and no answer key was needed.",
       "specs": [{ "value": "n − m", "label": "at least this many are wrong" }, { "value": "51", "label": "trusted Lean statements" }, { "value": "16", "label": "certificates on real models" }, { "text": "arXiv:2612.32432" }],

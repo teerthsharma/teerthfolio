@@ -23,7 +23,7 @@ function Place({ place }) {
       <mesh visible={false} position={[0, 3, 0]}>
         <cylinderGeometry args={[place.radius, place.radius, 6, 12]} />
       </mesh>
-      <PlaceLabel place={place} />
+      <PlaceLabel place={place} y={place.id === "u-collapse" ? 0.2 : undefined} />
     </group>
   );
 }
