@@ -1152,6 +1152,7 @@ function humanPlay(kind, skill, seed, opts = {}) {
       if (Math.hypot(px - w[0], pz - w[1]) < w[2]) { leg++; if (leg >= route.length) phase = "stage"; }
     }
     if (phase === "stage") { goal = [xd, -46.4, 0.6]; if (px >= xd - 0.4) phase = "dive"; }
+    let want = null; // analog want vector
     if (t >= nextDecide) {
       nextDecide = t + react * (0.6 + 0.8 * r());
       tapAt = t;
@@ -1483,7 +1484,7 @@ if (process.env.LOOP_TABLE) console.log("loop humans (win = 3 clean in a row wit
       assert.ok(R(T.move[0]) - R(T.enter) >= BREATH && R(T.collapse[0]) - R(T.lineB) >= BREATH, `${id}: beats need ${BREATH} s of breath`);
       const total = realLength(id, T.duration);
       assert.ok(total >= 20 && total <= 30, `${id}: ${total.toFixed(1)} s, not 20 to 30`);
-      console.log(`pace ${id}: ${total.toFixed(1)} s; ` + wins.map(([, f, t]) => (R(t) - R(f)).toFixed(2)).join("/") + (c.credit ? ` credit ${(R(T.collapse[0]) - R(T.credit)).toFixed(2)}` : ""));
+      console.log(`pace ${id}: ${total.toFixed(1)} s; ` + wins.map(([l, f, t]) => (R(t) - R(f)).toFixed(2)).join("/") + (c.credit ? ` credit ${(R(T.collapse[0]) - R(T.credit)).toFixed(2)}` : ""));
     }
     // THE RETURN LAW: the pocket holds through the credit and the wipe is the last EXIT s of the clock
     const H = HOLD[id];
@@ -1796,7 +1797,7 @@ for (const [k, g] of Object.entries(buildConcreteWall())) assert.ok(g, `dam-wall
 // the water, no crown between the camera and a dock, and inside their budget of draws and triangles.
 {
   const { SITES, PROMENADE, VILLAS, lagoonAt, sandAt } = await import("../lib/world/coast.js");
-  const { CABANAS, COAST_COLLIDERS, CROWN_HIDES, DOCKS, HEDGES, PALMS, SITE_R, FLAMINGO, blinds, toLine } = await import("../lib/world/coast-props.js");
+  const { BOAT, CABANAS, CHAIR, COAST_COLLIDERS, CROWN_HIDES, DOCKS, HEDGES, PALMS, SITE_R, FLAMINGO, UMBRELLAS, blinds, toLine } = await import("../lib/world/coast-props.js");
   const { coastBudget } = await import("../components/world/land/coast/props-geo.js");
   const mine = LAND_COLLIDERS.filter((c) => c.land === "coast");
   assert.ok(mine.length === COAST_COLLIDERS.length && VILLAS.every(([x, z]) => mine.some((c) => c.x === x && c.z === z)), "the coast's villas, palms and parasols are not solid");
@@ -1820,11 +1821,26 @@ for (const [k, g] of Object.entries(buildConcreteWall())) assert.ok(g, `dam-wall
       assert.ok(Math.abs(dx * Math.cos(yaw) - dz * Math.sin(yaw)) > 1.6 || Math.abs(dx * Math.sin(yaw) + dz * Math.cos(yaw)) > 0.77, `${at} has the palm at ${px.toFixed(1)}, ${pz.toFixed(1)} growing out of it`);
     }
   }
-  for (const [x, z] of CABANAS) {
-    const i = PROMENADE.line.findIndex(([px]) => px >= x), [ax, az] = PROMENADE.line[i - 1], [bx, bz] = PROMENADE.line[i];
-    assert.ok(z < az + ((bz - az) * (x - ax)) / (bx - ax) || toLine(PROMENADE.line, x, z) >= 8, `the cabana at ${x}, ${z} is ${toLine(PROMENADE.line, x, z).toFixed(1)} m off the walk on the camera's side: it dissolves beside the pup`);
+  for (const [x, z] of [...CABANAS, ...UMBRELLAS, CHAIR]) {
+    const n = PROMENADE.line.findIndex(([px]) => px >= x), i = n < 0 ? PROMENADE.line.length - 1 : Math.max(1, n), [ax, az] = PROMENADE.line[i - 1], [bx, bz] = PROMENADE.line[i];
+    assert.ok(z < az + ((bz - az) * (x - ax)) / (bx - ax) || toLine(PROMENADE.line, x, z) >= 8, `the shade at ${x}, ${z} is ${toLine(PROMENADE.line, x, z).toFixed(1)} m off the walk on the camera's side: it dissolves beside the pup`);
   }
-  assert.ok(PALMS.length >= 24, `only ${PALMS.length} palms: not rows`);
+  for (const [x, z] of CABANAS) assert.ok(!blinds(x, z, -1, 7, 5), `the cabana at ${x}, ${z} stands beside or just south of a dock: the cutaway hollows it`);
+  assert.equal(HEDGES.length, 2 * VILLAS.length, "the hedges are not two clipped runs in front of each villa");
+  for (const [x, z, size, yaw] of PALMS) {
+    const at = `the palm at ${x.toFixed(1)}, ${z.toFixed(1)}`;
+    assert.ok(size >= 0.95 && size <= 1.08, `${at} is ${size.toFixed(2)} of a row's size`);
+    const off = toLine(PROMENADE.line, x, z);
+    if (off < 4) assert.ok(toLine(PROMENADE.line, x + 0.5 * Math.cos(yaw), z - 0.5 * Math.sin(yaw)) < off, `${at} leans away from the walk`);
+  }
+  // the boat needs the sea under it and nothing else may stand in it: held only where the coast's ground is in (terrain.js beachAt)
+  const { SEA_Y, beachAt, heightAt: ground } = await import("../lib/world/terrain.js");
+  if (beachAt) {
+    assert.ok(ground(...BOAT) < SEA_Y - 0.3, `the sail boat stands on ground ${ground(...BOAT).toFixed(2)} m high`);
+    for (const { x, z } of mine) assert.ok(ground(x, z) > SEA_Y + 0.15, `the coast's prop at ${x.toFixed(1)}, ${z.toFixed(1)} stands in the sea, ${(SEA_Y - ground(x, z)).toFixed(2)} m deep`);
+  }
+  assert.ok(PALMS.length >= 30, `only ${PALMS.length} palms: not rows`);
+  for (const [x, z] of PALMS) assert.ok(!blinds(x, z, 0, 5, 4), `the palm at ${x.toFixed(1)}, ${z.toFixed(1)} stands just in front of a dock and hides its building`);
   for (const [x, z] of PALMS) assert.ok(!blinds(x, z, ...CROWN_HIDES), `the palm at ${x.toFixed(1)}, ${z.toFixed(1)} hides a docked pup from the camera`);
   const { draws, tris } = coastBudget();
   assert.ok(draws <= 24 && tris <= 55000, `the coast's props cost ${draws} draws and ${tris} triangles`);

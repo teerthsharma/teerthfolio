@@ -1,15 +1,16 @@
 // The palm coast's shapes, all vertex-coloured: one mesh of everything that stands still, one of the lit windows,
 // and the few pieces that are instanced or move. Plain three, so scripts/check-world.mjs can count the triangles.
-import { BoxGeometry, BufferGeometry, CatmullRomCurve3, CircleGeometry, Color, ConeGeometry, CylinderGeometry, Float32BufferAttribute, IcosahedronGeometry, Shape, ShapeGeometry, TorusGeometry, TubeGeometry, Vector3 } from "three";
+import { BoxGeometry, BufferGeometry, CatmullRomCurve3, Color, ConeGeometry, CylinderGeometry, Float32BufferAttribute, IcosahedronGeometry, Shape, ShapeGeometry, TorusGeometry, TubeGeometry, Vector3 } from "three";
 import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeometry.js";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { PIER, VILLAS } from "../../../../lib/world/coast.js";
-import { BALL, CABANAS, CHAIR, HEDGES, LOUNGERS, PALMS, SHELLS, UMBRELLAS } from "../../../../lib/world/coast-props.js";
+import { BALL, CABANAS, CHAIR, HEDGES, LOUNGERS, PALMS, SHELLS, TOWEL, UMBRELLAS } from "../../../../lib/world/coast-props.js";
 import { heightAt } from "../../../../lib/world/terrain.js";
 
 export const TINT = ["#ff7f70", "#5fd6b0", "#ffd54a"];
 const WHITE = "#fff8ee", CREAM = "#ffedcb", PINK = "#ffb3ab", TERRA = "#cf5f3c", TERRA_HI = "#f08c5c";
-const WOOD = "#c89060", WOOD_DARK = "#8f603f", GLASS = "#3f7486", DARK = "#2a2c42";
+const WOOD = "#c89060", WOOD_DARK = "#8f603f", GLASS = "#3f7486", DARK = "#2a2c42", REVEAL = "#9c4a2e";
+const PANE = 0.31; // half-width of the lit window inside its reveal
 export const TRUNK_BEND = 1.2, TRUNK_TOP = 5;
 
 function painted(geo, hex, hex2) {
@@ -48,10 +49,10 @@ function arch(w, h, x, z, hex) {
   const s = new Shape().moveTo(-w, 0).lineTo(w, 0).lineTo(w, h).absarc(0, h, w, 0, Math.PI, false).lineTo(-w, 0);
   return painted(new ShapeGeometry(s, 5).translate(x, 0.22, z), hex);
 }
-const archTrim = (w, h, x, z, hex) => [
-  painted(new TorusGeometry(w + 0.07, 0.09, 4, 8, Math.PI).translate(x, 0.22 + h, z), hex),
-  box(0.14, h, 0.18, x - w - 0.07, 0.22 + h / 2, z, hex),
-  box(0.14, h, 0.18, x + w + 0.07, 0.22 + h / 2, z, hex),
+const archTrim = (w, h, x, z, hex, t = 0.09) => [
+  painted(new TorusGeometry(w + t * 0.8, t, 4, 8, Math.PI).translate(x, 0.22 + h, z), hex),
+  box(t * 1.6, h, t * 2, x - w - t * 0.8, 0.22 + h / 2, z, hex),
+  box(t * 1.6, h, t * 2, x + w + t * 0.8, 0.22 + h / 2, z, hex),
 ];
 const hipRoof = (w, d, h, x, y, z) => painted(new ConeGeometry(Math.SQRT2, h, 4).rotateY(Math.PI / 4).scale(w / 2, 1, d / 2).translate(x, y + h / 2, z), TERRA, TERRA_HI);
 
@@ -75,12 +76,11 @@ function villa(v) {
   ];
   ARCH_X.forEach((x, i) => {
     if (i !== lit) parts.push(arch(0.36, i === 1 ? 1.1 : 0.85, x, 1.37, i === 1 ? WOOD_DARK : GLASS));
-    parts.push(...archTrim(0.36, i === 1 ? 1.1 : 0.85, x, 1.39, trim));
+    parts.push(...archTrim(i === lit ? 0.4 : 0.36, i === 1 ? 1.1 : 0.85, x, 1.39, trim));
   });
-  // the lit window's cross bar, and the warm pool it throws past the plinth
+  // the lit window's dark reveal and its cross bar
   const x = ARCH_X[lit];
-  parts.push(box(0.05, 1.2, 0.03, x, 0.82, 1.4, trim), box(0.72, 0.05, 0.03, x, 0.93, 1.4, trim));
-  parts.push(painted(new CircleGeometry(1, 12, Math.PI, Math.PI).rotateX(-Math.PI / 2).scale(0.7, 1, 0.8).translate(x, 0.05, 1.56), "#ffdc9a"));
+  parts.push(...archTrim(PANE - 0.01, 0.85, x, 1.39, REVEAL, 0.045), box(0.035, 1.14, 0.03, x, 0.79, 1.4, REVEAL), box(2 * PANE, 0.035, 0.03, x, 0.93, 1.4, REVEAL));
   for (const x of [-1.9, 1.9]) {
     parts.push(post(0.16, 0.24, 0.34, x, 0.24, 1.62, TERRA), painted(new IcosahedronGeometry(0.26, 0).translate(x, 0.74, 1.62), "#3fa06a", "#8ad27c"));
     parts.push(painted(new IcosahedronGeometry(0.09, 0).translate(x + 0.1, 0.94, 1.76), "#ff5f9e"));
@@ -138,16 +138,20 @@ function bather({ body, flipper }, rim) {
   return [g, ...feet];
 }
 
-const LEAF = ["#4aa56a", "#97dc86"];
-function hedge(i) {
-  const parts = [soft(2.2, 0.85, 0.8, 0, 0.42, 0, ...LEAF, 0.1)];
-  const end = i % 2 ? (i % 4 === 1 ? 1 : -1) : 0; // every second hedge carries a topiary ball
-  const top = end ? [-0.85, -0.57, -0.29, -0.01, 0.24].map((x) => x * end) : [-0.82, -0.41, 0, 0.41, 0.82];
-  [...top.map((x, k) => [x, 0.845, k % 2 ? 0.17 : -0.13]), [-0.5, 0.56, 0.4], [0.45, 0.34, 0.4]].forEach((at, k) =>
-    parts.push(painted(new IcosahedronGeometry(0.13, 0).translate(...at), [TINT[0], WHITE, TINT[2]][(k + i) % 3])));
-  if (end) parts.push(painted(new IcosahedronGeometry(0.42, 1).translate(end * 0.72, 1.13, 0), ...LEAF));
+// a clipped run on a darker foot, flowers in threes along its top edge, a topiary ball at its outer end
+function hedge(len, end, i) {
+  const parts = [soft(len + 0.08, 0.16, 0.9, 0, 0.08, 0, "#23704a", undefined, 0.04), soft(len, 0.52, 0.76, 0, 0.36, 0, "#2f8a58", "#86d07a", 0.1)];
+  const n = Math.max(2, Math.floor(len / 0.75));
+  for (let k = 0; k < n; k++) {
+    const x = ((k + 0.5) / n - 0.5) * (len - 0.3) - end * 0.2, hex = [TINT[0], WHITE, TINT[2]][(k + i) % 3];
+    for (const [dx, dz] of [[-0.075, 0.28], [0.075, 0.3], [0, 0.18]]) parts.push(painted(new IcosahedronGeometry(0.075, 0).translate(x + dx, 0.63, dz), hex));
+  }
+  parts.push(painted(new IcosahedronGeometry(0.36, 1).translate(end * (len / 2 - 0.22), 0.88, 0), "#2f8a58", "#86d07a"));
   return parts;
 }
+
+// a striped towel flat on the sand
+const towel = () => [-0.3, 0, 0.3].map((z, i) => box(1.5, 0.04, 0.3, 0, 0.03, z, i === 1 ? WHITE : TINT[1]));
 
 function chair() {
   const parts = [];
@@ -185,14 +189,32 @@ function pier() {
 export function solids(penguin) {
   const out = [...VILLAS.map(([x, z], i) => stand(villa(i), x, z)), ...CABANAS.map(([x, z, t]) => stand(cabana(TINT[t]), x, z))];
   LOUNGERS.forEach(([x, z, t, sat]) => out.push(stand([...lounger(TINT[t]), ...(sat ? bather(penguin, TINT[(t + 2) % 3]) : [])], x, z)));
-  HEDGES.forEach(([x, z, yaw], i) => out.push(stand(hedge(i), x, z, yaw)));
+  HEDGES.forEach(([x, z, yaw, len, end], i) => out.push(stand(hedge(len, end, i), x, z, yaw)));
   SHELLS.forEach(([x, z, yaw, t]) => out.push(stand([painted(new ConeGeometry(0.2, 0.1, 7, 1, false, -Math.PI / 2, Math.PI).translate(0, 0.05, 0), ["#ff9d8f", "#ffd9b0", "#f4a6d0"][t])], x, z, yaw)));
-  out.push(stand(chair(), ...CHAIR), stand([beachBall()], ...BALL), pier());
+  out.push(stand(chair(), ...CHAIR), stand([beachBall()], ...BALL), stand(towel(), ...TOWEL, 0.3), pier());
   return merged(out);
 }
 
+// the lit panes, vertex-coloured for an unlit material: pale yellow in the middle falling to amber at the arch's edge
+function pane(x0) {
+  const h = 0.85, mid = h * 0.62, z = 1.38;
+  const rim = [[-PANE, 0], [PANE, 0], ...Array.from({ length: 7 }, (_, i) => [Math.cos((i * Math.PI) / 6) * PANE, h + Math.sin((i * Math.PI) / 6) * PANE])];
+  const inner = rim.map(([x, y]) => [x * 0.55, mid + (y - mid) * 0.62]);
+  const hex = ["#fff8d0", "#fff1b8", "#ffc45a"].map((c) => new Color(c)), pos = [], col = [];
+  const put = (p, c) => { pos.push(x0 + p[0], 0.22 + p[1], z); col.push(hex[c].r, hex[c].g, hex[c].b); };
+  rim.forEach((a, i) => {
+    const j = (i + 1) % rim.length, b = rim[j];
+    put([0, mid], 0); put(inner[i], 1); put(inner[j], 1);
+    put(inner[i], 1); put(a, 2); put(b, 2);
+    put(inner[i], 1); put(b, 2); put(inner[j], 1);
+  });
+  const g = new BufferGeometry();
+  g.setAttribute("position", new Float32BufferAttribute(pos, 3));
+  g.setAttribute("color", new Float32BufferAttribute(col, 3));
+  return g;
+}
 export function windows() {
-  return merged(VILLAS.map(([x, z], v) => stand([arch(0.36, 0.85, ARCH_X[VILLA[v].lit], 1.38, "#ffffff")], x, z)));
+  return merged(VILLAS.map(([x, z], v) => stand([pane(ARCH_X[VILLA[v].lit])], x, z)));
 }
 
 export function palmTrunk() {
@@ -205,24 +227,36 @@ export function palmTrunk() {
   return merged([painted(g, "#a9774f", "#e0b886"), painted(new ConeGeometry(0.42, 0.4, 6, 1, true).translate(0, 0.2, 0), "#a9774f")]);
 }
 
+// [t along the frond, width]: whole near the heart, three notches cut into the outer half
+const EDGE = [[0, 0.35], [0.14, 1], [0.32, 1], [0.5, 1], [0.64, 1.2], [0.65, 0.3], [0.77, 1.3], [0.78, 0.3], [0.89, 1.35], [0.9, 0.3], [1, 0]];
+
 // eight drooping fronds, folded along the midrib, and three coconuts; the origin is the top of the trunk
 export function palmCrown() {
-  const parts = [];
+  const parts = [], c = new Color();
   for (let f = 0; f < 8; f++) {
-    const a = (f / 8) * Math.PI * 2 + (f % 2) * 0.2, L = f % 2 ? 2.7 : 2.25, lift = f % 2 ? 0.75 : 1.15;
-    const cx = Math.cos(a), cz = Math.sin(a), N = 5;
-    const at = (i, side) => {
-      const t = i / N, w = side * (i === N ? 0.02 : (0.5 * (1 - t) ** 0.55 + 0.05) * (i % 2 ? 1 : 0.8) * (i ? 1 : 0.35));
-      return [cx * L * t - cz * w, lift * Math.sin(t * 2.3) - 1.1 * t * t - (side ? 0.16 * Math.min(1, i) : 0), cz * L * t + cx * w];
+    const a = (f / 8) * Math.PI * 2 + (f % 2) * 0.2, L = f % 2 ? 2.5 : 2.1, lift = f % 2 ? 0.75 : 1.15;
+    const cx = Math.cos(a), cz = Math.sin(a), yellow = f === 1 || f === 6;
+    const heart = new Color(yellow ? "#5ea568" : "#3f9f74"), tip = new Color(yellow ? "#cfe27e" : "#a8dd83");
+    const at = ([t, k], side) => {
+      const w = side * (t === 1 ? 0.02 : (0.5 * (1 - t) ** 0.55 + 0.05) * k);
+      return [cx * L * t - cz * w, lift * Math.sin(t * 2.3) - 1.1 * t * t - (side ? 0.16 * Math.min(1, t * 5) : 0), cz * L * t + cx * w];
     };
-    const list = [];
-    for (let i = 0; i < N; i++) {
+    const pos = [], col = [];
+    for (let i = 1; i < EDGE.length; i++) {
+      const u = EDGE[i - 1], v = EDGE[i];
       for (const s of [-1, 1]) {
-        const q = [at(i, 0), at(i + 1, 0), at(i + 1, s), at(i, s)];
-        list.push(...(s < 0 ? [[q[0], q[1], q[2]], [q[0], q[2], q[3]]] : [[q[0], q[2], q[1]], [q[0], q[3], q[2]]]));
+        const q = [at(u, 0), at(v, 0), at(v, s), at(u, s)], t = [u[0], v[0], v[0], u[0]];
+        for (const k of s < 0 ? [0, 1, 2, 0, 2, 3] : [0, 2, 1, 0, 3, 2]) {
+          pos.push(...q[k]);
+          c.copy(heart).lerp(tip, t[k]);
+          col.push(c.r, c.g, c.b);
+        }
       }
     }
-    parts.push(tris(list, ["#2c9a62", "#48b866", "#7ccf5c"][f % 3]));
+    const g = new BufferGeometry();
+    g.setAttribute("position", new Float32BufferAttribute(pos, 3));
+    g.setAttribute("color", new Float32BufferAttribute(col, 3));
+    parts.push(g);
   }
   for (let k = 0; k < 3; k++) parts.push(painted(new IcosahedronGeometry(0.19, 0).translate(Math.cos(k * 2.1) * 0.22, -0.16, Math.sin(k * 2.1) * 0.22), "#a87343"));
   return merged(parts);

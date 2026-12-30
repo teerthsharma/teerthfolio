@@ -5,7 +5,7 @@
 
 import { useFrame } from "@react-three/fiber";
 import { useLayoutEffect, useMemo, useRef } from "react";
-import { DoubleSide, DynamicDrawUsage, InstancedBufferAttribute, Object3D, Vector3 } from "three";
+import { DoubleSide, DynamicDrawUsage, InstancedBufferAttribute, MeshBasicMaterial, Object3D, Vector3 } from "three";
 import { BOAT, FLAMINGO, PALMS, UMBRELLAS } from "../../../../lib/world/coast-props";
 import { live } from "../../../../lib/world/store";
 import { SEA_Y, heightAt } from "../../../../lib/world/terrain";
@@ -15,6 +15,9 @@ import { mat } from "../../palette";
 import { TINT, TRUNK_BEND, TRUNK_TOP, boat, flamingo, palmCrown, palmTrunk, solids, umbrella, windows } from "./props-geo";
 
 const hub = new Object3D();
+// unlit, so a pane is always lighter than its wall; userData.lamp keeps it a lamp for the light bake
+const PANES = new MeshBasicMaterial({ vertexColors: true, toneMapped: false });
+PANES.userData.lamp = [1.8, 0.83, 0.08];
 
 function sway(mesh, hubs, t) {
   hubs.forEach((h, i) => {
@@ -78,7 +81,7 @@ export default function Props() {
     const t = clock.elapsedTime;
     bird.current.position.set(FLAMINGO[0] + 0.3 * Math.sin(t * 0.21), -0.12 + 0.03 * Math.sin(t * 1.3), FLAMINGO[1] + 0.25 * Math.cos(t * 0.17));
     bird.current.rotation.y = 1.05 + 0.45 * Math.sin(t * 0.13);
-    ship.current.position.y = Math.max(heightAt(BOAT[0], BOAT[1]), SEA_Y) + 0.04 * Math.sin(t * 1.1);
+    ship.current.position.y = SEA_Y + 0.04 * Math.sin(t * 1.1);
     ship.current.rotation.x = 0.04 * Math.sin(t * 0.9);
     if (Math.hypot(live.seal.x + 42, live.seal.z - 92) < 70) sway(crowns.current, hubs, t);
   });
@@ -86,7 +89,7 @@ export default function Props() {
   return (
     <>
       <mesh geometry={stat} material={skin} castShadow receiveShadow />
-      <mesh geometry={lit} material={mat("#000000", { emissive: "#ffb53d", emissiveIntensity: 1.8 })} />
+      <mesh geometry={lit} material={PANES} />
       <instancedMesh ref={trunks} args={[trunk, skin, PALMS.length]} castShadow receiveShadow />
       <instancedMesh ref={crowns} args={[crown, leaf, PALMS.length]} castShadow receiveShadow />
       <instancedMesh ref={shades} args={[shadeGeo, shade, PALMS.length]} onBeforeRender={shade.userData.lay} renderOrder={1.5} frustumCulled={false} raycast={() => null} />
