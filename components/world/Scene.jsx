@@ -52,6 +52,8 @@ import EngineCut from "../anime/EngineCut";
 import FilmCut from "../film/FilmCut";
 import Echoes from "./life/Echoes";
 import Events from "./life/Events";
+import Keeper from "./life/Keeper";
+import Rings from "./life/Rings";
 import Finale from "./life/Finale";
 import Hunt from "./Hunt";
 import Seal from "./Seal";
@@ -264,6 +266,8 @@ export default function Scene() {
           <SpawnStatue />
           <Props />
           <Toys />
+          <Keeper />
+          <Rings />
           <LoopAwakening />
           <LoopBanner />
           <LoopCounter />

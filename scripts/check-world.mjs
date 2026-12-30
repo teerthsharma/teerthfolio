@@ -39,6 +39,8 @@ import { PEAK, SEA_Y, WATER_Y, groundAt, heightAt, meadowAt } from "../lib/world
 import { PEAK_PATH, PEAK_WORLD, peakBlocked, peakFloor } from "../lib/world/peak.js";
 import { PHYSICS_COLLIDERS } from "../lib/world/wild.js";
 import { HIDEOUT, HIDEOUT_WORLD, hideoutBlocked } from "../lib/world/hideout.js";
+import { CROWD, PITCH, makeKeeper, tickKeeper } from "../lib/world/keeper.js";
+import { RINGS, makeRings, tickRings } from "../lib/world/rings.js";
 const ENGINE_ONLY = new Set(["pr-anyps5-12609", "pr-tensorflow-128930", "p-asmodeus", "p-sigmoid", "p-uriel", "pr-warp-2421", "pr-zstd-4724"]); // docks only a film or the engine plays: no R3F move
 
 const colliders = [...PLACES.map(({ x, z, radius }) => ({ x, z, radius })), ...PHYSICS_COLLIDERS];
@@ -1971,3 +1973,85 @@ console.log(`world check passed: quality ladder, cutscene cards and moves, bridg
   for (const p of snowy) assert.ok(sandAt(p.x, p.z) < 0.3, `a snow thing (${p.kind ?? p.land ?? "ridge"}) stands on the sand at ${p.x.toFixed(1)}, ${p.z.toFixed(1)}`);
 }
 console.log("coast check passed: sites on sand, the lagoon's depth, the beach, the promenade, nothing snowy on the sand");
+
+// THE TWO GAMES (lib/world/keeper.js, lib/world/rings.js): the pitch is dry and flat, a slow straight shot is saved and a fast
+// angled one goes in; the rings stand in the glacier river clear of its bridges, an idle rider takes all seven, one miss puts them out.
+{
+  for (let dx = -6; dx <= 6; dx += 0.5) for (let dz = -6; dz <= 5.5; dz += 0.5) {
+    const x = PITCH.x + dx, z = PITCH.z + dz;
+    assert.ok(waterGap(x, z) > 1 && Math.abs(heightAt(x, z)) < 0.12, `the pitch is not flat dry snow at ${x}, ${z}`);
+  }
+  for (const p of PLACES) assert.ok(Math.hypot(p.x - PITCH.x, p.z - PITCH.z) - p.radius > 13, `${p.id} crowds the pitch`);
+  const away = Math.hypot(PITCH.x - SPAWN.x, PITCH.z - SPAWN.z);
+  assert.ok(away >= 20 && away <= 45, `the pitch is ${away.toFixed(1)} m from the start`);
+
+  // a 390 px phone sees about 3.5 m to each side of the pitch; behind the goal line the net would hide them
+  for (const c of CROWD) assert.ok(Math.abs(c.x - PITCH.x) <= 3.5 && c.z > PITCH.goalZ, `a cheering penguin at ${c.x}, ${c.z} is off a phone's screen or behind the net`);
+
+  const shoot = (aimX, speed, big = false) => {
+    const K = makeKeeper(), L = { seal: createSeal(60, 60), squeak: 0, cheer: { n: 0, x: 0, z: 0 } };
+    K.big = big;
+    const pitch = { colliders, radius: ISLAND_RADIUS, northRim: NORTH_RIM, props: [K.ball] };
+    tickKeeper(K, 1 / 60, pitch, L);
+    const dx = aimX, dz = PITCH.lineZ - PITCH.spotZ, d = Math.hypot(dx, dz);
+    Object.assign(K.ball, { vx: (dx / d) * speed, vz: (dz / d) * speed });
+    for (let i = 0; i < 360 && !K.goals && !K.saves; i++) {
+      stepSeal(L.seal, {}, 1 / 120, pitch);
+      stepSeal(L.seal, {}, 1 / 120, pitch);
+      tickKeeper(K, 1 / 60, pitch, L);
+    }
+    return K.goals ? "goal" : K.saves ? "save" : "short";
+  };
+  assert.equal(shoot(0, 9), "save", "a slow straight shot gets past the keeper");
+  assert.equal(shoot(0, 15), "save", "a dash straight at the keeper gets past it");
+  assert.equal(shoot(1, 8.5), "save", "a slow shot near the middle gets past the keeper");
+  assert.equal(shoot(2.25, 14), "goal", "a fast angled shot is saved");
+  assert.equal(shoot(-2.25, 14), "goal", "a fast angled shot to the other post is saved");
+  assert.equal(shoot(1.5, 14, true), "save", "the big keeper does not fill half the goal");
+  assert.equal(shoot(2.33, 15, true), "goal", "nothing gets past the big keeper");
+  // played, not thrown: the pup dashes up the pitch into the ball from either side of it, and somewhere it scores
+  const drive = (off, big = false) => {
+    const K = makeKeeper(), L = { seal: createSeal(PITCH.x + off, PITCH.spotZ + 3.5), squeak: 0, cheer: { n: 0, x: 0, z: 0 } };
+    K.big = big;
+    L.seal.heading = Math.PI;
+    const pitch = { colliders, radius: ISLAND_RADIUS, northRim: NORTH_RIM, props: [K.ball] };
+    let hit = false;
+    for (let i = 0; i < 600 && !K.goals && !K.saves; i++) {
+      stepSeal(L.seal, { input: hit ? null : { x: 0, z: -1 }, boost: true }, 1 / 120, pitch);
+      tickKeeper(K, 1 / 120, pitch, L);
+      hit ||= Math.hypot(K.ball.vx, K.ball.vz) > 3;
+    }
+    return K.goals ? "goal" : K.saves ? "save" : "wide";
+  };
+  for (const big of [false, true]) {
+    const shots = Array.from({ length: 19 }, (_, i) => drive(-0.9 + i * 0.1, big));
+    assert.equal(shots[9], "save", "a dash straight at the ball scores");
+    for (const side of [shots.slice(0, 9), shots.slice(10)]) assert.ok(side.includes("goal"), `no driven shot beats the ${big ? "big" : "small"} keeper: ${shots}`);
+  }
+
+  for (const r of RINGS) {
+    assert.ok(riverAt(r.x, r.z).inside, `a ring is out of the water at ${r.x}, ${r.z}`);
+    for (const b of RIVER.bridges) assert.ok(Math.hypot(r.x - b.x, r.z - b.z) >= 7, `a ring is at ${b.name}`);
+  }
+  assert.equal(RINGS.length, 7);
+  const ride = (spoil = -1, x = 62.6, z = 73, heading = 0) => {
+    const R = makeRings(), L = { seal: Object.assign(createSeal(x, z), { heading }), ring: { n: 0, k: 0, miss: 0 }, cheer: { n: 0, x: 0, z: 0 } };
+    const river = { colliders, radius: ISLAND_RADIUS, northRim: NORTH_RIM, props: [] };
+    let flew = false;
+    for (let i = 0; i < 1800 && !(flew && L.seal.flight === 0); i++) {
+      stepSeal(L.seal, {}, 1 / 120, river);
+      stepSeal(L.seal, {}, 1 / 120, river);
+      tickRings(R, 1 / 60, river, L);
+      if (spoil >= 0 && R.lit === spoil) R.rings[spoil].off += 9; // the next ring is moved out of reach
+      flew ||= L.seal.flight > 0;
+    }
+    return { L, R, flew };
+  };
+  const clean = ride();
+  assert.equal(clean.L.ring.n, 7, `an idle rider takes ${clean.L.ring.n} of 7 rings`);
+  assert.ok(clean.flew && riverAt(clean.L.seal.x, clean.L.seal.z).inside && clean.L.seal.z < -14, `the leap lands at ${clean.L.seal.x.toFixed(1)}, ${clean.L.seal.z.toFixed(1)}`);
+  // the second bend beaches some idle riders: once in a ride the rings draw the pup on
+  for (const [x, z, h] of [[62, 73, 0], [62.65, 79, 3.14], [63, 76, 1.57]]) assert.equal(ride(-1, x, z, h).L.ring.n, 7, `an idle rider from ${x}, ${z} is beached mid-ride`);
+  const missed = ride(3);
+  assert.ok(missed.L.ring.miss === 1 && missed.R.lit === 0 && !missed.flew, "a missed ring does not put the lit ones out");
+}
