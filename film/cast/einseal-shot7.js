@@ -51,6 +51,8 @@ function hand(P, t, flex, lit, part) {
     digit(P, [[372, 646], [448, 650], [532, 596 - flex * 0.7]], [66, 52, 30], lit);
   }
 }
+// hand and ring stand up and left of centre, clear of line 4
+const UP = (x, y) => [x - 58, y - 64];
 function ringShot(F, t) {
   const push = outCubic(t / 1.8), touch = Math.max(0, t - TOUCH), hit = t >= TOUCH ? Math.exp(-touch * 4.5) : 0, again = Math.exp(-(((t - 1.02) / 0.12) ** 2));
   const cam = { x: mix(640, 656, push), y: mix(366, 424, push), zoom: mix(1.0, 1.17, smooth(0, 1.8, t)), roll: mix(0, -0.045, smooth(0, 1.8, t)) };
@@ -60,12 +62,12 @@ function ringShot(F, t) {
   const cx = 636, cy = mix(396, 470, fall * fall) - bounce - 22 * smooth(0.7, 1.25, t) + breath, R = 186;
   const loop = K.loop3(cx, cy, R, 1.22 - 0.2 * smooth(0.5, 1.2, t) + 0.05 * Math.sin(t * 3), 0.1 + 0.34 * Math.sin((t - 0.1) * 2.3) * smooth(0.2, 0.6, t), -0.1 - 0.07 * smooth(0.4, 1.3, t));
   F.cels((P) => {
-    [[190, 190, 96, 1.0], [1120, 160, 128, -0.7], [1090, 640, 70, 1.4]].forEach(([x, y, r, w], i) => { const q = K.loop3(x + 14 * push * (i - 1), y, r, 0.9 + 0.3 * Math.sin(t * w + i), t * w * 0.7 + i, 0.4 * i, 48).map(([a, b]) => [a, b]); P.line(q, [15, 15], "#ffb84a", { add: 0.8, soft: 13, a1: 0.32, wob: 0 }); P.line(q, [4, 4], "#ffe2a8", { soft: 3, a1: 0.5, wob: 0 }); });
+    [[190, 190, 96, 1.0], [1120, 160, 128, -0.7]].forEach(([x, y, r, w], i) => { const q = K.loop3(x + 14 * push * (i - 1), y, r, 0.9 + 0.3 * Math.sin(t * w + i), t * w * 0.7 + i, 0.4 * i, 48).map(([a, b]) => [a, b]); P.line(q, [15, 15], "#ffb84a", { add: 0.8, soft: 13, a1: 0.32, wob: 0 }); P.line(q, [4, 4], "#ffe2a8", { soft: 3, a1: 0.5, wob: 0 }); });
     const u = smooth(0, 0.62, t);
-    if (u < 1) P.line(Array.from({ length: 40 }, (_, i) => { const v = mix(u, 1, i / 39), a = -2.2 + v * 7.5 + t, d = 760 * (1 - v) + 60; return [cx + d * Math.cos(a), cy + d * 0.6 * Math.sin(a)]; }), [8, 5, 0], "#b69cff", { wob: 3, tex: 1, a1: 0.9 });
+    if (u < 1) P.with(UP, () => P.line(Array.from({ length: 40 }, (_, i) => { const v = mix(u, 1, i / 39), a = -2.2 + v * 7.5 + t, d = 760 * (1 - v) + 60; return [cx + d * Math.cos(a), cy + d * 0.6 * Math.sin(a)]; }), [8, 5, 0], "#b69cff", { wob: 3, tex: 1, a1: 0.9 }));
     if (night > 0) P.fill([[-200, -200, 1], [1480, -200, 1], [1480, 920, 1], [-200, 920, 1]], { ...shade, a1: 0.95 * night });
   }, cam);
-  F.cels((P) => {
+  F.cels((P) => P.with(UP, () => {
     P.fill(K.oval(cx, cy, 480, 280), { col: [0.55, 0.34, 0.1], add: 1, soft: 300, a1: (0.45 + 0.3 * hit + 0.18 * again + 0.04 * Math.sin(t * 9)) * (1 - night), wob: 0 });
     const lit = night > 0 ? tinted(P, "#030207", 0.95 * night) : P;
     hand(lit, t, 16 * smooth(TOUCH, 0.9, t) - 8 * hit, 0.8 + 0.2 * Math.sin(t * 5), 1);
@@ -85,7 +87,8 @@ function ringShot(F, t) {
     for (const [dx, dy] of [[1, 0], [0, 0.55]]) P.line([[gx - dx * g, gy - dy * g], [gx, gy], [gx + dx * g, gy + dy * g]], [0, 9, 0], "#fffdf0", { add: 0.7, wob: 0 });
     P.fill(K.oval(gx, gy, 22), { col: [1.6, 1.4, 0.9], add: 1, soft: 20, a1: 0.9, wob: 0 });
     for (let i = 0; i < 26; i++) { const u = (hash(i + 300) + t * (0.18 + 0.2 * hash(i + 301))) % 1, x = cx + 300 * (hash(i + 302) - 0.5) + 16 * Math.sin(t * 3 + i), y = cy + 30 - 260 * u, r = 1.4 + 3.4 * hash(i + 303) ** 2; P.fill([[x - r, y], [x, y - r * 2], [x + r, y], [x, y + r * 2]], { col: "#ffe6a8", a1: (1 - u) * smooth(0, 0.4, t), wob: 0 }); }
-  }, cam);
+  }), cam);
+  F.cels((P) => P.fill([[560, 820], [662, 626], [742, 548], [860, 510], [990, 470], [1400, 440], [1400, 820]], { col: "#150c34", a1: 1 - night, soft: 34, wob: 0 }));
   F.cels((P) => K.dust(P, t * 0.5, { n: 80, big: 10, seed: 81, k: 0.9 * (1 - night), avoid: [640, 430, 340] }));
   return { ...K.LOOK, bloom: 0.55, knee: 0.9, vig: 0.64, flash: 0.1 * hit, flashC: [1, 0.9, 0.66], zoomBlur: 0.03 * hit };
 }

@@ -2,7 +2,7 @@
 import { pose } from "./einseal.js";
 import * as K from "./einseal-kit.js";
 import { clamp, hash, inCubic, outBack, outCubic, ramp, smooth, twos } from "../fx.js";
-import { curve, mix } from "../painter.js";
+import { curve, mix, mixc } from "../painter.js";
 
 const CUT = 0.8, PEELS = [1.24, 1.52, 1.8], N = 96, FOC = 1000, EL = 0.14, CY = 336;
 const n = (v) => v.toFixed(3);
@@ -245,11 +245,20 @@ function gauges(P, cam, t) {
   }
 }
 
+function unlit(P, k) {
+  if (k <= 0) return P;
+  const D = Object.create(P), m = (c) => (c === undefined || (Array.isArray(c) && c[0] >= 1.2) ? c : mixc(c, "#040309", k));
+  D.fill = (q, o = {}) => P.fill(q, { ...o, col: m(o.col), col2: m(o.col2), rim: o.rim && "#ffc45a" });
+  D.line = (q, w, c, o = {}) => P.line(q, w, m(c), o);
+  return D;
+}
 function eyes(F, t) {
+  const dark = 1 - smooth(0.02, 0.15, t);
   const push = outCubic(t / CUT), cam = { x: mix(648, 660, push), y: mix(212, 214, push), zoom: mix(2.75, 3.3, push) + 0.14 * smooth(0.6, CUT, t) };
   K.slate(F, t, cam, { ring: [646, 222, 332, 0.45] });
   const shut = smooth(0.2, 0.54, t), wide = Math.sin(Math.PI * ramp(0.02, 0.22, t));
-  F.cels((P) => pose(P, { t: twos(t), hand: false, shut: t > 0.52, lid: shut - 0.25 * wide, brow: 1 + 0.12 * wide - 0.06 * shut }), cam);
+  if (dark > 0) F.cels((P) => P.fill([[-80, -80, 1], [1360, -80, 1], [1360, 800, 1], [-80, 800, 1]], { col: "#040309", a1: 0.92 * dark, wob: 0 }));
+  F.cels((P) => pose(unlit(P, 0.93 * dark), { t: twos(t), hand: false, shut: t > 0.52, lid: shut - 0.25 * wide, brow: 1 + 0.12 * wide - 0.06 * shut }), cam);
   F.cels((P) => {
     const lids = [[[565, 206], [584, 216], [605, 220], [625, 215], [643, 203]], [[690, 196], [707, 205], [725, 209], [743, 204], [761, 192]]];
     const seam = smooth(0.52, CUT, t), sweep = smooth(0.3, 0.6, t);
@@ -264,8 +273,8 @@ function eyes(F, t) {
     }
     for (const [x, y] of [[613, 212], [730, 208]]) if (t < 0.36) P.line(Array.from({ length: 25 }, (_, j) => [x + 5 * Math.cos((j / 24) * 6.2832), y + 3.2 * Math.sin((j / 24) * 6.2832)]), [1.1, 1.1], "#ffd98a", { a1: 0.85 * (1 - smooth(0.2, 0.34, t)), wob: 0 });
   }, cam);
-  F.cels((P) => K.dust(P, t, { n: 46, big: 12, seed: 33, speed: 1.6, k: 1.2, avoid: [640, 330, 300] }));
-  return { ...K.LOOK, bloom: 0.45, vig: mix(0.55, 0.92, shut), tint: [mix(1, 0.8, shut), mix(1, 0.76, shut), 1], zoomBlur: 0.05 * smooth(0.68, CUT, t), flash: 0.3 * (1 - smooth(0, 0.12, t)), flashC: [0.5, 0.4, 0.9] };
+  F.cels((P) => K.dust(P, t, { n: 46, big: 12, seed: 33, speed: 1.6, k: 1.2 * (1 - dark), avoid: [640, 330, 300] }));
+  return { ...K.LOOK, bloom: 0.45, vig: mix(0.55, 0.92, shut), tint: [mix(1, 0.8, shut), mix(1, 0.76, shut), 1], zoomBlur: 0.05 * smooth(0.68, CUT, t) };
 }
 
 export function shot5(F, t) {
