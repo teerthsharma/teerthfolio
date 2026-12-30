@@ -11,6 +11,7 @@ import { ROAD_Y } from "../../lib/world/highwayCars";
 import { plinthLift } from "../../lib/world/plinth";
 import { TINT } from "../../lib/world/shading";
 import { getUi, live } from "../../lib/world/store";
+import { deckY } from "../../lib/world/bridges";
 import { heightAt } from "../../lib/world/terrain";
 import { COLONY } from "./life/seals-seed";
 
@@ -44,7 +45,7 @@ const multiply = ({ uniforms, ...rest }) => new ShaderMaterial({
 });
 
 const E = 0.5; // m to each side the ground's slope is read
-const surface = (x, z) => Math.max(0, heightAt(x, z));
+const surface = (x, z) => Math.max(0, heightAt(x, z), deckY(x, z));
 const flatter = (a, b) => (a * b <= 0 ? 0 : Math.abs(a) < Math.abs(b) ? a : b);
 
 // The ground round (x, z), h high there, as the plane y = out.x * x + out.y * z + out.z. Each slope is the flatter side's, so

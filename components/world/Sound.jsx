@@ -68,7 +68,7 @@ function createEngine() {
 
   const counts = {
     thump: 0, pluck: 0, chime: 0, discovery: 0, squeak: 0, gulp: 0, knock: 0,
-    stroke: 0, whoosh: 0, jumpin: 0, zoom: 0, tick: 0, calm: 0, banter: 0,
+    stroke: 0, whoosh: 0, jumpin: 0, zoom: 0, tick: 0, calm: 0, banter: 0, plank: 0,
   };
   const openedOnce = new Set();
   const propHit = new WeakMap();
@@ -89,6 +89,8 @@ function createEngine() {
   let prevWhoosh = false;
   let prevStarted = false;
   let prevBanter = 0;
+  let prevPlank = 0;
+  let prevSplash = 0;
   let jumpPending = false; // set on the started edge, resolved once the ctx is audible
   let jumpEdgeMs = 0; // performance.now() of that edge, anchors the whoosh's t0
 
@@ -562,6 +564,15 @@ function createEngine() {
     toneBurst(t0 + 0.1, "triangle", second, 0.13, 0.06);
   }
 
+  // a bridge plank under the pup: a marimba tap on the pentatonic, low at one end and high at the other
+  function playPlank(note) {
+    if (!beginVoice(0.25)) return;
+    counts.plank++;
+    const t0 = ctx.currentTime;
+    toneBurst(t0, "sine", NOTES[note], 0.22, 0.07);
+    toneBurst(t0, "triangle", NOTES[note] / 2, 0.08, 0.05);
+  }
+
   function playCheer() {
     pluckTone(C6);
     pluckTone(C6 * 1.25, 0.12);
@@ -887,6 +898,10 @@ function createEngine() {
     prevHail = live.hail;
     if (audible && live.banter.n !== prevBanter) playVoice(live.banter.voice);
     prevBanter = live.banter.n;
+    if (audible && (seal.plank || 0) !== prevPlank) playPlank(seal.note);
+    prevPlank = seal.plank || 0;
+    if (audible && (seal.splash || 0) !== prevSplash) noiseBurst(now, "bandpass", 1100, 0.6, 0.3, 0.12);
+    prevSplash = seal.splash || 0;
 
     for (const p of live.props || []) {
       const hit = p.hit ?? 0;

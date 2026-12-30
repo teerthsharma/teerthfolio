@@ -11,6 +11,7 @@ import { BufferAttribute, BufferGeometry, Color, DoubleSide, DynamicDrawUsage, U
 import { sandAt } from "../../lib/world/coast";
 import { live } from "../../lib/world/store";
 import { smoothstep } from "./life/util";
+import { deckY } from "../../lib/world/bridges";
 
 const ROWS = 256;
 const WIDTH_VERTS = 7;
@@ -80,8 +81,8 @@ function writeRow(bufs, slot, x, z, prevX, prevZ, heading, speed) {
     const off = OFFSETS[j] * w;
     const vi = slot * WIDTH_VERTS + j;
     const px = x + axisX * off;
-    const py = 0.012;
     const pz = z + axisZ * off;
+    const py = 0.012 + deckY(px, pz) * 1.02; // the groove climbs the arches
     positions[vi * 3] = px;
     positions[vi * 3 + 1] = py;
     positions[vi * 3 + 2] = pz;

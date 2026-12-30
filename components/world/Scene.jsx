@@ -31,6 +31,7 @@ import Districts from "./Districts";
 import Controller from "./Controller";
 import Below from "./Below";
 import Blast from "./Blast";
+import Bridges from "./land/Bridges";
 import Effects from "./Effects";
 import { goTo } from "./goto";
 import Harbour from "./Harbour";
@@ -260,6 +261,7 @@ export default function Scene() {
           <Atmosphere />
           <Sea />
           <Harbour />
+          <Bridges />
           <Districts />
           <CoastProps />
           <Buildings />

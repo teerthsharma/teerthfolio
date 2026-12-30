@@ -18,7 +18,7 @@ import {
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { LAND_COLLIDERS, PATHS, SIGNPOSTS } from "../../../lib/world/land";
 import { dockPoint, ISLAND_RADIUS, PLACE_BY_ID, PLACES, SPAWN } from "../../../lib/world/places";
-import { RIVER, riverAt, waterGap } from "../../../lib/world/river";
+import { waterGap } from "../../../lib/world/river";
 import { sandAt } from "../../../lib/world/coast";
 import { beachAt, groundAt, heightAt, SEA_Y } from "../../../lib/world/terrain";
 import { mulberry32 } from "../life/spawn";
@@ -264,7 +264,7 @@ function buildBoulders() {
 
 
 
-// ---- signposts + bridges ----------------------------------------------------
+// ---- signposts ---------------------------------------------------------------
 
 // An arm pointing from (x, z) toward a place, tipped with its area's
 // radiation colour.
@@ -311,37 +311,6 @@ function buildSignposts() {
   };
 }
 
-// A plank deck across the water at each of RIVER.bridges, square to the
-// flow, bank to bank plus 1.2 m of landing each side, with charcoal kerbs
-// along both edges and a pier under each end.
-function buildBridges() {
-  const decks = [];
-  const dark = [];
-  const here = {};
-  for (const b of RIVER.bridges) {
-    riverAt(b.x, b.z, here);
-    const flow = Math.hypot(here.flowX, here.flowZ) || 1;
-    // local X runs across the water, local Z along the flow
-    const angle = Math.atan2(here.flowX / flow, here.flowZ / flow);
-    const span = here.half * 2 + 2.4;
-    const piece = (w, h, d, x, y, z) => {
-      const g = new BoxGeometry(w, h, d).toNonIndexed();
-      g.translate(x, y, z);
-      g.rotateY(angle);
-      g.translate(b.x, 0, b.z);
-      return g;
-    };
-    // The deck's top sits at y = 0.02, flush with the banks the seal walks
-    // on (TERRAIN CONTRACT): higher, and the planks buried the seal's body.
-    decks.push(piece(span, 0.3, b.width, 0, -0.13, 0));
-    for (const side of [-1, 1]) {
-      dark.push(paint(piece(span, 0.34, 0.22, 0, 0.19, side * (b.width / 2 - 0.11)), C.charcoal));
-      dark.push(paint(piece(0.5, 1.2, b.width + 0.3, side * (span / 2 - 0.5), -0.73, 0), C.charcoal));
-    }
-  }
-  return { decks, dark };
-}
-
 // ---- assembled result -------------------------------------------------------
 
 // The water ring, built separately so Sea.jsx owns it.
@@ -356,13 +325,12 @@ export function buildSea() {
 
 export function buildIsland() {
   const signposts = buildSignposts();
-  const bridges = buildBridges();
   const boulders = buildBoulders();
 
   return {
     rockBatchGeo: buildRockBatch(),
-    woodBatchGeo: mergeGeometries([...signposts.wood, ...bridges.decks], false),
-    accentBatchGeo: mergeGeometries([...signposts.tips, ...bridges.dark], false),
+    woodBatchGeo: mergeGeometries(signposts.wood, false),
+    accentBatchGeo: mergeGeometries(signposts.tips, false),
     boulderTemplateGeo: new IcosahedronGeometry(1, 0),
     boulders,
   };

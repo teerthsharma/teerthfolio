@@ -2933,6 +2933,9 @@ html[data-cutscene="still"] .awake-card {
   background: #fffdf4;
   transform: rotate(45deg);
 }
+.banter[data-tail="none"]::after {
+  display: none;
+}
 .banter[data-on="true"] {
   visibility: visible;
 }

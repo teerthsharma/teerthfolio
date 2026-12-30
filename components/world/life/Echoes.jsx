@@ -14,6 +14,7 @@ import { heightAt } from "../../../lib/world/terrain";
 import { paper } from "../buildings/hideout/room";
 import { Pool, Ribbon, dye, flush, inst, merge, paint, put } from "./hunt/fx";
 import { TINTS, ghostFlock } from "./hunt/ghost";
+import { standY } from "../../../lib/world/bridges";
 
 const N = echoes.length;
 const AFTER = 6;
@@ -172,7 +173,7 @@ export default function Echoes() {
       const s = seats[e.seat], wide = Math.max(1, live.zoom), ahead = seal.z - e.z;
       const far = Math.abs(e.x - seal.x) > 22 * wide || ahead > 34 * wide || ahead < -12 * wide;
       if (!e.on || far) { s.seen = false; continue; }
-      const h = heightAt(e.x, e.z);
+      const h = standY(heightAt(e.x, e.z), e.x, e.z);
       if (!s.seen) {
         Object.assign(s, { seen: true, x: e.x, z: e.z, blink: e.blinkAt, slip: e.slipAt, sleep: e.asleep ? 1 : 0 });
         for (let k = 0; k < TRAIL; k++) s.trail.set([e.x, e.z], k * 2);
@@ -247,7 +248,7 @@ export default function Echoes() {
       }
       if (way.run) {
         home.gait += dt * (5 + way.speed * 0.75);
-        const i = flock.fill.count, y = heightAt(way.x, way.z) + Math.abs(Math.sin(home.gait)) * 0.3;
+        const i = flock.fill.count, y = standY(heightAt(way.x, way.z), way.x, way.z) + Math.abs(Math.sin(home.gait)) * 0.3;
         const q = ghostAt(fx, i, way.x, y, way.z, way.heading, home.gait, 1, 0, 0, way.seat, 1, 0, SIZE, 1);
         for (const m of flock.meshes) put(m, q.x, q.y, q.z, SIZE, SIZE, SIZE, way.heading);
         if (Math.random() < dt * 30) sparks.emit(way.x, y + 0.4, way.z, (Math.random() - 0.5) * 2, Math.random() * 1.5, (Math.random() - 0.5) * 2, 0.22, 0.7, 3, soft[way.seat]);
@@ -255,7 +256,7 @@ export default function Echoes() {
       for (const l of way.lamps) {
         if (l.lit === null || Math.abs(l.x - seal.x) > SEEN || Math.abs(l.z - seal.z) > SEEN) continue;
         const k = Math.max(0, Math.min(1, (t - l.lit) / 0.5)), pop = reduced ? 1 : 1 + 2.7 * (k - 1) ** 3 + 1.7 * (k - 1) ** 2;
-        const y = heightAt(l.x, l.z), sway = 1 + Math.sin(t * 3 + l.q) * 0.05;
+        const y = standY(heightAt(l.x, l.z), l.x, l.z), sway = 1 + Math.sin(t * 3 + l.q) * 0.05;
         const size = pop * clear(l.x, y + 1, l.z, 0.6);
         put(fx.lamps, l.x, y, l.z, size, size * sway, size);
         fx.pools.setColorAt(put(fx.pools, l.x, y + 0.09, l.z, 1.6 * pop * sway, 1, 1.6 * pop * sway), tint);
@@ -268,7 +269,7 @@ export default function Echoes() {
       const k = (t - a.at) / 0.8;
       if (k < 0 || k >= 1) continue;
       ghostAt(fx, j++, 0, 0, 0, a.heading, 0, 0, 0, 0, a.seat, (1 - k) * 0.6);
-      put(flock.fill, a.x, heightAt(a.x, a.z) + k * 0.7, a.z, SIZE * (1 + k * 0.45), SIZE * (1 + k * 0.6), SIZE * (1 + k * 0.45), a.heading);
+      put(flock.fill, a.x, standY(heightAt(a.x, a.z), a.x, a.z) + k * 0.7, a.z, SIZE * (1 + k * 0.45), SIZE * (1 + k * 0.6), SIZE * (1 + k * 0.45), a.heading);
     }
 
     sparks.step(dt, t, clear); // the pool rewrites its count: the comet's head is appended after

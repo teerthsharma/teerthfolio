@@ -6,7 +6,8 @@
 import { useFrame, useThree } from "@react-three/fiber";
 import { useEffect, useRef } from "react";
 import { Vector3 } from "three";
-import { createBanter, drop, gossipAt, hushed, layBubble, spotsFor, stepBanter, upFor, voiceOf } from "../../../lib/world/banter";
+import { TROLL_SPOT, createBanter, drop, gossipAt, hushed, layBubble, spotsFor, stepBanter, upFor, voiceOf } from "../../../lib/world/banter";
+import { TROLL, troll } from "../../../lib/world/bridges";
 import { echoes } from "../../../lib/world/echoes";
 import { ev } from "../../../lib/world/events";
 import { plinthLift } from "../../../lib/world/plinth";
@@ -24,7 +25,8 @@ const seen = (x, y, size, pad) => x >= pad && x <= size.width - pad && y >= pad 
 
 function head(who, spot, below) {
   const s = live.seal;
-  if (who === "pup") return [s.x, stand(s.x, s.z, below) + 1.85, s.z];
+  if (who === "pup") return [s.x, stand(s.x, s.z, below) + (s.lift > 0 ? s.lift : 0) + 1.85, s.z];
+  if (spot.troll) return troll.head;
   if (spot.statue !== undefined) return [spot.at.x, 2.6, spot.at.z];
   const g = gossipAt(spot.at, who === "b" ? 1 : 0);
   return [g.x, below ? 1.1 : stand(g.x, g.z) + 1.25, g.z];
@@ -72,7 +74,11 @@ export default function Banter() {
       const [x, y, heard] = mouth(who, spot);
       return heard && !b.chrome.some((r) => x > r.left && x < r.right && y > r.top && y < r.top + 0.7 * (r.bottom - r.top) && r.bottom < size.height * 0.75);
     });
-    const talk = stepBanter(b.state, t, s, spotsFor({ below: ui.below, caught: story.caught, speed: s.speed }), hushed(ui, live, chased(s)), b.shown, ready);
+    const spots = spotsFor({ below: ui.below, caught: story.caught, speed: s.speed });
+    // the troll is heard only while its head is over the rail, and nobody talks over it
+    const up = !ui.below && troll.at !== null && t - troll.at > TROLL.eyes + TROLL.rise && t - troll.at < TROLL.down;
+    if (up && b.state.talk && !b.state.talk.spot.troll) drop(b.state, t);
+    const talk = stepBanter(b.state, t, s, up ? [TROLL_SPOT] : spots, hushed(ui, live, chased(s)), b.shown, ready);
     const hush = () => {
       b.box.dataset.on = "false";
       Object.assign(b, { talk: null, shown: false });
@@ -94,7 +100,9 @@ export default function Banter() {
     const g = stand(s.x, s.z, ui.below), [left] = screen(s.x - 0.85, g + 0.6, s.z), [right] = screen(s.x + 0.85, g + 0.6, s.z);
     const pup = { left, right, top: screen(s.x, g + 1.65, s.z)[1], bottom: screen(s.x, g, s.z)[1] };
     const w = b.box.offsetWidth, h = b.box.offsetHeight;
-    let at = w ? layBubble(x, y, w, h, size.width, size.height, [...b.chrome, pup], b.shown ? b.at.n : 0) : null;
+    const low = talk.spot.troll ? Math.max(y, Math.max(size.height / 2, pup.bottom) + h + 16) : y; // the troll's words stay in the lower half, with no tail once they leave its head
+    b.box.dataset.tail = low > y + h ? "none" : "";
+    let at = w ? layBubble(x, low, w, h, size.width, size.height, [...b.chrome, pup], b.shown ? b.at.n : 0) : null;
     if (!at && b.shown) { // a line once shown stays up: where it was, lifted off the pup
       at = { ...b.at, left: Math.max(8, Math.min(size.width - w - 8, b.at.left)) };
       if (at.left < pup.right && at.left + w > pup.left && at.top < pup.bottom && at.top + h > pup.top) at.top = Math.max(8, pup.top - h - 6);

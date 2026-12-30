@@ -19,6 +19,7 @@ import { buildFish } from "../Props";
 import { Pool, Ribbon, dye, flush, inst, put } from "./hunt/fx";
 import { HINGE, beamGeometry, crackGeometry, discGeometry, envelopeGeometry, finGeometry, gullGeometry, jawGeometry, orcaGeometry, scrollGeometry, snowballGeometry, starGeometry, wingGeometry } from "./hunt/critters";
 import { ghostFlock } from "./hunt/ghost";
+import { standY } from "../../../lib/world/bridges";
 
 const GHOSTS = 8;
 const WAKE = 30;
@@ -242,7 +243,7 @@ const DRAW = {
         const c = (u * 1.05 + i * 0.41) % 1.5;
         if (c < 0.45) { const k = Math.sin((c / 0.45) * Math.PI); pitch = 0.22 + 1.25 * k; y = 0.12 * k; arms = 2.8; }
       }
-      rig.position.set(x, heightAt(x, z) + y - sink, z);
+      rig.position.set(x, standY(heightAt(x, z), x, z) + y - sink, z);
       rig.rotation.set(pitch, yaw, roll, "YXZ");
       rig.scale.setScalar(1.4);
       const paddle = Math.sin(t * 16 + i);
@@ -261,7 +262,7 @@ const DRAW = {
     }
     fx.m.body.count = ev.run.length;
     fx.m.flip.count = fx.m.foot.count = ev.run.length * 2;
-    const b = ev.ball, h = heightAt(b.x, b.z);
+    const b = ev.ball, h = standY(heightAt(b.x, b.z), b.x, b.z);
     put(fx.m.ball, b.x, h + 1.82 - sink * 2 + Math.abs(Math.sin(b.roll * 2)) * 0.12, b.z, 1, 1, 1, 0, 0, -ev.dir * b.roll, "XYZ");
     decal(fx, b.x, b.z + 0.25, "#3a63b0", 2.5, 1.9);
     for (let n = dt * 70; n > Math.random(); n--) {
