@@ -10,7 +10,7 @@ import { HIDEOUT } from "../../lib/world/hideout.js";
 import { AWAKENING, CLEAN } from "../../lib/world/loop.js";
 import { LETTER, PLACES, PLACE_BY_ID, SPAWN_PLAY } from "../../lib/world/places.js";
 import { getUi, live, setUi, useUi } from "../../lib/world/store";
-import { doorOpen, story } from "../../lib/world/story.js";
+import { story } from "../../lib/world/story.js";
 import { registerEngineProvider } from "../world/cutscene/prewarm.js";
 import { arrivalClock } from "../world/replay.js";
 
@@ -40,7 +40,7 @@ const fetchNear = (id) => { if (!navigator.connection?.saveData) prefetch(id); }
 // the films no place plays are fetched when their moment is close
 function comingUp() {
   const near = (p) => Math.hypot(live.seal.x - p.x, live.seal.z - p.z) < 14;
-  if (!story.below && doorOpen() && near(HIDEOUT.hall)) fetchNear("crossing");
+  if (!story.below && near(HIDEOUT.hall)) fetchNear("crossing");
   if (!story.up && near(WAY_BACK)) fetchNear("crossing-up");
   if (live.seal.loopStreak >= CLEAN.need - 1) fetchNear("loop-awakening");
 }

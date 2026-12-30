@@ -108,7 +108,8 @@ room for one more.
 Each statue is an earlier return of the pup, and each left an echo running loose
 on the island. Every echo gets away in its own way: one tires, one is always on
 the far side of the igloo, one only comes to a seal that sits still, one walks in
-your own footsteps. Catch one and its seat lights. Light three, sit under the cloud, and the pup dives.
+your own footsteps. Catch one and its seat lights. Come near the head statue and it asks whether you will sell your
+soul; say yes and the pup dives.
 
 Below is **the domain**: a hell of block rock and lava seas, as wide as the island
 itself, where the pup grows two red horns. It is a flat torus, so whichever way you

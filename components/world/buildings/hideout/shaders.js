@@ -17,6 +17,7 @@ export function uniforms(plates) {
     uLean: { value: new Vector2() }, // m the red cloud leans toward the pup, on the floor
     uHome: { value: 0 }, // echoes in their seats
     uScale: { value: 600 },
+    uAsk: { value: 0 }, // 0..1, the head statue asking: its eyes open and burn red
     uPlates: { value: plates },
     uPup: TINT.uPup,
     uCut: TINT.uCut,
@@ -70,7 +71,7 @@ export const stoneMaterial = (shared, options) => make(shared, {
     attribute vec2 aFx;
     attribute vec4 aEye;
     ${LAMP_GLSL}
-    uniform float uTime;
+    uniform float uTime, uAsk;
     varying vec3 vCol, vLamp, vN, vWorld;
     varying vec2 vUv, vFx;
     varying float vPlate, vSleep;
@@ -79,16 +80,23 @@ export const stoneMaterial = (shared, options) => make(shared, {
       float w = aSeat < -0.5 ? 1.0 : uWake[int(aSeat + 0.5)];
       vec3 p = position;
       int kind = int(aEye.w + 0.5);
-      if (kind == 1) p = aEye.xyz + (p - aEye.xyz) * vec3(step(0.001, w), smoothstep(0.12, 0.8, w), step(0.001, w));
-      else if (kind == 2) p = aEye.xyz + (p - aEye.xyz) * step(w, 0.12);
+      float ask = aSeat > -0.5 && aSeat < 0.5 ? uAsk : 0.0;
+      float open = max(w, ask); // the eyes of a statue that asks are open, lit seat or not
+      if (kind == 1) p = aEye.xyz + (p - aEye.xyz) * vec3(step(0.001, open), smoothstep(0.12, 0.8, open), step(0.001, open));
+      else if (kind == 2) p = aEye.xyz + (p - aEye.xyz) * step(open, 0.12);
       else if (kind == 3) p = aEye.xyz + (p - aEye.xyz) * (smoothstep(0.0, 1.0, w) + 0.12 * sin(w * 3.14159));
       vec3 c = color;
       // unlit: stone goes cool, paper goes dark
       if (aSeat > -0.5 && aSeat < 10.5) c = mix(aFx.y < 0.0 ? c * vec3(0.12, 0.1, 0.22) + vec3(0.012, 0.0, 0.008) : vec3(dot(c, vec3(0.21, 0.72, 0.07))) * vec3(0.66, 0.72, 0.96), c, w);
       float flash = aSeat < -0.5 ? 0.0 : sin(w * 3.14159);
       float flicker = 0.93 + 0.07 * sin(uTime * 7.0 + aSeat * 2.3) * sin(uTime * 3.1 + aSeat);
+      float glow = aFx.x * (aSeat < -0.5 ? 1.0 : w) * flicker + flash * 0.55;
+      if (kind == 1 && aFx.x > 0.0) { // lens and glint, not the pupil
+        c = mix(c, vec3(1.0, 0.004, 0.0), ask);
+        glow = mix(glow, 1.7, ask);
+      }
       vCol = c;
-      vFx = vec2(aFx.x * (aSeat < -0.5 ? 1.0 : w) * flicker + flash * 0.55, aFx.y);
+      vFx = vec2(glow, aFx.y);
       vPlate = kind == 4 ? 1.0 : 0.0;
       vSleep = aSeat > -0.5 && aSeat < 10.5 ? 1.0 - w : 0.0;
       vUv = uv;

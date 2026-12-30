@@ -8,7 +8,7 @@ Epsilon-Hollow is a time loop: the seal returns every time, stronger. The hideou
 
 1. **The echo.** Soon after the first steps a translucent seal crosses the pup's path and runs. Chasing it is the tutorial. There are eleven, each with its own way of getting away.
 2. **The ring wakes.** Every echo caught returns to its statue: its eyes and lantern light. The visitor finds this by walking into the hideout, or by following the caught echo, which streaks off toward it.
-3. **The back door.** With three lit, the red cloud on the floor breathes. A seal that sits still on it for a moment sinks through.
+3. **The back door.** With three lit, the red cloud on the floor breathes. A seal that sits still on it for a moment sinks through. Superseded on 2026-12-31: the way down is open to everyone, and the head statue asks for it ([how it is built](../architecture/underside-and-hunts.md)).
 4. **The Underside.** The other side of the ice. The sky is below: stars, light and whales move under a floor of black glass. Walk far enough in any direction and you come back to where you began, because the world is a flat torus. It is the loop, made into a place. The lab and the papers are here.
 5. **The twelfth seat.** With all eleven caught, the empty niche fills: a twelfth statue, gold, wearing the pup's face.
 
@@ -32,7 +32,7 @@ No text explains any of this. Places carry names; panels carry facts.
 | The paper on answer collapse | `u-collapse` | Underside | a pool of light folding to one point; it plays Caustic's second cutscene |
 | The paper on latent topology | `u-latent` | Underside | two linked tori that never lose their holes |
 
-Words come verbatim from `data/showcase.json` (island) and `data/underside.json` (Underside). Neither the hidden world nor its places are locked away from readers: `/projects/<id>` and the server-rendered copy carry all of them, and the project list shows them once the door has opened.
+Words come verbatim from `data/showcase.json` (island) and `data/underside.json` (Underside). Neither the hidden world nor its places are locked away from readers: `/projects/<id>` and the server-rendered copy carry all of them, and the project list shows them once the door has opened (since 2026-12-31, from the first visit).
 
 ## Interfaces
 

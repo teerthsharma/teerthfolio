@@ -4,12 +4,11 @@ import { readFileSync } from "node:fs";
 import { ARRIVE, BELOW_PLACES, BELOW_WORLD, HOLD, ORIGIN, PERIOD, WAY_BACK, follow, sameSide, setBack, wrap } from "../lib/world/below.js";
 import { MOTION, createSeal, nearestPlace, stepSeal } from "../lib/world/motion.js";
 import { PLACES } from "../lib/world/places.js";
-import { FINALE, OPEN_AT, SEATS, complete, doorOpen, light, parse, stepFinale, story } from "../lib/world/story.js";
+import { FINALE, SEATS, complete, light, parse, stepFinale, story } from "../lib/world/story.js";
 
 assert.deepEqual(parse("{oops"), { caught: [], below: false, up: false, letter: false, finale: false, hall: false });
 assert.deepEqual(parse('{"caught":[2,2,99,-1,"x",0],"below":1}').caught, [2, 0]);
 for (let i = 0; i < SEATS; i++) {
-  assert.equal(doorOpen(), i >= OPEN_AT);
   assert.ok(light(i) && !light(i), "a seat lights once");
 }
 assert.ok(complete() && !light(SEATS) && story.caught.length === SEATS);
@@ -28,32 +27,100 @@ assert.equal(parse(JSON.stringify(story)).finale, true, "a reload forgets the fi
 story.finale = false; // reduced motion goes straight to what stays
 assert.ok(stepFinale(null, 0.1, true, true) === null && story.finale);
 
-// the red cloud takes no pup down off the island while the ring's finale is due or playing; the way up always works
-const { crossTo, crossing, stepCrossing } = await import("../lib/world/crossing.js");
+// THE STATUE ASKS (lib/world/crossing.js): the head statue asks the pup in front of it, on any story, and only Yes takes it down
+const { answerSoul, crossTo, crossing, spell, stepCrossing } = await import("../lib/world/crossing.js");
 const { getUi, live, setUi } = await import("../lib/world/store.js");
-const { HIDEOUT } = await import("../lib/world/hideout.js");
+const { HIDEOUT, STATUES } = await import("../lib/world/hideout.js");
 let clock = 0;
 const run = (s) => { for (let i = 0; i < s * 10; i++) stepCrossing((clock += 0.1), 0.1); };
 const sitOn = (at) => { Object.assign(live.seal, { x: at.x + 3, z: at.z, speed: 0 }); run(0.5); Object.assign(live.seal, { x: at.x, z: at.z }); run(4); };
+const put = (x, z, speed = 0) => { Object.assign(live.seal, { x, z, speed }); run(0.2); return getUi().ask; };
+const [head] = STATUES, { x: hx, z: hz } = HIDEOUT.hall;
+const out = () => put(hx, hz + 8), cloud = () => put(hx, hz);
+const kept0 = { caught: story.caught, finale: story.finale };
+Object.assign(story, { caught: [], finale: false }); // a fresh visitor: nothing caught, nothing found
 setUi({ started: true, engineFail: { crossing: true, "crossing-up": true } }); // the films have their own block below
 live.belowReady = true;
-story.finale = false;
+assert.equal(put(head[0], head[1] + 4.8), null, "asked from beyond 4.6 m of the statue");
+assert.equal(put(head[0], head[1] + 4.5, 9), "ask", "a sliding pup is not asked");
+out();
 sitOn(HIDEOUT.hall);
-assert.ok(!crossing() && !getUi().below, "the cloud takes the pup down while the finale is due");
-Object.assign(live, { finale: 2 });
+assert.ok(getUi().ask === "ask" && !crossing() && !getUi().below, "sitting on the cloud takes the pup down unasked");
+answerSoul(false, clock);
+assert.equal(getUi().ask, "no");
+run(1.5);
+assert.equal(getUi().ask, "no", "the statue's answer is cut short");
+run(1);
+assert.equal(getUi().ask, null, "the statue's answer stays up");
+run(5);
+assert.equal(getUi().ask, null, "told No, it asks again with the pup still there");
+put(hx, hz + 6.5);
+assert.equal(cloud(), null, "told No, it asks again without the pup leaving the hall");
+out();
+assert.equal(cloud(), "ask", "it does not ask again after the pup left and came back");
+assert.equal(put(hx, hz + 2), null, "walking away leaves the question up");
+assert.equal(cloud(), "ask", "walked away without an answer, it is not asked again");
+for (const [on, off] of [[{ open: "home" }, { open: null }], [{ list: true }, { list: false }], [{ started: false }, { started: true }]]) {
+  setUi(on); assert.equal(cloud(), null, `asked over ${JSON.stringify(on)}`);
+  setUi(off); assert.equal(cloud(), "ask");
+}
+for (const [on, off] of [[() => (live.arrival.id = "home"), () => (live.arrival.id = null)], [() => (live.travelTo = "rimuru"), () => (live.travelTo = null)], [() => (live.finale = 2), () => (live.finale = null)]]) {
+  on(); assert.equal(cloud(), null, "asked over a film, a trip or the finale");
+  off(); assert.equal(cloud(), "ask");
+}
+Object.assign(story, { caught: Array.from({ length: SEATS }, (_, i) => i), finale: false });
+assert.equal(cloud(), null, "asked while the finale is due");
 story.finale = true;
-sitOn(HIDEOUT.hall);
-assert.ok(!crossing() && !getUi().below, "the cloud takes the pup down while the finale plays");
-live.finale = null;
-sitOn(HIDEOUT.hall);
-assert.ok(getUi().below, "the cloud no longer works after the finale");
+assert.equal(cloud(), "ask");
+story.caught = [];
+answerSoul(true, clock);
+assert.equal(getUi().ask, null);
 run(2);
-story.finale = false; // due, and the pup below: the finale cannot play there, so the way up must work
+assert.ok(getUi().below && !crossing(), "Yes does not take the pup down");
 follow(ORIGIN.x, ORIGIN.z);
 sitOn(WAY_BACK);
-assert.ok(!getUi().below, "a due finale holds the pup below");
-run(2);
-story.finale = true;
+assert.ok(!getUi().below, "the way up no longer works");
+run(3);
+assert.equal(getUi().ask, null, "asked as it comes up");
+put(hx, hz + 3);
+assert.equal(cloud(), "ask", "it is not asked after stepping away and back");
+// SEAL typed at the hideout goes down with nothing caught and nothing asked; anywhere else it is four letters
+const type = (word) => [...word].forEach((k) => spell(k, clock));
+put(hx, hz + 60);
+type("seal");
+assert.ok(!crossing(), "SEAL works far from the hideout");
+put(hx, hz + 12);
+type("sel"); type("sea"); live.arrival.id = "home"; type("l"); live.arrival.id = null;
+assert.ok(!crossing(), "a wrong word, or a word ended over a film, takes the pup down");
+setUi({ open: "p-epsilon-hollow" }); // its E opened the panel on the way
+type("wsSEAL");
+assert.ok(crossing() && getUi().open === null, "SEAL does not take the pup down");
+run(3);
+assert.ok(getUi().below && !crossing());
+type("seal");
+assert.ok(!crossing(), "SEAL typed below does something");
+crossTo(false, null, clock);
+run(3);
+assert.ok(!getUi().below && !crossing());
+// a tap on the head statue opens the field (ui.word, components/world/ui/Soul.jsx): the question makes way for it
+out();
+assert.equal(cloud(), "ask");
+setUi({ word: true, ask: null }); run(1);
+assert.ok(getUi().word && getUi().ask === null, "the question lies under the password");
+assert.equal(put(hx, hz + 9), null);
+assert.equal(getUi().word, false, "the password stays up behind a pup that left");
+cloud(); setUi({ word: true, ask: null });
+spell("s", clock); spell("seal", clock); // a field hands over all it holds, not a letter
+assert.ok(crossing() && !getUi().word, "SEAL in the field does not take the pup down");
+run(3); crossTo(false, null, clock); run(3);
+crossTo(true, BELOW_PLACES[0], clock); // a pick from the Projects list: no question
+run(3);
+assert.ok(getUi().below && getUi().ask === null && sameSide(BELOW_PLACES[0], live.seal));
+crossTo(false, null, clock);
+run(3);
+assert.ok(!getUi().below && !crossing());
+Object.assign(story, kept0);
+out();
 
 // a click made as the iris closes belongs to the side being left: the pup does not swim to it on the other side
 crossTo(true, null, clock);
@@ -515,7 +582,7 @@ console.log("story check: ok");
         if (seat >= 0) {
           got.add(seat);
           if (got.size === 1) r.first = u;
-          if (got.size === OPEN_AT) r.third = u;
+          if (got.size === 3) r.third = u;
         }
       }
       const before = ev.id;

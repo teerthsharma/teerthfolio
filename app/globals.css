@@ -2993,3 +2993,148 @@ html[data-hud="off"] .echo-say {
     animation: none;
   }
 }
+
+/* The head statue's question (components/world/ui/Soul.jsx): the hideout's red and black with a gold line, its tail up at the statue. */
+.soul {
+  --from: translateY(14px);
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: max(var(--gutter), env(safe-area-inset-bottom));
+  margin-inline: auto;
+  width: min(400px, calc(100vw - 2 * var(--gutter)));
+  padding: 16px;
+  border: 2px solid #e8b84b;
+  border-radius: 20px;
+  background: linear-gradient(#210d16, #0d070b);
+  box-shadow: 0 0 0 4px #0d070b, 0 0 0 6px #9c1226, 0 14px 44px rgba(120, 6, 24, 0.55);
+  color: #fff3dd;
+  text-align: center;
+  pointer-events: auto;
+}
+.soul::before {
+  content: "";
+  position: absolute;
+  left: calc(50% - 10px);
+  top: -18px;
+  width: 20px;
+  height: 12px;
+  background: #e8b84b;
+  clip-path: polygon(50% 0, 100% 100%, 0 100%);
+}
+.soul-line {
+  margin: 0;
+  font: 700 21px/1.3 var(--font-comic), var(--font);
+}
+.soul-answers {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+  margin-top: 12px;
+}
+.soul .btn {
+  height: 54px;
+  border: 2px solid #e8b84b;
+  color: #fff3dd;
+  font-size: 18px;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+.soul-yes {
+  background: #b3122a;
+}
+.soul-no {
+  background: #1b1116;
+}
+.soul .btn:hover {
+  transform: translateY(-2px);
+}
+.soul .btn:focus-visible {
+  outline: 3px solid #fff3dd;
+  outline-offset: 2px;
+}
+.soul kbd {
+  background: none;
+  color: inherit;
+  box-shadow: none;
+  min-width: 22px;
+  border: 1px solid rgba(255, 243, 221, 0.55);
+  border-radius: 5px;
+  font: 600 12px/20px var(--mono);
+}
+/* the password's four letters, under the top bar: a tablet's keyboard takes the lower half */
+.spell {
+  bottom: auto;
+  top: calc(max(12px, env(safe-area-inset-top)) + var(--bar) + 16px);
+  width: 210px;
+  padding: 8px 12px 12px;
+  transition: opacity 120ms, transform 220ms var(--ease-out);
+}
+.spell::before {
+  display: none;
+}
+.spell[data-on="false"] {
+  opacity: 0;
+  transform: translateY(-14px);
+  pointer-events: none;
+}
+.spell input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  opacity: 0;
+  font-size: 16px; /* smaller, and iOS zooms the page to it */
+}
+.spell-word {
+  display: flex;
+  justify-content: center;
+  gap: 8px;
+}
+.spell-word b {
+  width: 36px;
+  height: 40px;
+  border-bottom: 3px solid rgba(232, 184, 75, 0.5);
+  color: #ffd46b;
+  font: 700 25px/38px var(--font-comic), var(--font);
+  text-transform: uppercase;
+}
+.spell-word b[data-on="true"] {
+  border-color: #e8b84b;
+}
+.spell[data-wrong="true"] b {
+  border-color: #ff3b53;
+  color: #ff6b7d;
+  animation: spell-wrong 320ms;
+}
+@keyframes spell-wrong {
+  25%, 75% { transform: translateX(-5px); }
+  50% { transform: translateX(5px); }
+}
+/* the coach's card would lie on the box */
+.hud:has(.soul[data-state="open"]) .coach {
+  visibility: hidden;
+}
+/* beside the corner map on a mid-size screen, and clear of the ring of seats on a phone */
+@media (min-width: 721px) and (max-width: 920px) {
+  .soul:not(.spell) {
+    left: var(--gutter);
+    right: auto;
+    margin: 0;
+    width: min(400px, calc(100vw - 280px));
+  }
+}
+@media (max-width: 720px) {
+  .hud:has(.soul[data-state="open"]) .seats,
+  .hud:has(.spell[data-on="true"]) .seats {
+    visibility: hidden;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .hud .soul,
+  .hud .soul .btn {
+    transform: none;
+  }
+  .spell[data-wrong="true"] b {
+    animation: none;
+  }
+}

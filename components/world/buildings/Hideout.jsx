@@ -8,8 +8,8 @@
 import { useFrame } from "@react-three/fiber";
 import { useMemo, useRef } from "react";
 import { Color, CylinderGeometry, MeshBasicMaterial, PlaneGeometry, Vector3 } from "three";
-import { HIDEOUT } from "../../../lib/world/hideout";
-import { live } from "../../../lib/world/store";
+import { HIDEOUT, STATUES } from "../../../lib/world/hideout";
+import { getUi, live } from "../../../lib/world/store";
 import { complete, lit } from "../../../lib/world/story";
 import { mat } from "../palette";
 import { breath, bulbs, face } from "./hideout/face";
@@ -20,6 +20,8 @@ import { LAMPS, SEATS } from "./hideout/seats";
 import { clothMaterial, floorMaterial, moteMaterial, stoneMaterial, uniforms } from "./hideout/shaders";
 import { statues } from "./hideout/statues";
 
+const ASK_RED = new Color("#ff0a12").multiplyScalar(3.2);
+const HEAD = [0.3, 3].map((y) => new Vector3(STATUES[0][0], y, STATUES[0][1])); // the head statue, foot to crown
 const O = [48, 68]; // the place centre: everything below is drawn relative to it
 const rel = (x, z) => [x - O[0], 0, z - O[1]];
 
@@ -83,7 +85,7 @@ function strip(g) {
 }
 
 const step = (from, to, by) => from + Math.min(by, Math.max(-by, to - from));
-const size = new Vector3();
+const size = new Vector3(), red = new Vector3();
 
 export default function Hideout() {
   const { mouth, hall } = HIDEOUT;
@@ -123,6 +125,9 @@ export default function Hideout() {
       const c = k.lamp[i];
       u.uLampCol.value[i].set(c.r, c.g, c.b).multiplyScalar(wake[i]);
     }
+    // the head statue asking: red eyes, and its lantern's light turns red behind it
+    const ask = (u.uAsk.value = step(u.uAsk.value, getUi().ask || getUi().word ? 1 : 0, dt * 3));
+    u.uLampCol.value[0].lerp(red.set(ASK_RED.r, ASK_RED.g, ASK_RED.b), ask);
 
     // indoors the whole face goes, so the follow camera sees the pup
     const inside = far < hall.r + 0.5 || (Math.abs(s.x - mouth.x) < HIDEOUT.door + 0.2 && s.z < mouth.z + 0.4 && s.z > hall.z);
@@ -155,8 +160,17 @@ export default function Hideout() {
     }
   });
 
+  // a tap on the head statue, from inside, opens the password's field: a tablet shows its keyboard only within a tap
+  const tap = (e) => {
+    const ui = getUi();
+    if (e.delta > 8 || at.current.fade > 0.5 || ui.open || ui.cutscene || ui.crossing || e.ray.distanceSqToSegment(HEAD[0], HEAD[1]) > 1.5) return;
+    e.stopPropagation();
+    live.target = null; // the ground in front may have taken the same tap
+    document.getElementById("password")?.focus({ preventScroll: true });
+  };
+
   return (
-    <group name="hideout">
+    <group name="hideout" onClick={tap}>
       <mesh geometry={k.terrace} material={mat(HIDEOUT.edge, { roughness: 0.9 })} />
       <group position={rel(hall.x, hall.z)}>
         <mesh geometry={k.hall} material={k.stone} />

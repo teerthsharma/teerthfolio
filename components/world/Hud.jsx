@@ -20,7 +20,7 @@ import showcase from "../../data/showcase.json" with { type: "json" };
 import { BELOW_PLACES } from "../../lib/world/below";
 import { crossTo } from "../../lib/world/crossing";
 import { echoes, way } from "../../lib/world/echoes";
-import { doorOpen, story } from "../../lib/world/story";
+import { story } from "../../lib/world/story";
 import { LETTER, PLACE_BY_ID, PLACES, PROFILE, UPSTREAM_LEAD, districtAt, dockPoint } from "../../lib/world/places";
 import { getUi, live, setUi, useUi } from "../../lib/world/store";
 import { arrivalClock, replayArrival } from "./replay";
@@ -36,6 +36,7 @@ import Bubbles from "./ui/Bubbles";
 import DisplayPicker from "./ui/DisplayPicker";
 import Seats from "./ui/Seats";
 import Sheet from "./ui/Sheet";
+import Soul from "./ui/Soul";
 import { IconArrow, IconCheck, IconChevron, IconSoundOff, IconSoundOn, IconTrefoil } from "./ui/icons";
 
 const UPSTREAM = PLACES.filter((p) => p.section === "upstream");
@@ -462,7 +463,7 @@ function LabPanel({ place, titleRef }) {
       <Tags items={place.tags} />
       <Links items={place.links} />
       {place.id === "p-caustic" && (
-        <button type="button" className="btn btn-ghost" onClick={() => sendTo(PLACE_BY_ID[doorOpen() ? PAPER : "p-epsilon-hollow"])}>
+        <button type="button" className="btn btn-ghost" onClick={() => sendTo(PLACE_BY_ID[PAPER])}>
           {PLACE_BY_ID[PAPER].name}, in the domain
         </button>
       )}
@@ -560,9 +561,7 @@ function FallbackCard({ place }) {
   );
 }
 
-// The Underside is not listed until its door has opened: until then one row leads to the hideout.
 function UnderTheIce() {
-  const found = useUi((s) => s.ready && s.caught >= 0 && (s.below || doorOpen()));
   const letter = useUi((s) => s.list && story.letter);
   return (
     <>
@@ -573,20 +572,13 @@ function UnderTheIce() {
         </button>
       )}
       <h3 className="list-group-head">
-        The domain <span className="list-group-count">{found ? BELOW_PLACES.length : "?"}</span>
+        The domain <span className="list-group-count">{BELOW_PLACES.length}</span>
       </h3>
-      {found ? (
-        <ul className="list-rows">
-          {BELOW_PLACES.map((place) => (
-            <ListRow key={place.id} place={place} />
-          ))}
-        </ul>
-      ) : (
-        <button type="button" className="list-home-link" onClick={() => sendTo(PLACE_BY_ID["p-epsilon-hollow"])}>
-          <span className="list-dot" style={{ "--accent": "#b3122a" }} aria-hidden="true" />
-          Eleven seats are taken. Whose is the twelfth?
-        </button>
-      )}
+      <ul className="list-rows">
+        {BELOW_PLACES.map((place) => (
+          <ListRow key={place.id} place={place} />
+        ))}
+      </ul>
     </>
   );
 }
@@ -688,6 +680,7 @@ export default function Hud() {
   const at = trip && near !== trip ? null : near; // on a trip only the destination prompts
   const engine = useUi((s) => engineActive(s.cutscene, s.engineFail));
   const settings = useUi((s) => s.settings);
+  const asked = useUi((s) => Boolean(s.ask)); // the statue's box takes the bottom of the screen
 
   useEffect(() => {
     try {
@@ -729,13 +722,14 @@ export default function Hud() {
       )}
       {engine && PLACE_BY_ID[cutscene] && <span className="cut-name">{titleOf(PLACE_BY_ID[cutscene])}</span>}
       <TopBar list={list} sound={sound} failed={failed} settings={settings} />
-      <DistrictBanner district={district} open={open} list={list} />
+      <DistrictBanner district={district} open={open || asked} list={list} />
       <Intro started={started} ready={ready} failed={failed} />
       {!failed && <MoveCoach />}
       <NearPrompt near={at} open={open} list={list} failed={failed} />
-      <Guide on={started && ready && !at && !open && !list && !cutscene && !crossing && !failed} below={below} trip={trip} onGo={sendTo} />
+      <Guide on={started && ready && !asked && !at && !open && !list && !cutscene && !crossing && !failed} below={below} trip={trip} onGo={sendTo} />
       {started && !failed && (below ? <BelowMap onSelect={sendTo} /> : <Minimap onSelect={sendTo} />)}
       <Seats />
+      {!failed && <Soul />}
       <List list={list} failed={failed} titleRef={listTitleRef} />
       <Panel open={open} titleRef={panelTitleRef} />
     </div>

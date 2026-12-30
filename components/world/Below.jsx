@@ -1,6 +1,6 @@
 "use client";
 
-// The Underside's mount (components/world/below/): mounted when the seal first comes near the red cloud, or at once on an address
+// The Underside's mount (components/world/below/): mounted when the seal first comes near the hideout's hall, or at once on an address
 // that starts down there, then built and compiled out of sight, so the iris opens on a finished world. Labels and clicks included.
 // Its code ships with the world's: a chunk of its own that failed to arrive took the whole page down, and is never fetched again.
 
@@ -9,7 +9,6 @@ import { Suspense, useEffect, useRef, useState } from "react";
 import { BELOW_PLACES } from "../../lib/world/below";
 import { HIDEOUT } from "../../lib/world/hideout";
 import { getUi, live, useUi } from "../../lib/world/store";
-import { doorOpen } from "../../lib/world/story";
 import { walkTo } from "../../lib/world/travel";
 import PlaceLabel from "./PlaceLabel";
 import { goTo } from "./goto";
@@ -46,7 +45,7 @@ export default function Below() {
   const group = useRef(null);
   const floor = useRef(null);
   useFrame(() => {
-    if (!want && (getUi().below || (doorOpen() && Math.hypot(live.seal.x - HIDEOUT.hall.x, live.seal.z - HIDEOUT.hall.z) < 30))) setWant(true);
+    if (!want && (getUi().below || Math.hypot(live.seal.x - HIDEOUT.hall.x, live.seal.z - HIDEOUT.hall.z) < 30)) setWant(true);
     if (floor.current) floor.current.position.set(live.seal.x, 0, live.seal.z);
   });
   const walk = (e) => {

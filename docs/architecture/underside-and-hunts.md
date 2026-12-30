@@ -23,9 +23,11 @@ Anything that remembers a world position from one frame to the next compares it 
 
 ## 3. Crossing
 
-`lib/world/crossing.js` runs inside the controller. A seal that sits still for 1.1 s on the open cloud in the hideout, or on Weddell's breathing hole, crosses: `ui.crossing` shuts the iris (CSS, `.crossing`), the seal is carried, and the iris opens when `live.belowReady` says every material below has compiled, or after 12 s. On the island the cloud waits while the finale is due or playing.
+`lib/world/crossing.js` runs inside the controller. The way down is open from the first second: within 4.6 m of the head statue in the hideout (which covers the red cloud) the pup is asked "Will you sell your soul?" (`ui.ask`, drawn by `components/world/ui/Soul.jsx`; the statue's eyes burn red). Yes, or Y, E or Enter, crosses at once. So does SEAL typed within 30 m of the hall (`spell`); a tap on that statue from inside the hall opens a field for it, which brings up a tablet's keyboard (`ui.word`). No, or N or Escape, is answered for 2 s, and the statue asks again only after the pup has been more than 7 m from the hall's centre. Walking away closes the question unanswered; coming up onto the cloud does not raise it until the pup has stepped away and back. It is not asked over a film, a panel, the list, the Display popover, a trip or the finale. A place below picked from the Projects list is gone to without a question.
 
-The cloud opens at three echoes (`OPEN_AT` in `lib/world/story.js`). The story is kept in `localStorage` under `seal:story` and nowhere else.
+The way up is a seal that sits still for 1.1 s on Weddell's breathing hole. Either way `ui.crossing` shuts the iris (CSS, `.crossing`), the seal is carried, and the iris opens when `live.belowReady` says every material below has compiled, or after 12 s. `Below.jsx` builds the domain when the pup first comes within 30 m of the hall.
+
+The story is kept in `localStorage` under `seal:story` and nowhere else. Three echoes home wake the statues' tongues (`lib/world/banter.js`); all eleven give the finale.
 
 ## 4. The hunts
 
