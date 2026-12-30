@@ -1,6 +1,6 @@
 // The palm coast's shapes, all vertex-coloured: one mesh of everything that stands still, one of the lit windows,
 // and the few pieces that are instanced or move. Plain three, so scripts/check-world.mjs can count the triangles.
-import { BoxGeometry, BufferGeometry, CatmullRomCurve3, Color, ConeGeometry, CylinderGeometry, Float32BufferAttribute, IcosahedronGeometry, Shape, ShapeGeometry, TorusGeometry, TubeGeometry, Vector3 } from "three";
+import { BoxGeometry, BufferGeometry, CatmullRomCurve3, CircleGeometry, Color, ConeGeometry, CylinderGeometry, Float32BufferAttribute, IcosahedronGeometry, Shape, ShapeGeometry, TorusGeometry, TubeGeometry, Vector3 } from "three";
 import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeometry.js";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { PIER, VILLAS } from "../../../../lib/world/coast.js";
@@ -77,6 +77,10 @@ function villa(v) {
     if (i !== lit) parts.push(arch(0.36, i === 1 ? 1.1 : 0.85, x, 1.37, i === 1 ? WOOD_DARK : GLASS));
     parts.push(...archTrim(0.36, i === 1 ? 1.1 : 0.85, x, 1.39, trim));
   });
+  // the lit window's cross bar, and the warm pool it throws past the plinth
+  const x = ARCH_X[lit];
+  parts.push(box(0.05, 1.2, 0.03, x, 0.82, 1.4, trim), box(0.72, 0.05, 0.03, x, 0.93, 1.4, trim));
+  parts.push(painted(new CircleGeometry(1, 12, Math.PI, Math.PI).rotateX(-Math.PI / 2).scale(0.7, 1, 0.8).translate(x, 0.05, 1.56), "#ffdc9a"));
   for (const x of [-1.9, 1.9]) {
     parts.push(post(0.16, 0.24, 0.34, x, 0.24, 1.62, TERRA), painted(new IcosahedronGeometry(0.26, 0).translate(x, 0.74, 1.62), "#3fa06a", "#8ad27c"));
     parts.push(painted(new IcosahedronGeometry(0.09, 0).translate(x + 0.1, 0.94, 1.76), "#ff5f9e"));
@@ -134,9 +138,14 @@ function bather({ body, flipper }, rim) {
   return [g, ...feet];
 }
 
+const LEAF = ["#4aa56a", "#97dc86"];
 function hedge(i) {
-  const parts = [soft(2.4, 0.66, 0.74, 0, 0.33, 0, "#23744f", "#5cbb6e", 0.3)];
-  for (let k = 0; k < 11; k++) parts.push(painted(new IcosahedronGeometry(0.08, 0).translate(-1.05 + k * 0.21, 0.67 - 0.08 * (k % 3 === 2), 0.22 * Math.sin(k * 2.4 + i)), [["#ff5f9e", "#ff8fc0"], ["#fff8ee", "#ffd54a"]][i % 2][k % 2]));
+  const parts = [soft(2.2, 0.85, 0.8, 0, 0.42, 0, ...LEAF, 0.1)];
+  const end = i % 2 ? (i % 4 === 1 ? 1 : -1) : 0; // every second hedge carries a topiary ball
+  const top = end ? [-0.85, -0.57, -0.29, -0.01, 0.24].map((x) => x * end) : [-0.82, -0.41, 0, 0.41, 0.82];
+  [...top.map((x, k) => [x, 0.845, k % 2 ? 0.17 : -0.13]), [-0.5, 0.56, 0.4], [0.45, 0.34, 0.4]].forEach((at, k) =>
+    parts.push(painted(new IcosahedronGeometry(0.13, 0).translate(...at), [TINT[0], WHITE, TINT[2]][(k + i) % 3])));
+  if (end) parts.push(painted(new IcosahedronGeometry(0.42, 1).translate(end * 0.72, 1.13, 0), ...LEAF));
   return parts;
 }
 

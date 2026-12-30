@@ -11,7 +11,7 @@ import { live } from "../../../../lib/world/store";
 import { SEA_Y, heightAt } from "../../../../lib/world/terrain";
 import { flatShadow, groundPlane } from "../../MoverShadow";
 import { buildBody, buildFlipper } from "../../Penguins";
-import { lamp, mat } from "../../palette";
+import { mat } from "../../palette";
 import { TINT, TRUNK_BEND, TRUNK_TOP, boat, flamingo, palmCrown, palmTrunk, solids, umbrella, windows } from "./props-geo";
 
 const hub = new Object3D();
@@ -36,7 +36,7 @@ export default function Props() {
   const parasols = useMemo(() => TINT.map(umbrella), []);
   const float = useMemo(flamingo, []);
   const sail = useMemo(boat, []);
-  const shade = useMemo(() => flatShadow({ lift: 0.07, strength: 0.75 }), []);
+  const shade = useMemo(() => flatShadow({ lift: 0.07, strength: 0.8, tint: [0.74, 0.6, 0.72] }), []);
   const hubs = useMemo(() => PALMS.map(([x, z, size, yaw]) => ({
     size, at: new Vector3(x + Math.cos(yaw) * TRUNK_BEND * size, heightAt(x, z) + TRUNK_TOP * size, z - Math.sin(yaw) * TRUNK_BEND * size),
   })), []);
@@ -86,7 +86,7 @@ export default function Props() {
   return (
     <>
       <mesh geometry={stat} material={skin} castShadow receiveShadow />
-      <mesh geometry={lit} material={lamp()} />
+      <mesh geometry={lit} material={mat("#000000", { emissive: "#ffb53d", emissiveIntensity: 1.8 })} />
       <instancedMesh ref={trunks} args={[trunk, skin, PALMS.length]} castShadow receiveShadow />
       <instancedMesh ref={crowns} args={[crown, leaf, PALMS.length]} castShadow receiveShadow />
       <instancedMesh ref={shades} args={[shadeGeo, shade, PALMS.length]} onBeforeRender={shade.userData.lay} renderOrder={1.5} frustumCulled={false} raycast={() => null} />
