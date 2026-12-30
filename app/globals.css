@@ -3062,6 +3062,10 @@ html[data-hud="off"] .echo-say {
   border-radius: 5px;
   font: 600 12px/20px var(--mono);
 }
+/* off at once as a film begins: the page may stall while the domain is built, and the video plays on under a half-faded box */
+.hud[data-cutscene="on"] .soul {
+  transition: none;
+}
 /* the password's four letters, under the top bar: a tablet's keyboard takes the lower half */
 .spell {
   bottom: auto;
