@@ -82,6 +82,13 @@ assert.deepEqual([quick.story.caught.length, quick.story.below, stored.length], 
 delete globalThis.window;
 Object.defineProperty(globalThis, "localStorage", kept);
 
+// a visit that starts below (/projects/u-*) has reached the Underside: after the way up the cloud stays open
+setUi({ below: true });
+story.below = false;
+crossTo(false, null, clock);
+run(3);
+assert.ok(story.below, "a direct visit below leaves the cloud shut on the island");
+
 // the Underside ships with the world: a script that fails to arrive later cannot take the page down (Below.jsx)
 assert.match(readFileSync("components/world/Below.jsx", "utf8"), /^import Underside from "\.\/below\/Underside";$/m, "the Underside is a second download again");
 
