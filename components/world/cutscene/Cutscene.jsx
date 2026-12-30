@@ -50,7 +50,7 @@ export default function Cutscene() {
   }, [want]);
   return (
     <>
-      <group name="cutscene"><PupUpright id={engine ? null : id} />{Move && cut.tl.credit != null ? <ReturnWipe key={id} tl={cut.tl} mode={mode} color={accentFor(cut.card, cut.place)} /> : null}{Move ? <Move key={id} {...cut} mode={mode} /> : null}</group>
+      <group name="cutscene"><PupUpright id={engine ? null : id} />{Move && cut.tl.credit != null ? <ReturnWipe key={`wipe ${id}`} tl={cut.tl} mode={mode} color={accentFor(cut.card, cut.place)} /> : null}{Move ? <Move key={id} {...cut} mode={mode} /> : null}</group>
       <FrameGuard />
       {Move ? <Guest key={id} {...cut} mode={mode} /> : null}
     </>
