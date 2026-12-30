@@ -1,6 +1,6 @@
-# Nine films
+# Ten films
 
-The new places get their scenes. With the letter (`ef-letter`) that makes ten: two papers, three projects, the way between the worlds, three places of the lab, and the invitation.
+The new places get their scenes. With the letter (`ef-letter`) that makes eleven: two papers, three projects, the way down and the way up between the worlds, three places of the lab, and the invitation.
 
 | Film | Place | Style, one per film | The seal is |
 |---|---|---|---|
@@ -10,6 +10,7 @@ The new places get their scenes. With the letter (`ef-letter`) that makes ten: t
 | `u-collapse` | the first paper, painted again | Detective Conan | the small detective whose glasses flash |
 | `u-latent` | the second paper | the living blackboard | Sealbert Einseal |
 | `crossing` | hideout to Underside | One Piece: the dive | the captain of the letter, on his first voyage |
+| `crossing-up` | Underside to hideout | Genshin Impact: the Geo Archon | Zhongli, who raises the way home in stone |
 | `u-sameworld` | SameWorld | Psycho-Pass | the enforcer with the judging gun |
 | `u-alcyone` | W-JEPA | Blue Lock | the striker who sees the whole field |
 | `u-leopard` | Leopard Guard | Evangelion | the armoured giant behind the field |
@@ -25,7 +26,7 @@ The new places get their scenes. With the letter (`ef-letter`) that makes ten: t
 7. **Words.** Bubbles sit in the lower half (`y` 0.78 to 0.84), at most five, each readable at 0.05 s a character. Facts are quoted below and are used as written: no other number, name or claim. No real brand, logo or lettering in the picture.
 8. **Hand-written GLSL and JS only.** No image, model or sound files, no generated art. `draw(F, t)` depends on `t` alone.
 9. **Files.** A film owns `film/scenes/<dock>.js`, its own new `film/cast/<name>*.js` and `lib/film/<dock>.js`. Kits are imported, never edited. `lib/film/films.js` belongs to the wiring task.
-10. **Manifest.** `dur, home, still, bubbles, credit { t, text, sub }, cues`, cues only from `lib/world/cutscene/cues.js`, in order. Length 15 to 19 s, except `crossing`, 9 to 11 s.
+10. **Manifest.** `dur, home, still, bubbles, credit { t, text, sub }, cues`, cues only from `lib/world/cutscene/cues.js`, in order. Length 15 to 19 s, except `crossing` and `crossing-up`, 9 to 11 s.
 11. **No anime twice.** A show that another film already uses is not used again; the captain of the letter is the one hero who returns, in `crossing`, because it is his voyage. Gurren Lagann is not used at all.
 12. Comments: at most two lines per sixty. Colour encodes the story, not decoration.
 
@@ -178,7 +179,7 @@ Credit: `Uriel`; sub `Fewest tokens in, same information out.`
 
 - `p-uriel` becomes a project on the island: an entry in `data/showcase.json` beside sigmoid and Asmodeus, a place in `lib/world/places.js`, a building in `components/world/monuments/Uriel.jsx`, a card, a page at `/projects/p-uriel`. The building is a slim tower of light: a flame in a lantern room, a small graph of lit points inside the flame, windows that are dark except the one that the light is turned to. Pastel and solid like its neighbours; it keeps its own glow (warm white-gold on slate).
 - All the films are listed in `lib/film/films.js`, each of their places fires on arrival, and `FilmCut.jsx` finds places that lie in the Underside.
-- `crossing` plays the first time the pup goes down, in place of the iris; the world changes under the film while it covers the screen. Later crossings, and the way up, keep the iris. Skip and reduced motion work, a film that cannot play falls back to the iris, and the pup can never be left between the worlds.
+- `crossing` plays the first time the pup goes down and `crossing-up` the first time it comes back, each in place of the iris; the world changes under the film while it covers the screen. Later crossings keep the iris. Skip and reduced motion work, a film that cannot play falls back to the iris, and the pup can never be left between the worlds.
 - `scripts/check-world.mjs` and `scripts/check-story.mjs` cover the new entries.
 
 ### Task 10: u-collapse, Detective Conan
@@ -202,3 +203,20 @@ Lines: "Different questions. One answer." / "Then at least n − m of you are wr
 Credit: `π₀ Does Not Lie · arXiv:2612.32432`; sub `At least n − m answers are wrong, with no answer key.`
 
 The place in the Underside follows: the red moon over the ring of sleeping seals becomes one large brass magnifying glass hung over them, its lens lit from within, the light falling on the ring; the seals and the pictures over their heads stay. The card in `lib/world/cutscene/cards/u-collapse.js` names the new homage.
+
+### Task 11: crossing-up, Zhongli
+
+The first time the pup leaves the second world, through Weddell's breathing hole. 9 to 11 s, no facts. It opens on the plates of `crossing-up` (the pup on the black glass beside the hole) and ends on the plates of `crossing-hall` (the pup on the cloud in the hideout's hall), so the two worlds join without a cut.
+
+Hero: Zhongli as a seal. Long dark brown hair tied low, its ends fading to glowing amber, one long lock over the brow; amber eyes with a bright diamond in them and a red line at the corner; one tassel earring; a long dark brown coat with gold trim and a pattern of dragon scales, high collar, black gloves; a gold and black spear held behind the back. Composed, ancient, never in a hurry. Studio language: clean painted cel with soft gradients, amber and gold against deep teal and near-black, stone that carries lines of gold light, drifting gold leaves, tall mountain shapes in mist.
+
+1. The pup beside the hole; the black glass around it starts to close over, the light above thins to a coin.
+2. One gold leaf falls past the lens and lands; where it lands the glass turns to stone. The hem of a long coat, out of focus, then the eyes, close: the diamonds light.
+3. Portrait, held, spear behind the back, hair lifting at the amber ends. Behind him the shapes of mountains that are not there.
+4. The spear's foot touches the ground once. A square pillar with lines of gold light rises under the pup and lifts it; then a second, a third, a stair of them through the dark. A shield of amber light closes round the pup.
+5. The ceiling of glass has shut. He raises one open flipper, without looking up. High over it something the size of a mountain begins to glow.
+6. The meteor comes down through the dark with everything lit gold beneath it: the biggest hit. For half a second the whole frame is stone and nothing moves. Then the glass goes, in one ring of gold squares.
+7. Up through the ring, past leaves and falling sparks. The pillar becomes the floor of the hall, the gold runs out along its lines into the red cloud, the coat falls away as leaves; the pup on the cloud, the eleven round it.
+
+Lines: "The contract is kept. Go home."
+Credit: `Weddell`; sub `finds the way back.`
