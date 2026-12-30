@@ -1,7 +1,7 @@
 // 7: aboard, over the captain's shoulder: the sea ends under the bow, one weightless breath, the tip (0.85). Then the bow straight at us,
 // and straight down the fall as the ship drops away into the dark.
 import { hash, inCubic, ramp, smooth, twos } from "../fx.js";
-import { mix, rgb } from "../painter.js";
+import { curve, mix, rgb } from "../painter.js";
 import { glsl } from "../gl.js";
 import { oval } from "./hero-kit.js";
 import * as H from "./straw-seal.js";
@@ -100,7 +100,8 @@ void main() {
   vec2 p = sheet(); vec3 L = uB.xyz;
   vec3 c = mix(vec3(.1, .4, .9), vec3(.6, .88, 1.), smoothstep(50., 170., p.y));
   c = mix(c, vec3(1.06, 1.04, 1.), smoothstep(.6, .61, fbm(vec2(p.x * .006 + uT * .1, p.y * .02))));
-  if (p.y > lipY(p.x, L)) c = falls(p, L, vec2(860., -520.), c);
+  float yl = lipY(p.x, L);
+  if (p.y > yl) c = falls(vec2(p.x, yl + (p.y - yl) / (1. + 1.6 * uB.w)), L, vec2(860., -520.), c);
   o = vec4(lipBand(p, L, c), 1);
 }`;
 const WOOD = { col: "#d8924a", col2: "#6e3418", ink: INK, tex: 0.3 };
@@ -143,11 +144,6 @@ function back(P, t, lift) {
   for (const m of [-1, 1]) P.line([[X + m * 108, 536], [X + m * 150, 640], [X + m * 140, 760]], [4, 13, 3], "#6a0a14", { clip: vest });
   P.line([[X - 112, 528], [X - 50, 556], [X, 566], [X + 50, 556], [X + 112, 528]], [10, 20, 20, 20, 10], INK); P.line([[X - 108, 527], [X - 50, 553], [X, 562], [X + 50, 553], [X + 108, 527]], [5, 11, 11, 11, 5], "#d8301c");
   const skull = oval(X, Y, 122, 124, 30);
-  const up = (x, y, len, lean, w, i) => {
-    const L = len * (0.45 + 0.55 * lift) + 3 * Math.sin(t * 13 + i), tip = [X + x + lean + 5 * Math.sin(t * 11 + i * 2), Y + y - L, 1];
-    P.fill([[X + x - w, Y + y + 14], [X + x - w * 0.62 + lean * 0.3, Y + y - L * 0.45], tip, [X + x + w * 0.45 + lean * 0.5, Y + y - L * 0.42], [X + x + w, Y + y + 14]], { col: "#3f4466", col2: "#14121e", grad: [X + x - w, Y + y, X + x + w, Y + y - L * 0.6], hard: 0.6, ink: INK, inkW: 6 });
-    P.line([[X + x - w * 0.3, Y + y], [X + x - w * 0.2 + lean * 0.4, Y + y - L * 0.55]], [0, 7, 0], "#8d9ac8");
-  };
   P.fill(skull, { col: "#4a5068", col2: "#9298ae", grad: [X - 80, Y + 110, X + 100, Y - 50], hard: 0.55, tex: 0.25, ink: INK, inkW: 9, rim, rimW: 18, rimDir: [0.95, 0.2] });
   for (const [x, y, r] of [[-56, 76, 11], [-28, 96, 7], [8, 84, 9]]) P.fill(oval(X + x, Y + y, r, r * 0.8, 10), { col: "#343a52", clip: skull });
   const muzzle = [[X + 68, Y + 8], [X + 118, Y - 2], [X + 160, Y + 14], [X + 176, Y + 46], [X + 160, Y + 78], [X + 118, Y + 94], [X + 66, Y + 86], [X + 50, Y + 48]];
@@ -164,8 +160,22 @@ function back(P, t, lift) {
   P.line([[X + 50, Y - 44], [X + 80, Y - 48], [X + 110, Y - 38]], [4, 13, 4], "#2a2540");
   P.line([[X + 58, Y + 14], [X + 80, Y + 21], [X + 104, Y + 14]], [3, 7, 3], "#5c2432");
   for (const x of [70, 90]) P.line([[X + x - 1, Y + 10], [X + x + 2, Y + 28]], [4.5, 4.5], "#5c2432");
-  [[-106, -54, 54, -34, 21], [-70, -96, 74, -20, 23], [-28, -118, 84, -8, 24], [20, -118, 78, 8, 23], [62, -100, 62, 24, 21], [96, -70, 42, 30, 16]].forEach(([x, y, len, lean, w], i) => up(x, y, len, lean, w, i));
-  P.fill([[X + 104, Y - 66], [X + 62, Y - 108], [X, Y - 128], [X - 70, Y - 108], [X - 116, Y - 50], [X - 126, Y - 4], [X - 138, Y + 34, 1], [X - 100, Y + 8], [X - 84, Y + 40, 1], [X - 60, Y], [X - 34, Y + 26, 1], [X - 24, Y - 8], [X - 4, Y - 26], [X + 16, Y + 22, 1], [X + 28, Y - 40], [X + 50, Y - 30, 1], [X + 58, Y - 68], [X + 92, Y - 46, 1]], { col: "#3f4466", col2: "#171522", grad: [X - 90, Y - 110, X + 10, Y + 20], hard: 0.55, ink: INK, inkW: 8, rim: "#9fb4e8", rimW: 9, rimDir: [-0.6, -0.8] });
+  // the spikes are the cap's own outline: one shape, so no line crosses a root. [degrees from the top, length]
+  const rad = (g, r) => [X + r * Math.sin(g * Math.PI / 180), Y - r * Math.cos(g * Math.PI / 180)];
+  const spikes = [[36, 44], [17, 74], [-4, 104], [-27, 86], [-49, 110], [-69, 62]].map(([g, len], i) => {
+    const L = len * (0.45 + 0.55 * lift) + 3 * Math.sin(t * 13 + i), [bx, by] = rad(g, 116), [dx, dy] = rad(g - 25, 1);
+    return { g, root: [bx, by], tip: [bx + (dx - X) * L + 4 * Math.sin(t * 11 + i * 2), by + (dy - Y) * L] };
+  });
+  const top = [[...rad(50, 122), 1]];
+  spikes.forEach(({ g, tip }, i) => {
+    const next = i < 5 ? (g + spikes[i + 1].g) / 2 : -82, a = rad(g + 10, 130), b = rad(g - 11, 130);
+    top.push([(a[0] + tip[0]) / 2 + 3, (a[1] + tip[1]) / 2 - 2], [...tip, 1], [(b[0] + tip[0]) / 2 - 5, (b[1] + tip[1]) / 2 + 5], [...rad(next, 114), 1]);
+  });
+  P.fill([...top, [X - 126, Y - 4], [X - 138, Y + 34, 1], [X - 100, Y + 8], [X - 84, Y + 40, 1], [X - 60, Y], [X - 34, Y + 26, 1], [X - 24, Y - 8], [X - 4, Y - 26], [X + 16, Y + 22, 1], [X + 28, Y - 40], [X + 50, Y - 30, 1], [X + 58, Y - 68], [X + 92, Y - 46, 1]], { col: "#3f4466", col2: "#171522", grad: [X - 90, Y - 110, X + 10, Y + 20], hard: 0.55, ink: INK, inkW: 8, rim: "#9fb4e8", rimW: 9, rimDir: [-0.6, -0.8] });
+  for (const { g, root, tip } of spikes) {
+    P.line([rad(g + 6, 96), [mix(root[0], tip[0], 0.2) + 5, mix(root[1], tip[1], 0.2)], [mix(root[0], tip[0], 0.66), mix(root[1], tip[1], 0.66)]], [0, 7, 0], "#8d9ac8");
+    P.line([rad(g - 11, 112), rad(g - 7, 92), rad(g - 1, 76)], [5, 3, 0], INK);
+  }
   P.line([[X - 92, Y - 46], [X - 56, Y - 90], [X - 4, Y - 104]], [0, 11, 0], "#7a86b8");
   at(P, { x: X + 6 - 44 * lift, y: 338 - 142 * lift, s: 0.66 - 0.08 * lift, ang: -0.04 - 0.16 * lift }, () => H.hat(P, { t, rim }), 640, 150);
 }
@@ -220,6 +230,10 @@ function keelUp(P) {
   P.line(keel, [3, 9, 15, 22, 48], "#e0a058", on);
   P.line(keel.map(([x, y]) => [x - 8, y - 14]), [1, 3, 4, 6, 12], "#ffe0a8", on);
   for (const [x, y, r] of [[-430, 262, 52], [-160, 108, 42], [80, -30, 31], [290, -172, 21], [452, -288, 13]]) { P.fill(oval(x, y, r * 0.8, r, 18), { col: "#3a1c10", ink: INK, inkW: 6 }); P.fill(oval(x, y, r * 0.5, r * 0.66, 14), { col: "#ffe08a", col2: "#e8901c", grad: [x, y - r, x, y + r], hard: 0.5, ink: INK, inkW: 3 }); }
+  const near = [[-960, 330], [-520, 90], [-330, 10], [-210, 30], [20, -40]];
+  for (const [dy, w] of [[52, 8], [106, 10], [170, 12]]) P.line(near.map(([x, y]) => [x, y + dy]), [w, w, w, w * 0.7, 0], "#3a1608", on);
+  P.line(near.map(([x, y]) => [x, y + 24]), [40, 34, 28, 22, 0], INK, on); P.line(near.map(([x, y]) => [x, y + 24]), [28, 22, 17, 12, 0], "#e0a058", on);
+  P.line(near.map(([x, y]) => [x, y + 4]), [20, 18, 14, 11, 0], "#8ff4ff", on); P.line(near.map(([x, y]) => [x, y + 1]), [6, 5, 4, 3, 0], "#f4feff", on);
   const edge = [[-40, -10], [90, -60], [220, -130], [430, -270], [600, -420]];
   P.line(edge.map(([x, y]) => [x + 12, y + 46]), [30, 34, 24, 15, 8], CORAL.base, on);
   P.line(edge, [46, 40, 28, 18, 10], INK); P.line(edge, [32, 28, 19, 12, 6], SAILW.lit);
@@ -246,15 +260,15 @@ function riding(P, t) {
 
 // the fall begins: the lens far below, the ship rolled over us and coming down, him looking straight at us
 function coming(F, t, a) {
-  const u = ramp(0.04, 0.34, a) ** 1.5, d = twos(t), k = mix(0.6, 1.5, u), c = mix(0.7, 0.98, u);
-  const him = [mix(668, 690, u), mix(270, 282, u)], fig = [him[0] - 172 * c, him[1] + 318 * c];
-  F.sky("V7_DROP", { t, b: [mix(150, 112, u), mix(214, 176, u), 44, 0] });
+  const u = ramp(0.04, 0.34, a) ** 1.5, v = ramp(0, 0.37, a) ** 2.2, d = twos(t), k = mix(0.6, 1.5, u), c = mix(0.7, 0.98, u);
+  const him = [mix(668, 690, u), mix(270, 282, u) + 40 * v], fig = [him[0] - 172 * c, him[1] + 318 * c];
+  F.sky("V7_DROP", { t, b: [mix(150, -60, v), mix(214, 10, v), mix(44, 30, v), v] });
   const rail = (x) => him[1] + 214 * c - 0.34 * (x - him[0]);
-  const under = [[-200, rail(-200), 1], [1500, rail(1500), 1], [1500, 1400, 1], [-200, 1400, 1]];
+  const under = [[-200, rail(-200) + 8, 1], [1500, rail(1500) + 8, 1], [1500, 1400, 1], [-200, 1400, 1]];
   F.cels((P) => {
     at(P, { x: fig[0], y: fig[1], s: k }, () => keelUp(P), 0, 0);
-    const D = Object.create(P);
-    D.fill = (q, f = {}) => P.fill(q, { cut: under, ...f }); D.line = (q, w, col, f = {}) => P.line(q, w, col, { cut: under, ...f });
+    const R = P.put(curve(under, true)).r, D = Object.create(P), keep = () => { P.queue.at(-1).cut ||= R; };
+    D.fill = (q, f) => { P.fill(q, f); keep(); }; D.line = (q, w, col, f) => { P.line(q, w, col, f); keep(); };
     D.fill([[him[0] - 240 * c, him[1] - 120 * c], [him[0], him[1] - 250 * c], [him[0] + 260 * c, him[1] - 100 * c], [him[0] + 250 * c, him[1] + 240 * c], [him[0] - 260 * c, him[1] + 240 * c]], { col: "#040a2c", a1: 0.62, soft: 60 * c, wob: 0 });
     at(D, { x: him[0], y: him[1], s: c, ang: 0.3 }, () => riding(D, d), 640, 250);
     const lay = (dx, dy) => [him[0] + dx * c, rail(him[0] + dx * c) + dy * c, 1], wall = [lay(-420, -6), lay(440, -6), lay(440, 40), lay(60, 112), lay(-420, 190)];

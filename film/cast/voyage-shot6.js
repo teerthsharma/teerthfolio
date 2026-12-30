@@ -32,13 +32,13 @@ void main() {
   c += vec3(1.5) * smoothstep(.1, .02, abs(x + .55)) * smoothstep(.5, .8, noise(vec2(a * 4. + uT * 3., 2.)));
   o = vec4(c, al * .92);
 }`;
-// his face over it, out of the light: the same head toned to the night, the underside of the brim across the top
+// his face and chest over it, out of the light: the same bust toned to the night, the underside of the brim across the top
 function face(P, t) {
   const tone = (c) => c && rgb(c).map((v, i) => v * [0.46, 0.55, 0.86][i] + [0, 0.01, 0.05][i]);
   const D = Object.create(P);
   D.fill = (q, f = {}) => P.fill(q, { ...f, col: tone(f.col), col2: tone(f.col2), shade: tone(f.shade), rim: tone(f.rim) });
   D.line = (q, w, c, f = {}) => P.line(q, w, tone(c), f);
-  at(D, { x: 530, y: 232, s: 1.42 }, () => H.head(D, { t, lid: 0.3, shade: 0.5, sure: 1, wear: false, look: [2, 9], rim: "#5ee0ff" }), 640, 208);
+  at(D, { x: 530, y: 232, s: 1.42 }, () => H.bust(D, { t, lid: 0.3, shade: 0.5, sure: 1, wear: false, look: [2, 9], rim: "#5ee0ff" }), 640, 208);
   const brim = [[20, -80, 1], [1050, -80, 1], [1012, 70], [930, 152, 1], [760, 160], [530, 172], [300, 160], [130, 148, 1], [56, 66]];
   P.fill(brim, { col: "#4a3414", col2: "#b98a34", grad: [530, 30, 530, 176], hard: 0.3, ink: INK, inkW: 9, tex: 0.3, rim: "#7fe8ff", rimW: 12, rimDir: [0, 1] });
   for (const k of [0.9, 0.74, 0.56]) P.line(Array.from({ length: 15 }, (_, i) => { const g = Math.PI * (i / 14); return [530 - 500 * k * Math.cos(g), -90 + 254 * k * Math.sin(g)]; }), [3, 5, 5, 5, 3], "#2c1c0a", { clip: brim });
@@ -59,14 +59,10 @@ function toe(P, ax, ay, bx, by, w0, w1, k = 1) {
   claw(P, c[0], c[1], w1 * 0.34 * k, w1 * 0.55 * k);
 }
 function flipper(P, glow) {
-  const vest = [[884, 158], [968, 160], [1062, 214], [1130, 310], [1158, 420], [1140, 500, 1], [1206, 470], [1232, 360], [1196, 250], [1100, 164], [990, 128], [900, 130, 1]];
-  P.fill(vest, { col: "#d8281f", col2: "#5a0a18", grad: [960, 160, 1200, 380], hard: 0.55, ink: INK, inkW: 11, rim: "#ff9a80", rimW: 18, rimDir: [-0.8, 0.4] });
-  P.line([[960, 140], [1088, 196], [1176, 300], [1190, 440]], [2, 12, 12, 3], "#7c1020", { clip: vest });
-  for (const [x, y] of [[1076, 190], [1168, 292]]) P.fill(oval(x, y, 14, 14, 14), { col: "#ffdd5c", col2: "#b9670c", grad: [x - 8, y - 8, x + 8, y + 10], hard: 0.6, ink: INK, inkW: 4 });
-  const arm = [[902, 182, 1], [1004, 224], [1092, 326], [1116, 436, 1], [960, 500], [820, 590], [650, 570], [520, 500], [560, 420], [690, 370], [790, 290]];
+  // the bare forearm widens out of the frame at the right, under the brim
+  const arm = [[790, 290], [900, 196], [1060, 132], [1280, 92], [1900, -60, 1], [1900, 700, 1], [1280, 420], [1110, 466], [960, 500], [820, 590], [650, 570], [520, 500], [560, 420], [690, 370]];
   P.fill(arm, { ...SKINT, grad: [1060, 220, 640, 560], hard: 0.45 });
-  P.line([[884, 156], [968, 204], [1076, 318], [1124, 462]], [6, 18, 18, 6], INK); P.line([[886, 156], [970, 205], [1074, 318], [1120, 456]], [2, 8, 8, 2], "#ffd35a");
-  for (const [x, y, r] of [[930, 320, 17], [990, 390, 11], [868, 372, 13], [800, 400, 9], [920, 440, 15]]) P.fill(oval(x, y, r, r * 0.8, 11), { clip: arm, col: "#262946", a1: 0.62 });
+  for (const [x, y, r] of [[930, 320, 17], [990, 390, 11], [868, 372, 13], [800, 400, 9], [920, 440, 15], [1110, 250, 14], [1200, 330, 10], [1060, 390, 7]]) P.fill(oval(x, y, r, r * 0.8, 11), { clip: arm, col: "#262946", a1: 0.62 });
   toe(P, 590, 440, 462, 508, 52, 58);
   toe(P, 780, 470, 866, 540, 56, 60);
   toe(P, 616, 470, 532, 578, 58, 70);

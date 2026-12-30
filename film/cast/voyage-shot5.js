@@ -35,7 +35,7 @@ export function shot5(F, t) {
   }, { x: 640 - 14 * k, y: 352, zoom: 1.0 + 0.02 * k });
   F.cels((P) => {
     P.fill(oval(660, 600, 430, 52), { col: "#020a30", a1: 0.6, soft: 36, wob: 0 });
-    vessel(P, pr, { t: d, stern: true, wet: 0.4, water: 1.35 - bob, canvas: { w: 7.6, emblem: 0.82, y1: 12.8 }, face: { sx: 0.9, ang: -0.03 }, pup: () => { const a = pr([-3.3, 6.7, 2.3]); at(P, { x: a[0], y: a[1], s: (a[2] * 3.1) / 560 }, () => H.bust(P, { t: d, lid: 0.45, shade: 0.8, sure: 0.9, yaw: 0.12, rim: "#8fe4ff" }), 640, 390); } });
+    vessel(P, pr, { t: d, stern: true, wet: 0.4, water: 1.35 - bob, canvas: { w: 7.6, emblem: 0.82, y1: 12.8 }, face: { sx: 0.9, ang: -0.03 }, lid: 0.55, pup: () => { const a = pr([-3.3, 6.7, 2.3]); at(P, { x: a[0], y: a[1], s: (a[2] * 4.03) / 560 }, () => H.bust(P, { t: d, lid: 0.45, shade: 0.8, sure: 0.9, yaw: 0.12, rim: "#8fe4ff" }), 640, 390); } });
   }, cam);
   soap(F, t, 640, 344 - 8 * bob, 600, 410, { close, ring, cam });
   if (ring >= 0) F.cels((P) => { for (const [x, y, r] of [[300, 150, 38], [1010, 190, 28], [930, 80, 18], [250, 420, 20], [1070, 420, 24]]) star(P, x, y, r * Math.max(0, 1 - ring * 2.6)); }, cam);

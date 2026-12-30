@@ -19,11 +19,23 @@ function underside(P, t) {
   P.line(lip, [3, 6, 8, 9, 8, 6, 3], [0.85, 1.25, 1.6], { z: 30, a1: 0.9 });
   for (const [i, x] of [356, 414, 532, 748, 866, 924].entries()) { const y = flap(x, 214 - 196 * Math.max(0, 1 - ((x - 640) / 320) ** 2)); P.line([[x, y + 4], [x + (x - 640) * 0.06, y - 30 - 14 * Math.sin(t * 40 + i * 2)]], [6, 0], "#eeb548", { z: 30, ink: STRAW.ink }); }
 }
+// a mane from each temple, up along the inside of the brim and out past its edge: one outline, so no line crosses a root
+const LOCKS = [[10, 100], [28, 160], [44, 176], [58, 152], [70, 94]]; // degrees from upright, reach past the hair
 function locks(P, t) {
-  for (const m of [-1, 1]) for (const [i, [bx, by, tx, ty, w]] of [[178, 214, 318, 150, 14], [164, 238, 270, 214, 11]].entries()) {
-    const sw = 17 * Math.sin(t * 42 + i * 2 + m), X = (v) => 640 + m * v;
-    P.fill([[X(bx - 30), by - w], [X((bx + tx) / 2), (by + ty) / 2 - w * 1.15], [X(tx + sw * 0.5), ty + sw, 1], [X((bx + tx) / 2 + 10), (by + ty) / 2 + w * 0.45], [X(bx - 20), by + w]], { z: 24, col: "#454a6e", col2: "#1c1a26", grad: [X(tx), ty, X(bx), by], hard: 0.65, ink: H.INK, inkW: 4.5 });
-    P.line([[X(bx), by - w * 0.3], [X((bx + tx) / 2), (by + ty) / 2 - w * 0.55], [X(tx - 16), ty + 6 + sw]], [0, 5, 0], "#7f9ae0", { z: 24 });
+  for (const m of [-1, 1]) {
+    const at2 = (deg, r, v = 0, c) => { const g = (deg * Math.PI) / 180; return [640 + m * (108 + r * Math.sin(g) - v * Math.cos(g)), 232 - r * Math.cos(g) - v * Math.sin(g), ...(c ? [1] : [])]; };
+    const locks_ = LOCKS.map(([deg, len], i) => {
+      const w = Math.sin(t * (29 + 7 * i) + i * 2.3 + m), next = i < 4 ? (deg + LOCKS[i + 1][0]) / 2 : 82;
+      return { deg, len, w, next, tip: at2(deg, 66 + len, 15 * w, true) };
+    });
+    const q = [at2(0, 56, 0, true)];
+    for (const { deg, len, w, next, tip } of locks_) q.push(at2(deg - 6, 66 + len * 0.5, -9 - 5 * w), tip, at2(deg + 5, 66 + len * 0.46, -14 - 5 * w), at2(next, 62, 0, true));
+    q.push([640 + m * 152, 282, 1], [640 + m * 128, 254], [640 + m * 112, 196]);
+    P.fill(q, { z: 24, col: "#3f4466", col2: "#171522", grad: [...at2(45, 190), ...at2(45, 40)], hard: 0.55, ink: H.INK, inkW: 5 });
+    for (const { deg, len, w, next } of locks_) {
+      P.line([at2(deg, 58, 0), at2(deg - 1, 66 + len * 0.34, -5 - 3 * w), at2(deg, 66 + len * 0.66, 3 * w)], [0, 6, 0], "#93a4e4", { z: 24 });
+      P.line([at2(next, 60), at2(next - 6, 38), at2(next - 16, 20)], [5, 3, 0], H.INK, { z: 24 });
+    }
   }
 }
 // a wet line hauled tight and whipping: twisted strands, so that it is a rope at any size
@@ -48,7 +60,7 @@ export function shot8(F, t) {
   F.cels((P) => at(P, { x: 640, y: 392, s: 1.4 }, () => {
     // wide at the chin and narrow at the crown: the lens is under him
     P.with((x, y) => { const f = 1 + 0.0011 * clamp(y - 250, -220, 420); return [640 + (x - 640) * f, y + 0.0006 * (x - 640) ** 2 * 0.25]; }, () => {
-      H.bust(P, { t: d * 4, wear: false, lid: 0.4 + 0.12 * smooth(0.24, 0.34, t), shade: 0.3, sure: 1, glow: 0.45 * smooth(0.22, 0.4, t), pitch: -0.24, rim: "#8fd4ff" });
+      H.bust(P, { t: d * 4, wear: false, lid: 0.32 + 0.04 * smooth(0.24, 0.34, t), shade: 0.3, sure: 1, glow: 0.3 * smooth(0.22, 0.4, t), pitch: -0.24, rim: "#8fd4ff" });
       underside(P, t);
       locks(P, t);
     });

@@ -112,7 +112,7 @@ function afloat(P, pr, t, y) {
   }
 }
 
-export function vessel(P, pr, { t = 0, pup, stern = false, wet = 1, face = {}, water, canvas } = {}) {
+export function vessel(P, pr, { t = 0, pup, stern = false, wet = 1, face = {}, lid, water, canvas } = {}) {
   sail(P, pr, t, canvas);
   rigging(P, pr, t);
   if (stern) cabin(P, pr, t);
@@ -128,7 +128,7 @@ export function vessel(P, pr, { t = 0, pup, stern = false, wet = 1, face = {}, w
   line(P, pr, [[0, 5.5, 0], [0, 4.2, -0.5]], 0.6, INK); line(P, pr, [[0, 5.5, 0], [0, 4.2, -0.5]], 0.44, "#c8823e");
   P.fill(oval(a[0], a[1], 330 * k, 330 * k, 30), { col: [0.55, 0.3, 0.04], add: 1, soft: 120 * k, a1: 0.5, wob: 0 });
   if (water !== undefined) afloat(P, pr, t, water);
-  at(P, { x: a[0], y: a[1], s: k, ...face }, () => figurehead(P, { t }), 640, 360);
+  at(P, { x: a[0], y: a[1], s: k, ...face }, () => figurehead(P, { t, lid }), 640, 360);
   pour(P, pr, t, wet);
 }
 

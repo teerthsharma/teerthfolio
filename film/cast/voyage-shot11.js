@@ -1,6 +1,6 @@
 // 11: the second world. Stars fall behind him, light climbs to his chest, then he falls into one column of it: the pup, one ring.
 import { hash, outCubic, ramp, smooth, twos } from "../fx.js";
-import { mix } from "../painter.js";
+import { mix, rgb } from "../painter.js";
 import { flat, hush, oval } from "./hero-kit.js";
 import * as H from "./straw-seal.js";
 import { at, PUP, star } from "./voyage-kit.js";
@@ -28,7 +28,13 @@ function near(P, t) {
   }
 }
 
-const TURN = 0.35, POP = TURN + 5 / 24, LIGHT = [0.9, 1.4, 1.55];
+const TURN = 0.35, POP = TURN + 4 / 24 - 0.02;
+function cyan(P) {
+  const tone = (c) => c && rgb(c).map((v, i) => v * [0.72, 1.08, 1.18][i] + [0, 0.13, 0.2][i]), D = Object.create(P);
+  D.fill = (q, f = {}) => P.fill(q, { ...f, col: tone(f.col), col2: tone(f.col2), shade: tone(f.shade), rim: tone(f.rim) });
+  D.line = (q, w, c, f) => P.line(q, w, tone(c), f);
+  return D;
+}
 const column = (P, a) => {
   P.fill(oval(PUP[0], PUP[1] - 66, 92, 200), { col: [0.08, 0.55, 0.85], add: 1, soft: 70, a1: 0.8 * a, wob: 0 });
   for (const [w, col, al] of [[41, [0.5, 1.1, 1.35], 0.92], [23, [1.3, 1.6, 1.7], 1]]) P.fill([[PUP[0] - w, PUP[1] + 26], [PUP[0] - w * 0.8, PUP[1] - 120], [PUP[0] - w * 0.3, PUP[1] - 236], [PUP[0], PUP[1] - 290, 1], [PUP[0] + w * 0.3, PUP[1] - 236], [PUP[0] + w * 0.8, PUP[1] - 120], [PUP[0] + w, PUP[1] + 26], [PUP[0], PUP[1] + 40]], { col, a1: al * a, soft: 7, wob: 0 });
@@ -51,10 +57,10 @@ export function shot11(F, t) {
   }, cam);
   const lift = 1 - smooth(POP, POP + 0.12, t);
   if (lift > 0) F.cels((P) => P.fill(oval(PUP[0], PUP[1] + 40, 210 - 150 * s, 54 - 24 * s), { col: [0.1, 0.85, 1.0], add: 1, soft: 40, a1: 0.65 * lift, wob: 0 }), cam);
-  // his whole drawing, narrowing toward the column as he goes; a layer each, since every cut costs points
-  const k = 0.46, sx = 1 - 0.76 * s ** 1.15, sy = 1 + 0.16 * s, me = { t: d, lid: 0.5, shade: 0.55, sure: 0.9, wear: n < 0, rim: "#7ff4ff" };
+  // his whole drawing, squeezed for two frames before the column takes him; a layer each, since every cut costs points
+  const k = 0.46, sx = n === 0 ? 0.8 : n === 1 ? 0.55 : 1, sy = n === 0 ? 1.06 : n === 1 ? 1.12 : 1, me = { t: d, lid: 0.5, shade: 0.55, sure: 0.9, wear: n < 0, rim: "#7ff4ff" };
   const him = (draw) => F.cels((P) => P.with((x, y) => [PUP[0] + (x - 640) * k * sx, PUP[1] + 46 + (118 + (y - 700) * k) * sy, k], () => draw(P)), cam);
-  if (n >= 0 && n < 4) him((P) => { H.bust(flat(P, [0.3, 1.05, 1.35]), me); P.with((x, y) => [640 + (x - 640) * 0.86, 440 + (y - 440) * 0.9, 0.86], () => H.bust(flat(P, LIGHT), me)); });
+  if (n === 0 || n === 1) him((P) => { P.with((x, y) => [x + 3, y + 15], () => H.bust(flat(P, [0.25, 1.35, 1.6]), me)); H.bust(cyan(P), me); });
   if (n < 0) {
     him((P) => { P.with((x, y) => [x + 3, y + 15], () => H.bust(flat(P, [0.25, 1.35, 1.6]), me)); H.bust(P, me); });
     const level = mix(820, 500, smooth(0.02, TURN, t));
@@ -64,15 +70,15 @@ export function shot11(F, t) {
     }
   }
   F.cels((P) => {
-    if (n >= 0 && lift > 0) {
-      if (s >= 0.6) column(P, (s >= 1 ? 1 : s * 0.6) * lift);
-      for (let i = 0; i < 28; i++) { const r = (1 - Math.min(1, s * (0.6 + 0.6 * hash(i)))) * (150 + 130 * hash(i + 21)) + 26, a = i * 2.4 + 2 * s, x = PUP[0] + r * Math.cos(a), y = PUP[1] - 60 + r * 0.85 * Math.sin(a); star(P, x, y, (2 + 8 * hash(i)) * lift, [1.4, 1.9, 2.2]); P.line([[PUP[0] + r * 1.5 * Math.cos(a - 0.3), PUP[1] - 60 + r * 1.28 * Math.sin(a - 0.3)], [x, y]], [0, 4], "#9ff2ff", { a1: 0.65 * lift, wob: 0 }); }
+    if (n >= 0 && n < 4) {
+      if (n >= 2) column(P, 1);
+      for (let i = 0; i < 28; i++) { const r = (1 - Math.min(1, s * (0.6 + 0.6 * hash(i)))) * (150 + 130 * hash(i + 21)) + 26, a = i * 2.4 + 2 * s, x = PUP[0] + r * Math.cos(a), y = PUP[1] - 60 + r * 0.85 * Math.sin(a); star(P, x, y, 2 + 8 * hash(i), [1.4, 1.9, 2.2]); P.line([[PUP[0] + r * 1.5 * Math.cos(a - 0.3), PUP[1] - 60 + r * 1.28 * Math.sin(a - 0.3)], [x, y]], [0, 4], "#9ff2ff", { a1: 0.65, wob: 0 }); }
     }
     const u = ramp(POP, 0.94, t);
     if (u > 0 && u < 1) ring(P, PUP[0], PUP[1] + 26, 40 + 300 * outCubic(u), 10 * (1 - u), [0.6, 1.7, 2], 1 - u * u);
   }, cam);
   const off = smooth(TURN, 0.9, t);
-  if (t >= TURN && off < 1) F.cels((P) => {
+  if (n >= 0 && off < 1) F.cels((P) => {
     const x = PUP[0] + 560 * off * off + 30 * Math.sin(off * 9), y = PUP[1] - 142 - 430 * off + 90 * off * off;
     at(P, { x, y, s: mix(0.46, 0.26, off), ang: 5.6 * off * off + 0.3 * off }, () => H.hat(P, { t: d }), 640, 120);
   }, cam);

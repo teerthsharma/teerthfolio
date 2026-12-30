@@ -1,7 +1,7 @@
 // 10: light ahead. The ship falls into a throat of green and violet roots and stars; then (0.34) it breaks up through the second
 // world's black glass, bow first, straight at us, and the soap skin goes in one ring.
 import { burst, hash, inCubic, outCubic, ramp, smooth, twos } from "../fx.js";
-import { mix } from "../painter.js";
+import { curve, mix } from "../painter.js";
 import { glsl } from "../gl.js";
 import { flat, oval } from "./hero-kit.js";
 import * as H from "./straw-seal.js";
@@ -121,8 +121,24 @@ function aboard(P, t, back) {
       return;
     }
     H.bust(P, me);
-    at(P, { x: 868, y: 118, s: 0.62, ang: -0.62 }, () => H.flipper(P, { rim: "#7ff4ff" }), 640, 430);
+    // the paw alone: the flipper's first fill is its straight arm, and raised() draws a jointed one instead
+    const D = Object.create(P); let n = 0; D.fill = (q, f) => { if (n++) P.fill(q, f); };
+    at(D, { x: 864, y: 140, s: 0.62, ang: -0.62 }, () => H.flipper(D, { rim: "#7ff4ff" }), 640, 430);
   }, 640, 250);
+}
+function raised(P) {
+  const q = [[1208, 192, 1], [1194, 266], [1194, 356], [1174, 412], [1122, 428], [1068, 402], [1026, 352], [1022, 296], [1058, 270], [1090, 296], [1112, 326, 1], [1128, 282], [1142, 250, 1]];
+  P.fill(q, { col: "#c6c7d0", col2: "#666a7c", grad: [1120, 250, 1190, 420], hard: 0.6, ink: H.INK, inkW: 8, tex: 0.25, rim: "#7ff4ff", rimW: 14, rimDir: [0.8, 0.6] });
+  P.line([[1112, 326], [1134, 356], [1140, 386]], [8, 6, 0], H.INK, { clip: q });
+  for (const [x, y, r] of [[1164, 276, 9], [1090, 362, 7], [1170, 340, 5]]) P.fill(oval(x, y, r, r * 0.8, 10), { col: "#434a68", a1: 0.7, clip: q });
+}
+function runoff(P, t) {
+  const keel = [[120, 185], [262, 340], [386, 500], [478, 660]];
+  for (let i = 0; i < 24; i++) {
+    const u = hash(i + 301) * 2.999, j = Math.floor(u), f = u - j, x = mix(keel[j][0], keel[j + 1][0], f) - 8, y = mix(keel[j][1], keel[j + 1][1], f) + 14;
+    const d = (t * (2.2 + hash(i)) + hash(i + 7)) % 1, L = 30 + 60 * hash(i + 3);
+    P.line([[x, y + d * 90], [x - 6 * d, y + d * 90 + L * 0.5], [x - 10 * d, y + d * 90 + L]], [1, 9 * (1 - d) + 2, 0], i % 3 ? "#bdf4ff" : "#ffffff", { a1: 0.9, wob: 1.2 });
+  }
 }
 
 function falling(F, t) {
@@ -159,10 +175,13 @@ function breaking(F, t) {
       shard(P, x, sy, (front ? 26 + 40 * hash(i + 4) ** 2 : 18 + 30 * hash(i + 4)) * (0.7 + up * 0.5), g + a * 9 * (hash(i) - 0.5), i);
     }
   };
-  const ringAt = [932, 270], lip = BREACH[1] + 34;
-  const under = [[-400, lip, 1], [80, lip + 26], [BREACH[0], lip + 50], [960, lip + 26], [1700, lip, 1], [1700, 2000, 1], [-400, 2000, 1]];
+  const ringAt = [932, 270], lip = BREACH[1] + 34, climb = -50 * smooth(0.16, 0.36, a);
+  // the hole's near rim: the same nine points bound the dark, cut what rises out of it, and are drawn as its lit edge
+  const near = Array.from({ length: 9 }, (_, i) => { const g = (i / 8) * Math.PI, k = (i % 2 ? 0.92 : 1.06) + 0.1 * hash(i + 71); return [620 + Math.cos(g) * 640 * k, lip + Math.sin(g) * 140 * k, i % 8 ? 0 : 1]; });
+  const under = [...near, [-400, lip, 1], [-400, 2000, 1], [1700, 2000, 1], [1700, lip, 1]];
   F.cels((P) => {
-    const hole = Array.from({ length: 34 }, (_, i) => { const g = (i / 34) * 6.2832, k = (i % 2 ? 0.8 : 1) + 0.3 * hash(i + 71); return [BREACH[0] + Math.cos(g) * 540 * k, lip + Math.sin(g) * 144 * k, 1]; });
+    const far = Array.from({ length: 17 }, (_, i) => { const g = Math.PI * (1 + (i + 0.5) / 17), k = (i % 2 ? 0.8 : 1) + 0.3 * hash(i + 71); return [620 + Math.cos(g) * 640 * k, lip + Math.sin(g) * 144 * k, 1]; });
+    const hole = [...near, ...far];
     P.fill(oval(BREACH[0], lip, 650, 180, 30), { col: [0.2, 0.85, 1.0], add: 1, soft: 90, a1: 0.6, wob: 0 });
     P.fill(hole, { col: "#01030c", col2: "#0a2c48", grad: [640, BREACH[1], 640, BREACH[1] + 90], hard: 0.3, ink: "#9ff4ff", inkW: 8, wob: 0 });
     const u = Math.max(0, a - 0.04), R = 250 + 760 * outCubic(ramp(0, 0.45, u)), w = 40 * Math.exp(-u * 3);
@@ -176,18 +195,18 @@ function breaking(F, t) {
   }, cam);
   // the captain and the bow are layers of their own: every cut costs points, and one layer holds only so many
   const layer = (dy, draw) => F.cels((P) => {
-    const D = Object.create(P);
-    D.fill = (q, f = {}) => P.fill(q, { cut: under, ...f }); D.line = (q, w, c, f = {}) => P.line(q, w, c, { cut: under, ...f });
+    // a cut passed to fill() is bent along with the drawing; the rim has to stay where it is, so it is set on the queued shape
+    const R = P.put(curve(under, true)).r, D = Object.create(P), keep = () => { P.queue.at(-1).cut ||= R; };
+    D.fill = (q, f) => { P.fill(q, f); keep(); }; D.line = (q, w, c, f) => { P.line(q, w, c, f); keep(); };
     D.with((x, yy) => [x, yy + dy, 1], () => draw(D));
   }, cam);
-  layer(rise * 0.6, (D) => { D.fill(oval(940, 380, 300, 250, 30), { col: [0.1, 0.55, 0.9], add: 1, soft: 150, a1: 0.6, wob: 0 }); aboard(D, d, true); });
-  layer(rise * 0.6, (D) => aboard(D, d, false));
-  layer(rise, (D) => { standing(D); at(D, { x: 136, y: 214, s: 0.7, ang: -0.42 }, () => figurehead(D, { t: d, lid: 0.55, rim: "#9fecff" }), 640, 360); });
+  layer(rise * 0.6 + climb, (D) => { D.fill(oval(940, 380, 300, 250, 30), { col: [0.1, 0.55, 0.9], add: 1, soft: 150, a1: 0.6, wob: 0 }); aboard(D, d, true); });
+  layer(rise * 0.6 + climb, (D) => { raised(D); aboard(D, d, false); });
+  layer(rise + climb, (D) => { standing(D); runoff(D, t); at(D, { x: 136, y: 214, s: 0.7, ang: -0.42 }, () => figurehead(D, { t: d, lid: 0.55, rim: "#9fecff" }), 640, 360); });
   F.cels((P) => {
-    const near = Array.from({ length: 19 }, (_, i) => { const g = (i / 18) * 3.14159, k = (i % 2 ? 0.92 : 1.06) + 0.1 * hash(i + 71); return [BREACH[0] + Math.cos(g) * 540 * k, lip + Math.sin(g) * 140 * k, 1]; });
     P.line(near, near.map(() => 26), "#0a2c48", { wob: 0 }); P.line(near, near.map(() => 13), "#5cd8f4", { wob: 0 }); P.line(near.map(([x, y]) => [x, y - 4]), near.map(() => 4), "#f0feff", { wob: 0 });
     flying(P, true);
-    for (const [x, y, r, g, v] of [[40, 590, 130, 0.6, -90], [1240, 540, 150, 2.2, 120], [1010, 668, 92, 4.0, 40], [1262, 96, 70, 1.1, 150], [330, 650, 74, 3.1, -30]]) shard(P, x + v * a, y + 90 * a * a - 40 * a, r, g + a * 3, 4);
+    for (const [x, y, r, g, v] of [[40, 590, 130, 0.6, -90], [1270, 610, 150, 2.2, 120], [1010, 668, 92, 4.0, 40], [1262, 96, 70, 1.1, 150], [330, 650, 74, 3.1, -30]]) shard(P, x + v * a, y + 90 * a * a - 40 * a, r, g + a * 3, 4);
   }, cam);
   F.cels((P) => updraft(P, t * 1.4, { n: 10, k: 1.2, seed: 33, drop: false, col: "#b8ffe0" }));
   return { ...LOOK, bloom: 0.5, vig: 0.3, zoomBlur: 0.07 * Math.exp(-a * 18), zoomAt: [0.42, 0.18], flash: 0.16 * (1 - smooth(CUT, CUT + 0.1, t)), flashC: [0.8, 1, 0.95], sat: 1.1 };
