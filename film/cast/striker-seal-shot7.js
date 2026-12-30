@@ -2,13 +2,13 @@
 import { hash, outCubic, ramp, smooth } from "../fx.js";
 import { glsl } from "../gl.js";
 import { mix } from "../painter.js";
-import { oval } from "./hero-kit.js";
+import { keep, oval } from "./hero-kit.js";
 import { ball, body, collar, head } from "./striker-seal.js";
 import { turn } from "./seal-head.js";
 import { BLUES, fire, HOLLOWS, LEVEL, LOOK, loop, piece, pieces, WINDOW } from "./striker-seal-kit.js";
 import { AMP, at, land, shore } from "./striker-seal-shot2.js";
 
-const PORTRAIT = 0.55, Z = AMP * LEVEL;
+const PORTRAIT = 0.55, FLARE = 1.62, Z = AMP * LEVEL;
 // the shape he drew: the shorelines and their rings, on the landscape's own units (shot 8 lets them fade)
 export function drawn(P, a1 = 1, fat = 1) {
   HOLLOWS.slice(0, 5).forEach((_, i) => {
@@ -64,7 +64,7 @@ function reveal(F, t) {
       ball(P, bx, by, r, t * 30);
     }
   });
-  return { ...LOOK, bloom: 0.62, flash: 0.4 * (1 - smooth(0, 0.11, t)) + 0.28 * pop, flashC: [0.8, 0.92, 1], zoomBlur: 0.1 * Math.exp(-t * 8) };
+  return { ...LOOK, bloom: 0.62, flash: 0.28 * pop, flashC: [0.8, 0.92, 1], zoomBlur: 0.1 * Math.exp(-t * 8) };
 }
 
 const SHADE = glsl`
@@ -84,27 +84,38 @@ void main() {
   o = vec4(c * uK, t.a);
 }`;
 
+// the jaw shut: one band of clenched pointed teeth, the left corner level, the right one climbing into the shadow half
 function smile(P, g) {
-  const L = [586 - 18 * g, 318 - 6 * g], R = [700 + 22 * g, 306 - 16 * g], lip = [[610, 327], [642, 331 - 2 * g], [674, 323 - 4 * g]];
-  const low = [[678, 336 + 14 * g], [646, 343 + 24 * g], [612, 340 + 15 * g]];
-  const mouth = [[...L, 1], ...lip, [...R, 1], ...low];
-  P.fill(mouth, { col: "#12040c", col2: "#3a0f2a", grad: [642, 326, 642, 366], hard: 0.4, wob: 0 });
-  const up = [L, ...lip, R], teeth = [];
-  for (let i = 0; i <= 14; i++) {
-    const u = i / 14, k = Math.min(up.length - 2, Math.floor(u * (up.length - 1))), v = u * (up.length - 1) - k;
-    const x = mix(up[k][0], up[k + 1][0], v), y = mix(up[k][1], up[k + 1][1], v), fang = i === 3 || i === 11;
-    teeth.push([x, y + (i % 2 ? 2 : (fang ? 27 : 11) * (0.35 + 0.65 * g)) * Math.min(1, 4 * Math.min(u, 1 - u)), 1]);
+  const L = [584, 321], R = [712 + 16 * g, 316 - 24 * g];
+  const top = [L, [606, 318], [640, 320], [674, 316 - 4 * g], [698, 312 - 14 * g], R];
+  const low = [[700 + 6 * g, 330 - 8 * g], [676, 341 + 2 * g], [642, 346 + 3 * g], [608, 339 + g]];
+  const mouth = [[...L, 1], ...top.slice(1, -1), [...R, 1], ...low];
+  P.fill(mouth, { col: "#ffffff", col2: "#5d76bc", grad: [650, 322, 718, 322], hard: 0.35, wob: 0 });
+  const bite = [];
+  for (let i = 0; i <= 18; i++) {
+    const u = i / 18, x = mix(L[0], R[0], u), y = mix(L[1], R[1], u) + Math.sin(Math.PI * u) * (13 + 4 * g), fang = i === 3 || i === 15;
+    bite.push([x, y + (i % 2 ? 1 : -1) * (fang ? 11 : 6.5) * Math.min(1, 3.4 * Math.min(u, 1 - u)), 1]);
   }
-  P.fill([...up.map((p) => [...p, 1]), ...teeth.reverse()], { col: "#ffffff", col2: "#a9b8e0", grad: [642, 318, 642, 346], hard: 0.6, ink: "#0a0c1c", inkW: 1.6, clip: mouth, wob: 0 });
-  P.fill([[616, 344 + 14 * g], [646, 347 + 22 * g, 1], [674, 340 + 13 * g], [668, 362 + 20 * g], [624, 362 + 20 * g]], { col: "#f3f6ff", col2: "#8d9ccc", grad: [646, 344, 646, 366], hard: 0.5, clip: mouth, a1: 0.9 * g, wob: 0 });
-  P.line([[...L, 1], ...lip, [...R, 1]], [3, 7, 8, 7, 3], "#0a0c1c", { wob: 0.3 });
-  P.line([[...L, 1], ...low.slice().reverse(), [...R, 1]], [2, 4.5, 5.5, 4.5, 2], "#0a0c1c", { wob: 0.3 });
-  P.line([[L[0] - 10, L[1] - 9], L, [L[0] - 2, L[1] + 12]], [0, 6, 0], "#0a0c1c");
-  P.line([[R[0] + 12, R[1] - 13], R, [R[0] + 7, R[1] + 13]], [0, 8, 0], "#0a0c1c");
+  P.line(bite, bite.map((_, i) => (i && i < 18 ? 2.6 : 0.5)), "#0a0c1c", { clip: mouth, wob: 0 });
+  for (let i = 1; i < 18; i++) { const [x, y] = bite[i]; P.line([[x, y], [x + (x - 648) * 0.04, y + (i % 2 ? 18 : -18)]], [2.2, 0.6], "#3a4a86", { clip: mouth, wob: 0 }); }
+  P.line([[...L, 1], ...top.slice(1, -1), [...R, 1]], [3, 6, 7, 7, 6, 3], "#0a0c1c", { wob: 0.3 });
+  P.line([[...L, 1], ...low.slice().reverse(), [...R, 1]], [2, 4, 5.5, 5.5, 4, 2], "#0a0c1c", { wob: 0.3 });
+  P.line([[L[0] - 13, L[1] + 1], [L[0] + 1, L[1]]], [0, 6, 4], "#0a0c1c");
+  P.line([[R[0] + 13, R[1] - 15], R, [R[0] + 7, R[1] + 11]], [0, 8, 0], "#0a0c1c");
 }
 
+// the flare sinks everything but the two eyes into the dark. uB: the eyes (x, y, x, y); uA.w: their reach; uK: how far
+const SINK = glsl`
+uniform sampler2D uTex;
+void main() {
+  vec2 p = vec2(vUv.x, 1. - vUv.y) * vec2(1280, 720); vec3 c = texture(uTex, vUv).rgb;
+  float d = min(length((p - uB.xy) * vec2(1., 1.5)), length((p - uB.zw) * vec2(1., 1.5)));
+  float eye = smoothstep(uA.w, uA.w * .8, d) * smoothstep(.62, .85, c.b) * max(smoothstep(.2, .4, c.b - c.r), smoothstep(.86, .94, c.r));
+  o = vec4(mix(c, c * eye, uK), 1);
+}`;
+
 function portrait(F, t) {
-  const a = t - PORTRAIT, flare = a >= 1.62 ? Math.exp(-(a - 1.62) * 5) : 0;
+  const a = t - PORTRAIT, flare = a >= FLARE - 1e-6 ? Math.exp(-(a - FLARE) * 5) : 0;
   const back = { tx: 420, ty: 300 - 16 * a, D: 1120 - 50 * a, tilt: 0.98, f: 900, cy: 330 };
   land(F, t, back, { k: 0.55 + 0.25 * flare });
   F.cels((P) => traced(P, back, 1, 0.55 + 0.45 * flare, 1));
@@ -114,22 +125,30 @@ function portrait(F, t) {
     pieces(P, [[96, 132, 30, 0.4], [885, 128, 40, -0.35], [1150, 236, 26, 0.8], [1020, 380, 17, -0.6], [820, 262, 13, 0.5], [70, 430, 20, 0.2]], t, 1, { a1: 0.9, lit: 0.9 });
   });
 
-  const cam = { x: 758 - 8 * a, y: 222 + 2 * a, zoom: 1.35 + 0.045 * a + 0.14 * Math.exp(-a * 9) + 0.035 * flare };
-  const tilt = { yaw: -0.3 - 0.05 * smooth(1.6, 1.9, a), pitch: 0.09 + 0.02 * smooth(1.6, 1.9, a), roll: -0.07 + 0.045 * smooth(1.55, 1.85, a) };
+  // chin up; at the flare the cut to the close framing: eyes on the upper third
+  const near = a >= FLARE - 1e-6, sink = smooth(FLARE + 0.15, FLARE + 0.75, a), lids = 0.66;
+  const tilt = { yaw: -0.3 - 0.05 * smooth(1.6, 1.9, a), pitch: -0.07 - 0.015 * smooth(1.6, 1.9, a), roll: -0.07 + 0.045 * smooth(1.55, 1.85, a) };
   const g = 0.16 + 0.84 * outCubic(ramp(0.85, 1.15, a)), pose = turn(tilt);
+  const eyeL = pose(575, 202, 14), eyeR = pose(705, 202, 14), wideZoom = 1.35 + 0.045 * a + 0.14 * Math.exp(-a * 9);
+  const zoom = near ? 2.42 + 0.09 * (a - FLARE) : wideZoom;
+  const cam = near ? { x: (eyeL[0] + eyeR[0]) / 2 + 6, y: (eyeL[1] + eyeR[1]) / 2 + 156 / zoom, zoom } : { x: 758 - 8 * a, y: 222 + 2 * a, zoom };
   F.tlHero ??= F.g.target(F.paint.w, F.paint.h);
   if (!F.air.TL_SHADE) F.shader("TL_SHADE", SHADE);
   const main = F.paint;
   F.paint = F.tlHero; F.g.clear(F.paint, [0, 0, 0, 0]);
   F.cels((P) => {
     body(P);
-    P.with(pose, () => head(P, { t, burn: 1, open: 0.86 + 0.14 * flare, rim: "#a8e8ff" }));
+    P.with(pose, () => head(P, { t, burn: 1, open: lids, rim: "#a8e8ff", smooth: true }));
     P.with((x, y) => [x + 24 * Math.sin(tilt.yaw), y + 16], () => collar(P));
   }, cam);
   F.paint = main;
   const to = (x, y) => [640 + (x - cam.x) * cam.zoom + F.jolt[0], 360 + (y - cam.y) * cam.zoom + F.jolt[1]];
   const nose = to(...pose(652, 262, 30));
   F.sky("TL_SHADE", { t, tex: F.tlHero, b: [nose[0] + 4, nose[1], -0.2, 0], blend: "over" });
+  if (sink > 0) {
+    if (!F.air.TL_SINK) F.shader("TL_SINK", SINK);
+    F.sky("TL_SINK", { t, tex: keep(F), aa: 64 * cam.zoom / 1.5, b: [...to(eyeL[0], eyeL[1]), ...to(eyeR[0], eyeR[1])], k: sink });
+  }
   F.cels((P) => {
     P.with((x, y) => [...to(...pose(x, y, 20)), cam.zoom], () => smile(P, g));
     for (const x of [575, 705]) {
@@ -140,13 +159,14 @@ function portrait(F, t) {
     }
     const gl = ramp(1.15, 1.45, a);
     if (gl > 0 && gl < 1) { const [X, Y] = to(...pose(mix(592, 706, gl), 326, 20)), r = 34 * Math.sin(Math.PI * gl); P.fill([[X - r, Y, 1], [X - r * 0.1, Y - r * 0.1, 1], [X, Y - r, 1], [X + r * 0.1, Y - r * 0.1, 1], [X + r, Y, 1], [X + r * 0.1, Y + r * 0.1, 1], [X, Y + r, 1], [X - r * 0.1, Y + r * 0.1, 1]], { col: [2.4, 2.7, 3], add: 1, wob: 0 }); }
-    pieces(P, [[1178, 300, 54, 0.3], [190, 92, 34, -0.45]], t, 9, { lit: 1.1 });
-    piece(P, 1190, 92 + 8 * a, 84, -0.42 + a * 0.06, { soft: 3, a1: 0.75, tabs: [1, -1, 1, 1] });
-    piece(P, 46, 640 - 10 * a, 96, 0.5 - a * 0.05, { soft: 5, a1: 0.55, tabs: [-1, 1, 1, -1] });
+    if (sink >= 0.7) return;
+    pieces(P, [[1178, 300, 54, 0.3], [190, 92, 34, -0.45]], t, 9, { lit: 1.1, a1: 1 - sink / 0.7 });
+    piece(P, 1190, 92 + 8 * a, 84, -0.42 + a * 0.06, { soft: 3, a1: 0.75 * (1 - sink), tabs: [1, -1, 1, 1] });
+    piece(P, 46, 640 - 10 * a, 96, 0.5 - a * 0.05, { soft: 5, a1: 0.55 * (1 - sink), tabs: [-1, 1, 1, -1] });
     for (let i = 0; i < 34; i++) { const u = (hash(i + 3) + a * (0.12 + 0.2 * hash(i + 9))) % 1, x = 1280 * hash(i + 21) + 20 * Math.sin(a * 3 + i), y = 740 - 760 * u, r = 1.5 + 5 * hash(i + 61) ** 3; P.fill([[x - r * 0.5, y, 1], [x, y - r * 2, 1], [x + r * 0.5, y, 1], [x, y + r, 1]], { col: [0.4, 1.1, 2.1], add: 1, a1: 0.85, wob: 0 }); }
     if (flare > 0.02) for (const k of [1, 0.55]) { const u = (a - 1.62) / 0.5; if (u < 1) loop(P, oval(440, 320, 340 + 700 * k * u, 340 + 700 * k * u, 56), 14 * (1 - u), [0.6, 1.5, 2.3], { a1: 1 - u }); }
   });
-  return { ...LOOK, bloom: 0.6, vig: 0.5, flash: 0.55 * (1 - smooth(0, 0.14, a)) + 0.3 * flare * (a < 1.75), flashC: [0.7, 0.88, 1], zoomBlur: 0.06 * Math.exp(-a * 10) + 0.03 * flare };
+  return { ...LOOK, bloom: 0.6, vig: 0.5, zoomBlur: 0.06 * Math.exp(-a * 10) + 0.03 * flare };
 }
 
 export const shot7 = (F, t) => (t < PORTRAIT ? reveal(F, t) : portrait(F, t));

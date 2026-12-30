@@ -30,7 +30,7 @@ void main() {
 function flood(F, t, T) {
   const v = smooth(0, TURN, t), edge = mix(790, -90, smooth(0.02, 0.34, t));
   if (!F.air.WJ_TIDE) F.shader("WJ_TIDE", TIDE);
-  shot7(F, START[7] - START[6] + t);
+  shot7(F, START[8] - START[7] + t);
   const was = keep(F);
   night(F, t, 430);
   F.cels((P) => {
@@ -49,14 +49,14 @@ function flood(F, t, T) {
 }
 
 export function shot8(F, t) {
-  const T = START[7] + t;
+  const T = START[8] + t;
   if (t < TURN) {
     flood(F, t, T);
     return { bloom: 0.55, knee: 0.97, vig: 0.4, grain: 0.026, fringe: 0.003, bars: 0.075 };
   }
   const a = t - TURN, at = [PUP[0], PUP[1] + 6];
   const look = homeward(F, T, {
-    t0: START[7] + TURN, pup: at, tint: [0.05, 0.1, 0.34], light: [0.8, 1.05, 1.35], draw: () => {},
+    t0: START[8] + TURN, pup: at, tint: [0.05, 0.1, 0.34], light: [0.8, 1.05, 1.35], draw: () => {},
     extra: (G, _, cam, s, pop) => {
       const [bx, by, r] = ROLLED;
       if (pop < 0) {

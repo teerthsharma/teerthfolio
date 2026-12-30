@@ -121,7 +121,11 @@ const PALE = { col: "#f6ebdc", col2: "#b9a795", hard: 0.55 };
 function face(P, o) {
   P.with(chub, () => {
     calm(P, o);
-    for (const m of sides) P.fill(m([[522, 236, 1], [508, 262], [488, 280, 1], [509, 281, 1], [492, 308, 1], [515, 305, 1], [503, 336, 1], [528, 326], [540, 330, 1], [532, 260]]), { z: 6, col: FUR.light, col2: FUR.fur, grad: [500, 250, 530, 320], hard: 0.6, ink: INK, inkW: 3.5, wob: 0.4 });
+    // smooth: the cheek runs into the collar instead of standing out in pale spikes
+    if (o.smooth) for (const m of sides) {
+      P.fill(m([[526, 224], [508, 268], [508, 318], [520, 356], [546, 392], [592, 404], [582, 320], [550, 250]]), { z: 6, col: FUR.fur, col2: FUR.dark, grad: [510, 260, 560, 390], hard: 0.55, wob: 0.4 });
+      P.line(m([[508, 250], [507, 296], [514, 340], [532, 376], [556, 398]]), [0, 4, 5, 5, 3], INK, { z: 6 });
+    } else for (const m of sides) P.fill(m([[522, 236, 1], [508, 262], [488, 280, 1], [509, 281, 1], [492, 308, 1], [515, 305, 1], [503, 336, 1], [528, 326], [540, 330, 1], [532, 260]]), { z: 6, col: FUR.light, col2: FUR.fur, grad: [500, 250, 530, 320], hard: 0.6, ink: INK, inkW: 3.5, wob: 0.4 });
   });
   const chin = [[554, 334], [598, 346], [640, 349], [682, 346], [726, 334], [718, 372], [686, 399], [640, 411], [594, 399], [562, 372]];
   P.fill(chin, { ...PALE, z: 2, grad: [640, 372, 640, 410], soft: 1 });

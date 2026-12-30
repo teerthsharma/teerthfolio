@@ -5,9 +5,10 @@ import { mix } from "../painter.js";
 import { keep, oval } from "./hero-kit.js";
 import { ball, BLUE, head, INK } from "./striker-seal.js";
 import { goal, keeper, pitch } from "./striker-seal-enemy.js";
-import { fire, LOOK, night, piece, pieces, ripple } from "./striker-seal-kit.js";
+import { fire, LOOK, night, piece, pieces, ripple, sod } from "./striker-seal-kit.js";
 
 export const HIT = 0.9; // s into the shot: contact
+export const HOLD = 0.4; // s after contact: the silence ends and the ball is away
 const BALL = [856, 476, 122], FLOOR = BALL[1] + BALL[2] - 4, DOWN = 0.62;
 const RIM = "#7fe0ff";
 const COCKED = { x: 520, y: 694, a: -1.74, bend: -0.46, L: 318, lag: -0.5 };
@@ -80,29 +81,47 @@ function ring(P, a, front) {
     const th = (i / 30) * 6.2832 + hash(i) * 0.3;
     if (Math.sin(th) > 0 !== front) continue;
     const h = (30 + 190 * hash(i + 7) ** 2) * fly * (front ? 0.35 : 1), x = bx + R * (0.9 + 0.34 * hash(i + 3)) * Math.cos(th), y = floor + R * 0.24 * Math.sin(th) - h;
-    const r = 24 + 38 * hash(i + 11) ** 2, spin = (hash(i + 5) - 0.5) * (1.6 + a * 9), c = Math.cos(spin), n = Math.sin(spin), at = (u, v, k = 1) => [x + (u * c - v * n) * r, y + (u * n + v * c) * r, k];
-    P.fill([at(-1.1, -0.1), at(1.1, -0.2), at(0.8, 0.5), at(0.3, 0.95), at(-0.2, 0.55), at(-0.7, 0.8)], { col: "#141c46", col2: "#03060f", grad: [...at(0, -0.3).slice(0, 2), ...at(0, 0.9).slice(0, 2)], hard: 0.5, ink: INK, inkW: 5, rim: RIM, rimW: 7, rimDir: [-0.4, -0.9], wob: 3 });
-    for (let b = 0; b < 5; b++) { const u = -0.9 + 0.45 * b + 0.2 * hash(i + b), tall = 0.6 + 1.7 * hash(i * 3 + b), lean = (hash(i + b * 7) - 0.5) * 1.6; P.line([at(u, 0), at(u + lean * 0.35, -tall * 0.6), at(u + lean, -tall)], [r * 0.36, r * 0.2, 0], b % 2 ? "#3f9bff" : "#c8f2ff", { wob: 0 }); }
-    if (i % 2) P.line([[x, y + h * 0.75], [x, y + r]], [0, 7], "#8fd4ff", { a1: 0.6, wob: 0 });
+    const r = 24 + 38 * hash(i + 11) ** 2, spin = (hash(i + 5) - 0.5) * (1.1 + a * 9), l = Math.hypot(x - bx, y - floor - 90) || 1;
+    sod(P, x, y, r, spin, i * 3 + 1, [(x - bx) / l, (y - floor - 90) / l]);
     const d = y - 50 * hash(i + 9) * fly - r, q = 4 + 8 * hash(i + 13);
     P.fill([[x + r, d - q * 1.6, 1], [x + r + q * 0.7, d], [x + r, d + q * 0.6], [x + r - q * 0.7, d]], { col: "#e6faff", ink: RIM, inkW: 2.5, wob: 0 });
   }
 }
-// the ball, squeezed: k along the blow's line, 1 flat
-function struck(P, t, after) {
-  const [x, y, r] = BALL, k = after < -1e-6 ? 0 : after < 0.19 ? 1 : -0.35, ax = 0.62, c = Math.cos(ax), s = Math.sin(ax);
-  const long = 1 + 0.52 * k, short = 1 - 0.44 * k, push = 66 * Math.max(0, k);
+// the blow squeezes what it draws: k along the blow's line, 1 flat
+function squeeze(P, k, draw) {
+  const [x, y] = BALL, c = Math.cos(0.62), s = Math.sin(0.62), long = 1 + 0.52 * k, short = 1 - 0.44 * k, push = 66 * Math.max(0, k);
   P.with((qx, qy) => {
     const u = (qx - x) * c + (qy - y) * s, v = -(qx - x) * s + (qy - y) * c, U = u * short, V = v * long;
     return [x + push * c + U * c - V * s, y + push * s + U * s + V * c];
-  }, () => ball(P, x, y, r, -0.4 + 0.3 * t + (after > 0 ? after * 9 : 0)));
+  }, draw);
+}
+// the camera of the kick, at t s into the shot
+function kickCam(t) {
+  const coil = smooth(0, 0.55, t), go = ramp(DOWN, HIT, t), after = t - HIT;
+  return { x: 640 + 30 * coil, y: 360 + 6 * go, zoom: 1.02 + 0.05 * coil + 0.06 * inCubic(go) - 0.11 * outCubic(ramp(0.083, 0.17, after)), roll: -0.035 - 0.03 * coil + 0.05 * go };
+}
+// drawn over the two flat frames of the blow: the squeezed ball, navy with its pentagons cut out white
+export function flatBall(F, t) {
+  const [x, y, r] = BALL, five = (cx, cy, R, a) => Array.from({ length: 5 }, (_, i) => [cx + R * Math.cos(a + i * 1.2566), cy + R * Math.sin(a + i * 1.2566), 1]);
+  F.cels((P) => P.with((u, v) => [u - 46, v - 46], () => squeeze(P, 1, () => {
+    const o = oval(x, y, r, r, 32), white = { col: "#eef8ff", clip: o, wob: 0 };
+    P.fill(oval(x, y, r * 1.13, r * 1.13, 32), { col: "#eef8ff", wob: 0 });
+    P.fill(o, { col: "#0a1448", wob: 0 });
+    P.fill(five(x, y, r * 0.38, -1.5708), white);
+    for (let i = 0; i < 5; i++) {
+      const a = -1.5708 + i * 1.2566, c = Math.cos(a), s = Math.sin(a);
+      P.fill(five(x + r * 0.93 * c, y + r * 0.93 * s, r * 0.3, a + 3.1416), white);
+      P.line([[x + r * 0.38 * c, y + r * 0.38 * s], [x + r * 0.66 * c, y + r * 0.66 * s]], [r * 0.07, r * 0.07], "#eef8ff", { clip: o, wob: 0 });
+    }
+  })), kickCam(t));
 }
 
 function kick(F, t) {
   const coil = smooth(0, 0.55, t), go = ramp(DOWN, HIT, t), after = t - HIT, on = after >= -1e-6, panel = 1 - smooth(0.6, 0.72, t);
   const hush = on ? smooth(0.08, 0.13, after) : 0, flat = on && after < 0.083, lit = flat;
-  const zoom = 1.02 + 0.05 * coil + 0.06 * inCubic(go) - 0.11 * outCubic(ramp(0.083, 0.17, after));
-  const cam = { x: 640 + 30 * coil, y: 360 + 6 * go, zoom, roll: -0.035 - 0.03 * coil + 0.05 * go };
+  // past the two flats the world all but stops: what was thrown hangs
+  const cam = kickCam(t), still = after < 2 / 24 ? after : 2 / 24 + (after - 2 / 24) * 0.12, k = after < -1e-6 ? 0 : 1;
+  const struck = (P) => squeeze(P, k, () => ball(P, BALL[0], BALL[1], BALL[2], -0.4 + 0.3 * Math.min(t, HIT) + Math.max(0, still) * 9));
   if (panel > 0) {
     night(F, t, 500);
     fire(F, t, 640, 330, 1.5, 0.9);
@@ -117,7 +136,7 @@ function kick(F, t) {
     pieces(P, [[760, 118, 26, 0.3], [1186, 380, 24, -0.5], [1060, 150, 15, 0.7], [70, 130, 26, -0.2]], t, 4, { a1: 0.9 - 0.5 * hush, lit: 0.85 });
     P.fill(oval(x, FLOOR + 6, r * 1.5, r * 0.24), { col: "#020616", a1: 0.75, soft: 22, wob: 0 });
     if (!on) ripple(P, x, FLOOR, (t * 0.9) % 0.9, 190);
-    if (!flat) ring(P, after, false);
+    if (!flat) ring(P, still, false);
     const q = pose(t);
     if (go > 0 && !on) {
       const tips = Array.from({ length: 9 }, (_, i) => { const p = pose(Math.max(DOWN, t - 0.085 * (1 - i / 8))), e = spine(p).at(-1), a = e[2] + p.lag; return [[e[0] + 10 * Math.cos(a), e[1] + 10 * Math.sin(a)], [e[0] + 270 * Math.cos(a), e[1] + 270 * Math.sin(a)]]; });
@@ -127,13 +146,19 @@ function kick(F, t) {
       for (const [dt, al] of [[0.06, 0.2], [0.03, 0.36]]) tail(P, pose(t - dt), { a1: al });
     }
     hips(P, q, lit);
-    if (!on) struck(P, t, after);
+    if (!on) struck(P);
     tail(P, q, { lit });
-    if (on) struck(P, t, after);
-    if (!flat) ring(P, after, true);
+    if (on) struck(P);
+    if (!flat) ring(P, still, true);
+    if (on && !flat) {
+      // one drop lets go and falls through the silence
+      const x = 1052, y = 236 + 230 * ramp(2 / 24, HOLD, after) ** 2, q = 15;
+      P.line([[x, y - 74], [x, y - q]], [0, 5], "#8fd4ff", { a1: 0.8, wob: 0 });
+      P.fill([[x, y - q * 2.1, 1], [x + q * 0.85, y - q * 0.3], [x + q * 0.95, y + q * 0.4], [x, y + q], [x - q * 0.95, y + q * 0.4], [x - q * 0.85, y - q * 0.3]], { col: "#eafaff", col2: "#3fb4ff", grad: [x - q, y - q, x + q, y + q], hard: 0.6, ink: "#04081e", inkW: 3, wob: 0 });
+    }
   }, cam);
   if (panel > 0) F.sky("WJ_PANEL", { t, tex: F.kept, b: [(1 - panel) * 760 + 420 * (1 - outCubic(ramp(0, 0.14, t))), 0, 0, 0], blend: "over" });
-  return { ...LOOK, bloom: 0.55, vig: 0.4 + 0.25 * hush, zoomBlur: go > 0.55 && !on ? 0.035 * go : 0, flash: 0.35 * (1 - smooth(0, 0.12, t)) };
+  return { ...LOOK, bloom: 0.55, vig: 0.4 + 0.25 * hush, zoomBlur: go > 0.55 && !on ? 0.035 * go : 0 };
 }
 
 // a keeper in the air, turned about his own middle
@@ -192,4 +217,4 @@ function thread(F, t) {
   return { ...LOOK, bloom: 0.7, zoomBlur: 0.03 * Math.exp(-t * 9) + 0.022 * smooth(0.5, 0.7, t), zoomAt: [HOLE[0] / 1280, 1 - HOLE[1] / 720] };
 }
 
-export const shot6 = (F, t) => (t < HIT + 0.2 - 1e-6 ? kick(F, t) : thread(F, t - HIT - 0.2));
+export const shot6 = (F, t) => (t < HIT + HOLD - 1e-6 ? kick(F, t) : thread(F, t - HIT - HOLD));

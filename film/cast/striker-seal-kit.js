@@ -4,7 +4,7 @@ import { glsl } from "../gl.js";
 import { hash } from "../fx.js";
 import { oval } from "./hero-kit.js";
 
-export const START = [0, 2.7, 4.4, 6.5, 8.4, 10.9, 12.8, 16.0];
+export const START = [0, 2.7, 4.4, 6.5, 8.4, 10.9, 12.1, 14.2, 17.4];
 export const PUP = [646, 532]; // where the pup sits in the plates
 export const ROLLED = [714, 564, 25]; // the ball against it: x, y, r
 export const LOOK = { bloom: 0.5, knee: 0.97, vig: 0.4, grain: 0.026, fringe: 0.003, bars: 0.075 };
@@ -146,6 +146,18 @@ export function piece(P, x, y, s, r, { tabs = [1, -1, 1, -1], a1 = 1, soft = 0, 
 }
 export const pieces = (P, list, t, seed = 0, o = {}) => list.forEach(([x, y, s, r], i) => piece(P, x, y + 7 * Math.sin(t * 1.3 + (i + seed) * 2.2), s, r + 0.18 * Math.sin(t * 0.7 + i), { tabs: [1, hash(i + seed) > 0.5 ? 1 : -1, -1, hash(i + seed + 4) > 0.5 ? 1 : -1], ...o }));
 
+// a ragged sod torn off the pitch: dark earth, short blades along its torn top, crumbs trailing behind the way (dx, dy) it came
+export function sod(P, x, y, r, spin, seed, [dx, dy] = [0, 1]) {
+  const c = Math.cos(spin), n = Math.sin(spin), at = (u, v, k = 1) => [x + (u * c - v * n) * r, y + (u * n + v * c) * r, k];
+  for (let i = 1; i < 5; i++) { const d = r * (0.9 + 0.45 * i), j = (hash(seed + i * 7) - 0.5) * r * 1.5, q = r * (0.3 - 0.045 * i) * (0.6 + hash(seed + i)), X = x - dx * d + dy * j, Y = y - dy * d - dx * j, a = 6.28 * hash(seed + i * 3); P.fill([0, 2.3, 4].map((b) => [X + q * Math.cos(a + b), Y + q * Math.sin(a + b), 1]), { col: i % 2 ? "#22357c" : "#3a62b4", wob: 0 }); }
+  const earth = [[-1.15, -0.2], [-0.62, -0.42], [-0.1, -0.3], [0.5, -0.46], [1.12, -0.16], [0.86, 0.18], [1.0, 0.4], [0.52, 0.44], [0.34, 0.9], [0.02, 0.5], [-0.32, 0.74], [-0.56, 0.34], [-0.98, 0.36]].map(([u, v], i) => at(u + 0.16 * (hash(seed + i) - 0.5), v + 0.14 * (hash(seed + i + 40) - 0.5)));
+  const thin = Math.min(1, r / 40);
+  P.fill(earth, { col: "#34478e", col2: "#080c22", grad: [...at(0, -0.4).slice(0, 2), ...at(0, 0.8).slice(0, 2)], hard: 0.5, ink: "#02030c", inkW: 5 * thin, rim: "#8fdcff", rimW: 7 * thin, rimDir: [-0.4, -0.9], wob: 3 * thin });
+  const turf = [at(-1.16, -0.16)];
+  for (let i = 0; i < 7; i++) { const u = -1.0 + 0.31 * i + 0.14 * (hash(seed + i + 21) - 0.5), lean = 0.7 * (hash(seed + i + 9) - 0.45); turf.push(at(u - 0.1, -0.3), at(u + lean, -0.5 - 0.55 * hash(seed + i + 3) ** 2), at(u + 0.13, -0.3), at(u + 0.22, -0.24 - 0.14 * hash(seed + i + 5))); }
+  turf.push(at(1.16, -0.1), at(0.5, -0.14), at(-0.1, -0.04), at(-0.66, -0.12));
+  P.fill(turf, { col: "#a8e8ff", col2: "#1e66e0", grad: [...at(0, -0.8).slice(0, 2), ...at(0, -0.1).slice(0, 2)], hard: 0.5, ink: "#04081e", inkW: 1.2 * thin, wob: 0 });
+}
 export function pane(P, q, { a1 = 1, fill = 1, glow = 1 } = {}) {
   const c = q.map(([x, y]) => [x, y, 1]);
   if (fill) P.fill(c, { col: "#010108", a1: fill, wob: 0 });

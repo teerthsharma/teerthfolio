@@ -1,8 +1,9 @@
 // The field from above at night: a relief of hills and lakes under the moon; a slab of black glass slams over the middle.
 // Also the land my shots share: each hollow with its own coast, the heights, the camera over it (shots 5 and 7 import these).
-import { hash, ramp, smooth } from "../fx.js";
+import { hash, outCubic, ramp, smooth } from "../fx.js";
 import { glsl } from "../gl.js";
 import { mix } from "../painter.js";
+import { eyes } from "./striker-seal.js";
 import { HOLLOWS, LEVEL, LOOK, loop, pane, WINDOW } from "./striker-seal-kit.js";
 
 export const DROP = 0.95;
@@ -48,6 +49,7 @@ ${HOLLOWS.map(([x, y, r], i) => { const [sx, sy, h2, p2, h3, p3, bump, ab, wb, d
 const LAND = glsl`
 uniform sampler2D uTex;
 uniform vec4 uEye, uLens, uWin, uLit, uGlow; uniform vec2 uFive;
+uniform float uPitch; // 0..1: the markings outside the window stand out as a pitch's
 const float A = ${f(AMP)}, LV = ${f(LEVEL)};
 const vec4 W = vec4(${WINDOW.map(f).join(", ")});
 const vec3 MOON = normalize(vec3(-.66, -.5, .4));
@@ -130,15 +132,16 @@ void main() {
   c *= .72 + .45 * smoothstep(.32, .68, noise(g * .0022 + vec2(uT * .16, uT * .05)));
   c *= mix(1.55, .62, smoothstep(160., 1300., length((p - vec2(200, 40)) * vec2(1, 1.3))));
   c += vec3(.006, .04, .13) * exp(-length(p - vec2(230, 90)) * .0035);
-  vec2 b = abs(g - vec2(640, 325)) - vec2(760, 400);
+  vec2 b = abs(g - vec2(640, 325)) - vec2(760, 400) + vec2(20, 55) * uPitch;
   float chalk = abs(max(b.x, b.y));
   if (max(b.x, b.y) < 0.) {
-    chalk = min(chalk, min(abs(g.x - 640.), abs(length(g - vec2(640, 325)) - 215.)));
-    vec2 bx = vec2(760. - abs(g.x - 640.), abs(g.y - 325.));
+    chalk = min(chalk, min(abs(g.x - 640.), abs(length(g - vec2(640, 325)) - (215. + 105. * uPitch))));
+    vec2 bx = vec2(760. - 20. * uPitch - abs(g.x - 640.), abs(g.y - 325.));
     chalk = min(chalk, bx.y < 230. ? abs(bx.x - 250.) : 1e4);
     chalk = min(chalk, bx.x < 250. ? abs(bx.y - 230.) : 1e4);
   }
   c += (vec3(.16, .5, .95) * smoothstep(3.2 + px, 3.2 - px, chalk) + vec3(.01, .09, .3) * exp(-chalk * .09)) * .6;
+  c += vec3(.5, .82, 1.) * smoothstep(5.5 + px, 5.5 - px, chalk) * uPitch;
   vec2 mid = .5 * (W.xy + W.zw), half_ = .5 * (W.zw - W.xy);
   if (uWin.y > 0.) {
     vec3 up = P + MOON * max(0., uWin.x - P.z) / MOON.z * vec3(.3, .3, 1);
@@ -186,10 +189,10 @@ const make = (F) => {
   F.shader("TL_HEIGHT", HEIGHT); F.shader("TL_LAND", LAND);
   F.tlMap = F.g.target(2048, 1452); F.g.draw(F.air.TL_HEIGHT, F.tlMap);
 };
-export function land(F, t, eye, { k = 1, known = 0, zw = 0, shadow = 0, shock = 0, dim = 0, lit = [0, 0, 0, 0, 0], glow = [0, 0, 0, 0, 0] } = {}) {
+export function land(F, t, eye, { k = 1, known = 0, zw = 0, shadow = 0, shock = 0, dim = 0, lit = [0, 0, 0, 0, 0], glow = [0, 0, 0, 0, 0], pitch = 0 } = {}) {
   make(F);
   const { tx = 640, ty = 325, D = 1000, tilt = 0.6, f: fl = 900, cx = 640, cy = 360 } = eye;
-  F.g.draw(F.air.TL_LAND, F.paint, { uTex: F.tlMap, uT: t, uK: k, uCam: [-F.jolt[0], -F.jolt[1], 1], uEye: [tx, ty, D, tilt], uLens: [fl, cx, cy, known], uWin: [zw, shadow, shock, dim], uLit: lit.slice(0, 4), uGlow: glow.slice(0, 4), uFive: [lit[4], glow[4]] });
+  F.g.draw(F.air.TL_LAND, F.paint, { uTex: F.tlMap, uT: t, uK: k, uCam: [-F.jolt[0], -F.jolt[1], 1], uEye: [tx, ty, D, tilt], uLens: [fl, cx, cy, known], uWin: [zw, shadow, shock, dim], uPitch: pitch, uLit: lit.slice(0, 4), uGlow: glow.slice(0, 4), uFive: [lit[4], glow[4]] });
 }
 export function at(eye, x, y, z = 0) {
   const { tx = 640, ty = 325, D = 1000, tilt = 0.6, f: fl = 900, cx = 640, cy = 360 } = eye, cs = Math.cos(tilt), sn = Math.sin(tilt);
@@ -197,12 +200,24 @@ export function at(eye, x, y, z = 0) {
   return [cx + (fl * X) / depth, cy + (fl * (Y * cs - Z * sn)) / depth, fl / depth];
 }
 
+// his eyes open in the black glass as it lands, lids half down, and on the last three frames look right, at the wall
+function reflection(P, t, age, top) {
+  const mid = [0, 1].map((k) => (top[0][k] + top[1][k] + top[2][k] + top[3][k]) / 4);
+  const open = 0.56 * outCubic(ramp(0.02, 0.2, age)), look = t >= 1.7 - 3.5 / 24 ? 24 : 0;
+  if (age < 0.02) return;
+  // eyes() draws both about x 640, a hundred wide: doubled, and each pushed out from the middle
+  const fill = P.fill;
+  P.fill = (q, f = {}) => (f.z === 13 ? null : fill.call(P, q, f)); // the fur round the sockets is not in the glass
+  try { P.with((x, y) => [mid[0] + (x - 640) * 2.3 + Math.sign(x - 640) * 48, mid[1] - 8 + (y - 204) * 2.3, 2.3], () => eyes(P, { open, burn: 0.8, look: [look, 0] })); } finally { P.fill = fill; }
+  P.fill(top, { col: "#041a58", a1: 0.34, wob: 0 });
+}
+
 const [x0, y0, x1, y1] = WINDOW, FOUR = [[x0, y0], [x1, y0], [x1, y1], [x0, y1]];
 export function shot2(F, t) {
   const u = t / 1.7, eye = { tx: mix(560, 650, u), ty: mix(250, 345, smooth(0, 1, u)), D: mix(1330, 1040, u) - 30 * smooth(DROP, DROP + 0.15, t), tilt: mix(0.8, 0.62, smooth(0, 0.8, u)), f: 900 };
   const d = ramp(DROP - 0.4, DROP, t) ** 2.4, here = t > DROP - 0.4, age = t - DROP;
   const zw = mix(640, AMP * 0.62, d);
-  land(F, t, eye, { zw, shadow: here ? mix(0.35, 1, d) : 0, shock: Math.max(0, age) });
+  land(F, t, eye, { zw, shadow: here ? mix(0.35, 1, d) : 0, shock: Math.max(0, age), pitch: 1 });
   if (here) F.cels((P) => {
     const on = (z, dx = 0, dy = 0) => FOUR.map(([x, y]) => { const s = at(eye, x, y, z); return [s[0] + dx, s[1] + dy, 1]; });
     const top = on(zw, 0, -90 * (1 - d)), low = top.map(([x, y]) => [x, y + 24, 1]);
@@ -210,6 +225,7 @@ export function shot2(F, t) {
     for (const [a, b] of [[0, 3], [1, 2], [3, 2]]) P.fill([top[a], top[b], low[b], low[a]], { col: "#06123c", col2: "#1256c8", grad: [top[a][0], top[a][1], low[b][0], low[b][1]], hard: 0.5, ink: "#7fd8ff", inkW: 2, wob: 0 });
     pane(P, top, { fill: 0.97 });
     const lerp = (a, b, v) => [mix(top[a][0], top[b][0], v), mix(top[a][1], top[b][1], v), 1];
+    if (age > 0) reflection(P, t, age, [0, 1, 2, 3].map((i) => top[i]));
     for (const [v, w, a1] of [[0.14, 0.09, 0.5], [0.28, 0.025, 0.7], [0.86, 0.04, 0.35]]) {
       const s = v + 0.05 * Math.max(0, age);
       P.fill([lerp(0, 1, s + 0.14), lerp(0, 1, s + 0.14 + w), lerp(3, 2, s + w), lerp(3, 2, s)], { col: [0.02, 0.12, 0.42], add: 1, a1, wob: 0, clip: top });
@@ -242,5 +258,5 @@ export function shot2(F, t) {
       }
     }
   });
-  return { ...LOOK, bloom: 0.62, flash: 0.4 * (1 - smooth(0, 0.14, t)), zoomBlur: age > 0 ? 0.07 * Math.exp(-age * 12) : 0.025 * d };
+  return { ...LOOK, bloom: 0.62, zoomBlur: age > 0 ? 0.07 * Math.exp(-age * 12) : 0.025 * d };
 }
