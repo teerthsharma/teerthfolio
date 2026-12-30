@@ -6,7 +6,7 @@ import { shot2 } from "../cast/einseal-shot2.js";
 import { shot3 } from "../cast/einseal-shot3.js";
 import { shot4 } from "../cast/einseal-shot4.js";
 import { shot5 } from "../cast/einseal-shot5.js";
-import { shot6 } from "../cast/einseal-shot6.js";
+import { shot6, target } from "../cast/einseal-shot6.js";
 import { shot7 } from "../cast/einseal-shot7.js";
 import { shot8 } from "../cast/einseal-shot8.js";
 import { shake } from "../fx.js";
@@ -23,5 +23,7 @@ export function draw(F, t) {
   const [t0, shot] = SHOTS.findLast(([s]) => t >= s - 1e-6);
   F.begin([0, 0, 0, 1]);
   F.jolt = t >= 16.2 ? [0, 0] : shake(t, HITS);
-  F.end({ t, ...shot(F, Math.max(0, t - t0)), ...strike(F, t, STRIKES) });
+  const look = shot(F, Math.max(0, t - t0)), blow = strike(F, t, STRIKES);
+  if (t >= STRIKES[0].t && t < STRIKES[0].t + 2 / 24) target(F);
+  F.end({ t, ...look, ...blow });
 }

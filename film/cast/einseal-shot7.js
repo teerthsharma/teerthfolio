@@ -1,11 +1,12 @@
 // Shot 7, hand, then eight frames of face: silence; the gold ring settles into his cupped flipper. His own snapshot: a herring tail in the moustache.
 import { finger } from "./hero-kit.js";
 import { pose } from "./einseal.js";
+import { tinted } from "./einseal-shot4.js";
 import * as K from "./einseal-kit.js";
 import { hash, outCubic, ramp, smooth, twos } from "../fx.js";
 import { mix } from "../painter.js";
 
-const PHOTO = 1.35, LENGTH = 8 / 24, TOUCH = 0.3;
+const PHOTO = 1.45, TOUCH = 0.3; // the photograph runs from here to the cut: eight frames
 const INK = "#120e1e", VIOLET = "#9a80e6", GOLD = "#ffd58a";
 const SKIN = { col: "#cfc6c6", col2: "#4b4266", hard: 0.45, jag: 7, tex: 0.28, ink: INK, inkW: 5.5 };
 
@@ -53,6 +54,7 @@ function hand(P, t, flex, lit, part) {
 function ringShot(F, t) {
   const push = outCubic(t / 1.8), touch = Math.max(0, t - TOUCH), hit = t >= TOUCH ? Math.exp(-touch * 4.5) : 0, again = Math.exp(-(((t - 1.02) / 0.12) ** 2));
   const cam = { x: mix(640, 656, push), y: mix(366, 424, push), zoom: mix(1.0, 1.17, smooth(0, 1.8, t)), roll: mix(0, -0.045, smooth(0, 1.8, t)) };
+  const night = 1 - smooth(0.03, 0.42, t), shade = { col: "#030207", wob: 0 };
   K.slate(F, t, cam, { stars: 0.45 });
   const fall = smooth(0, TOUCH, t), bounce = hit * Math.sin(touch * 22) * 16, breath = 6 * Math.sin(t * 2.4);
   const cx = 636, cy = mix(396, 470, fall * fall) - bounce - 22 * smooth(0.7, 1.25, t) + breath, R = 186;
@@ -61,12 +63,14 @@ function ringShot(F, t) {
     [[190, 190, 96, 1.0], [1120, 160, 128, -0.7], [1090, 640, 70, 1.4]].forEach(([x, y, r, w], i) => { const q = K.loop3(x + 14 * push * (i - 1), y, r, 0.9 + 0.3 * Math.sin(t * w + i), t * w * 0.7 + i, 0.4 * i, 48).map(([a, b]) => [a, b]); P.line(q, [15, 15], "#ffb84a", { add: 0.8, soft: 13, a1: 0.32, wob: 0 }); P.line(q, [4, 4], "#ffe2a8", { soft: 3, a1: 0.5, wob: 0 }); });
     const u = smooth(0, 0.62, t);
     if (u < 1) P.line(Array.from({ length: 40 }, (_, i) => { const v = mix(u, 1, i / 39), a = -2.2 + v * 7.5 + t, d = 760 * (1 - v) + 60; return [cx + d * Math.cos(a), cy + d * 0.6 * Math.sin(a)]; }), [8, 5, 0], "#b69cff", { wob: 3, tex: 1, a1: 0.9 });
+    if (night > 0) P.fill([[-200, -200, 1], [1480, -200, 1], [1480, 920, 1], [-200, 920, 1]], { ...shade, a1: 0.95 * night });
   }, cam);
   F.cels((P) => {
-    P.fill(K.oval(cx, cy, 480, 280), { col: [0.55, 0.34, 0.1], add: 1, soft: 300, a1: 0.45 + 0.3 * hit + 0.18 * again + 0.04 * Math.sin(t * 9), wob: 0 });
-    hand(P, t, 16 * smooth(TOUCH, 0.9, t) - 8 * hit, 0.8 + 0.2 * Math.sin(t * 5), 1);
+    P.fill(K.oval(cx, cy, 480, 280), { col: [0.55, 0.34, 0.1], add: 1, soft: 300, a1: (0.45 + 0.3 * hit + 0.18 * again + 0.04 * Math.sin(t * 9)) * (1 - night), wob: 0 });
+    const lit = night > 0 ? tinted(P, "#030207", 0.95 * night) : P;
+    hand(lit, t, 16 * smooth(TOUCH, 0.9, t) - 8 * hit, 0.8 + 0.2 * Math.sin(t * 5), 1);
     P.fill(K.oval(cx + 8, mix(560, 522, fall), mix(150, 200, fall), 50), { col: "#150e2c", a1: 0.3 + 0.3 * fall, soft: 30, wob: 0 });
-    P.fill(K.oval(cx, cy + 34, 250, 92), { col: "#ffb23a", add: 0.8, soft: 76, a1: 0.42 + 0.3 * hit + 0.2 * again, wob: 0 });
+    P.fill(K.oval(cx, cy + 34, 250, 92), { col: "#ffb23a", add: 0.8, soft: 76, a1: (0.42 + 0.3 * hit + 0.2 * again) * (1 - night), wob: 0 });
     for (const [t0, col] of [[TOUCH, "#fff1c8"], [0.98, "#ffd27a"]]) { const e = ramp(t0, t0 + 0.55, t); if (e > 0 && e < 1) { const r = 190 + 520 * outCubic(e), q = K.oval(cx, cy + 40, r, r * 0.42, 64).concat([[cx + r, cy + 40]]); P.line(q, [26 * (1 - e), 26 * (1 - e)], col, { add: 0.85, soft: 16, a1: 0.7 * (1 - e), wob: 5 }); } }
     // the hole in the ring is still the black hole: dark, with its stars, and embers going round
     const inside = loop.slice(0, -1).map(([x, y]) => [x, y]), dark = smooth(0.1, 0.5, t);
@@ -76,41 +80,47 @@ function ringShot(F, t) {
     for (let i = 0; i < 4; i++) orbit(i / 4, 0.8 - 0.09 * i, 0.9 + 0.25 * i, "#ffb84a", 3.2);
     K.band(P, loop, 38);
     for (let i = 0; i < 5; i++) orbit(i / 5 + 0.1, 1.2 + 0.07 * (i % 3), 0.55 + 0.1 * i, i % 2 ? "#ffd27a" : "#fff1c8", 3.6);
-    hand(P, t, 14 * smooth(TOUCH, 0.9, t) - 8 * hit, 1, 2);
+    hand(lit, t, 14 * smooth(TOUCH, 0.9, t) - 8 * hit, 1, 2);
     const [gx, gy, gk] = loop[Math.floor(((t * 0.8 + 0.1) % 1) * (loop.length - 1))], g = (60 + 40 * again) * gk;
     for (const [dx, dy] of [[1, 0], [0, 0.55]]) P.line([[gx - dx * g, gy - dy * g], [gx, gy], [gx + dx * g, gy + dy * g]], [0, 9, 0], "#fffdf0", { add: 0.7, wob: 0 });
     P.fill(K.oval(gx, gy, 22), { col: [1.6, 1.4, 0.9], add: 1, soft: 20, a1: 0.9, wob: 0 });
     for (let i = 0; i < 26; i++) { const u = (hash(i + 300) + t * (0.18 + 0.2 * hash(i + 301))) % 1, x = cx + 300 * (hash(i + 302) - 0.5) + 16 * Math.sin(t * 3 + i), y = cy + 30 - 260 * u, r = 1.4 + 3.4 * hash(i + 303) ** 2; P.fill([[x - r, y], [x, y - r * 2], [x + r, y], [x, y + r * 2]], { col: "#ffe6a8", a1: (1 - u) * smooth(0, 0.4, t), wob: 0 }); }
   }, cam);
-  F.cels((P) => K.dust(P, t * 0.5, { n: 80, big: 10, seed: 81, k: 0.9, avoid: [640, 430, 340] }));
-  return { ...K.LOOK, bloom: 0.55, knee: 0.9, vig: 0.64, flash: Math.max(0.3 * (1 - smooth(0, 0.14, t)), 0.16 * hit), flashC: [1, 0.9, 0.66], zoomBlur: 0.03 * hit };
+  F.cels((P) => K.dust(P, t * 0.5, { n: 80, big: 10, seed: 81, k: 0.9 * (1 - night), avoid: [640, 430, 340] }));
+  return { ...K.LOOK, bloom: 0.55, knee: 0.9, vig: 0.64, flash: 0.1 * hit, flashC: [1, 0.9, 0.66], zoomBlur: 0.03 * hit };
 }
+// a herring's tail, sticking out of the right corner of the moustache, thirty degrees above level: silver on a dark line
 function herring(P) {
-  const q = [[668, 338], [704, 342], [736, 360], [756, 384], [766, 398, 1], [818, 384], [842, 376, 1], [820, 408], [812, 418, 1], [822, 438], [832, 468, 1], [792, 450], [752, 424, 1], [728, 396], [698, 376], [666, 366]];
-  P.fill(q.map(([x, y, c]) => [x + 9, y + 13, c]), { col: "#14101c", a1: 0.45, soft: 9 });
-  P.fill(q, { col: "#f4f4f4", col2: "#5a5a60", grad: [716, 350, 736, 414], hard: 0.45, tex: 0.3, ink: "#111014", inkW: 6, inkV: 0.5 });
-  P.line([[682, 344], [722, 362], [752, 394], [764, 408]], [2, 15, 11, 3], "#3c3c44", { clip: q });
-  for (let i = 0; i < 12; i++) { const x = 682 + 6 * i + (i % 2) * 5, y = 350 + 4.6 * i + (i % 3) * 6; P.line([[x + 8, y - 6], [x + 1, y + 2], [x + 9, y + 9]], [0, 2.8, 0], i % 2 ? "#ffffff" : "#8c8c92", { clip: q }); }
-  for (const b of [[836, 380], [828, 400], [826, 446], [832, 462]]) P.line([[768, 408], b], [4, 0], "#2a2a30", { clip: q });
-  for (const [a, b, c] of [[[650, 322], [684, 348], [686, 384]], [[668, 326], [704, 346], [712, 380]], [[640, 336], [662, 362], [662, 392]]]) { P.line([a, b, c], [0, 9, 0], "#56525c"); P.line([a, b, c], [0, 5, 0], "#e6e4e8"); }
+  const A = -0.52, c = Math.cos(A), s = Math.sin(A);
+  P.with((u, v) => [752 + c * u - s * v, 340 + s * u + c * v, 1], () => {
+    const q = [[-20, -30], [50, -30], [140, -20], [214, -17, 1], [262, -44], [344, -84, 1], [318, -42], [288, 0, 1], [322, 42], [348, 86, 1], [262, 46], [214, 17, 1], [140, 22], [50, 34], [-20, 34]];
+    P.fill(q.map(([x, y, k]) => [x + 2, y + 12, k]), { col: "#14101c", a1: 0.4, soft: 10 });
+    P.fill(q, { col: "#ffffff", col2: "#d2d5da", grad: [120, -30, 130, 36], hard: 0.45, tex: 0.25, ink: "#08070c", inkW: 9, inkV: 0.3 });
+    P.line([[0, -10], [110, -6], [224, 0]], [3, 9, 3], "#8a8e98", { clip: q, a1: 0.8 });
+    for (let i = 0; i < 15; i++) { const x = 16 + 12.5 * i, y = -18 + 34 * hash(i + 7) * (1 - i / 34); P.line([[x + 9, y - 7], [x, y], [x + 9, y + 7]], [0, 2.6, 0], "#6c707c", { clip: q }); }
+    for (const b of [[334, -76], [300, -46], [340, 78], [304, 48]]) P.line([[236, b[1] * 0.12], b], [4.6, 0], "#484b56", { clip: q });
+  });
+  const tuft = [[668, 306], [712, 312], [752, 336], [778, 364], [794, 398, 1], [764, 382], [762, 406, 1], [736, 380], [722, 392, 1], [704, 362], [672, 348]];
+  P.fill(tuft, { col: "#9a94aa", col2: "#e2dee8", grad: [720, 390, 714, 310], hard: 0.35, jag: 16, tex: 0.36, ink: "#2c2640", inkW: 3.4, inkV: 0.6 });
+  for (const [a, b, d] of [[[668, 318], [722, 336], [752, 376]], [[690, 316], [748, 326], [786, 352]], [[656, 334], [700, 356], [712, 392]]]) { P.line([a, b, d], [0, 11, 0], "#56525c"); P.line([a, b, d], [0, 6.4, 0], "#eae8ec"); }
 }
 function photograph(F, t) {
-  const cam = { x: 646, y: 270, zoom: mix(1.2, 1.24, (t - PHOTO) / LENGTH), roll: 0.05 };
+  const cam = { x: 690, y: 270, zoom: mix(1.18, 1.215, (t - PHOTO) * 3), roll: 0.03 };
   F.sky("EK_SLATE", { t: 0, b: [646, 222, 340, 0], k: 0, aa: 0, ...cam });
   F.cels((P) => {
-    P.fill([[240, -60, 1], [1060, -60, 1], [1060, 640, 1], [240, 640, 1]], { col: "#c9c6c2", tex: 0.2, wob: 1.5 });
-    P.fill(K.oval(560, 190, 300, 260), { col: "#efede8", a1: 0.8, soft: 190, wob: 0 });
-    pose(P, { t: 0, lid: 0.38, hand: false, roll: -0.1, yaw: 0.1 });
+    P.fill([[200, -60, 1], [1190, -60, 1], [1190, 640, 1], [200, 640, 1]], { col: "#c9c6c2", tex: 0.2, wob: 1.5 });
+    P.fill(K.oval(960, 230, 300, 280), { col: "#efede8", a1: 0.85, soft: 190, wob: 0 });
+    pose(P, { t: 0, lid: 0.38, hand: false, roll: -0.045, yaw: 0.1, cock: 25, grow: 0.9 });
     herring(P);
-    P.fill(K.oval(652, 240, 17, 11), { col: "#ffffff", a1: 0.95, soft: 4, wob: 6 });
-    P.line([[642, 246], [658, 236], [676, 231]], [3, 8, 0], "#ffffff", { tex: 1.3, wob: 4 });
-    for (let i = 0; i < 14; i++) P.fill(K.oval(628 + 52 * hash(i + 90), 224 + 38 * hash(i + 91), 1.4 + 2 * hash(i + 92), undefined, 5), { col: "#ffffff", wob: 0 });
-    for (const [x0, x1] of [[-400, 270], [1030, 1700]]) P.fill([[x0, -200, 1], [x1, -200, 1], [x1, 900, 1], [x0, 900, 1]], { col: "#0b0a0c", wob: 0 });
-    for (const q of [[[270, -200], [270, 900]], [[1030, -200], [1030, 900]]]) P.line(q, [18, 18], "#f4f2ee", { wob: 1 });
-    for (let i = 0; i < 26; i++) P.fill(K.oval(280 + 740 * hash(i + 2), 60 + 560 * hash(i + 6), 0.8 + 2 * hash(i + 4), undefined, 6), { col: "#f4f2ee", a1: 0.8 });
+    P.fill(K.oval(652, 238, 27, 22), { col: "#f4f4f2", col2: "#c4c4c2", grad: [645, 225, 662, 258], hard: 0.3, tex: 1.1, jag: 12, a1: 0.95, soft: 2, wob: 5 });
+    P.line([[636, 250], [656, 236], [682, 226]], [3, 12, 0], "#ffffff", { tex: 1.3, wob: 4 });
+    for (let i = 0; i < 20; i++) P.fill(K.oval(618 + 74 * hash(i + 90), 214 + 54 * hash(i + 91), 1.6 + 2.4 * hash(i + 92), undefined, 5), { col: "#ffffff", wob: 0 });
+    for (const [x0, x1] of [[-400, 250], [1150, 1700]]) P.fill([[x0, -200, 1], [x1, -200, 1], [x1, 900, 1], [x0, 900, 1]], { col: "#0b0a0c", wob: 0 });
+    for (const q of [[[250, -200], [250, 900]], [[1150, -200], [1150, 900]]]) P.line(q, [18, 18], "#f4f2ee", { wob: 1 });
+    for (let i = 0; i < 26; i++) P.fill(K.oval(260 + 880 * hash(i + 2), 60 + 560 * hash(i + 6), 0.8 + 2 * hash(i + 4), undefined, 6), { col: "#f4f2ee", a1: 0.8 });
   }, cam);
   return { bloom: 0, vig: 0.22, grain: 0.09, fringe: 0, sat: 0, bars: 0.085, flash: t - PHOTO < 1 / 24 ? 0.85 : 0, tint: [1.02, 1.02, 1.02] };
 }
 export function shot7(F, t) {
-  return t >= PHOTO - 1e-3 && t < PHOTO + LENGTH - 1e-3 ? photograph(F, twos(t, 24)) : ringShot(F, t);
+  return t >= PHOTO - 1e-3 ? photograph(F, twos(t, 24)) : ringShot(F, t);
 }

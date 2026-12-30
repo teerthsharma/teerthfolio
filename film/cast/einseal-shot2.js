@@ -56,7 +56,7 @@ export function shot2(F, t) {
   const cam = { x: 650, y: mix(226, 240, smooth(0, 2.8, t)) + 8 * hit, zoom: mix(1.1, 1.2, outCubic(t / 1.3)) + 0.13 * hit + 0.06 * ramp(1.5, 2.8, t) + 0.035 * Math.exp(-Math.max(0, t - 0.66) * 14) * (t >= 0.66 && t < 1.3) };
   const up = outBack(ramp(1.72, 2.1, t));
   const o = {
-    t: twos(t), grow: outBack(ramp(0.05, 0.75, t)) + 0.05 * Math.exp(-Math.max(0, t - 1.46) * 8) * (t >= 1.46), brow: outBack(ramp(0.4, 0.64, t)), stache: outBack(ramp(0.66, 0.94, t)),
+    t: twos(t), grow: mix(0.45, 1, outBack(ramp(0.02, 0.75, t))) + 0.05 * Math.exp(-Math.max(0, t - 1.46) * 8) * (t >= 1.46), brow: outBack(ramp(0.4, 0.64, t)), stache: outBack(ramp(0.66, 0.94, t)),
     shut: t < 1.46, lid: 1 - smooth(1.46, 1.68, t), lift: -330 * (1 - up), hand: t > 1.72, stroke: smooth(2.06, 2.5, t),
     pitch: mix(-0.05, 0.025, smooth(1.3, 1.7, t)),
   };
@@ -77,5 +77,5 @@ export function shot2(F, t) {
     for (const [t0, x, y, s] of [[1.66, 590, 214, 10], [2.5, TIP[0] + 226, TIP[1] - 100, 13]]) { const g = t - t0; if (g < 0 || g > 0.42) continue; const k = Math.sin(3.14 * Math.min(1, g / 0.42)); star(P, x, y, s * k, k, [2.3, 2.0, 1.4]); P.line([[x - 120 * k, y], [x, y], [x + 120 * k, y]], [0, 1.8, 0], "#ffeec4", { add: 0.9, a1: 0.8 * k, wob: 0 }); }
   }, cam);
   F.cels((P) => K.dust(P, t + 4, { n: 110, big: 16, speed: 1.2 + 2 * ramp(1.3, 1.6, t), avoid: [640, 320, 340] }));
-  return { ...K.LOOK, flash: 1 - smooth(0, 0.22, t), flashC: [1, 0.95, 0.82], fade: 0, zoomBlur: 0.05 * Math.exp(-t * 7) + 0.045 * Math.exp(-Math.abs(t - 1.42) * 16), vig: mix(0.62, 0.46, smooth(1.3, 1.6, t)) };
+  return { ...K.LOOK, flash: t < 1 / 24 - 1e-3 ? 1 : 0, flashC: [1, 0.98, 0.95], fade: 0, zoomBlur: 0.012 * Math.exp(-t * 7) + 0.045 * Math.exp(-Math.abs(t - 1.42) * 16), vig: mix(0.62, 0.46, smooth(1.3, 1.6, t)) };
 }

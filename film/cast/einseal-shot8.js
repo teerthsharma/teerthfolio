@@ -1,13 +1,12 @@
-// Shot 8: chalk falls as stars, light climbs him, he shrinks into the pup, the stars sink under the glass.
+// Shot 8: his hair breaks into chalk stars from the tips inward, the light folds down into the circle, and the pup is left there.
 import { hush, oval } from "./hero-kit.js";
-import { head, pose, TIP } from "./einseal.js";
+import { pose } from "./einseal.js";
 import * as K from "./einseal-kit.js";
-import { gilt, regrade, star, sweater } from "./einseal-shot1.js";
-import { sweep } from "./einseal-shot2.js";
+import { BASE, BUST, SIZE, eyes, pillar, silhouette, star } from "./einseal-shot1.js";
 import { hash, inCubic, outCubic, ramp, smooth, twos } from "../fx.js";
 import { mix } from "../painter.js";
 
-const T0 = 0.6; // where he leaves the slate for the glass
+const T0 = 0.6, TOP = 0.08, END = 0.5; // where he leaves the slate; when the hair starts and ends breaking
 const [PX, PY] = K.PUP;
 
 function fall(P, t, k) {
@@ -20,40 +19,39 @@ function fall(P, t, k) {
     star(P, x, y, r, k * (mid ? 1 : 0.65));
   }
 }
-function crumble(P, t) {
-  const x0 = TIP[0] + 40, y0 = TIP[1] - 30;
-  for (let i = 0; i < 40; i++) { const a = -1.57 + 3.4 * (hash(i + 60) - 0.5), v = 90 + 330 * hash(i + 61), u = Math.max(0, t - 0.06 * hash(i + 62)), x = x0 + v * Math.cos(a) * u, y = y0 + v * Math.sin(a) * u + 1100 * u * u; if (u > 0) star(P, x, y, (1.4 + 4.2 * hash(i + 63) ** 2) * (1 - 0.6 * u), 1); }
-}
 function portrait(F, t) {
   const settle = Math.exp(-t * 6), lean = smooth(0.05, 0.5, t), draw = inCubic(ramp(0.3, 0.6, t));
   const cam = { x: 650, y: mix(268, 248, outCubic(t / T0)) - 10 * draw, zoom: mix(1.22, 1.08, outCubic(t / T0)) + 0.1 * draw };
-  const o = { t: twos(t), blow: [44 * settle * Math.cos(twos(t) * 22), -34 * settle], grow: 1 + 0.08 * settle * Math.sin(twos(t) * 30), stroke: 1 - smooth(0.05, 0.3, t), lid: 0.62 * lean, pitch: 0.02 + 0.06 * lean, roll: -0.045 - 0.04 * lean };
-  const scene = (lit) => () => {
-    K.slate(F, t, cam, { ring: [646, 222, mix(332, 300, draw), 0.8 + 0.9 * lit + 0.6 * draw], stars: mix(0.35, 0.8, lean) });
-    F.cels((P) => pose(lit ? regrade(P, gilt(1)) : P, o), cam);
-  };
-  if (t < 0.36) scene(0)();
-  else sweep(F, t, scene(1), scene(0), mix(-440, 420, ramp(0.36, 0.585, t)), [0, -1], 0.35);
-  F.cels((P) => crumble(P, t), cam);
+  const o = { t: twos(t), blow: [44 * settle * Math.cos(twos(t) * 22), -34 * settle], grow: 1 + 0.08 * settle * Math.sin(twos(t) * 30), hand: false, lid: 0.62 * lean, pitch: 0.02 + 0.06 * lean, roll: -0.045 - 0.04 * lean };
+  K.slate(F, t, cam, { ring: [646, 222, mix(332, 300, draw), 0.8 + 0.6 * draw], stars: mix(0.35, 0.8, lean) });
+  F.cels((P) => pose(P, o), cam);
   F.cels((P) => fall(P, t, 1));
-  return { ...K.LOOK, bloom: 0.45 + 0.35 * draw, flash: Math.max(0.3 * (1 - smooth(0, 0.12, t)), 0.4 * smooth(0.55, 0.6, t)), flashC: [1, 0.95, 0.8] };
+  return { ...K.LOOK, bloom: 0.45 + 0.35 * draw };
 }
 export function shot8(F, t) {
   if (t < T0) return portrait(F, t);
-  const a = t - T0, back = smooth(0.65, 1.08, a), cam = { x: mix(PX, 640, back), y: mix(PY - 70, 360, back), zoom: mix(1.9, 1, back) };
-  const s = inCubic(ramp(0.14, 0.6, a)), k = mix(0.46, 0.08, s), pop = a - 0.6, dim = 1 - smooth(0.55, 0.95, a);
-  const bust = [PX, PY + mix(6, 0, s) - 86 * (1 - s)];
+  const a = t - T0, back = smooth(0.22, 1.02, a), cam = { x: mix(BUST.x, 640, back), y: mix(BUST.y, 360, back), zoom: mix(BUST.zoom, 1, back) };
+  const s = inCubic(ramp(0.24, 0.54, a)), pop = a - 0.6, dim = 1 - smooth(0.55, 0.95, a);
   hush(F, t, [PX, PY + 6], [0.14, 0.12, 0.34], 0.85 * dim, cam);
   if (pop < 0) F.cels((P) => {
     P.fill(oval(PX, PY + 26, 140 * (1 - 0.4 * s), 46 * (1 - 0.4 * s), 36), { col: [0.55, 0.36, 0.1], add: 1, soft: 24, a1: 0.55, wob: 0 });
-    for (const [r, w] of [[1, 3.6], [1.2, 1.6]]) K.chalk(P, Array.from({ length: 49 }, (_, i) => { const g = (i / 48) * 6.2832 + a * 5 * (2 - r * 2); return [PX + 140 * r * (1 - 0.55 * s) * Math.cos(g), PY + 26 + 46 * r * (1 - 0.55 * s) * Math.sin(g)]; }), w, { u: 1 - 0.3 * s, col: "#ffe2a0", a1: smooth(0, 0.12, a), taper: false });
-    P.fill(oval(bust[0], bust[1], 180 * (1 - 0.65 * s)), { col: [0.75, 0.5, 0.15], add: 1, soft: 90, a1: 0.55, wob: 0 });
-    for (let i = 0; i < 18; i++) { const g = i * 0.349 + a * 1.2, r = (120 + 140 * hash(i + 2)) * (1 - 0.6 * s); P.line([[bust[0] + 50 * Math.cos(g), bust[1] + 50 * Math.sin(g)], [bust[0] + r * Math.cos(g), bust[1] + r * Math.sin(g)]], [7 * hash(i) + 3, 0], "#ffd27a", { add: 1, soft: 8, a1: 0.32, wob: 0 }); }
-    // still himself in gold line, in the pup's sweater again; only the last, small frames go to pure light
-    const white = smooth(0.55, 1, s), D = regrade(P, (c) => gilt(1)(c).map((v, i) => mix(v, [1.3, 1.18, 0.9][i], white))), chin = PY + mix(30, 34, s) - 200 * k;
-    P.with((x, y) => [PX + (x - PX) * (k / 0.43), chin + (y - (PY - 4)) * (k / 0.43), k / 0.43], () => sweater(D, 1));
-    P.with((x, y) => [PX + (x - 640) * k, chin + (y - 400) * k, k], () => head(D, { t: twos(t), yaw: 0.14, roll: -0.045, lid: 0.62, grow: 1 + 0.12 * Math.sin(3.14 * ramp(0, 0.3, a)) }));
-    for (let i = 0; i < 56; i++) { const u = (hash(i + 90) + a * 1.9) % 1, g = i * 2.39996 + 5 * u, r = (200 * (0.5 + hash(i + 91)) * (1 - u) + 8) * (1 - 0.5 * s), x = bust[0] + r * Math.cos(g), y = bust[1] + r * 0.72 * Math.sin(g) + 30 * u; star(P, x, y, 0.8 + 2.4 * hash(i + 92) ** 2 * (0.4 + u), smooth(0, 0.1, a)); }
+    for (const [r, w] of [[1, 3.6], [1.2, 1.6]]) K.chalk(P, Array.from({ length: 49 }, (_, i) => { const g = (i / 48) * 6.2832 + a * 5 * (2 - r * 2); return [PX + 140 * r * (1 - 0.55 * s) * Math.cos(g), PY + 26 + 46 * r * (1 - 0.55 * s) * Math.sin(g)]; }), w, { u: 1 - 0.3 * s, col: "#ffe2a0", taper: false });
+    pillar(P, 1 - s, 1 - 0.8 * s);
+  }, cam);
+  const grow = mix(1.06, 0.62, ramp(TOP, END, a)), k = SIZE * (1 - 0.9 * s), y = mix(BASE, PY + 24, s), o = { t: twos(t), yaw: 0, roll: -0.045, grow, shut: true };
+  if (a < END) silhouette(F, o, y, k, cam);
+  if (pop < 0) F.cels((P) => {
+    eyes(P, o, y, k, 1 - smooth(0.04, 0.18, a));
+    P.fill([[PX - 125, BASE + 2], [PX - 60, BASE - 10], [PX, BASE - 12], [PX + 60, BASE - 10], [PX + 125, BASE + 2], [PX + 134, PY + 24], [PX, PY + 60], [PX - 134, PY + 24]].map(([x, v, c]) => [PX + (x - PX) * (1 - 0.75 * s), PY + 20 + (v - PY - 20) * (1 - 0.6 * s), c]), { col: "#fff0c2", col2: "#ffc963", grad: [PX, BASE - 4, PX, PY + 56], hard: 0.2, soft: 9, a1: 1 - smooth(0.5, 0.6, a), wob: 0 });
+    // each star breaks off where the hair has just drawn back to: the far tips first
+    for (let i = 0; i < 90; i++) {
+      const th = -2.3 + 4.6 * hash(i + 90), reach = 0.3 + 0.76 * hash(i + 91), born = mix(TOP, END, (1.06 - reach) / 0.96), age = a - born;
+      if (age < 0) continue;
+      const x0 = PX + 150 * reach * Math.sin(th), y0 = BASE - 72 - 100 * reach * Math.cos(th), go = outCubic(age / 0.3), fall = inCubic(ramp(0.08, 0.6 - born, age));
+      const x = mix(x0 + 46 * go * Math.sin(th), PX + 60 * (hash(i + 92) - 0.5), fall), v = mix(y0 - 40 * go * Math.cos(th), PY + 30, fall);
+      star(P, x, v, (1.1 + 2.6 * hash(i + 93) ** 2) * (1 - 0.3 * fall), smooth(0, 0.03, age), i % 3 ? [1.7, 1.45, 1.0] : [1.5, 1.5, 1.7]);
+      if (age < 0.12) P.line([[x0, y0], [x, v]], [0, 1.6, 0], "#fff3c4", { add: 0.7, a1: 1 - age / 0.12, wob: 0 });
+    }
   }, cam);
   else {
     F.cels((P) => {
@@ -70,5 +68,5 @@ export function shot8(F, t) {
     }, cam);
   }
   const q = 1 - smooth(0.68, 1.08, a);
-  return { flash: Math.max(0.4 * (1 - smooth(0, 0.12, a)), pop >= 0 ? 0.3 * Math.exp(-pop * 11) * q : 0), flashC: [1, 0.95, 0.82], bloom: 0.75 * q, knee: 0.95, vig: 0.35 * q, grain: 0.025 * q, fringe: 0, sat: 1, bars: 0.085 * (1 - smooth(0.4, 0.75, a)) };
+  return { flash: pop >= 0 ? 0.2 * Math.exp(-pop * 11) * q : 0, flashC: [1, 0.95, 0.82], bloom: 0.55 * q, knee: 0.95, vig: 0.35 * q, grain: 0.025 * q, fringe: 0, sat: 1, bars: 0.085 * (1 - smooth(0.4, 0.75, a)) };
 }

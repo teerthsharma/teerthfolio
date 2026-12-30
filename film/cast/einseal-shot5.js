@@ -1,10 +1,10 @@
 // Shot 5, eye then one huge dark place: he shuts his eyes; size, place and angle peel off, and each thing is one loop with one hole.
 import { pose } from "./einseal.js";
 import * as K from "./einseal-kit.js";
-import { hash, inCubic, outBack, outCubic, ramp, smooth, twos } from "../fx.js";
+import { clamp, hash, inCubic, outBack, outCubic, ramp, smooth, twos } from "../fx.js";
 import { curve, mix } from "../painter.js";
 
-const CUT = 0.8, PEELS = [1.24, 1.52, 1.8], N = 96, FOC = 1000, EL = 0.14, CY = 296;
+const CUT = 0.8, PEELS = [1.24, 1.52, 1.8], N = 96, FOC = 1000, EL = 0.14, CY = 336;
 const n = (v) => v.toFixed(3);
 // the three loops: where each was measured (a flat row), where it is once place is gone, its turn once angle is gone, its size
 const FLAT = [[-355, 10, 0], [5, 30, 0], [360, 0, 0]], FREE = [[-258, -16, -160], [45, 82, 500], [322, -2, 50]];
@@ -120,21 +120,45 @@ void main() {
   o = vec4(col, 1);
 }`;
 
-const ZETA = curve([[-52, -132], [-4, -146], [66, -138], [6, -112], [-50, -70], [-84, -14], [-78, 38], [-34, 70], [26, 76], [66, 96], [62, 128], [30, 152], [8, 150]].map(([x, y]) => [x * 1.08, y * 1.04]), false, 2);
+const ZETA = curve([[-66, -132], [-12, -152], [76, -144], [14, -108], [-48, -60], [-84, -2], [-76, 46], [-36, 76], [24, 82], [70, 100], [72, 134], [42, 160], [6, 160]], false, 4);
 const ring = (f) => Array.from({ length: N + 1 }, (_, i) => f((i % N) / N));
-// the zeta as a closed band: down one side of the letter and back up the other, so that it has its one hole already
-const side = (u) => {
-  const v = u < 0.5 ? u * 2 : 2 - u * 2, i = Math.min(ZETA.length - 2, Math.floor(v * (ZETA.length - 1))), [x, y] = ZETA[i], [x1, y1] = ZETA[i + 1];
-  const d = Math.hypot(x1 - x, y1 - y) || 1, k = (u < 0.5 ? 1 : -1) * 15 * Math.sin(Math.PI * Math.min(0.97, Math.max(0.03, v))) ** 0.3;
-  return [x - ((y1 - y) / d) * k, -(y + ((x1 - x) / d) * k)];
+// the zeta as an outlined letter: one closed line down one side and back up the other, BAND wide, with rounded ends
+const BAND = 24, M = 144;
+const every = (q, n) => { // n points evenly spaced round a closed polygon
+  const L = q.map((p, i) => Math.hypot(q[(i + 1) % q.length][0] - p[0], q[(i + 1) % q.length][1] - p[1])), all = L.reduce((a, b) => a + b, 0), out = [];
+  for (let k = 0, i = 0, s = 0; k < n; k++) { const d = (k / n) * all; while (s + L[i] < d) s += L[i++]; const v = (d - s) / (L[i] || 1), b = q[(i + 1) % q.length]; out.push([mix(q[i][0], b[0], v), mix(q[i][1], b[1], v)]); }
+  return out;
 };
+const cross = (a, b, c, d) => { const x = b[0] - a[0], y = b[1] - a[1], u = d[0] - c[0], v = d[1] - c[1], k = x * v - y * u, s = ((c[0] - a[0]) * v - (c[1] - a[1]) * u) / k, w = ((c[0] - a[0]) * y - (c[1] - a[1]) * x) / k; return k && s > 0 && s < 1 && w > 0 && w < 1 ? [a[0] + x * s, a[1] + y * s] : null; };
+const outline = () => {
+  const N = ZETA.length, dir = (i) => { const a = ZETA[Math.max(0, i - 1)], b = ZETA[Math.min(N - 1, i + 1)]; return Math.atan2(b[1] - a[1], b[0] - a[0]); };
+  const at = (i, a) => [ZETA[i][0] + BAND * Math.cos(a), ZETA[i][1] + BAND * Math.sin(a)], cap = (i, a) => Array.from({ length: 9 }, (_, j) => at(i, a - (j / 8) * Math.PI));
+  let q = [...ZETA.map((_, i) => at(i, dir(i) + 1.5708)), ...cap(N - 1, dir(N - 1) + 1.5708), ...ZETA.map((_, i) => at(i, dir(i) - 1.5708)).reverse(), ...cap(0, dir(0) - 1.5708)];
+  // cut off the little loops the inner side makes at a bend
+  for (let i = 0; i < q.length - 2; i++) for (let j = Math.min(q.length - 2, i + 30); j > i + 1; j--) { const x = cross(q[i], q[i + 1], q[j], q[j + 1]); if (x) { q.splice(i + 1, j - i, x); break; } }
+  return every(q, M);
+};
+const size = (q) => { const c = [0, 1].map((k) => q.reduce((s, p) => s + p[k], 0) / q.length); return [c, q.reduce((s, p) => s + Math.hypot(p[0] - c[0], p[1] - c[1]), 0) / q.length]; };
+// curve shortening never crosses itself: the ends round first, then the waist opens, and it is a ring
+const RELAX = (() => {
+  let q = outline(); const [c0, r0] = size(q), out = [q];
+  for (let f = 1, done = 0; f <= 24; f++) {
+    const upto = Math.round(1800 * (f / 24) ** 2.4);
+    for (; done < upto; done++) { q = q.map((p, i) => { const a = q[(i + M - 1) % M], b = q[(i + 1) % M]; return [p[0] + 0.4 * ((a[0] + b[0]) / 2 - p[0]) * 2, p[1] + 0.4 * ((a[1] + b[1]) / 2 - p[1]) * 2]; }); if (done % 12 === 11) q = every(q, M); }
+    const m = f / 24, [c, r] = size(q), k = mix(r0, RAD, m) / r;
+    out.push(every(q, M).map((p) => [mix(c0[0], 0, m) + (p[0] - c[0]) * k, mix(c0[1], 0, m) + (p[1] - c[1]) * k]));
+  }
+  const last = out.at(-1), a0 = Math.atan2(last[0][1], last[0][0]), turn = Math.sign(last.reduce((s, p, i) => s + p[0] * last[(i + 1) % M][1] - p[1] * last[(i + 1) % M][0], 0));
+  out.push(last.map((_, i) => [RAD * Math.cos(a0 + (turn * i * 6.2832) / M), RAD * Math.sin(a0 + (turn * i * 6.2832) / M)]));
+  return out.map((f) => [...f, f[0]].map(([x, y]) => [x, -y]));
+})();
+const relaxed = (m) => { const f = clamp(m) * (RELAX.length - 1), i = Math.min(RELAX.length - 2, Math.floor(f)), v = f - i; return RELAX[i].map((p, j) => [mix(p[0], RELAX[i + 1][j][0], v), mix(p[1], RELAX[i + 1][j][1], v)]); };
 const WAS = [
   ring((u) => { const a = u * 6.2832, x = 178 * Math.cos(a), y = 62 * Math.sin(a); return [x * Math.cos(0.5) - y * Math.sin(0.5), x * Math.sin(0.5) + y * Math.cos(0.5)]; }),
   ring((u) => [82 * Math.cos(u * 6.2832), 82 * Math.sin(u * 6.2832)]),
-  ring((u) => side(u)),
 ];
 // each loop begins its circle where that shape begins, so nothing knots on the way
-const START = [0, 0, 2.05], WIND = [1, 1, -1];
+const START = [0, 0], WIND = [1, 1];
 
 function lens(t) {
   const az = -0.26 * (1 - smooth(1.3, 2.2, t)) * smooth(0.8, 1.45, t) + mix(0, 0.2, smooth(1.8, 2.75, t)), D = mix(1080, 935, outCubic(ramp(CUT, 2.7, t)));
@@ -149,13 +173,12 @@ const turn = ([x, y, z], tilt, spin, roll) => {
 };
 // loop i at time t, in the world: size gone first, then place, then angle
 function loop(i, t) {
-  const size = outBack(ramp(PEELS[0], PEELS[0] + 0.24, t)), place = outCubic(ramp(PEELS[1], PEELS[1] + 0.3, t)), free = smooth(PEELS[2], PEELS[2] + 0.24, t);
+  const size = outBack(ramp(PEELS[0], PEELS[0] + 0.24, t)), place = outCubic(ramp(PEELS[1], PEELS[1] + 0.3, t)), free = smooth(PEELS[2], PEELS[2] + (i === 2 ? 0.35 : 0.24), t);
   const c = FLAT[i].map((v, k) => mix(v, FREE[i][k], place)), [a, b, r] = SPIN[i];
   const tilt = (a + 0.34 * Math.sin(t * 2.6 + i * 2)) * free, spin = (b + 0.48 * Math.sin(t * 2.1 + i * 2.2)) * free, roll = (r + 0.5 * (t - 1.6) * (i === 1 ? -1 : 1)) * free;
-  return { c, size, place, free, pts: WAS[i].map(([x, y], j) => {
-    const an = START[i] + WIND[i] * (j / N) * 6.2832, m = free, sz = mix(1, i === 0 ? 0.85 : i === 1 ? 1.45 : 0.9, size);
-    return turn([mix(x * sz, RAD * Math.cos(an), m), mix(y * sz, RAD * Math.sin(an), m), 0], tilt, spin, roll).map((v, k) => v + c[k]);
-  }) };
+  const sz = mix(1, i === 0 ? 0.85 : i === 1 ? 1.45 : 0.9, size), world = (p) => turn(p, tilt, spin, roll).map((v, k) => v + c[k]);
+  if (i === 2) { const m = ramp(PEELS[2] - 0.02, PEELS[2] + 0.37, t), k = mix(sz, 1, m); return { c, size, place, free, m, pts: relaxed(m).map(([x, y]) => world([x * k, y * k, 0])) }; }
+  return { c, size, place, free, pts: WAS[i].map(([x, y], j) => { const an = START[i] + WIND[i] * (j / N) * 6.2832; return world([mix(x * sz, RAD * Math.cos(an), free), mix(y * sz, RAD * Math.sin(an), free), 0]); }) };
 }
 
 // a layer lifting off a loop: its outline breaks into arcs that swell, tumble toward the lens and are gone
@@ -163,17 +186,19 @@ function peel(P, cam, t, k, col) {
   const age = t - PEELS[k];
   if (age < -0.07 || age > 0.55) return;
   for (let i = 0; i < 3; i++) {
-    const L = loop(i, PEELS[k]), C = L.c;
-    if (age < 0) { const q = L.pts.map(cam.at); P.line(q.map(([x, y]) => [x, y]), [22, 22], col, { a1: 0.6 * (1 + age / 0.07), soft: 9, add: 0.7, wob: 0 }); continue; }
-    const go = outCubic(age / 0.5), fade = 1 - smooth(0.18, 0.55, age);
+    const off = i === 2 ? (k === 2 ? 0 : 1 - smooth(PEELS[2] - 0.1, PEELS[2], t)) : 1;
+    if (off <= 0) continue;
+    const L = loop(i, PEELS[k]), C = L.c, step = (L.pts.length - 1) / 6;
+    if (age < 0) { const q = L.pts.map(cam.at); P.line(q.map(([x, y]) => [x, y]), [22, 22], col, { a1: 0.6 * off * (1 + age / 0.07), soft: 9, add: 0.7, wob: 0 }); continue; }
+    const go = outCubic(age / 0.5), fade = off * (1 - smooth(0.18, 0.55, age));
     for (let s = 0; s < 6; s++) {
-      const h = (m) => hash(k * 131 + i * 17 + s * 5 + m), seg = L.pts.slice(s * 16, s * 16 + 15), mid = seg[7].map((v, m) => v - C[m]), len = Math.hypot(...mid) || 1;
+      const h = (m) => hash(k * 131 + i * 17 + s * 5 + m), seg = L.pts.slice(s * step, s * step + step - 1), mid = seg[step >> 1].map((v, m) => v - C[m]), len = Math.hypot(...mid) || 1;
       const out = 90 + 170 * h(1), toward = -(160 + 560 * h(2)) * (h(7) < 0.7 ? 1 : -0.4), spin = (h(3) - 0.5) * 4.4 * go;
       const q = seg.map((p) => {
         const d = p.map((v, m) => v - C[m] - mid[m]), r = turn(d, spin * (h(4) - 0.5) * 2, spin, spin * 0.6);
         return cam.at([C[0] + mid[0] * (1 + (out / len) * go) + r[0], C[1] + mid[1] * (1 + (out / len) * go) + r[1] - 90 * age * age, C[2] + toward * go + r[2]]);
       });
-      const z = q[7][2], w = 27 * z * (1 - 0.45 * go), soft = Math.max(0, z - 1.3) * 18, line = q.map(([x, y]) => [x, y]);
+      const z = q[step >> 1][2], w = 27 * z * (1 - 0.45 * go), soft = Math.max(0, z - 1.3) * 18, line = q.map(([x, y]) => [x, y]);
       if (soft > 2) P.line(line, [w * 0.2, w, w, w * 0.2], col, { a1: fade * 0.6, soft, wob: 2 });
       else {
         P.line(line, [3, w + 7, w + 7, 3], "#140c2a", { a1: fade, wob: 1.5 });
@@ -186,7 +211,7 @@ function peel(P, cam, t, k, col) {
       }
     }
     const [x, y, z] = cam.at(C), R = (RAD + 260 * go) * z, short = Math.exp(-age * 24);
-    P.line(Array.from({ length: 49 }, (_, j) => [x + R * Math.cos((j / 48) * 6.2832), y + R * Math.sin((j / 48) * 6.2832)]), [9 * short, 9 * short], col, { a1: 0.6 * short, wob: 0, soft: 3, add: 0.7 });
+    P.line(Array.from({ length: 49 }, (_, j) => [x + R * Math.cos((j / 48) * 6.2832), y + R * Math.sin((j / 48) * 6.2832)]), [9 * short, 9 * short], col, { a1: 0.6 * off * short, wob: 0, soft: 3, add: 0.7 });
   }
 }
 
@@ -246,26 +271,27 @@ function eyes(F, t) {
 export function shot5(F, t) {
   if (t < CUT) return eyes(F, t);
   if (!F.air.EK_VOID) F.shader("EK_VOID", VOID);
-  const cam = lens(t), here = smooth(1.9, 2.08, t);
+  const cam = lens(t), here = smooth(PEELS[2] + 0.37, PEELS[2] + 0.52, t);
   const hit = PEELS.reduce((s, p) => (t >= p ? s + Math.exp(-(t - p) * 11) : s), 0);
   const sheet = { x: 640, y: 360, zoom: 1 + 0.035 * hit };
   F.sky("EK_VOID", { t, a: [cam.az, cam.D, here], aa: t < PEELS[1] ? 0 : 1700 * outCubic(ramp(PEELS[1], PEELS[1] + 0.55, t)), ...sheet });
   F.cels((P) => {
+    const dark = 1 - smooth(CUT, CUT + 0.26, t);
+    if (dark > 0) P.fill([[-80, -80, 1], [1360, -80, 1], [1360, 800, 1], [-80, 800, 1]], { col: "#020104", a1: dark, wob: 0 });
     gauges(P, cam, t);
-    const draw = outCubic(ramp(CUT, CUT + 0.34, t));
+    const draw = mix(0.34, 1, outCubic(ramp(CUT, CUT + 0.34, t)));
     if (here < 1) [1, 2, 0].forEach((i) => {
       const L = loop(i, t), q = L.pts.map(cam.at), line = q.map(([x, y]) => [x, y]), k = cam.at(L.c)[2], bare = smooth(PEELS[0], PEELS[2] + 0.2, t);
-      const w = mix(9, TUBE[i] * 2, bare) * k, a1 = 1 - here;
+      const w = (i === 2 ? mix(7.5, TUBE[i] * 2, smooth(0.75, 1, L.m)) : mix(9, TUBE[i] * 2, bare)) * k, a1 = 1 - here;
+      // the same faint violet inside all three: three holes
+      P.fill(line.slice(0, -1), { col: "#6a42d8", a1: 0.42 * a1 * smooth(CUT, CUT + 0.3, t), wob: 0 });
       K.chalk(P, line, w, { u: draw, col: K.CHALK, glow: 0.35 + 0.65 * bare, taper: false, a1 });
-      if (i === 2) {
-        const coil = Array.from({ length: 289 }, (_, j) => { const f = (j / 288) * N, a = Math.floor(f), v = f - a, p = line[a], s = line[Math.min(N, a + 1)], r = (1 - L.free) * 11 * k; return [mix(p[0], s[0], v) + r * Math.cos(j * 0.8 - t * 14), mix(p[1], s[1], v) + r * Math.sin(j * 0.8 - t * 14)]; });
-        K.chalk(P, coil, 2.6, { u: draw, col: K.GOLD, a1: (1 - L.free) * a1, taper: false });
-      }
+      if (draw < 0.995) { const [x, y] = K.upto(line, draw).at(-1); P.fill(K.oval(x, y, 24 * k), { col: [1.2, 0.8, 0.3], add: 1, soft: 24, wob: 0 }); P.fill(K.oval(x, y, 7 * k), { col: [1.8, 1.55, 1.0], soft: 3, wob: 0 }); }
       if (i === 0 && L.free < 1) { const [x, y] = q[Math.floor(((t * 0.55) % 1) * N)]; K.planet(P, x, y, 30 * k * draw * (1 - L.free)); }
     });
     peel(P, cam, t, 0, "#ffd27a"); peel(P, cam, t, 1, "#b59cff"); peel(P, cam, t, 2, "#f4f1ff");
     if (here > 0) for (let i = 0; i < 3; i++) {
-      const L = loop(i, t), dir = i === 1 ? -1 : 1, on = (u) => L.pts[Math.floor((((u % 1) + 1) % 1) * N)];
+      const L = loop(i, t), dir = i === 1 ? -1 : 1, on = (u) => L.pts[Math.floor((((u % 1) + 1) % 1) * (L.pts.length - 1))];
       for (let j = 0; j < 2; j++) {
         const from = dir * t * (0.34 + 0.13 * j) + 0.5 * j + 0.21 * i, out = 1.24 + 0.2 * j;
         const q = Array.from({ length: 30 }, (_, m) => cam.at(on(from + (m / 29) * (0.6 - 0.14 * j)).map((v, a) => L.c[a] + (v - L.c[a]) * (out + 0.035 * Math.sin(m * 0.55 + j * 3 + i)))));
@@ -282,20 +308,20 @@ export function shot5(F, t) {
     if (here > 0) for (let i = 0; i < 3; i++) {
       const L = loop(i, t);
       for (let j = 0; j < 22; j++) {
-        const h = (m) => hash(i * 97 + j * 3 + m), u = (h(1) + t * (0.18 + 0.2 * h(2)) * (i === 1 ? -1 : 1) + 2) % 1, p = L.pts[Math.floor(u * N)];
+        const h = (m) => hash(i * 97 + j * 3 + m), u = (h(1) + t * (0.18 + 0.2 * h(2)) * (i === 1 ? -1 : 1) + 2) % 1, p = L.pts[Math.floor(u * (L.pts.length - 1))];
         const out = 1.12 + 0.5 * h(3) + 0.5 * (1 - outCubic(ramp(1.9, 2.5, t)));
         const [x, y, k] = cam.at(p.map((v, m) => L.c[m] + (v - L.c[m]) * out + (h(4 + m) - 0.5) * 40));
         P.fill(K.oval(x, y, (0.8 + 4 * h(8) ** 3) * k, undefined, 6), { col: j % 3 ? "#ffd98a" : "#eeeaff", a1: here * (0.5 + 0.5 * Math.sin(t * 9 + j)), add: 0.6, wob: 0 });
       }
     }
     for (let i = 0; i < 3; i++) {
-      const age = t - 1.96 - 0.09 * i;
+      const age = t - 2.2 - 0.07 * i;
       if (age < 0 || age > 0.6) continue;
       const [x, y, k] = cam.at(loop(i, t).pts[Math.floor(N * (i === 1 ? 0.2 : 0.4))]), r = 90 * k * Math.sin(Math.PI * age / 0.6);
       for (const [dx, dy] of [[1, 0], [0, 1]]) P.line([[x - dx * r, y - dy * r], [x, y], [x + dx * r, y + dy * r]], [0, 5 * k, 0], "#fff6dc", { add: 0.7, wob: 0 });
       P.fill(K.oval(x, y, 9 * k), { col: [1.6, 1.4, 0.9], add: 1, soft: 14 * k, wob: 0 });
     }
   }, sheet);
-  F.cels((P) => K.dust(P, t, { n: 90, big: 11, seed: 61, speed: -0.8, k: 0.85, avoid: [660, 320, 300] }));
-  return { ...K.LOOK, bloom: 0.5, knee: 0.92, vig: 0.6, fringe: 0.002 + 0.006 * hit, zoomBlur: 0.035 * hit, zoomAt: [0.5, 0.46], flash: 0.35 * (1 - smooth(CUT, CUT + 0.12, t)), flashC: [1, 0.9, 0.7] };
+  F.cels((P) => K.dust(P, t, { n: 90, big: 11, seed: 61, speed: -0.8, k: 0.85 * smooth(CUT, CUT + 0.3, t), avoid: [660, 320, 300] }));
+  return { ...K.LOOK, bloom: 0.5, knee: 0.92, vig: 0.6, fringe: 0.002 + 0.006 * hit, zoomBlur: 0.035 * hit, zoomAt: [0.5, 0.46] };
 }

@@ -90,7 +90,7 @@ function planet(P, [ex, ey], x, y, r, len, k0) {
     P.line(q, [0, r * 0.18, r * 0.18, 0], "#f4f1ff", { wob: 2, tex: 0.6 });
   }
 }
-export function storm(F, t, { eye = EYE, cam, pull = 1, planets = true } = {}) {
+export function storm(F, t, { eye = EYE, cam, pull = 1, planets = true, eyeless = false } = {}) {
   F.sky("EB_STORM", { t, b: [eye[0], eye[1], 0, 0], ...cam });
   F.cels((P) => {
     bands(P, t, eye);
@@ -104,14 +104,16 @@ export function storm(F, t, { eye = EYE, cam, pull = 1, planets = true } = {}) {
     }
     scribble(P, t, eye, 90, 64, 230, 171, { w: 11, a1: 0.95, soft: 0, loop: 15, cols: ["#0c0818", "#171028", "#f4f0ff"] });
     const oval = (rx, ry, n = 30, jit = 0) => Array.from({ length: n }, (_, i) => { const b = (i / n) * 6.283, k = 1 + jit * (hash(i + Math.floor(t * 12)) - 0.5); return [eye[0] + rx * k * Math.cos(b), eye[1] + ry * k * Math.sin(b)]; });
-    P.fill(oval(96, 58, 40, 0.3), { col: "#06030e", wob: 5 });
-    const slit = [[eye[0] - 100, eye[1] + 12, 1], [eye[0] - 40, eye[1] - 26], [eye[0] + 30, eye[1] - 30], [eye[0] + 104, eye[1] - 14, 1], [eye[0] + 40, eye[1] + 24], [eye[0] - 36, eye[1] + 30]];
-    P.fill(slit, { col: [0.45, 0.16, 1.3], add: 1, soft: 46, a1: 0.9 });
-    P.fill(slit, { col: [1.45, 1.3, 1.7], col2: "#8a4ce8", grad: [eye[0], eye[1] + 24, eye[0], eye[1] - 26], hard: 0.4, tex: 0.7, wob: 4 });
-    P.fill(oval(30, 34, 24, 0.25), { col: "#2a1260", clip: slit, wob: 5 });
-    P.fill(oval(11, 14, 16), { col: "#06030e", clip: slit });
-    for (let i = 0; i < 16; i++) { const y = eye[1] - 34 + 4.6 * i; P.line([[eye[0] - 110, y + 14 * hash(i + Math.floor(t * 12))], [eye[0], y - 10 + 18 * hash(i + 3)], [eye[0] + 110, y + 10 * hash(i + 9) - 8]], [0, 2.6, 0], i % 2 ? "#ffffff" : "#2a1454", { clip: slit, a1: 0.7, tex: 0.9, wob: 4 }); }
-    for (let i = 0; i < 26; i++) { const b = hash(i) * 6.283, c = Math.cos(b), s = Math.sin(b); P.line([[eye[0] + c * 150, eye[1] + s * 96], [eye[0] + c * 108 + s * 26, eye[1] + s * 66 - c * 18], [eye[0] + c * 82 + s * 30, eye[1] + s * 46 - c * 20]], [0, 5, 0], i % 2 ? "#f6f2ff" : "#07040f", { tex: 0.8, wob: 3 }); }
+    if (!eyeless) {
+      P.fill(oval(96, 58, 40, 0.3), { col: "#06030e", wob: 5 });
+      const slit = [[eye[0] - 100, eye[1] + 12, 1], [eye[0] - 40, eye[1] - 26], [eye[0] + 30, eye[1] - 30], [eye[0] + 104, eye[1] - 14, 1], [eye[0] + 40, eye[1] + 24], [eye[0] - 36, eye[1] + 30]];
+      P.fill(slit, { col: [0.45, 0.16, 1.3], add: 1, soft: 46, a1: 0.9 });
+      P.fill(slit, { col: [1.45, 1.3, 1.7], col2: "#8a4ce8", grad: [eye[0], eye[1] + 24, eye[0], eye[1] - 26], hard: 0.4, tex: 0.7, wob: 4 });
+      P.fill(oval(30, 34, 24, 0.25), { col: "#2a1260", clip: slit, wob: 5 });
+      P.fill(oval(11, 14, 16), { col: "#06030e", clip: slit });
+      for (let i = 0; i < 16; i++) { const y = eye[1] - 34 + 4.6 * i; P.line([[eye[0] - 110, y + 14 * hash(i + Math.floor(t * 12))], [eye[0], y - 10 + 18 * hash(i + 3)], [eye[0] + 110, y + 10 * hash(i + 9) - 8]], [0, 2.6, 0], i % 2 ? "#ffffff" : "#2a1454", { clip: slit, a1: 0.7, tex: 0.9, wob: 4 }); }
+      for (let i = 0; i < 26; i++) { const b = hash(i) * 6.283, c = Math.cos(b), s = Math.sin(b); P.line([[eye[0] + c * 150, eye[1] + s * 96], [eye[0] + c * 108 + s * 26, eye[1] + s * 66 - c * 18], [eye[0] + c * 82 + s * 30, eye[1] + s * 46 - c * 20]], [0, 5, 0], i % 2 ? "#f6f2ff" : "#07040f", { tex: 0.8, wob: 3 }); }
+    }
     if (planets) {
       planet(P, eye, 500, 520, 52, 200, pull);
       planet(P, eye, 1096, 478, 76, 230, pull);
