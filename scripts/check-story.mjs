@@ -44,9 +44,9 @@ console.log("story check: ok");
 
 // every echo stands on open ground, gets away from a pup that only runs at it slowly, and is caught by the one that has understood it
 {
-  const { echoes, footsteps, openAt, stepEchoes } = await import("../lib/world/echoes.js");
-  const { ev, start, stepEvents } = await import("../lib/world/events.js");
-  const { ISLAND_RADIUS, NORTH_RIM } = await import("../lib/world/places.js");
+  const { crossPath, echoes, footsteps, openAt, stepEchoes } = await import("../lib/world/echoes.js");
+  const { ev, resetEvents, rewinding, start, stepEvents } = await import("../lib/world/events.js");
+  const { ISLAND_RADIUS, LETTER, NORTH_RIM, PLACES, SPAWN, dockPoint } = await import("../lib/world/places.js");
   const world = { colliders: [], radius: ISLAND_RADIUS, northRim: NORTH_RIM, props: [], places: null, time: 0 };
   const go = (s, e) => ({ x: (e.x - s.x) / Math.hypot(e.x - s.x, e.z - s.z), z: (e.z - s.z) / Math.hypot(e.x - s.x, e.z - s.z) });
   const PLAN = {
@@ -59,6 +59,7 @@ console.log("story check: ok");
     },
     replay: (s, e, t) => (t < 6 ? { x: 0.6, z: 0.8 } : go(s, e)),
   };
+  const fresh = echoes.map((e) => ({ ...e }));
   // a frame of no length catches nobody and moves nobody off the map
   const far = echoes.find((e) => e.way === "far");
   assert.equal(stepEchoes(0, 0, createSeal(far.hx + 14, far.hz), () => false), -1, "a frozen clock catches an echo");
@@ -105,4 +106,152 @@ console.log("story check: ok");
   for (let u = 0; ev.id; u += 1 / 30) thrown = stepEvents(u, 1 / 30, sat, { busy: false }, seeded).shove ?? thrown;
   assert.ok(thrown && Math.hypot(...thrown) > 10, "the orca lands on a still pup and does not throw it");
   console.log("echoes and events: ok");
+
+  // THE WANDERER: when things happen to a visitor who only walks about. PACE_SEEDS=200 prints the whole report.
+  const { pathFollower } = await import("../lib/world/path.js");
+  const { PHYSICS_COLLIDERS } = await import("../lib/world/wild.js");
+  const { PEAK_WORLD } = await import("../lib/world/peak.js");
+  const { HIDEOUT_WORLD } = await import("../lib/world/hideout.js");
+  const { FOUNTAIN_TRAVEL, GEYSER } = await import("../lib/world/land.js");
+  const { WHIRLPOOL } = await import("../lib/world/river.js");
+  const colliders = [...PLACES.map(({ x, z, radius }) => ({ x, z, radius })), ...PHYSICS_COLLIDERS];
+  const island = { colliders, radius: ISLAND_RADIUS, northRim: NORTH_RIM, props: [], whirlpool: WHIRLPOOL, geyser: GEYSER, fountain: FOUNTAIN_TRAVEL, fountainSeen: false, peak: PEAK_WORLD, hideout: HIDEOUT_WORLD, places: PLACES, time: 0 };
+  const follow = pathFollower(island);
+  const mulberry = (a) => () => {
+    let t = (a = (a + 0x6d2b79f5) | 0);
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+
+  // one visit of 15 minutes, in the order Controller.jsx and Hunt.jsx run a frame; every time is seconds since the first step
+  function wander(seed) {
+    echoes.forEach((e, i) => Object.assign(e, fresh[i]));
+    resetEvents();
+    LETTER.down = false;
+    const rand = mulberry(seed), luck = mulberry(seed + 1e6);
+    const s = createSeal(SPAWN.x, SPAWN.z, SPAWN.heading);
+    const got = new Set(), kinds = new Set(), bored = new Set();
+    const r = { echo: Infinity, event: Infinity, first: Infinity, third: Infinity, gap: 0, kinds: 0 };
+    let goal = null, target = null, trip = 0, rest = null, chase = null, letter = false, reading = 0;
+    let played = 0, hello = false, dry = 0, last = null;
+    const travel = (u) => {
+      const others = PLACES.filter((p) => p !== goal);
+      goal = others[Math.floor(rand() * others.length)];
+      target = dockPoint(goal);
+      trip = u;
+      rest = null;
+    };
+    travel(0);
+    for (let i = 1; i <= 900 * 30; i++) {
+      const u = i / 30, t = seed * 1e4 + u, dt = 1 / 30;
+      const busy = u < reading || Boolean(rest && u >= rest.from && u < rest.to);
+      const near = (e, m) => e.on && Math.hypot(e.x - s.x, e.z - s.z) <= m;
+      if (chase && (got.has(chase.e.seat) || u > chase.until)) {
+        bored.add(chase.e);
+        chase = null;
+        target = dockPoint(goal);
+        trip = u;
+      }
+      for (const e of bored) if (!near(e, 14)) bored.delete(e);
+      if (!chase && !busy) {
+        const e = echoes.find((o) => !bored.has(o) && near(o, 14) && o.z - s.z < 5); // ahead of a camera that looks north
+        if (e) {
+          chase = { e, until: u + 12 };
+          if (rest) travel(u);
+        }
+      }
+      if (!chase && rest && u >= rest.until) travel(u);
+      let input = null, to = null;
+      if (chase) {
+        const d = Math.hypot(chase.e.x - s.x, chase.e.z - s.z) || 1;
+        input = { x: (chase.e.x - s.x) / d, z: (chase.e.z - s.z) / d };
+      } else if (!rest && !busy) {
+        to = follow(s, target, u);
+        if (nearestPlace(s, [goal])) {
+          const stay = 6 + rand() * 9, from = u + 1 + rand() * 2;
+          rest = { until: u + stay, from, to: from + rand() * (u + stay - from) };
+          to = null;
+        } else if (!to || u - trip > 60) travel(u);
+      }
+      island.time = u;
+      for (let k = 0; k < 4; k++) stepSeal(s, { input: busy ? null : input, target: busy ? null : to, boost: Boolean(chase) }, 1 / 120, island);
+
+      if (!rewinding(t)) footsteps(t, s.x, s.z);
+      if (!busy) {
+        played += dt;
+        if (!hello && played > 9) {
+          hello = true;
+          if (!got.size && !s.ride && !s.water) crossPath(s);
+        }
+        const seat = stepEchoes(t, dt, s, (n) => got.has(n));
+        if (seat >= 0) {
+          got.add(seat);
+          if (got.size === 1) r.first = u;
+          if (got.size === OPEN_AT) r.third = u;
+        }
+      }
+      const before = ev.id;
+      const halted = busy || s.ride || s.flight > 0 || s.water > 0;
+      const did = stepEvents(t, dt, s, { busy: halted, letter: !letter && !LETTER.down, reduced: false }, luck);
+      if (before && ev.id) assert.equal(ev.id, before, `seed ${seed}: two events at once`);
+      if (!before && ev.id) {
+        assert.ok(!halted, `seed ${seed}: "${ev.id}" started while the visitor was busy`);
+        assert.notEqual(ev.id, last, `seed ${seed}: "${ev.id}" twice running`);
+        last = ev.id;
+        kinds.add(ev.id);
+        r.event = Math.min(r.event, u);
+      }
+      if (did.boost) {
+        const v = Math.hypot(s.vx, s.vz), [x, z] = v > 0.5 ? [s.vx / v, s.vz / v] : [Math.sin(s.heading), Math.cos(s.heading)], fast = Math.min(MOTION.maxSpeed * 1.9, v + did.boost);
+        [s.vx, s.vz] = [x * fast, z * fast];
+      }
+      if (did.shove) [s.vx, s.vz] = did.shove;
+      if (did.rewind) {
+        [s.x, s.z] = did.rewind;
+        s.vx = s.vz = s.speed = 0;
+      }
+      if (did.letter) Object.assign(LETTER, { x: ev.x, z: ev.z, down: true });
+      if (LETTER.down && !letter && !busy && Math.hypot(s.x - LETTER.x, s.z - LETTER.z) < 1.8) {
+        letter = true;
+        reading = u + 20; // the letter's film and panel
+      }
+
+      const company = echoes.some((e) => near(e, 14));
+      if (company) r.echo = Math.min(r.echo, u);
+      if (company || ev.id) dry = 0;
+      else if (s.speed > 1) r.gap = Math.max(r.gap, (dry += dt));
+    }
+    r.kinds = kinds.size;
+    return r;
+  }
+
+  // the visits are shared out over threads, each of which runs this file again and answers for its own seeds
+  const { Worker, isMainThread, parentPort, workerData } = await import("node:worker_threads");
+  if (!isMainThread) parentPort.postMessage(workerData.map(wander));
+  else {
+    const seeds = Number(process.env.PACE_SEEDS) || 32;
+    const threads = Math.min(8, (await import("node:os")).availableParallelism());
+    const share = (k) => Array.from({ length: seeds }, (_, i) => i + 1).filter((n) => n % threads === k);
+    const answer = (k) => new Promise((done, failed) => new Worker(new URL(import.meta.url), { workerData: share(k), stdout: true, stderr: true }).once("message", done).once("error", failed));
+    const runs = (await Promise.all(Array.from({ length: threads }, (_, k) => answer(k)))).flat();
+    // [what, value per run, does a run pass, share of runs that must]
+    const BARS = [
+      ["first echo within 14 m, s", "echo", (v) => v <= 25, 0.9],
+      ["first event, s", "event", (v) => v <= 60, 0.95],
+      ["first catch, s", "first", (v) => v <= 180, 0.6],
+      ["third catch, s", "third", (v) => v <= 600, 0.6],
+      ["longest walk with nothing, s", "gap", (v) => v < 120, 0.9],
+      ["event kinds in 15 min", "kinds", (v) => v >= 5, 0.8],
+    ];
+    const table = BARS.map(([name, key, ok, need]) => {
+      const all = runs.map((r) => r[key]).sort((a, b) => a - b);
+      const at = (q) => { const v = all[Math.round(q * (all.length - 1))]; return Number.isFinite(v) ? Math.round(v) : "never"; };
+      const share = all.filter(ok).length / all.length;
+      return { name, median: at(0.5), p10: at(0.1), p90: at(0.9), pass: share, need };
+    });
+    if (process.env.PACE_SEEDS) console.table(table);
+    for (const b of table) assert.ok(b.pass >= b.need, `${b.name}: only ${(b.pass * 100).toFixed(0)}% of ${seeds} visitors, the bar is ${b.need * 100}%`);
+    console.log(`pacing: ok (${seeds} visitors)`);
+  }
 }

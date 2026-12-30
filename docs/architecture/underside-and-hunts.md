@@ -33,6 +33,8 @@ The cloud opens at three echoes (`OPEN_AT` in `lib/world/story.js`). The story i
 
 `lib/world/events.js` is the director: one event at a time, never in a scene, a panel, a ride, the water or a crossing, and never the same one twice running. Both files are pure; `components/world/Hunt.jsx` applies what they return to the live seal, and `components/world/life/` draws them.
 
+`scripts/check-story.mjs` also walks a seeded visitor who only wanders (from the spawn, place to place, chasing an echo for up to 12 s when one is ahead within 14 m) and holds the pacing to bars: an echo within 14 m by 25 s in 90% of visits, an event by 60 s in 95%, a first catch by 3 min and a third by 10 min in 60%, no 2 minutes of walking with neither in 90%, five of the six events in 15 min in 80%. `npm run check` runs 32 visits and `PACE_SEEDS=200` prints the medians. At 200 visits (node 25, on `3786e33` plus this check) the first event came by 60 s in 87.5% with 34 s of walking before it, and 97.5% with 30 s (median 50 s to 44 s).
+
 ## 5. The glass floor
 
 The floor is one plane and one shader (`components/world/below/Floor.jsx`), and it fills the screen, so its cost is the Underside's cost. Everything in it repeats every `PERIOD`, which lets three textures stand in for arithmetic: an atlas of noise lattices (one texel a lattice point, blended by the sampler), a seed table for the two crack webs, and two 1024 x 1024 tiles, painted once a page, for what does not move (the galaxy, the frost, and where cracks and caustics show). A crack web is searched only where it shows.
