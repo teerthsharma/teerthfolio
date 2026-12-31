@@ -1126,6 +1126,24 @@ assert.ok(Math.hypot(rimRunner.x, rimRunner.z) <= ISLAND_RADIUS, "the rim let th
   for (const c of colliders) assert.ok(Math.hypot(rider.x - c.x, rider.z - c.z) >= c.radius, `${at}, inside a collider at ${c.x}, ${c.z}`);
 }
 
+// A leap in progress when the whirlpool takes the pup is dropped with it: flat in the air, no splash on the snow after.
+{
+  const whirlWorld = { ...world, whirlpool: WHIRLPOOL, props: [] };
+  const pup = createSeal(5, -42);
+  let held = 0, splashes = null;
+  for (let t = 0; t < 25; t += 1 / 120) {
+    stepSeal(pup, {}, 1 / 120, whirlWorld);
+    if (pup.whirled > 0 || pup.flight > 0) {
+      held++;
+      splashes = pup.splash ?? 0;
+      const pose = [pup.lift, pup.jump, pup.pitch, pup.leap].map((v) => v || 0);
+      assert.ok(pose.every((v) => v === 0), `held by the whirlpool or in the air, lift/jump/pitch/leap are ${pose.map((v) => v.toFixed(2))}`);
+    }
+  }
+  assert.ok(held > 0 && pup.flight === 0 && pup.water === 0, "the pup from (5, -42) was not thrown onto snow");
+  assert.equal(pup.splash ?? 0, splashes, "a splash on dry snow after the throw");
+}
+
 // THE LOOP (the blue loop-the-loop ribbon by the spill, sea/build.js LOOP): a
 // seal that swims into its lead-in lane at a reasonable speed rides it all the
 // way round, inverted over the top, and leaves it on water it can swim out of.
@@ -2135,6 +2153,21 @@ console.log("coast check passed: sites on sand, the lagoon's depth, the beach, t
     for (const side of [shots.slice(0, 9), shots.slice(10)]) assert.ok(side.includes("goal"), `no driven shot beats the ${big ? "big" : "small"} keeper: ${shots}`);
   }
 
+  // 900 s in the domain, where nobody moves or slows the ball: it waits as it was left
+  {
+    const K = makeKeeper(), L = { seal: createSeal(60, 60), squeak: 0, cheer: { n: 0, x: 0, z: 0 } };
+    const pitch = { colliders, radius: ISLAND_RADIUS, northRim: NORTH_RIM, props: [K.ball] };
+    K.ball.vx = 1.3;
+    Object.assign(L.seal, { x: 4000, z: 0 });
+    for (let i = 0; i < 900 * 60; i++) tickKeeper(K, 1 / 60, pitch, L);
+    Object.assign(L.seal, { x: 60, z: 60 });
+    tickKeeper(K, 1 / 60, pitch, L);
+    for (const o of [K, K.ball]) for (const [key, v] of Object.entries(o)) if (typeof v === "number") assert.ok(Number.isFinite(v), `after 900 s below, the keeper's ${key} is ${v}`);
+    Object.assign(K.ball, { x: PITCH.x, z: PITCH.spotZ, vx: 0, vz: -9 });
+    for (let i = 0; i < 360 && !K.saves; i++) { stepSeal(L.seal, {}, 1 / 60, pitch); tickKeeper(K, 1 / 60, pitch, L); }
+    assert.equal(K.saves, 1, "after the domain no shot can be taken");
+  }
+
   for (const r of RINGS) {
     assert.ok(riverAt(r.x, r.z).inside, `a ring is out of the water at ${r.x}, ${r.z}`);
     for (const b of RIVER.bridges) assert.ok(Math.hypot(r.x - b.x, r.z - b.z) >= 7, `a ring is at ${b.name}`);
@@ -2158,6 +2191,17 @@ console.log("coast check passed: sites on sand, the lagoon's depth, the beach, t
   assert.ok(clean.flew && riverAt(clean.L.seal.x, clean.L.seal.z).inside && clean.L.seal.z < -14, `the leap lands at ${clean.L.seal.x.toFixed(1)}, ${clean.L.seal.z.toFixed(1)}`);
   // the second bend beaches some idle riders: once in a ride the rings draw the pup on
   for (const [x, z, h] of [[62, 73, 0], [62.65, 79, 3.14], [63, 76, 1.57]]) assert.equal(ride(-1, x, z, h).L.ring.n, 7, `an idle rider from ${x}, ${z} is beached mid-ride`);
+  // a pup that has stood on the bank half a second is left alone by a ring still lit
+  {
+    const r = RINGS[1];
+    let x = r.x, z = r.z;
+    while (waterGap(x, z) < 2.2) { x -= r.uz * 0.05; z += r.ux * 0.05; }
+    const R = makeRings(), L = { seal: createSeal(x, z), ring: { n: 0, k: 0, miss: 0 }, cheer: { n: 0, x: 0, z: 0 } };
+    for (let i = 0; i < 30; i++) tickRings(R, 1 / 60, {}, L);
+    R.lit = 1;
+    for (let i = 0; i < 30; i++) tickRings(R, 1 / 60, {}, L);
+    assert.ok(Math.hypot(L.seal.x - x, L.seal.z - z) < 0.01, `a lit ring drags an idle pup ${Math.hypot(L.seal.x - x, L.seal.z - z).toFixed(1)} m off the bank`);
+  }
   const missed = ride(3);
   assert.ok(missed.L.ring.miss === 1 && missed.R.lit === 0 && !missed.flew, "a missed ring does not put the lit ones out");
 }

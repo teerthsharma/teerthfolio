@@ -298,7 +298,10 @@ assert.match(readFileSync("components/world/CameraRig.jsx", "utf8"), /!sameSide\
   const counts = () => ({ eat: 0, caught: 0, flame: 0, bonk: 0, win: 0 });
   assert.ok(N <= 27 && EMBERS.length >= 40 && EMBERS.length <= 60 && FLAMES.length === 4, `${N} m, ${EMBERS.length} embers`);
   for (let u = -HALF - 2; u <= HALF + 2; u += 0.5) for (let v = -HALF - 2; v <= HALF + 2; v += 0.5) assert.ok(!groundOf(MAZE.x + u, MAZE.z + v).lava, `lava under the maze at ${u}, ${v}`);
-  assert.ok(sownGround(MAZE.x, MAZE.z + 1).lava !== undefined && LAYOUT.every((r) => r.length === N));
+  // the floor's garden is sown by the ground as it was before the maze was paved
+  let sown = 0;
+  for (let u = -15; u < 15; u++) for (let v = -15; v < 15; v++) sown += sownGround(MAZE.x + u, MAZE.z + v).lava && !groundOf(MAZE.x + u, MAZE.z + v).lava;
+  assert.ok(sown === 167 && LAYOUT.every((r) => r.length === N), `${sown} of 900 cells are lava as sown and dry as paved`);
   // corridors: every floor tile lies in a clear 3 x 3, so none is narrower than 3 m
   for (let j = 1; j < N - 1; j++) for (let i = 0; i < N; i++) {
     if (isWall(i, j)) continue;
@@ -911,7 +914,8 @@ if ((await import("node:worker_threads")).isMainThread) {
 
 // hell: the pup surfs the lava, five vents throw it where they say, and the director's three events keep the island's rules
 {
-  const { MAZE, VENT, VENTS, dryDisc, followVents } = await import("../lib/world/vents.js");
+  const { VENT, VENTS, dryDisc, followVents } = await import("../lib/world/vents.js");
+  const { HALF, MAZE, inMaze, isWall, uOf, vOf } = await import("../lib/world/maze.js");
   const { groundOf, inLava } = await import("../lib/world/hell.js");
   const { CLAW, COMET, FIRST, IDS, hev, resetHell, startHell, stepHell, stepRide } = await import("../lib/world/hell-events.js");
   const run = (s, seconds, input) => { for (let i = 0; i < seconds * 120; i++) stepSeal(s, { input, target: null, boost: false }, 1 / 120, BELOW_WORLD); return s; };
@@ -929,7 +933,7 @@ if ((await import("node:worker_threads")).isMainThread) {
   assert.equal(VENTS.length, VENT.count, "not five vents");
   const local = (x, z) => [wrap(x - ORIGIN.x), wrap(z - ORIGIN.z)];
   const open = (x, z, pad) => BELOW_PLACES.every((p) => Math.hypot(wrap(x - p.x), wrap(z - p.z)) > p.radius + pad);
-  const maze = (u, w) => Math.abs(wrap(u - MAZE.x)) < MAZE.half && Math.abs(wrap(w - MAZE.z)) < MAZE.half;
+  const maze = (u, w) => Math.abs(wrap(u - MAZE.x)) < 31 && Math.abs(wrap(w - MAZE.z)) < 31; // the vents keep 31 m from the maze's middle
   for (const v of VENTS) {
     const [u, w] = local(v.x, v.z);
     assert.ok(dryDisc(u, w, VENT.rim) && open(v.x, v.z, 4) && !maze(u, w), `a vent stands badly at ${u}, ${w}`);
@@ -952,6 +956,7 @@ if ((await import("node:worker_threads")).isMainThread) {
     }
   }
   BELOW_WORLD.time = 0;
+  assert.deepEqual(VENTS.map((v) => local(v.home.x, v.home.z)), [[-32, 14], [-48, 44], [-82, 45], [-113, 31], [105, 0]], "a vent has moved");
   assert.ok(new Set(VENTS.map((v) => v.phase)).size === VENTS.length, "the vents go off together");
 
   // the director
@@ -959,7 +964,7 @@ if ((await import("node:worker_threads")).isMainThread) {
   const rand = () => (n = (n * 16807) % 2147483647) / 2147483647;
   const at = (x, z) => Object.assign(createSeal(ORIGIN.x + x, ORIGIN.z + z), { surf: 0 });
   resetHell();
-  const s = Object.assign(at(0, 22), { speed: 8 });
+  const s = Object.assign(at(0, 50), { speed: 8 });
   const seen = [];
   let first = null;
   for (let t = 0; t < 600; t += 1 / 30) {
@@ -971,6 +976,15 @@ if ((await import("node:worker_threads")).isMainThread) {
   assert.ok(first >= FIRST && first < FIRST + 25, `the first came at ${first?.toFixed(0)} s`);
   assert.ok(seen.every((id, i) => id !== seen[i - 1]), "the same one twice running");
   assert.deepEqual([...new Set(seen)].sort(), [...IDS].sort(), "an event never came up");
+  // beside the maze the imps stay away and the director goes on to the others
+  resetHell();
+  const beside = Object.assign(at(0, 22), { speed: 8 }), near = [];
+  for (let t = 0; t < 600; t += 1 / 30) {
+    const before = hev.id;
+    stepHell(t, 1 / 30, beside, { busy: false, wide: 14 }, rand);
+    if (!before && hev.id) near.push(hev.id);
+  }
+  assert.ok(near.length > 8 && !near.includes("imps") && near.includes("claw") && near.includes("comet"), `beside the maze: ${near}`);
   const play = (id, pup, moving) => {
     resetHell();
     assert.ok(startHell(id, 0, pup, rand), `${id} does not start on open ground`);
@@ -986,7 +1000,7 @@ if ((await import("node:worker_threads")).isMainThread) {
   assert.ok(play("claw", at(0, 22)).shove && hev.hit, "the claw misses a pup that never moved");
   const swerve = play("claw", Object.assign(at(0, 22), { vx: 8 }), (p, t) => { if (t < CLAW.ring + 0.1) p.x += 8 / 60; else p.z += 8 / 60; });
   assert.ok(!swerve.shove && hev.won, "the claw catches a pup that swerved");
-  assert.ok(play("imps", at(0, 22)).shove, "the magma ball rolls past a still pup");
+  assert.ok(play("imps", at(0, 50)).shove, "the magma ball rolls past a still pup");
   const touch = play("comet", at(0, 22), (p, t) => { if (t > COMET.fall) Object.assign(p, { x: hev.x, z: hev.z }); });
   assert.ok(touch.boost > 0 && !groundOf(hev.x - ORIGIN.x, hev.z - ORIGIN.z).lava, "the comet gives nothing");
   resetHell();
@@ -994,6 +1008,24 @@ if ((await import("node:worker_threads")).isMainThread) {
   startHell("claw", 0, held, rand);
   for (let i = 1; i < 600; i++) assert.ok(!stepHell(i / 60, 1 / 60, held, { busy: true, paused: true }, rand).shove, "it strikes under a panel");
   assert.ok(hev.id === "claw" && hev.u === 0, "an event runs on under a panel");
+  resetHell();
+
+  // no event lands on the maze: a comet from south of it falls elsewhere, and imps that would run through it stay away
+  for (let i = 0; i < 2000; i++) {
+    const pup = at(MAZE.x + rand() * 20 - 10, MAZE.z + 17 + rand() * 4);
+    resetHell();
+    if (startHell("comet", 0, pup, rand)) assert.ok(!inMaze(hev.x, hev.z), `a comet lands in the maze at ${uOf(hev.x).toFixed(1)}, ${vOf(hev.z).toFixed(1)}`);
+  }
+  for (let d = 17; d <= 48; d++) for (const side of [-1, 1]) for (const dz of [-9, -4, 0, 4, 9]) for (const r of [0.2, 0.8]) {
+    const pup = at(MAZE.x + side * d, MAZE.z + dz);
+    resetHell();
+    if (!startHell("imps", 0, pup, () => r)) continue;
+    for (let t = 1 / 60; hev.id; t += 1 / 60) {
+      stepHell(t, 1 / 60, pup, { busy: false }, rand);
+      const u = uOf(hev.ball.x), w = vOf(hev.ball.z);
+      assert.ok(!isWall(Math.floor(u + HALF), Math.floor(w + HALF)), `from ${side * d}, ${dz} of the maze the magma ball rolls through a wall at ${u.toFixed(1)}, ${w.toFixed(1)}`);
+    }
+  }
   resetHell();
 
   // the leap out of the lava
