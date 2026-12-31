@@ -1,6 +1,6 @@
 "use client";
 
-// Hell that does things: the surf, the vents and the events as lib/world decides them, in four instanced meshes.
+// Hell that does things: the surf, the vents and the events as lib/world decides them, in four instanced meshes and the surf's one.
 
 import { useFrame } from "@react-three/fiber";
 import { useEffect, useMemo } from "react";
@@ -14,12 +14,12 @@ import { buildBody, buildFlipper, buildFoot } from "../Penguins";
 import { Pool, Ribbon, dye, flush, inst, merge, put } from "../life/hunt/fx";
 import { mulberry32 } from "../life/spawn";
 import { SOFT, SOLID, part } from "./kit";
+import { Surf } from "./surf";
 
 const SEEN = 45;
 const DEEP = -0.98;
 const TRAIL = 34;
-const SHEET = 16;
-const HOT = ["#fff0a0", "#ffc52a", "#ff7a14", "#ff3010"], CRIMSON = new Color("#8a0618");
+const HOT = ["#fff0a0", "#ffc52a", "#ff7a14", "#ff3010"];
 const YELLOW = new Color("#ffe04a"), ORANGE = new Color("#ff7a0a"), RED = new Color("#d0120a"), BLACK = new Color("#14040a"), WHITE = new Color("#fff7c0");
 const clamp = (v) => (v < 0 ? 0 : v > 1 ? 1 : v);
 const ease = (k) => k * k * (3 - 2 * k);
@@ -65,14 +65,13 @@ function build() {
   const imps = inst(imp(), SOFT, IMPS.n);
   const hot = new Pool(new BoxGeometry(1, 1, 1), new MeshBasicMaterial({ toneMapped: false }), 760, true);
   hot.floor = -0.35;
-  const ribbon = new Ribbon(8, TRAIL);
+  const ribbon = new Ribbon(2, TRAIL);
   ribbon.mesh.material.forceSinglePass = true;
   const group = new Group();
-  group.add(rock, imps, hot.mesh, ribbon.mesh);
-  const history = (n) => Array.from({ length: n }, () => ({ x: 0, z: 0, born: -9, on: false }));
+  const waves = new Surf();
+  group.add(rock, imps, hot.mesh, ribbon.mesh, waves.mesh);
   return {
-    group, rock, imps, hot, ribbon,
-    wake: history(TRAIL), sheet: history(SHEET), woke: 0, sprayed: 0, lit: -9,
+    group, rock, imps, hot, ribbon, surf: waves,
     beat: VENTS.map(() => null), id: null, u: 0, hops: 0, ringAt: -9, ringX: 0, ringZ: 0, rumble: 0,
   };
 }
@@ -141,56 +140,15 @@ function vents(fx, t, dt, seal, reduced) {
   return rumble;
 }
 
-// the wake that cools from yellow to red to black, and the two curling sheets off the pup's sides
+// the waves and the wake (surf.js), and the drops that fly off the waves
 function surf(fx, t, dt, seal, reduced) {
   const deep = seal.flight > 0 ? 0 : clamp(((seal.surf ?? 0) - 0.3) / 0.5), fast = deep * clamp((seal.speed - 4.5) / 6);
-  const [head] = fx.wake;
-  const jumped = Math.hypot(seal.x - head.x, seal.z - head.z) > 6;
-  if (jumped) for (const p of [...fx.wake, ...fx.sheet]) Object.assign(p, { x: seal.x, z: seal.z, born: -9, on: false });
-  for (const [list, every, key] of [[fx.wake, 0.09, "woke"], [fx.sheet, 0.028, "sprayed"]]) {
-    if (t - fx[key] < every) continue;
-    fx[key] = t;
-    const last = list.pop();
-    list.unshift(Object.assign(last, { x: seal.x, z: seal.z, born: t, on: deep > 0.2 && seal.speed > 1.5 && inLava(seal.x, seal.z) }));
-    if (last.on) fx.lit = t;
-  }
-  if (t - fx.lit > 3.3) return;
-  for (let k = 0; k < TRAIL; k++) {
-    const p = k ? fx.wake[k - 1] : seal, q = fx.wake[Math.min(k, TRAIL - 1)], age = k ? t - p.born : 0;
-    const on = k ? p.on : deep > 0.2 && seal.speed > 1.5;
-    const alpha = on ? clamp((3.1 - age) / 0.6) : 0, tx = p.x - q.x || 0.001, tz = p.z - q.z;
-    // the rim cools first and goes to black crust; the core runs yellow, then red, then black
-    if (age < 0.5) c3.copy(ORANGE).lerp(RED, age / 0.5);
-    else c3.copy(RED).lerp(BLACK, clamp((age - 0.5) / 0.8));
-    fx.ribbon.set(0, k, p.x, DEEP + 0.05, p.z, tx, 0, tz, 1.9 - 0.3 * age, c3, alpha * 0.95, null);
-    if (age < 0.35) c3.copy(WHITE).lerp(YELLOW, age / 0.35);
-    else if (age < 1.1) c3.copy(YELLOW).lerp(RED, (age - 0.35) / 0.75);
-    else c3.copy(RED).lerp(BLACK, clamp((age - 1.1) / 0.9));
-    fx.ribbon.set(1, k, p.x, DEEP + 0.07, p.z, tx, 0, tz, 0.85 - 0.18 * age, c3, alpha, null);
-  }
-  if (fast < 0.05) return;
-  const vx = seal.vx / seal.speed, vz = seal.vz / seal.speed;
-  for (let side = 0; side < 2; side++) {
-    const s = side ? 1 : -1, lx = -vz * s, lz = vx * s;
-    for (let k = 0; k < SHEET; k++) {
-      const p = k ? fx.sheet[k] : seal, a = k / (SHEET - 1), on = !k || p.on ? fast : 0;
-      const h = Math.sin(Math.PI * Math.min(1, 0.22 + a * 0.78)) * 2.2 * fast * (1 + 0.22 * Math.sin(k * 2.4 - t * 19)), out = 0.7 + 2.3 * a + h * 0.22;
-      const x = p.x + lx * out, z = p.z + lz * out, lean = 0.55 + a * 0.5, n = Math.hypot(lean, 1);
-      const dx = (lx * lean) / n, dy = 1 / n, dz = (lz * lean) / n;
-      const mid = DEEP + 0.05 + h / 2;
-      eye.set(x + dy * vz, mid + dz * vx - dx * vz, z - dy * vx); // Ribbon widens across tangent x (eye - point): this makes it d
-      c3.copy(ORANGE).lerp(RED, clamp(a * 2.5)).lerp(CRIMSON, clamp(a * 2 - 0.8));
-      fx.ribbon.set(2 + side, k, x, mid, z, vx, 0, vz, h * 1.15, c3, on * (1 - a * a) * 0.95, eye);
-      c3.copy(WHITE).lerp(YELLOW, clamp(a * 2)).lerp(ORANGE, clamp(a * 2 - 1));
-      const cx = x + lx * h * 0.5, cz = z + lz * h * 0.5, cy = DEEP + h * (1.02 - 0.25 * a);
-      fx.ribbon.set(4 + side, k, cx, cy, cz, vx, 0, vz, 0.55 * (1 - a) + 0.1, c3, on * (1 - a * a), null);
-      if (!reduced && on && k > 1 && Math.random() < dt * 4 * fast) fx.hot.emit(cx, cy, cz, lx * 3 + seal.vx * 0.3, 2 + Math.random() * 3, lz * 3 + seal.vz * 0.3, 0.1 + Math.random() * 0.14, 0.5, 18, HOT[Math.floor(Math.random() * 3)]);
-    }
-    for (let k = SHEET; k < TRAIL; k++) {
-      const p = fx.sheet[SHEET - 1];
-      fx.ribbon.set(2 + side, k, p.x, DEEP, p.z, vx, 0, vz, 0, RED, 0, null);
-      fx.ribbon.set(4 + side, k, p.x, DEEP, p.z, vx, 0, vz, 0, RED, 0, null);
-    }
+  const on = deep > 0.2 && seal.speed > 1.5 && inLava(seal.x, seal.z);
+  fx.surf.step(t, dt, seal, fast, on);
+  if (reduced || !on) return;
+  for (let n = dt * 90 * fast; Math.random() < n; n--) {
+    const s = Math.random() < 0.5 ? -1 : 1, back = Math.random() * 0.3, out = s * (1.7 + back * 3), lx = -seal.vz / seal.speed, lz = seal.vx / seal.speed;
+    fx.hot.emit(seal.x - seal.vx * back + lx * out, DEEP + 1.7 * fast, seal.z - seal.vz * back + lz * out, lx * s * 3 + seal.vx * 0.3, 2 + Math.random() * 3, lz * s * 3 + seal.vz * 0.3, 0.1 + Math.random() * 0.14, 0.5, 18, HOT[Math.floor(Math.random() * 3)]);
   }
 }
 
@@ -205,10 +163,10 @@ const DRAW = {
         const q = Math.max(0, k - (i / TRAIL) * 0.45), [ax, ay, az] = at(q), [bx, by, bz] = at(q + 0.02);
         c3.copy(WHITE).lerp(ORANGE, clamp(i / 8)).lerp(RED, clamp((i - 8) / 20));
         eye.set(ax, ay + 20, az + 12);
-        fx.ribbon.set(6, i, ax, ay, az, bx - ax, by - ay, bz - az, 1.3 * (1 - i / TRAIL), c3, q > 0 ? 1 - i / TRAIL : 0, eye);
-        if (i === 0) fx.ribbon.set(6, 0, ax, ay, az, bx - ax, by - ay, bz - az, 1.9, c3, 0.9, eye);
+        fx.ribbon.set(0, i, ax, ay, az, bx - ax, by - ay, bz - az, 1.3 * (1 - i / TRAIL), c3, q > 0 ? 1 - i / TRAIL : 0, eye);
+        if (i === 0) fx.ribbon.set(0, 0, ax, ay, az, bx - ax, by - ay, bz - az, 1.9, c3, 0.9, eye);
       }
-      circle(fx, 7, hev.x, y + 0.08, hev.z, 2.6 - 1.2 * k, 0.22 + 0.2 * k, ORANGE, 0.5 + 0.5 * Math.abs(Math.sin(u * 9)));
+      circle(fx, 1, hev.x, y + 0.08, hev.z, 2.6 - 1.2 * k, 0.22 + 0.2 * k, ORANGE, 0.5 + 0.5 * Math.abs(Math.sin(u * 9)));
       if (Math.random() < dt * 40) ember(fx, x, h, z, 0.8, 1, 0.22);
       if (Math.random() < dt * 25) ember(fx, hev.x, y + 0.1, hev.z, 3, 2, 0.12);
       return k;
@@ -218,7 +176,7 @@ const DRAW = {
     if (!hev.won) {
       boulder(fx, hev.x, y + 0.85 * left, hev.z, 1.05 * left, 0.4);
       cracks(fx, hev.x, y, hev.z, 1.8 * left, 11, reduced ? 0 : t, "#ff5a10", 0.16);
-      circle(fx, 7, hev.x, y + 0.09, hev.z, 2.35 + Math.sin(t * 5) * 0.18, 0.32, YELLOW, 0.85 * left);
+      circle(fx, 1, hev.x, y + 0.09, hev.z, 2.35 + Math.sin(t * 5) * 0.18, 0.32, YELLOW, 0.85 * left);
       for (let i = 0; i < 9; i++) {
         const a = i * 0.7, lick = (0.7 + 0.5 * Math.sin(t * 11 + i * 2.3)) * left;
         glow(fx, hev.x + Math.cos(a) * 1.05 * left, y + 0.5 + lick * 0.6, hev.z + Math.sin(a) * 0.9 * left, 0.3 * left, lick * 1.3, 0.3 * left, HOT[1 + (i % 3)], a + t * 2);
@@ -246,7 +204,7 @@ const DRAW = {
     }
     const b = hev.ball, y = floorAt(b.x, b.z);
     boulder(fx, b.x, y + 1.7 - sink * 1.4 + Math.abs(Math.sin(b.roll * 2)) * 0.14, b.z, 1.75, -hev.dir * b.roll);
-    circle(fx, 7, b.x, y + 0.07, b.z, 1.7, 0.9, ORANGE, 0.55 * (1 - sink / 2.4));
+    circle(fx, 1, b.x, y + 0.07, b.z, 1.7, 0.9, ORANGE, 0.55 * (1 - sink / 2.4));
     for (let n = dt * 70; n > Math.random(); n--) {
       const side = (Math.random() - 0.5) * 2.6;
       fx.hot.emit(b.x - hev.dir * 1.4, y + 0.3, b.z + side, -hev.dir * (1 + Math.random() * 5), 2 + Math.random() * 6, side, 0.14 + Math.random() * 0.3, 0.8, 18, HOT[Math.floor(Math.random() * 4)]);
@@ -259,7 +217,7 @@ const DRAW = {
     if (u < CLAW.ring) {
       const k = ease(clamp(u / CLAW.ring));
       cracks(fx, hev.x, y, hev.z, 4.6 - 1.4 * k, 20, reduced ? 0 : t, !reduced && u % 0.36 < 0.18 ? HOT[0] : HOT[2], 0.14 + 0.16 * k);
-      circle(fx, 6, hev.x, y + 0.04, hev.z, 4.6 - 1.4 * k, 1.1 * k, RED, 0.75);
+      circle(fx, 0, hev.x, y + 0.04, hev.z, 4.6 - 1.4 * k, 1.1 * k, RED, 0.75);
       if (Math.random() < dt * 40) { const a = Math.random() * 6.28; ember(fx, hev.x + Math.cos(a) * 3.2, y, hev.z + Math.sin(a) * 3.2, 0.4, 3, 0.16); }
       return k;
     }
@@ -267,7 +225,7 @@ const DRAW = {
     const open = hev.won ? ease(clamp((u - CLAW.slap + 0.4) / 0.28)) : 0, slam = hev.won ? clamp((u - CLAW.slap + 0.12) / 0.12) ** 2 : 0;
     const sink = ease(clamp((u - (hev.won ? CLAW.sink : CLAW.shut + 0.9)) / 0.7));
     const fade = 1 - sink;
-    circle(fx, 6, hev.x, y + 0.04, hev.z, CLAW.reach, 1.4, u < CLAW.shut ? RED : BLACK, 0.7 * fade);
+    circle(fx, 0, hev.x, y + 0.04, hev.z, CLAW.reach, 1.4, u < CLAW.shut ? RED : BLACK, 0.7 * fade);
     cracks(fx, hev.x, y, hev.z, CLAW.reach * fade + 0.01, 14, reduced ? 0 : t, !reduced && u < CLAW.shut && u % 0.36 < 0.18 ? HOT[0] : "#ff4a0c", 0.22 * fade + 0.01);
     for (let f = 0; f < 4; f++) {
       const a = (f / 4) * Math.PI * 2 + Math.PI / 4, ry = Math.atan2(-Math.cos(a), -Math.sin(a));
@@ -288,7 +246,7 @@ const DRAW = {
     if (crossed(CLAW.shut)) spray(fx, reduced ? 8 : 26, hev.x, y + 3, hev.z, 5, 4, 0.3, 0.7);
     if (hev.won && crossed(CLAW.slap)) spray(fx, reduced ? 20 : 90, hev.x, y + 0.3, hev.z, 13, 6, 0.4, 1);
     const wave = (u - CLAW.slap) / 0.6;
-    if (hev.won && wave >= 0 && wave < 1) circle(fx, 7, hev.x, y + 0.15, hev.z, 2 + 8 * ease(wave), 1.3 * (1 - wave) + 0.1, ORANGE, 1 - wave);
+    if (hev.won && wave >= 0 && wave < 1) circle(fx, 1, hev.x, y + 0.15, hev.z, 2 + 8 * ease(wave), 1.3 * (1 - wave) + 0.1, ORANGE, 1 - wave);
     return u < CLAW.shut ? 1 : u < CLAW.shut + 0.4 || (hev.won && Math.abs(u - CLAW.slap) < 0.4) ? 0.7 : 0;
   },
 };
@@ -331,7 +289,7 @@ export default function Hell() {
     const ring = (t - fx.ringAt) / 0.9;
     if (ring >= 0 && ring < 1 && hev.id !== "claw") {
       const r = 1 + 8 * ring * (2 - ring), y = floorAt(s.x, s.z);
-      circle(fx, 6, s.x, y + 0.25, s.z, r, 1.3 * (1 - ring) + 0.2, c3.copy(ORANGE).lerp(RED, ring), 0.85 * (1 - ring * ring));
+      circle(fx, 0, s.x, y + 0.25, s.z, r, 1.3 * (1 - ring) + 0.2, c3.copy(ORANGE).lerp(RED, ring), 0.85 * (1 - ring * ring));
       for (let i = 0; i < 30; i++) {
         const a = (i / 30) * Math.PI * 2, tall = (1 - ring) * (1 + 0.7 * Math.sin(i * 2.6 + t * 17));
         glow(fx, s.x + Math.cos(a) * r, y + tall * 0.55, s.z + Math.sin(a) * r, 0.34 * (1 - ring), tall * 1.4, 0.34 * (1 - ring), HOT[i % 4], -a, 0, 0.2 * Math.sin(i));
