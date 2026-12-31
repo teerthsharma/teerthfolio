@@ -77,22 +77,25 @@ export default function Horns() {
     const hide = Object.assign(SOFT.clone(), { onBeforeCompile: SOFT.onBeforeCompile, customProgramCacheKey: SOFT.customProgramCacheKey });
     return [[pair(0), pair(0.02), hide, line], [crowned(0), crowned(0.015), burning(SOFT), burning(line)]];
   }, []);
-  const red = useRef(), ink = useRef();
   const spring = useRef({ s: 0, v: 0 });
   useFrame((_, dt) => {
     const p = spring.current, to = getUi().below ? 1 : 0;
     for (let i = 0; i < 4; i++) { const h = Math.min(dt, 0.1) / 4; p.v += ((to - p.s) * 120 - p.v * 10) * h; p.s = Math.max(0, p.s + p.v * h); }
     ref.current.visible = p.s > 0.01;
-    const [body, edge, skin, line] = story.maze ? king : plain;
+    const won = story.maze ? 1 : 0;
+    ref.current.children.forEach((pair, i) => (pair.visible = i === won)); // both are mounted, so the boot links both
+    const skin = (won ? king : plain)[2];
     skin.emissiveIntensity = 0.16 + 0.5 * (live.seal.surf || 0); // past about 0.9 the red washes out to pink
-    Object.assign(red.current, { geometry: body, material: skin });
-    Object.assign(ink.current, { geometry: edge, material: line });
     ref.current.scale.setScalar(p.s);
   });
   return (
     <group ref={ref} visible={false}>
-      <mesh ref={red} geometry={plain[0]} material={plain[2]} />
-      <mesh ref={ink} geometry={plain[1]} material={plain[3]} />
+      {[plain, king].map(([body, edge, skin, line], i) => (
+        <group key={i}>
+          <mesh geometry={body} material={skin} />
+          <mesh geometry={edge} material={line} />
+        </group>
+      ))}
     </group>
   );
 }

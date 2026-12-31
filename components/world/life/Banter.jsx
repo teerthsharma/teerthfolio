@@ -22,11 +22,12 @@ const v = new Vector3();
 const chased = (s) => ev.id !== null || hev.id !== null || (s.speed > 1 && echoes.some((e) => e.on && e.speed > 1.5 && Math.hypot(e.x - s.x, e.z - s.z) < 14));
 
 const stand = (x, z, below) => (below ? 0 : heightAt(x, z) + plinthLift(x, z));
+const pupBase = (s, below) => (s.lift > 0 ? s.lift + plinthLift(s.x, s.z) : stand(s.x, s.z, below)); // on a deck, where Seal.jsx draws it
 const seen = (x, y, size, pad) => x >= pad && x <= size.width - pad && y >= pad && y <= size.height - pad;
 
 function head(who, spot, below) {
   const s = live.seal;
-  if (who === "pup") return [s.x, stand(s.x, s.z, below) + (s.lift > 0 ? s.lift : 0) + 1.85, s.z];
+  if (who === "pup") return [s.x, pupBase(s, below) + 1.85, s.z];
   if (spot.troll) return troll.head;
   if (spot.statue !== undefined) return [spot.at.x, 2.6, spot.at.z];
   const g = gossipAt(spot.at, who === "b" ? 1 : 0);
@@ -98,7 +99,7 @@ export default function Banter() {
       drop(b.state, t); // nobody is heard from outside the picture
       return hush();
     }
-    const g = stand(s.x, s.z, ui.below), [left] = screen(s.x - 0.85, g + 0.6, s.z), [right] = screen(s.x + 0.85, g + 0.6, s.z);
+    const g = pupBase(s, ui.below), [left] = screen(s.x - 0.85, g + 0.6, s.z), [right] = screen(s.x + 0.85, g + 0.6, s.z);
     const pup = { left, right, top: screen(s.x, g + 1.65, s.z)[1], bottom: screen(s.x, g, s.z)[1] };
     const w = b.box.offsetWidth, h = b.box.offsetHeight;
     const low = talk.spot.troll ? Math.max(y, Math.max(size.height / 2, pup.bottom) + h + 16) : y; // the troll's words stay in the lower half, with no tail once they leave its head

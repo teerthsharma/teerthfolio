@@ -1,11 +1,11 @@
 "use client";
 
-// PENGUIN KEEPER, drawn: the goal of driftwood, the net, the lines in the snow, the ball, the keeper in big mittens, the row of
-// penguins and the line of fish that is the score. One draw call. The rules are lib/world/keeper.js.
+// PENGUIN KEEPER, drawn: goal, net, lines, ball, keeper, penguins and the fish score (rules: lib/world/keeper.js). Two draw calls:
+// the beams are instanced, the rest batched (Firefox has no WEBGL_multi_draw, so it draws a batch piece by piece).
 
 import { useFrame } from "@react-three/fiber";
 import { useEffect, useMemo } from "react";
-import { BoxGeometry, Color, CylinderGeometry, Float32BufferAttribute, IcosahedronGeometry, Matrix4, Object3D, Quaternion, SphereGeometry, TorusGeometry, Vector3 } from "three";
+import { BoxGeometry, Color, CylinderGeometry, DynamicDrawUsage, Float32BufferAttribute, IcosahedronGeometry, InstancedMesh, Matrix4, Object3D, Quaternion, SphereGeometry, TorusGeometry, Vector3 } from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { BALL_R, CROWD, FISH, KEEPERS, PITCH, makeKeeper, tickKeeper } from "../../../lib/world/keeper";
 import { live } from "../../../lib/world/store";
@@ -95,28 +95,33 @@ function build() {
     scarf: [paint(new TorusGeometry(0.245, 0.055, 6, 18).rotateX(Math.PI / 2), "#ffffff"), penguins],
     left: [mitten(-1), 1],
     right: [mitten(1), 1],
-    beam: [paint(new BoxGeometry(1, 1, 1), "#ffffff"), NET.length + LINES.length * 8 + ROPE],
     log: [log(), LOGS.length],
     disc: [paint(new CylinderGeometry(1, 1, 0.02, 20), "#ffffff"), penguins + 2],
     ball: [ball(), 1],
     fish: [bare(buildFish(1)), FISH],
   });
+  const beams = new InstancedMesh(paint(new BoxGeometry(1, 1, 1), "#ffffff"), mesh.material.clone(), NET.length + LINES.length * 8 + ROPE);
+  beams.material.userData.essential = false; // the boot's stand-in can place instances
+  beams.instanceMatrix.setUsage(DynamicDrawUsage);
+  beams.frustumCulled = false;
+  beams.raycast = () => {};
+  mesh.add(beams); // hidden with the rest
   let n = 0;
   NET.forEach(([a, b]) => {
-    span(mesh, ids.beam[n], ...a, ...b, 0.035);
-    dye(mesh, ids.beam[n++], CORD);
+    span(beams, n, ...a, ...b, 0.035);
+    dye(beams, n++, CORD);
   });
   for (const [ax, az, bx, bz] of LINES) for (let i = 0; i < 8; i++) {
     const x0 = ax + ((bx - ax) * i) / 8, z0 = az + ((bz - az) * i) / 8, x1 = ax + ((bx - ax) * (i + 1)) / 8, z1 = az + ((bz - az) * (i + 1)) / 8;
-    span(mesh, ids.beam[n], x0, ground(x0, z0) + 0.025, z0, x1, ground(x1, z1) + 0.025, z1, 0.11);
-    mesh.getMatrixAt(ids.beam[n], M);
-    mesh.setMatrixAt(ids.beam[n], M.multiply(FLAT));
-    dye(mesh, ids.beam[n++], LINE);
+    span(beams, n, x0, ground(x0, z0) + 0.025, z0, x1, ground(x1, z1) + 0.025, z1, 0.11);
+    beams.getMatrixAt(n, M);
+    beams.setMatrixAt(n, M.multiply(FLAT));
+    dye(beams, n++, LINE);
   }
   for (let i = 0; i < ROPE; i++) {
     const a = CX - HALF - 0.15 + ((2 * HALF + 0.3) * i) / ROPE, b = a + (2 * HALF + 0.3) / ROPE;
-    span(mesh, ids.beam[n], a, sag(a), GZ, b, sag(b), GZ, 0.06);
-    dye(mesh, ids.beam[n++], "#7a5238");
+    span(beams, n, a, sag(a), GZ, b, sag(b), GZ, 0.06);
+    dye(beams, n++, "#7a5238");
   }
   LOGS.forEach(([ax, ay, az, bx, by, bz, thick, hex], i) => {
     span(mesh, ids.log[i], ax, ay, az, bx, by, bz, thick, "y");
@@ -128,7 +133,7 @@ function build() {
   dye(mesh, ids.disc[1], "#f4f2fb");
   SCARVES.forEach((hex, i) => dye(mesh, ids.scarf[i], hex));
   for (let i = 2; i < ids.disc.length; i++) dye(mesh, ids.disc[i], "#c3c8ee");
-  return { mesh, ids };
+  return { mesh, ids, beams };
 }
 
 const M = new Matrix4(), FLAT = new Matrix4().makeScale(1, 0.12, 1);
@@ -174,6 +179,7 @@ export default function Keeper() {
       const i = live.props.indexOf(K.ball);
       if (i !== -1) live.props.splice(i, 1);
       fx.mesh.dispose();
+      for (const o of [fx.beams, fx.beams.geometry, fx.beams.material]) o.dispose();
     };
   }, [K, fx]);
 
@@ -228,8 +234,9 @@ export default function Keeper() {
       pose.net = scored < 2.2;
       for (let i = 0; i < BULGES; i++) {
         const [a, c] = NET[i];
-        span(mesh, ids.beam[i], a[0], a[1], a[2] - dent(a, K.netX) * bulge, c[0], c[1], c[2] - dent(c, K.netX) * bulge, 0.035);
+        span(fx.beams, i, a[0], a[1], a[2] - dent(a, K.netX) * bulge, c[0], c[1], c[2] - dent(c, K.netX) * bulge, 0.035);
       }
+      fx.beams.instanceMatrix.needsUpdate = true;
     }
 
     if (K.fish > pose.fish) pose.hung = t;

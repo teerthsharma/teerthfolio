@@ -184,7 +184,7 @@ function build() {
   group.add(stones, cubes, imps, glow);
   return {
     group, cubes, imps, fright, glows, m: createMaze(), rand: mulberry32(Date.now() & 0xffff),
-    puff: { at: -9, u: 0, v: 0 }, seen: { caught: live.maze.caught, bonk: live.maze.bonk }, won: false, time: 0,
+    puff: { at: -9, u: 0, v: 0 }, seen: { caught: live.maze.caught, bonk: live.maze.bonk },
     calm: window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false,
   };
 }
@@ -274,7 +274,7 @@ export default function Maze() {
     const ui = getUi(), seal = live.seal, t = clock.elapsedTime, counts = live.maze;
     const u = uOf(seal.x), v = vOf(seal.z);
     fx.group.position.set(seal.x - u, 0, seal.z - v);
-    fx.group.visible = Math.max(Math.abs(u), Math.abs(v)) < SEEN;
+    fx.group.visible = ui.below && Math.max(Math.abs(u), Math.abs(v)) < SEEN;
     if (ui.below && ui.linked && !ui.open && !ui.list && !ui.settings && !ui.crossing && !live.arrival.id) {
       stepMaze(fx.m, seal, Math.min(delta, 0.1), fx.rand, counts, fx.calm);
     }

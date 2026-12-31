@@ -93,7 +93,7 @@ function cracks(fx, x, y, z, r, n, t, hex, wide = 0.16) {
   for (let i = 0; i < n; i++) {
     const a = (i / n) * Math.PI * 2 + Math.sin(i * 7.3) * 0.2, jag = i % 2 ? 0.75 : -0.75;
     glow(fx, x + Math.cos(a) * r, y + 0.05, z + Math.sin(a) * r, wide, 0.07, (r * 6.6) / n, hex, -a + jag * 0.5);
-    glow(fx, x + Math.cos(a) * r * (1 + 0.17 * jag), y + 0.05, z + Math.sin(a) * r * (1 + 0.17 * jag), wide * 0.7, 0.06, r * 0.34, HOT[(i + Math.floor(t * 8)) % 2 + 1], -a + Math.PI / 2 + jag);
+    glow(fx, x + Math.cos(a) * r * (1 + 0.17 * jag), y + 0.05, z + Math.sin(a) * r * (1 + 0.17 * jag), wide * 0.7, 0.06, r * 0.34, HOT[(i + Math.floor(t * 5)) % 2 + 1], -a + Math.PI / 2 + jag);
   }
 }
 function boulder(fx, x, y, z, r, roll) {
@@ -217,7 +217,7 @@ const DRAW = {
     const v = u - COMET.fall, left = 1 - clamp((v - COMET.lie) / COMET.out);
     if (!hev.won) {
       boulder(fx, hev.x, y + 0.85 * left, hev.z, 1.05 * left, 0.4);
-      cracks(fx, hev.x, y, hev.z, 1.8 * left, 11, t, "#ff5a10", 0.16);
+      cracks(fx, hev.x, y, hev.z, 1.8 * left, 11, reduced ? 0 : t, "#ff5a10", 0.16);
       circle(fx, 7, hev.x, y + 0.09, hev.z, 2.35 + Math.sin(t * 5) * 0.18, 0.32, YELLOW, 0.85 * left);
       for (let i = 0; i < 9; i++) {
         const a = i * 0.7, lick = (0.7 + 0.5 * Math.sin(t * 11 + i * 2.3)) * left;
@@ -258,7 +258,7 @@ const DRAW = {
     const y = floorAt(hev.x, hev.z);
     if (u < CLAW.ring) {
       const k = ease(clamp(u / CLAW.ring));
-      cracks(fx, hev.x, y, hev.z, 4.6 - 1.4 * k, 20, t, u % 0.24 < 0.12 ? HOT[0] : HOT[2], 0.14 + 0.16 * k);
+      cracks(fx, hev.x, y, hev.z, 4.6 - 1.4 * k, 20, reduced ? 0 : t, !reduced && u % 0.36 < 0.18 ? HOT[0] : HOT[2], 0.14 + 0.16 * k);
       circle(fx, 6, hev.x, y + 0.04, hev.z, 4.6 - 1.4 * k, 1.1 * k, RED, 0.75);
       if (Math.random() < dt * 40) { const a = Math.random() * 6.28; ember(fx, hev.x + Math.cos(a) * 3.2, y, hev.z + Math.sin(a) * 3.2, 0.4, 3, 0.16); }
       return k;
@@ -268,7 +268,7 @@ const DRAW = {
     const sink = ease(clamp((u - (hev.won ? CLAW.sink : CLAW.shut + 0.9)) / 0.7));
     const fade = 1 - sink;
     circle(fx, 6, hev.x, y + 0.04, hev.z, CLAW.reach, 1.4, u < CLAW.shut ? RED : BLACK, 0.7 * fade);
-    cracks(fx, hev.x, y, hev.z, CLAW.reach * fade + 0.01, 14, t, u < CLAW.shut && u % 0.2 < 0.1 ? HOT[0] : "#ff4a0c", 0.22 * fade + 0.01);
+    cracks(fx, hev.x, y, hev.z, CLAW.reach * fade + 0.01, 14, reduced ? 0 : t, !reduced && u < CLAW.shut && u % 0.36 < 0.18 ? HOT[0] : "#ff4a0c", 0.22 * fade + 0.01);
     for (let f = 0; f < 4; f++) {
       const a = (f / 4) * Math.PI * 2 + Math.PI / 4, ry = Math.atan2(-Math.cos(a), -Math.sin(a));
       let px = hev.x + Math.cos(a) * 2.55, py = y - 4.6 * (1 - rise) - 4.6 * sink, pz = hev.z + Math.sin(a) * 2.55;
